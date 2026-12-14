@@ -3,6 +3,7 @@ import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Plural, Trans } from '@lingui/react/macro';
 import { Check, Truck } from 'lucide-react';
+
 import { MetadataBadges } from './metadata-badges.js';
 import { PriceDisplay } from './price-display.js';
 import { ShippingMethodTestResultWrapper } from './shipping-method-test-result-wrapper.js';

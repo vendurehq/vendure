@@ -1,25 +1,24 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
 import {
     createErrorResultGuard,
+    createMarket,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
-    assignProductToChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     getProductWithVariantsDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
@@ -32,19 +31,14 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
+import {
+    listProductsInStores,
+    updateDefaultMarket,
+    updateStoreDocument,
+} from './utils/store-catalog-listing';
 
 // `input` is a list type. GraphQL input coercion accepts a single object where a list is expected.
 const asList = <T>(input: T) => input as unknown as T[];
-
-const setGlobalCatalogDocument = graphql(`
-    mutation ProductPricesSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
-        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
-            ... on Channel {
-                id
-            }
-        }
-    }
-`);
 
 describe('Product prices', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
@@ -65,12 +59,18 @@ describe('Product prices', () => {
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
         });
         await adminClient.asSuperAdmin();
-        await adminClient.query(updateChannelDocument, {
-            input: {
-                id: 'T_1',
-                availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP, CurrencyCode.EUR],
-            },
-        });
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        for (const currencyCode of [CurrencyCode.GBP, CurrencyCode.EUR]) {
+            await createMarket(adminClient, {
+                storeId: 'T_1',
+                code: currencyMarketCode(currencyCode),
+                currencyCode,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
+            });
+        }
         const { createProduct } = await adminClient.query(createProductDocument, {
             input: {
                 translations: [
@@ -90,7 +90,7 @@ describe('Product prices', () => {
         await server.destroy();
     });
 
-    it('create ProductVariant creates price in Channel default currency', async () => {
+    it('create ProductVariant creates price in default Market currency', async () => {
         const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
             input: [
                 {
@@ -172,7 +172,7 @@ describe('Product prices', () => {
     });
 
     describe('price selection by currency', () => {
-        it('defaults to default Channel currency', async () => {
+        it('defaults to default Market currency', async () => {
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: multiPriceProduct.id,
             });
@@ -338,10 +338,10 @@ describe('Product prices', () => {
     // Each Store has its own base prices: assigning a variant copies its price, and later changes
     // in one Store, or to the global price, leave the others as they are.
     describe('the base prices of each Store', () => {
-        const SECOND_CHANNEL_TOKEN = 'second_channel_token';
-        const THIRD_CHANNEL_TOKEN = 'third_channel_token';
+        const SECOND_STORE_TOKEN = 'second_store_token';
+        const THIRD_STORE_TOKEN = 'third_store_token';
         const pricesIn = async (token: string) => {
-            adminClient.setChannelToken(token);
+            adminClient.setSalesChannelToken(token);
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: multiPriceProduct.id,
             });
@@ -350,8 +350,8 @@ describe('Product prices', () => {
 
         beforeAll(async () => {
             for (const [code, token] of [
-                ['second-channel', SECOND_CHANNEL_TOKEN],
-                ['third-channel', THIRD_CHANNEL_TOKEN],
+                ['second-store', SECOND_STORE_TOKEN],
+                ['third-store', THIRD_STORE_TOKEN],
             ]) {
                 const { storeId } = await createStore(adminClient, {
                     code,
@@ -362,24 +362,22 @@ describe('Product prices', () => {
                     defaultShippingZoneId: 'T_1',
                     defaultTaxZoneId: 'T_1',
                 });
-                await adminClient.query(assignProductToChannelDocument, {
-                    input: { channelId: storeId, productIds: [multiPriceProduct.id] },
-                });
+                await listProductsInStores(adminClient, [multiPriceProduct.id], [storeId]);
             }
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         it('assigning a variant writes its price, with tax, to the base list of the Store', async () => {
-            expect(await pricesIn(SECOND_CHANNEL_TOKEN)).toEqual([
+            expect(await pricesIn(SECOND_STORE_TOKEN)).toEqual([
                 { currencyCode: CurrencyCode.GBP, price: 1440 },
             ]);
-            expect(await pricesIn(THIRD_CHANNEL_TOKEN)).toEqual([
+            expect(await pricesIn(THIRD_STORE_TOKEN)).toEqual([
                 { currencyCode: CurrencyCode.GBP, price: 1440 },
             ]);
         });
 
         it('a price set in one Store leaves the other Stores and the global price unchanged', async () => {
-            adminClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(THIRD_STORE_TOKEN);
             await adminClient.query(updateProductVariantsDocument, {
                 input: asList({
                     id: multiPriceVariant.id,
@@ -387,20 +385,20 @@ describe('Product prices', () => {
                 }),
             });
 
-            expect(await pricesIn(THIRD_CHANNEL_TOKEN)).toEqual([
+            expect(await pricesIn(THIRD_STORE_TOKEN)).toEqual([
                 { currencyCode: CurrencyCode.GBP, price: 4242 },
             ]);
-            expect(await pricesIn(SECOND_CHANNEL_TOKEN)).toEqual([
+            expect(await pricesIn(SECOND_STORE_TOKEN)).toEqual([
                 { currencyCode: CurrencyCode.GBP, price: 1440 },
             ]);
-            expect(await pricesIn(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([
+            expect(await pricesIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual([
                 { currencyCode: CurrencyCode.USD, price: 1200 },
                 { currencyCode: CurrencyCode.GBP, price: 900 },
             ]);
         });
 
         it('a global price deleted in one currency leaves the other currencies and the Stores', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { updateProductVariants } = await adminClient.query(updateProductVariantsDocument, {
                 input: asList({
                     id: multiPriceVariant.id,
@@ -411,14 +409,14 @@ describe('Product prices', () => {
             expect(updateProductVariants[0]?.prices).toEqual([
                 { currencyCode: CurrencyCode.USD, price: 1200 },
             ]);
-            expect(await pricesIn(SECOND_CHANNEL_TOKEN)).toEqual([
+            expect(await pricesIn(SECOND_STORE_TOKEN)).toEqual([
                 { currencyCode: CurrencyCode.GBP, price: 1440 },
             ]);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         // The global default lists stay in their currency, as other Stores may still sell in it
-        it('a currency change of the default Channel leaves the global prices of a Store in the old currency', async () => {
+        it('a currency change of the default Market leaves the global prices of a Store in the old currency', async () => {
             const { storeId } = await createStore(adminClient, {
                 code: 'usd-all-store',
                 token: 'usd-all-store',
@@ -428,35 +426,41 @@ describe('Product prices', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(setGlobalCatalogDocument, {
-                id: storeId,
-                globalCatalog: StoreGlobalCatalog.ALL,
+            await adminClient.query(updateStoreDocument, {
+                input: { id: storeId, globalCatalog: StoreGlobalCatalog.ALL },
             });
+            // The imported products are global, so a Store with the whole global catalog reads them
+            const globalProduct = { id: 'T_1' };
+            const globalVariant = { id: 'T_1' };
             const priceIn = async (token: string) => {
-                adminClient.setChannelToken(token);
+                adminClient.setSalesChannelToken(token);
                 const { product } = await adminClient.query(getProductWithVariantsDocument, {
-                    id: multiPriceProduct.id,
+                    id: globalProduct.id,
                 });
-                return product?.variants.find(v => v.id === multiPriceVariant.id)?.price;
+                return product?.variants.find(v => v.id === globalVariant.id)?.price;
             };
-            expect(await priceIn('usd-all-store')).toBe(1200);
+            // The imported global price of the first variant
+            expect(await priceIn('usd-all-store')).toBe(129900);
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', defaultCurrencyCode: CurrencyCode.EUR },
+            // The default Store has Orders, so another Store changes its currency
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const switching = await createStore(adminClient, {
+                code: 'usd-switch-store',
+                token: 'usd-switch-store',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            try {
-                expect(await priceIn('usd-all-store')).toBe(1200);
-                expect(await pricesIn(E2E_DEFAULT_CHANNEL_TOKEN)).toContainEqual({
-                    currencyCode: CurrencyCode.USD,
-                    price: 1200,
-                });
-            } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(updateChannelDocument, {
-                    input: { id: 'T_1', defaultCurrencyCode: CurrencyCode.USD },
-                });
-            }
+            adminClient.setSalesChannelToken(null);
+            await updateDefaultMarket(adminClient, switching.storeId, { currencyCode: CurrencyCode.EUR });
+
+            expect(await priceIn('usd-all-store')).toBe(129900);
+            expect(await pricesIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toContainEqual({
+                currencyCode: CurrencyCode.USD,
+                price: 1200,
+            });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 });

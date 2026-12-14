@@ -1,6 +1,5 @@
-import * as React from 'react';
-
 import { Badge } from '@vendure-io/ui/components/atoms/badge';
+import * as React from 'react';
 
 export type BadgeProps = React.ComponentProps<typeof Badge>;
 

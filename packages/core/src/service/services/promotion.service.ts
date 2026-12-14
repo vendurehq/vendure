@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ApplyCouponCodeResult } from '@vendure/common/lib/generated-shop-types';
 import {
-    AssignPromotionsToChannelInput,
     ConfigurableOperation,
     ConfigurableOperationDefinition,
     CreatePromotionInput,
@@ -10,7 +9,6 @@ import {
     DeletionResult,
     OrderType,
     Permission,
-    RemovePromotionsFromChannelInput,
     UpdatePromotionInput,
     UpdatePromotionResult,
 } from '@vendure/common/lib/generated-types';
@@ -58,10 +56,9 @@ import {
 import { getStoreIdsOfSeller } from '../helpers/seller-access/seller-store-ids';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { assignToOwnerChannel, changeOwner, findOwnedForAssignment } from '../helpers/utils/owner-assignment';
-import { getAdminReadChannelId, OwnerColumnValues, readsEveryOwner } from '../helpers/utils/owner-scope';
+import { changeOwner } from '../helpers/utils/owner-assignment';
+import { getReadableOwners, isReadableOwned, OwnerColumnValues } from '../helpers/utils/owner-scope';
 
-import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
 
 /**
@@ -79,7 +76,6 @@ export class PromotionService {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
-        private channelService: ChannelService,
         private listQueryBuilder: ListQueryBuilder,
         private configArgService: ConfigArgService,
         private customFieldRelationService: CustomFieldRelationService,
@@ -102,8 +98,7 @@ export class PromotionService {
         return this.listQueryBuilder
             .build(Promotion, options, {
                 where: { deletedAt: IsNull() },
-                channelId: getAdminReadChannelId(ctx),
-                // A list which is not limited to a Channel has no order of its own
+                owners: getReadableOwners(ctx),
                 orderBy: options?.sort ? undefined : { createdAt: 'ASC' },
                 relations,
                 ctx,
@@ -123,17 +118,13 @@ export class PromotionService {
         adjustmentSourceId: ID,
         relations: RelationPaths<Promotion> = [],
     ): Promise<Promotion | undefined> {
-        const channelId = getAdminReadChannelId(ctx);
-        const promotion = readsEveryOwner(ctx)
-            ? await this.connection.getRepository(ctx, Promotion).findOne({
-                  where: { id: adjustmentSourceId, deletedAt: IsNull() },
-                  relations: findOptionsArrayToObject<Promotion>(relations),
-              })
-            : await this.connection.findOneInChannel(ctx, Promotion, adjustmentSourceId, channelId, {
-                  where: { deletedAt: IsNull() },
-                  relations,
-              });
-        return (promotion && this.translator.translate(promotion, ctx)) ?? undefined;
+        const promotion = await this.connection.getRepository(ctx, Promotion).findOne({
+            where: { id: adjustmentSourceId, deletedAt: IsNull() },
+            relations: findOptionsArrayToObject<Promotion>(relations),
+        });
+        return promotion && isReadableOwned(ctx, promotion)
+            ? this.translator.translate(promotion, ctx)
+            : undefined;
     }
 
     getPromotionConditions(ctx: RequestContext): ConfigurableOperationDefinition[] {
@@ -177,7 +168,6 @@ export class PromotionService {
                 p.actions = actions;
                 p.ownerStoreId = owner.ownerStoreId;
                 p.ownerSellerId = owner.ownerSellerId;
-                await assignToOwnerChannel(ctx, this.eventBus, p, owner);
             },
         });
         const promotionWithRelations = await this.customFieldRelationService.updateRelations(
@@ -195,7 +185,7 @@ export class PromotionService {
         input: UpdatePromotionInput,
     ): Promise<ErrorResultUnion<UpdatePromotionResult, Promotion>> {
         const promotion = await this.connection.getEntityOrThrow(ctx, Promotion, input.id, {
-            channelId: getAdminReadChannelId(ctx),
+            owners: getReadableOwners(ctx),
         });
         await this.ownerAccessChecker.assertCanUpdate(ctx, {
             owner: promotion,
@@ -273,7 +263,6 @@ export class PromotionService {
             ctx,
             {
                 connection: this.connection,
-                channelService: this.channelService,
                 ownerAccessChecker: this.ownerAccessChecker,
             },
             Promotion,
@@ -289,7 +278,7 @@ export class PromotionService {
 
     async softDeletePromotion(ctx: RequestContext, promotionId: ID): Promise<DeletionResponse> {
         const promotion = await this.connection.getEntityOrThrow(ctx, Promotion, promotionId, {
-            channelId: getAdminReadChannelId(ctx),
+            owners: getReadableOwners(ctx),
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, promotion, [Permission.DeletePromotion]);
         await this.connection
@@ -302,60 +291,7 @@ export class PromotionService {
         };
     }
 
-    async assignPromotionsToChannel(
-        ctx: RequestContext,
-        input: AssignPromotionsToChannelInput,
-    ): Promise<Promotion[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdatePromotion],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
-        for (const promotion of promotions) {
-            // Each Promotion is checked against the Channel's codes after the ones before it are
-            // assigned, so two Promotions with the same code cannot be assigned together.
-            // TODO(v4-channels P6-4): under the shim the Channel is the Store whose coupon codes it checks.
-            const duplicate = await this.checkCouponCodeIsFree(
-                ctx,
-                promotion.couponCode,
-                { ownerStoreId: input.channelId, ownerSellerId: null },
-                promotion.id,
-            );
-            if (duplicate) {
-                throw new UserInputError('error.promotion-coupon-code-taken-in-channel', {
-                    couponCode: duplicate.couponCode,
-                });
-            }
-            await this.channelService.assignToChannels(ctx, Promotion, promotion.id, [input.channelId]);
-        }
-        return promotions.map(p => this.translator.translate(p, ctx));
-    }
-
-    async removePromotionsFromChannel(ctx: RequestContext, input: RemovePromotionsFromChannelInput) {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdatePromotion],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
-        const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
-        for (const promotion of promotions) {
-            await this.channelService.removeFromChannels(ctx, Promotion, promotion.id, [input.channelId]);
-        }
-        return promotions.map(p => this.translator.translate(p, ctx));
-    }
-
-    /** The saved Promotion, even if its owner has taken it out of the context's Channel. */
+    /** The saved Promotion, even if its new owner is not readable in the context. */
     private async findSaved(ctx: RequestContext, id: ID): Promise<Promotion> {
         const visible = await this.findOne(ctx, id);
         if (visible) {
@@ -417,13 +353,18 @@ export class PromotionService {
         return promotion;
     }
 
-    getActivePromotionsInChannel(ctx: RequestContext) {
+    /**
+     * @description
+     * The enabled Promotions which the context's Store owns, sorted by their `priorityScore`.
+     *
+     * @since 4.0.0
+     */
+    getActivePromotionsInStore(ctx: RequestContext) {
         return this.connection
             .getRepository(ctx, Promotion)
             .createQueryBuilder('promotion')
-            .leftJoin('promotion.channels', 'channel')
             .leftJoinAndSelect('promotion.translations', 'translation')
-            .where('channel.id = :channelId', { channelId: ctx.storeId })
+            .where('promotion.ownerStoreId = :storeId', { storeId: ctx.storeId })
             .andWhere('promotion.deletedAt IS NULL')
             .andWhere('promotion.enabled = :enabled', { enabled: true })
             .orderBy('promotion.priorityScore', 'ASC')
@@ -440,7 +381,7 @@ export class PromotionService {
      * @since 4.0.0
      */
     async getActivePromotionsForOrder(ctx: RequestContext, order: Order): Promise<Promotion[]> {
-        const storePromotions = await this.getActivePromotionsInChannel(ctx);
+        const storePromotions = await this.getActivePromotionsInStore(ctx);
         const sellerIds = unique(
             (order.lines ?? []).map(line => line.sellerId).filter((id): id is ID => id != null),
         );
@@ -658,7 +599,7 @@ export class PromotionService {
      * where a Promotion of this owner applies: the owner Store, or each Store the owner Seller sells
      * in. A Seller's own Promotions count too, wherever it sells. Approving a Seller's Listing does
      * not check its codes: a clash with the Store's is reported by the store check
-     * (`store.channel.seller-coupon-code-clash`), and the Store's enabled Promotion wins the code.
+     * (`store.seller-coupon-code-clash`), and the Store's enabled Promotion wins the code.
      */
     private async checkCouponCodeIsFree(
         ctx: RequestContext,
@@ -689,8 +630,8 @@ export class PromotionService {
 
     /**
      * The Promotions which are not deleted and have the coupon code, compared case-insensitively,
-     * among the coupon codes of the Stores: the Promotions of each Store (assigned to its Channel, or
-     * owned by it), and those of the Sellers with an approved Listing in it. With `sellerId`, the
+     * among the coupon codes of the Stores: the Promotions each Store owns, and those of the Sellers
+     * with an approved Listing in it. With `sellerId`, the
      * Promotions of that Seller too.
      */
     private couponCodeQuery(
@@ -717,13 +658,6 @@ export class PromotionService {
                         scoped.orWhere('promotion.ownerSellerId = :sellerId', { sellerId });
                     }
                     if (storeIds.length) {
-                        const channelPromotions = qb
-                            .subQuery()
-                            .select('channelPromotion.id')
-                            .from(Promotion, 'channelPromotion')
-                            .innerJoin('channelPromotion.channels', 'promotionChannel')
-                            .where('promotionChannel.id IN (:...couponStoreIds)')
-                            .getQuery();
                         const listedSellers = qb
                             .subQuery()
                             .select('listing.sellerId')
@@ -732,7 +666,6 @@ export class PromotionService {
                             .andWhere('listing.status = :approvedListing')
                             .getQuery();
                         scoped
-                            .orWhere(`promotion.id IN ${channelPromotions}`)
                             .orWhere('promotion.ownerStoreId IN (:...couponStoreIds)')
                             .orWhere(`promotion.ownerSellerId IN ${listedSellers}`);
                     }

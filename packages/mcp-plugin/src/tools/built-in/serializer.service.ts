@@ -581,7 +581,9 @@ export class McpToolSerializerService {
                       availableLanguageCodes: market.availableLanguageCodes,
                       pricesIncludeTax: market.pricesIncludeTax,
                       taxCountryCode: market.taxCountryCode ?? null,
-                      defaultTaxZone: market.defaultTaxZone ? this.zoneReference(market.defaultTaxZone) : null,
+                      defaultTaxZone: market.defaultTaxZone
+                          ? this.zoneReference(market.defaultTaxZone)
+                          : null,
                       defaultShippingZone: market.defaultShippingZone
                           ? this.zoneReference(market.defaultShippingZone)
                           : null,

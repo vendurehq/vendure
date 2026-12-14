@@ -8,8 +8,8 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { LS_KEY_SHIPPING_TEST_ORDER } from '@/vdb/constants.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import {
     ColumnDef,
@@ -120,7 +120,9 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
                             type="number"
                             min="1"
                             value={row.original.quantity}
-                            onChange={e => updateQuantity(row.original.id, Number.parseInt(e.target.value) || 1)}
+                            onChange={e =>
+                                updateQuantity(row.original.id, Number.parseInt(e.target.value) || 1)
+                            }
                             className="w-16"
                         />
                         <Button

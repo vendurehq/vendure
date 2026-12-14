@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { testConfig } from '@tools/e2e/test-config';
 import {
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
@@ -19,9 +21,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { testConfig } from '../../../e2e-common/test-config';
-
 import {
     TestSearchVisibilityMember,
     TestSearchVisibilityPlugin,
@@ -37,7 +36,7 @@ import { awaitRunningJobs } from './utils/await-running-jobs';
  * directly, so the times are the statement's, without the GraphQL layer.
  *
  * Not run in CI. Run it with:
- * DB=postgres VENDURE_BENCH_PG=1 bunx vitest --config ../../e2e-common/vitest.config.bench.ts --run default-search-plugin-visibility
+ * DB=postgres VENDURE_BENCH_PG=1 bunx vitest --config ../../tools/e2e/vitest.config.bench.mts --run default-search-plugin-visibility
  *
  * It writes the p50 and p95 in ms to SEARCH_BENCH_OUT (default: a file in the temp directory).
  */
@@ -102,7 +101,7 @@ describe.skipIf(!run)('Default search plugin: buyer visibility on Postgres', () 
         await awaitRunningJobs(adminClient);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'shop' });
         if (!ctx.market || !ctx.store) {
-            throw new Error('The default Channel has no Market');
+            throw new Error('The default Store has no Market');
         }
         const connection = server.app.get(TransactionalConnection).rawConnection;
         e = name => connection.driver.escape(name);

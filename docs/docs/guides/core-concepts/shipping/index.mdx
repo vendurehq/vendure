@@ -161,7 +161,7 @@ export const externalShippingCalculator = new ShippingCalculator({
 
         return {
             price: rate,
-            priceIncludesTax: ctx.channel.pricesIncludeTax,
+            priceIncludesTax: ctx.requireMarket().pricesIncludeTax,
             taxRate: args.taxRate,
             // metadata is optional but can be used to pass arbitrary
             // data about the shipping estimate to the storefront.

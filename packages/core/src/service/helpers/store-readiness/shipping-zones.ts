@@ -38,7 +38,7 @@ export const zoneWithoutEnabledCountry = defineError<{ zone: Zone }>({
 });
 
 /**
- * A Channel has no list of the Zones it ships to, so every Zone with at least one enabled country
+ * A Store has no list of the Zones it ships to, so every Zone with at least one enabled country
  * counts. A Zone with none is reported as a warning, because it covers no address.
  */
 export function findShippingZones(zones: Zone[]): {

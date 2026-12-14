@@ -1,11 +1,13 @@
 // This v4.0 migration preview must remain exported indefinitely, like the migration helpers in
 // v4_0_role_assignments.ts: user scripts import it directly. It only reads the database.
-import { CUSTOMER_ROLE_CODE, DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
+import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import { QueryRunner } from 'typeorm';
 
 import { PermissionDefinition } from '../common/permission-definition';
 import { permissionAppliesAt } from '../common/permission-scopes';
+import { LEGACY_PERMISSIONS } from '../entity/role/role.entity';
 
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { DefaultChannelAssignments, qualifiedTableName } from './v4_0_role_assignments';
 
 /**
@@ -233,7 +235,7 @@ export async function previewRoleAssignmentMigration(
     const isSuperAdminRole = (column: string) =>
         superAdminRoleIds.length ? `${column} IN (${superAdminRoleIds.join(', ')})` : '1 = 0';
     const defaultChannelRows: Array<{ id: string | number }> = await queryRunner.query(
-        `SELECT ${esc('id')} FROM ${table('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+        `SELECT ${esc('id')} FROM ${table('channel')} WHERE ${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'`,
     );
 
     // Counted from set sizes rather than per (customer, channel) pair: the Customer role
@@ -427,13 +429,22 @@ export async function previewRoleAssignmentMigration(
         if (
             role.code === CUSTOMER_ROLE_CODE ||
             channels.length !== 1 ||
-            channels[0].channelCode === DEFAULT_CHANNEL_CODE
+            channels[0].channelCode === V3_DEFAULT_CHANNEL_CODE
         ) {
             return [];
         }
         const permissions = (role.permissions ?? '')
             .split(',')
-            .filter(permission => permission && !permissionAppliesAt(permission, 'store', customPermissions));
+            // A v3 name is checked under its v4 name, and listed as the role has it
+            .filter(
+                permission =>
+                    permission &&
+                    !permissionAppliesAt(
+                        LEGACY_PERMISSIONS.get(permission) ?? permission,
+                        'store',
+                        customPermissions,
+                    ),
+            );
         return permissions.length
             ? [
                   {

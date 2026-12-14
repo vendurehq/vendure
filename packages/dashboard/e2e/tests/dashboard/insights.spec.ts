@@ -149,7 +149,7 @@ test.describe('Setup checklist', () => {
         await expect(fold).toContainText('1 error');
         await expect(fold).toContainText('1 warning');
 
-        // The fold is remembered for this Channel.
+        // The fold is remembered for this Store.
         await page.reload();
         await expect(checklist.getByRole('button', { name: /Store setup/ })).toHaveAttribute(
             'aria-expanded',
@@ -165,7 +165,7 @@ test.describe('Setup checklist', () => {
                     findings: [
                         taxFinding,
                         passwordFinding,
-                        finding('store.channel.no-payment-method', 'ERROR', 'No payment method'),
+                        finding('store.no-payment-method', 'ERROR', 'No payment method'),
                     ],
                 },
             },

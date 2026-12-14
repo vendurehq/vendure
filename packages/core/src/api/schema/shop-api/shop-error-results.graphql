@@ -115,7 +115,7 @@ type NotVerifiedError implements ErrorResult {
 
 """
 Returned by `startImpersonationSession` when the code is unknown, has already been used, has expired,
-or was created for another Channel.
+or was created for another Store.
 """
 type InvalidImpersonationCodeError implements ErrorResult {
     errorCode: ErrorCode!

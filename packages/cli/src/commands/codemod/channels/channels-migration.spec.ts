@@ -2,12 +2,10 @@ import { log } from '@clack/prompts';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-    checkRequestContextScopes,
-    FLAG_PREFIX,
-    transformFiles,
-    transformSourceFile,
-} from './channels-migration.js';
+import { transformFiles } from '../shared/transform-files.js';
+
+import { ApiMessages } from './api-breaks.js';
+import { checkRequestContextScopes, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 
 vi.mock('@clack/prompts', () => ({
     log: {
@@ -68,6 +66,10 @@ export declare class ListQueryBuilder {
 }
 export declare class ChannelAssignmentService {
     restrictToChannel(qb: any, entityType: new (...args: any[]) => any, alias: string, channelId: ID): void;
+    getChannelsOfMembers(ctx: RequestContext, entityType: new (...args: any[]) => any, ids: ID[]): Promise<Map<string, Channel[]>>;
+}
+export declare class RequestContextService {
+    create(config: { apiType: 'admin' | 'shop'; channelOrToken?: Channel | string; salesChannelToken?: string }): Promise<RequestContext>;
 }
 export declare class TaxZoneStrategy { determineTaxZone(ctx: RequestContext, zones: Zone[], channel: Channel): Zone }
 export declare function resolveOutOfStockThreshold(variant: ProductVariant, channel: Channel): number;
@@ -125,11 +127,76 @@ function todo(text: string) {
     return `${FLAG_PREFIX} ${text}`;
 }
 
+const COPIED =
+    'Copies a RequestContext with its Channel: the copy is no longer global, and gets the Store of the Channel. ' +
+    'Use ctx.copy(), or RequestContextService.create() with the store or isGlobal: true.';
+
 beforeEach(() => {
     vi.mocked(log.warn).mockClear();
 });
 
 // ─── ctx.channel.<field> ─────────────────────────────────────────────
+
+describe('RequestContextService.create() and ChannelAssignmentService', () => {
+    const DECLARE = `import { Channel, ChannelAssignmentService, RequestContextService } from '@vendure/core';
+declare const requestContextService: RequestContextService;
+declare const channelAssignmentService: ChannelAssignmentService;
+declare const token: string;
+declare const channel: Channel;
+declare const anyChannel: Channel | string;
+`;
+
+    it('renames a string channelOrToken to salesChannelToken', () => {
+        const { text, rewritten, flagged } = transform(`${DECLARE}
+requestContextService.create({ apiType: 'admin', channelOrToken: token });
+requestContextService.create({ apiType: 'admin', channelOrToken: 'shop' });
+const channelOrToken = token;
+requestContextService.create({ apiType: 'admin', channelOrToken });
+`);
+        expect(rewritten).toBe(3);
+        expect(flagged).toBe(0);
+        expect(text).toContain("create({ apiType: 'admin', salesChannelToken: token });");
+        expect(text).toContain("create({ apiType: 'admin', salesChannelToken: 'shop' });");
+        expect(text).toContain("create({ apiType: 'admin', salesChannelToken: channelOrToken });");
+    });
+
+    it('leaves the call alone when salesChannelToken is set, and renames an undefined token', () => {
+        const { text } = transform(`${DECLARE}
+requestContextService.create({ apiType: 'admin', channelOrToken: token, salesChannelToken: token });
+requestContextService.create({ apiType: 'admin', channelOrToken: undefined });
+`);
+        expect(text).toContain('channelOrToken: token, salesChannelToken: token });');
+        expect(text).toContain("create({ apiType: 'admin', salesChannelToken: undefined });");
+        expect(text).not.toContain(FLAG_PREFIX);
+    });
+
+    it('flags a Channel as channelOrToken', () => {
+        const { text } = transform(`${DECLARE}
+requestContextService.create({ apiType: 'admin', channelOrToken: channel });
+requestContextService.create({ apiType: 'admin', channelOrToken: anyChannel });
+`);
+        expect(text.split(todo(ApiMessages.channelOrToken)).length).toBe(3);
+        expect(text).toContain('channelOrToken: channel });');
+    });
+
+    it('renames restrictToChannel whatever its id argument is', () => {
+        const { text } = transform(`${DECLARE}
+declare const qb: any;
+declare const storeId: string;
+channelAssignmentService.restrictToChannel(qb, Product, 'p', storeId);
+`);
+        expect(text).toContain("channelAssignmentService.restrictToStoreMembers(qb, Product, 'p', storeId);");
+    });
+
+    it('flags getChannelsOfMembers', () => {
+        const { text } = transform(`${DECLARE}
+channelAssignmentService.getChannelsOfMembers(ctx, Product, [1]);
+`);
+        expect(text).toContain(
+            todo(ApiMessages.getChannelsOfMembers) + '\nchannelAssignmentService.getChannelsOfMembers(',
+        );
+    });
+});
 
 describe('channel fields', () => {
     it('rewrites Market fields to ctx.market', () => {
@@ -329,27 +396,27 @@ const channel = ctx.channel ?? null;
         );
     });
 
-    it('leaves the channel copied into a new RequestContext', () => {
+    it('flags the channel copied into a new RequestContext', () => {
         const { text, flagged } = transform(`
 const copy = new RequestContext({ channel: ctx.channel, languageCode: ctx.languageCode });
 class Other { constructor(o: any) {} }
 const other = new Other({ channel: ctx.channel });
 `);
-        expect(flagged).toBe(1);
-        expect(text).toContain('const copy = new RequestContext({ channel: ctx.channel,');
+        expect(flagged).toBe(2);
+        expect(text).toContain(todo(COPIED) + '\nconst copy = new RequestContext({ channel: ctx.channel,');
         expect(text).toContain(
             todo('Uses the whole Channel: does this code need the Store, the Market or the SalesChannel?') +
                 '\nconst other',
         );
     });
 
-    it('leaves the channel copied into a RequestContext imported under another name', () => {
+    it('flags the channel copied into a RequestContext imported under another name', () => {
         const { text, flagged } = transform(`
 import { RequestContext as Ctx } from '@vendure/core';
 const copy = new Ctx({ channel: ctx.channel, languageCode: ctx.languageCode });
 `);
-        expect(flagged).toBe(0);
-        expect(text).toContain('const copy = new Ctx({ channel: ctx.channel,');
+        expect(flagged).toBe(1);
+        expect(text).toContain(todo(COPIED) + '\nconst copy = new Ctx({ channel: ctx.channel,');
     });
 
     it('flags returning or passing on the whole channel', () => {
@@ -430,7 +497,7 @@ async function load() {
 `);
         expect(rewritten).toBe(3);
         expect(text).toContain('listQueryBuilder.build(Product, {}, { ctx, storeId: ctx.storeId });');
-        expect(text).toContain("restrictToChannel(qb, ProductVariant, 'variant', ctx.storeId);")
+        expect(text).toContain("restrictToStoreMembers(qb, ProductVariant, 'variant', ctx.storeId);");
         expect(text).not.toContain('owner filters');
         expect(reads.map(r => r.notes)).toEqual([[], [], []]);
     });

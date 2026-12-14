@@ -60,7 +60,6 @@ export * from './services/auth.service';
 export * from './services/buyer-identity.service';
 export * from './services/buyer-target.service';
 export * from './services/buyer-visibility.service';
-export * from './services/channel.service';
 export * from './services/collection.service';
 export * from './services/country.service';
 export * from './services/customer-group.service';

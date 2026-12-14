@@ -1,5 +1,8 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ErrorCode } from '@vendure/common/lib/generated-shop-types';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { unique } from '@vendure/common/lib/unique';
 import {
     BuyerVisibility,
     BuyerVisibilityService,
@@ -13,15 +16,11 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { TestBuyerVisibilityPlugin } from './fixtures/test-plugins/buyer-visibility-test-plugin';
 import { graphql as adminGraphql } from './graphql/graphql-admin';
 import { graphql } from './graphql/graphql-shop';
 import {
     addCustomersToGroupDocument,
-    assignProductToChannelDocument,
     attemptLoginDocument,
     createAdministratorDocument,
     createCustomerGroupDocument,
@@ -39,6 +38,7 @@ import {
 } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
 import { globalScope } from './utils/role-scope';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 const getPurchasableDocument = graphql(`
     query GetPurchasableForBuyerVisibility($id: ID!) {
@@ -48,6 +48,25 @@ const getPurchasableDocument = graphql(`
                 purchasable {
                     isPurchasable
                     reason
+                }
+            }
+        }
+    }
+`);
+
+const getOptionGroupsDocument = graphql(`
+    query GetOptionGroupsForBuyerVisibility($id: ID!) {
+        product(id: $id) {
+            optionGroups {
+                code
+                options {
+                    code
+                }
+            }
+            variants {
+                id
+                options {
+                    code
                 }
             }
         }
@@ -135,6 +154,9 @@ describe('Buyer visibility', () => {
             customerCount: 2,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 2 } });
         [companyA, other] = customers.items.map(c => ({ id: c.id, email: c.emailAddress }));
         const { createCustomerGroup: groupA } = await adminClient.query(createCustomerGroupDocument, {
@@ -154,6 +176,14 @@ describe('Buyer visibility', () => {
     async function purchasable(productId: string) {
         const { product } = await shopClient.query(getPurchasableDocument, { id: productId });
         return Object.fromEntries((product?.variants ?? []).map(v => [v.id, v.purchasable]));
+    }
+
+    async function optionsOf(productId: string) {
+        const { product } = await shopClient.query(getOptionGroupsDocument, { id: productId });
+        return {
+            groupOptions: (product?.optionGroups ?? []).flatMap(g => g.options.map(o => o.code)).sort(),
+            variantOptions: (product?.variants ?? []).map(v => v.options.map(o => o.code)),
+        };
     }
 
     async function asCustomer(customer: { email: string }) {
@@ -184,6 +214,19 @@ describe('Buyer visibility', () => {
                 T_2: PURCHASABLE,
             });
             expect(await purchasable(MONITOR)).toEqual({});
+        });
+
+        // v4 channels review #16: the options of the variants a buyer may not see are not listed
+        it('lists only the options of the variants a Company A buyer may see in Product.optionGroups', async () => {
+            await shopClient.asAnonymousUser();
+            const guest = await optionsOf(LAPTOP);
+            await asCustomer(companyA);
+            const buyer = await optionsOf(LAPTOP);
+
+            const optionsOfVariants = buyer.variantOptions.flat().sort();
+            expect(buyer.groupOptions).toEqual(unique(optionsOfVariants));
+            expect(buyer.groupOptions.length).toBeLessThan(guest.groupOptions.length);
+            expect(guest.groupOptions).toEqual(unique(guest.variantOptions.flat().sort()));
         });
 
         it('restricts nothing for a guest or another buyer while there is no public catalog', async () => {
@@ -982,6 +1025,8 @@ describe('Buyer visibility', () => {
         });
 
         it('needs ReadCustomer to check a buyer', async () => {
+            // A Role assigned globally is created in a global context
+            adminClient.setSalesChannelToken(null);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'catalog-reader', description: '', permissions: [Permission.ReadCatalog] },
             });
@@ -994,6 +1039,7 @@ describe('Buyer visibility', () => {
                     roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
                 },
             });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asUserWithCredentials('catalog@test.com', 'test');
             try {
                 await expect(
@@ -1017,7 +1063,7 @@ describe('Buyer visibility', () => {
             expect(modifyOrder).toEqual({ reason: 'NOT_VISIBLE_TO_BUYER' });
         });
 
-        it("checks the catalogs of the draft order's Store, from another Store", async () => {
+        it("checks the catalogs of the draft order's Store, not those of the default Store", async () => {
             const { storeId } = await createStore(adminClient, {
                 code: 'store-b',
                 token: 'store-b-token',
@@ -1027,9 +1073,7 @@ describe('Buyer visibility', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: storeId, productIds: [LAPTOP] },
-            });
+            await listProductsInStores(adminClient, [LAPTOP], [storeId]);
             adminClient.setChannelToken('store-b-token');
             await adminClient.query(setCatalogDocument, {
                 input: {
@@ -1041,13 +1085,14 @@ describe('Buyer visibility', () => {
             const { createDraftOrder } = await adminClient.query(createDraftDocument);
             const orderId = createDraftOrder.id;
             await adminClient.query(draftCustomerDocument, { orderId, customerId: companyA.id });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // The draft order belongs to Store B, so the lines are added in Store B
 
             // T_2 is in the Company A catalog of the default Store, but not of Store B
             const hidden = await adminClient.query(draftItemDocument, { orderId, id: 'T_2' });
             expect(hidden.addItemToDraftOrder).toMatchObject({ reason: 'NOT_VISIBLE_TO_BUYER' });
             const visible = await adminClient.query(draftItemDocument, { orderId, id: 'T_1' });
             expect(visible.addItemToDraftOrder).toEqual({ __typename: 'Order' });
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         it('does not add a hidden variant in the Shop API or to a draft order', async () => {

@@ -50,44 +50,41 @@ export function transformJSDocPlugin() {
             }
 
             // Transform JSDoc comments: remove @description/@docsCategory/@docsPage tags
-            const transformed = code.replace(
-                /\/\*\*([\s\S]*?)\*\//g,
-                (match, content) => {
-                    // Only transform JSDoc blocks that have @description
-                    if (!content.includes('@description')) {
-                        return match;
+            const transformed = code.replace(/\/\*\*([\s\S]*?)\*\//g, (match, content) => {
+                // Only transform JSDoc blocks that have @description
+                if (!content.includes('@description')) {
+                    return match;
+                }
+
+                const lines = content.split('\n');
+                const transformedLines = [];
+                let skipNextEmptyLine = false;
+
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i];
+
+                    // Remove @description line entirely
+                    if (line.match(/\s*\*\s*@description\s*$/)) {
+                        skipNextEmptyLine = true;
+                        continue;
                     }
 
-                    const lines = content.split('\n');
-                    const transformedLines = [];
-                    let skipNextEmptyLine = false;
-
-                    for (let i = 0; i < lines.length; i++) {
-                        const line = lines[i];
-
-                        // Remove @description line entirely
-                        if (line.match(/\s*\*\s*@description\s*$/)) {
-                            skipNextEmptyLine = true;
-                            continue;
-                        }
-
-                        // Remove @docsCategory and @docsPage lines
-                        if (line.match(/\s*\*\s*@(docsCategory|docsPage)\s+[\w-]+/)) {
-                            continue;
-                        }
-
-                        // Skip empty line after @description
-                        if (skipNextEmptyLine && line.match(/^\s*\*\s*$/)) {
-                            skipNextEmptyLine = false;
-                            continue;
-                        }
-
-                        transformedLines.push(line);
+                    // Remove @docsCategory and @docsPage lines
+                    if (line.match(/\s*\*\s*@(docsCategory|docsPage)\s+[\w-]+/)) {
+                        continue;
                     }
 
-                    return `/**${transformedLines.join('\n')}*/`;
-                },
-            );
+                    // Skip empty line after @description
+                    if (skipNextEmptyLine && line.match(/^\s*\*\s*$/)) {
+                        skipNextEmptyLine = false;
+                        continue;
+                    }
+
+                    transformedLines.push(line);
+                }
+
+                return `/**${transformedLines.join('\n')}*/`;
+            });
 
             return {
                 code: transformed,

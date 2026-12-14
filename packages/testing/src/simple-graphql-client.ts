@@ -1,5 +1,6 @@
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import {
+    DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_MARKET_CODE_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     DEFAULT_SELLER_HEADER_KEY,
@@ -53,7 +54,7 @@ const LOGIN = gql`
  */
 export class SimpleGraphQLClient {
     private authToken: string;
-    private channelToken: string | null = null;
+    private salesChannelToken: string | null = null;
     private autoScopedStore = false;
     private headers: { [key: string]: any } = {
         'Apollo-Require-Preflight': 'true',
@@ -80,19 +81,32 @@ export class SimpleGraphQLClient {
 
     /**
      * @description
-     * Sets the token of the SalesChannel (formerly the Channel) to be named in each GraphQL
-     * request. It is sent in the SalesChannel token header (`apiOptions.salesChannelTokenKey`).
-     * `null` stops sending the header.
+     * Sets the token of the SalesChannel to be named in each GraphQL request. It is sent in the
+     * SalesChannel token header (`apiOptions.salesChannelTokenKey`). `null` stops sending the
+     * header.
+     *
+     * @since 4.0.0
      */
-    setChannelToken(token: string | null) {
+    setSalesChannelToken(token: string | null) {
         if (this.autoScopedStore) {
             this.setStoreHeader(undefined);
         }
-        this.channelToken = token;
+        this.salesChannelToken = token;
         this.setHeader(
             this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
             token,
         );
+    }
+
+    /**
+     * @description
+     * Sets the SalesChannel token. It sends the same header as
+     * {@link SimpleGraphQLClient.setSalesChannelToken}.
+     *
+     * @deprecated Use `setSalesChannelToken()`. This alias is removed in a later major version.
+     */
+    setChannelToken(token: string | null) {
+        this.setSalesChannelToken(token);
     }
 
     /**
@@ -167,12 +181,12 @@ export class SimpleGraphQLClient {
 
     /**
      * @description
-     * Returns the SalesChannel token set by {@link SimpleGraphQLClient.setChannelToken}, if any.
+     * Returns the SalesChannel token set by {@link SimpleGraphQLClient.setSalesChannelToken}, if any.
      *
      * @since 4.0.0
      */
-    getChannelToken(): string | null {
-        return this.channelToken;
+    getSalesChannelToken(): string | null {
+        return this.salesChannelToken;
     }
 
     /**
@@ -223,7 +237,7 @@ export class SimpleGraphQLClient {
 
     /**
      * @description
-     * Performs a raw HTTP request to the given URL, but also includes the authToken & channelToken
+     * Performs a raw HTTP request to the given URL, but also includes the authToken & SalesChannel token
      * headers if they have been set. Useful for testing non-GraphQL endpoints, e.g. for plugins
      * which make use of REST controllers.
      */
@@ -263,13 +277,7 @@ export class SimpleGraphQLClient {
             if (this.autoScopedStore) {
                 this.setStoreHeader(undefined);
             }
-            await this.query(gql`
-                mutation {
-                    logout {
-                        success
-                    }
-                }
-            `);
+            await this.logoutForUserSwitch();
         }
         const result = await this.query(LOGIN, { username, password });
         const scopes = result.login?.scopes;
@@ -279,7 +287,7 @@ export class SimpleGraphQLClient {
             scopes.stores.length === 1 &&
             scopes.sellers.length === 0 &&
             this.getStoreHeader() === undefined &&
-            this.channelToken === null
+            this.salesChannelToken === null
         ) {
             this.setStoreHeader(scopes.stores[0].storeId);
             this.autoScopedStore = true;
@@ -307,13 +315,53 @@ export class SimpleGraphQLClient {
         if (this.autoScopedStore) {
             this.setStoreHeader(undefined);
         }
-        await this.query(gql`
+        await this.logoutForUserSwitch();
+    }
+
+    /**
+     * Runs the logout mutation; if a test already switched scope headers/tokens to a Store the
+     * outgoing user does not cover, retries logout without those headers and restores them.
+     */
+    private async logoutForUserSwitch() {
+        const logoutMutation = gql`
             mutation {
                 logout {
                     success
                 }
             }
-        `);
+        `;
+        try {
+            await this.query(logoutMutation);
+        } catch (e: unknown) {
+            const isForbidden =
+                e instanceof ClientError &&
+                Array.isArray(e.response?.errors) &&
+                e.response.errors.some((err: any) => err?.extensions?.code === 'FORBIDDEN');
+            if (!isForbidden) {
+                throw e;
+            }
+            const keys = [
+                this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+                this.vendureConfig.apiOptions.channelTokenKey ?? DEFAULT_CHANNEL_TOKEN_KEY,
+                this.vendureConfig.apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY,
+                this.vendureConfig.apiOptions.sellerHeaderKey ?? DEFAULT_SELLER_HEADER_KEY,
+                this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY,
+            ];
+            const saved = new Map<string, any>();
+            for (const key of keys) {
+                if (key in this.headers) {
+                    saved.set(key, this.headers[key]);
+                    delete this.headers[key];
+                }
+            }
+            try {
+                await this.query(logoutMutation);
+            } finally {
+                for (const [key, value] of saved) {
+                    this.headers[key] = value;
+                }
+            }
+        }
     }
 
     private async makeGraphQlRequest(

@@ -58,7 +58,7 @@ import { mergeDeep } from './merge-deep';
  * This `hydrate` method will _also_ automatically take care or translating any
  * translatable entities (e.g. Product, Collection, Facet), and if the `applyProductVariantPrices`
  * options is used (see {@link HydrateOptions}), any related ProductVariant will have the correct
- * Channel-specific prices applied to them.
+ * Store-specific prices applied to them.
  *
  * Custom field relations may also be hydrated:
  *
@@ -322,7 +322,7 @@ export class EntityHydrator {
         for (const relation of missingRelations) {
             const entityType = this.getRelationEntityTypeAtPath(target, relation);
             if (entityType === ProductVariant) {
-                // The prices of the active Channel are loaded when the variant is priced.
+                // The prices of the active Store are loaded when the variant is priced.
                 relationsToAdd.push([relation, 'taxCategory'].join('.'));
             }
         }
@@ -376,7 +376,7 @@ export class EntityHydrator {
     }
 
     /**
-     * Returns the ProductVariants found at a relation path, to which Channel prices should be
+     * Returns the ProductVariants found at a relation path, to which Store prices should be
      * applied. A relation array can contain `null`/`undefined` entries — getRelationEntityAtPath()
      * pushes them deliberately — and only some of its elements may be ProductVariants, so the type
      * is tested per element rather than sampled from element [0]. Sampling [0] was wrong in both

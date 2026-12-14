@@ -12,10 +12,10 @@ This section contains guides for migrating from Vendure v3 to v4. Follow the ste
 | Change | Affects | Guide |
 |---|---|---|
 | A Channel's jobs are split between a Store, its Markets, a SalesChannel and a CustomerPool. Marketplace Seller Channels become Sellers. The storefront token header is `vendure-sales-channel-token`, and `?currencyCode=` no longer chooses the currency. | Database, plugins which read `ctx.channel` or have `ChannelAware` entities, storefronts, marketplaces | [Channels](/developer-guide/migrating-from-v3/channels) |
-| Roles are granted per Channel through role assignments. Customers no longer hold a Customer role. | Database, plugins, Admin API clients, multi-channel storefronts | [Role assignments](/developer-guide/migrating-from-v3/role-assignments) |
+| Roles are granted globally, in a Store or for a Seller, through role assignments. Customers no longer hold a Customer role. | Database, plugins, Admin API clients, multi-store storefronts | [Role assignments](/developer-guide/migrating-from-v3/role-assignments) |
 | TypeORM v1 is the default dependency. TypeORM 0.3 is still supported. | Plugins with custom entities, queries or migrations | [TypeORM v1](/developer-guide/migrating-from-v3/typeorm-v1) |
 | On PostgreSQL, date columns are `timestamptz`. On MySQL and MariaDB, the session time zone is UTC. | PostgreSQL databases, plugins with raw SQL on date columns | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns) |
-| Inventory tracking is set per stock level, variant and channel, and the out-of-stock threshold per channel. `GlobalSettings.trackInventory` and `GlobalSettings.outOfStockThreshold` are removed. | Database, plugins and custom stock strategies, Admin API clients | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking) |
+| Inventory tracking is set per stock level, variant and Store, and the out-of-stock threshold per Store. `GlobalSettings.trackInventory` and `GlobalSettings.outOfStockThreshold` are removed. | Database, plugins and custom stock strategies, Admin API clients | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking) |
 | `order.taxZoneId` gets a foreign key. With UUID ids, `@EntityId()` columns are `uuid`. | Database, plugins with `@EntityId()` columns on UUID ids | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns) |
 | The prices of ProductVariants are PriceList entries. `ProductVariantPrice`, its selection and update strategies, `syncPricesAcrossChannels` and `ProductVariantPriceEvent` are removed. | Database, plugins which read prices, custom price strategies and `ProductVariantPrice` custom fields | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#productvariant-prices-are-pricelist-entries) |
 | A TaxRate targets a country or a Zone, and a country rate wins. `TaxRate.zone` is nullable and `CreateTaxRateInput.zoneId` is optional. | Plugins and Admin API clients which read `TaxRate.zone` or create tax rates | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#tax-rates) |
@@ -89,7 +89,7 @@ On PostgreSQL, set `dbConnectionOptions.synchronize` to `false` for this step: t
 
 See [Storefront migration](/developer-guide/migrating-from-v3/storefront-migration).
 
-**Done when:** your storefront works against v4 on every Channel your Customers use.
+**Done when:** your storefront works against v4 in every Store your Customers use.
 
 ### 8. Finish the steps after go-live
 

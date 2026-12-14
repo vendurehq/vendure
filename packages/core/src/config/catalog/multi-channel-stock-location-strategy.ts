@@ -33,7 +33,7 @@ export class MultiChannelStockLocationStrategy extends BaseStockLocationStrategy
 
     /**
      * @description
-     * Allocates from the active Channel's StockLocations, in their order: first from tracked
+     * Allocates from the active Store's StockLocations, in their order: first from tracked
      * StockLevels, each giving at most `stockOnHand - stockAllocated - outOfStockThreshold`, then
      * whatever is still needed from the first untracked StockLevel. Tracked StockLevels are read
      * under a write lock, so concurrent allocations of the same variant cannot both take the same

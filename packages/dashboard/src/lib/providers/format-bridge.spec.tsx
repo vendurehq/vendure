@@ -1,3 +1,4 @@
+import { getDayPickerLocaleLoader } from '@/vdb/components/data-input/day-picker-locales.js';
 import { i18n, type Messages } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { FormatProvider, useFormatSettings } from '@vendure-io/ui/components/molecules/format-provider';
@@ -6,8 +7,6 @@ import type { Locale } from 'date-fns/locale';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { getDayPickerLocaleLoader } from '@/vdb/components/data-input/day-picker-locales.js';
 
 import { FormatBridge } from './format-bridge.js';
 import { useFormatMessages } from './format-messages.js';

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { ScopeKind } from '../hooks/use-add-role-assignment.js';
 import { useScopeOptions } from '../hooks/use-scope-options.js';
 import { AssignmentScope, scopeKey } from '../utils/role-assignment-scopes.js';
+
 import { useGrantRefusalMessage } from './grant-refusal-message.js';
 import { ScopeEntityCombobox } from './scope-entity-combobox.js';
 

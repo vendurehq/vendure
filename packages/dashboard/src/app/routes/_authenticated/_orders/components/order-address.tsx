@@ -32,7 +32,11 @@ export function OrderAddress({ address }: Readonly<{ address?: OrderAddress }>) 
                 size="sm"
                 icon={<MapPin />}
                 title={<Trans>No address</Trans>}
-                description={<Trans>The address appears here once the customer or an admin adds it to the order.</Trans>}
+                description={
+                    <Trans>
+                        The address appears here once the customer or an admin adds it to the order.
+                    </Trans>
+                }
             />
         );
     }

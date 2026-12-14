@@ -7,7 +7,7 @@ const customFieldInput = { assertWritable: () => Promise.resolve() } as any;
 const serializer = { adminVariant: (_ctx: unknown, variant: unknown) => variant } as any;
 
 describe('CreateVariantTool', () => {
-    it('refuses a parent product the active channel cannot see, and writes nothing', async () => {
+    it('refuses a parent product the active store cannot see, and writes nothing', async () => {
         const create = vi.fn();
         const productService = { findOne: () => Promise.resolve(undefined) } as any;
         const tool = new CreateVariantTool(
@@ -18,16 +18,13 @@ describe('CreateVariantTool', () => {
             serializer,
         );
 
-        const rejection = tool.execute(
-            {} as any,
-            {
-                productId: 42,
-                input: { sku: 'SKU-1', translations: [] },
-            } as any,
-        );
+        const rejection = tool.execute({} as any, {
+            productId: 42,
+            input: { sku: 'SKU-1', translations: [] },
+        });
 
         await expect(rejection).rejects.toBeInstanceOf(UserInputError);
-        await expect(rejection).rejects.toThrowError('Product 42 is not available in the active channel.');
+        await expect(rejection).rejects.toThrowError('Product 42 is not available in the active store.');
         expect(create).not.toHaveBeenCalled();
     });
 });

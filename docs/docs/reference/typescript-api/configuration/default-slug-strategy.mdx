@@ -18,17 +18,16 @@ interface DefaultSlugStrategyOptions {
 
 ### uniqueness
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/configuration/slug-strategy#sluguniquenessscope'>SlugUniquenessScope</a>`} default={`'channel'`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/configuration/slug-strategy#sluguniquenessscope'>SlugUniquenessScope</a>`} default={`'store'`}   />
 
 The scope within which Product and Collection slugs must be unique. Use `'global'` when a
-single storefront shows several channels' products, such as a marketplace built on the
-default channel.
+single storefront shows the products of several Stores.
 
 
 </div>
 ## DefaultSlugStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/entity/default-slug-strategy.ts" sourceLine="53" packageName="@vendure/core" since="3.5.0" />
+<GenerationInfo sourceFile="packages/core/src/config/entity/default-slug-strategy.ts" sourceLine="52" packageName="@vendure/core" since="3.5.0" />
 
 The default strategy for generating slugs. This strategy:
 - Converts to lowercase
@@ -46,7 +45,7 @@ strategy.generate(ctx, { value: "Café Français" }); // "cafe-francais"
 strategy.generate(ctx, { value: "100% Natural" }); // "100-natural"
 ```
 
-Slugs are unique per channel by default. To make them unique across all channels:
+Slugs are unique per Store by default. To make them unique across all Stores:
 
 ```ts
 entityOptions: {

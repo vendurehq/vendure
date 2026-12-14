@@ -31,6 +31,7 @@ import {
 } from '../../ui/dropdown-menu.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select.js';
 import { Separator } from '../../ui/separator.js';
+
 import { ImageDialog } from './image-dialog.js';
 import { TableGridPicker } from './table-grid-picker.js';
 import { ToolbarAction, ToolbarButton, formatShortcut } from './toolbar-button.js';

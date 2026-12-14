@@ -1,6 +1,3 @@
-import { TrashIcon } from 'lucide-react';
-import { toast } from 'sonner';
-
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
 import { PaginatedListDataTableKey } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
@@ -9,9 +6,16 @@ import { AssetFragment } from '@/vdb/graphql/fragments.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { TrashIcon } from 'lucide-react';
+import { toast } from 'sonner';
+
 import { deleteAssetsDocument } from '../assets.graphql.js';
 
-export const DeleteAssetsBulkAction: BulkActionComponent<AssetFragment> = ({ selection, selectedRowIds, table }) => {
+export const DeleteAssetsBulkAction: BulkActionComponent<AssetFragment> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const selectionLength = selectedRowIds.length;

@@ -11,7 +11,7 @@
     "scripts": {
         "watch": "tsc -p ./tsconfig.build.json -w",
         "build": "rimraf lib && tsc -p ./tsconfig.build.json",
-        "lint": "eslint --fix .",
+        "lint": "oxlint --fix .",
         "test": "vitest --run"
     },
     "homepage": "https://www.vendure.io",
@@ -30,7 +30,7 @@
     },
     "devDependencies": {
         "rimraf": "^5.0.5",
-        "typescript": "5.8.2"
+        "typescript": "~7.1.1-rc"
     },
     "nx": {
         "tags": [

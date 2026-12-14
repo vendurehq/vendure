@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigurableOperation, ConfigurableOperationInput } from '@vendure/common/lib/generated-types';
-import { isForeignSecretPlaceholder, REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
+import {
+    isForeignSecretPlaceholder,
+    REDACTED_SECRET_PLACEHOLDER,
+} from '@vendure/common/lib/shared-constants';
 
 import { ConfigurableOperationDef } from '../../../common/configurable-operation';
 import { InternalServerError, UserInputError } from '../../../common/error/errors';
@@ -103,10 +106,7 @@ export class ConfigArgService {
      * resubmitted placeholder), at the cost that such a transient operation cannot see the stored
      * secret of an existing entity — the caller must supply a real value to exercise it.
      */
-    parseInputForExecution(
-        defType: ConfigDefType,
-        input: ConfigurableOperationInput,
-    ): ConfigurableOperation {
+    parseInputForExecution(defType: ConfigDefType, input: ConfigurableOperationInput): ConfigurableOperation {
         const match = this.getByCode(defType, input.code);
         this.validateRequiredFields(input, match);
         return {

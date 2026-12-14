@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     defaultShippingCalculator,
@@ -12,14 +15,10 @@ import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from 
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { FragmentOf } from './graphql/graphql-admin';
 import {
     createPromotionDocument,
     createShippingMethodDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
@@ -28,6 +27,7 @@ import {
     setShippingMethodDocument,
     testOrderFragment,
 } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 
 // OSS-1824: Vendure adds up the totals during a pricing run itself. With taxRounding 'rate-group'
 // the tax is rounded once per rate group, for the totals that promotions see as well as for the
@@ -88,7 +88,7 @@ describe("taxOptions.taxRounding: 'rate-group'", () => {
     });
 
     it('keeps the gross price of a tax-inclusive shipping line, and moves its net', async () => {
-        await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: true } });
+        await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
         const { createShippingMethod } = await adminClient.query(createShippingMethodDocument, {
             input: {
                 code: 'gross-345',

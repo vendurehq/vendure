@@ -42,11 +42,7 @@ export class PriceListResolver {
         @Args() args: QueryPriceListsArgs,
         @Relations(PriceList) relations: RelationPaths<PriceList>,
     ): Promise<PaginatedList<PriceList>> {
-        return this.priceListService.findAll(
-            ctx,
-            (args.options) || undefined,
-            relations,
-        );
+        return this.priceListService.findAll(ctx, args.options || undefined, relations);
     }
 
     @Query()
@@ -63,12 +59,7 @@ export class PriceListResolver {
         @Relations({ entity: PriceListEntry, omit: ['productVariant'] })
         relations: RelationPaths<PriceListEntry>,
     ): Promise<PaginatedList<PriceListEntry>> {
-        return this.priceListService.findEntries(
-            ctx,
-            args.priceListId,
-            (args.options) || undefined,
-            relations,
-        );
+        return this.priceListService.findEntries(ctx, args.priceListId, args.options || undefined, relations);
     }
 
     @Transaction()

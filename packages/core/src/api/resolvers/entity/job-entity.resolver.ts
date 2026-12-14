@@ -38,9 +38,10 @@ export class JobEntityResolver {
             const session = ctx._session as Record<string, any> | undefined;
             copy.ctx = {
                 ...pick(ctx, ['_apiType', '_languageCode', '_authorizedAsOwnerOnly', '_isAuthorized']),
-                // Only the identifying fields: the full Channel can carry custom fields which
-                // are restricted by permission or internal.
-                _channel: ctx._channel ? pick(ctx._channel, ['id', 'code', 'token']) : {},
+                // Only the identifying fields of the Store (or, in a job queued before v4.0, of the
+                // Channel)
+                ...(ctx._store ? { _store: pick(ctx._store, ['id', 'code']) } : {}),
+                ...(ctx._channel ? { _channel: pick(ctx._channel, ['id', 'code']) } : {}),
                 _session: session
                     ? {
                           ...omit(session, ['token']),
@@ -66,11 +67,8 @@ export class JobEntityResolver {
         if (typeof input !== 'object' || input == null) {
             return false;
         }
-        return (
-            typeof input === 'object' &&
-            input.hasOwnProperty('_apiType') &&
-            input.hasOwnProperty('_channel') &&
-            input.hasOwnProperty('_languageCode')
-        );
+        // A context serialized before v4.0 has a `_channel`, and one serialized since has a `_store`
+        // when it has a Store, so neither is required.
+        return input.hasOwnProperty('_apiType') && input.hasOwnProperty('_languageCode');
     }
 }

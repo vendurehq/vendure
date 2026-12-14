@@ -1,28 +1,28 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { Store } from '../../../entity/store/store.entity';
 
 import {
-    ChannelReadinessInput,
     StoreReadinessFinding,
+    StoreReadinessInput,
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
 
 export const sellerCouponCodeClash = defineError<{
-    channel: Channel;
+    store: Store;
     sellerName: string;
     couponCode: string;
 }>({
-    code: 'store.channel.seller-coupon-code-clash',
+    code: 'store.seller-coupon-code-clash',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, sellerName, couponCode }) =>
+    message: ({ store, sellerName, couponCode }) =>
         `The coupon code "${couponCode}" of a promotion of seller "${sellerName}" is also the coupon ` +
-        `code of a promotion of channel "${channel.code}". While the channel's promotion is ` +
+        `code of a promotion of store "${store.code}". While the store's promotion is ` +
         `enabled, a customer who enters the code gets it, not the seller's.`,
 });
 
@@ -34,7 +34,7 @@ export const sellerCouponCodeClash = defineError<{
  * of a soft-deleted Seller are left out.
  */
 export async function checkSellerCouponCodes(
-    { ctx, channel }: ChannelReadinessInput,
+    { ctx, store, storeId }: StoreReadinessInput,
     connection: TransactionalConnection,
 ): Promise<StoreReadinessFinding[]> {
     const qb = connection.getRepository(ctx, Promotion).createQueryBuilder('sellerPromotion');
@@ -45,14 +45,6 @@ export async function checkSellerCouponCodes(
         .where('listing.storeId = :storeId')
         .andWhere('listing.status = :approved')
         .getQuery();
-    const channelPromotions = qb
-        .subQuery()
-        .select('channelPromotion.id')
-        .from(Promotion, 'channelPromotion')
-        .innerJoin('channelPromotion.channels', 'promotionChannel')
-        .where('promotionChannel.id = :storeId')
-        .getQuery();
-    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
     const rows = await qb
         .innerJoin(Seller, 'seller', 'seller.id = sellerPromotion.ownerSellerId')
         .innerJoin(
@@ -65,8 +57,9 @@ export async function checkSellerCouponCodes(
         .andWhere('sellerPromotion.deletedAt IS NULL')
         .andWhere('storePromotion.deletedAt IS NULL')
         .andWhere('storePromotion.ownerSellerId IS NULL')
-        .andWhere(`(storePromotion.ownerStoreId = :storeId OR storePromotion.id IN ${channelPromotions})`)
-        .setParameters({ storeId: channel.id, approved: ListingStatus.APPROVED })
+        // A Promotion applies in the Store which owns it
+        .andWhere('storePromotion.ownerStoreId = :storeId')
+        .setParameters({ storeId, approved: ListingStatus.APPROVED })
         .select('seller.name', 'sellerName')
         .addSelect('sellerPromotion.couponCode', 'couponCode')
         .distinct(true)
@@ -77,8 +70,8 @@ export async function checkSellerCouponCodes(
         toFinding(
             sellerCouponCodeClash,
             StoreReadinessSeverity.WARNING,
-            { channel, sellerName, couponCode },
-            { channelId: channel.id, dashboardUrl: '/promotions' },
+            { store, sellerName, couponCode },
+            { storeId: store.id, dashboardUrl: '/promotions' },
         ),
     );
 }

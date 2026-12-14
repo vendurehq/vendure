@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     DeletionResult,
@@ -31,9 +33,6 @@ import path from 'path';
 import { firstValueFrom, timeout } from 'rxjs';
 import { EntitySubscriberInterface } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { requestCustomerPasswordResetDocument } from './graphql/admin-definitions';
 import { graphql, ResultOf } from './graphql/graphql-admin';
@@ -112,6 +111,9 @@ describe('Customer resolver', () => {
             customerCount: 5,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -990,6 +992,8 @@ describe('Customer resolver', () => {
         it('is refused for a Customer in another customer pool', async () => {
             // verifyCustomerAccount loads the Customer from the active pool, so an administrator
             // on a Store with its own pool must not be able to reach it by id.
+            // A customer pool and a Store of another pool are created in a global context
+            adminClient.setSalesChannelToken(null);
             const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
                 input: { code: 'verify-scope-pool' },
             });

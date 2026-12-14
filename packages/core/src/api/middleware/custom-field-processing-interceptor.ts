@@ -34,6 +34,7 @@ import { findOptionsArrayToObject } from '../../connection/find-options-array-to
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { isColumnDefaultSupported } from '../../entity/register-custom-entity-fields';
+import { restrictToVisibleOrders } from '../../service/helpers/utils/order-utils';
 import { parseContext } from '../common/parse-context';
 import { internal_getRequestContext, RequestContext } from '../common/request-context';
 import { userHasPermissionsOnCustomField } from '../common/user-has-permissions-on-custom-field';
@@ -299,8 +300,8 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
      *
      * A field the administrator cannot read is never compared with the stored value. If it were, the
      * error or its absence would reveal whether a guessed value is the stored value. The order lines are
-     * loaded only from the active Channel, so the comparison reveals nothing about order lines in other
-     * Channels.
+     * loaded only from the Orders a read in the context sees (see `restrictToVisibleOrders()`), so the
+     * comparison reveals nothing about the order lines of other Stores or Sellers.
      */
     private async removeUnchangedProtectedFields(
         ctx: RequestContext,
@@ -334,19 +335,25 @@ export class CustomFieldProcessingInterceptor implements NestInterceptor {
             return;
         }
         const relationFields = [...readonlyFields].filter(config => config.type === 'relation');
-        const orderLines = await injector
-            .get(TransactionalConnection)
+        const connection = injector.get(TransactionalConnection);
+        const visibleLinesQuery = connection
             .getRepository(ctx, OrderLine)
-            .find({
-                where: {
-                    id: In(toCompare.map(({ orderLineId }) => orderLineId)),
-                    // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store id = Channel id.
-                    order: { channels: { id: ctx.storeId } },
-                },
-                relations: findOptionsArrayToObject<OrderLine>(
-                    relationFields.map(config => `customFields.${config.name}`),
-                ),
-            });
+            .createQueryBuilder('line')
+            .select('line.id')
+            .innerJoin('line.order', 'order')
+            .where('line.id IN (:...lineIds)', { lineIds: toCompare.map(({ orderLineId }) => orderLineId) });
+        const visibleLineIds = (await restrictToVisibleOrders(visibleLinesQuery, ctx, 'order').getMany()).map(
+            line => line.id,
+        );
+        if (visibleLineIds.length === 0) {
+            return;
+        }
+        const orderLines = await connection.getRepository(ctx, OrderLine).find({
+            where: { id: In(visibleLineIds) },
+            relations: findOptionsArrayToObject<OrderLine>(
+                relationFields.map(config => `customFields.${config.name}`),
+            ),
+        });
         for (const { customFields, orderLineId } of toCompare) {
             const orderLine = orderLines.find(line => idsAreEqual(line.id, orderLineId));
             if (!orderLine) {

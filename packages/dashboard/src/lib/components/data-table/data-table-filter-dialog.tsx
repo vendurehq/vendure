@@ -12,6 +12,7 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { Trans } from '@lingui/react/macro';
 import { Column } from '@tanstack/react-table';
 import { useEffect, useState } from 'react';
+
 import { DataTableBooleanFilter } from './filters/data-table-boolean-filter.js';
 import { DataTableDateTimeFilter } from './filters/data-table-datetime-filter.js';
 import { DataTableEnumFilter } from './filters/data-table-enum-filter.js';

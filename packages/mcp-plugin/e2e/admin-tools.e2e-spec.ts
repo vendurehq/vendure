@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     Asset,
@@ -28,7 +29,12 @@ import {
     VendureEntity,
 } from '@vendure/core';
 import { McpTool, McpToolMetadata } from '@vendure/mcp-sdk';
-import { createStore, createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import {
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+    SimpleGraphQLClient,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -37,7 +43,6 @@ import { Readable } from 'stream';
 import { SelectQueryBuilder } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';
 import { deriveHashKey, hashLookupToken } from '../src/oauth/token-hash';
 import { McpPlugin } from '../src/plugin';
@@ -284,6 +289,8 @@ describe('MCP built-in admin tools (direct mode)', () => {
         await server.init(testServerInit);
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
+        // The suite creates more Stores, so a Shop API request names its SalesChannel
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         connection = server.app.get(TransactionalConnection);
         const idStrategy = getIdStrategy(server.app.get(ConfigService));
@@ -388,19 +395,26 @@ describe('MCP built-in admin tools (direct mode)', () => {
             baseUrl: baseUrl(),
             issuer: getIssuer(),
             superAdminToken: consentToken,
+            // The grant is in the default Store, whose Market prices the catalog: with several
+            // Stores a grant which names none is global, and has no prices
+            salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
         });
         return flow.access_token;
     }
 
     async function createDraftOrder(): Promise<{ graphqlId: string; id: ID }> {
-        const result = await adminClient.query(gql`
-            mutation {
-                createDraftOrder {
-                    id
-                    state
+        // An Order is in a Store: the default one
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const result = await adminClient
+            .query(gql`
+                mutation {
+                    createDraftOrder {
+                        id
+                        state
+                    }
                 }
-            }
-        `);
+            `)
+            .finally(() => adminClient.setSalesChannelToken(null));
         const idStrategy = getIdStrategy(server.app.get(ConfigService));
         return { graphqlId: result.createDraftOrder.id, id: idStrategy.decodeId(result.createDraftOrder.id) };
     }
@@ -1560,13 +1574,17 @@ describe('MCP built-in admin tools (direct mode)', () => {
         'adjust_stock keeps a concurrent first adjustment at a location without stock',
         async () => {
             const token = await adminAccessToken();
-            const { createStockLocation } = await adminClient.query(gql`
-                mutation {
-                    createStockLocation(input: { name: "adjust-stock-new-location" }) {
-                        id
+            // A location of the default Store, in which the grant adjusts stock
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { createStockLocation } = await adminClient
+                .query(gql`
+                    mutation {
+                        createStockLocation(input: { name: "adjust-stock-new-location" }) {
+                            id
+                        }
                     }
-                }
-            `);
+                `)
+                .finally(() => adminClient.setSalesChannelToken(null));
             const newLocationId = getIdStrategy(server.app.get(ConfigService)).decodeId(
                 createStockLocation.id,
             );
@@ -1624,7 +1642,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         },
     );
 
-    it('get_stock_levels refuses a variant that is not in the active channel', async () => {
+    it('get_stock_levels refuses a variant that is not in the active store', async () => {
         const token = await adminAccessToken();
         // The seeded variant belongs to the default channel only, so once this grant is switched to the
         // second channel the variant is out of scope for it.
@@ -1642,7 +1660,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
 
         expect(response.body.result.isError).toBe(true);
         expect(response.body.result.content[0].text).toContain(
-            `Product variant ${String(variantId)} is not available in the active channel.`,
+            `Product variant ${String(variantId)} is not available in the active store.`,
         );
     });
 
@@ -1733,7 +1751,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         // the generic failure an unhandled database error would produce.
         expect(response.body.result.isError).toBe(true);
         expect(response.body.result.content[0].text).toContain(
-            'Stock location 99999 is not available in the active channel.',
+            'Stock location 99999 is not available in the active store.',
         );
         expect((await stockLevel()).stockOnHand).toBe(before.stockOnHand);
     });

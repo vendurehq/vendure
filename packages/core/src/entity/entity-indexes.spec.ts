@@ -33,6 +33,11 @@ const singlyIndexedColumns = [
     ['search_price', 'productVariantId'],
     ['authentication_method', 'type'],
     ['order_line_reference', 'discriminator'],
+    // Foreign keys which cascade on delete, so that deleting the parent does not scan the table
+    ['session', 'impersonationStoreId'],
+    ['customer_impersonation_code', 'administratorId'],
+    ['customer_impersonation_code', 'customerId'],
+    ['customer_impersonation_code', 'storeId'],
 ] as const;
 
 describe('entity indexes', () => {

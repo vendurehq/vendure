@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { PaymentMethodService } from './services/payment-method.service';
 
 import { ConfigService } from '../config/config.service';
 import { Logger } from '../config/logger/vendure-logger';
@@ -11,6 +10,7 @@ import { withChannelsMigrationHint } from '../migration-utils/channels-migration
 import { assertCustomerPoolsMigrated } from '../migration-utils/v4_0_customer_pools';
 import { assertGlobalStockSettingsMigrated } from '../migration-utils/v4_0_global_stock_settings';
 import { assertOrderPricingSnapshotComplete } from '../migration-utils/v4_0_order_pricing_upgrade';
+import { assertOrderStoresMigrated } from '../migration-utils/v4_0_order_stores';
 import {
     ensureRoleAssignmentDataMigrated,
     hasLegacyRoleTables,
@@ -26,12 +26,13 @@ import {
 } from '../migration-utils/v4_0_stores_prices';
 
 import { AdministratorService } from './services/administrator.service';
-import { ChannelService } from './services/channel.service';
 import { GlobalSettingsService } from './services/global-settings.service';
+import { PaymentMethodService } from './services/payment-method.service';
 import { RoleService } from './services/role.service';
 import { SellerService } from './services/seller.service';
 import { ShippingMethodService } from './services/shipping-method.service';
 import { StockLocationService } from './services/stock-location.service';
+import { StoreService } from './services/store.service';
 import { TaxRateService } from './services/tax-rate.service';
 import { ZoneService } from './services/zone.service';
 
@@ -47,7 +48,7 @@ export class InitializerService {
     constructor(
         private connection: TransactionalConnection,
         private zoneService: ZoneService,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private roleService: RoleService,
         private administratorService: AdministratorService,
         private shippingMethodService: ShippingMethodService,
@@ -65,17 +66,18 @@ export class InitializerService {
         await withChannelsMigrationHint(() => this.assertStockSettingsMigrated());
         await this.assertOrderPricingSnapshotComplete();
         await withChannelsMigrationHint(() => this.assertCustomerPoolsMigrated());
+        await withChannelsMigrationHint(() => this.assertOrderStoresMigrated());
         // IMPORTANT - why manually invoke these init methods rather than just relying on
         // Nest's "onModuleInit" lifecycle hook within each individual service class?
         // The reason is that the order of invocation matters. By explicitly invoking the
-        // methods below, we can e.g. guarantee that the default channel exists
-        // (channelService.initChannels()) before we try to create any roles (which assume that
-        // there is a default Channel to work with.
+        // methods below, we can e.g. guarantee that the first Store exists
+        // (storeService.initStores()) before we try to create the stock locations, which are
+        // assigned to it.
         await this.zoneService.initZones();
         await this.globalSettingsService.initGlobalSettings();
         await this.sellerService.initSellers();
-        // Before initChannels(), which mirrors the default Channel when it creates it or changes
-        // its token: that would hide a database on which the helper has never run.
+        // Before initStores(), which creates a Store on a database without one: that would hide a
+        // v3 database on which the helper has never run.
         await withChannelsMigrationHint(() => this.ensureStoreMirrorInSync());
         // After the Store mirror, since the copied rows refer to the Stores
         await withChannelsMigrationHint(() => this.ensureRoleAssignmentDataMigrated());
@@ -83,7 +85,7 @@ export class InitializerService {
         // After the Store mirror, which writes the base lists that the prices go to
         await withChannelsMigrationHint(() => this.ensureProductVariantPricesMigrated());
         await this.warnAboutLegacyTables();
-        await this.channelService.initChannels();
+        await this.storeService.initStores();
         await this.roleService.initRoles();
         await this.administratorService.initAdministrators();
         await this.shippingMethodService.initShippingMethods();
@@ -145,6 +147,19 @@ export class InitializerService {
     }
 
     /**
+     * Refuses to start while `order.storeId` is missing, or nullable after the v3 tables are gone
+     * (see assertOrderStoresMigrated).
+     */
+    private async assertOrderStoresMigrated() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            await assertOrderStoresMigrated(queryRunner, { warn: message => Logger.warn(message) });
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    /**
      * Refuses to start while an order has no order pricing snapshot, i.e. the v4 migration's
      * backfill hasn't run or finished (see assertOrderPricingSnapshotComplete).
      */
@@ -158,9 +173,9 @@ export class InitializerService {
     }
 
     /**
-     * Refuses to start on a database whose Channels have never been mirrored into Stores, Markets
-     * and SalesChannels, unless synchronize is enabled. Writes the rows of individual Channels which
-     * are missing or differ, and logs a warning (see ensureStoreMirrorInSync).
+     * Refuses to start on a v3 database whose Channels have never been mirrored into Stores,
+     * Markets and SalesChannels, unless synchronize is enabled. Writes the rows of the Channels
+     * which a v3 server created since, and logs a warning (see ensureStoreMirrorInSync).
      */
     private async ensureStoreMirrorInSync() {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
@@ -173,7 +188,7 @@ export class InitializerService {
             await queryRunner.release();
         }
         // The check may have written Stores, and a migration before it may have too
-        this.channelService.clearStoreCaches();
+        this.storeService.clearStoreCaches();
     }
 
     /**

@@ -5,7 +5,9 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { useState } from 'react';
+
 import { withDescription } from '../../../../.storybook/with-description.js';
+
 import { PaginatedListDataTable } from './paginated-list-data-table.js';
 
 // GraphQL query for products list

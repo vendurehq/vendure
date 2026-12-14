@@ -21,7 +21,7 @@ import {
     UseFilters,
 } from '@nestjs/common';
 import {
-    ChannelNotFoundError,
+    SalesChannelNotFoundError,
     ConfigService,
     ExceptionLoggerFilter,
     I18nRequest,
@@ -43,7 +43,6 @@ import { McpOauthMetadataService } from '../oauth/oauth-metadata.service';
 import { McpOauthService } from '../oauth/oauth.service';
 import { McpRateLimiterService, McpRateLimitExceeded } from '../rate-limit/mcp-rate-limiter.service';
 import { McpToolRegistryService } from '../registry/mcp-tool-registry.service';
-import { withRequestContextOverrides } from '../request-context-overrides';
 import { McpShopSessionService } from '../shop-session/mcp-shop-session.service';
 
 import { createMcpServerForRequest } from './mcp-server.factory';
@@ -65,21 +64,20 @@ interface JsonRpcMessage {
     params?: { name?: unknown };
 }
 
-// Converts an invalid channel token to a 400 instead of a 500, keeping Vendure's default response format and logging.
-@Catch(ChannelNotFoundError)
-export class McpChannelTokenExceptionFilter extends ExceptionLoggerFilter {
-    private readonly channelTokenHeader: string;
+// Converts an invalid SalesChannel token to a 400 instead of a 500, keeping Vendure's default response format and logging.
+@Catch(SalesChannelNotFoundError)
+export class McpSalesChannelTokenExceptionFilter extends ExceptionLoggerFilter {
+    private readonly salesChannelTokenHeader: string;
 
     constructor(configService: ConfigService) {
         super(configService);
-        const { salesChannelTokenKey, channelTokenKey } = configService.apiOptions;
-        this.channelTokenHeader = salesChannelTokenKey ?? channelTokenKey;
+        this.salesChannelTokenHeader = configService.apiOptions.salesChannelTokenKey;
     }
 
-    catch(exception: ChannelNotFoundError, host: ArgumentsHost) {
+    catch(exception: SalesChannelNotFoundError, host: ArgumentsHost) {
         return super.catch(
             new BadRequestException(
-                `The ${this.channelTokenHeader} query parameter or header does not name a sales channel of this server.`,
+                `The ${this.salesChannelTokenHeader} query parameter or header does not name a sales channel of this server.`,
             ),
             host,
         );
@@ -94,7 +92,7 @@ export class McpChannelTokenExceptionFilter extends ExceptionLoggerFilter {
  * v2 SDK handler via `toNodeHandler`, passing the resolved Vendure context through the SDK's
  * pass-through `authInfo`.
  */
-@UseFilters(McpChannelTokenExceptionFilter)
+@UseFilters(McpSalesChannelTokenExceptionFilter)
 @Controller('mcp')
 export class McpTransportController {
     private readonly nodeHandler: NodeMcpRequestHandler;
@@ -243,7 +241,7 @@ export class McpTransportController {
         // Before the rate limits, so a valid secret is never blocked by failed or busy traffic from
         // the same address. Only the admin endpoint ever accepts it.
         if (toolset === 'admin' && this.localTrust.verify(this.localTrust.requestOf(req), token)) {
-            const ctx = await this.localTrust.createRequestContext(req, this.getChannelToken(req));
+            const ctx = await this.localTrust.createRequestContext(req, this.getSalesChannelToken(req));
             return { ctx, clientIp, localTrust: true };
         }
 
@@ -314,7 +312,7 @@ export class McpTransportController {
             const ctx = await this.createAnonymousShopContext(
                 req,
                 this.getVendureSessionToken(req.headers),
-                this.getChannelToken(req),
+                this.getSalesChannelToken(req),
             );
             // Preserve the session token from the header in the response so the client can reuse it.
             this.setVendureSessionToken(res, ctx.session?.token);
@@ -509,7 +507,7 @@ export class McpTransportController {
     private async createAnonymousShopContext(
         req: I18nRequest,
         sessionToken?: string,
-        channelToken?: string,
+        salesChannelToken?: string,
     ): Promise<RequestContext> {
         const resolution = await this.shopSession.resolveHeaderToken(sessionToken);
         if (resolution.kind === 'refused') {
@@ -517,14 +515,11 @@ export class McpTransportController {
         }
         // The token may name any SalesChannel, as in a Shop API request. The context has its Store,
         // its SalesChannel and that SalesChannel's default Market, in the requested language.
-        const base = await this.requestContextService.create({
+        return this.requestContextService.create({
             req,
             apiType: 'shop',
-            channelOrToken: channelToken || undefined,
+            salesChannelToken: salesChannelToken || undefined,
             languageCode: getLanguageCodeFromQuery(req),
-        });
-        return withRequestContextOverrides(base, {
-            req,
             session: resolution.session,
             isAuthorized: false,
             authorizedAsOwnerOnly: true,
@@ -549,7 +544,7 @@ export class McpTransportController {
      * Same precedence as core's RequestContextService: the SalesChannel token key, then the
      * deprecated Channel token key, and for each the query parameter before the header.
      */
-    private getChannelToken(req: I18nRequest): string | undefined {
+    private getSalesChannelToken(req: I18nRequest): string | undefined {
         const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
         for (const key of [salesChannelTokenKey, channelTokenKey]) {
             if (!key) {

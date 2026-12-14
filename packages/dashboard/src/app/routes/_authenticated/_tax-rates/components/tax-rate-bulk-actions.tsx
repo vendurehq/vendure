@@ -1,4 +1,5 @@
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.js';
+
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { deleteTaxRatesDocument } from '../tax-rates.graphql.js';
 

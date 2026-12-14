@@ -228,8 +228,9 @@ export function useSavedViews() {
     };
 
     // Use UpdateSettings permission for managing global views
-    const { hasPermissions } = usePermissions();
-    const canManageGlobalViews = hasPermissions(['WriteDashboardGlobalViews']);
+    const { hasGlobalPermissions } = usePermissions();
+    // The global views are a global settings store value, which only a global role assignment may write
+    const canManageGlobalViews = hasGlobalPermissions(['WriteDashboardGlobalViews']);
 
     return {
         savedViewsAreAvailable: settingsStoreIsAvailable,

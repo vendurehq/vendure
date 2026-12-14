@@ -1,7 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { toast } from 'sonner';
-
 import { FacetValueChip } from '@/vdb/components/shared/facet-value-chip.js';
 import { FacetValue, FacetValueSelector } from '@/vdb/components/shared/facet-value-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -15,11 +11,13 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
+import { getDetailQueryOptions } from '@/vdb/framework/page/use-detail-page.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-
-import { getDetailQueryOptions } from '@/vdb/framework/page/use-detail-page.js';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { toast } from 'sonner';
 
 interface EntityWithFacetValues {
     id: string;

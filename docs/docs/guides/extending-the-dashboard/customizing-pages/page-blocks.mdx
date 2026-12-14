@@ -132,13 +132,13 @@ defineDashboardExtension({
             shouldRender: context => {
                 // You can use custom and build-in hooks
                 // in this function
-                const { activeChannel } = useChannel();
+                const { market } = useScope();
 
                 const hasTaxSettings = context.entity?.customFields?.taxSettings
                 // This block will only render if the entity has the
-                // expected custom field data, and the active channel has
+                // expected custom field data, and the active Market has
                 // the given tax setting
-                return hasTaxSettings && activeChannel.pricesIncludeTax === false;
+                return hasTaxSettings && market?.pricesIncludeTax === false;
             },
         },
     ],

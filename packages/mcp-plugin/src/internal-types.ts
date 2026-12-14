@@ -1,4 +1,5 @@
 import type { RequestContext } from '@vendure/core';
+
 import type { DEFAULT_OAUTH_OPTIONS } from './constants';
 import type { McpOauthGrant } from './entities/mcp-oauth-grant.entity';
 import type { McpLoggingOptions, McpOauthOptions, McpPluginOptions, McpRateLimitOptions } from './types';

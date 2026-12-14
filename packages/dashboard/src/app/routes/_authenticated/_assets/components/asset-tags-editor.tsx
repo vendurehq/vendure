@@ -18,7 +18,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Settings2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
+
 import { createTagDocument, tagListDocument } from '../assets.graphql.js';
+
 import { ManageTagsDialog } from './manage-tags-dialog.js';
 
 interface AssetTagsEditorProps {
@@ -84,7 +86,9 @@ export function AssetTagsEditor({
                 multiple
                 value={selectedTags}
                 onValueChange={(next: string[]) => {
-                    const created = next.find(tag => !selectedTags.includes(tag) && !availableTags.includes(tag));
+                    const created = next.find(
+                        tag => !selectedTags.includes(tag) && !availableTags.includes(tag),
+                    );
                     if (created) {
                         if (!createTagMutation.isPending) {
                             createTagMutation.mutate(created);

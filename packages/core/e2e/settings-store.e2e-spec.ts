@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     LanguageCode,
@@ -9,12 +11,9 @@ import {
     SettingsStoreService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { SettingsStoreTestPlugin } from './fixtures/test-plugins/settings-store-test-plugin';
 import {
@@ -25,6 +24,7 @@ import {
     setSettingsStoreValueDocument,
     setSettingsStoreValuesDocument,
 } from './graphql/shared-definitions';
+import { globalScope } from './utils/role-scope';
 
 describe('SettingsStore system', () => {
     const { server, adminClient } = createTestEnvironment(
@@ -170,7 +170,7 @@ describe('SettingsStore system', () => {
         it('should store separate values per Store', async () => {
             await adminClient.asSuperAdmin();
             adminClient.setStoreHeader(undefined);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
 
             const defaultZoneId = 'T_1';
             const storeA = await createStore(adminClient, {
@@ -276,12 +276,43 @@ describe('SettingsStore system', () => {
             expect(sellerNoStoreCtx.store).toBeUndefined();
 
             await expect(settingsStoreService.get(sellerNoStoreCtx, 'test.storeSetting')).rejects.toThrow(
-                'SettingsStoreScopes.store requires a Store-scoped RequestContext',
+                'SettingsStoreScopes.store is not available in a Seller context',
             );
 
             // Restore Store scope for subsequent tests
             adminClient.setStoreHeader(undefined);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        });
+
+        // The values of a Store are shared by its administrators, and a Seller context which names
+        // the Store does not act for it
+        it('does not read or write the values of a Store in a Seller context which names it', async () => {
+            const ctxService = server.app.get(RequestContextService);
+            const settingsStoreService = server.app.get(SettingsStoreService);
+            const seller = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Seller)
+                .findOneOrFail({ where: {} });
+            const sellerInStoreACtx = await ctxService.create({
+                apiType: 'admin',
+                seller,
+                salesChannelToken: 'test-store-a-token',
+            });
+            expect(sellerInStoreACtx.isSellerContext).toBe(true);
+            // The API returns encoded ids, such as `T_2`
+            expect(`T_${String(sellerInStoreACtx.store?.id)}`).toBe(storeAId);
+
+            await expect(settingsStoreService.get(sellerInStoreACtx, 'test.storeSetting')).rejects.toThrow(
+                'SettingsStoreScopes.store is not available in a Seller context',
+            );
+            const setRes = await settingsStoreService.set(sellerInStoreACtx, 'test.storeSetting', 'seller');
+            expect(setRes.result).toBe(false);
+
+            const storeACtx = await ctxService.create({
+                apiType: 'admin',
+                salesChannelToken: 'test-store-a-token',
+            });
+            expect(await settingsStoreService.get(storeACtx, 'test.storeSetting')).toBe('store-a-value');
         });
     });
 
@@ -289,7 +320,7 @@ describe('SettingsStore system', () => {
         it('should store separate values per user per Store', async () => {
             await adminClient.asSuperAdmin();
             adminClient.setStoreHeader(undefined);
-            adminClient.setChannelToken('test-store-a-token');
+            adminClient.setSalesChannelToken('test-store-a-token');
 
             // Set value as superadmin in Store A
             await adminClient.query(setSettingsStoreValueDocument, {
@@ -297,7 +328,7 @@ describe('SettingsStore system', () => {
             });
 
             // Switch to Store B
-            adminClient.setChannelToken('test-store-b-token');
+            adminClient.setSalesChannelToken('test-store-b-token');
             // Should not see Store A value
             const { getSettingsStoreValue: emptyValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
@@ -314,7 +345,7 @@ describe('SettingsStore system', () => {
 
             // Switch to test2 user in Store B
             await adminClient.asUserWithCredentials('test2@test.com', 'password');
-            adminClient.setChannelToken('test-store-b-token');
+            adminClient.setSalesChannelToken('test-store-b-token');
 
             // Should not see superadmin's value
             const { getSettingsStoreValue: emptyUserValue } = await adminClient.query(
@@ -341,7 +372,7 @@ describe('SettingsStore system', () => {
 
             // Switch back to superadmin in Store B
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken('test-store-b-token');
+            adminClient.setSalesChannelToken('test-store-b-token');
             const { getSettingsStoreValue: superadminTestValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
                 {
@@ -351,7 +382,7 @@ describe('SettingsStore system', () => {
             expect(superadminTestValue).toBe('superadmin-store-b');
 
             // Switch to Store A
-            adminClient.setChannelToken('test-store-a-token');
+            adminClient.setSalesChannelToken('test-store-a-token');
             const { getSettingsStoreValue: superadminStoreAValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
                 {
@@ -368,7 +399,7 @@ describe('SettingsStore system', () => {
             // Unauthenticated context (even with a Store) throws
             const unauthStoreCtx = await ctxService.create({
                 apiType: 'admin',
-                channelOrToken: 'test-store-a-token',
+                salesChannelToken: 'test-store-a-token',
             });
             expect(unauthStoreCtx.activeUserId).toBeUndefined();
             expect(unauthStoreCtx.store).toBeDefined();
@@ -408,14 +439,14 @@ describe('SettingsStore system', () => {
                 'SettingsStoreScopes.userAndStore requires a Store-scoped RequestContext',
             );
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 
     describe('Bulk operations', () => {
         it('should get multiple values', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const result = await adminClient.query(getSettingsStoreValuesDocument, {
                 keys: ['test.globalSetting', 'test.userSetting'],
@@ -515,6 +546,9 @@ describe('SettingsStore system', () => {
     describe('Permission handling', () => {
         it('should reject users without required permissions', async () => {
             await adminClient.asSuperAdmin();
+            // A Role created in a global context is global, so that it can be assigned globally: a
+            // global field is written with the permissions of a global role assignment only
+            adminClient.setSalesChannelToken(null);
 
             // Create a role with limited permissions (no CreateAdministrator permission)
             const { createRole } = await adminClient.query(createRoleDocument, {
@@ -532,9 +566,10 @@ describe('SettingsStore system', () => {
                     lastName: 'User',
                     emailAddress: 'limited@test.com',
                     password: 'password',
-                    roleIds: [createRole.id],
+                    roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
                 },
             });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             // Switch to limited user
             await adminClient.asUserWithCredentials('limited@test.com', 'password');

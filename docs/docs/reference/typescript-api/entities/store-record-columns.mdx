@@ -21,7 +21,7 @@ export class ShoppingList extends VendureEntity implements StoreRecord {
 ```
 
 A Store record is not deleted with its Store: the foreign key uses RESTRICT, so deleting a
-Channel whose Store still has records returns `NOT_DELETED`, naming the tables.
+Store which still has records returns `NOT_DELETED`, naming the tables.
 
 ```ts title="Signature"
 function StoreRecordColumns(): void

@@ -48,11 +48,11 @@ import { useInsightsRefresh } from '@/vdb/hooks/use-insights-refresh.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { z } from '@/vdb/lib/zod.js';
 import { useLingui as useLinguiRuntime } from '@lingui/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { endOfDay, startOfMonth } from 'date-fns';
-import { z } from '@/vdb/lib/zod.js';
 import { PlusIcon, Sparkles, SquarePen, XIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

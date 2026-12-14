@@ -2,13 +2,13 @@
 title: "Asset"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/asset/asset.entity.ts" sourceLine="34" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/asset/asset.entity.ts" sourceLine="33" packageName="@vendure/core" />
 
 An Asset represents a file such as an image which can be associated with certain other entities
 such as Products.
 
 ```ts title="Signature"
-class Asset extends VendureEntity implements Taggable, ChannelAware, Owned, HasCustomFields, Translatable {
+class Asset extends VendureEntity implements Taggable, Owned, HasCustomFields, Translatable {
     constructor(input?: DeepPartial<Asset>)
     ownerStoreId: ID | null;
     ownerStore?: Store | null;
@@ -27,10 +27,6 @@ class Asset extends VendureEntity implements Taggable, ChannelAware, Owned, HasC
     @ManyToMany(type => Tag)
     @JoinTable()
     tags: Tag[];
-    @ManyToMany(type => Channel)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
     @OneToMany(type => Collection, collection => collection.featuredAsset)
     featuredInCollections?: Collection[];
     @OneToMany(type => ProductVariant, productVariant => productVariant.featuredAsset)
@@ -47,7 +43,7 @@ class Asset extends VendureEntity implements Taggable, ChannelAware, Owned, HasC
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Taggable`](/reference/typescript-api/entities/interfaces#taggable), [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`Owned`](/reference/typescript-api/entities/interfaces#owned), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable)
+* Implements: [`Taggable`](/reference/typescript-api/entities/interfaces#taggable), [`Owned`](/reference/typescript-api/entities/interfaces#owned), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable)
 
 
 
@@ -123,11 +119,6 @@ class Asset extends VendureEntity implements Taggable, ChannelAware, Owned, HasC
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/tag#tag'>Tag</a>[]`}   />
 
 
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
 ### featuredInCollections
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>[]`}   />
@@ -152,9 +143,9 @@ class Asset extends VendureEntity implements Taggable, ChannelAware, Owned, HasC
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomAssetFields>) => Promise<Partial<CustomAssetFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the Asset's Store-scoped custom fields in a Channel, or `undefined` if
-it is not assigned to that Channel. An Asset loaded with a RequestContext already has the
-values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
+Returns the values of the Asset's Store-scoped custom fields in a Store, or `undefined` if
+it is not assigned to that Store. An Asset loaded with a RequestContext already has the
+values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### translations
 
 <MemberInfo kind="property" type={`Array<Translation<<a href='/reference/typescript-api/entities/asset#asset'>Asset</a>>>`}   />

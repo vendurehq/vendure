@@ -5,6 +5,7 @@ import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+
 import { useSavedViews } from '../../hooks/use-saved-views.js';
 import { SavedView } from '../../types/saved-views.js';
 import {
@@ -21,6 +22,7 @@ import {
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs.js';
+
 import { ColumnConfig } from './data-table-context.js';
 import { GlobalViewsSheet } from './global-views-sheet.js';
 import { SaveViewDialog } from './save-view-dialog.js';
@@ -187,12 +189,7 @@ export const DataTableViewsTabs: React.FC = () => {
                         {canUpdateAppliedView ? <Trans>Unsaved changes</Trans> : <Trans>Unsaved view</Trans>}
                     </Chip>
                     {canUpdateAppliedView && (
-                        <Button
-                            variant="secondary"
-                            size="xs"
-                            disabled={updating}
-                            onClick={handleUpdateView}
-                        >
+                        <Button variant="secondary" size="xs" disabled={updating} onClick={handleUpdateView}>
                             <Trans>Update view</Trans>
                         </Button>
                     )}

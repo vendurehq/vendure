@@ -22,6 +22,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
+
 import {
     DataTableFacetedFilterProps,
     FacetedFilterChip,

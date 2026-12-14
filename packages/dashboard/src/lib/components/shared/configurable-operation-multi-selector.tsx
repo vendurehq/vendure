@@ -14,6 +14,7 @@ import { DefinedInitialDataOptions, useQuery, UseQueryOptions } from '@tanstack/
 import { ConfigurableOperationInput as ConfigurableOperationInputType } from '@vendure/common/lib/generated-types';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+
 import { ConfigurableOperationInput } from './configurable-operation-input.js';
 import { getInitialConfigArgValue } from './configurable-operation-utils.js';
 

@@ -5,12 +5,6 @@
 export const API_PORT = 3000;
 export const ADMIN_API_PATH = 'admin-api';
 export const SHOP_API_PATH = 'shop-api';
-/**
- * @deprecated Part of the v4 Channel redesign: there is no default Channel code in v4. Test
- * `ctx.isGlobal` instead of comparing a Channel's code with this. It stays exported while the
- * default Channel still exists.
- */
-export const DEFAULT_CHANNEL_CODE = '__default_channel__';
 export const SUPER_ADMIN_ROLE_CODE = '__super_admin_role__';
 export const SUPER_ADMIN_ROLE_DESCRIPTION = 'SuperAdmin';
 export const SUPER_ADMIN_USER_IDENTIFIER = 'superadmin';
@@ -82,3 +76,17 @@ export function isForeignSecretPlaceholder(value: unknown): boolean {
  * Vendure APIs add stacks to their errors. `vendure dev` sets it for the server it starts.
  */
 export const INCLUDE_STACK_IN_ERRORS_ENV_VAR = 'VENDURE_INCLUDE_STACK_IN_ERRORS';
+
+/**
+ * The TypeScript versions supported by Vendure. @vendure/cli and @vendure/dashboard use the
+ * TypeScript 7.1 API at runtime, and new projects install TypeScript with this range, so
+ * that a project only installs a single copy of TypeScript.
+ *
+ * It accepts the 7.1 release candidate (7.1.1-rc) and the 7.1.x releases from 7.1.1, but not
+ * the daily `7.1.0-dev.*` builds or 7.2 prereleases, because TypeScript minor versions often
+ * introduce breaking changes. When 7.1 stable is released, only the lockfile must change.
+ *
+ * The `typescript` dependency ranges in the @vendure/cli and @vendure/dashboard package.json
+ * files must be identical. This is checked by a unit test in @vendure/cli.
+ */
+export const TYPESCRIPT_VERSION_RANGE = '~7.1.1-rc';

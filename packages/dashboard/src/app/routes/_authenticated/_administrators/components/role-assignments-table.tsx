@@ -18,6 +18,7 @@ import {
     RoleAssignmentValue,
     scopeKey,
 } from '../utils/role-assignment-scopes.js';
+
 import { AddRoleAssignment } from './add-role-assignment.js';
 
 export interface RoleAssignmentRow extends RoleAssignmentValue {
@@ -233,7 +234,7 @@ export function RoleAssignmentsTable({
                                                 type="button"
                                                 variant="link"
                                                 size="sm"
-                                                // eslint-disable-next-line button-repaint/no-restricted-syntax -- an inline text link: no Button size has the line height
+                                                // eslint-disable-next-line vendure/button-repaint-syntax -- an inline text link: no Button size has the line height
                                                 className="h-auto px-1"
                                                 onClick={() => toggleExpanded(group.roleId)}
                                             >

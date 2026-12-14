@@ -534,7 +534,7 @@ function requestPricingCache(ctx: RequestContext): Map<string, OrderPricingRunRe
  * A stable hash of everything a pricing run reads: the lines with their
  * prices, quotes, adjustments, charges, tax lines and custom fields; the shipping lines and surcharges with
  * theirs; coupon codes, addresses, customer, tax target and the Order's custom fields; the
- * channel, currency and price basis of the request; and the run's reason, options, changed lines,
+ * store, currency and price basis of the request; and the run's reason, options, changed lines,
  * shipping selection, candidate promotions and previous values.
  */
 export function orderPricingFingerprint(
@@ -613,6 +613,11 @@ export function orderPricingFingerprint(
         customerId: id(order.customerId),
         taxZoneId: id(order.taxZoneId),
         taxCountryCode: order.taxCountryCode ?? null,
+        sellerTaxTargets: (order.sellerTaxTargets ?? []).map(t => [
+            id(t.sellerId),
+            id(t.taxZoneId),
+            t.taxCountryCode,
+        ]),
         orderCurrencyCode: order.currencyCode ?? null,
         orderCustomFields: order.customFields,
         // The Order is priced in a context of its own Market

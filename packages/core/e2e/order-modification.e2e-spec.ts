@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     AdjustmentType,
     ErrorCode,
@@ -37,8 +40,6 @@ import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from 
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { manualFulfillmentHandler } from '../src/config/fulfillment/manual-fulfillment-handler';
 import { orderFixedDiscount } from '../src/config/promotion/actions/order-fixed-discount-action';
 
@@ -70,7 +71,6 @@ import {
     getProductVariantListDocument,
     getStockMovementDocument,
     modifyOrderDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
     updatePromotionDocument,
     updateTaxRateDocument,
@@ -82,6 +82,7 @@ import {
     testOrderWithPaymentsFragment,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
@@ -1885,12 +1886,7 @@ describe('Order modification', () => {
         }
 
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: 'T_1',
-                    pricesIncludeTax: true,
-                },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
         });
 
         it('without promotion', async () => {
@@ -4001,7 +3997,7 @@ describe('Order modification', () => {
                 ]);
                 try {
                     const order = await createDiscountedOrderInModifyingState(2);
-                    // The frozen Order carries one Promotion which is still active in the Channel
+                    // The frozen Order carries one Promotion which is still active in the Store
                     // and one which is not.
                     await disablePromotion(secondPromoId);
 
@@ -4027,7 +4023,7 @@ describe('Order modification', () => {
         // #890 — after a quantity drop, a percentage order discount is that percentage of what is left
         describe('a 10% order discount after a quantity drop', () => {
             // The football's price depends on the tests before this one, so the exact amounts are
-            // computed from the line's net price. The Channel's prices exclude tax, so the discount
+            // computed from the line's net price. The Market's prices exclude tax, so the discount
             // is net, and roundMoney() rounds each amount once.
             async function dropToOneUnit(
                 freezePromotions: boolean | undefined,

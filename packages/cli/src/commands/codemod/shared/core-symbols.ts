@@ -39,7 +39,7 @@ export function getCoreSymbolName(type: Type): string | undefined {
  * True if the identifier refers to a symbol declared in `@vendure/core`, following imports.
  */
 export function isCoreSymbol(node: Node): boolean {
-    return isDeclaredInCore(resolvedSymbol(node));
+    return isDeclaredInCore(resolvedSymbol(node)) || unresolvedCoreName(node) !== undefined;
 }
 
 /**
@@ -48,7 +48,38 @@ export function isCoreSymbol(node: Node): boolean {
  */
 export function coreSymbolName(node: Node): string | undefined {
     const symbol = resolvedSymbol(node);
-    return symbol && isDeclaredInCore(symbol) ? symbol.getName() : undefined;
+    return symbol && isDeclaredInCore(symbol) ? symbol.getName() : unresolvedCoreName(node);
+}
+
+/**
+ * The imported name of a symbol that is imported from `@vendure/core` but does not resolve, which
+ * happens in a project that upgraded its packages before running the codemod: the v4 core no
+ * longer declares what the v3 code imports, such as `ChannelAware`. A name that resolves to a
+ * declaration is never matched here.
+ */
+function unresolvedCoreName(node: Node): string | undefined {
+    const symbol = node.getSymbol();
+    if (!symbol?.isAlias()) {
+        return undefined;
+    }
+    const target = symbol.getAliasedSymbol();
+    if (target?.getDeclarations().length) {
+        return undefined;
+    }
+    for (const declaration of symbol.getDeclarations()) {
+        const importDeclaration = Node.isImportSpecifier(declaration)
+            ? declaration.getImportDeclaration()
+            : undefined;
+        // The package must resolve itself: an uninstalled package says nothing about its names
+        if (
+            Node.isImportSpecifier(declaration) &&
+            importDeclaration?.getModuleSpecifierValue() === '@vendure/core' &&
+            importDeclaration.getModuleSpecifierSourceFile()
+        ) {
+            return declaration.getName();
+        }
+    }
+    return undefined;
 }
 
 function resolvedSymbol(node: Node) {

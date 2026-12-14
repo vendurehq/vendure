@@ -9,7 +9,7 @@
  * - onApplicationBootstrap: sequential strategy `.init()` fan-out + a DB query
  *
  * Written in plain JS (decorators invoked manually) so benchmark runs measure
- * compiled-JS cost only, with no ts-node overhead.
+ * compiled-JS cost only, with no TypeScript compilation overhead.
  */
 const { Entity, Column } = require('typeorm');
 const { Resolver, Query } = require('@nestjs/graphql');
@@ -32,7 +32,7 @@ function createHeavyPlugins(core, count = 20) {
         Entity()(EntityClass);
 
         // --- resolvers ---
-        const makeResolver = (queryName) => {
+        const makeResolver = queryName => {
             const ResolverClass = class {
                 constructor(connection) {
                     this.connection = connection;
@@ -102,8 +102,16 @@ function createHeavyPlugins(core, count = 20) {
                 resolvers: [shopResolver],
             },
             configuration: config => {
-                config.customFields.Product.push({ name: `benchProductField${i}`, type: 'string', nullable: true });
-                config.customFields.Customer.push({ name: `benchCustomerField${i}`, type: 'string', nullable: true });
+                config.customFields.Product.push({
+                    name: `benchProductField${i}`,
+                    type: 'string',
+                    nullable: true,
+                });
+                config.customFields.Customer.push({
+                    name: `benchCustomerField${i}`,
+                    type: 'string',
+                    nullable: true,
+                });
                 return config;
             },
             compatibility: '>0.0.0',

@@ -2,39 +2,36 @@
 title: "ChannelAssignmentService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/channel-assignment.service.ts" sourceLine="132" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/channel-assignment.service.ts" sourceLine="129" packageName="@vendure/core" since="4.0.0" />
 
-Reads and writes the channel assignment rows of [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entities: one row per
-(entity, Channel), holding the data which belongs to the entity in that Channel. See
-[ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment).
+Reads and writes the Store assignment rows of entities: one row per (entity, Store), holding the
+data which belongs to the entity in that Store. See [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment).
 
-This service is generic: it works for any ChannelAware entity which has a channel assignment
-entity declared with [ChannelAssignmentEntity](/reference/typescript-api/entities/channel-assignment-entity#channelassignmententity), or a Store assignment entity declared with
-[StoreAssignmentEntity](/reference/typescript-api/entities/store-assignment-entity#storeassignmententity). A Store assignment row is keyed by its Store, and each Store has the
-id of the Channel it mirrors, so the `channelId` arguments below also name the Store of those rows.
+This service is generic: it works for any entity which has a Store assignment entity declared
+with [StoreAssignmentEntity](/reference/typescript-api/entities/store-assignment-entity#storeassignmententity). The `channelId` arguments below name the Store of the rows.
 
 Reads of single rows made in the same tick are batched into one query per entity type and
-Channel, so GraphQL field resolvers can read per-channel data without N+1 queries. Results are
+Store, so GraphQL field resolvers can read per-store data without N+1 queries. Results are
 not cached, so a read always sees the current rows.
 
 ```ts title="Signature"
 class ChannelAssignmentService implements OnApplicationBootstrap, OnApplicationShutdown {
-    constructor(connection: TransactionalConnection, requestContextCache: RequestContextCacheService, configService: ConfigService)
+    constructor(connection: TransactionalConnection, requestContextCache: RequestContextCacheService, configService: ConfigService, eventBus: EventBus)
     onApplicationBootstrap() => ;
     onApplicationShutdown() => ;
     getMetadata(entityType: AnyEntity) => ChannelAssignmentMetadata | undefined;
-    getAssignment(ctx: RequestContext, entityType: AnyEntity, entityOrId: ID | { id: ID }, channelId: ID = ctx.channelId) => Promise<T | undefined>;
-    getAssignments(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelId: ID = ctx.channelId) => Promise<Map<string, T>>;
+    getAssignment(ctx: RequestContext, entityType: AnyEntity, entityOrId: ID | { id: ID }, channelId: ID | undefined = getAssignmentScopeId(ctx)) => Promise<T | undefined>;
+    getAssignments(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelId: ID | undefined = getAssignmentScopeId(ctx)) => Promise<Map<string, T>>;
     getIdsListedInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID, condition: StoreCatalogCondition = 'listed') => Promise<Set<string>>;
-    storeCatalogCondition(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition) => string | undefined;
+    storeCatalogCondition(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition, ctx?: RequestContext) => string | undefined;
     trackStoreListing(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => Promise<() => Promise<(entityId: ID) => StoreListingChange>>;
-    restrictToChannel(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, channelId: ID) => void;
-    storeCatalogConditionOrThrow(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition) => string;
+    restrictToStoreMembers(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, channelId: ID) => void;
+    storeCatalogConditionOrThrow(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition, ctx?: RequestContext) => string;
     getStoreIdsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds?: ID[], options?: StoreMembershipOptions) => Promise<Map<string, string[]>>;
-    getChannelsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], relations?: FindOptionsRelations<Channel>, options?: StoreMembershipOptions) => Promise<Map<string, Channel[]>>;
     getStoreIdsWithImplicitMembership(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds: ID[]) => Promise<Map<string, string[]>>;
     relistInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => ;
-    getStoreOfChannel(ctx: RequestContext, channelId: ID) => Promise<Store>;
+    assignToStores(ctx: RequestContext, entityType: Type<T>, entityId: ID, storeIds: ID[], assignmentData?: Record<string, unknown>) => Promise<T>;
+    removeFromStores(ctx: RequestContext, entityType: Type<T>, entityId: ID, storeIds: ID[]) => Promise<T | undefined>;
     getAssignmentsByChannel(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[]) => Promise<Map<string, Map<string, T>>>;
     update(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelIds: ID[], values: Partial<Omit<T, AssignmentKeys>>) => Promise<void>;
     assertWritable(entityType: AnyEntity, values: object) => ChannelAssignmentMetadata;
@@ -74,20 +71,20 @@ Returns how the channel assignment rows of the given entity type are stored, or 
 the entity has no channel assignment entity.
 ### getAssignment
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityOrId: <a href='/reference/typescript-api/common/id#id'>ID</a> | { id: <a href='/reference/typescript-api/common/id#id'>ID</a> }, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = ctx.channelId) => Promise<T | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityOrId: <a href='/reference/typescript-api/common/id#id'>ID</a> | { id: <a href='/reference/typescript-api/common/id#id'>ID</a> }, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = getAssignmentScopeId(ctx)) => Promise<T | undefined>`}   />
 
-Returns the assignment row of the entity in the given Channel (defaults to the active
-Channel), or `undefined` if the entity is not assigned to that Channel. Calls made in the
+Returns the assignment row of the entity in the given Store (defaults to the active
+Store), or `undefined` if the entity is not assigned to that Store. Calls made in the
 same tick are batched into one query.
 
 If an entity is passed which was loaded by a ListQueryBuilder list with the
-`loadChannelAssignment` option, scoped to the same Channel, the row loaded with it is
+`loadChannelAssignment` option, scoped to the same Store, the row loaded with it is
 returned without a query.
 ### getAssignments
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = ctx.channelId) => Promise<Map<string, T>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = getAssignmentScopeId(ctx)) => Promise<Map<string, T>>`}   />
 
-Returns the assignment rows of the given entities in one Channel, keyed by entity id.
+Returns the assignment rows of the given entities in one Store, keyed by entity id.
 ### getIdsListedInStore
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a> = 'listed') => Promise<Set<string>>`}  since="4.0.0"  />
@@ -99,7 +96,7 @@ it has a row in the Store. ProductStoreEvent, CollectionStoreEvent and [ListingE
 instead, such as `offered`, which a Seller's Listing meets too.
 ### storeCatalogCondition
 
-<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>) => string | undefined`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => string | undefined`}  since="4.0.0"  />
 
 Adds the parameters of an SQL condition to the query, and returns the condition: that the
 Product, ProductVariant or Collection at `alias` is a member of the Store (`'member'`), or is
@@ -112,6 +109,12 @@ listed in it (`'listed'`). Returns undefined for any other entity.
 - A member is listed unless its row in the Store takes it off sale: `enabled: false` for a
   Product or Collection, a Listing that is not `APPROVED` for a ProductVariant. The Shop API
   also requires the entity's own `enabled` flag, where it has one.
+
+When `ctx` is an API request's context in the Store, the condition takes the Store's
+`globalCatalog` from `ctx.store` rather than reading the Store's row, which gives a simpler
+plan for a `SELECTED` Store. That value can be up to `storeCacheTtl` old on another
+instance after the Store changes. A job's context always reads the row. Leave `ctx` out
+where the condition must see a change made earlier in the same request.
 ### trackStoreListing
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<() => Promise<(entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => <a href='/reference/typescript-api/events/event-types#storelistingchange'>StoreListingChange</a>>>`}  since="4.0.0"  />
@@ -129,17 +132,17 @@ const listingChanges = await channelAssignmentService.trackStoreListing(ctx, Pro
 const changeOf = await listingChanges();
 changeOf(product.id); // { before: true, after: false }
 ```
-### restrictToChannel
+### restrictToStoreMembers
 
 <MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => void`}  since="4.0.0"  />
 
-Limits the query to the entities at `alias` which are in the Channel: for a Product,
-ProductVariant or Collection, the members of the Store with the Channel's id (see
-`ChannelAssignmentService.storeCatalogCondition`); for any other ChannelAware entity,
-those assigned to the Channel.
+Limits the query to the entities at `alias` which are in the Store: for a Product,
+ProductVariant or Collection, the members of the Store (see
+`ChannelAssignmentService.storeCatalogCondition`); for any other entity with a Store
+assignment entity, those assigned to the Store.
 ### storeCatalogConditionOrThrow
 
-<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>) => string`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => string`}  since="4.0.0"  />
 
 Like `ChannelAssignmentService.storeCatalogCondition`, but throws for an entity other
 than a Product, ProductVariant or Collection.
@@ -151,13 +154,6 @@ Returns the ids of the Stores of which each of the given Products or Collections
 (see `ChannelAssignmentService.storeCatalogCondition`), keyed by entity id, in one query.
 Limited to the given Stores, if any. A Seller's `APPROVED` Listing makes a ProductVariant and
 its Product members, unless `options.sellerOffers` is `false`.
-### getChannelsOfMembers
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], relations?: FindOptionsRelations<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>, options?: <a href='/reference/typescript-api/service-helpers/store-membership-options#storemembershipoptions'>StoreMembershipOptions</a>) => Promise<Map<string, <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]>>`}  since="4.0.0"  />
-
-Returns the Channels of the Stores of which each of the given Products, Collections or
-ProductVariants is a member, keyed by entity id. It does not check that the entities are in
-the active Store.
 ### getStoreIdsWithImplicitMembership
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<Map<string, string[]>>`}  since="4.0.0"  />
@@ -172,50 +168,65 @@ Store, so it is taken off sale with a row with `enabled: false` instead.
 
 Puts the given Products or Collections back on sale in a Store which lists them without a
 row, by setting `enabled: true` on their rows there. Removing one from such a Store wrote a
-row with `enabled: false` (see `ChannelService.removeFromChannels()`). Disabling a Product in
-the Store writes the same row, so this also undoes an earlier `enabledInChannel: false`.
-### getStoreOfChannel
+row with `enabled: false` (see `removeFromStores()`). Disabling a Product in the Store writes
+the same row, so this also undoes an earlier `enabledInChannel: false`.
+### assignToStores
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], assignmentData?: Record<string, unknown>) => Promise<T>`}  since="4.0.0"  />
 
-Returns the Store which an assignment input names by a Channel id, such as the target of
-`assignProductsToChannel`.
+Assigns the entity to the given Stores, writing its assignment rows there, and publishes a
+[StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) for an entity which is scoped to Stores by its rows (such as
+Product, Collection and StockLocation). It does not check permissions: the caller has.
+
+A new row starts with a copy of the data of an existing one: the active Store's if the entity
+has a row there, otherwise any. If `assignmentData` is given, it is then applied to the
+entity's rows in all the given Stores, new or existing. `assignmentData` may only contain
+per-Store data properties, and is validated before anything is written.
+### removeFromStores
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<T | undefined>`}  since="4.0.0"  />
+
+Removes the entity from the given Stores, deleting its assignment rows there, and publishes a
+[StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) as `assignToStores()` does. A Product, Collection or
+ProductVariant stays in a Store which lists it without a row, such as a Store with
+`globalCatalog: ALL`, so removing it there writes a row which takes it off sale (`enabled:
+false`, or a `PAUSED` Listing) instead. It does not check permissions: the caller has.
 ### getAssignmentsByChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<Map<string, Map<string, T>>>`}   />
 
-Returns the assignment rows of the given entities in every Channel they are assigned to,
-keyed by entity id and then Channel id. Used e.g. by search indexers.
+Returns the assignment rows of the given entities in every Store they are assigned to,
+keyed by entity id and then Store id. Used e.g. by search indexers.
 ### update
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], values: Partial<Omit<T, AssignmentKeys>>) => Promise<void>`}   />
 
-Updates the data columns of existing assignment rows. Never assigns an entity to a Channel.
-Throws if `values` contains anything but per-channel data properties (see
+Updates the data columns of existing assignment rows. Never assigns an entity to a Store.
+Throws if `values` contains anything but per-store data properties (see
 `assertWritable`).
 ### assertWritable
 
 <MemberInfo kind="method" type={`(entityType: AnyEntity, values: object) => ChannelAssignmentMetadata`}   />
 
-Throws unless every key of `values` is a per-channel data property of the entity's channel
-assignment entity. The key columns (entity id, Channel id) define the assignment itself and
-are changed via `ChannelService.assignToChannels()` / `removeFromChannels()`.
+Throws unless every key of `values` is a per-Store data property of the entity's assignment
+entity. The key columns (entity id, Store id) define the assignment itself and are changed
+with `assignToStores()` and `removeFromStores()`.
 ### copyAssignment
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, fromChannelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, toChannelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}   />
 
 Copies the data columns of the entity's assignment row in `fromChannelId` to its rows in
-`toChannelIds`. Called by `ChannelService.assignToChannels()` so that an entity newly assigned
-to a Channel starts with the data it has in a Channel it was already assigned to.
+`toChannelIds`. Called by `assignToStores()` so that an entity newly assigned to a Store starts
+with the data it has in a Store it was already assigned to.
 
 `unique` Store-scoped custom fields are not copied: the value may already be used by another
-entity in the target Channel, so the target row keeps its own value (the column default).
+entity in the target Store, so the target row keeps its own value (the column default).
 ### updateCustomFields
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, values: Record<string, unknown>) => Promise<void>`}   />
 
-Writes Store-scoped custom field values to the entity's assignment row in the given Store
-(or, for Channel rows, Channel). Relation fields take the related entity (or `{ id }`), or
+Writes Store-scoped custom field values to the entity's assignment row in the given Store.
+Relation fields take the related entity (or `{ id }`), or
 `null`. A global entity in a Store whose `globalCatalog` is `ALL` has no row there: the
 first write inserts one (an override row), which makes it an explicit member of the Store,
 so it stays in the Store if `globalCatalog` later becomes `SELECTED`.
@@ -235,12 +246,12 @@ a query.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityOrId: <a href='/reference/typescript-api/common/id#id'>ID</a> | { id: <a href='/reference/typescript-api/common/id#id'>ID</a> }, options: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><any> = {}) => Promise<Record<string, unknown> | undefined>`}   />
 
 Returns the values of the entity's Store-scoped custom fields in a Store (the active Store by
-default; `options.channelId` is the id of the Store, or of the Channel for an entity with
-Channel assignment rows), or `undefined` if the entity is not in that Store. An entity which
+default; `options.channelId` is the id of the Store), or `undefined` if the entity is not in
+that Store. An entity which
 is in the Store without a row there, as a global Product is in a Store whose `globalCatalog`
 is `ALL`, reads the fields' `defaultValue`s. Relation fields are only set if they are listed
-in `options.relations`. A global context without a Store reads `undefined`, and one
-without a Channel (e.g. `RequestContext.empty()`) throws unless a Store is given.
+in `options.relations`. A context without a Store, such as `RequestContext.empty()`, reads
+`undefined` unless a Store is given.
 
 Entities expose this as a typed method, e.g. `product.getChannelCustomFields(ctx)`. An entity
 loaded with a RequestContext already has the values of its Store on `customFields`, so this
@@ -284,8 +295,8 @@ values of their input once the entity is assigned.
 
 Returns the custom field values to give a copy of the entity, as `customFields` input of its
 create method, e.g. in an [EntityDuplicator](/reference/typescript-api/configuration/entity-duplicator#entityduplicator): its ordinary custom fields, plus its
-Store-scoped ones in the active Channel. `unique` Store-scoped fields are left out, since
-the copy is created in the same Channel.
+Store-scoped ones in the active Store. `unique` Store-scoped fields are left out, since
+the copy is created in the same Store.
 ### getMetadataByEntityName
 
 <MemberInfo kind="method" type={`(entityName: string) => ChannelAssignmentMetadata | undefined`}   />
@@ -295,14 +306,14 @@ Like `ChannelAssignmentService.getMetadata`, looked up by entity name, e.g. `'Pr
 
 <MemberInfo kind="method" type={`(entityType: AnyEntity) => ChannelAssignmentMetadata`}   />
 
-Like `ChannelAssignmentService.getMetadata`, but throws if the entity has no channel
+Like `ChannelAssignmentService.getMetadata`, but throws if the entity has no store
 assignment entity.
 ### getLoadedAssignment
 
 <MemberInfo kind="method" type={`(entityType: AnyEntity, entity: object, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => T | undefined`}   />
 
 Returns the assignment row loaded onto the entity by a ListQueryBuilder list with the
-`loadChannelAssignment` option, if it is the row of the given Channel, or of the Store with
+`loadChannelAssignment` option, if it is the row of the given Store, or of the Store with
 that id for an entity whose assignments are scoped to the Store.
 
 

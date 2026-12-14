@@ -18,7 +18,6 @@ export function getStoreIdsOfSeller(
     cache: RequestContextCacheService,
     sellerId: ID,
 ): Promise<ID[]> {
-    // TODO(v4-channels P6-1): provisional (Q9), a Seller reaches the Stores of its approved Listings, computed per request.
     return cache.get(ctx, `ListingService.storeIdsOfSeller:${String(sellerId)}`, () =>
         connection
             .getRepository(ctx, Listing)

@@ -3,21 +3,22 @@ import { INestApplicationContext } from '@nestjs/common';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import {
-    Channel,
     Country,
     PaymentMethod,
     Product,
     ShippingMethod,
+    Store,
     TaxCategory,
     TaxRate,
     Zone,
 } from '../../entity';
 import { SeedSentinelService } from '../../service/helpers/seed-sentinel/seed-sentinel.service';
-import { ChannelService } from '../../service/services/channel.service';
 import { CountryService } from '../../service/services/country.service';
+import { MarketService } from '../../service/services/market.service';
 import { PaymentMethodService } from '../../service/services/payment-method.service';
 import { ShippingMethodService } from '../../service/services/shipping-method.service';
 import { StockLocationService } from '../../service/services/stock-location.service';
+import { StoreService } from '../../service/services/store.service';
 import { TaxCategoryService } from '../../service/services/tax-category.service';
 import { TaxRateService } from '../../service/services/tax-rate.service';
 import { ZoneService } from '../../service/services/zone.service';
@@ -29,14 +30,14 @@ import { presetDatabaseNotEmptyError } from './seed-errors';
 
 /**
  * @description
- * Applies a base-data preset to the default Channel, in one transaction. The preset's data and the
+ * Applies a base-data preset to the only Store, in one transaction. The preset's data and the
  * `vendure.seed.preset` sentinel commit together, or nothing is written.
  *
  * It refuses with a {@link SeedError}:
  *
  * - `core.preset-unknown` or `core.preset-invalid-option` when the name or the options are wrong;
  * - `core.preset-database-not-empty` when the database is not empty: it has countries, zones,
- *   tax categories or rates, shipping or payment methods, products, more than one Channel, or a
+ *   tax categories or rates, shipping or payment methods, products, more than one Store, or a
  *   preset sentinel.
  *
  * Errors are never swallowed: any failure rolls the transaction back and is thrown.
@@ -64,7 +65,8 @@ export async function applyPreset(
     const sentinels = app.get(SeedSentinelService);
     const services: PresetServices = {
         configService: app.get(ConfigService),
-        channelService: app.get(ChannelService),
+        storeService: app.get(StoreService),
+        marketService: app.get(MarketService),
         zoneService: app.get(ZoneService),
         countryService: app.get(CountryService),
         taxCategoryService: app.get(TaxCategoryService),
@@ -81,11 +83,11 @@ export async function applyPreset(
         const countries = await connection.getRepository(txCtx, Country).count();
         const zones = await connection.getRepository(txCtx, Zone).count();
         const taxRates = await connection.getRepository(txCtx, TaxRate).count();
-        const channels = await connection.getRepository(txCtx, Channel).count();
+        const stores = await connection.getRepository(txCtx, Store).count();
         const taxCategories = await connection.getRepository(txCtx, TaxCategory).count();
         const shippingMethods = await connection.getRepository(txCtx, ShippingMethod).count();
         const paymentMethods = await connection.getRepository(txCtx, PaymentMethod).count();
-        // Deleted products count too: changing the channel currency rewrites their prices.
+        // Deleted products count too: changing the Market's currency rewrites their prices.
         const products = await connection.getRepository(txCtx, Product).count();
         const existing = {
             countries,
@@ -96,10 +98,10 @@ export async function applyPreset(
             paymentMethods,
             products,
         };
-        if (appliedPreset || channels > 1 || Object.values(existing).some(count => count > 0)) {
+        if (appliedPreset || stores > 1 || Object.values(existing).some(count => count > 0)) {
             throw presetDatabaseNotEmptyError({
                 ...existing,
-                channels,
+                stores,
                 appliedPreset: appliedPreset?.name,
             });
         }

@@ -9,20 +9,14 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { BeforeInsert, Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 
-import type { RequestContext } from '../../api/common/request-context';
 import { Calculated } from '../../common/calculated-decorator';
 import { InternalServerError } from '../../common/error/errors';
 import { OrderPricingStatus, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
-import { ChannelAware } from '../../common/types/common-types';
+import { StoreRecord } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import type { OrderPricingProblem } from '../../config/order/order-pricing-strategy';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { CustomOrderFields } from '../custom-entity-fields';
 import { Customer } from '../customer/customer.entity';
 import { EntityId } from '../entity-id.decorator';
@@ -38,9 +32,32 @@ import { SalesChannel } from '../sales-channel/sales-channel.entity';
 import { Seller } from '../seller/seller.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
+import { StoreRecordColumns } from '../store-record/store-record-columns.decorator';
 import { Store } from '../store/store.entity';
 import { Surcharge } from '../surcharge/surcharge.entity';
 import { Zone } from '../zone/zone.entity';
+
+/**
+ * @description
+ * The tax target of a {@link Seller}'s lines the last time an Order was calculated, stored in
+ * `Order.sellerTaxTargets`.
+ *
+ * @docsCategory entities
+ * @since 4.0.0
+ */
+export interface OrderSellerTaxTarget {
+    sellerId: ID;
+    /**
+     * @description
+     * The tax Zone of the Seller's lines.
+     */
+    taxZoneId: ID;
+    /**
+     * @description
+     * The tax country of the Seller's lines, or an empty string if there was none.
+     */
+    taxCountryCode: string;
+}
 
 /**
  * @description
@@ -53,8 +70,9 @@ import { Zone } from '../zone/zone.entity';
  *
  * @docsCategory entities
  */
+@StoreRecordColumns()
 @Entity()
-export class Order extends VendureEntity implements ChannelAware, HasCustomFields {
+export class Order extends VendureEntity implements HasCustomFields, StoreRecord {
     constructor(input?: DeepPartial<Order>) {
         super(input);
     }
@@ -67,18 +85,14 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      * The {@link Store} the Order belongs to. It is set when the Order is created, from the Store
      * of the context. A seller Order belongs to the seller's Store.
      *
-     * The column is nullable only so that the v4 migration can add it to a v3 database before
-     * the Stores exist. `migrateOrdersToStores()` fills it, and Vendure always sets it.
+     * The v4 migration adds the column nullable to a v3 database, before the Stores exist.
+     * `migrateOrdersToStores()` fills it, and `removeLegacyChannelTables()` makes it NOT NULL.
      *
      * @since 4.0.0
      */
-    // TODO(v4-channels P11-2): non-null, with StoreRecordColumns, once Order reads filter on the Store instead of the Channel join.
-    @Index()
-    @ManyToOne(type => Store, { nullable: true, onDelete: 'RESTRICT' })
-    store?: Store | null;
+    store?: Store;
 
-    @EntityId({ nullable: true })
-    storeId?: ID | null;
+    storeId: ID;
 
     /**
      * @description
@@ -268,22 +282,6 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     /**
      * @description
-     * Returns the values of the Order's Store-scoped custom fields in a Channel, or `undefined` if
-     * it is not assigned to that Channel. An Order loaded with a RequestContext already has the
-     * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
-     * for when to use this method, and its options.
-     *
-     * @since 4.0.0
-     */
-    getChannelCustomFields(
-        ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomOrderFields>,
-    ): Promise<Partial<CustomOrderFields> | undefined> {
-        return readChannelCustomFields(ctx, Order, this, options);
-    }
-
-    /**
-     * @description
      * The Zone used for the tax calculation the last time the Order was calculated. It is
      * set to `null` if that Zone is deleted, so the next calculation applies the active tax Zone.
      *
@@ -309,10 +307,20 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
     @Column({ type: 'varchar', nullable: true })
     taxCountryCode?: string | null;
 
-    @ManyToMany(type => Channel)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
+    /**
+     * @description
+     * The tax target of each {@link Seller} with lines on the Order, the last time the Order was
+     * calculated: the Zone and the country that the {@link TaxZoneStrategy} gave for the Seller's
+     * {@link TaxOrigin}. They are to a Seller's lines what `taxZoneId` and `taxCountryCode` are to
+     * the shop's lines. In a Market whose prices include tax, when a Seller's target changes while
+     * the Order is a cart, the Seller's lines are priced again, so that their prices are converted
+     * between gross and net. A placed Order keeps the tax its lines were paid with. `null` until
+     * the first calculation with a Seller's line.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    sellerTaxTargets?: OrderSellerTaxTarget[] | null;
 
     @OneToMany(type => OrderModification, modification => modification.order)
     modifications: OrderModification[];

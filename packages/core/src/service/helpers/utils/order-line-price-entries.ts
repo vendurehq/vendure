@@ -50,21 +50,21 @@ export async function getOrderLinePriceEntries(
               relations: { productVariant: { product: true, taxCategory: true } },
           })
         : [];
+    const [pricedKitVariants, pricedLineVariants] = await Promise.all([
+        Promise.all(groups.map(group => priceVariant(group.productVariant, group.sellerId ?? null))),
+        Promise.all(lines.map(line => priceVariant(line.productVariant, line.sellerId ?? null))),
+    ]);
     const kits = new Map<string, { group: OrderLineGroup; variant: ProductVariant }>();
-    for (const group of groups) {
+    groups.forEach((group, i) => {
         kits.set(String(group.id), {
             group,
-            variant: await priceVariant(group.productVariant, group.sellerId ?? null),
+            variant: pricedKitVariants[i],
         });
-    }
-    const entries: OrderLinePriceEntry[] = [];
-    for (const line of lines) {
-        entries.push({
-            line,
-            variant: await priceVariant(line.productVariant, line.sellerId ?? null),
-            isNewLine: isNewLine(line),
-            kit: line.groupId != null ? kits.get(String(line.groupId)) : undefined,
-        });
-    }
-    return entries;
+    });
+    return lines.map((line, i) => ({
+        line,
+        variant: pricedLineVariants[i],
+        isNewLine: isNewLine(line),
+        kit: line.groupId != null ? kits.get(String(line.groupId)) : undefined,
+    }));
 }

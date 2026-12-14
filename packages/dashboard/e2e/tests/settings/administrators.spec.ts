@@ -3,7 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInDefaultStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Administrators have a password field and a role assignment builder
@@ -167,6 +167,11 @@ test.describe('Administrator role assignments at scale', () => {
         await fixtures?.cleanUp();
     });
 
+    // In the default Store, a shared Role's scope picker starts on that Store
+    test.beforeEach(async ({ page, browser }) => {
+        await startInDefaultStore(page, browser);
+    });
+
     const roleRow = (page: Page) =>
         page.getByTestId('role-assignment-row').filter({ hasText: roleDescription });
 
@@ -262,6 +267,11 @@ test.describe('Administrator role assignment scopes', () => {
         await fixtures?.cleanUp();
     });
 
+    // In the default Store, a shared Role's scope picker starts on that Store
+    test.beforeEach(async ({ page, browser }) => {
+        await startInDefaultStore(page, browser);
+    });
+
     const roleRow = (page: Page) =>
         page.getByTestId('role-assignment-row').filter({ hasText: roleDescription });
     const scopeSelect = (page: Page) => page.getByRole('combobox', { name: 'Scope' });
@@ -293,7 +303,7 @@ test.describe('Administrator role assignment scopes', () => {
         await openAddRow(page);
         // A shared role starts on the active Store, the default one
         await expect(scopeSelect(page)).toHaveValue('STORE');
-        await page.getByRole('button', { name: 'Remove Default channel' }).click();
+        await page.getByRole('button', { name: 'Remove default-store' }).click();
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await page.getByPlaceholder('Search Stores...').fill(storeCode);
         // The search is debounced, so wait for the unfiltered page of Stores to go

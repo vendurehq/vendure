@@ -1,12 +1,21 @@
-import { VendureImage } from '@/vdb/components/shared/vendure-image.js';
 import {
     PaginatedListDataTable,
     PaginatedListDataTableKey,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { VendureImage } from '@/vdb/components/shared/vendure-image.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
-import { EmptyMediaIllustration, ErrorIllustration, NoResultsIllustration } from '@/vdb/components/ui/illustrations.js';
-import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/vdb/components/ui/input-group.js';
+import {
+    EmptyMediaIllustration,
+    ErrorIllustration,
+    NoResultsIllustration,
+} from '@/vdb/components/ui/illustrations.js';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupButton,
+    InputGroupInput,
+} from '@/vdb/components/ui/input-group.js';
 import {
     Pagination,
     PaginationContent,
@@ -19,8 +28,8 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { ToggleGroup, ToggleGroupItem } from '@/vdb/components/ui/toggle-group.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { PageActionBar } from '@/vdb/framework/layout-engine/page-layout.js';
 import { api } from '@/vdb/graphql/api.js';
@@ -30,26 +39,28 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { formatFileSize } from '@/vdb/lib/utils.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { Link } from '@tanstack/react-router';
+import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { useDebounce } from '@uidotdev/usehooks';
 import { useRememberedListTotal } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { SkeletonLine } from '@vendure-io/ui/components/molecules/state-views/skeleton-parts';
 import { ChevronRight, LayoutGrid, LayoutList, Search, Upload, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DragEvent, memo, useCallback, useMemo, useRef, useState } from 'react';
-import { AssetUploadModal } from './asset-upload-modal.js';
 import { useDropzone } from 'react-dropzone';
+
 import {
     AssetGridTagFilter,
     AssetTagFacetedFilter,
 } from '../../../../app/routes/_authenticated/_assets/components/asset-tag-filter.js';
+
 import {
     adaptAssetBulkActions,
     AssetBulkActions,
     type AssetBulkActionsInput,
     type BulkActionsInput,
 } from './asset-bulk-actions.js';
+import { AssetUploadModal } from './asset-upload-modal.js';
 
 const getAssetListDocument = graphql(
     `
@@ -275,7 +286,15 @@ export function AssetGallery({
         setPage(1);
     }
 
-    const queryKey = ['AssetGallery', page, itemsPerPage, debouncedSearch, assetType, gridSelectedTags, sorting];
+    const queryKey = [
+        'AssetGallery',
+        page,
+        itemsPerPage,
+        debouncedSearch,
+        assetType,
+        gridSelectedTags,
+        sorting,
+    ];
 
     // Query for assets
     const { data, isLoading, isError, error, refetch } = useQuery({
@@ -296,9 +315,7 @@ export function AssetGallery({
                 skip: (page - 1) * itemsPerPage,
                 take: itemsPerPage,
                 filter: Object.keys(filter).length > 0 ? filter : undefined,
-                sort: sorting[0]
-                    ? { [sorting[0].id]: sorting[0].desc ? 'DESC' : 'ASC' }
-                    : undefined,
+                sort: sorting[0] ? { [sorting[0].id]: sorting[0].desc ? 'DESC' : 'ASC' } : undefined,
             };
 
             if (gridSelectedTags.length > 0) {
@@ -413,7 +430,8 @@ export function AssetGallery({
         setPage(1);
     };
 
-    const hasActiveFilters = search.trim().length > 0 || assetType !== AssetType.ALL || gridSelectedTags.length > 0;
+    const hasActiveFilters =
+        search.trim().length > 0 || assetType !== AssetType.ALL || gridSelectedTags.length > 0;
     // The unfiltered total of the last visit, so the first load draws as many skeleton
     // cards as this page will have. A filtered load keeps the unfiltered total.
     const rememberedTotal = useRememberedListTotal(
@@ -449,375 +467,395 @@ export function AssetGallery({
 
     return (
         <>
-            <div className={`relative isolate flex flex-col w-full ${fixedHeight ? 'h-[600px]' : 'h-full'} ${className}`}>
-            {showHeader && (
-                <div className="space-y-4 mb-4 flex-shrink-0">
-                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-                        {viewMode === 'grid' && (
-                            <div className="flex min-h-8.5 min-w-0 flex-1 flex-col justify-center">
-                                {/* Replace-on-select: while assets are selected the bulk
+            <div
+                className={`relative isolate flex flex-col w-full ${fixedHeight ? 'h-[600px]' : 'h-full'} ${className}`}
+            >
+                {showHeader && (
+                    <div className="space-y-4 mb-4 flex-shrink-0">
+                        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                            {viewMode === 'grid' && (
+                                <div className="flex min-h-8.5 min-w-0 flex-1 flex-col justify-center">
+                                    {/* Replace-on-select: while assets are selected the bulk
                                     bar takes the search bar's place, matching the data
                                     table's list-view treatment. */}
-                                <AnimatePresence initial={false} mode="wait">
-                                    {displayBulkActions && selected.length > 0 ? (
-                                        <motion.div key="bulk-actions" {...headerRowFade}>
-                                            <AssetBulkActions
-                                                selection={selected}
-                                                bulkActions={adaptedBulkActions}
-                                                clearSelection={clearSelection}
-                                                frame="plain"
-                                            />
-                                        </motion.div>
-                                    ) : (
-                                        <motion.div key="search" {...headerRowFade}>
-                                            <InputGroup>
-                                                <InputGroupAddon>
-                                                    <Search />
-                                                </InputGroupAddon>
-                                                <InputGroupInput
-                                                    placeholder={t`Search assets...`}
-                                                    value={search}
-                                                    onChange={e => {
-                                                        setSearch(e.target.value);
-                                                        setPage(1);
-                                                    }}
+                                    <AnimatePresence initial={false} mode="wait">
+                                        {displayBulkActions && selected.length > 0 ? (
+                                            <motion.div key="bulk-actions" {...headerRowFade}>
+                                                <AssetBulkActions
+                                                    selection={selected}
+                                                    bulkActions={adaptedBulkActions}
+                                                    clearSelection={clearSelection}
+                                                    frame="plain"
                                                 />
-                                                {hasActiveFilters && (
-                                                    <InputGroupAddon align="inline-end">
-                                                        <Tooltip>
-                                                            <TooltipTrigger
-                                                                render={
-                                                                    <InputGroupButton
-                                                                        size="icon-xs"
-                                                                        onClick={clearFilters}
-                                                                        aria-label={t`Clear filters`}
-                                                                    />
-                                                                }
-                                                            >
-                                                                <X />
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>
-                                                                <Trans>Clear filters</Trans>
-                                                            </TooltipContent>
-                                                        </Tooltip>
+                                            </motion.div>
+                                        ) : (
+                                            <motion.div key="search" {...headerRowFade}>
+                                                <InputGroup>
+                                                    <InputGroupAddon>
+                                                        <Search />
                                                     </InputGroupAddon>
-                                                )}
-                                            </InputGroup>
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </div>
-                        )}
+                                                    <InputGroupInput
+                                                        placeholder={t`Search assets...`}
+                                                        value={search}
+                                                        onChange={e => {
+                                                            setSearch(e.target.value);
+                                                            setPage(1);
+                                                        }}
+                                                    />
+                                                    {hasActiveFilters && (
+                                                        <InputGroupAddon align="inline-end">
+                                                            <Tooltip>
+                                                                <TooltipTrigger
+                                                                    render={
+                                                                        <InputGroupButton
+                                                                            size="icon-xs"
+                                                                            onClick={clearFilters}
+                                                                            aria-label={t`Clear filters`}
+                                                                        />
+                                                                    }
+                                                                >
+                                                                    <X />
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>
+                                                                    <Trans>Clear filters</Trans>
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        </InputGroupAddon>
+                                                    )}
+                                                </InputGroup>
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                            )}
 
-                        <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-                            {viewMode === 'grid' && (
-                                <Select
-                                    items={{
-                                        [AssetType.ALL]: t`All types`,
-                                        [AssetType.IMAGE]: t`Images`,
-                                        [AssetType.VIDEO]: t`Video`,
-                                        [AssetType.BINARY]: t`Binary`,
-                                    }}
-                                    value={assetType}
-                                    onValueChange={value => {
-                                        if (value != null) {
-                                            setAssetType(value);
+                            <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+                                {viewMode === 'grid' && (
+                                    <Select
+                                        items={{
+                                            [AssetType.ALL]: t`All types`,
+                                            [AssetType.IMAGE]: t`Images`,
+                                            [AssetType.VIDEO]: t`Video`,
+                                            [AssetType.BINARY]: t`Binary`,
+                                        }}
+                                        value={assetType}
+                                        onValueChange={value => {
+                                            if (value != null) {
+                                                setAssetType(value);
+                                                setPage(1);
+                                            }
+                                        }}
+                                    >
+                                        <SelectTrigger className="w-[150px]">
+                                            <SelectValue placeholder={t`Asset type`} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value={AssetType.ALL}>
+                                                <Trans>All types</Trans>
+                                            </SelectItem>
+                                            <SelectItem value={AssetType.IMAGE}>
+                                                <Trans>Images</Trans>
+                                            </SelectItem>
+                                            <SelectItem value={AssetType.VIDEO}>
+                                                <Trans>Video</Trans>
+                                            </SelectItem>
+                                            <SelectItem value={AssetType.BINARY}>
+                                                <Trans>Binary</Trans>
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                )}
+                                {viewMode === 'grid' && (
+                                    <AssetGridTagFilter
+                                        selectedTags={gridSelectedTags}
+                                        onTagsChange={tags => {
+                                            setGridSelectedTags(tags);
                                             setPage(1);
-                                        }
-                                    }}
-                                >
-                                    <SelectTrigger className="w-[150px]">
-                                        <SelectValue placeholder={t`Asset type`} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value={AssetType.ALL}><Trans>All types</Trans></SelectItem>
-                                        <SelectItem value={AssetType.IMAGE}><Trans>Images</Trans></SelectItem>
-                                        <SelectItem value={AssetType.VIDEO}><Trans>Video</Trans></SelectItem>
-                                        <SelectItem value={AssetType.BINARY}><Trans>Binary</Trans></SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            )}
-                            {viewMode === 'grid' && (
-                                <AssetGridTagFilter
-                                    selectedTags={gridSelectedTags}
-                                    onTagsChange={tags => {
-                                        setGridSelectedTags(tags);
-                                        setPage(1);
-                                    }}
-                                />
-                            )}
-                            {onViewModeChange && (
-                                <ToggleGroup
-                                    value={[viewMode]}
-                                    onValueChange={values => {
-                                        if (values.length > 0) {
-                                            onViewModeChange(values[0] as AssetViewMode);
-                                        }
-                                    }}
-                                    variant="outline"
-                                    aria-label={t`View`}
-                                >
-                                    <ToggleGroupItem value="grid" aria-label={t`Grid view`}>
-                                        <LayoutGrid className="h-4 w-4" />
-                                    </ToggleGroupItem>
-                                    <ToggleGroupItem value="list" aria-label={t`List view`}>
-                                        <LayoutList className="h-4 w-4" />
-                                    </ToggleGroupItem>
-                                </ToggleGroup>
-                            )}
-                            <PageActionBar>
-                                <ActionBarItem itemId="upload-assets-button">
-                                    <Button type="button" onClick={openFileDialog} className="whitespace-nowrap">
-                                        <Upload className="h-4 w-4 mr-2" />
-                                        <Trans>Upload</Trans>
-                                    </Button>
-                                </ActionBarItem>
-                            </PageActionBar>
+                                        }}
+                                    />
+                                )}
+                                {onViewModeChange && (
+                                    <ToggleGroup
+                                        value={[viewMode]}
+                                        onValueChange={values => {
+                                            if (values.length > 0) {
+                                                onViewModeChange(values[0] as AssetViewMode);
+                                            }
+                                        }}
+                                        variant="outline"
+                                        aria-label={t`View`}
+                                    >
+                                        <ToggleGroupItem value="grid" aria-label={t`Grid view`}>
+                                            <LayoutGrid className="h-4 w-4" />
+                                        </ToggleGroupItem>
+                                        <ToggleGroupItem value="list" aria-label={t`List view`}>
+                                            <LayoutList className="h-4 w-4" />
+                                        </ToggleGroupItem>
+                                    </ToggleGroup>
+                                )}
+                                <PageActionBar>
+                                    <ActionBarItem itemId="upload-assets-button">
+                                        <Button
+                                            type="button"
+                                            onClick={openFileDialog}
+                                            className="whitespace-nowrap"
+                                        >
+                                            <Upload className="h-4 w-4 mr-2" />
+                                            <Trans>Upload</Trans>
+                                        </Button>
+                                    </ActionBarItem>
+                                </PageActionBar>
+                            </div>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
 
-            {/* Grid selection is gallery-owned; list selection is owned by DataTable.
+                {/* Grid selection is gallery-owned; list selection is owned by DataTable.
                 With the header shown, the bulk bar swaps into the search bar's slot
                 above; this standalone bar covers headerless galleries. */}
-            {viewMode === 'grid' && displayBulkActions && !showHeader ? (
-                <AssetBulkActions
-                    selection={selected}
-                    bulkActions={adaptedBulkActions}
-                    clearSelection={clearSelection}
-                />
-            ) : null}
+                {viewMode === 'grid' && displayBulkActions && !showHeader ? (
+                    <AssetBulkActions
+                        selection={selected}
+                        bulkActions={adaptedBulkActions}
+                        clearSelection={clearSelection}
+                    />
+                ) : null}
 
-            <div
-                {...(viewMode === 'grid'
-                    ? getRootProps()
-                    : {
-                          onDragEnter: handleListDragEnter,
-                          onDragOver: handleListDragOver,
-                          onDragLeave: handleListDragLeave,
-                          onDrop: handleListDrop,
-                      })}
-                className={`
+                <div
+                    {...(viewMode === 'grid'
+                        ? getRootProps()
+                        : {
+                              onDragEnter: handleListDragEnter,
+                              onDragOver: handleListDragOver,
+                              onDragLeave: handleListDragLeave,
+                              onDrop: handleListDrop,
+                          })}
+                    className={`
                     ${fixedHeight ? 'flex-grow overflow-y-auto' : ''}
                     ${isAssetDropActive ? 'ring-2 ring-primary bg-primary/5' : ''}
                     relative rounded-md transition-[box-shadow,background-color] duration-fast ease-default
                 `}
-            >
-                {viewMode === 'grid' && <input {...getInputProps()} />}
+                >
+                    {viewMode === 'grid' && <input {...getInputProps()} />}
 
-                {isAssetDropActive && (
-                    <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-10 flex flex-col items-center justify-center rounded-md">
-                        <Upload className="h-12 w-12 text-primary mb-2" />
-                        <p className="text-center font-medium"><Trans>Drop files here to upload</Trans></p>
+                    {isAssetDropActive && (
+                        <div className="absolute inset-0 bg-background/80 backdrop-blur-sm z-10 flex flex-col items-center justify-center rounded-md">
+                            <Upload className="h-12 w-12 text-primary mb-2" />
+                            <p className="text-center font-medium">
+                                <Trans>Drop files here to upload</Trans>
+                            </p>
+                        </div>
+                    )}
+
+                    {viewMode === 'list' ? (
+                        <AssetListDataTable
+                            selectable={selectable}
+                            displayBulkActions={displayBulkActions}
+                            bulkActions={adaptedBulkActions}
+                            page={page}
+                            itemsPerPage={itemsPerPage}
+                            sorting={sorting}
+                            columnFilters={columnFilters}
+                            selectedItems={selected}
+                            onPageChange={(nextPage, nextPageSize) => {
+                                setPage(nextPage);
+                                if (nextPageSize !== itemsPerPage) {
+                                    setItemsPerPage(nextPageSize);
+                                    onPageSizeChange?.(nextPageSize);
+                                }
+                            }}
+                            onSortChange={setSorting}
+                            onFilterChange={setColumnFilters}
+                            onSelectionChange={handleSelectionChange}
+                        />
+                    ) : (
+                        <AssetGridView
+                            assets={assets}
+                            isLoading={isLoading}
+                            skeletonCount={skeletonCount}
+                            isError={isError}
+                            error={error}
+                            retry={refetch}
+                            selectable={selectable}
+                            hasActiveFilters={hasActiveFilters}
+                            clearFilters={clearFilters}
+                            openFileDialog={openFileDialog}
+                            selectedIds={selectedIds}
+                            onSelectAsset={handleSelect}
+                            onToggleAsset={toggleAssetSelection}
+                        />
+                    )}
+                </div>
+
+                {viewMode === 'grid' && (
+                    <div className="flex flex-col md:flex-row items-center md:justify-between gap-4 mt-4 flex-shrink-0">
+                        <div className="mt-2 text-xs text-muted-foreground flex-shrink-0">
+                            {isLoading || isError ? (
+                                // No count until the page has loaded, not "0 assets found". The empty line keeps the row's height.
+                                <span className="block h-lh" aria-hidden="true" />
+                            ) : (
+                                <>
+                                    <Plural value={totalItems} one="# asset found" other="# assets found" />
+                                    {selected.length > 0 && <Trans>, {selected.length} selected</Trans>}
+                                </>
+                            )}
+                        </div>
+                        <div className="flex-1"></div>
+                        {/* Grid pagination is gallery-owned. The data table renders its own footer controls. */}
+                        {onPageSizeChange && (
+                            <div className="flex items-center gap-2">
+                                <span className="text-sm text-muted-foreground">
+                                    <Trans>Items per page</Trans>
+                                </span>
+                                <Select
+                                    items={Object.fromEntries(
+                                        [12, 24, 48, 96].map(size => [`${size}`, `${size}`]),
+                                    )}
+                                    value={itemsPerPage.toString()}
+                                    onValueChange={value => {
+                                        if (value == null) return;
+                                        const newPageSize = Number.parseInt(value, 10);
+                                        setItemsPerPage(newPageSize);
+                                        onPageSizeChange(newPageSize);
+                                        setPage(1); // Reset to first page when changing page size
+                                    }}
+                                >
+                                    <SelectTrigger size="sm" className="w-[70px]">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent side="top">
+                                        {[12, 24, 48, 96].map(size => (
+                                            <SelectItem key={size} value={`${size}`}>
+                                                {size}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+
+                        {/* Pagination */}
+                        {totalPages > 1 && (
+                            <Pagination className="w-auto">
+                                <PaginationContent>
+                                    <PaginationItem>
+                                        <PaginationPrevious
+                                            href="#"
+                                            size="default"
+                                            onClick={e => {
+                                                e.preventDefault();
+                                                goToPage(page - 1);
+                                            }}
+                                            className={page === 1 ? 'pointer-events-none opacity-50' : ''}
+                                        />
+                                    </PaginationItem>
+
+                                    {/* First page */}
+                                    {page > 2 && (
+                                        <PaginationItem>
+                                            <PaginationLink
+                                                href="#"
+                                                onClick={e => {
+                                                    e.preventDefault();
+                                                    goToPage(1);
+                                                }}
+                                            >
+                                                1
+                                            </PaginationLink>
+                                        </PaginationItem>
+                                    )}
+
+                                    {/* Ellipsis if needed */}
+                                    {page > 3 && (
+                                        <PaginationItem>
+                                            <PaginationEllipsis />
+                                        </PaginationItem>
+                                    )}
+
+                                    {/* Previous page */}
+                                    {page > 1 && (
+                                        <PaginationItem>
+                                            <PaginationLink
+                                                href="#"
+                                                onClick={e => {
+                                                    e.preventDefault();
+                                                    goToPage(page - 1);
+                                                }}
+                                            >
+                                                {page - 1}
+                                            </PaginationLink>
+                                        </PaginationItem>
+                                    )}
+
+                                    {/* Current page */}
+                                    <PaginationItem>
+                                        <PaginationLink href="#" active>
+                                            {page}
+                                        </PaginationLink>
+                                    </PaginationItem>
+
+                                    {/* Next page */}
+                                    {page < totalPages && (
+                                        <PaginationItem>
+                                            <PaginationLink
+                                                href="#"
+                                                onClick={e => {
+                                                    e.preventDefault();
+                                                    goToPage(page + 1);
+                                                }}
+                                            >
+                                                {page + 1}
+                                            </PaginationLink>
+                                        </PaginationItem>
+                                    )}
+
+                                    {/* Ellipsis if needed */}
+                                    {page < totalPages - 2 && (
+                                        <PaginationItem>
+                                            <PaginationEllipsis />
+                                        </PaginationItem>
+                                    )}
+
+                                    {/* Last page */}
+                                    {page < totalPages - 1 && (
+                                        <PaginationItem>
+                                            <PaginationLink
+                                                href="#"
+                                                onClick={e => {
+                                                    e.preventDefault();
+                                                    goToPage(totalPages);
+                                                }}
+                                            >
+                                                {totalPages}
+                                            </PaginationLink>
+                                        </PaginationItem>
+                                    )}
+
+                                    <PaginationItem>
+                                        <PaginationNext
+                                            href="#"
+                                            onClick={e => {
+                                                e.preventDefault();
+                                                goToPage(page + 1);
+                                            }}
+                                            className={
+                                                page === totalPages ? 'pointer-events-none opacity-50' : ''
+                                            }
+                                        />
+                                    </PaginationItem>
+                                </PaginationContent>
+                            </Pagination>
+                        )}
                     </div>
-                )}
-
-                {viewMode === 'list' ? (
-                    <AssetListDataTable
-                        selectable={selectable}
-                        displayBulkActions={displayBulkActions}
-                        bulkActions={adaptedBulkActions}
-                        page={page}
-                        itemsPerPage={itemsPerPage}
-                        sorting={sorting}
-                        columnFilters={columnFilters}
-                        selectedItems={selected}
-                        onPageChange={(nextPage, nextPageSize) => {
-                            setPage(nextPage);
-                            if (nextPageSize !== itemsPerPage) {
-                                setItemsPerPage(nextPageSize);
-                                onPageSizeChange?.(nextPageSize);
-                            }
-                        }}
-                        onSortChange={setSorting}
-                        onFilterChange={setColumnFilters}
-                        onSelectionChange={handleSelectionChange}
-                    />
-                ) : (
-                    <AssetGridView
-                        assets={assets}
-                        isLoading={isLoading}
-                        skeletonCount={skeletonCount}
-                        isError={isError}
-                        error={error}
-                        retry={refetch}
-                        selectable={selectable}
-                        hasActiveFilters={hasActiveFilters}
-                        clearFilters={clearFilters}
-                        openFileDialog={openFileDialog}
-                        selectedIds={selectedIds}
-                        onSelectAsset={handleSelect}
-                        onToggleAsset={toggleAssetSelection}
-                    />
                 )}
             </div>
 
-            {viewMode === 'grid' && (
-                <div className="flex flex-col md:flex-row items-center md:justify-between gap-4 mt-4 flex-shrink-0">
-                <div className="mt-2 text-xs text-muted-foreground flex-shrink-0">
-                    {isLoading || isError ? (
-                        // No count until the page has loaded, not "0 assets found". The empty line keeps the row's height.
-                        <span className="block h-lh" aria-hidden="true" />
-                    ) : (
-                        <>
-                            <Plural value={totalItems} one="# asset found" other="# assets found" />
-                            {selected.length > 0 && (
-                                <Trans>, {selected.length} selected</Trans>
-                            )}
-                        </>
-                    )}
-                </div>
-                <div className="flex-1"></div>
-                {/* Grid pagination is gallery-owned. The data table renders its own footer controls. */}
-                {onPageSizeChange && (
-                    <div className="flex items-center gap-2">
-                        <span className="text-sm text-muted-foreground"><Trans>Items per page</Trans></span>
-                        <Select
-                            items={Object.fromEntries([12, 24, 48, 96].map(size => [`${size}`, `${size}`]))}
-                            value={itemsPerPage.toString()}
-                            onValueChange={value => {
-                                if (value == null) return;
-                                const newPageSize = Number.parseInt(value, 10);
-                                setItemsPerPage(newPageSize);
-                                onPageSizeChange(newPageSize);
-                                setPage(1); // Reset to first page when changing page size
-                            }}
-                        >
-                            <SelectTrigger size="sm" className="w-[70px]">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent side="top">
-                                {[12, 24, 48, 96].map(size => (
-                                    <SelectItem key={size} value={`${size}`}>
-                                        {size}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                )}
-
-                {/* Pagination */}
-                {totalPages > 1 && (
-                    <Pagination className="w-auto">
-                        <PaginationContent>
-                            <PaginationItem>
-                                <PaginationPrevious
-                                    href="#"
-                                    size="default"
-                                    onClick={e => {
-                                        e.preventDefault();
-                                        goToPage(page - 1);
-                                    }}
-                                    className={page === 1 ? 'pointer-events-none opacity-50' : ''}
-                                />
-                            </PaginationItem>
-
-                            {/* First page */}
-                            {page > 2 && (
-                                <PaginationItem>
-                                    <PaginationLink
-                                        href="#"
-                                        onClick={e => {
-                                            e.preventDefault();
-                                            goToPage(1);
-                                        }}
-                                    >
-                                        1
-                                    </PaginationLink>
-                                </PaginationItem>
-                            )}
-
-                            {/* Ellipsis if needed */}
-                            {page > 3 && (
-                                <PaginationItem>
-                                    <PaginationEllipsis />
-                                </PaginationItem>
-                            )}
-
-                            {/* Previous page */}
-                            {page > 1 && (
-                                <PaginationItem>
-                                    <PaginationLink
-                                        href="#"
-                                        onClick={e => {
-                                            e.preventDefault();
-                                            goToPage(page - 1);
-                                        }}
-                                    >
-                                        {page - 1}
-                                    </PaginationLink>
-                                </PaginationItem>
-                            )}
-
-                            {/* Current page */}
-                            <PaginationItem>
-                                <PaginationLink href="#" active>
-                                    {page}
-                                </PaginationLink>
-                            </PaginationItem>
-
-                            {/* Next page */}
-                            {page < totalPages && (
-                                <PaginationItem>
-                                    <PaginationLink
-                                        href="#"
-                                        onClick={e => {
-                                            e.preventDefault();
-                                            goToPage(page + 1);
-                                        }}
-                                    >
-                                        {page + 1}
-                                    </PaginationLink>
-                                </PaginationItem>
-                            )}
-
-                            {/* Ellipsis if needed */}
-                            {page < totalPages - 2 && (
-                                <PaginationItem>
-                                    <PaginationEllipsis />
-                                </PaginationItem>
-                            )}
-
-                            {/* Last page */}
-                            {page < totalPages - 1 && (
-                                <PaginationItem>
-                                    <PaginationLink
-                                        href="#"
-                                        onClick={e => {
-                                            e.preventDefault();
-                                            goToPage(totalPages);
-                                        }}
-                                    >
-                                        {totalPages}
-                                    </PaginationLink>
-                                </PaginationItem>
-                            )}
-
-                            <PaginationItem>
-                                <PaginationNext
-                                    href="#"
-                                    onClick={e => {
-                                        e.preventDefault();
-                                        goToPage(page + 1);
-                                    }}
-                                    className={page === totalPages ? 'pointer-events-none opacity-50' : ''}
-                                />
-                            </PaginationItem>
-                        </PaginationContent>
-                    </Pagination>
-                )}
-                </div>
-            )}
-        </div>
-
-        <AssetUploadModal
-            files={pendingFiles}
-            open={uploadModalOpen}
-            onComplete={handleUploadComplete}
-            onClose={() => setUploadModalOpen(false)}
-        />
+            <AssetUploadModal
+                files={pendingFiles}
+                open={uploadModalOpen}
+                onComplete={handleUploadComplete}
+                onClose={() => setUploadModalOpen(false)}
+            />
         </>
     );
 }
@@ -848,7 +886,9 @@ function AssetEmptyState({
         <EmptyState
             className="py-16"
             illustration={hasActiveFilters ? <NoResultsIllustration /> : <EmptyMediaIllustration />}
-            title={hasActiveFilters ? <Trans>No assets match these filters</Trans> : <Trans>No assets yet</Trans>}
+            title={
+                hasActiveFilters ? <Trans>No assets match these filters</Trans> : <Trans>No assets yet</Trans>
+            }
             description={
                 hasActiveFilters ? (
                     <Trans>Try changing your search, asset type, or selected tags.</Trans>
@@ -1016,11 +1056,7 @@ const AssetCard = memo(function AssetCard({
                 </TooltipContent>
             </Tooltip>
             <div className="relative aspect-square bg-muted/30 overflow-hidden">
-                <VendureImage
-                    asset={asset}
-                    preset="thumb"
-                    className="w-full h-full object-cover"
-                />
+                <VendureImage asset={asset} preset="thumb" className="w-full h-full object-cover" />
                 {selectable && (
                     <div className="absolute top-1.5 left-1.5 z-20">
                         <Checkbox
@@ -1097,13 +1133,17 @@ function AssetListDataTable({
                     const withOwner = owner.transformVariables(variables);
                     const filter = withOwner.options?.filter;
                     const conditions = filter?._and ?? [];
-                    const tagFilter = conditions.find((condition: Record<string, any>) => condition.assetTags);
+                    const tagFilter = conditions.find(
+                        (condition: Record<string, any>) => condition.assetTags,
+                    );
                     if (!tagFilter) {
                         return withOwner;
                     }
 
                     const tags = tagFilter.assetTags.in ?? [];
-                    const remainingConditions = conditions.filter((condition: Record<string, any>) => !condition.assetTags);
+                    const remainingConditions = conditions.filter(
+                        (condition: Record<string, any>) => !condition.assetTags,
+                    );
                     const { _and, ...filterWithoutConditions } = filter;
                     let nextFilter;
                     if (remainingConditions.length > 0) {
@@ -1137,7 +1177,9 @@ function AssetListDataTable({
                                 >
                                     {row.original.name}
                                 </TooltipTrigger>
-                                <TooltipContent className="max-w-80 break-all">{row.original.name}</TooltipContent>
+                                <TooltipContent className="max-w-80 break-all">
+                                    {row.original.name}
+                                </TooltipContent>
                             </Tooltip>
                         ),
                     },

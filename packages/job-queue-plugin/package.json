@@ -14,7 +14,7 @@
     },
     "private": false,
     "scripts": {
-        "e2e": "node e2e/check-connection.js || cross-env PACKAGE=job-queue-plugin vitest --config ../../e2e-common/vitest.config.mts --run"
+        "e2e": "node e2e/check-connection.js || cross-env PACKAGE=job-queue-plugin vitest --config ../../tools/e2e/vitest.config.mts --run"
     },
     "homepage": "https://www.vendure.io/",
     "funding": "https://github.com/sponsors/michaelbromley",
@@ -27,7 +27,7 @@
         "bullmq": "^5.67.1",
         "ioredis": "5.9.3",
         "rimraf": "^5.0.5",
-        "typescript": "5.8.2"
+        "typescript": "~7.1.1-rc"
     },
     "peerDependencies": {
         "bullmq": "^5.4.2",

@@ -42,7 +42,7 @@ export interface TaxZoneStrategy extends InjectableStrategy {
      * Returns the active tax Zone. The zone rate of this Zone applies when no country rate does.
      *
      * `market` is the Market the price is calculated in, with its `defaultTaxZone` loaded. Since
-     * v4.0 it replaces the Channel argument: the tax settings belong to the Market.
+     * v4.0 it replaces the Store argument: the tax settings belong to the Market.
      *
      * `origin` (since v4.0) is given for the OrderLines of a Seller, and for the price of a
      * Seller's offer: see {@link TaxOrigin}. Its result is not cached on the request then.

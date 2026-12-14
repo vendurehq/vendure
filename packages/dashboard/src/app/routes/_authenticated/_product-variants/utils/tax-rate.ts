@@ -2,18 +2,18 @@ export type TaxRateForVariant = { value: number; zone?: { id: string } | null; c
 
 /**
  * The tax rate the variant page shows for a tax category: the rate of the category in the
- * Channel's default tax zone, or 0 when there is none. Undefined while the tax rates or the
- * Channel are still loading (`undefined`); a Channel without a default tax zone gives 0.
+ * Store's default tax zone, or 0 when there is none. Undefined while the tax rates or the
+ * Store are still loading (`undefined`); a Store without a default tax zone gives 0.
  */
 export function getTaxRate(
     taxRates: TaxRateForVariant[] | undefined,
-    channel: { defaultTaxZone?: { id: string } | null } | undefined,
+    store: { defaultTaxZone?: { id: string } | null } | undefined,
     taxCategoryId: string | undefined,
 ): number | undefined {
-    if (!taxRates || !channel) {
+    if (!taxRates || !store) {
         return undefined;
     }
-    const zoneId = channel.defaultTaxZone?.id;
+    const zoneId = store.defaultTaxZone?.id;
     if (!zoneId) {
         return 0;
     }

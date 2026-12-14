@@ -1,5 +1,6 @@
 import { RoutePending } from '@/vdb/components/layout/route-pending.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
+import { DirectionProvider } from '@/vdb/components/ui/direction.js';
 import { Toaster } from '@/vdb/components/ui/sonner.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
@@ -14,19 +15,18 @@ import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashbo
 import { useExtendedRouter } from '@/vdb/framework/page/use-extended-router.js';
 import { installCopyForAgentToasts } from '@/vdb/graphql/copy-for-agent.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
+import { useUiLanguageLoader } from '@/vdb/hooks/use-ui-language-loader.js';
+import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { defaultLocale, dynamicActivate } from '@/vdb/providers/i18n-provider.js';
+import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { AnyRoute, createRouter, RouterOptions, RouterProvider } from '@tanstack/react-router';
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
-import { DirectionProvider } from '@/vdb/components/ui/direction.js';
-import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
-import { useUiLanguageLoader } from '@/vdb/hooks/use-ui-language-loader.js';
-import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { AppProviders, queryClient } from './app-providers.js';
 import { rememberBootShell, removeBootSplash, removeBootSplashWhenResolved } from './boot-splash.js';
 import { setDocumentDirection } from './common/set-document-direction.js';

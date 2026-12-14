@@ -508,8 +508,8 @@ export class KeycloakAuthenticationStrategy implements AuthenticationStrategy<Ke
             emailAddress: userInfo.email,
             firstName: userInfo.given_name,
             lastName: userInfo.family_name,
-            // Name the scope of each grant. The scope of `roles` comes from the client's
-            // vendure-token header, so it is not a safe choice for a Role shared by all Stores.
+            // Name the scope of each grant. The scope of `roles` comes from the request's
+            // Store, so it is not a safe choice for a Role shared by all Stores.
             // Here the Role is granted in the merchant's Store only.
             roleAssignments: [{ role: merchantRole, scope: { storeId: merchantRole.ownerStoreId, sellerId: null } }],
         });

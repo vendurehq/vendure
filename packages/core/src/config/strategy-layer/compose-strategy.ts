@@ -1,10 +1,12 @@
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
 
 import {
+    assertStrategy,
     assertValidPriority,
     buildStrategyChain,
     getChainDefinition,
     getStrategyChain,
+    StrategyLayerEntry,
     toLayerEntry,
 } from './strategy-chain';
 import { StrategyLayerClass, StrategyLayerType } from './strategy-layer';
@@ -18,7 +20,8 @@ import { StrategyLayerClass, StrategyLayerType } from './strategy-layer';
  * If the strategy is already composed, the layers are added to its chain. A layer class that is
  * already in the chain is not added again, and its options and priority do not change. Because the
  * project config is merged before the `configuration` functions of the plugins run, the options and
- * the priority that the project config gives a layer win.
+ * the priority that the project config gives a layer win. Core logs a layer that is composed again
+ * with other options or another priority. It throws if the strategy is not set.
  *
  * Do not keep a reference to the returned strategy. A later call that changes the chain returns
  * a new object.
@@ -50,12 +53,52 @@ export function composeStrategy<S extends InjectableStrategy>(
     let changed = false;
     for (const layerType of layers) {
         const entry = toLayerEntry(layerType);
-        if (!definition.entries.some(e => e.layer === entry.layer)) {
+        const existing = definition.entries.find(e => e.layer === entry.layer);
+        if (!existing) {
             definition.entries.push(entry);
+            changed = true;
+        } else if (
+            !isSameLayerEntry(existing, entry) &&
+            !definition.ignored.some(e => e.layer === entry.layer && isSameLayerEntry(e, entry))
+        ) {
+            definition.ignored.push(entry);
             changed = true;
         }
     }
     return changed ? (buildStrategyChain(definition) as S) : strategy;
+}
+
+function isSameLayerEntry(a: StrategyLayerEntry, b: StrategyLayerEntry): boolean {
+    return a.priority === b.priority && isSameOption(a.options, b.options);
+}
+
+/**
+ * Compares plain objects and arrays by their contents, and any other value by identity, so that
+ * options which differ in a function, a `Map` or a class instance are not the same.
+ */
+function isSameOption(a: unknown, b: unknown): boolean {
+    if (a === b) {
+        return true;
+    }
+    if (Array.isArray(a) && Array.isArray(b)) {
+        return a.length === b.length && a.every((value, i) => isSameOption(value, b[i]));
+    }
+    if (!isPlainObject(a) || !isPlainObject(b)) {
+        return false;
+    }
+    const keys = Object.keys(a);
+    return (
+        keys.length === Object.keys(b).length &&
+        keys.every(key => Object.prototype.hasOwnProperty.call(b, key) && isSameOption(a[key], b[key]))
+    );
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    if (value === null || typeof value !== 'object') {
+        return false;
+    }
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
 }
 
 /**
@@ -79,6 +122,7 @@ export function composeStrategy<S extends InjectableStrategy>(
  * @docsPage composeStrategy
  */
 export function replaceBase<S extends InjectableStrategy>(strategy: S, base: S): S {
+    assertStrategy(base);
     if (!getStrategyChain(strategy)) {
         return base;
     }

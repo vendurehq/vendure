@@ -22,8 +22,7 @@ generated: true
 >
 {`"""
 The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
-request names one. While Channel exists, a context in the default Store is global, so a global
-scope also has the default Store, its default Market and its default SalesChannel.
+request names one. A global scope has no Store.
 
 @since 4.0.0
 """
@@ -33,7 +32,10 @@ type ActiveScope {
   store: Store
   """The Market of the request: the one its Market header names, or the Store's default"""
   market: Market
-  """The SalesChannel of the request: the Store's default SalesChannel in the Admin API"""
+  """
+  The SalesChannel of the request: the Store's default SalesChannel in the Admin API. Needs
+  ReadSettings or ReadSalesChannel in its Store, since a SalesChannel carries its token.
+  """
   salesChannel: SalesChannel
   seller: Seller
 }`}
@@ -708,95 +710,6 @@ type CancellationWouldIncreaseTotalError {
 }`}
 </GraphQLDoc>
 
-<a name="channel"></a>
-
-## Channel
-
-<GraphQLDoc
-  type="type"
-  typeName="Channel"
-  typeLinks={{
-    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
-    ID: '/reference/graphql-api/admin/object-types#id',
-    DateTime: '/reference/graphql-api/admin/object-types#datetime',
-    String: '/reference/graphql-api/admin/object-types#string',
-    Zone: '/reference/graphql-api/admin/object-types#zone',
-    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
-    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
-    Int: '/reference/graphql-api/admin/object-types#int',
-    Seller: '/reference/graphql-api/admin/object-types#seller',
-    JSON: '/reference/graphql-api/admin/object-types#json',
-  }}
->
-{`type Channel {
-  """Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0"""
-  globalCatalog: StoreGlobalCatalog
-  id: ID!
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  code: String!
-  token: String!
-  defaultTaxZone: Zone
-  defaultShippingZone: Zone
-  defaultLanguageCode: LanguageCode!
-  availableLanguageCodes: [LanguageCode!]
-  defaultCurrencyCode: CurrencyCode!
-  availableCurrencyCodes: [CurrencyCode!]!
-  """Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose \`trackInventory\` is \`INHERIT\`. Since 4.0.0"""
-  trackInventory: Boolean
-  """The stock level below which a ProductVariant with \`useGlobalOutOfStockThreshold\` may not be sold in this Channel. Since 4.0.0"""
-  outOfStockThreshold: Int
-  pricesIncludeTax: Boolean!
-  """The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"""
-  taxCountryCode: String
-  seller: Seller
-  customFields: JSON
-}`}
-</GraphQLDoc>
-
-<a name="channeldefaultlanguageerror"></a>
-
-## ChannelDefaultLanguageError
-
-<GraphQLDoc
-  type="type"
-  typeName="ChannelDefaultLanguageError"
-  typeLinks={{
-    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
-    String: '/reference/graphql-api/admin/object-types#string',
-  }}
->
-{`"""
-Returned when the default LanguageCode of a Channel is no longer found in the \`availableLanguages\`
-of the GlobalSettings
-"""
-type ChannelDefaultLanguageError {
-  errorCode: ErrorCode!
-  message: String!
-  language: String!
-  channelCode: String!
-}`}
-</GraphQLDoc>
-
-<a name="channellist"></a>
-
-## ChannelList
-
-<GraphQLDoc
-  type="type"
-  typeName="ChannelList"
-  typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
-    Int: '/reference/graphql-api/admin/object-types#int',
-  }}
->
-{`type ChannelList {
-  items: [Channel!]!
-  totalItems: Int!
-}`}
-</GraphQLDoc>
-
 <a name="charge"></a>
 
 ## Charge
@@ -1212,21 +1125,6 @@ type CouponCodeLimitError {
 {`union CreateAssetResult = Asset | MimeTypeError`}
 </GraphQLDoc>
 
-<a name="createchannelresult"></a>
-
-## CreateChannelResult
-
-<GraphQLDoc
-  type="union"
-  typeName="CreateChannelResult"
-  typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
-    LanguageNotAvailableError: '/reference/graphql-api/admin/object-types#languagenotavailableerror',
-  }}
->
-{`union CreateChannelResult = Channel | LanguageNotAvailableError`}
-</GraphQLDoc>
-
 <a name="createcustomerimpersonationcoderesult"></a>
 
 ## CreateCustomerImpersonationCodeResult
@@ -1304,38 +1202,14 @@ type CreateFulfillmentError {
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
-    CurrentUserChannel: '/reference/graphql-api/admin/object-types#currentuserchannel',
     CurrentUserScopes: '/reference/graphql-api/admin/object-types#currentuserscopes',
   }}
 >
 {`type CurrentUser {
   id: ID!
   identifier: String!
-  """Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion."""
-  channels: [CurrentUserChannel!]!
   """The permissions the user holds globally, per Store and per Seller."""
   scopes: CurrentUserScopes!
-}`}
-</GraphQLDoc>
-
-<a name="currentuserchannel"></a>
-
-## CurrentUserChannel
-
-<GraphQLDoc
-  type="type"
-  typeName="CurrentUserChannel"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    String: '/reference/graphql-api/admin/object-types#string',
-    Permission: '/reference/graphql-api/admin/enums#permission',
-  }}
->
-{`type CurrentUserChannel {
-  id: ID!
-  token: String!
-  code: String!
-  permissions: [Permission!]!
 }`}
 </GraphQLDoc>
 
@@ -1801,6 +1675,31 @@ type DateTimeStructFieldConfig {
 }`}
 </GraphQLDoc>
 
+<a name="defaultlanguageinuseerror"></a>
+
+## DefaultLanguageInUseError
+
+<GraphQLDoc
+  type="type"
+  typeName="DefaultLanguageInUseError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Returned when the default LanguageCode of a Store or a Market is no longer found in the
+\`availableLanguages\` of the GlobalSettings. Since 4.0.0
+"""
+type DefaultLanguageInUseError {
+  errorCode: ErrorCode!
+  message: String!
+  language: String!
+  """The codes of the Stores and Markets whose default language it is"""
+  codes: String!
+}`}
+</GraphQLDoc>
+
 <a name="deletionresponse"></a>
 
 ## DeletionResponse
@@ -2036,28 +1935,6 @@ type EmptyOrderLineSelectionError {
   valueList(options: FacetValueListOptions): FacetValueList!
   translations: [FacetTranslation!]!
   customFields: JSON
-}`}
-</GraphQLDoc>
-
-<a name="facetinuseerror"></a>
-
-## FacetInUseError
-
-<GraphQLDoc
-  type="type"
-  typeName="FacetInUseError"
-  typeLinks={{
-    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
-    String: '/reference/graphql-api/admin/object-types#string',
-    Int: '/reference/graphql-api/admin/object-types#int',
-  }}
->
-{`type FacetInUseError {
-  errorCode: ErrorCode!
-  message: String!
-  facetCode: String!
-  productCount: Int!
-  variantCount: Int!
 }`}
 </GraphQLDoc>
 
@@ -2779,26 +2656,6 @@ type ItemsAlreadyFulfilledError {
 }`}
 </GraphQLDoc>
 
-<a name="languagenotavailableerror"></a>
-
-## LanguageNotAvailableError
-
-<GraphQLDoc
-  type="type"
-  typeName="LanguageNotAvailableError"
-  typeLinks={{
-    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
-    String: '/reference/graphql-api/admin/object-types#string',
-  }}
->
-{`"""Returned if attempting to set a Channel's defaultLanguageCode to a language which is not enabled in GlobalSettings"""
-type LanguageNotAvailableError {
-  errorCode: ErrorCode!
-  message: String!
-  languageCode: String!
-}`}
-</GraphQLDoc>
-
 <a name="listing"></a>
 
 ## Listing
@@ -2972,6 +2829,7 @@ type ManualPaymentStateError {
   type="type"
   typeName="Market"
   typeLinks={{
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -2980,7 +2838,6 @@ type ManualPaymentStateError {
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
     Zone: '/reference/graphql-api/admin/object-types#zone',
     Country: '/reference/graphql-api/admin/object-types#country',
-    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -2990,6 +2847,12 @@ A region which a Store sells into, with exactly one currency. See the Market ent
 @since 4.0.0
 """
 type Market {
+  """The stock locations the Market is narrowed to. Empty means all of the Store's"""
+  stockLocations: [StockLocation!]!
+  """The Products which are not sold in the Market, with all their variants"""
+  excludedProductIds: [ID!]!
+  """The ProductVariants which are not sold in the Market"""
+  excludedVariantIds: [ID!]!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3008,12 +2871,6 @@ type Market {
   defaultShippingZone: Zone
   """The countries the Market sells into. Empty means every country"""
   countries: [Country!]!
-  """The stock locations the Market is narrowed to. Empty means all of the Store's"""
-  stockLocations: [StockLocation!]!
-  """The Products which are not sold in the Market, with all their variants"""
-  excludedProductIds: [ID!]!
-  """The ProductVariants which are not sold in the Market"""
-  excludedVariantIds: [ID!]!
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -3319,7 +3176,6 @@ type Offer {
     OrderModification: '/reference/graphql-api/admin/object-types#ordermodification',
     Order: '/reference/graphql-api/admin/object-types#order',
     ID: '/reference/graphql-api/admin/object-types#id',
-    Channel: '/reference/graphql-api/admin/object-types#channel',
     Market: '/reference/graphql-api/admin/object-types#market',
     Seller: '/reference/graphql-api/admin/object-types#seller',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
@@ -3353,7 +3209,6 @@ type Offer {
   sellerOrders: [Order!]
   aggregateOrder: Order
   aggregateOrderId: ID
-  channels: [Channel!]!
   """The Store the Order belongs to. Since 4.0.0"""
   storeId: ID
   """The Market whose prices, currency and taxes the Order has. Since 4.0.0"""
@@ -4515,7 +4370,6 @@ type PriceRange {
   type="type"
   typeName="Product"
   typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
     ID: '/reference/graphql-api/admin/object-types#id',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     Owner: '/reference/graphql-api/admin/object-types#owner',
@@ -4535,17 +4389,12 @@ type PriceRange {
 >
 {`type Product {
   """
-  The Channels of the Stores which have the Product, including a Store where only a Seller sells
-  one of its variants, through an approved Listing.
-  """
-  channels: [Channel!]!
-  """
   The ids of the Stores the Product is in, listed or paused: see productStoreListings. In a Store
   context, only that Store, if the Product is in it. Since 4.0.0
   """
   storeIds: [ID!]!
   """
-  Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
+  Whether the Product is enabled in the active Store. It is available in the Store only if it is
   also enabled globally (\`enabled\`).
   """
   enabledInChannel: Boolean!
@@ -4630,7 +4479,6 @@ type PriceRange {
   type="type"
   typeName="ProductOptionGroup"
   typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
     Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
@@ -4643,7 +4491,6 @@ type PriceRange {
   }}
 >
 {`type ProductOptionGroup {
-  channels: [Channel!]!
   """The owner of the ProductOptionGroup, who may edit it and its options. Since 4.0.0"""
   owner: Owner
   id: ID!
@@ -4657,28 +4504,6 @@ type PriceRange {
   productCount: Int!
   translations: [ProductOptionGroupTranslation!]!
   customFields: JSON
-}`}
-</GraphQLDoc>
-
-<a name="productoptiongroupinuseerror"></a>
-
-## ProductOptionGroupInUseError
-
-<GraphQLDoc
-  type="type"
-  typeName="ProductOptionGroupInUseError"
-  typeLinks={{
-    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
-    String: '/reference/graphql-api/admin/object-types#string',
-    Int: '/reference/graphql-api/admin/object-types#int',
-  }}
->
-{`type ProductOptionGroupInUseError {
-  errorCode: ErrorCode!
-  message: String!
-  optionGroupCode: String!
-  productCount: Int!
-  variantCount: Int!
 }`}
 </GraphQLDoc>
 
@@ -4876,6 +4701,7 @@ type ProductStoreListing {
   type="type"
   typeName="ProductVariant"
   typeLinks={{
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     GlobalFlag: '/reference/graphql-api/admin/enums#globalflag',
     Int: '/reference/graphql-api/admin/object-types#int',
@@ -4886,7 +4712,6 @@ type ProductStoreListing {
     StockLevel: '/reference/graphql-api/admin/object-types#stocklevel',
     StockMovementList: '/reference/graphql-api/admin/object-types#stockmovementlist',
     StockMovementListOptions: '/reference/graphql-api/admin/input-types#stockmovementlistoptions',
-    Channel: '/reference/graphql-api/admin/object-types#channel',
     ID: '/reference/graphql-api/admin/object-types#id',
     PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
     PurchasableBuyerInput: '/reference/graphql-api/admin/input-types#purchasablebuyerinput',
@@ -4896,7 +4721,6 @@ type ProductStoreListing {
     String: '/reference/graphql-api/admin/object-types#string',
     Asset: '/reference/graphql-api/admin/object-types#asset',
     Money: '/reference/graphql-api/admin/object-types#money',
-    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     Offer: '/reference/graphql-api/admin/object-types#offer',
     TaxRate: '/reference/graphql-api/admin/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/admin/object-types#taxcategory',
@@ -4907,15 +4731,20 @@ type ProductStoreListing {
   }}
 >
 {`type ProductVariant {
+  """
+  The currency of \`price\` and \`priceWithTax\`: that of the active Market. It is null in a context
+  without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
+  """
+  currencyCode: CurrencyCode
   enabled: Boolean!
   """
-  Whether the ProductVariant is enabled in the active Channel. It is available in the Channel only if it is
+  Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
   also enabled globally (\`enabled\`).
   """
   enabledInChannel: Boolean!
   trackInventory: GlobalFlag!
   """
-  Whether stock limits apply to this ProductVariant in the active Channel: false when any
+  Whether stock limits apply to this ProductVariant in the active Store: false when any
   StockLevel the StockLocationStrategy counts does not track inventory, so the variant can be
   sold and fulfilled without limit.
   """
@@ -4923,7 +4752,7 @@ type ProductStoreListing {
   """
   The total stock on hand, as reported by the configured StockLocationStrategy. By default this
   is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
-  StockLocations of the active Channel. Use \`stockLevels\` for the per-location values.
+  StockLocations of the active Store. Use \`stockLevels\` for the per-location values.
   """
   stockOnHand: Int!
   """The total allocated stock, counted in the same way as \`stockOnHand\`."""
@@ -4936,7 +4765,7 @@ type ProductStoreListing {
   """The active stock reservations, soonest to expire first. Since 4.0.0"""
   stockReservations: [StockReservation!]!
   outOfStockThreshold: Int!
-  """When true, the \`outOfStockThreshold\` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"""
+  """When true, the \`outOfStockThreshold\` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings"""
   useGlobalOutOfStockThreshold: Boolean!
   prices: [ProductVariantPrice!]!
   """
@@ -4944,13 +4773,13 @@ type ProductStoreListing {
   its prices can be compared across currencies and Markets. Since 4.0.0
   """
   priceListEntries(options: PriceListEntryListOptions): PriceListEntryList!
+  """
+  The stock levels in the StockLocations which serve the active Store. A Seller context without a
+  Store has those of the Seller's own locations, and a global context without a Store those of
+  every location.
+  """
   stockLevels: [StockLevel!]!
   stockMovements(options: StockMovementListOptions): StockMovementList!
-  """
-  The Channels of the Stores which have the variant, including a Store where only a Seller sells
-  it, through an approved Listing.
-  """
-  channels: [Channel!]!
   """
   The ids of the Stores in which the shop lists the variant, or has paused it: see
   productVariantStoreListings. In a Store context, only that Store, if the variant is in it.
@@ -4958,7 +4787,7 @@ type ProductStoreListing {
   """
   storeIds: [ID!]!
   """
-  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+  Whether the ProductVariant can be bought in the active Store and, if not, why. It is the
   status of the shop's own offer, as for \`price\`. Buyer visibility is checked only with a \`buyer\`.
   Since 4.0.0
   """
@@ -4974,16 +4803,15 @@ type ProductStoreListing {
   featuredAsset: Asset
   assets: [Asset!]!
   """
-  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
   
   It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
   ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: Money
-  currencyCode: CurrencyCode!
   """
-  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, with tax. It is null when the ProductVariant has no
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: Money
@@ -5638,21 +5466,6 @@ type RefundStateTransitionError {
 }`}
 </GraphQLDoc>
 
-<a name="removefacetfromchannelresult"></a>
-
-## RemoveFacetFromChannelResult
-
-<GraphQLDoc
-  type="union"
-  typeName="RemoveFacetFromChannelResult"
-  typeLinks={{
-    Facet: '/reference/graphql-api/admin/object-types#facet',
-    FacetInUseError: '/reference/graphql-api/admin/object-types#facetinuseerror',
-  }}
->
-{`union RemoveFacetFromChannelResult = Facet | FacetInUseError`}
-</GraphQLDoc>
-
 <a name="removeoptiongroupfromproductresult"></a>
 
 ## RemoveOptionGroupFromProductResult
@@ -5683,21 +5496,6 @@ type RefundStateTransitionError {
   }}
 >
 {`union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError | OrderLineChangeNotAllowedError`}
-</GraphQLDoc>
-
-<a name="removeproductoptiongroupfromchannelresult"></a>
-
-## RemoveProductOptionGroupFromChannelResult
-
-<GraphQLDoc
-  type="union"
-  typeName="RemoveProductOptionGroupFromChannelResult"
-  typeLinks={{
-    ProductOptionGroup: '/reference/graphql-api/admin/object-types#productoptiongroup',
-    ProductOptionGroupInUseError: '/reference/graphql-api/admin/object-types#productoptiongroupinuseerror',
-  }}
->
-{`union RemoveProductOptionGroupFromChannelResult = ProductOptionGroup | ProductOptionGroupInUseError`}
 </GraphQLDoc>
 
 <a name="requestpasswordresetresult"></a>
@@ -5912,13 +5710,13 @@ type RoleAssignment {
   type="type"
   typeName="SalesChannel"
   typeLinks={{
+    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
     ID: '/reference/graphql-api/admin/object-types#id',
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     Market: '/reference/graphql-api/admin/object-types#market',
-    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
-    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -5928,20 +5726,6 @@ Where a sale happens, such as a web storefront, an app or a till. See the SalesC
 @since 4.0.0
 """
 type SalesChannel {
-  id: ID!
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  storeId: ID!
-  """Identifies the SalesChannel within its Store"""
-  code: String!
-  """The token which Shop API requests send to name the SalesChannel"""
-  token: String!
-  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
-  isDefault: Boolean!
-  """The Market of requests which name none. One of the allowed Markets"""
-  defaultMarket: Market
-  """The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"""
-  allowedMarkets: [Market!]!
   """Which of the Store's products the SalesChannel offers"""
   assortment: SalesChannelAssortment!
   """
@@ -5956,6 +5740,20 @@ type SalesChannel {
   all of the Store's
   """
   stockLocations: [StockLocation!]!
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the SalesChannel within its Store"""
+  code: String!
+  """The token which Shop API requests send to name the SalesChannel"""
+  token: String!
+  """True for the Store's default SalesChannel"""
+  isDefault: Boolean!
+  """The Market of requests which name none. One of the allowed Markets"""
+  defaultMarket: Market
+  """The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"""
+  allowedMarkets: [Market!]!
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -6089,8 +5887,6 @@ type SearchResponsePriceData {
 >
 {`type SearchResult {
   enabled: Boolean!
-  """An array of ids of the Channels in which this result appears"""
-  channelIds: [ID!]!
   """An array of ids of the Stores which have this result"""
   storeIds: [ID!]!
   sku: String!
@@ -6718,12 +6514,12 @@ type SinglePrice {
   stockAllocated: Int!
   """
   Whether inventory is tracked for this ProductVariant at this StockLocation. INHERIT defers to
-  the ProductVariant's \`trackInventory\`, and then to the Channel's.
+  the ProductVariant's \`trackInventory\`, and then to the Store's.
   """
   trackInventory: GlobalFlag!
   """
-  Whether inventory is tracked at this StockLevel in the active Channel, with INHERIT resolved
-  against the ProductVariant and the Channel.
+  Whether inventory is tracked at this StockLevel in the active Store, with INHERIT resolved
+  against the ProductVariant and the Store.
   """
   tracksInventory: Boolean!
   stockLocation: StockLocation!
@@ -6856,20 +6652,20 @@ type StockReservation {
   type="type"
   typeName="Store"
   typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    DateTime: '/reference/graphql-api/admin/object-types#datetime',
-    String: '/reference/graphql-api/admin/object-types#string',
     CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
-    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
     StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
-    Int: '/reference/graphql-api/admin/object-types#int',
-    Market: '/reference/graphql-api/admin/object-types#market',
     SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
     MarketList: '/reference/graphql-api/admin/object-types#marketlist',
     MarketListOptions: '/reference/graphql-api/admin/input-types#marketlistoptions',
     SalesChannelList: '/reference/graphql-api/admin/object-types#saleschannellist',
     SalesChannelListOptions: '/reference/graphql-api/admin/input-types#saleschannellistoptions',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    Market: '/reference/graphql-api/admin/object-types#market',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -6881,28 +6677,28 @@ entity.
 @since 4.0.0
 """
 type Store {
+  """The CustomerPool which the Store's customers come from"""
+  pool: CustomerPool!
+  """Which globally owned products and collections the Store sells"""
+  globalCatalog: StoreGlobalCatalog!
+  """The SalesChannel of admin requests in the Store"""
+  defaultSalesChannel: SalesChannel!
+  markets(options: MarketListOptions): MarketList!
+  """Needs the ReadSettings or ReadSalesChannel permission"""
+  salesChannels(options: SalesChannelListOptions): SalesChannelList!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
   """A unique code which identifies the Store, for example in the Store header of a request"""
   code: String!
-  """The CustomerPool which the Store's customers come from"""
-  pool: CustomerPool!
   """The language of the Store's admin contexts, which have no Market"""
   defaultLanguageCode: LanguageCode!
-  """Which globally owned products and collections the Store sells"""
-  globalCatalog: StoreGlobalCatalog!
   """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
   trackInventory: Boolean!
   """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
   outOfStockThreshold: Int!
   """The Market of requests which name none"""
   defaultMarket: Market!
-  """The SalesChannel of admin requests in the Store"""
-  defaultSalesChannel: SalesChannel!
-  markets(options: MarketListOptions): MarketList!
-  """Needs the ReadSettings or ReadSalesChannel permission"""
-  salesChannels(options: SalesChannelListOptions): SalesChannelList!
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -6963,11 +6759,11 @@ type StoreListingVariantCounts {
   }}
 >
 {`type StoreReadinessFinding {
-  """A namespaced code, such as store.channel.no-default-tax-zone."""
+  """A namespaced code, such as store.market.no-default-tax-zone."""
   code: String!
   severity: StoreReadinessSeverity!
   message: String!
-  channelId: ID
+  storeId: ID
   zoneId: ID
   countryCode: String
   taxCategoryId: ID
@@ -7563,21 +7359,6 @@ type UnpurchasableOrderLine {
 }`}
 </GraphQLDoc>
 
-<a name="updatechannelresult"></a>
-
-## UpdateChannelResult
-
-<GraphQLDoc
-  type="union"
-  typeName="UpdateChannelResult"
-  typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
-    LanguageNotAvailableError: '/reference/graphql-api/admin/object-types#languagenotavailableerror',
-  }}
->
-{`union UpdateChannelResult = Channel | LanguageNotAvailableError`}
-</GraphQLDoc>
-
 <a name="updatecustomerresult"></a>
 
 ## UpdateCustomerResult
@@ -7602,10 +7383,10 @@ type UnpurchasableOrderLine {
   typeName="UpdateGlobalSettingsResult"
   typeLinks={{
     GlobalSettings: '/reference/graphql-api/admin/object-types#globalsettings',
-    ChannelDefaultLanguageError: '/reference/graphql-api/admin/object-types#channeldefaultlanguageerror',
+    DefaultLanguageInUseError: '/reference/graphql-api/admin/object-types#defaultlanguageinuseerror',
   }}
 >
-{`union UpdateGlobalSettingsResult = GlobalSettings | ChannelDefaultLanguageError`}
+{`union UpdateGlobalSettingsResult = GlobalSettings | DefaultLanguageInUseError`}
 </GraphQLDoc>
 
 <a name="updateorderitemerrorresult"></a>

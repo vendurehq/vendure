@@ -6,13 +6,28 @@ import { coreSymbolName } from '../shared/core-symbols.js';
 import { FlagCollector } from '../shared/flag-collector.js';
 import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
+import { transformFiles } from '../shared/transform-files.js';
 
-import { planApiBreaks } from './api-breaks.js';
+import { planApiBreaks, planRestrictToChannelRenames } from './api-breaks.js';
 import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './current-user-documents.js';
-import { EntityShapePlan, planEntityShapes, PlannedFlag, updateCoreImports } from './entity-shapes.js';
+import {
+    EntityMessages,
+    EntityShapePlan,
+    planEntityShapes,
+    PlannedFlag,
+    removeStaleFlags,
+    updateCoreImports,
+} from './entity-shapes.js';
 import { findChannelExtensionPoints } from './extension-points.js';
 import { EntityShape, MAPPING_FILE_NAME, readMappingFile, writeStarterMapping } from './mapping-file.js';
-import { ChannelReadIntent, decideChannelRead, isRequestContextType, TextEdit, unwrap } from './rules.js';
+import {
+    ChannelReadIntent,
+    decideChannelRead,
+    isRequestContextType,
+    TextEdit,
+    UNINFERRED_SCOPE,
+    unwrap,
+} from './rules.js';
 
 export const FLAG_PREFIX = '// TODO(vendure-v4):';
 
@@ -196,31 +211,6 @@ export async function channelsMigration(targetPath?: string) {
     }
 }
 
-export interface FileTransformOutcome {
-    sourceFile: SourceFile;
-    result?: ChannelsTransformResult;
-    error?: unknown;
-}
-
-/**
- * Transforms each file. A file whose transform throws is restored to its original text, so a
- * half-done transform is never saved.
- */
-export function transformFiles(
-    sourceFiles: SourceFile[],
-    transform: (sourceFile: SourceFile) => ChannelsTransformResult = transformSourceFile,
-): FileTransformOutcome[] {
-    return sourceFiles.map(sourceFile => {
-        const originalText = sourceFile.getFullText();
-        try {
-            return { sourceFile, result: transform(sourceFile) };
-        } catch (error: unknown) {
-            sourceFile.replaceWithText(originalText);
-            return { sourceFile, error };
-        }
-    });
-}
-
 export type RequestContextScopeCheck = 'ok' | 'missing' | 'unresolved';
 
 /**
@@ -278,6 +268,7 @@ export function transformSourceFile(
         rewritten,
     } = applyEntityAndApiEdits(sourceFile, options.entityShapes ?? new Map());
     const flags: PlannedFlag[] = [...earlierFlags];
+    const removedFlags = new Set<number>();
 
     for (const access of findChannelReads(sourceFile)) {
         if (handledReads.has(access.getStart())) {
@@ -292,8 +283,9 @@ export function transformSourceFile(
             continue;
         }
         if (isCopiedIntoRequestContext(access)) {
-            // new RequestContext({ channel: base.channel, store: base.store, ... }) copies a context
-            reads.push({ line, property, action: 'skip', detail: 'copied into a new RequestContext' });
+            // new RequestContext({ channel: base.channel, ... }) copies a context
+            flags.push({ position: access.getStart(), message: COPIED_CONTEXT_MESSAGE });
+            reads.push({ line, property, action: 'flag', intent: 'unknown', detail: COPIED_CONTEXT_MESSAGE });
             continue;
         }
         const written = getWrittenTarget(access);
@@ -322,8 +314,28 @@ export function transformSourceFile(
                 notes: decision.notes?.map(note => note.message),
             });
         } else {
-            flags.push({ position: access.getStart(), message: decision.message });
-            reads.push({ line, property, action: 'flag', intent: decision.intent, detail: decision.message });
+            // A query on a project entity whose shape is now known gets the message of its shape,
+            // and the generic flag of an earlier run is removed
+            const uninferred = new RegExp(`^(\\w+): ${UNINFERRED_SCOPE}`).exec(decision.message);
+            const entityName = uninferred?.[1];
+            const shape = entityName ? options.entityShapes?.get(entityName) : undefined;
+            let message = decision.message;
+            if (entityName && shape) {
+                message = EntityMessages.query[shape](entityName);
+                const staleFlag = [`${entityName}: ${UNINFERRED_SCOPE}`];
+                const statement = access.getFirstAncestor(ancestor => Node.isStatement(ancestor));
+                for (const edit of [
+                    ...removeStaleFlags(access, staleFlag),
+                    ...(statement ? removeStaleFlags(statement, staleFlag) : []),
+                ]) {
+                    if (!removedFlags.has(edit.start)) {
+                        removedFlags.add(edit.start);
+                        edits.push(edit);
+                    }
+                }
+            }
+            flags.push({ position: access.getStart(), message });
+            reads.push({ line, property, action: 'flag', intent: decision.intent, detail: message });
         }
     }
 
@@ -353,6 +365,7 @@ export function transformSourceFile(
         });
     }
 
+    edits.push(...planRestrictToChannelRenames(sourceFile));
     if (edits.length) {
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
     }
@@ -573,10 +586,17 @@ function shiftPosition(position: number, edits: TextEdit[]): number {
 }
 
 /**
+ * The flag of a context copied with `new RequestContext({ channel: base.channel, ... })`. The
+ * default Channel no longer makes a context global, so such a copy of a global context is not
+ * global, and it gets the Store of the Channel.
+ */
+const COPIED_CONTEXT_MESSAGE =
+    'Copies a RequestContext with its Channel: the copy is no longer global, and gets the Store of the Channel. ' +
+    'Use ctx.copy(), or RequestContextService.create() with the store or isGlobal: true.';
+
+/**
  * True for the `channel` value of a core `new RequestContext({ ... })` argument, such as
- * `channel: base.channel`, also when RequestContext is imported under another name. The
- * constructor still takes the Channel while it exists, so the copy keeps working and needs no
- * decision.
+ * `channel: base.channel`, also when RequestContext is imported under another name.
  */
 function isCopiedIntoRequestContext(access: PropertyAccessExpression): boolean {
     const assignment = access.getParentIfKind(SyntaxKind.PropertyAssignment);
@@ -586,8 +606,5 @@ function isCopiedIntoRequestContext(access: PropertyAccessExpression): boolean {
     const newExpression = assignment
         .getParentIfKind(SyntaxKind.ObjectLiteralExpression)
         ?.getParentIfKind(SyntaxKind.NewExpression);
-    return (
-        !!newExpression &&
-        coreSymbolName(newExpression.getExpression()) === 'RequestContext'
-    );
+    return !!newExpression && coreSymbolName(newExpression.getExpression()) === 'RequestContext';
 }

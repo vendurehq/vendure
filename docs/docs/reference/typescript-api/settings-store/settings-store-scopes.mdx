@@ -2,7 +2,7 @@
 title: "SettingsStoreScopes"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/settings-store/settings-store-types.ts" sourceLine="175" packageName="@vendure/core" since="3.4.0" />
+<GenerationInfo sourceFile="packages/core/src/config/settings-store/settings-store-types.ts" sourceLine="195" packageName="@vendure/core" since="3.4.0" />
 
 Pre-built scope functions for common scoping patterns.
 
@@ -18,11 +18,11 @@ const config: VendureConfig = {
       },
       {
         name: 'currency',
-        scope: SettingsStoreScopes.channel, // Channel-specific
+        scope: SettingsStoreScopes.store, // Store-specific
       },
       {
         name: 'tableFilters',
-        scope: SettingsStoreScopes.userAndChannel, // User-specific per channel
+        scope: SettingsStoreScopes.userAndStore, // User-specific per Store
       }
     ]
   }

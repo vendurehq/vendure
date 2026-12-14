@@ -1,17 +1,8 @@
 type CurrentUser {
     id: ID!
     identifier: String!
-    "Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion."
-    channels: [CurrentUserChannel!]! @deprecated(reason: "Use scopes")
     "The permissions the user holds globally, per Store and per Seller."
     scopes: CurrentUserScopes!
-}
-
-type CurrentUserChannel {
-    id: ID!
-    token: String!
-    code: String!
-    permissions: [Permission!]!
 }
 
 "The permissions of a user, grouped by the scope of the role assignments which grant them."

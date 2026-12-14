@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useScopeSellerList, useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
@@ -76,12 +76,12 @@ export function useScopeSwitcher() {
     const activeKey = getOptionKey(scope);
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedTerm = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS);
-    const defaultStoreLabel = t`Default channel`;
+    const defaultStoreLabel = t`Default store`;
     const stores = useScopeStoreList(isAuthenticated, debouncedTerm, defaultStoreLabel);
     const sellers = useScopeSellerList(isAuthenticated, coverage, debouncedTerm);
 
     const storeLabel = useCallback(
-        (s: Pick<ScopeStore, 'code'>) => (s.code === DEFAULT_CHANNEL_CODE ? defaultStoreLabel : s.code),
+        (s: Pick<ScopeStore, 'code'>) => (s.code === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : s.code),
         [defaultStoreLabel],
     );
 

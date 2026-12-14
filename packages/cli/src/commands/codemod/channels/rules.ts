@@ -133,6 +133,7 @@ const CHANNEL_QUERY_METHODS = new Set([
     'findInChannel',
     'getEntityOrThrow',
     'restrictToChannel',
+    'restrictToStoreMembers',
 ]);
 /** Repository methods whose options object is `{ where: ... }`; the `*By` methods take the where object itself. */
 const FIND_OPTIONS_METHODS = new Set(['find', 'findOne', 'findAndCount', 'count', 'exists', 'findOneOrFail']);
@@ -618,6 +619,7 @@ const CATALOG_READ_METHODS = new Set([
     'findInChannel',
     'findByIdsInChannel',
     'restrictToChannel',
+    'restrictToStoreMembers',
 ]);
 /** Entities that `ListQueryBuilder.build()` lists by Store row when given `storeId`. */
 const STORE_ASSIGNED_LIST_ENTITIES = new Set(['Product', 'Collection']);
@@ -882,7 +884,7 @@ function isRootChannelsJoinCondition(
 }
 
 function findRootAlias(call: CallExpression, repositoryCall: CallExpression): string | undefined {
-    for (let node: Node = call.getExpression(); node !== repositoryCall; ) {
+    for (let node: Node = call.getExpression(); node !== repositoryCall;) {
         if (Node.isCallExpression(node)) {
             const [first] = node.getArguments();
             if (
@@ -932,7 +934,7 @@ function isRootAliasChannelCondition(
     }
     let rootAlias: string | undefined;
     const joinAliases: string[] = [];
-    for (let node: Node = whereCall.getExpression(); node !== repositoryCall; ) {
+    for (let node: Node = whereCall.getExpression(); node !== repositoryCall;) {
         if (Node.isCallExpression(node)) {
             const method = lastName(node.getExpression().getText());
             const [first, second] = node.getArguments();

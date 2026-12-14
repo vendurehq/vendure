@@ -9,10 +9,8 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
-import {
-    DeleteFacetsBulkAction,
-    DuplicateFacetsBulkAction,
-} from './components/facet-bulk-actions.js';
+
+import { DeleteFacetsBulkAction, DuplicateFacetsBulkAction } from './components/facet-bulk-actions.js';
 import { FacetValuesSheet } from './components/facet-values-sheet.js';
 import { facetListDocument } from './facets.graphql.js';
 

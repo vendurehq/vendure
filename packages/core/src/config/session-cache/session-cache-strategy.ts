@@ -6,22 +6,6 @@ import { InjectableStrategy } from '../../common/types/injectable-strategy';
 
 /**
  * @description
- * The permissions of a user on a specific Channel, as the deprecated `CurrentUser.channels`
- * field lists them. The session cache stores {@link UserStorePermissions} and
- * {@link UserSellerPermissions} instead.
- *
- * @docsCategory auth
- * @docsPage SessionCacheStrategy
- */
-export interface UserChannelPermissions {
-    id: ID;
-    token: string;
-    code: string;
-    permissions: Permission[];
-}
-
-/**
- * @description
  * The permissions which a user's Store-scope role assignments grant in one Store. Permissions
  * which apply only at the global scope are left out, because they grant nothing in a Store.
  *
@@ -142,7 +126,33 @@ export type CachedSession = {
     activeOrderId?: ID;
     authenticationStrategy?: string;
     user?: CachedSessionUser;
+    /**
+     * @deprecated Not set since 4.0.0. Use `activeStoreId`, `activeMarketId` and
+     * `activeSalesChannelId`.
+     */
     activeChannelId?: ID;
+    /**
+     * @description
+     * The Store, Market and SalesChannel of the last request made with this session. See
+     * {@link Session}.
+     *
+     * @since 4.0.0
+     */
+    activeStoreId?: ID;
+    /**
+     * @description
+     * See `activeStoreId`.
+     *
+     * @since 4.0.0
+     */
+    activeMarketId?: ID;
+    /**
+     * @description
+     * See `activeStoreId`.
+     *
+     * @since 4.0.0
+     */
+    activeSalesChannelId?: ID;
     /**
      * @description
      * The API on which this session was created. Used by the AuthGuard to reject a session which is

@@ -12,11 +12,11 @@ export const input = z.object({
         .string()
         .optional()
         .describe('Which operation to run, when the document holds more than one'),
-    channelToken: z
+    salesChannelToken: z
         .string()
         .optional()
         .describe(
-            'The token of the channel to run it in, sent as the vendure-token header (default: the default channel)',
+            'The token of the SalesChannel to run it in, sent as the vendure-sales-channel-token header (default: the default store)',
         ),
 });
 

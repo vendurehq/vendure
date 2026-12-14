@@ -11,6 +11,7 @@ import {
 import { ScrollArea } from '@/vdb/components/ui/scroll-area.js';
 import { ResultOf } from 'gql.tada';
 import { PlusIcon } from 'lucide-react';
+
 import { roleItemFragment } from '../roles.graphql.js';
 
 export function ExpandablePermissions({ role }: Readonly<{ role: ResultOf<typeof roleItemFragment> }>) {

@@ -10,6 +10,7 @@ import {
     replaceBase,
     setLayerPriority,
 } from './compose-strategy';
+import { getStrategyChain } from './strategy-chain';
 import { StrategyLayer } from './strategy-layer';
 
 interface GreetingStrategy extends InjectableStrategy {
@@ -83,10 +84,48 @@ describe('composeStrategy()', () => {
     });
 
     it('applies a layer class one time, and the first options win', () => {
-        const once = composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'first' }), new BaseGreeting());
+        const once = composeStrategy<GreetingStrategy>(
+            SuffixLayer.with({ suffix: 'first' }),
+            new BaseGreeting(),
+        );
         const twice = composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'second' }), once);
-        expect(twice).toBe(once);
         expect(twice.greet('a')).toEqual(['base:a', 'first']);
+        // The ignored options are kept, so that core logs them
+        expect(getStrategyChain(twice)?.ignored.map(e => e.options)).toEqual([{ suffix: 'second' }]);
+        expect(getStrategyChain(once)?.ignored).toEqual([]);
+    });
+
+    it('does not record a layer composed again with the same options and priority', () => {
+        const once = composeStrategy<GreetingStrategy>(
+            SuffixLayer.with({ suffix: 'same' }),
+            new BaseGreeting(),
+        );
+        expect(composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'same' }), once)).toBe(once);
+        const ignored = composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'other' }), once);
+        expect(composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'other' }), ignored)).toBe(
+            ignored,
+        );
+    });
+
+    it('records a layer composed again with options which differ only in a function', () => {
+        const withFn = (fn: () => string) => SuffixLayer.with({ suffix: 'same', fn } as any);
+        const first = () => 'first';
+        const once = composeStrategy<GreetingStrategy>(withFn(first), new BaseGreeting());
+        expect(composeStrategy<GreetingStrategy>(withFn(first), once)).toBe(once);
+        const twice = composeStrategy<GreetingStrategy>(
+            withFn(() => 'second'),
+            once,
+        );
+        expect(getStrategyChain(twice)?.ignored).toHaveLength(1);
+    });
+
+    it('throws if there is no strategy to compose', () => {
+        const unset = undefined as unknown as GreetingStrategy;
+        expect(() => composeStrategy<GreetingStrategy>(Layer100, unset)).toThrow(
+            'A strategy layer needs a strategy object to wrap, but got "undefined"',
+        );
+        const composed = composeStrategy<GreetingStrategy>(Layer100, new BaseGreeting());
+        expect(() => replaceBase(composed, unset)).toThrow('A strategy layer needs a strategy object');
     });
 
     it('returns the same object when no layer is added', () => {
@@ -113,7 +152,11 @@ describe('composeStrategy()', () => {
         expect(composed.greet('a')).toEqual(['100', '200', 'base:a', 's']);
         const Outer = prependLayer('outer', 300);
         expect(
-            composeStrategy<GreetingStrategy>(Layer100, Outer.with(undefined, { priority: 1 }), new BaseGreeting()).greet('a'),
+            composeStrategy<GreetingStrategy>(
+                Layer100,
+                Outer.with(undefined, { priority: 1 }),
+                new BaseGreeting(),
+            ).greet('a'),
         ).toEqual(['outer', '100', 'base:a']);
     });
 
@@ -168,7 +211,8 @@ describe('members of the composed strategy', () => {
         }
     }
     const base = new MemberStrategy();
-    const composed = composeStrategy<GreetingStrategy>(Layer100, Layer200, base) as GreetingStrategy & MemberStrategy;
+    const composed = composeStrategy<GreetingStrategy>(Layer100, Layer200, base) as GreetingStrategy &
+        MemberStrategy;
 
     it('gives the value of a plain property of the base', () => {
         expect(composed.code).toBe(base.code);
@@ -202,7 +246,10 @@ describe('removeLayer()', () => {
     });
 
     it('keeps the removal when a layer is composed again', () => {
-        const removed = removeLayer<GreetingStrategy>(composeStrategy<GreetingStrategy>(Layer100, new BaseGreeting()), Layer100);
+        const removed = removeLayer<GreetingStrategy>(
+            composeStrategy<GreetingStrategy>(Layer100, new BaseGreeting()),
+            Layer100,
+        );
         expect(composeStrategy<GreetingStrategy>(Layer100, removed).greet('a')).toEqual(['base:a']);
     });
 });
@@ -210,7 +257,12 @@ describe('removeLayer()', () => {
 describe('setLayerPriority()', () => {
     it('changes the priority of a layer that is added later, and keeps its options', () => {
         const prioritised = setLayerPriority<GreetingStrategy>(new BaseGreeting(), SuffixLayer, 250);
-        const composed = composeStrategy<GreetingStrategy>(Layer100, Layer200, SuffixLayer.with({ suffix: 's' }), prioritised);
+        const composed = composeStrategy<GreetingStrategy>(
+            Layer100,
+            Layer200,
+            SuffixLayer.with({ suffix: 's' }),
+            prioritised,
+        );
         expect(composed.greet('a')).toEqual(['100', '200', 'base:a', 's']);
         expect(setLayerPriority<GreetingStrategy>(prioritised, SuffixLayer, 50) === prioritised).toBe(false);
     });
@@ -222,12 +274,18 @@ describe('setLayerPriority()', () => {
     });
 
     it('does not add the layer', () => {
-        expect(setLayerPriority<GreetingStrategy>(new BaseGreeting(), Layer100, 1).greet('a')).toEqual(['base:a']);
+        expect(setLayerPriority<GreetingStrategy>(new BaseGreeting(), Layer100, 1).greet('a')).toEqual([
+            'base:a',
+        ]);
     });
 
     it('replaces the priority from with()', () => {
         const prioritised = setLayerPriority<GreetingStrategy>(new BaseGreeting(), Layer100, 500);
-        const composed = composeStrategy<GreetingStrategy>(Layer100.with(undefined, { priority: 1 }), Layer200, prioritised);
+        const composed = composeStrategy<GreetingStrategy>(
+            Layer100.with(undefined, { priority: 1 }),
+            Layer200,
+            prioritised,
+        );
         expect(composed.greet('a')).toEqual(['200', '100', 'base:a']);
     });
 });
@@ -249,7 +307,11 @@ describe('replaceBase()', () => {
     it('keeps the recorded priorities', () => {
         const prioritised = setLayerPriority<GreetingStrategy>(new BaseGreeting(), Layer100, 250);
         const replaced = replaceBase(prioritised, new BaseGreeting('other'));
-        expect(composeStrategy<GreetingStrategy>(Layer100, Layer200, replaced).greet('a')).toEqual(['200', '100', 'other:a']);
+        expect(composeStrategy<GreetingStrategy>(Layer100, Layer200, replaced).greet('a')).toEqual([
+            '200',
+            '100',
+            'other:a',
+        ]);
     });
 
     it('returns the new base if the strategy is not composed', () => {

@@ -40,7 +40,6 @@
     "product-id-slug-mismatch": "Предоставленный идентификатор и уникальный строковый идентификатор относятся к разным Товарам",
     "product-variant-option-ids-not-compatible": "Идентификаторы параметров Варианта Товара должны включать один идентификатор параметра из каждой группы: {groupNames}",
     "product-variant-options-combination-already-exists": "Вариант Товара с выбранными опциями уже существует: {variantName}",
-    "promotion-channels-can-only-be-changed-from-default-channel": "Каналы Промоакций могут быть изменены только из Канала по умолчанию.",
     "stockonhand-cannot-be-negative": "Наличие на складе не может быть отрицательным значением",
     "unauthorized": "Учетные данные не совпадают. Пожалуйста, проверьте и попробуйте снова"
   },
@@ -48,7 +47,6 @@
     "ALREADY_LOGGED_IN_ERROR": "Невозможно установить Клиента для Заказа, когда он уже вошел в систему",
     "ALREADY_REFUNDED_ERROR": "Невозможен возврат Позиций Заказа который уже был возвращен",
     "CANCEL_ACTIVE_ORDER_ERROR": "Невозможно отменить Позиции Заказа из Заказа в \"{ orderState }\" состоянии",
-    "CHANNEL_DEFAULT_LANGUAGE_ERROR": "Невозможно сделать язык \"{ language }\" недоступным, так как он используется как язык по умолчанию для канала \"{ channelCode }\"",
     "COUPON_CODE_EXPIRED_ERROR": "Код купона \"{ couponCode }\" закончил срок действия",
     "COUPON_CODE_INVALID_ERROR": "Код купона \"{ couponCode }\" недействителен",
     "COUPON_CODE_LIMIT_ERROR": "Код купона невозможно использовать более чем {limit, plural, one {один раз} other {# раз}} на заказчика",
@@ -61,7 +59,6 @@
     "INSUFFICIENT_STOCK_ON_HAND_ERROR": "Невозможно создать Выполнение поскольку \"{productVariantName}\" недостаточно запасов на складе ({stockOnHand})",
     "INVALID_CREDENTIALS_ERROR": "Предоставленные учетные данные недействительны",
     "ITEMS_ALREADY_FULFILLED_ERROR": "Один или несколько Позиций Заказа уже являются частью Выполнения",
-    "LANGUAGE_NOT_AVAILABLE_ERROR": "Язык \"{languageCode}\" недоступен. Сначала включите его в Глобальных Настройках и попробуйте еще раз.",
     "MANUAL_PAYMENT_STATE_ERROR": "Оплата вручную может быть добавлена только когда состояние \"Организация дополнительной оплаты\"",
     "MIME_TYPE_ERROR": "MIME тип \"{ mimeType }\" не разрешен.",
     "MISSING_CONDITIONS_ERROR": "Промоакция должна иметь хотя бы одно условие или установленный код купона",
@@ -110,8 +107,6 @@
     "facet-used": "Выбранный Тег включает Значения Тега, которые назначены {products, plural, =0 {} one {1 Товара} other {# Товаров}}{both, select, both {, } single {} other {}}{variants, plural, =0 {} one {1 Варианта Товара} other {# Вариантов Товара}}",
     "facet-value-force-deleted": "Выбранное Значения Тега было удалено из {products, plural, =0 {} one {1 Товара} other {# Товаров}}{both, select, both {, } single {} other {}}{variants, plural, =0 {} one {1 Варианта Товара} other {# Вариантов Товара}}",
     "facet-value-used": "Выбранное Значения Тега назначено {products, plural, =0 {} one {1 Товара} other {# Товаров}}{both, select, both {, } single {} other {}}{variants, plural, =0 {} one {1 Варианта Товара} other {# Вариантов Товара}}",
-    "payment-method-used-in-channels": "Выбранный Способ Оплаты назначается следующим Каналам: { channelCodes }. Установите \"force: true\" для удаления со всех каналов.",
-    "zone-used-in-channels": "Выбранную Зону невозможно удалить, так как она использована по умолчанию в следующих Каналах: { channelCodes }",
     "zone-used-in-tax-rates": "Выбранную Зону невозможно удалить, так как она использована в следующих Налоговых Ставках: { taxRateNames }"
   },
   "configurableOperation": {

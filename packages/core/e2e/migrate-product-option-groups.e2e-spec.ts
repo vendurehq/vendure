@@ -1,16 +1,18 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { migrateChannelsToStores, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { migrateProductOptionGroupData } from '../src/migration-utils/v3_6_shared_option_groups';
 
+import { withV3ChannelTables, writeV3DefaultChannel } from './fixtures/v3-channels/v3-channel-tables';
 import {
     restoreCatalogAssignmentsFromV3Tables,
     rewindCatalogAssignmentsToV3Tables,
+    rewindStoreValueTablesToV3,
 } from './utils/catalog-assignments-v3';
 
 // TODO: Remove this test file (and the migration helper it tests) once v3.6 has been stable
@@ -18,7 +20,7 @@ import {
 // ManyToMany join table. Once all users have upgraded past v3.6, nobody will ever run this
 // migration again, and the test will only add maintenance overhead as the schema evolves.
 describe('migrateProductOptionGroupData()', () => {
-    const { server } = createTestEnvironment(testConfig());
+    const { server } = createTestEnvironment(withV3ChannelTables(testConfig()));
     let queryRunner: QueryRunner;
     let esc: (name: string) => string;
 
@@ -35,6 +37,8 @@ describe('migrateProductOptionGroupData()', () => {
             customerCount: 1,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
         });
+        // The v3 `channel` table, with the default Channel of the first Store
+        await writeV3DefaultChannel(server);
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);
@@ -72,6 +76,10 @@ describe('migrateProductOptionGroupData()', () => {
             `INSERT INTO ${esc('product_store')} (${esc('productId')}, ${esc('storeId')})
              SELECT ${esc('id')}, ${defaultChannelId} FROM ${esc('product')}`,
         );
+
+        // The v3 Channel tables of option groups and options, which v4 has no entity for: here every
+        // group and option is in the default Channel
+        await rewindStoreValueTablesToV3(queryRunner);
 
         // Assign the product to the second channel
         const products: Array<{ id: number }> = await queryRunner.query(

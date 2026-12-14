@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LS_KEY_BOOT_SHELL } from '../lib/storage-keys.js';
+
 import { rememberBootShell, removeBootSplash, removeBootSplashWhenResolved } from './boot-splash.js';
 
 type Router = Parameters<typeof removeBootSplashWhenResolved>[0];

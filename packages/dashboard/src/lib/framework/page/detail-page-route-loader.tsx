@@ -1,12 +1,13 @@
-import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
-
 import { PageBreadcrumb } from '@/vdb/components/layout/generated-breadcrumbs.js';
 import { NotFoundError } from '@/vdb/components/shared/not-found-error.js';
+import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { extendDetailFormQuery } from '@/vdb/framework/document-extension/extend-detail-form-query.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { FileBaseRouteOptions, ParsedLocation } from '@tanstack/react-router';
+
 import { addCustomFields } from '../document-introspection/add-custom-fields.js';
 import { getQueryName, getQueryTypeFieldInfo } from '../document-introspection/get-document-structure.js';
+
 import { DetailEntity } from './page-types.js';
 import { getDetailQueryOptions } from './use-detail-page.js';
 

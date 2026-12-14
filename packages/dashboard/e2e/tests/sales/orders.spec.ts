@@ -1,6 +1,6 @@
 import { type Page, type Response, expect, test } from '@playwright/test';
 
-import { VENDURE_PORT } from '../../constants.js';
+import { DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
 import { E2E_KIT } from '../../fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
@@ -46,7 +46,7 @@ test.describe('Orders', () => {
 
     // #2850 — order list can show the customer's email address
     test('should show the customer email address column in the orders list', async ({ page }) => {
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const orderId = await createPaidOrder(client);
         const { order } = await client.gql(
@@ -81,7 +81,7 @@ test.describe('Orders', () => {
     // and actually filter server-side (core maps every enum column to StringOperators,
     // so `eq` is valid — this is the same path a custom-entity enum field uses).
     test('should allow filtering the orders list by the enum "type" column', async ({ page }) => {
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         await createPaidOrder(client); // a Regular-type order so the list is non-empty
 
@@ -214,7 +214,7 @@ test.describe('Orders', () => {
     }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
         const orderId: string = createDraftOrder.id;
@@ -264,7 +264,7 @@ test.describe('Orders', () => {
     }) => {
         test.setTimeout(60_000); // Draft order flow involves multiple mutations
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const { countries } = await client.gql(
             `query { countries(options: { take: 1 }) { items { code } } }`,
@@ -387,7 +387,7 @@ test.describe('Orders', () => {
     test('should set one of the options of a shipping method on a draft order', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const suffix = Date.now();
         const methodName = `Carrier Rates ${suffix}`;
@@ -486,7 +486,7 @@ test.describe('Orders', () => {
     // `Cannot read properties of undefined (reading 'toLowerCase')` in
     // OrderStateCell and tripped the router error boundary.
     test('should not crash when toggling the State column off and on', async ({ page }) => {
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         await createPaidOrder(client);
 
@@ -537,7 +537,7 @@ test.describe('Orders', () => {
     test('should populate default addresses when selecting a customer', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
 
         // Create a customer whose address is flagged as default shipping & billing.
@@ -610,7 +610,7 @@ test.describe('Orders', () => {
     test('should keep address custom fields when setting draft order addresses', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
 
         const { createCustomer } = await client.gql(
@@ -705,7 +705,7 @@ test.describe('Orders', () => {
     test('should create a new customer inline on a draft order', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
 
         // Create a draft order
@@ -738,7 +738,7 @@ test.describe('Orders', () => {
     test('should enter a new shipping address inline on a draft order', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
 
         // Create a draft order with a customer already set
@@ -789,7 +789,7 @@ test.describe('Orders', () => {
     test('should keep address custom fields when selecting a saved customer address', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
 
         // The address is not a default, so it is only set when picked in the selector
@@ -869,7 +869,7 @@ test.describe('Orders', () => {
     test('should display custom order history entry types', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const orderId = await createPaidOrder(client);
 
@@ -1025,7 +1025,7 @@ test.describe('Orders', () => {
     test('should ask which discounts to keep when a modification would change them', async ({ page }) => {
         test.setTimeout(90_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const { createPromotion } = await client.gql(`
             mutation {
@@ -1188,7 +1188,7 @@ test.describe('Orders', () => {
         test.setTimeout(60_000);
 
         const orderId = await createModifyingOrder(page);
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const { order: before } = await client.gql(
             `query ($id: ID!) { order(id: $id) { totalWithTax currencyCode } }`,
@@ -1252,7 +1252,7 @@ test.describe('Orders', () => {
     test('should show an order whose shipping line has no shipping method', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         const orderId = await createPaidOrder(client);
         await client.gql(`mutation ($orderId: ID!) { e2eRemoveShippingMethod(orderId: $orderId) }`, {
@@ -1267,7 +1267,7 @@ test.describe('Orders', () => {
     test('should warn when the prices of an order are an estimate', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         // The pricing test plugin can't price this variant, so the order is an estimate
         const orderId = await createDraftOrderWithVariant(client, PRICING_TEST_SKUS.estimate, {
@@ -1316,7 +1316,7 @@ test.describe('Orders', () => {
     test('should show the charges of an order line', async ({ page }) => {
         test.setTimeout(60_000);
 
-        const client = new VendureAdminClient(page);
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
         await client.login();
         // The pricing test plugin adds a 5.00 deposit to this variant's lines
         const orderId = await createDraftOrderWithVariant(client, PRICING_TEST_SKUS.charge);
@@ -1340,7 +1340,9 @@ test.describe('Orders', () => {
         test('should show a kit as a group and set the number of kits on a draft order', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createDraftOrderWithVariant(client, E2E_KIT.sku);
 
@@ -1387,7 +1389,9 @@ test.describe('Orders', () => {
         test('should fulfill and cancel a kit by the number of kits', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidKitOrder(client);
 
@@ -1760,7 +1764,9 @@ test.describe('Orders', () => {
         test('should fulfill an order', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1791,7 +1797,9 @@ test.describe('Orders', () => {
         test('should transition fulfillment and update order state', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createFulfilledOrder(client);
 
@@ -1821,7 +1829,9 @@ test.describe('Orders', () => {
         test('should transition order state after adding payment', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createNewOrder(client);
 
@@ -1863,7 +1873,9 @@ test.describe('Orders', () => {
         test('should open refund dialog and show order lines', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -1910,7 +1922,9 @@ test.describe('Orders', () => {
         }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createOrderWithIncreasedLineQuantity(client);
 
@@ -1951,7 +1965,9 @@ test.describe('Orders', () => {
         test('should preserve refund allocations when destinations finish loading', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             // The default selection is the first payment, so the test needs a second payment to allocate to.
             const orderId = await createOrderWithIncreasedLineQuantity(client);
@@ -2044,7 +2060,9 @@ test.describe('Orders', () => {
         test('should keep typed refund amounts when the order is refetched', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
             const { order } = await client.gql(
@@ -2125,7 +2143,9 @@ test.describe('Orders', () => {
         test('should process a refund', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2176,7 +2196,9 @@ test.describe('Orders', () => {
         test('should process a refund to a custom destination', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2233,7 +2255,9 @@ test.describe('Orders', () => {
         test('should display custom refund destinations in dialog', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2266,7 +2290,9 @@ test.describe('Orders', () => {
         }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2318,7 +2344,9 @@ test.describe('Orders', () => {
         test('should show validation error when allocation does not match total', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2356,7 +2384,9 @@ test.describe('Orders', () => {
         test('should process a split refund across payment and destination', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2409,7 +2439,9 @@ test.describe('Orders', () => {
         test('should report a partially completed split refund', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2467,7 +2499,9 @@ test.describe('Orders', () => {
         test('should not cancel the order items when the refund fails', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
             const linesBefore = await getOrderLineQuantities(client, orderId);
@@ -2494,7 +2528,9 @@ test.describe('Orders', () => {
         test('should report a declined refund and not cancel the order items', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
             const linesBefore = await getOrderLineQuantities(client, orderId);
@@ -2524,7 +2560,9 @@ test.describe('Orders', () => {
         test('should allow manual refund total override', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2562,7 +2600,9 @@ test.describe('Orders', () => {
         test('should show order history entries for lifecycle events', async ({ page }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2585,7 +2625,9 @@ test.describe('Orders', () => {
         test('should cancel an order whose only payment is authorized', async ({ page }) => {
             test.setTimeout(90_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createAuthorizedOrder(page, client);
 
@@ -2618,7 +2660,9 @@ test.describe('Orders', () => {
         }) => {
             test.setTimeout(90_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createAuthorizedOrder(page, client, { awaitAdditionalPayment: true });
 
@@ -2642,7 +2686,9 @@ test.describe('Orders', () => {
         test('should cancel an order with an authorized payment on a mobile viewport', async ({ page }) => {
             test.setTimeout(90_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createAuthorizedOrder(page, client);
 
@@ -2665,7 +2711,9 @@ test.describe('Orders', () => {
         }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2683,7 +2731,9 @@ test.describe('Orders', () => {
         }) => {
             test.setTimeout(60_000);
 
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             const orderId = await createPaidOrder(client);
 
@@ -2704,7 +2754,9 @@ test.describe('Orders', () => {
             page,
         }) => {
             const fixtures = await ScopeFixtures.open(browser);
-            const client = new VendureAdminClient(page);
+            const client = new VendureAdminClient(page, {
+                salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+            });
             await client.login();
             try {
                 const acmeSellerId = await fixtures.createSeller('Acme Goods');
@@ -3234,7 +3286,7 @@ async function createOrderWithIncreasedLineQuantity(client: VendureAdminClient):
  * Creates a fully-paid order and transitions it to the "Modifying" state.
  */
 async function createModifyingOrder(page: Page): Promise<string> {
-    const client = new VendureAdminClient(page);
+    const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
     await client.login();
     const orderId = await createPaidOrder(client);
 
@@ -3289,7 +3341,12 @@ async function createAuthorizedOrder(
     let shopToken: string | null = null;
     const shopGql = async (query: string, variables?: Record<string, unknown>) => {
         const response = await page.request.post(`http://localhost:${VENDURE_PORT}/shop-api`, {
-            headers: shopToken ? { Authorization: `Bearer ${shopToken}` } : {},
+            // Other tests add Stores, so the request names the default SalesChannel (the default
+            // Channel token of the e2e config)
+            headers: {
+                'vendure-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+                ...(shopToken ? { Authorization: `Bearer ${shopToken}` } : {}),
+            },
             data: { query, variables },
         });
         shopToken = response.headers()['vendure-auth-token'] ?? shopToken;

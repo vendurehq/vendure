@@ -25,6 +25,7 @@ import {
     setShippingLineOption,
     ShippingCalculator,
 } from '../shipping-calculator/shipping-calculator';
+
 import { prorate } from './prorate';
 
 /**
@@ -58,7 +59,7 @@ export interface OrderPricingStepDeps {
 
 /**
  * @description
- * A promotion amount in the Channel's tax basis, converted to the line's tax basis and rounded
+ * A promotion amount in the Store's tax basis, converted to the line's tax basis and rounded
  * once on the line total. Unlike `OrderLine.getAdjustmentAmount`, this applies to every line,
  * not only to quoted ones (#5947).
  */
@@ -353,7 +354,7 @@ function storableShare(line: OrderLine, share: number): number {
 
 /**
  * Each line's share of an order-level discount, in the line's price basis. `amount` is in the
- * Channel's basis. Each round splits what is left over the lines that can still take a discount;
+ * Store's basis. Each round splits what is left over the lines that can still take a discount;
  * a line whose share would exceed its prorated price takes only that price, and leaves the round.
  */
 function shareOrderDiscount(
@@ -429,7 +430,7 @@ function shareOrderDiscount(
 }
 
 /**
- * The inverse of `adjustmentAmount`: a share in the line's price basis, in the Channel's basis.
+ * The inverse of `adjustmentAmount`: a share in the line's price basis, in the Store's basis.
  */
 function amountInChannelBasis(
     deps: OrderPricingStepDeps,
@@ -543,7 +544,7 @@ async function priceShippingLine(
     const currentMethodStillEligible = await currentShippingMethod.test(ctx, order);
     let currentMethodQuotes: ShippingCalculationResult[] = [];
     if (currentMethodStillEligible) {
-        currentMethodQuotes = await currentShippingMethod.applyQuotes(ctx, order);
+        currentMethodQuotes = await deps.shippingCalculator.getQuotes(ctx, order, currentShippingMethod);
         // With no stored code this is the cheapest option, whose code is then stored
         const chosenOption = findShippingOption(currentMethodQuotes, shippingLine.shippingOptionCode);
         if (chosenOption) {

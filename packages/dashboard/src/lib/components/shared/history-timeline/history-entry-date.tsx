@@ -22,7 +22,9 @@ export function HistoryEntryDate({ date, className }: Readonly<HistoryEntryDateP
 
     return (
         <Tooltip>
-            <TooltipTrigger render={<span className={className} />}>{formatRelativeDate(date)}</TooltipTrigger>
+            <TooltipTrigger render={<span className={className} />}>
+                {formatRelativeDate(date)}
+            </TooltipTrigger>
             <TooltipContent>
                 <p>{formatFullDateTime(date)}</p>
             </TooltipContent>

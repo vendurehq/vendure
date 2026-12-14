@@ -8,6 +8,7 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
+
 import { DeletePaymentMethodsBulkAction } from './components/payment-method-bulk-actions.js';
 import { paymentMethodListQuery } from './payment-methods.graphql.js';
 

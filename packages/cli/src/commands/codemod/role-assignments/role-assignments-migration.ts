@@ -4,6 +4,7 @@ import { SourceFile } from 'ts-morph';
 import { FlagCollector } from '../shared/flag-collector.js';
 import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
+import { transformFiles } from '../shared/transform-files.js';
 
 import { transformFindOptions } from './transforms/find-options.js';
 import { transformGraphqlFile, transformGraphqlTemplates } from './transforms/graphql-documents.js';
@@ -69,19 +70,20 @@ export async function roleAssignmentsMigration(targetPath?: string) {
         }
     }
 
-    for (const sourceFile of sourceFiles) {
+    // A file whose transform throws is restored, so a half-done transform is never saved
+    for (const { sourceFile, result, error } of transformFiles(sourceFiles, transformSourceFile)) {
         const filePath = sourceFile.getFilePath();
-        try {
-            const { changes, flagged } = transformSourceFile(sourceFile);
-            if (changes + flagged > 0) {
-                totalChanges += changes;
-                totalFlags += flagged;
-                filesChanged++;
-                log.info(`Updated: ${filePath} (${changes} changes, ${flagged} flagged)`);
-            }
-        } catch (e: unknown) {
-            const message = e instanceof Error ? e.message : String(e);
-            log.warn(`Error processing ${filePath}: ${message}`);
+        if (!result) {
+            const message = error instanceof Error ? error.message : String(error);
+            log.warn(`Error processing ${filePath}: ${message}. The file was left unchanged.`);
+            continue;
+        }
+        const { changes, flagged } = result;
+        if (changes + flagged > 0) {
+            totalChanges += changes;
+            totalFlags += flagged;
+            filesChanged++;
+            log.info(`Updated: ${filePath} (${changes} changes, ${flagged} flagged)`);
         }
     }
 

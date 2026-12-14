@@ -13,7 +13,10 @@ export class FSM<T extends string, Data = any> {
     private readonly _initialState: T;
     private _currentState: T;
 
-    constructor(private config: StateMachineConfig<T, Data>, initialState: T) {
+    constructor(
+        private config: StateMachineConfig<T, Data>,
+        initialState: T,
+    ) {
         this._currentState = initialState;
         this._initialState = initialState;
     }

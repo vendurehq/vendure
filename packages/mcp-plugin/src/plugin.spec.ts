@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { MCP_SETTINGS_NAMESPACE, MCP_TOOL_TOGGLES_FIELD_NAME, mcpServerPermission } from './constants';
 import { ResolvedMcpPluginOptions } from './internal-types';
 import { LOCAL_TRUST_OFF } from './local-trust/local-trust-activation';
 import { LocalTrustService } from './local-trust/local-trust.service';
@@ -561,5 +562,25 @@ describe.skipIf(process.getuid === undefined)('McpPlugin local trust activation'
         await configure({});
         await configure({ localTrust: false });
         expect(McpPlugin.localTrustState.activation.enabled).toBe(false);
+    });
+});
+
+describe('McpPlugin permission scopes and settings store registration', () => {
+    it('restricts McpServer CRUD permissions to global and store scopes (never seller)', () => {
+        const metadata = mcpServerPermission.getMetadata();
+        expect(metadata).toHaveLength(4);
+        for (const entry of metadata) {
+            expect(entry.scopes).toEqual(['global', 'store']);
+            expect(entry.scopes).not.toContain('seller');
+        }
+    });
+
+    it('registers mcp.tool-toggles as readonly so Store admins cannot overwrite global toggles via settings store API', async () => {
+        McpPlugin.init({});
+        const config = await runConfiguration();
+        const fields = config.settingsStoreFields[MCP_SETTINGS_NAMESPACE];
+        const toggleField = fields.find((f: any) => f.name === MCP_TOOL_TOGGLES_FIELD_NAME);
+        expect(toggleField).toBeDefined();
+        expect(toggleField.readonly).toBe(true);
     });
 });

@@ -4,7 +4,7 @@ generated: true
 ---
 ## buildChannelsMigrationReport
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="203" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="208" packageName="@vendure/core" since="4.0.0" />
 
 Reports what to check before and after [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3), from the v3 tables, and
 suggests merges for the patterns it detects. It only reads, so it is safe to run against
@@ -44,7 +44,7 @@ Parameters
 
 ## ChannelPatternKind
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
 
 A pattern of v3 Channels which the report of `vendure migrate channels` detects:
 
@@ -74,7 +74,7 @@ type ChannelPatternKind = | 'regions'
 ```
 ## ChannelPattern
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="71" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
 
 A detected pattern of v3 Channels, with what the report suggests for it. The migration changes
 nothing for it: every Channel becomes a Store, or a Seller.
@@ -121,7 +121,7 @@ interface ChannelPattern {
 </div>
 ## ChannelsMigrationMethodCopy
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="92" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="97" packageName="@vendure/core" since="4.0.0" />
 
 A Promotion, ShippingMethod or PaymentMethod which several Stores used: the migration keeps it
 in one Store and copies it to each of the others.
@@ -168,7 +168,7 @@ interface ChannelsMigrationMethodCopy {
 </div>
 ## ChannelsMigrationReport
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="113" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="118" packageName="@vendure/core" since="4.0.0" />
 
 The report of [buildChannelsMigrationReport](/reference/typescript-api/migration/build-channels-migration-report#buildchannelsmigrationreport).
 
@@ -222,7 +222,7 @@ interface ChannelsMigrationReport {
 
 ### review
 
-<MemberInfo kind="property" type={`{         /**          * The Administrators with grants on the default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, which saw every <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>'s data          * in v3, and where \`defaultChannelAssignments\` puts their grants.          */         defaultChannelAdmins: <a href='/reference/typescript-api/migration/preview-role-assignment-migration#roleassignmentmigrationpreview'>RoleAssignmentMigrationPreview</a>['defaultChannelGrants'] | null;         /** Roles which become owned by a <a href='/reference/typescript-api/entities/store#store'>Store</a> and hold permissions which apply only globally. */         storeRolesWithGlobalOnlyPermissions:             | <a href='/reference/typescript-api/migration/preview-role-assignment-migration#roleassignmentmigrationpreview'>RoleAssignmentMigrationPreview</a>['storeRolesWithGlobalOnlyPermissions']             | null;         /**          * StockLocations which several Stores use, with the owner the migration chooses. An owner          * which is a <a href='/reference/typescript-api/entities/seller#seller'>Seller</a> <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> is named \`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> of <code>\`: its locations go to the <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>.          */         sharedStockLocations: Array<{             id: string;             name: string;             ownerChannelCode: string;             channelCodes: string[];         }>;         methodCopies: <a href='/reference/typescript-api/migration/build-channels-migration-report#channelsmigrationmethodcopy'>ChannelsMigrationMethodCopy</a>[];         slugConflicts: <a href='/reference/typescript-api/migration/slug-conflict#slugconflict'>SlugConflict</a>[];         /**          * SKUs which variants of the same predicted owner share: a <a href='/reference/typescript-api/entities/product#product'>Product</a> which is assigned to one          * <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> other than the default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> becomes owned by its <a href='/reference/typescript-api/entities/store#store'>Store</a>, the others are global.          * SKUs are compared exactly; MySQL and MariaDB may also find SKUs which differ in case.          */         skuConflicts: Array<{ owner: string; sku: string; variantIds: string[] }>;         /**          * Rows of \`<a href='/reference/typescript-api/entities/interfaces#poolscoped'>PoolScoped</a>\` plugin entities whose Channels have Stores in more than one pool:          * the migration leaves them as they are. Null without \`poolForChannel\`, which decides the          * pools: without it, every <a href='/reference/typescript-api/entities/store#store'>Store</a> is on the default pool.          */         poolConflicts: Array<{ entity: string; id: string; pools: string[] }> | null;     }`}   />
+<MemberInfo kind="property" type={`{         /**          * The Administrators with grants on the default Channel, which saw every Channel's data          * in v3, and where \`defaultChannelAssignments\` puts their grants.          */         defaultChannelAdmins: <a href='/reference/typescript-api/migration/preview-role-assignment-migration#roleassignmentmigrationpreview'>RoleAssignmentMigrationPreview</a>['defaultChannelGrants'] | null;         /** Roles which become owned by a <a href='/reference/typescript-api/entities/store#store'>Store</a> and hold permissions which apply only globally. */         storeRolesWithGlobalOnlyPermissions:             | <a href='/reference/typescript-api/migration/preview-role-assignment-migration#roleassignmentmigrationpreview'>RoleAssignmentMigrationPreview</a>['storeRolesWithGlobalOnlyPermissions']             | null;         /**          * StockLocations which several Stores use, with the owner the migration chooses. An owner          * which is a <a href='/reference/typescript-api/entities/seller#seller'>Seller</a> Channel is named \`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> of <code>\`: its locations go to the <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>.          */         sharedStockLocations: Array<{             id: string;             name: string;             ownerChannelCode: string;             channelCodes: string[];         }>;         methodCopies: <a href='/reference/typescript-api/migration/build-channels-migration-report#channelsmigrationmethodcopy'>ChannelsMigrationMethodCopy</a>[];         slugConflicts: <a href='/reference/typescript-api/migration/slug-conflict#slugconflict'>SlugConflict</a>[];         /**          * SKUs which variants of the same predicted owner share: a <a href='/reference/typescript-api/entities/product#product'>Product</a> which is assigned to one          * Channel other than the default Channel becomes owned by its <a href='/reference/typescript-api/entities/store#store'>Store</a>, the others are global.          * SKUs are compared exactly; MySQL and MariaDB may also find SKUs which differ in case.          */         skuConflicts: Array<{ owner: string; sku: string; variantIds: string[] }>;         /**          * Rows of \`<a href='/reference/typescript-api/entities/interfaces#poolscoped'>PoolScoped</a>\` plugin entities whose Channels have Stores in more than one pool:          * the migration leaves them as they are. Null without \`poolForChannel\`, which decides the          * pools: without it, every <a href='/reference/typescript-api/entities/store#store'>Store</a> is on the default pool.          */         poolConflicts: Array<{ entity: string; id: string; pools: string[] }> | null;     }`}   />
 
 
 
@@ -230,7 +230,7 @@ interface ChannelsMigrationReport {
 </div>
 ## ChannelsMigrationReportOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="161" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="166" packageName="@vendure/core" since="4.0.0" />
 
 Options of [buildChannelsMigrationReport](/reference/typescript-api/migration/build-channels-migration-report#buildchannelsmigrationreport): those of the migration that change what it
 reports.

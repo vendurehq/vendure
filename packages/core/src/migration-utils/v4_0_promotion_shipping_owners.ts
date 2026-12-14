@@ -63,7 +63,7 @@ export async function migratePromotionAndShippingOwners(
     queryRunner: QueryRunner,
 ): Promise<PromotionAndShippingOwnersMigrationResult> {
     const translationColumns = ['createdAt', 'updatedAt', 'languageCode', 'name', 'description'];
-    // TODO(v4-channels P6-4): copies per Store rather than a global owner is provisional.
+    // A Promotion in several Stores is copied per Store rather than given a global owner.
     const promotions = await migrateOwnedRows(queryRunner, {
         label: 'promotion',
         entity: Promotion,

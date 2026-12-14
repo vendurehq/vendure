@@ -44,7 +44,6 @@ import { patchEntity } from '../helpers/utils/patch-entity';
 import { GLOBAL_SCOPE, RoleAssignmentPair } from '../helpers/utils/role-assignment-scope';
 
 import { AssetService } from './asset.service';
-import { ChannelService } from './channel.service';
 import { RoleAssignmentService } from './role-assignment.service';
 import { RoleService } from './role.service';
 import { UserService } from './user.service';
@@ -105,7 +104,6 @@ export class AdministratorService {
         private userService: UserService,
         private roleService: RoleService,
         private roleAssignmentService: RoleAssignmentService,
-        private channelService: ChannelService,
         private customFieldRelationService: CustomFieldRelationService,
         private assetService: AssetService,
         private eventBus: EventBus,
@@ -329,7 +327,7 @@ export class AdministratorService {
             return undefined;
         }
         // The AuthGuard has already resolved the key with ApiKeyService.findOneByLookupId() on
-        // every request. A key belongs to no Channel: its role assignments decide what it may do.
+        // every request. A key belongs to no Store: its role assignments decide what it may do.
         const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
             select: { id: true, ownerId: true },
             where: {
@@ -395,6 +393,15 @@ export class AdministratorService {
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', input.id);
         }
+        // Check role-replacement scope permissions before writing anything, so a denied scope
+        // leaves no Administrator, email or password changes behind even outside a transaction.
+        if (input.roleIds) {
+            await this.roleAssignmentService.assertCanReplaceRolesFromRoleIds(
+                ctx,
+                administrator.user.id,
+                input.roleIds,
+            );
+        }
         if (input.emailAddress) {
             const normalizedEmail = normalizeEmailAddress(input.emailAddress);
             await this.checkForDuplicateEmailAddress(ctx, normalizedEmail, input.id);
@@ -419,7 +426,7 @@ export class AdministratorService {
             }
         }
         // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's Store, or
-        // the global ones in the default Channel (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the
+        // the global ones in a global context (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the
         // assignRolesToUser / removeRolesFromUser mutations. Remove this branch in v5.0.0.
         if (input.roleIds) {
             await this.roleAssignmentService.replaceRolesFromRoleIds(
@@ -623,7 +630,7 @@ export class AdministratorService {
     /**
      * @description
      * Assigns a Role to the Administrator's User in the request's Store, as in v3, or globally in a
-     * request to the default Channel (see {@link RoleAssignmentService.getDeprecatedInputPairs}).
+     * global context (see {@link RoleAssignmentService.getDeprecatedInputPairs}).
      * Any other scope needs {@link RoleAssignmentService.assign} with an explicit scope. The write
      * goes through
      * {@link RoleAssignmentService.assign}, so the active user must be permitted to grant the
@@ -634,11 +641,13 @@ export class AdministratorService {
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', administratorId);
         }
-        await this.roleAssignmentService.assign(
+        const pairs = await this.roleAssignmentService.getDeprecatedInputPairs(ctx, [roleId]);
+        this.roleAssignmentService.assertActiveUserHasPermissionAtScopes(
             ctx,
-            administrator.user.id,
-            await this.roleAssignmentService.getDeprecatedInputPairs(ctx, [roleId]),
+            Permission.UpdateAdministrator,
+            pairs.map(pair => pair.scope),
         );
+        await this.roleAssignmentService.assign(ctx, administrator.user.id, pairs);
         return assertFound(this.findOne(ctx, administratorId));
     }
 
@@ -646,7 +655,7 @@ export class AdministratorService {
      * @description
      * Soft deletes an Administrator (sets the `deletedAt` field) and removes all of its
      * User's RoleAssignments. The rows go because a deleted Administrator holds nothing:
-     * left in place they would keep counting towards the Channels a Role is assigned on
+     * left in place they would keep counting towards the Stores a Role is assigned on
      * (see {@link RoleService}), and so keep gating the Role for live administrators. One
      * `removed` {@link RoleAssignmentEvent} listing the removed assignments is published
      * ({@link RoleAssignmentService.removeAllAssignmentsForUser}).
@@ -674,7 +683,7 @@ export class AdministratorService {
 
     /**
      * {@link findOne}, where an Administrator holding no RoleAssignments also requires the given
-     * permission on every Channel ({@link RoleAssignmentService.activeUserCanManageUser}).
+     * permission on every Store ({@link RoleAssignmentService.activeUserCanManageUser}).
      */
     private async findManageable(
         ctx: RequestContext,

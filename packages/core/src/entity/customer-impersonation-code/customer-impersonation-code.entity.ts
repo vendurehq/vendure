@@ -35,12 +35,14 @@ export class CustomerImpersonationCode extends VendureEntity {
     @EntityId()
     administratorId: ID;
 
+    @Index()
     @ManyToOne(type => Administrator, { onDelete: 'CASCADE' })
     administrator: Administrator;
 
     @EntityId()
     customerId: ID;
 
+    @Index()
     @ManyToOne(type => Customer, { onDelete: 'CASCADE' })
     customer: Customer;
 
@@ -54,6 +56,7 @@ export class CustomerImpersonationCode extends VendureEntity {
     @EntityId({ nullable: true })
     storeId: ID | null;
 
+    @Index()
     @ManyToOne(type => Store, { nullable: true, onDelete: 'CASCADE' })
     store: Store | null;
 }

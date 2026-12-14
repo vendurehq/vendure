@@ -29,6 +29,16 @@ export interface UsePermissionsResult {
      * @since 4.0.0
      */
     permissionsLoaded: boolean;
+    /**
+     * @description
+     * Whether the active user has any of the given permissions through a global role assignment,
+     * whatever the active scope. Use it for a control which changes something every Store shares,
+     * such as a settings store field with the `global` scope, which a Store or Seller role
+     * assignment may not write. Answers `false` until the permissions have loaded.
+     *
+     * @since 4.0.0
+     */
+    hasGlobalPermissions: (permissions: string[]) => boolean;
 }
 
 /**
@@ -81,5 +91,12 @@ export function usePermissions(): UsePermissionsResult {
     // This tells that apart from a missing permission.
     const permissionsLoaded = scopes !== undefined;
 
-    return { hasPermissions, permissionsLoaded };
+    const hasGlobalPermissions = useCallback(
+        (permissions: string[]) =>
+            permissions.length === 0 ||
+            hasAllowedPermissionInScope(scopes, undefined, permissions, scopesByName),
+        [scopes, scopesByName],
+    );
+
+    return { hasPermissions, permissionsLoaded, hasGlobalPermissions };
 }

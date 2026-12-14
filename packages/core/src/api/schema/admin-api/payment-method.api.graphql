@@ -22,17 +22,12 @@ type Mutation {
     "Update an existing PaymentMethod"
     updatePaymentMethod(input: UpdatePaymentMethodInput!): PaymentMethod!
     "Delete a PaymentMethod"
-    deletePaymentMethod(id: ID!, force: Boolean): DeletionResponse!
+    deletePaymentMethod(id: ID!, force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")): DeletionResponse!
     "Delete multiple PaymentMethods"
-    deletePaymentMethods(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
-
-    "Assigns PaymentMethods to the specified Channel"
-    assignPaymentMethodsToChannel(input: AssignPaymentMethodsToChannelInput!): [PaymentMethod!]!
-        @deprecated(reason: "A PaymentMethod is owned by one Store, and only that Store offers it")
-
-    "Removes PaymentMethods from the specified Channel"
-    removePaymentMethodsFromChannel(input: RemovePaymentMethodsFromChannelInput!): [PaymentMethod!]!
-        @deprecated(reason: "A PaymentMethod is owned by one Store, and only that Store offers it")
+    deletePaymentMethods(
+        ids: [ID!]!
+        force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")
+    ): [DeletionResponse!]!
 }
 
 type PaymentMethodList implements PaginatedList {
@@ -69,14 +64,4 @@ input UpdatePaymentMethodInput {
     translations: [PaymentMethodTranslationInput!]
     "The Markets of the owning Store to restrict the method to. Empty means all of them. Since 4.0.0"
     marketIds: [ID!]
-}
-
-input AssignPaymentMethodsToChannelInput {
-    paymentMethodIds: [ID!]!
-    channelId: ID!
-}
-
-input RemovePaymentMethodsFromChannelInput {
-    paymentMethodIds: [ID!]!
-    channelId: ID!
 }

@@ -11,7 +11,7 @@ import {
     CardFooter,
     CardHeader,
     CardTitle,
-    ChannelCodeLabel,
+    StoreCodeLabel,
     CopyableText,
     DashboardRouteDefinition,
     PermissionGuard,
@@ -278,7 +278,7 @@ function ConsentDetails({
                     <p className="text-sm text-muted-foreground">
                         <Trans>The client will act on this store:</Trans>{' '}
                         <span className="font-medium text-foreground">
-                            <ChannelCodeLabel code={store.code} />
+                            <StoreCodeLabel code={store.code} />
                         </span>
                     </p>
                 ) : (

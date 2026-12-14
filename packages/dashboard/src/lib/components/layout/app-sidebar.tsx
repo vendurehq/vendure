@@ -10,6 +10,7 @@ import {
 import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashboard-extensions.js';
 import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import * as React from 'react';
+
 import { ContentLanguageMenu } from './content-language-menu.js';
 import { MarketPicker } from './market-picker.js';
 import { ScopeSwitcher } from './scope-switcher.js';

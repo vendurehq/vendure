@@ -9,6 +9,7 @@ import { Link } from '@tanstack/react-router';
 import { SortingState } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
 import { ReactNode, useRef, useState } from 'react';
+
 import { DeleteFacetValuesBulkAction } from './facet-value-bulk-actions.js';
 
 const pageId = 'facet-values-table';

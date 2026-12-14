@@ -2,17 +2,20 @@ import { OrderLineInput } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
-import { In } from 'typeorm';
+import { In, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { FulfillmentState } from '../fulfillment-state-machine/fulfillment-state';
 import { PaymentState } from '../payment-state-machine/payment-state';
+
+import { getReadStoreId, restrictToStore } from './store-scope';
 
 /**
  * Returns true if the Order total is covered by Payments in the specified state.
@@ -145,26 +148,91 @@ function isOrderPartiallyFulfilled(order: Order) {
     return order.lines.some(line => line.quantity > lines[line.id]);
 }
 
+/**
+ * Returns the stringified ids of the subset of `orderIds` visible to the active Seller context,
+ * applying {@link restrictToSellerRows} (matching `order.sellerId = ctx.sellerId`, and
+ * `order.storeId` when the context names a Store).
+ */
+export function getSellerVisibleOrderIds(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    orderIds: ID[],
+): Promise<Set<string>> {
+    return selectOrderIds(ctx, connection, orderIds, qb => restrictToSellerRows(qb, ctx));
+}
+
+/**
+ * @description
+ * Returns the stringified ids of the subset of `orderIds` which a read in the context sees (see
+ * {@link restrictToVisibleOrders}): the Seller's own in a Seller context, otherwise those of the
+ * context's Store, or of every Store in a global context outside the Shop API.
+ *
+ * @since 4.0.0
+ */
+export function getVisibleOrderIds(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    orderIds: ID[],
+): Promise<Set<string>> {
+    return selectOrderIds(ctx, connection, orderIds, qb => restrictToVisibleOrders(qb, ctx));
+}
+
+async function selectOrderIds(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    orderIds: ID[],
+    restrict: (qb: SelectQueryBuilder<Order>) => void,
+): Promise<Set<string>> {
+    const uniqueOrderIds = unique(orderIds);
+    if (uniqueOrderIds.length === 0) {
+        return new Set();
+    }
+    const qb = connection
+        .getRepository(ctx, Order)
+        .createQueryBuilder('order')
+        .select('order.id')
+        .where('order.id IN (:...orderIds)', { orderIds: uniqueOrderIds });
+    restrict(qb);
+    const visibleOrders = await qb.getMany();
+    return new Set(visibleOrders.map(o => String(o.id)));
+}
+
 export async function getOrdersFromLines(
     ctx: RequestContext,
     connection: TransactionalConnection,
     orderLinesInput: OrderLineInput[],
 ): Promise<Order[]> {
+    // Skip the OrderLine query when no lines are requested (e.g. a shipping-only refund).
+    if (orderLinesInput.length === 0) {
+        return [];
+    }
     const orders = new Map<ID, Order>();
     const lines = await connection.getRepository(ctx, OrderLine).find({
         where: { id: In(orderLinesInput.map(l => l.orderLineId)) },
-        relations: { order: { channels: true } },
+        relations: { order: true },
         order: { id: 'ASC' },
     });
+    const readStoreId = readsSellerRowsOnly(ctx) ? undefined : getReadStoreId(ctx);
+    const sellerVisibleOrderIds =
+        readsSellerRowsOnly(ctx) && lines.length > 0
+            ? await getSellerVisibleOrderIds(
+                  ctx,
+                  connection,
+                  lines.map(l => l.order.id),
+              )
+            : undefined;
     for (const line of lines) {
         const inputLine = orderLinesInput.find(l => idsAreEqual(l.orderLineId, line.id));
         if (!inputLine) {
             continue;
         }
         const order = line.order;
-        if (!order.channels.some(channel => idsAreEqual(channel.id, ctx.storeId))) {
+        const orderIsAccessible = sellerVisibleOrderIds
+            ? sellerVisibleOrderIds.has(String(order.id))
+            : readStoreId == null || (order.storeId != null && idsAreEqual(order.storeId, readStoreId));
+        if (!orderIsAccessible) {
             // Name the line, not the Order: the caller supplied the line id, and naming the Order
-            // would confirm that an Order with that id exists in another Channel.
+            // would confirm that an Order with that id exists outside the caller's scope.
             throw new EntityNotFoundError('OrderLine', line.id);
         }
         if (!orders.has(order.id)) {
@@ -175,29 +243,66 @@ export async function getOrdersFromLines(
 }
 
 /**
- * Payment, Refund, Fulfillment and OrderHistoryEntry are not ChannelAware, so the parent Order is
- * the only Channel boundary they have. Any operation which looks one of them up by id must check
- * that the parent Order is visible in the active Channel before it mutates state or calls out to a
- * payment gateway, otherwise a Channel-scoped administrator can act on another Channel's data.
+ * @description
+ * Limits a query on Orders to the Orders a read in the context sees: in a Seller context, the
+ * Seller's own Orders (see {@link restrictToSellerRows}); otherwise the Orders of the context's
+ * Store, or of every Store in a global context outside the Shop API (see {@link getReadStoreId}).
+ */
+export function restrictToVisibleOrders<T extends ObjectLiteral>(
+    qb: SelectQueryBuilder<T>,
+    ctx: RequestContext,
+    alias: string = qb.alias,
+): SelectQueryBuilder<T> {
+    if (readsSellerRowsOnly(ctx)) {
+        restrictToSellerRows(qb, ctx, alias);
+        return qb;
+    }
+    return restrictOrdersToReadStore(qb, ctx, alias);
+}
+
+/**
+ * @description
+ * The Store part of {@link restrictToVisibleOrders}, for a query built by the
+ * {@link ListQueryBuilder}, which limits a Seller context to the Seller's rows itself. Does nothing
+ * in a Seller context.
+ */
+export function restrictOrdersToReadStore<T extends ObjectLiteral>(
+    qb: SelectQueryBuilder<T>,
+    ctx: RequestContext,
+    alias: string = qb.alias,
+): SelectQueryBuilder<T> {
+    const storeId = readsSellerRowsOnly(ctx) ? undefined : getReadStoreId(ctx);
+    if (storeId != null) {
+        // Order is not a registered Store record until its `storeId` column is NOT NULL, so the
+        // ListQueryBuilder's `storeId` option does not apply yet: this filters on the column
+        restrictToStore(qb, 'storeRecord', alias, storeId);
+    }
+    return qb;
+}
+
+/**
+ * Payment, Refund, Fulfillment and OrderHistoryEntry have no scope of their own, so the parent
+ * Order is the only Store and Seller boundary they have. Any operation which looks one of them up
+ * by id must check that the parent Order is visible in the active scope (see
+ * {@link restrictToVisibleOrders}) before it mutates state or calls out to a payment gateway,
+ * otherwise a Store- or Seller-scoped administrator can act on another Store's or Seller's data.
  *
  * The error names the child entity rather than the Order, so that it cannot be used to work out
- * which Order ids exist in other Channels.
+ * which Order ids exist outside the caller's scope.
  */
-export async function assertOrderIsInChannel(
+export async function assertOrderIsVisible(
     ctx: RequestContext,
     connection: TransactionalConnection,
     orderId: ID,
     childEntityName: string,
     childEntityId: ID,
 ): Promise<void> {
-    const orderIsInChannel = await connection
+    const qb = connection
         .getRepository(ctx, Order)
         .createQueryBuilder('order')
-        .innerJoin('order.channels', 'channel')
-        .where('order.id = :orderId', { orderId })
-        .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
-        .getExists();
-    if (!orderIsInChannel) {
+        .where('order.id = :orderId', { orderId });
+    restrictToVisibleOrders(qb, ctx);
+    if (!(await qb.getExists())) {
         throw new EntityNotFoundError(childEntityName, childEntityId);
     }
 }

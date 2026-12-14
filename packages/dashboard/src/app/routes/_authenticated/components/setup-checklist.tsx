@@ -1,6 +1,6 @@
 import { Button } from '@/vdb/components/ui/button.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/vdb/components/ui/card.js';
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
@@ -14,8 +14,8 @@ import { ActionNeeded, type ActionNeededItem } from '@vendure-io/ui/components/m
 import { CircleCheck } from 'lucide-react';
 
 export const storeReadinessDocument = graphql(`
-    query StoreReadinessForSetupChecklist($channelIds: [ID!]) {
-        storeReadiness(channelIds: $channelIds) {
+    query StoreReadinessForSetupChecklist($storeIds: [ID!]) {
+        storeReadiness(storeIds: $storeIds) {
             ready
             findings {
                 code
@@ -69,7 +69,7 @@ export function useSetupChecklist(open: boolean): SetupChecklistState {
 
     const { data, isError, isPending } = useQuery({
         queryKey: ['storeReadiness', storeId],
-        queryFn: () => api.query(storeReadinessDocument, { channelIds: [storeId!] }),
+        queryFn: () => api.query(storeReadinessDocument, { storeIds: [storeId!] }),
         enabled: canRead && !!storeId,
         staleTime: query => (query.state.data?.storeReadiness.ready === false ? 0 : READY_REPORT_STALE_MS),
         // Never show the report of the Store that was active before.
@@ -96,21 +96,21 @@ const FINDING_COPY: Record<string, FindingCopy> = {
         action: msg`Change password`,
     },
     'store.search.index-incomplete': { title: msg`Search index out of date`, action: msg`Rebuild index` },
-    'store.channel.no-shipping-method': { title: msg`No shipping method`, action: msg`Set up shipping` },
+    'store.no-shipping-method': { title: msg`No shipping method`, action: msg`Set up shipping` },
     'store.shipping.no-eligible-method': { title: msg`No shipping for a zone`, action: msg`Set up shipping` },
-    'store.channel.no-payment-method': { title: msg`No payment method`, action: msg`Set up payments` },
-    'store.channel.no-sellable-variant': { title: msg`Nothing to sell`, action: msg`Add products` },
-    'store.channel.missing-prices': { title: msg`Missing prices`, action: msg`Add prices` },
-    'store.channel.no-stock-location': { title: msg`No stock location`, action: msg`Add stock location` },
-    'store.channel.no-default-tax-zone': { title: msg`No default tax zone`, action: msg`Set tax zone` },
-    'store.channel.no-default-shipping-zone': {
+    'store.no-payment-method': { title: msg`No payment method`, action: msg`Set up payments` },
+    'store.no-sellable-variant': { title: msg`Nothing to sell`, action: msg`Add products` },
+    'store.market.missing-prices': { title: msg`Missing prices`, action: msg`Add prices` },
+    'store.no-stock-location': { title: msg`No stock location`, action: msg`Add stock location` },
+    'store.market.no-default-tax-zone': { title: msg`No default tax zone`, action: msg`Set tax zone` },
+    'store.market.no-default-shipping-zone': {
         title: msg`No default shipping zone`,
         action: msg`Set shipping zone`,
     },
-    'store.channel.tax-country-unknown': { title: msg`Unknown tax country`, action: msg`Edit channel` },
-    'store.channel.tax-country-outside-default-zone': {
+    'store.market.tax-country-unknown': { title: msg`Unknown tax country`, action: msg`Edit Market` },
+    'store.market.tax-country-outside-default-zone': {
         title: msg`Tax country outside the default zone`,
-        action: msg`Edit channel`,
+        action: msg`Edit Market`,
     },
     'store.tax.no-rate': { title: msg`Missing tax rate`, action: msg`Add tax rate` },
     'store.tax.inclusive-rate-unknown': { title: msg`Unknown tax-inclusive rate`, action: msg`Add tax rate` },
@@ -124,18 +124,18 @@ const FALLBACK_COPY: FindingCopy = { title: msg`Store setup issue`, action: msg`
 
 /**
  * @description
- * The server names a Channel by its code. The default Channel's code is an internal name, so the
- * card calls it "the default channel".
+ * The server names a Store by its code. The code of the Store which a v3 database's default Channel
+ * became is an internal name, so the card calls that Store "the default store".
  */
-export function readableFindingMessage(message: string, channelCode: string | undefined): string {
-    if (channelCode !== DEFAULT_CHANNEL_CODE) {
+export function readableFindingMessage(message: string, storeCode: string | undefined): string {
+    if (storeCode !== V3_DEFAULT_CHANNEL_CODE) {
         return message;
     }
-    const quoted = `"${DEFAULT_CHANNEL_CODE}"`;
+    const quoted = `"${V3_DEFAULT_CHANNEL_CODE}"`;
     return message
-        .replaceAll(`Channel ${quoted}`, 'The default channel')
-        .replaceAll(`channel ${quoted}`, 'the default channel')
-        .replaceAll(quoted, 'the default channel');
+        .replaceAll(`Store ${quoted}`, 'The default store')
+        .replaceAll(`store ${quoted}`, 'the default store')
+        .replaceAll(quoted, 'the default store');
 }
 
 /**

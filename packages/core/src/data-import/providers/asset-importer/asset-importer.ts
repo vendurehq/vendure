@@ -19,7 +19,10 @@ export class AssetImporter {
     private assetMap = new Map<string, Asset>();
 
     /** @internal */
-    constructor(private configService: ConfigService, private assetService: AssetService) {}
+    constructor(
+        private configService: ConfigService,
+        private assetService: AssetService,
+    ) {}
 
     /**
      * @description

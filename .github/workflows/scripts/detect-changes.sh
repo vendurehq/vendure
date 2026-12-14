@@ -25,8 +25,8 @@ else
     affected=$(bun run nx show projects --affected --base="$merge_base" --head=HEAD)
 
     # Nx tracks none of these files as an input, but the package jobs read them:
-    # the root scripts and the ESLint config of the boundary check.
-    if [[ -n "$affected" ]] || grep -qE '^(package\.json|\.eslintrc[^/]*\.js|\.github/(workflows|actions)/)' <<< "$changed"; then
+    # the root scripts and the oxlint config of the boundary check.
+    if [[ -n "$affected" ]] || grep -qE '^(package\.json|\.oxlintrc[^/]*\.json|tools/oxlint/|\.github/(workflows|actions)/)' <<< "$changed"; then
         packages=true
     else
         packages=false

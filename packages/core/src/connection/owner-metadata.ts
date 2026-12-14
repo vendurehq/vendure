@@ -332,9 +332,14 @@ export async function findTablesOwnedBy(
  *
  * @internal
  */
-export async function findTablesWithStoreRecords(manager: EntityManager, storeId: ID): Promise<string[]> {
+export async function findTablesWithStoreRecords(
+    manager: EntityManager,
+    storeId: ID,
+    except: Array<Type<any>> = [],
+): Promise<string[]> {
     const tables: string[] = [];
-    for (const metadata of getTableMetadatas(manager.connection, getStoreRecordEntities())) {
+    const entities = new Set(Array.from(getStoreRecordEntities()).filter(entity => !except.includes(entity)));
+    for (const metadata of getTableMetadatas(manager.connection, entities)) {
         const exists = await manager
             .createQueryBuilder(metadata.target, 'record')
             .where('record.storeId = :storeId', { storeId })

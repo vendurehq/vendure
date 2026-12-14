@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/dropdown-menu.js';
+
 import { BulkActionMenu, BulkActionMenuContent } from './bulk-action-menu.js';
 import { DataTableBulkActionItem } from './data-table-bulk-action-item.js';
 import { useGeneratedColumns } from './use-generated-columns.js';
@@ -31,7 +32,7 @@ globalThis.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 
-// A bulk action with its own dialog, as `AssignToChannelBulkAction` has.
+// A bulk action with its own dialog, as `ListProductsInStoreBulkAction` has.
 function OwnDialogAction() {
     const [open, setOpen] = useState(false);
     return (

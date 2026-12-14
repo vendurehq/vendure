@@ -13,7 +13,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "apiKeys": [
       "integration",
     ],
-    "assets": [],
     "collections": [],
     "currencies": [
       "USD",
@@ -29,7 +28,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "facets": [
       "category",
     ],
-    "optionGroups": [],
     "orders": [
       "Aggregate PaymentSettled USD",
       "Seller PaymentSettled USD",
@@ -65,9 +63,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -80,9 +75,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Seller PaymentSettled USD",
@@ -110,9 +102,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -125,9 +114,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Aggregate PaymentSettled USD",
@@ -272,14 +258,17 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "apiKeys",
     "catalogAssignments",
     "storeCatalog",
+    "storeCustomFieldValues",
     "orderLineSellers",
     "ordersToStores",
     "prices",
+    "stockLocationStores",
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }
@@ -384,7 +373,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "apiKeys": [
       "integration",
     ],
-    "assets": [],
     "collections": [],
     "currencies": [
       "USD",
@@ -400,7 +388,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "facets": [
       "category",
     ],
-    "optionGroups": [],
     "orders": [
       "Aggregate PaymentSettled USD",
       "Seller PaymentSettled USD",
@@ -436,9 +423,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     ],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -451,9 +435,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Seller PaymentSettled USD",
@@ -488,9 +469,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -503,9 +481,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Aggregate PaymentSettled USD",
@@ -652,14 +627,17 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "apiKeys",
     "catalogAssignments",
     "storeCatalog",
+    "storeCustomFieldValues",
     "orderLineSellers",
     "ordersToStores",
     "prices",
+    "stockLocationStores",
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }

@@ -2,18 +2,13 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
-import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { Store } from '../../../entity/store/store.entity';
 
 import { isUniqueConstraintViolationError } from './db-errors';
 
 /**
- * A SalesChannel's code is unique in its Store, and its token in the installation. A Channel's
- * code and token are those of its Store's default SalesChannel, so the ChannelService checks a
- * Channel's new values with these rules too.
+ * A SalesChannel's code is unique in its Store, and its token in the installation.
  */
 export interface SalesChannelValues {
     storeId?: ID;
@@ -22,46 +17,30 @@ export interface SalesChannelValues {
 }
 
 /**
- * Throws `error.sales-channel-code-taken` or `error.sales-channel-token-taken` if a SalesChannel
- * already has the code in the Store or the token. A holder whose value differs only in case (a
- * case-insensitive collation, as on MySQL) counts too, as the unique index would reject it.
- *
- * `exceptStoreDefaults` skips the holders which are a Store's default SalesChannel: the mirror
- * writes their values from their Channel, whose own uniqueness the Channel's indexes keep.
- * Without it, the tokens of Channels count too, as a Channel written by an older server may not
- * have its SalesChannel yet.
+ * Throws `error.sales-channel-code-taken` or `error.sales-channel-token-taken` if another
+ * SalesChannel already has the code in the Store or the token. A holder whose value differs only
+ * in case (a case-insensitive collation, as on MySQL) counts too, as the unique index would reject
+ * it. `exceptId` is the SalesChannel being updated, whose own values don't count.
  */
 export async function assertSalesChannelValuesFree(
     connection: TransactionalConnection,
     ctx: RequestContext,
     values: SalesChannelValues,
-    options: { exceptStoreDefaults?: boolean } = {},
+    exceptId?: ID,
 ): Promise<void> {
     const repository = connection.getRepository(ctx, SalesChannel);
-    const isTaken = async (holders: SalesChannel[]) => {
-        for (const holder of holders) {
-            if (!options.exceptStoreDefaults || !(await isStoreDefault(connection, ctx, holder))) {
-                return true;
-            }
-        }
-        return false;
-    };
+    const isTaken = (holders: SalesChannel[]) =>
+        holders.some(holder => exceptId == null || String(holder.id) !== String(exceptId));
     const { storeId, code, token } = values;
     if (code && storeId != null) {
-        const holders = await repository.find({
-            where: { storeId, code },
-            select: { id: true, storeId: true },
-        });
-        if (await isTaken(holders)) {
+        const holders = await repository.find({ where: { storeId, code }, select: { id: true } });
+        if (isTaken(holders)) {
             throw new UserInputError('error.sales-channel-code-taken', { code });
         }
     }
     if (token) {
-        const holders = await repository.find({ where: { token }, select: { id: true, storeId: true } });
-        const channelHolders = options.exceptStoreDefaults
-            ? []
-            : await connection.getRepository(ctx, Channel).find({ where: { token }, select: { id: true } });
-        if (channelHolders.length || (await isTaken(holders))) {
+        const holders = await repository.find({ where: { token }, select: { id: true } });
+        if (isTaken(holders)) {
             throw new UserInputError('error.sales-channel-token-taken', { token });
         }
     }
@@ -89,16 +68,4 @@ export async function saveWithSalesChannelValueErrors<T>(
         }
         throw new UserInputError('error.sales-channel-token-taken', { token: values.token ?? '' });
     }
-}
-
-async function isStoreDefault(
-    connection: TransactionalConnection,
-    ctx: RequestContext,
-    salesChannel: SalesChannel,
-): Promise<boolean> {
-    const store = await connection.getRepository(ctx, Store).findOne({
-        where: { id: salesChannel.storeId },
-        select: { id: true, defaultSalesChannelId: true },
-    });
-    return idsAreEqual(salesChannel.id, store?.defaultSalesChannelId);
 }

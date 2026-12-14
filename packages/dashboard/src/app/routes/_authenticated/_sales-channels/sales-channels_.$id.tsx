@@ -23,6 +23,7 @@ import { EnumSelect } from '../../../common/enum-select.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
 import { useSettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
+
 import { SALES_CHANNEL_DETAIL_PAGE_ID, useSalesChannelDetail } from './hooks/use-sales-channel-detail.js';
 import { salesChannelDetailDocument } from './sales-channels.graphql.js';
 

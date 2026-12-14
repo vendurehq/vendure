@@ -1,8 +1,7 @@
+import { testConfig } from '@tools/e2e/test-config';
 import { DefaultSearchPlugin } from '@vendure/core';
 import { QueryRunner } from 'typeorm';
 import { describe, expect } from 'vitest';
-
-import { testConfig } from '../../../e2e-common/test-config';
 
 import { multivendor } from './fixtures/v3-channels/multivendor';
 import { reindexDocument } from './graphql/admin-definitions';
@@ -10,13 +9,21 @@ import { graphql } from './graphql/graphql-admin';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { channelsMigrationSuite } from './utils/channels-migration-suite';
 
-const channelCodesDocument = graphql(`
-    query MigratedChannelCodes {
-        channels {
+const storeCodesDocument = graphql(`
+    query MigratedStoreCodes {
+        stores {
             items {
                 code
             }
             totalItems
+        }
+    }
+`);
+
+const updateStoreCodeDocument = graphql(`
+    mutation MigratedUpdateStoreCode($input: UpdateStoreInput!) {
+        updateStore(input: $input) {
+            id
         }
     }
 `);
@@ -135,7 +142,7 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
                 ORDER BY pl.${q.e('code')}`);
             // Sorted here as well: Postgres collations order '_' differently from SQLite and MySQL.
             const alicePriceRows = alicePrices
-                .map(p => [p.code, Number(p.price), Number(p.targets)])
+                .map(p => [String(p.code), Number(p.price), Number(p.targets)] as const)
                 .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
             expect(alicePriceRows).toEqual([
                 ['__default_channel__-usd', 2000, 1],
@@ -195,9 +202,21 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
             // A pure Seller's Channel has no Store, so the code which works in each Store leaves it out
             const { adminClient } = loaded;
             await adminClient.asSuperAdmin();
-            const { channels } = await adminClient.query(channelCodesDocument);
-            expect(channels.items.map(c => c.code)).not.toContain('bobs-parts');
-            expect(channels.totalItems).toBe(channels.items.length);
+            adminClient.setSalesChannelToken(null);
+            const { stores } = await adminClient.query(storeCodesDocument);
+            expect(stores.items.map(s => s.code)).not.toContain('bobs-parts');
+            expect(stores.totalItems).toBe(stores.items.length);
+            // Nor can it be updated, nor named as a Store
+            const bobId = `T_${String(bob.id)}`;
+            await expect(
+                adminClient.query(updateStoreCodeDocument, { input: { id: bobId, code: 'renamed' } }),
+            ).rejects.toThrow('No Store with the id');
+            adminClient.setStoreHeader(bobId);
+            try {
+                await expect(adminClient.query(storeCodesDocument)).rejects.toThrow('No Store with the id');
+            } finally {
+                adminClient.setStoreHeader(undefined);
+            }
             const { storeReadiness } = await adminClient.query(storeReadinessDocument);
             expect(storeReadiness.findings).toBeDefined();
             await adminClient.query(reindexDocument);

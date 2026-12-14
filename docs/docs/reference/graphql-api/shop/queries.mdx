@@ -27,23 +27,6 @@ type Query {
 }`}
 </GraphQLDoc>
 
-<a name="activechannel"></a>
-
-## activeChannel
-
-<GraphQLDoc
-  type="query"
-  typeName="activeChannel"
-  typeLinks={{
-    Channel: '/reference/graphql-api/shop/object-types#channel',
-  }}
->
-{`"""The active Channel"""
-type Query {
-  activeChannel: Channel!
-}`}
-</GraphQLDoc>
-
 <a name="activecustomer"></a>
 
 ## activeCustomer
@@ -78,6 +61,23 @@ in the current session. Null for every other session.
 """
 type Query {
   activeImpersonation: ActiveImpersonation
+}`}
+</GraphQLDoc>
+
+<a name="activemarket"></a>
+
+## activeMarket
+
+<GraphQLDoc
+  type="query"
+  typeName="activeMarket"
+  typeLinks={{
+    Market: '/reference/graphql-api/shop/object-types#market',
+  }}
+>
+{`"""The active Market. Since 4.0.0"""
+type Query {
+  activeMarket: Market!
 }`}
 </GraphQLDoc>
 
@@ -119,6 +119,23 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="activesaleschannel"></a>
+
+## activeSalesChannel
+
+<GraphQLDoc
+  type="query"
+  typeName="activeSalesChannel"
+  typeLinks={{
+    SalesChannel: '/reference/graphql-api/shop/object-types#saleschannel',
+  }}
+>
+{`"""The active SalesChannel. Since 4.0.0"""
+type Query {
+  activeSalesChannel: SalesChannel!
+}`}
+</GraphQLDoc>
+
 <a name="activeshippingmethods"></a>
 
 ## activeShippingMethods
@@ -133,6 +150,23 @@ type Query {
 {`"""Get active shipping methods"""
 type Query {
   activeShippingMethods: [PublicShippingMethod]!
+}`}
+</GraphQLDoc>
+
+<a name="activestore"></a>
+
+## activeStore
+
+<GraphQLDoc
+  type="query"
+  typeName="activeStore"
+  typeLinks={{
+    Store: '/reference/graphql-api/shop/object-types#store',
+  }}
+>
+{`"""The active Store. Since 4.0.0"""
+type Query {
+  activeStore: Store!
 }`}
 </GraphQLDoc>
 
@@ -170,10 +204,10 @@ type Query {
 The unit price of a ProductVariant that the configured ProductVariantBuyerPriceStrategy
 calculates for the active Customer and the given quantity, for example for a product detail
 page. Unlike \`ProductVariant.price\` and \`ProductVariant.priceWithTax\`, which give the price of
-the Channel, this is the price that the default cart pricing starts from. No Order is needed.
+the shop's own offer, this is the price that the default cart pricing starts from. No Order is needed.
 
 It is \`null\` when the variant does not exist or is deleted, when the variant or its Product is
-not available in the active Channel, or when the strategy gives no price for this buyer, for
+not available in the active Store, or when the strategy gives no price for this buyer, for
 example for a price on request.
 
 When OrderLine custom fields are defined, the query also has a \`customFields\` argument, with

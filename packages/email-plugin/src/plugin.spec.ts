@@ -158,9 +158,7 @@ describe('EmailPlugin', () => {
             market: new Market({ id: 1, storeId: 1, code: 'full-market' }),
             salesChannel: new SalesChannel({ id: 1, storeId: 1, code: 'full-sales-channel', token: 'token' }),
         } as any);
-        const deserializeSpy = vi
-            .spyOn(requestContextService, 'deserialize')
-            .mockResolvedValue(hydratedCtx);
+        const deserializeSpy = vi.spyOn(requestContextService, 'deserialize').mockResolvedValue(hydratedCtx);
 
         await eventBus.publish(new MockEvent(ctx, true));
         await pause();

@@ -1,23 +1,24 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
-    ChannelService,
     Customer,
     CustomerGroup,
     CustomerPoolsMigrationOptions,
     CustomerPoolsMigrationResult,
     migrateCustomersToPools,
     migrateCustomerStoreLinks,
+    StoreService,
     TransactionalConnection,
 } from '@vendure/core';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import fs from 'fs-extra';
 import { DataSource, MigrationInterface, QueryRunner, Table, TableColumn, TableForeignKey } from 'typeorm';
 
-import { attemptLoginDocument } from '../../graphql/shared-definitions';
 import { getActiveCustomerDocument } from '../../graphql/shop-definitions';
 
+import { fixtureLoginDocument } from './fixture-definitions';
 import { LoadedFixture } from './types';
+import { writeV3OrderChannelRows } from './v3-channel-tables';
 
 /**
  * Turns a fixture database into the shape of a v3 database for the customer pools migration, and
@@ -46,9 +47,11 @@ export class CustomerPoolsMigrationRunner {
     /**
      * Removes the poolId columns, with their indexes and foreign keys, and turns the Store links of
      * the Customers back into the v3 Channel memberships, as in a v3 database. v3 also made every
-     * Customer a member of the default Channel.
+     * Customer a member of the default Channel, and put each Order in the Channels of its Store and
+     * of the default Channel.
      */
     async toV3Shape() {
+        await writeV3OrderChannelRows(this.ds);
         await this.toV3Memberships();
         await this.withQueryRunner(async qr => {
             // SQLite rebuilds the table, which the foreign keys to it would block
@@ -132,7 +135,7 @@ export class CustomerPoolsMigrationRunner {
                  SELECT ${[...names, esc('storeId')].join(', ')} FROM ${esc('customer_store')}`,
             );
             const [defaultChannel] = await qr.query(
-                `SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+                `SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'`,
             );
             await qr.query(
                 `INSERT INTO ${esc('customer_channels_channel')} (${esc('customerId')}, ${esc('channelId')})
@@ -158,7 +161,7 @@ export class CustomerPoolsMigrationRunner {
                 },
             },
         ]);
-        this.loaded.server.app.get(ChannelService).clearStoreCaches();
+        this.loaded.server.app.get(StoreService).clearStoreCaches();
         return results[0];
     }
 
@@ -186,7 +189,7 @@ export class CustomerPoolsMigrationRunner {
         ]);
         // The server restarts after the migrations of an upgrade. This one keeps running, so it
         // drops the Stores it has cached with their old pools.
-        this.loaded.server.app.get(ChannelService).clearStoreCaches();
+        this.loaded.server.app.get(StoreService).clearStoreCaches();
         return results[0];
     }
 
@@ -216,9 +219,9 @@ export async function signInMatrix(
     const matrix: Awaited<ReturnType<typeof signInMatrix>> = {};
     for (const [code, { token }] of Object.entries(loaded.channels).sort(([a], [b]) => a.localeCompare(b))) {
         for (const emailAddress of emailAddresses) {
-            shopClient.setChannelToken(token);
+            shopClient.setSalesChannelToken(token);
             await shopClient.asAnonymousUser();
-            const { login } = await shopClient.query(attemptLoginDocument, {
+            const { login } = await shopClient.query(fixtureLoginDocument, {
                 username: emailAddress,
                 password: 'test',
             });

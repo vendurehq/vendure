@@ -31,7 +31,7 @@ The steps fit into the overall order of [Migrating from v3](/developer-guide/mig
 
 The migration never merges Channels. A Channel which is really a region or another storefront of one brand stays its own Store, with its own Market and SalesChannel. No data is lost and no Customer is duplicated.
 
-While the `Channel` entity still exists, each Store, Market and SalesChannel of a Channel has the Channel's id. So `ctx.storeId` is the same value as `ctx.channelId`, and the GraphQL APIs keep working with Channel ids. See [Stores, Markets and SalesChannels](/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels).
+The Store, default Market and default SalesChannel which the migration writes for a Channel keep the Channel's id, so ids in your data stay valid. The `Channel` entity is gone: new Stores, Markets and SalesChannels get ids of their own, and the GraphQL APIs take Store, Market and SalesChannel ids. See [Stores, Markets and SalesChannels](/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels).
 
 ## Preview the migration
 
@@ -248,7 +248,7 @@ Other plugin schemas that point at `Channel` need a manual change:
 
 Because `migrateChannelsFromV3` gives each Store, default Market, and default SalesChannel the same primary key as its v3 Channel (`store.id = channel.id`), existing foreign-key values stay valid when you retarget a column from `channel(id)` to `store(id)`. Order your migration so that any new foreign key to `store`, `market`, or `sales_channel` is added **after** `migrateChannelsFromV3` runs. If any v3 Channel became a pure Seller, its Store was removed: update or remove rows referencing that Channel ID before adding the constraint.
 
-While `Channel` still exists in v4.0, existing foreign keys to `channel` continue to work, so you can move them in the v4 upgrade migration or in a follow-up migration.
+`removeLegacyChannelTables` keeps the `channel` table while other tables still have foreign keys to it, and reports it. Move those foreign keys to `store(id)` first, then the table can go.
 
 ### Replacing `ctx.channel`
 
@@ -300,12 +300,12 @@ In v4, a global Admin API context (`ctx.isGlobal`) replaces `__default_channel__
 
 - **Permissions:** by default (`defaultChannelAssignments: 'global'`), grants on `__default_channel__` become global `RoleAssignment` rows (`storeId: null, sellerId: null`). Head-office administrators see Orders, Customers, and catalog data across every Store in a global context without duplicating Orders into a default Channel.
 - **Orders:** each Order records its single Store in `order.storeId` (plus `order.marketId` and `order.salesChannelId`). Head-office reports and exports run in a global context and group or filter by `order.storeId` instead of querying `__default_channel__`.
-- **Code checks:** replace `ctx.channel.code === DEFAULT_CHANNEL_CODE` with `ctx.isGlobal` where the intent is global scope. In an installation with several Stores, a global context has no `ctx.store`, `ctx.market`, or `ctx.salesChannel`, so reading `ctx.storeId` or `ctx.requireMarket()` throws. Rebuild a Store-scoped context with `RequestContextService.forOrder(ctx, orderId)` (or `forChannel(ctx, channel)`) when head-office code acts on a specific Order or Store. See [Global contexts and the single-Store rule](/developer-guide/migrating-from-v3/breaking-api-changes#global-contexts-and-the-single-store-rule).
+- **Code checks:** replace `ctx.channel.code === DEFAULT_CHANNEL_CODE` with `ctx.isGlobal` where the intent is global scope. `DEFAULT_CHANNEL_CODE` is removed in v4. In an installation with several Stores, a global context made with `isGlobal: true` has no `ctx.store`, `ctx.market`, or `ctx.salesChannel`, so reading `ctx.storeId` or `ctx.requireMarket()` throws. Rebuild a Store-scoped context with `RequestContextService.forOrder(ctx, orderId)` (or `forStore(ctx, storeId)`) when head-office code acts on a specific Order or Store. See [Global contexts and the single-Store rule](/developer-guide/migrating-from-v3/breaking-api-changes#global-contexts-and-the-single-store-rule).
 - **Customer Store links:** if `__default_channel__` was only a head-office scope and not a customer-facing storefront, leave `defaultChannelIsStorefront` at its default (`false`) so `migrateChannelsFromV3` does not link every Customer to the default Store.
 
 ### Session and tax-mode changes
 
-- **`session.activeChannelId`:** the `activeChannelId` column and `activeChannel` relation remain on `Session` and `CachedSession` in v4.0 for compatibility while `Channel` exists, and `AuthGuard` still updates them. They are no longer the source of truth for permissions, Admin API scope, or customer isolation:
+- **`session.activeChannelId`:** the `activeChannelId` column and `activeChannel` relation are removed from `Session` and `CachedSession`. A session records its active Store, Market and SalesChannel in the new `activeStoreId`, `activeMarketId` and `activeSalesChannelId` columns, which `AuthGuard` writes when a request is in another Store than the session's. Run `migrateSessionActiveScope()` to fill them for existing sessions (see [Database migration](/developer-guide/migrating-from-v3/database-migration#session-active-scope)). None of these columns is the source of truth for permissions, Admin API scope, or customer isolation:
   - permissions and Admin API scope come from the request scope and the user's `RoleAssignment` rows (`globalPermissions`, `storePermissions`, and `sellerPermissions` on `CachedSessionUser`);
   - customer login isolation is enforced by `CustomerPool` (`session.user.customerPoolId`) and `customer_store` links. A customer session from another pool is treated as anonymous;
   - in the Dashboard, `UserSettings.activeChannelId` and `setActiveChannelId()` are replaced by `activeScope` and `setActiveScope()`.
@@ -321,9 +321,9 @@ Analytics queries, ERP syncs, and custom SQL sorting that read v3 Channel join t
 | v3 table | v4 table and columns | Notes |
 | --- | --- | --- |
 | `product_variant_price` | `price_list` + `price_list_entry` | Dropped. A Store's base catalog prices live in the `price_list` where `ownerStoreId = <storeId>`, `ownerSellerId IS NULL`, `currencyCode = <currency>`, and `isBase = true`. Global default prices (migrated from `__default_channel__`) live in the global list where `ownerStoreId IS NULL`, `ownerSellerId IS NULL`, `isBase = false`, and `code = 'default-<currency>'`. Variant prices are `price_list_entry` rows (`priceListId`, `productVariantId`, `type`, `price`, `minQuantity`). |
-| `order_channels_channel` | `order."storeId"` (plus `order."marketId"`, `order."salesChannelId"`) | Each Order has one `storeId`, eliminating v3 `__default_channel__` double-counting. `order_channels_channel` remains in v4.0 for compatibility, but raw SQL should filter and group on `order."storeId"`. |
+| `order_channels_channel` | `order."storeId"` (plus `order."marketId"`, `order."salesChannelId"`) | Dropped. Each Order has one `storeId`, so a head-office report no longer counts an Order twice. Raw SQL should filter and group on `order."storeId"`. |
 | `role_channels_channel` (and `user_roles_role`) | `role_assignment` (`userId`, `roleId`, `storeId`, `sellerId`) | Dropped. Global grants have `storeId IS NULL AND sellerId IS NULL`; Store grants set `storeId`; Seller grants set `sellerId`. |
-| `stock_location_channels_channel` | `stock_location."ownerStoreId"` + `stock_location_channels_channel` | `stock_location` now carries `ownerStoreId` and `ownerSellerId`. While `Channel` exists in v4.0, `stock_location_channels_channel` still stores assignments of shared locations to other Stores (`channelId = store.id`), so a Store's locations match `stock_location."ownerStoreId" = <storeId>` or a join row with `channelId = <storeId>`. Market and SalesChannel narrowing lives in `market_stock_locations_stock_location` and `sales_channel_stock_locations_stock_location` (empty means all of the Store's locations). |
+| `stock_location_channels_channel` | `stock_location."ownerStoreId"` + `stock_location_store` | `stock_location` now carries `ownerStoreId` and `ownerSellerId`. The `stock_location_store` table holds the assignments of shared locations to other Stores, so a Store's locations match `stock_location."ownerStoreId" = <storeId>` or a `stock_location_store` row with that `storeId`. Market and SalesChannel narrowing lives in `market_stock_locations_stock_location` and `sales_channel_stock_locations_stock_location` (empty means all of the Store's locations). |
 | `customer_channels_channel` | `customer_store` (`customerId`, `storeId`) and `customer."poolId"` | Dropped. `customer."poolId"` identifies the Customer's `CustomerPool`; `customer_store` records which Stores of that pool the Customer is linked to. |
 | `product_channels_channel`, `collection_channels_channel` | `product_store`, `collection_store` | Dropped. Stores with `store."globalCatalog" = 'ALL'` list all global Products and Collections without a row (a row with `enabled = false` hides one). |
 
@@ -407,7 +407,7 @@ Before it drops each table, it applies or lists what v3 servers changed since th
 ## Update your storefront
 
 - **Send the token in `vendure-sales-channel-token`.** The `vendure-token` header (`apiOptions.channelTokenKey`) is deprecated in v4.0, and is still read when a request sends no token in `vendure-sales-channel-token` (`apiOptions.salesChannelTokenKey`). Every v3 token keeps working.
-- **Send a token to a Store with several SalesChannels.** A Shop API request without a token gets the only SalesChannel of its Store. When the Store has several, the request fails. In a marketplace, the marketplace Store gets a SalesChannel for each pure Seller's token, so a storefront that sent no token in v3 must send one.
+- **Send a token when there is more than one SalesChannel.** A Shop API request without a token gets the only SalesChannel of the installation. When there are several Stores, or a Store with several SalesChannels, the request fails with `error.sales-channel-token-required`. In a marketplace, the marketplace Store gets a SalesChannel for each pure Seller's token, so a storefront that sent no token in v3 must send one.
 - **`?currencyCode=` no longer chooses the currency.** A request is in the currency of its Market. Name the Market by its code in the `vendure-market` header or query parameter. A request which still sends `?currencyCode=` works only when it names the currency of its Market.
 - **Read the Seller's offer** for [variants that only a Seller sells](#variants-that-only-a-seller-sells).
 

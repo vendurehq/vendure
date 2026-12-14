@@ -1,13 +1,15 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
-import { QueryRunner } from 'typeorm';
+import { DataSource, QueryRunner, TableColumn } from 'typeorm';
+import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
 import { idsAreEqual } from '../common/utils';
 import { Logger } from '../config/logger/vendure-logger';
-import { getStoreIdOfChannel } from '../service/helpers/utils/owner-scope';
+import { Order } from '../entity/order/order.entity';
 import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
 
-import { MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
+import { escTable, MigrationSql, SELLER_ORDER_TYPE, withSqliteForeignKeysOff } from './migration-sql';
+import { storeIdOfChannel, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { ORDER_LINE_SELLER_WORK_TABLE } from './v4_0_order_line_sellers';
 
 /**
  * @description
@@ -41,6 +43,11 @@ export interface OrderStoresMigrationResult {
      * aggregate Order, rather than those of its seller's Channel.
      */
     sellerOrders: number;
+    /**
+     * The Orders left without a Store. `removeLegacyChannelTables()` refuses to drop the v3 tables
+     * while there are any.
+     */
+    withoutStore: number;
 }
 
 const BATCH_SIZE = 500;
@@ -59,6 +66,12 @@ const BATCH_SIZE = 500;
  * A seller Order, which v3 assigned to its seller's Channel, gets the Store, Market and
  * SalesChannel of its aggregate Order, where the customer bought. The seller of its lines is
  * recorded by `migrateOrderLineSellers()`, which may run before or after this helper.
+ *
+ * It leaves the `storeId` column nullable: the generated v4 migration adds it nullable to a v3
+ * database, as the Stores don't exist yet, and v3 servers, which may still run during a rolling
+ * deployment, create Orders without it. `removeLegacyChannelTables()` runs this helper again, for
+ * the Orders which v3 servers created since, and then makes the column NOT NULL, as the Order
+ * entity declares it.
  *
  * Orders which already have a Store and a Market are left alone, so it is safe to run again, for
  * example after a rolling deployment in which v3 servers still created Orders, or after creating a
@@ -82,12 +95,12 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
     const { esc, tbl } = sql;
     const [defaultChannel] = await sql.rows<{ id: ID }>(
         `SELECT ${esc('id')} FROM ${tbl('channel')} WHERE ${esc('code')} = :code`,
-        { code: DEFAULT_CHANNEL_CODE },
+        { code: V3_DEFAULT_CHANNEL_CODE },
     );
     const stores = await sql.rows<{ id: ID; defaultMarketId: ID | null }>(
         `SELECT ${esc('id')}, ${esc('defaultMarketId')} FROM ${tbl('store')}`,
     );
-    if (!defaultChannel || !stores.some(s => idsAreEqual(s.id, getStoreIdOfChannel(defaultChannel.id)))) {
+    if (!defaultChannel || !stores.some(s => idsAreEqual(s.id, storeIdOfChannel(defaultChannel.id)))) {
         throw new Error(
             'The default Channel has no Store. Call migrateChannelsToStores() before migrateOrdersToStores().',
         );
@@ -148,7 +161,7 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
                 defaultChannel.id,
                 sellerChannels.filter(s => idsAreEqual(s.orderId, order.id)).map(s => s.sellerChannelId),
             );
-            const storeId = getStoreIdOfChannel(channelId);
+            const storeId = storeIdOfChannel(channelId);
             const marketId = marketOf(storeId, order.currencyCode);
             const salesChannelId = salesChannels.find(s => idsAreEqual(s.storeId, storeId))?.id ?? null;
             if (marketId == null) {
@@ -188,23 +201,186 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
                 'the Store has no Market in that currency. Create one and run migrateOrdersToStores() again.',
         );
     }
-    return { migrated, withoutMarket: [...withoutMarket.values()], sellerOrders };
+    const withoutStore = await countOrdersWithoutStore(queryRunner);
+    if (withoutStore) {
+        Logger.warn(
+            `${withoutStore} Order(s) have no Store. Give them a Store before removeLegacyChannelTables(), ` +
+                'which refuses to drop the v3 tables while there are any.',
+        );
+    }
+    return { migrated, withoutMarket: [...withoutMarket.values()], sellerOrders, withoutStore };
+}
+
+async function countOrdersWithoutStore(queryRunner: QueryRunner): Promise<number> {
+    const sql = new MigrationSql(queryRunner);
+    if (!(await sql.columns('order')).includes('storeId')) {
+        return 0;
+    }
+    const [{ n }] = await sql.rows<{ n: number | string }>(
+        `SELECT COUNT(*) AS ${sql.esc('n')} FROM ${sql.tbl('order')} WHERE ${sql.esc('storeId')} IS NULL`,
+    );
+    return Number(n);
+}
+
+/**
+ * Throws while an Order has no Store: the v3 tables, from which {@link migrateOrdersToStores}
+ * reads the Store of an Order, must not be dropped before.
+ *
+ * @internal
+ */
+export async function assertEveryOrderHasStore(queryRunner: QueryRunner): Promise<void> {
+    const withoutStore = await countOrdersWithoutStore(queryRunner);
+    if (withoutStore) {
+        throw new Error(
+            `removeLegacyChannelTables: ${withoutStore} Order(s) have no Store. Give them a Store, then call ` +
+                'it again: migrateOrdersToStores() reads the Store of an Order from the v3 tables it drops.',
+        );
+    }
+}
+
+/**
+ * Makes `order.storeId` NOT NULL, as the Order entity declares it. Throws while an Order has no
+ * Store, see {@link assertEveryOrderHasStore}.
+ *
+ * @internal
+ */
+export async function requireOrderStores(queryRunner: QueryRunner): Promise<void> {
+    await assertEveryOrderHasStore(queryRunner);
+    const metadata = queryRunner.connection.getMetadata(Order);
+    const column = metadata.findColumnWithPropertyName('storeId');
+    const table = await queryRunner.getTable(metadata.tablePath);
+    const oldColumn = column && table?.findColumnByName(column.databaseName);
+    if (column && table && oldColumn?.isNullable && !column.isNullable) {
+        const newColumn = new TableColumn(
+            TableUtils.createTableColumnOptions(column, queryRunner.connection.driver),
+        );
+        await withSqliteForeignKeysOff(queryRunner, () =>
+            queryRunner.changeColumn(table, oldColumn, newColumn),
+        );
+    }
+}
+
+/**
+ * Refuses to start while `order.storeId` is missing, or while it is nullable once the v3 tables
+ * are gone. Between {@link migrateOrdersToStores}, in `migrateChannelsFromV3()`, and
+ * `removeLegacyChannelTables()`, v3 servers may still run and place Orders without a Store, so
+ * the column is nullable: then it warns about the Orders without a Store, which
+ * `removeLegacyChannelTables()` gives theirs.
+ *
+ * @internal
+ */
+export async function assertOrderStoresMigrated(
+    queryRunner: QueryRunner,
+    log: { warn: (message: string) => void },
+): Promise<void> {
+    const metadata = queryRunner.connection.getMetadata(Order);
+    const column = metadata.findColumnWithPropertyName('storeId');
+    const table = await queryRunner.getTable(metadata.tablePath);
+    if (!column || !table) {
+        // An empty database, which synchronize or the first migration creates
+        return;
+    }
+    const storeColumn = table.findColumnByName(column.databaseName);
+    if (!storeColumn) {
+        throw new Error(
+            `The ${metadata.tablePath} table has no ${column.databaseName} column. Generate the v4 migration ` +
+                'with `vendure migrate generate <name>` against this database, and run it.',
+        );
+    }
+    if (!storeColumn.isNullable) {
+        return;
+    }
+    const withoutStore = await countOrdersWithoutStore(queryRunner);
+    if (await new MigrationSql(queryRunner).hasTable('order_channels_channel')) {
+        if (withoutStore) {
+            log.warn(
+                `${withoutStore} Order(s) have no Store yet, such as those which v3 servers placed since ` +
+                    'migrateChannelsFromV3(). Once the last v3 server has stopped, run removeLegacyChannelTables(): ' +
+                    'it gives them their Store and makes order.storeId NOT NULL.',
+            );
+        }
+        return;
+    }
+    throw new Error(
+        `order.storeId is nullable${withoutStore ? `, and ${withoutStore} Order(s) have no Store` : ''}, ` +
+            'but the v3 tables from which migrateOrdersToStores() reads their Store are gone. Give every ' +
+            'Order a Store and make the column NOT NULL.',
+    );
+}
+
+/**
+ * Runs `fn` with the `storeId` column of the Order entity declared nullable while the database
+ * lacks it, or has it nullable and still has the v3 `order_channels_channel` table. The v4 schema
+ * migration must add it nullable to a v3 database, {@link migrateOrdersToStores} fills it, and
+ * `removeLegacyChannelTables()` makes it NOT NULL, so a migration generated in between must not
+ * change it. Once the v3 tables are gone, a nullable column is left to the generated migration,
+ * as {@link assertOrderStoresMigrated} refuses to start with it. `fn` is told whether the column
+ * is added. The metadata is restored afterwards.
+ *
+ * @internal
+ */
+export async function withPendingOrderStoreColumnNullable<T>(
+    dataSource: DataSource,
+    fn: (columnAdded: boolean) => Promise<T>,
+): Promise<T> {
+    const metadata = dataSource.getMetadata(Order);
+    const column = metadata.findColumnWithPropertyName('storeId');
+    const queryRunner = dataSource.createQueryRunner();
+    let state: 'missing' | 'nullable' | 'required' = 'required';
+    try {
+        const table = column ? await queryRunner.getTable(metadata.tablePath) : undefined;
+        if (column && table) {
+            const existing = table.findColumnByName(column.databaseName);
+            state = !existing ? 'missing' : existing.isNullable ? 'nullable' : 'required';
+            if (
+                state === 'nullable' &&
+                !(await new MigrationSql(queryRunner).hasTable('order_channels_channel'))
+            ) {
+                state = 'required';
+            }
+        }
+    } finally {
+        await queryRunner.release();
+    }
+    if (!column || state === 'required') {
+        return fn(false);
+    }
+    const saved = column.isNullable;
+    column.isNullable = true;
+    try {
+        return await fn(state === 'missing');
+    } finally {
+        column.isNullable = saved;
+    }
 }
 
 /**
  * The query for the seller Channels of the lines of some Orders (`:...orderIds`): from the v3
- * column while `migrateOrderLineSellers()` has not dropped it, and else the Channels of the Seller
- * of each line.
+ * `sellerChannelId` column while it still exists, else consulting `v4_order_line_seller` while
+ * `migrateOrderLineSellers()` has not copied and dropped it yet, and else the Channels of the
+ * Seller of each line.
  *
  * @internal
  */
 export async function getLineSellerChannelsSql(sql: MigrationSql): Promise<string> {
     const { esc, tbl } = sql;
-    return (await sql.columns('order_line')).includes('sellerChannelId')
-        ? `SELECT DISTINCT ${esc('orderId')} AS ${esc('orderId')}, ${esc('sellerChannelId')} AS ${esc('sellerChannelId')}
+    const orderLineCols = await sql.columns('order_line');
+    if (orderLineCols.includes('sellerChannelId')) {
+        return `SELECT DISTINCT ${esc('orderId')} AS ${esc('orderId')}, ${esc('sellerChannelId')} AS ${esc('sellerChannelId')}
            FROM ${tbl('order_line')}
-           WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`
-        : `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
+           WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`;
+    }
+    if (await sql.hasTable(ORDER_LINE_SELLER_WORK_TABLE)) {
+        const sellerIdExpr = orderLineCols.includes('sellerId')
+            ? `COALESCE(ol.${esc('sellerId')}, w.${esc('sellerId')})`
+            : `w.${esc('sellerId')}`;
+        return `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
+           FROM ${tbl('order_line')} ol
+           LEFT JOIN ${tbl(ORDER_LINE_SELLER_WORK_TABLE)} w ON w.${esc('orderLineId')} = ol.${esc('id')}
+           INNER JOIN ${tbl('channel')} c ON c.${esc('sellerId')} = ${sellerIdExpr}
+           WHERE ol.${esc('orderId')} IN (:...orderIds)`;
+    }
+    return `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
            FROM ${tbl('order_line')} ol INNER JOIN ${tbl('channel')} c ON c.${esc('sellerId')} = ol.${esc('sellerId')}
            WHERE ol.${esc('orderId')} IN (:...orderIds)`;
 }

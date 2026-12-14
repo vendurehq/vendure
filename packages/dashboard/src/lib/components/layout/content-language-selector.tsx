@@ -27,7 +27,7 @@ export function ContentLanguageSelector({ value, onChange, className }: ContentL
         <Select
             items={Object.fromEntries(sortedLanguages.map(({ code, label }) => [code, label]))}
             value={currentValue}
-            onValueChange={(value) => {
+            onValueChange={value => {
                 if (value != null) {
                     onChange?.(value);
                     setContentLanguage(value);

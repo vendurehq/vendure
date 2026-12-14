@@ -1,4 +1,6 @@
+import { SearchResult } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -8,9 +10,12 @@ import { getContextDefaultLanguageCode } from '../../../common/language-fallback
 import { ConfigService } from '../../../config/config.service';
 import { getDatabaseType } from '../../../connection/database-type';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-channel/sales-channel.entity';
+import { isReadableOwned, readsEveryOwner } from '../../../service/helpers/utils/owner-scope';
 import { BuyerVisibilityService } from '../../../service/services/buyer-visibility.service';
 import { CollectionService } from '../../../service/services/collection.service';
+import { FacetValueService } from '../../../service/services/facet-value.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchItemCollection } from '../entities/search-item-collection.entity';
 import { SearchItemFacet } from '../entities/search-item-facet.entity';
@@ -64,8 +69,11 @@ export interface SearchSqlDialect {
     jsonPairs(id: string, count: string): string;
     /** The expression to sort by name */
     nameOrder(expression: string): string;
-    /** An extra condition on a Store's search which lets the database use its text index */
-    ownerCondition?(col: (name: string) => string, param: (value: unknown) => string, storeId: ID): string;
+    /**
+     * Whether the database takes the `MATERIALIZED` hint on a common table expression, which makes
+     * it compute the expression once. Postgres and SQLite do. MySQL and MariaDB have no such hint.
+     */
+    materializedCte?: boolean;
 }
 
 /**
@@ -82,6 +90,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
     protected connection: TransactionalConnection;
     protected configService: ConfigService;
     protected collectionService: CollectionService;
+    protected facetValueService: FacetValueService;
     protected buyerVisibilityService: BuyerVisibilityService;
     protected options: DefaultSearchPluginInitOptions;
 
@@ -91,6 +100,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         this.connection = injector.get(TransactionalConnection);
         this.configService = injector.get(ConfigService);
         this.collectionService = injector.get(CollectionService);
+        this.facetValueService = injector.get(FacetValueService);
         this.buyerVisibilityService = injector.get(BuyerVisibilityService);
         this.options = injector.get(PLUGIN_INIT_OPTIONS);
     }
@@ -107,6 +117,10 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             collections: new Map(),
             prices: {},
         };
+        const facetValueFilter = await this.resolveFacetValueFilters(ctx, input);
+        if (!facetValueFilter) {
+            return empty;
+        }
         const collectionFilter = await this.resolveCollectionFilter(ctx, input);
         if (!collectionFilter) {
             return empty;
@@ -170,25 +184,12 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             const match = this.dialect.term(term, si, param);
             where.push(match.condition);
             score = match.score;
-            const ownerCondition =
-                market && ctx.store && this.dialect.ownerCondition?.(si, param, ctx.store.id);
-            if (ownerCondition) {
-                where.push(ownerCondition);
-            }
         }
         const childExists = (entity: new () => any, column: string, ids: ID[]) =>
             `EXISTS (SELECT 1 FROM ${table(entity)} c WHERE c.${e('productId')} = ${si('productId')} ` +
             `AND c.${e('productVariantId')} = ${si('productVariantId')} AND c.${e(column)} IN ${param(ids)})`;
-        for (const facetValueFilter of input.facetValueFilters ?? []) {
-            if (facetValueFilter.and && facetValueFilter.or?.length) {
-                throw new UserInputError('error.facetfilterinput-invalid-input');
-            }
-            if (facetValueFilter.and) {
-                where.push(childExists(SearchItemFacet, 'facetValueId', [facetValueFilter.and]));
-            }
-            if (facetValueFilter.or?.length) {
-                where.push(childExists(SearchItemFacet, 'facetValueId', facetValueFilter.or));
-            }
+        for (const ids of facetValueFilter) {
+            where.push(childExists(SearchItemFacet, 'facetValueId', ids));
         }
         for (const ids of collectionFilter) {
             where.push(childExists(SearchItemCollection, 'collectionId', ids));
@@ -357,45 +358,73 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             `COUNT(${grouped ? `DISTINCT ${h('productId')}` : '*'}) AS cnt FROM hit INNER JOIN ${table(entity)} c ` +
             `ON c.${e('productId')} = ${h('productId')} AND c.${e('productVariantId')} = ${h('productVariantId')} ` +
             `GROUP BY c.${e(column)}) x)`;
-        const stats = [
-            `${include.totalItems ? '(SELECT COUNT(*) FROM results)' : '0'} AS ${e('totalItems')}`,
-            `${include.facetValues ? countPairs(SearchItemFacet, 'facetValueId') : 'NULL'} AS ${e('facetValueCounts')}`,
-            `${include.collections ? countPairs(SearchItemCollection, 'collectionId') : 'NULL'} AS ${e('collectionCounts')}`,
-        ];
+        // The total and the price range, in one scan of the results
+        const summary = [`COUNT(*) AS ${e('totalItems')}`];
         // The price range of the results, from the variants with a price
-        if (include.prices && hasPrices) {
+        const withRange = include.prices && hasPrices;
+        if (withRange) {
             const [min, max] = grouped ? ['minPrice', 'maxPrice'] : ['price', 'price'];
             const [minWithTax, maxWithTax] = grouped
                 ? ['minPriceWithTax', 'maxPriceWithTax']
                 : ['priceWithTax', 'priceWithTax'];
-            stats.push(
-                `(SELECT MIN(${e(min)}) FROM results) AS ${e('rangeMin')}`,
-                `(SELECT MAX(${e(max)}) FROM results) AS ${e('rangeMax')}`,
-                `(SELECT MIN(${e(minWithTax)}) FROM results) AS ${e('rangeWithTaxMin')}`,
-                `(SELECT MAX(${e(maxWithTax)}) FROM results) AS ${e('rangeWithTaxMax')}`,
+            summary.push(
+                `MIN(${e(min)}) AS ${e('rangeMin')}`,
+                `MAX(${e(max)}) AS ${e('rangeMax')}`,
+                `MIN(${e(minWithTax)}) AS ${e('rangeWithTaxMin')}`,
+                `MAX(${e(maxWithTax)}) AS ${e('rangeWithTaxMax')}`,
             );
         }
+        const stats = [
+            `${include.totalItems ? `sm.${e('totalItems')}` : '0'} AS ${e('totalItems')}`,
+            `${include.facetValues ? countPairs(SearchItemFacet, 'facetValueId') : 'NULL'} AS ${e('facetValueCounts')}`,
+            `${include.collections ? countPairs(SearchItemCollection, 'collectionId') : 'NULL'} AS ${e('collectionCounts')}`,
+            ...(withRange
+                ? ['rangeMin', 'rangeMax', 'rangeWithTaxMin', 'rangeWithTaxMax'].map(
+                      c => `sm.${e(c)} AS ${e(c)}`,
+                  )
+                : []),
+        ];
         const ctes = [`hit AS (${hit})`, `results AS (${results})`];
+        const needsSummary = include.totalItems || withRange;
+        if (needsSummary) {
+            ctes.push(`summary AS (SELECT ${summary.join(', ')} FROM results)`);
+        }
+        const statsRow = `SELECT ${stats.join(', ')}${needsSummary ? ' FROM summary sm' : ''}`;
         let sql: string;
         if (include.items) {
             ctes.push(
                 `page AS (SELECT * FROM results r ORDER BY ${orderBy('r')} LIMIT ${param(take)} OFFSET ${param(skip)})`,
+                // The rows of the page, numbered in their order, so that the stats join only to the first
+                `paged AS (SELECT p.*, ROW_NUMBER() OVER (ORDER BY ${orderBy('p')}) AS rn FROM page p)`,
             );
             // The ids of the rows of the variant, or of all variants of the product when grouped
             const ofPage = (alias: string) =>
-                `${alias}.${e('productId')} = page.${e('productId')}` +
-                (grouped ? '' : ` AND ${alias}.${e('productVariantId')} = page.${e('productVariantId')}`);
+                `${alias}.${e('productId')} = paged.${e('productId')}` +
+                (grouped ? '' : ` AND ${alias}.${e('productVariantId')} = paged.${e('productVariantId')}`);
+            const storeIdsWhere = readsEveryOwner(ctx)
+                ? ofPage('s')
+                : ctx.isSellerContext || !ctx.store
+                  ? '1 = 0'
+                  : `${ofPage('s')} AND s.${e('storeId')} = ${param(ctx.store.id)}`;
             const lists = [
                 `(SELECT ${this.dialect.idArray(`f.${e('facetValueId')}`)} FROM ${table(SearchItemFacet)} f WHERE ${ofPage('f')}) AS ${e('facetValueIds')}`,
                 `(SELECT ${this.dialect.idArray(`f.${e('facetId')}`)} FROM ${table(SearchItemFacet)} f WHERE ${ofPage('f')}) AS ${e('facetIds')}`,
                 `(SELECT ${this.dialect.idArray(`c.${e('collectionId')}`)} FROM ${table(SearchItemCollection)} c WHERE ${ofPage('c')}) AS ${e('collectionIds')}`,
-                `(SELECT ${this.dialect.idArray(`s.${e('storeId')}`)} FROM ${table(SearchPrice)} s WHERE ${ofPage('s')}) AS ${e('storeIds')}`,
+                `(SELECT ${this.dialect.idArray(`s.${e('storeId')}`)} FROM ${table(SearchPrice)} s WHERE ${storeIdsWhere}) AS ${e('storeIds')}`,
             ];
+            // The stats are computed once. Joined without the hint, Postgres and SQLite would
+            // evaluate them again for each row of the page. MySQL and MariaDB materialise an
+            // aggregate once anyway.
+            const materialized = this.dialect.materializedCte ? 'MATERIALIZED ' : '';
+            ctes.push(`stats AS ${materialized}(${statsRow})`);
+            // One row per item of the page, or one empty row when the page is empty. The stats are
+            // on the first row only, so the JSON of the counts is not repeated on every row.
             sql =
-                `WITH ${ctes.join(', ')} SELECT stats.*, page.*, ${lists.join(', ')} ` +
-                `FROM (SELECT ${stats.join(', ')}) stats LEFT JOIN page ON 1 = 1 ORDER BY ${orderBy('page')}`;
+                `WITH ${ctes.join(', ')} SELECT stats.*, paged.*, ${lists.join(', ')} ` +
+                `FROM (SELECT 1 AS one) o LEFT JOIN paged ON 1 = 1 ` +
+                `LEFT JOIN stats ON paged.rn = 1 OR paged.rn IS NULL ORDER BY paged.rn`;
         } else {
-            sql = `WITH ${ctes.join(', ')} SELECT ${stats.join(', ')}`;
+            sql = `WITH ${ctes.join(', ')} ${statsRow}`;
         }
 
         const [query, parameters] = this.connection.rawConnection.driver.escapeQueryWithParameters(
@@ -404,10 +433,14 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         );
         const rows: any[] = await this.connection.getRepository(ctx, SearchItem).query(query, parameters);
         const first = rows[0] ?? {};
+        const items = include.items
+            ? await this.filterResultIds(
+                  ctx,
+                  rows.filter(row => row.productId != null).map(row => mapToSearchResult(ctx, row, grouped)),
+              )
+            : [];
         return {
-            items: include.items
-                ? rows.filter(row => row.productId != null).map(row => mapToSearchResult(ctx, row, grouped))
-                : [],
+            items,
             totalItems: Number(first.totalItems ?? 0),
             facetValues: parseCountPairs(first.facetValueCounts),
             collections: parseCountPairs(first.collectionCounts),
@@ -509,28 +542,137 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
     }
 
     /**
+     * Whether a loaded FacetValue is visible in `ctx`: requires its parent Facet to be present,
+     * readable by owner, and public (`isPrivate = false`) on the Shop API. Fails closed when
+     * `facet` is missing.
+     */
+    private isVisibleFacetValue(ctx: RequestContext, fv: FacetValue): boolean {
+        if (!fv.facet) {
+            return false;
+        }
+        if (ctx.apiType === 'shop' && fv.facet.isPrivate) {
+            return false;
+        }
+        return isReadableOwned(ctx, fv.facet);
+    }
+
+    /**
+     * The FacetValues the results must have: one of each group. Validates visibility to the
+     * context (Store assignment, owner readability, and public Facet for Shop API). Returns
+     * undefined when a group can match nothing.
+     */
+    private async resolveFacetValueFilters(
+        ctx: RequestContext,
+        input: SearchInput,
+    ): Promise<ID[][] | undefined> {
+        const rawGroups: ID[][] = [];
+        for (const facetValueFilter of input.facetValueFilters ?? []) {
+            if (facetValueFilter.and && facetValueFilter.or?.length) {
+                throw new UserInputError('error.facetfilterinput-invalid-input');
+            }
+            if (facetValueFilter.and) {
+                rawGroups.push([facetValueFilter.and]);
+            }
+            if (facetValueFilter.or?.length) {
+                rawGroups.push([...new Set(facetValueFilter.or)]);
+            }
+        }
+        if (!rawGroups.length) {
+            return [];
+        }
+        if (readsEveryOwner(ctx)) {
+            return rawGroups;
+        }
+        const allIds = unique(rawGroups.flat());
+        const visible = await this.facetValueService.findByIds(ctx, allIds);
+        const allowedIds = new Set(
+            visible.filter(fv => this.isVisibleFacetValue(ctx, fv)).map(fv => String(fv.id)),
+        );
+        const groups = rawGroups.map(group => group.filter(id => allowedIds.has(String(id))));
+        return groups.every(group => group.length) ? groups : undefined;
+    }
+
+    /**
+     * Filters `collectionIds`, `facetValueIds` and `facetIds` on each page item to those visible
+     * to the context: in the Store (and listed + public for Shop API) and readable by owner.
+     */
+    private async filterResultIds(ctx: RequestContext, items: SearchResult[]): Promise<SearchResult[]> {
+        if (!items.length || readsEveryOwner(ctx)) {
+            return items;
+        }
+        const isShop = ctx.apiType === 'shop';
+        const allCollectionIds = unique(items.flatMap(item => item.collectionIds));
+        const allFacetValueIds = unique(items.flatMap(item => item.facetValueIds));
+        const [visibleCollections, visibleFacetValues] = await Promise.all([
+            allCollectionIds.length ? this.collectionService.findByIds(ctx, allCollectionIds, []) : [],
+            allFacetValueIds.length ? this.facetValueService.findByIds(ctx, allFacetValueIds) : [],
+        ]);
+        const allowedCollectionIds = new Set(
+            visibleCollections
+                .filter(collection => !isShop || !collection.isPrivate)
+                .map(collection => String(collection.id)),
+        );
+        const facetIdByValueId = new Map(
+            visibleFacetValues
+                .filter(fv => this.isVisibleFacetValue(ctx, fv))
+                .map(fv => [String(fv.id), String(fv.facetId)]),
+        );
+        for (const item of items) {
+            item.collectionIds = item.collectionIds.filter(id => allowedCollectionIds.has(String(id)));
+            item.facetValueIds = item.facetValueIds.filter(id => facetIdByValueId.has(String(id)));
+            item.facetIds = unique(
+                item.facetValueIds
+                    .map(id => facetIdByValueId.get(String(id)))
+                    .filter((id): id is string => id != null),
+            );
+        }
+        return items;
+    }
+
+    /**
      * The Collections the results must be in: one of each group. A slug is resolved to the
-     * Collection with that slug in the Store of the context, as slugs are unique per Store. Returns
-     * undefined when a group can match nothing, such as a slug which names no Collection there.
+     * Collection with that slug in the Store of the context, as slugs are unique per Store. IDs
+     * are filtered to Collections visible to the context (and public + listed for Shop API).
+     * Returns undefined when a group can match nothing, such as a slug or id which names no
+     * visible Collection there.
      */
     private async resolveCollectionFilter(
         ctx: RequestContext,
         input: SearchInput,
     ): Promise<ID[][] | undefined> {
+        const isShop = ctx.apiType === 'shop';
         const idsOfSlugs = async (slugs: string[]) =>
             (
                 await Promise.all(
                     [...new Set(slugs)].map(slug => this.collectionService.findOneBySlug(ctx, slug)),
                 )
             )
-                .filter(collection => collection != null)
+                .filter(
+                    (collection): collection is NonNullable<typeof collection> =>
+                        collection != null && (!isShop || !collection.isPrivate),
+                )
                 .map(collection => collection.id);
-        const groups: ID[][] = [];
+        const idGroups: ID[][] = [];
         if (input.collectionId) {
-            groups.push([input.collectionId]);
+            idGroups.push([input.collectionId]);
         }
         if (input.collectionIds?.length) {
-            groups.push([...new Set(input.collectionIds)]);
+            idGroups.push([...new Set(input.collectionIds)]);
+        }
+        const groups: ID[][] = [];
+        if (idGroups.length) {
+            if (readsEveryOwner(ctx)) {
+                groups.push(...idGroups);
+            } else {
+                const allIds = unique(idGroups.flat());
+                const visible = await this.collectionService.findByIds(ctx, allIds, []);
+                const allowedIds = new Set(
+                    visible.filter(c => !isShop || !c.isPrivate).map(c => String(c.id)),
+                );
+                for (const group of idGroups) {
+                    groups.push(group.filter(id => allowedIds.has(String(id))));
+                }
+            }
         }
         if (input.collectionSlug) {
             groups.push(await idsOfSlugs([input.collectionSlug]));

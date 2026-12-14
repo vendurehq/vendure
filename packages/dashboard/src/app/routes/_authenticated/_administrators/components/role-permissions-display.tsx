@@ -41,9 +41,9 @@ const CRUD_ORDER = ['Create', 'Read', 'Update', 'Delete'];
  * permissions by default, with a toggle to the full permission list for auditing what
  * is NOT granted. Both list one row per permission group, with the actions as chips.
  *
- * A Role is a channel-agnostic permission template: the Channels its permissions apply
- * to are determined per-user by RoleAssignments, so the caller passes the Roles granted
- * on one Channel and this is their union on that Channel.
+ * A Role is a scope-agnostic permission template: where its permissions apply is
+ * determined per user by RoleAssignments, so the caller passes the Roles granted
+ * in one scope and this is their union in that scope.
  */
 export function RolePermissionsDisplay({ value = [], appliesTo }: Readonly<RolePermissionsDisplayProps>) {
     const { t } = useLingui();

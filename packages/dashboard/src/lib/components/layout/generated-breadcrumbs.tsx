@@ -18,6 +18,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import * as React from 'react';
 import { Fragment } from 'react';
+
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
 export interface BreadcrumbPair {

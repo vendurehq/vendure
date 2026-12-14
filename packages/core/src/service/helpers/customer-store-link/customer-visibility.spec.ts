@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { RequestContext } from '../../../api/common/request-context';
 // Loads the entity graph in the order the app does
 import '../../../entity';
-
 import { getCustomerVisibility } from './customer-visibility';
 
 function ctx(options: { isGlobal?: boolean; apiType?: string; permissions?: Permission[] }): RequestContext {

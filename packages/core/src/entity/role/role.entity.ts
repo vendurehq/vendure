@@ -1,6 +1,6 @@
 import { Permission } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { Column, Entity } from 'typeorm';
+import { AfterLoad, Column, Entity } from 'typeorm';
 
 import { Owned } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
@@ -52,4 +52,30 @@ export class Role extends VendureEntity implements HasCustomFields, Owned {
 
     @Column(type => CustomRoleFields)
     customFields: CustomRoleFields;
+
+    /**
+     * A Role saved by a v3 server can still hold the Store permissions, until
+     * `removeLegacyRoleData()` renames them. They are read as the Store permissions which replace
+     * them.
+     */
+    @AfterLoad()
+    protected renameLegacyPermissions() {
+        if (this.permissions?.some(permission => LEGACY_PERMISSIONS.has(permission))) {
+            this.permissions = Array.from(
+                new Set(this.permissions.map(permission => LEGACY_PERMISSIONS.get(permission) ?? permission)),
+            );
+        }
+    }
 }
+
+/**
+ * The permissions of v3 which v4 has renamed, and their new names.
+ *
+ * @internal
+ */
+export const LEGACY_PERMISSIONS: ReadonlyMap<string, Permission> = new Map([
+    ['CreateChannel', Permission.CreateStore],
+    ['ReadChannel', Permission.ReadStore],
+    ['UpdateChannel', Permission.UpdateStore],
+    ['DeleteChannel', Permission.DeleteStore],
+]);

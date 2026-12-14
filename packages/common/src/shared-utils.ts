@@ -39,8 +39,8 @@ type NPO<T, KT extends keyof T> = {
     [K in KT]: T[K] extends string | number | boolean
         ? T[K]
         : T[K] extends Array<infer A>
-        ? Array<OnlyNumerics<A>>
-        : OnlyNumerics<T[K]>;
+          ? Array<OnlyNumerics<A>>
+          : OnlyNumerics<T[K]>;
 };
 
 // quick abort if T is a function or primitive

@@ -1,12 +1,14 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { migrateAssetTranslationData } from '../src/migration-utils/v3_6_asset_translations';
+
+import { withV3ChannelTables, writeV3DefaultChannel } from './fixtures/v3-channels/v3-channel-tables';
 
 // TODO: Remove this test file (and the migration helper it tests) once v3.6 has been stable
 // for a while. The migration is a one-time operation from the old `name` column on `asset`
@@ -14,7 +16,7 @@ import { migrateAssetTranslationData } from '../src/migration-utils/v3_6_asset_t
 // ever run this migration again, and the test will only add maintenance overhead as the
 // schema evolves.
 describe('migrateAssetTranslationData()', () => {
-    const { server } = createTestEnvironment(testConfig());
+    const { server } = createTestEnvironment(withV3ChannelTables(testConfig()));
     let queryRunner: QueryRunner;
     let esc: (name: string) => string;
 
@@ -33,6 +35,8 @@ describe('migrateAssetTranslationData()', () => {
             customerCount: 1,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
         });
+        // The v3 `channel` table, with the default Channel of the first Store
+        await writeV3DefaultChannel(server);
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);
@@ -323,15 +327,6 @@ describe('migrateAssetTranslationData()', () => {
             const inserted: Array<{ id: number }> = await queryRunner.query(
                 `SELECT ${esc('id')} FROM ${esc('asset')} WHERE ${esc('source')} = 'test-source'`,
             );
-            // Assign the asset to the default channel
-            const defaultChannel: Array<{ id: number }> = await queryRunner.query(
-                `SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '__default_channel__'`,
-            );
-            await queryRunner.query(
-                `INSERT INTO ${esc('asset_channels_channel')} (${esc('assetId')}, ${esc('channelId')})
-                 VALUES (${inserted[0].id}, ${defaultChannel[0].id})`,
-            );
-
             await migrateAssetTranslationData(queryRunner);
 
             const translation: Array<{ name: string }> = await queryRunner.query(
@@ -343,9 +338,6 @@ describe('migrateAssetTranslationData()', () => {
             // Clean up the test asset
             const subquery =
                 `SELECT ${esc('id')} FROM ${esc('asset')}` + ` WHERE ${esc('source')} = 'test-source'`;
-            await queryRunner.query(
-                `DELETE FROM ${esc('asset_channels_channel')}` + ` WHERE ${esc('assetId')} IN (${subquery})`,
-            );
             await queryRunner.query(
                 `DELETE FROM ${esc('asset_translation')}` + ` WHERE ${esc('baseId')} IN (${subquery})`,
             );

@@ -20,12 +20,15 @@ import { Save, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { createProductVariantsDocument } from '../products.graphql.js';
 import { OptionGroup, partitionVariantCombinations } from '../utils/variant-combinations.js';
+
 import {
     buildCreateVariantInput,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
 } from './variant-generation-fields.js';
@@ -106,7 +109,7 @@ function GenerateMissingVariantsForm({
     onSuccess: () => void;
 }>) {
     const { t } = useLingui();
-    const { defaultLanguageCode, currencyCode } = useVariantGenerationDefaults();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults();
 
     const { existing, missing } = useMemo(
         () =>
@@ -139,6 +142,7 @@ function GenerateMissingVariantsForm({
                     productId,
                     productName,
                     languageCode: defaultLanguageCode,
+                    pricing,
                 }),
             );
 
@@ -172,6 +176,7 @@ function GenerateMissingVariantsForm({
     return (
         <Form {...form}>
             <div className="space-y-4">
+                <VariantPriceCurrencyPicker pricing={pricing} />
                 {/* Cap the table height so a large grid (e.g. 3 groups × 5 options = 125 rows)
                     scrolls internally and the footer's Create button stays on screen. */}
                 <div className="max-h-[60vh] overflow-y-auto rounded-md border border-border">
@@ -233,6 +238,7 @@ function GenerateMissingVariantsForm({
                                         control={form.control}
                                         variantId={variant.id}
                                         currency={currencyCode}
+                                        stockDisabled={!pricing.sendsStock}
                                     />
                                 </TableRow>
                             ))}
@@ -244,7 +250,9 @@ function GenerateMissingVariantsForm({
                     <Button
                         type="button"
                         onClick={handleCreate}
-                        disabled={createVariantsMutation.isPending || enabledCount === 0}
+                        disabled={
+                            createVariantsMutation.isPending || enabledCount === 0 || !pricing.canCreate
+                        }
                         data-testid="create-missing-variants-btn"
                     >
                         <Save className="mr-2 h-4 w-4" />

@@ -4,7 +4,7 @@ import { LoginPage } from '../page-objects/login-page.js';
 
 /**
  * Runs a test in a session of its own, as the superadmin unless other credentials are given. A
- * request in a Store makes it the session's active Channel, and deleting the Store deletes that
+ * request in a Store makes it the session's active Store, and deleting the Store deletes that
  * session, which must not be the one the other suites share. A spec that works in a Store it
  * deletes afterwards should use this.
  */

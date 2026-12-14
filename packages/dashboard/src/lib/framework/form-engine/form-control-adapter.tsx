@@ -1,17 +1,17 @@
-import { JSX, useMemo } from 'react';
-import { ControllerRenderProps } from 'react-hook-form';
-
 import { CustomFieldListInput } from '@/vdb/components/data-input/custom-field-list-input.js';
 import { StringListInput } from '@/vdb/components/data-input/string-list-input.js';
 import { StructFormInput } from '@/vdb/components/data-input/struct-form-input.js';
-import { ConfigurableOperationListInput } from '../../components/data-input/configurable-operation-list-input.js';
-
 import { getInputComponent } from '@/vdb/framework/extension-api/input-component-extensions.js';
 import {
     ConfigurableFieldDef,
     DashboardFormComponent,
 } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isCustomFieldConfig, resolveInputComponentId } from '@/vdb/framework/form-engine/utils.js';
+import { JSX, useMemo } from 'react';
+import { ControllerRenderProps } from 'react-hook-form';
+
+import { ConfigurableOperationListInput } from '../../components/data-input/configurable-operation-list-input.js';
+
 import { DefaultInputForType } from './default-input-for-type.js';
 import { selectListInputComponent } from './list-input-selection.js';
 import { transformValue, ValueMode } from './value-transformers.js';
@@ -148,7 +148,12 @@ function renderListField(
  * - Custom field forms
  * - Configurable operation forms
  */
-export function FormControlAdapter({ fieldDef, field, valueMode, ...rest }: Readonly<FormControlAdapterProps> & { placeholder?: string }) {
+export function FormControlAdapter({
+    fieldDef,
+    field,
+    valueMode,
+    ...rest
+}: Readonly<FormControlAdapterProps> & { placeholder?: string }) {
     const isList = fieldDef.list ?? false;
     const isReadonly = isCustomFieldConfig(fieldDef) ? fieldDef.readonly === true : false;
     const componentId = resolveInputComponentId(fieldDef);

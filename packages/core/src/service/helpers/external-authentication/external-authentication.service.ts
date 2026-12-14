@@ -53,8 +53,8 @@ export class ExternalAuthenticationService {
      *
      * The lookup is always limited to Customers in the {@link CustomerPool} of the active Store,
      * because the same external identity can belong to a different Customer in each pool. By
-     * default the Customer must also be a member of the active Channel. Pass `false` as the
-     * `checkCurrentChannelOnly` argument to accept any Channel whose Store is in the pool.
+     * default the Customer must also be a member of the active Store. Pass `false` as the
+     * `checkCurrentChannelOnly` argument to accept any Store in the pool.
      */
     async findCustomerUser(
         ctx: RequestContext,
@@ -149,7 +149,7 @@ export class ExternalAuthenticationService {
             );
             if (isAlreadyLinked) {
                 // The strategy did not find the User because its Customer is not in the current
-                // Channel yet. This external identity is linked to the User already, so there is
+                // Store yet. This external identity is linked to the User already, so there is
                 // nothing to create or verify.
                 return existingUser;
             }
@@ -162,7 +162,7 @@ export class ExternalAuthenticationService {
             }
             user = existingUser;
         } else {
-            // Customer permissions derive from the Customer's channel
+            // Customer permissions derive from the Customer's store
             // memberships at permission-resolution time — no role bookkeeping needed.
             user = new User({
                 identifier: emailAddress,
@@ -238,9 +238,8 @@ export class ExternalAuthenticationService {
             firstName?: string;
             lastName?: string;
             /**
-             * Roles to grant at the scope of the request: globally in a request to the default
-             * Channel, otherwise in the Store of the active Channel, which the client chooses with
-             * the vendure-token header. A Role owned by a Store or Seller is granted at its owner,
+             * Roles to grant at the scope of the request: globally in a global context, otherwise
+             * in the request's Store. A Role owned by a Store or Seller is granted at its owner,
              * and the SuperAdmin Role always globally. To choose the scope, use roleAssignments.
              */
             roles?: Role[];

@@ -6,6 +6,7 @@ import { BoldIcon, CodeIcon, ItalicIcon, LinkIcon, StrikethroughIcon, UnderlineI
 import { useCallback } from 'react';
 
 import { Separator } from '../../ui/separator.js';
+
 import { ToolbarButton } from './toolbar-button.js';
 
 export interface SelectionBubbleMenuProps {

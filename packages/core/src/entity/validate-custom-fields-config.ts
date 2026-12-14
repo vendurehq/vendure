@@ -69,7 +69,7 @@ function assertValidStoreScopedFields(entity: Type<any>, customFields: CustomFie
         const names = storeScoped.map(f => JSON.stringify(f.name)).join(', ');
         return [
             `${entity.name} entity custom field(s) ${names} ` +
-                'have scope "store", but the entity has no channel assignment entity (declared with @ChannelAssignmentEntity or @StoreAssignmentEntity)',
+                'have scope "store", but the entity has no Store assignment entity (declared with @StoreAssignmentEntity)',
         ];
     }
     const errors: string[] = [];

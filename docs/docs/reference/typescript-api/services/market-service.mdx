@@ -2,7 +2,7 @@
 title: "MarketService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="105" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="93" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Market](/reference/typescript-api/entities/market#market) entities.
 
@@ -10,15 +10,13 @@ A Market belongs to one Store. A context in a Store reads and writes the Markets
 only. A global context reads and writes the Markets of any Store, and names the Store when it
 creates one.
 
-Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, each Store's default
-Market is the Market of its Channel: it is created and deleted with the Channel, and its
-settings are the Channel's. Updating them here updates the Channel, with the
-[ChannelService](/reference/typescript-api/services/channel-service#channelservice), so its permission checks and events apply.
+Each Store has a default Market, which is created and deleted with the Store.
 
 ```ts title="Signature"
 class MarketService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService, translator: TranslatorService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, storeService: StoreService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService, translator: TranslatorService, listingService: ListingService)
     findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
+    findAllOfSeller(ctx: RequestContext, sellerId: ID, storeId?: ID | null, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
     findAllOfStore(ctx: RequestContext, storeId: ID, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Market | undefined>;
     isDefault(ctx: RequestContext, market: Market) => Promise<boolean>;
@@ -41,6 +39,22 @@ class MarketService {
 
 Returns the Markets of a Store: the given Store in a global context, and otherwise the
 context's Store.
+### findAllOfSeller
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/market#market'>Market</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/market#market'>Market</a>>>`}  since="4.0.0"  />
+
+Returns the Markets of the Stores the Seller sells in: those where it has an `APPROVED`
+Listing (see [ListingService](/reference/typescript-api/services/listing-service#listingservice).getStoreIdsOfSeller()). These are the Markets a price
+list of the Seller can name.
+
+With a `storeId`, only the Markets of that Store, if the Seller sells in it: the two narrow
+each other. As in findAll(), the `storeId` must be the context's Store unless the context is
+global, and a Store context reads only the Markets of its own Store. When no Store is left,
+the list is empty.
+
+A Seller context reads the Markets of its own Seller only, in every Store the Seller sells
+in: the Store it names in the Store header does not narrow them, only the `storeId` does. Any
+other Seller fails with a `ForbiddenError`.
 ### findAllOfStore
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/market#market'>Market</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/market#market'>Market</a>>>`}  since="4.0.0"  />
@@ -97,11 +111,11 @@ context's Store. Its code must be unused in the Store.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, rawInput: UpdateMarketInput) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}   />
 
-Updates a Market. The settings of a Store's default Market are its Channel's, so they are
-written with [ChannelService](/reference/typescript-api/services/channel-service#channelservice)`.update()`, which needs the `UpdateChannel` permission
-on the Channel. The default Market's code is its Channel's code, and can't be changed here.
-`null` for a field which can't be empty, such as the code or currency, leaves it unchanged.
-A Market with Orders can't change its currency.
+Updates a Market. `null` for a field which can't be empty, such as the code or currency,
+leaves it unchanged. A Market with Orders can't change its currency. When a Store's default
+Market changes its currency, the Store's base list in the old currency becomes its base list
+in the new one, with its prices, unless another Market of the Store keeps the old currency or
+the Store has a base list in the new one already.
 ### delete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+    BuyerVisibilityService,
     ChannelEnabledChecker,
     Permission,
     Product,
@@ -47,15 +48,21 @@ export class ShopGetProductTool implements McpToolHandler<GetProductInput> {
         private readonly productVariantService: ProductVariantService,
         private readonly serializer: McpToolSerializerService,
         private readonly channelEnabledChecker: ChannelEnabledChecker,
+        private readonly buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     async execute(ctx: RequestContext, input: GetProductInput) {
         const product = await this.findProduct(ctx, input);
-        if (!product || !(await this.channelEnabledChecker.isEnabled(ctx, Product, product))) {
+        if (
+            !product ||
+            !(await this.channelEnabledChecker.isOffered(ctx, Product, product)) ||
+            !(await this.channelEnabledChecker.passesCatalogGates(ctx, Product, product.id)) ||
+            !(await this.buyerVisibilityService.isProductVisibleToActiveBuyer(ctx, product.id))
+        ) {
             return { product: null };
         }
         // Loading variants through ProductService instead would silently return them with no price,
-        // since only ProductVariantService works prices out per channel.
+        // since only ProductVariantService works prices out per store.
         const offset = input.variantOffset ?? 0;
         const variants = await this.productVariantService.getVariantsByProductId(
             ctx,

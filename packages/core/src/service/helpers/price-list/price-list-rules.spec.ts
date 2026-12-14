@@ -180,6 +180,35 @@ describe('assertPriceListRules()', () => {
         });
     });
 
+    describe('a global default list', () => {
+        const globalDefaultList = (overrides: Partial<PriceListRuleInput> = {}): PriceListRuleInput =>
+            globalList({ isGlobalDefault: true, ...overrides });
+
+        it('accepts an enabled global default list with no validity dates or Markets', () => {
+            expect(() => assertPriceListRules(globalDefaultList())).not.toThrow();
+        });
+
+        it('has no validity dates and is always enabled', () => {
+            for (const overrides of [
+                { validFrom: new Date() },
+                { validUntil: new Date() },
+                { enabled: false },
+            ]) {
+                expectError(
+                    () => assertPriceListRules(globalDefaultList(overrides)),
+                    'error.price-list-global-default-always-applies',
+                );
+            }
+        });
+
+        it('names no Markets', () => {
+            expectError(
+                () => assertPriceListRules(globalDefaultList({ marketCount: 1 })),
+                'error.price-list-global-default-has-no-markets',
+            );
+        });
+    });
+
     it('needs a validity which ends after it starts', () => {
         const at = new Date('2026-01-01');
         expectError(

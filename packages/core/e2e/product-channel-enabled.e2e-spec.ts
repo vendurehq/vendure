@@ -7,7 +7,15 @@
  *
  * The tests run in order and share the state they set up, like the other e2e specs.
  */
-import { CurrencyCode, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import {
+    CurrencyCode,
+    LanguageCode,
+    SortOrder,
+    StoreListingStatus,
+} from '@vendure/common/lib/generated-types';
 import {
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
@@ -24,15 +32,9 @@ import {
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { graphql } from './graphql/graphql-admin';
 import { FragmentOf as ShopFragmentOf, graphql as shopGraphql } from './graphql/graphql-shop';
 import {
-    assignCollectionsToChannelDocument,
-    assignProductToChannelDocument,
-    assignProductVariantToChannelDocument,
     createCollectionDocument,
     createProductDocument,
     updateProductDocument,
@@ -44,6 +46,11 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import {
+    listCollectionsInStores,
+    listProductsInStores,
+    listVariantsInStores,
+} from './utils/store-catalog-listing';
 
 const CHANNEL_B_TOKEN = 'channel_b_token';
 const CHANNEL_C_TOKEN = 'channel_c_token';
@@ -187,6 +194,9 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await awaitRunningJobs(adminClient, 10_000, 1000);
 
         for (const [code, token] of [
@@ -207,9 +217,7 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             }
         }
         // Product T_1 (Laptop, variants T_1..T_4) and T_2 (Curvy Monitor, T_5..T_6) go into channel B
-        await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId: 'T_2', productIds: ['T_1', 'T_2'] },
-        });
+        await listProductsInStores(adminClient, ['T_1', 'T_2'], ['T_2']);
         await awaitRunningJobs(adminClient);
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -423,9 +431,7 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
                     ],
                 },
             });
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: 'T_2', collectionIds: [createCollection.id] },
-            });
+            await listCollectionsInStores(adminClient, [createCollection.id], ['T_2']);
             await awaitRunningJobs(adminClient);
             const shopVariantIds = async () => {
                 const { collection } = await shopClient.query(shopCollectionVariantsDocument, {
@@ -466,41 +472,25 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             expect(inB.enabled).toBe(true);
             expect(inB.enabledInChannel).toBe(false);
 
+            // A Product of another Store is not in the default Store until it is listed there
+            asChannel(CHANNEL_B_TOKEN);
+            await listProductsInStores(adminClient, [createProduct.id], ['T_1']);
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             expect((await adminProduct(createProduct.id)).enabledInChannel).toBe(true);
         });
 
-        it('assignProductsToChannel with an explicit enabledInChannel', async () => {
+        it('listing a Product as PAUSED sets enabledInChannel to false', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: channelCId, productIds: ['T_1'], enabledInChannel: false },
-            });
+            await listProductsInStores(adminClient, ['T_1'], [channelCId], StoreListingStatus.PAUSED);
             asChannel(CHANNEL_C_TOKEN);
             const product = await adminProduct('T_1');
             expect(product.enabledInChannel).toBe(false);
             expect(product.variants.every(v => v.enabledInChannel === false)).toBe(true);
         });
 
-        it('assigning without enabledInChannel copies the per-channel data from the active channel', async () => {
-            asChannel(CHANNEL_B_TOKEN);
-            await adminClient.query(updateProductVariantsDocument, {
-                input: [{ id: 'T_5', enabledInChannel: false }],
-            });
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: channelCId, productIds: ['T_2'] },
-            });
-            asChannel(CHANNEL_C_TOKEN);
-            const product = await adminProduct('T_2');
-            expect(product.enabledInChannel).toBe(true);
-            expect(product.variants.find(v => v.id === 'T_5')?.enabledInChannel).toBe(false);
-            expect(product.variants.find(v => v.id === 'T_6')?.enabledInChannel).toBe(true);
-        });
-
-        it('assignProductVariantsToChannel with an explicit enabledInChannel', async () => {
+        it('listing a variant as PAUSED sets enabledInChannel to false', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignProductVariantToChannelDocument, {
-                input: { channelId: channelCId, productVariantIds: ['T_7'], enabledInChannel: false },
-            });
+            await listVariantsInStores(adminClient, ['T_7'], [channelCId], StoreListingStatus.PAUSED);
             asChannel(CHANNEL_C_TOKEN);
             const { productVariants } = await adminClient.query(adminVariantsDocument, {
                 options: { filter: { id: { eq: 'T_7' } } },

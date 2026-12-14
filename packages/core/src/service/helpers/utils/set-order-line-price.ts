@@ -106,16 +106,58 @@ export async function setOrderLinePrices(
             quotes.set(quotable[i].line, quote);
         });
     }
-    for (const entry of ownEntries) {
-        await applyPrice(ctx, strategy, order, entry, quotes.get(entry.line), options);
-    }
-    for (const kit of kits) {
-        if (kit.entry.line.quantity <= 0) {
-            continue;
+    const activeKits = kits.filter(kit => kit.entry.line.quantity > 0);
+    const currencyChanged = options.currencyChanged ?? false;
+    const [ownResolutions, kitResolutions] = await Promise.all([
+        Promise.all(
+            ownEntries.map(entry =>
+                resolveEntryPrice(ctx, strategy, order, entry, quotes.get(entry.line), currencyChanged),
+            ),
+        ),
+        Promise.all(
+            activeKits.map(kit =>
+                resolveEntryPrice(
+                    ctx,
+                    strategy,
+                    order,
+                    kit.entry,
+                    quotes.get(kit.entry.line),
+                    currencyChanged,
+                ),
+            ),
+        ),
+    ]);
+    for (let i = 0; i < ownEntries.length; i++) {
+        const resolution = ownResolutions[i];
+        if (!resolution.ok) {
+            throw resolution.error;
         }
-        await applyPrice(ctx, strategy, order, kit.entry, quotes.get(kit.entry.line), {
-            currencyChanged: options.currencyChanged,
-        });
+        const entry = ownEntries[i];
+        await applyCalculatedPrice(
+            ctx,
+            strategy,
+            order,
+            entry,
+            resolution.value,
+            quotes.get(entry.line),
+            options,
+        );
+    }
+    for (let i = 0; i < activeKits.length; i++) {
+        const resolution = kitResolutions[i];
+        if (!resolution.ok) {
+            throw resolution.error;
+        }
+        const kit = activeKits[i];
+        await applyCalculatedPrice(
+            ctx,
+            strategy,
+            order,
+            kit.entry,
+            resolution.value,
+            quotes.get(kit.entry.line),
+            { currencyChanged: options.currencyChanged },
+        );
         spreadKitPrice(strategy, kit.entry.line, kit.lines);
     }
 }
@@ -201,24 +243,48 @@ function spreadKitPrice(
     });
 }
 
-async function applyPrice(
+type PriceResolution =
+    | { ok: true; value: PriceCalculationResult | undefined }
+    | { ok: false; error: unknown };
+
+async function resolveEntryPrice(
     ctx: RequestContext,
     strategy: OrderItemPriceCalculationStrategy,
     order: Order,
     { line, variant, isNewLine = true }: OrderLinePriceEntry,
     quote: LinePriceResult | undefined,
-    { changedPriceHandling, currencyChanged = false, beforePriceComparison }: SetOrderLinePricesOptions,
+    currencyChanged: boolean,
+): Promise<PriceResolution> {
+    if (quote) {
+        return {
+            ok: true,
+            value: {
+                price: roundMoney(quote.price / line.quantity),
+                priceIncludesTax: quote.priceIncludesTax,
+                metadata: quote.metadata,
+            },
+        };
+    }
+    try {
+        const value = await calculateOrderLineUnitPrice(ctx, strategy, order, line, variant, {
+            isNewLine,
+            currencyChanged,
+        });
+        return { ok: true, value };
+    } catch (error) {
+        return { ok: false, error };
+    }
+}
+
+async function applyCalculatedPrice(
+    ctx: RequestContext,
+    strategy: OrderItemPriceCalculationStrategy,
+    order: Order,
+    { line }: OrderLinePriceEntry,
+    calculated: PriceCalculationResult | undefined,
+    quote: LinePriceResult | undefined,
+    { changedPriceHandling, beforePriceComparison }: SetOrderLinePricesOptions,
 ) {
-    const calculated = quote
-        ? {
-              price: roundMoney(quote.price / line.quantity),
-              priceIncludesTax: quote.priceIncludesTax,
-              metadata: quote.metadata,
-          }
-        : await calculateOrderLineUnitPrice(ctx, strategy, order, line, variant, {
-              isNewLine,
-              currencyChanged,
-          });
     if (!calculated) {
         // No price for the buyer now: the line keeps its current price
         return;

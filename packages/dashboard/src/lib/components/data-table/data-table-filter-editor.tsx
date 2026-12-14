@@ -1,5 +1,6 @@
 import { Dialog } from '@/vdb/components/ui/dialog.js';
 import { Column } from '@tanstack/react-table';
+
 import { DataTableFilterDialog } from './data-table-filter-dialog.js';
 
 /**

@@ -1,9 +1,8 @@
 import { OrderType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
-    Channel,
-    ChannelService,
     idsAreEqual,
+    InternalServerError,
     Order,
     orderItemsAreDelivered,
     orderItemsArePartiallyDelivered,
@@ -14,19 +13,16 @@ import {
     RequestContext,
     RequestContextService,
     TransactionalConnection,
-    User,
 } from '@vendure/core';
 
 let connection: TransactionalConnection;
 let orderService: OrderService;
-let channelService: ChannelService;
 let requestContextService: RequestContextService;
 
 export const multivendorOrderProcess: OrderProcess<any> = {
     init(injector) {
         connection = injector.get(TransactionalConnection);
         orderService = injector.get(OrderService);
-        channelService = injector.get(ChannelService);
         requestContextService = injector.get(RequestContextService);
     },
 
@@ -75,25 +71,13 @@ export const multivendorOrderProcess: OrderProcess<any> = {
         if (order.type === OrderType.Seller) {
             const aggregateOrder = await orderService.getAggregateOrder(ctx, order);
             if (aggregateOrder) {
-                // A context of the aggregate Order's Store, which also holds the seller Orders.
-                // The current context may be that of the Seller's legacy Channel, in which the
-                // Seller's admin works (see the MultivendorService), and which can't update the
+                // A context of the aggregate Order's Store, which also holds the seller Orders. The
+                // current context may be that of the Seller's admin, which can't update the
                 // aggregate Order.
-                // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists.
-                const storeChannel =
-                    aggregateOrder.storeId != null
-                        ? await connection
-                              .getRepository(ctx, Channel)
-                              .findOneOrFail({ where: { id: aggregateOrder.storeId } })
-                        : await channelService.getDefaultChannel(ctx);
-                const storeCtx = await requestContextService.create({
-                    apiType: 'admin',
-                    channelOrToken: storeChannel,
-                    req: ctx.req,
-                    languageCode: ctx.languageCode,
-                    user: ctx.activeUserId ? new User({ id: ctx.activeUserId }) : undefined,
-                    ctx,
-                });
+                if (aggregateOrder.storeId == null) {
+                    throw new InternalServerError(`Order ${String(aggregateOrder.id)} has no Store`);
+                }
+                const storeCtx = await requestContextService.forStore(ctx, aggregateOrder.storeId);
 
                 // This part is responsible for automatically updating the state of the aggregate Order
                 // based on the fulfillment state of all the associated seller Orders.

@@ -1,6 +1,6 @@
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
-import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 
+import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { deletePaymentMethodsDocument } from '../payment-methods.graphql.js';
 
 export const DeletePaymentMethodsBulkAction: BulkActionComponent<any> = ({

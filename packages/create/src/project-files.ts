@@ -10,11 +10,12 @@ import {
     CONCURRENTLY_VERSION,
     DEFAULT_PROJECT_VERSION,
     IOREDIS_VERSION,
+    NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE,
+    NESTJS_GRAPHQL_VERSION,
     PG_VERSION,
     SELF_HOSTING_GUIDE_URL,
     SERVER_PORT,
     STOREFRONT_PORT,
-    TS_NODE_VERSION,
     TYPEORM_VERSION,
     TYPES_NODE_VERSION,
     TYPESCRIPT_VERSION,
@@ -86,6 +87,8 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
         // Generated migrations import from `typeorm`. Only pnpm's strict node_modules fails to
         // resolve it as a transitive dependency, so it is declared for pnpm only.
         ...(input.packageManager === 'pnpm' ? { typeorm: TYPEORM_VERSION } : {}),
+        // See NESTJS_GRAPHQL_VERSION: keeps npm from nesting it when the project uses TypeScript 7.
+        ...(input.packageManager === 'npm' ? { '@nestjs/graphql': NESTJS_GRAPHQL_VERSION } : {}),
     };
     for (const featureSet of input.features) {
         Object.assign(dependencies, featureSet.dependencies);
@@ -99,7 +102,6 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
         '@vendure/dashboard': vendure,
         ioredis: IOREDIS_VERSION,
         pg: PG_VERSION,
-        'ts-node': TS_NODE_VERSION,
         typescript: TYPESCRIPT_VERSION,
         vite: VITE_VERSION,
         ...(input.scenario ? { [input.scenario.package]: input.scenario.version } : {}),
@@ -117,7 +119,13 @@ export function getServerPackageJson(input: ServerPackageJsonInput): Record<stri
         dependencies: sortKeys(dependencies),
         devDependencies: sortKeys(devDependencies),
     };
-    return input.isRoot ? { ...pkg, ...getBuildScriptAllowlistFields(input.packageManager) } : pkg;
+    return input.isRoot
+        ? {
+              ...pkg,
+              ...getBuildScriptAllowlistFields(input.packageManager),
+              ...getNpmOverrides(input.packageManager),
+          }
+        : pkg;
 }
 
 /** The root package.json of a project with a storefront: a workspace of the server and the storefront. */
@@ -152,7 +160,33 @@ export function getWorkspaceRootPackageJson(
     if (pmInfo.usesPackageJsonWorkspaces) {
         pkg.workspaces = ['apps/*'];
     }
-    return { ...pkg, ...getBuildScriptAllowlistFields(pmInfo.name) };
+    return { ...pkg, ...getBuildScriptAllowlistFields(pmInfo.name), ...getNpmOverrides(pmInfo.name) };
+}
+
+/**
+ * Returns the `overrides` field for npm projects. `@nestjs/graphql` declares an optional peer
+ * dependency on `typescript@^5.5.0 || ^6.0.0`, so with TypeScript 7 in the project, npm either
+ * refuses to install it as a direct dependency (ERESOLVE) or nests it out of reach of the
+ * project's plugins. Overriding its TypeScript peer lets npm keep a single copy at the top of
+ * node_modules. See NESTJS_GRAPHQL_VERSION.
+ *
+ * The override adds the project's TypeScript range to the original one, rather than replacing
+ * it: in a monorepo with the storefront, which uses TypeScript 6, npm may hoist the storefront's
+ * TypeScript to the root, and a TypeScript 7-only peer would then nest `@nestjs/graphql` under
+ * apps/server, out of reach of `@vendure/dashboard` at the root. A `*` range is not an option,
+ * as it makes npm's dependency resolution hang.
+ */
+export function getNpmOverrides(packageManager: CreateRecordPackageManager): Record<string, unknown> {
+    if (packageManager !== 'npm') {
+        return {};
+    }
+    return {
+        overrides: {
+            '@nestjs/graphql': {
+                typescript: `${NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE} || ${TYPESCRIPT_VERSION}`,
+            },
+        },
+    };
 }
 
 /** The root package.json fields that allowlist dependency build scripts. pnpm's live in pnpm-workspace.yaml. */

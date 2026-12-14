@@ -8,8 +8,8 @@ import {
 } from '@vendure/common/lib/command';
 
 import { consoleUrlForApi } from '../commands/console/console-origins.js';
-import { NotLoggedInError, isRenewalRefused } from './auth-errors.js';
 
+import { NotLoggedInError, isRenewalRefused } from './auth-errors.js';
 import { AuthOptions, resolveConsoleApiUrl } from './auth-options.js';
 import { getAccessToken, readAuthStatus, refreshAccessToken } from './auth-session.js';
 import { StoredOrganization } from './auth-store.js';

@@ -26,8 +26,8 @@ describe('loadRegularOrder', () => {
             parse(`
                 query GetOrder($id: ID!) {
                     order(id: $id) {
-                        channels {
-                            defaultLanguageCode
+                        lines {
+                            quantity
                         }
                     }
                 }
@@ -47,7 +47,7 @@ describe('loadRegularOrder', () => {
 
         await loadRegularOrder(context, { id: '1' });
 
-        expect(print(query.mock.calls[0][0])).toContain('defaultLanguageCode');
+        expect(print(query.mock.calls[0][0])).toContain('quantity');
     });
 
     it('includes registered seller order detail query extensions in the preloaded query', async () => {
@@ -56,8 +56,8 @@ describe('loadRegularOrder', () => {
             parse(`
                 query GetOrder($id: ID!) {
                     order(id: $id) {
-                        channels {
-                            defaultLanguageCode
+                        lines {
+                            quantity
                         }
                     }
                 }
@@ -84,7 +84,7 @@ describe('loadRegularOrder', () => {
             sellerOrderId: 'seller-order-1',
         });
 
-        expect(print(query.mock.calls[0][0])).toContain('defaultLanguageCode');
+        expect(print(query.mock.calls[0][0])).toContain('quantity');
     });
 
     it('includes registered order modification query extensions in the preloaded query', async () => {
@@ -93,8 +93,8 @@ describe('loadRegularOrder', () => {
             parse(`
                 query GetOrder($id: ID!) {
                     order(id: $id) {
-                        channels {
-                            defaultLanguageCode
+                        lines {
+                            quantity
                         }
                     }
                 }
@@ -112,7 +112,7 @@ describe('loadRegularOrder', () => {
 
         await loadModifyingOrder(context, { id: '1' });
 
-        expect(print(query.mock.calls[0][0])).toContain('defaultLanguageCode');
+        expect(print(query.mock.calls[0][0])).toContain('quantity');
     });
 
     it('does not reuse an incompatible order detail preload after redirecting to modification', async () => {
@@ -121,7 +121,7 @@ describe('loadRegularOrder', () => {
             parse(`
                 query GetOrder($id: ID!) {
                     order(id: $id) {
-                        channels {
+                        lines {
                             code
                         }
                     }
@@ -133,8 +133,8 @@ describe('loadRegularOrder', () => {
             parse(`
                 query GetOrder($id: ID!) {
                     order(id: $id) {
-                        channels {
-                            defaultLanguageCode
+                        lines {
+                            quantity
                         }
                     }
                 }
@@ -154,6 +154,6 @@ describe('loadRegularOrder', () => {
         await loadModifyingOrder(context, { id: '1' });
 
         expect(query).toHaveBeenCalledTimes(2);
-        expect(print(query.mock.calls[1][0])).toContain('defaultLanguageCode');
+        expect(print(query.mock.calls[1][0])).toContain('quantity');
     });
 });

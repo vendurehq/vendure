@@ -1,4 +1,5 @@
 import { LocalizedString, Permission } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
@@ -14,12 +15,12 @@ import { Injector } from '../../common/injector';
  * // User-specific scoping
  * const userScope: SettingsStoreScopeFunction = ({ ctx }) => ctx.activeUserId || '';
  *
- * // Channel-specific scoping
- * const channelScope: SettingsStoreScopeFunction = ({ ctx }) => ctx.channelId || '';
+ * // Store-specific scoping
+ * const storeScope: SettingsStoreScopeFunction = ({ ctx }) => String(ctx.store?.id ?? '');
  *
- * // User and channel scoping
- * const userAndChannelScope: SettingsStoreScopeFunction = ({ ctx }) =>
- *   `${ctx.activeUserId || ''}:${ctx.channelId || ''}`;
+ * // User and Store scoping
+ * const userAndStoreScope: SettingsStoreScopeFunction = ({ ctx }) =>
+ *   `${ctx.activeUserId || ''}:${ctx.store?.id ?? ''}`;
  * ```
  *
  * @docsCategory SettingsStore
@@ -144,6 +145,25 @@ export type SettingsStoreFields = {
 };
 
 /**
+ * The Store id under which a value which all administrators of a Store share is kept. A Seller
+ * context may name a Store, but does not act for it. A context without a Store, such as a Seller
+ * context which names none, has no Store whose values it could share.
+ */
+function getSharedStoreScopeId(ctx: RequestContext): ID {
+    if (ctx.isSellerContext) {
+        throw new UserInputError(
+            'SettingsStoreScopes.store is not available in a Seller context, which does not act for a Store',
+        );
+    }
+    if (ctx.store?.id == null) {
+        throw new UserInputError(
+            'SettingsStoreScopes.store requires a Store-scoped RequestContext (not available in a global context)',
+        );
+    }
+    return ctx.store.id;
+}
+
+/**
  * @description
  * Pre-built scope functions for common scoping patterns.
  *
@@ -158,11 +178,11 @@ export type SettingsStoreFields = {
  *       },
  *       {
  *         name: 'currency',
- *         scope: SettingsStoreScopes.channel, // Channel-specific
+ *         scope: SettingsStoreScopes.store, // Store-specific
  *       },
  *       {
  *         name: 'tableFilters',
- *         scope: SettingsStoreScopes.userAndChannel, // User-specific per channel
+ *         scope: SettingsStoreScopes.userAndStore, // User-specific per Store
  *       }
  *     ]
  *   }
@@ -175,7 +195,7 @@ export type SettingsStoreFields = {
 export const SettingsStoreScopes = {
     /**
      * @description
-     * Global scoping - no isolation, single value for all users and channels.
+     * Global scoping - no isolation, single value for all users and Stores.
      */
     global: (): string => '',
 
@@ -188,18 +208,12 @@ export const SettingsStoreScopes = {
     /**
      * @description
      * Store-specific scoping - separate values per Store.
-     * Throws in a global context where no Store is active.
+     * Throws in a context without a Store, such as a global context where no Store is active, and
+     * in a Seller context, which may not read or write the values its Store shares.
      *
      * @since 4.0.0
      */
-    store: ({ ctx }: { ctx: RequestContext }): string => {
-        if (ctx.store?.id == null) {
-            throw new UserInputError(
-                'SettingsStoreScopes.store requires a Store-scoped RequestContext (not available in a global context)',
-            );
-        }
-        return `store:${ctx.store.id}`;
-    },
+    store: ({ ctx }: { ctx: RequestContext }): string => `store:${getSharedStoreScopeId(ctx)}`,
 
     /**
      * @description
@@ -221,21 +235,6 @@ export const SettingsStoreScopes = {
         }
         return `user:${ctx.activeUserId}:store:${ctx.store.id}`;
     },
-
-    /**
-     * @description
-     * Channel-specific scoping - separate values per channel.
-     */
-    // TODO(v4-channels P11-2): remove legacy channel scope after cutover.
-    channel: ({ ctx }: { ctx: RequestContext }): string => `channel:${ctx.channelId || 'unknown'}`,
-
-    /**
-     * @description
-     * User and channel specific scoping - separate values per user per channel.
-     */
-    userAndChannel: ({ ctx }: { ctx: RequestContext }): string =>
-        // TODO(v4-channels P11-2): remove legacy userAndChannel scope after cutover.
-        `user:${ctx.activeUserId || ''}:channel:${ctx.channelId || ''}`,
 };
 
 /**

@@ -120,7 +120,6 @@ import { isRetriableTransactionError } from '../../connection/is-retriable-trans
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { LockRowOptions, TransactionalConnection } from '../../connection/transactional-connection';
 import { withEagerRelationPaths } from '../../connection/with-eager-relation-paths';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
@@ -136,6 +135,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Refund } from '../../entity/refund/refund.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Session } from '../../entity/session/session.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
@@ -144,13 +144,13 @@ import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
-import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
 import { CouponCodeEvent } from '../../event-bus/events/coupon-code-event';
 import { OrderEvent } from '../../event-bus/events/order-event';
 import { OrderLineEvent } from '../../event-bus/events/order-line-event';
 import { OrderStateTransitionEvent } from '../../event-bus/events/order-state-transition-event';
 import { RefundEvent } from '../../event-bus/events/refund-event';
 import { RefundStateTransitionEvent } from '../../event-bus/events/refund-state-transition-event';
+import { ShippingMethodEvent } from '../../event-bus/events/shipping-method-event';
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
@@ -182,12 +182,14 @@ import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
 import { toApiNotPurchasableReason } from '../helpers/utils/not-purchasable-reason';
 import { withOtherLinesOfGroups } from '../helpers/utils/order-line-price-entries';
 import {
-    assertOrderIsInChannel,
+    assertOrderIsVisible,
     getOrdersFromLines,
     isSameSeller,
+    restrictOrdersToReadStore,
+    restrictToVisibleOrders,
     totalCoveredByPayments,
 } from '../helpers/utils/order-utils';
-import { getStoreIdOfContext, getStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
@@ -195,7 +197,6 @@ import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
 import { BuyerIdentityService } from './buyer-identity.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';
-import { ChannelService } from './channel.service';
 import { CountryService } from './country.service';
 import { CustomerService } from './customer.service';
 import { FulfillmentService } from './fulfillment.service';
@@ -205,9 +206,11 @@ import { PaymentMethodService } from './payment-method.service';
 import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
 import { PromotionService } from './promotion.service';
+import { SalesChannelService } from './sales-channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
 import { StockReservationService } from './stock-reservation.service';
+import { StoreService } from './store.service';
 
 /**
  * Thrown inside `cancelOrder` to roll back its transaction when the `Cancelled` transition is
@@ -325,7 +328,6 @@ export class OrderService implements OnApplicationBootstrap {
         private historyService: HistoryService,
         private promotionService: PromotionService,
         private eventBus: EventBus,
-        private channelService: ChannelService,
         private orderModifier: OrderModifier,
         private customFieldRelationService: CustomFieldRelationService,
         private requestCache: RequestContextCacheService,
@@ -337,6 +339,8 @@ export class OrderService implements OnApplicationBootstrap {
         private buyerVisibilityService: BuyerVisibilityService,
         private listingService: ListingService,
         private stockReservationService: StockReservationService,
+        private salesChannelService: SalesChannelService,
+        private storeService: StoreService,
     ) {}
 
     /** @internal */
@@ -346,22 +350,16 @@ export class OrderService implements OnApplicationBootstrap {
                 Logger.error(e.message, undefined, e.stack),
             );
         });
-        // Unassigning a ShippingMethod from a channel leaves a stale ShippingLine on
-        // active orders in that channel, which can no longer use the method. The
-        // handler blocks so the cleanup shares the removal's transaction and a failure
-        // rolls it back. (Deletion is intentionally left alone: a soft-deleted method
-        // stays resolvable on existing orders — see issue #716.)
+        // A ShippingMethod which moves to another owner leaves a stale ShippingLine on the active
+        // orders which can no longer use it. The handler blocks so the cleanup shares the update's
+        // transaction and a failure rolls it back. (Deletion is intentionally left alone: a
+        // soft-deleted method stays resolvable on existing orders — see issue #716.)
         this.eventBus.registerBlockingEventHandler({
             id: 'order-service-remove-unassigned-shipping-method-from-active-orders',
-            // TODO(v4-channels P11-2): ShippingMethod is still Channel-assigned; a change of owner moves the assignment, so this also covers it.
-            event: ChangeChannelEvent,
+            event: ShippingMethodEvent,
             handler: async event => {
-                if (event.entityType === ShippingMethod && event.type === 'removed') {
-                    await this.removeShippingMethodFromActiveOrders(
-                        event.ctx,
-                        event.entity.id,
-                        event.channelIds,
-                    );
+                if (event.type === 'updated' && event.previousOwner) {
+                    await this.removeShippingMethodFromActiveOrders(event.ctx, event.entity);
                 }
             },
         });
@@ -422,23 +420,23 @@ export class OrderService implements OnApplicationBootstrap {
         options?: OrderListOptions,
         relations?: RelationPaths<Order>,
     ): Promise<PaginatedList<Order>> {
-        return this.listQueryBuilder
-            .build(Order, options, {
-                ctx,
-                relations: relations ?? [
-                    'lines',
-                    'customer',
-                    'lines.productVariant',
-                    'channels',
-                    'shippingLines',
-                    'payments',
-                ],
-                channelId: getStoreIdOfRead(ctx),
-                customPropertyMap: {
-                    customerLastName: 'customer.lastName',
-                    transactionId: 'payments.transactionId',
-                },
-            })
+        const qb = this.listQueryBuilder.build(Order, options, {
+            ctx,
+            relations: relations ?? [
+                'lines',
+                'customer',
+                'lines.productVariant',
+                'shippingLines',
+                'payments',
+            ],
+            customPropertyMap: {
+                customerLastName: 'customer.lastName',
+                transactionId: 'payments.transactionId',
+            },
+            // Oldest first unless the options sort, so that the database's row order doesn't show
+            orderBy: hasSort(options) ? undefined : { id: 'ASC' },
+        });
+        return restrictOrdersToReadStore(qb, ctx)
             .getManyAndCount()
             .then(([items, totalItems]) => {
                 return {
@@ -469,7 +467,6 @@ export class OrderService implements OnApplicationBootstrap {
     ): Promise<Order | undefined> {
         const qb = this.connection.getRepository(ctx, Order).createQueryBuilder('order');
         const effectiveRelations = relations ?? [
-            'channels',
             'customer',
             'customer.user',
             'lines',
@@ -497,14 +494,9 @@ export class OrderService implements OnApplicationBootstrap {
             relations: findOptionsArrayToObject<Order>(orderRelations),
             relationLoadStrategy: 'query',
         }).where('order.id = :orderId', { orderId });
-        if (readsSellerRowsOnly(ctx)) {
-            // A Seller context reads its seller Orders, in the Store it names, if any
-            restrictToSellerRows(qb, ctx);
-        } else {
-            qb.leftJoin('order.channels', 'channel').andWhere('channel.id = :channelId', {
-                channelId: ctx.storeId,
-            });
-        }
+        // Only an Order the context reads: one of its Store, of any Store in a global admin
+        // context, or one of the Seller's own in a Seller context
+        restrictToVisibleOrders(qb, ctx);
 
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
@@ -601,12 +593,13 @@ export class OrderService implements OnApplicationBootstrap {
         options?: ListQueryOptions<Order>,
         relations?: RelationPaths<Order>,
     ): Promise<PaginatedList<Order>> {
-        return this.listQueryBuilder
-            .build(Order, options, {
-                relations: relations ?? ['lines', 'customer', 'channels', 'shippingLines'],
-                channelId: getStoreIdOfRead(ctx),
-                ctx,
-            })
+        const qb = this.listQueryBuilder.build(Order, options, {
+            relations: relations ?? ['lines', 'customer', 'shippingLines'],
+            // Oldest first unless the options sort, so that the database's row order doesn't show
+            orderBy: hasSort(options) ? undefined : { id: 'ASC' },
+            ctx,
+        });
+        return restrictOrdersToReadStore(qb, ctx)
             .andWhere('order.state != :draftState', { draftState: 'Draft' })
             .andWhere('order.customer.id = :customerId', { customerId })
             .getManyAndCount()
@@ -661,7 +654,7 @@ export class OrderService implements OnApplicationBootstrap {
             where: {
                 aggregateOrderId: order.id,
             },
-            relations: { channels: true, seller: { translations: true } },
+            relations: { seller: { translations: true } },
         });
     }
 
@@ -673,18 +666,9 @@ export class OrderService implements OnApplicationBootstrap {
                   .getRepository(ctx, Order)
                   .findOne({
                       where: { id: order.aggregateOrderId },
-                      relations: { channels: true, lines: true },
+                      relations: { lines: true },
                   })
                   .then(result => result ?? undefined);
-    }
-
-    getOrderChannels(ctx: RequestContext, order: Order): Promise<Channel[]> {
-        return this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .relation('channels')
-            .of(order)
-            .loadMany();
     }
 
     /**
@@ -730,7 +714,6 @@ export class OrderService implements OnApplicationBootstrap {
                 newOrder.customer = customer;
             }
         }
-        await this.channelService.assignToCurrentChannel(newOrder, ctx);
         const order = await this.connection.getRepository(ctx, Order).save(newOrder);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'created'));
         const transitionResult = await this.transitionToState(ctx, order.id, 'AddingItems');
@@ -744,7 +727,6 @@ export class OrderService implements OnApplicationBootstrap {
     async createDraft(ctx: RequestContext) {
         const newOrder = await this.createEmptyOrderEntity(ctx);
         newOrder.active = false;
-        await this.channelService.assignToCurrentChannel(newOrder, ctx);
         const order = await this.connection.getRepository(ctx, Order).save(newOrder);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'created'));
         const transitionResult = await this.transitionToState(ctx, order.id, 'Draft');
@@ -756,6 +738,8 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     private async createEmptyOrderEntity(ctx: RequestContext) {
+        // Every Order belongs to a Store: ctx.storeId throws when the context has none
+        const storeId = ctx.storeId;
         return new Order({
             type: OrderType.Regular,
             code: await this.configService.orderOptions.orderCodeStrategy.generate(ctx),
@@ -769,7 +753,7 @@ export class OrderService implements OnApplicationBootstrap {
             subTotal: 0,
             subTotalWithTax: 0,
             currencyCode: ctx.requireCurrencyCode(),
-            storeId: ctx.store?.id ?? null,
+            storeId,
             marketId: ctx.market?.id ?? null,
             salesChannelId: ctx.salesChannel?.id ?? null,
         });
@@ -829,7 +813,7 @@ export class OrderService implements OnApplicationBootstrap {
      * @since 2.2.0
      */
     async updateOrderCustomer(ctx: RequestContext, { customerId, orderId, note }: SetOrderCustomerInput) {
-        const order = await this.getOrderOrThrow(ctx, orderId, ['channels', 'customer']);
+        const order = await this.getOrderOrThrow(ctx, orderId, ['customer']);
         const currentCustomer = order.customer;
         if (currentCustomer?.id === customerId) {
             // No change in customer, so just return the order as-is
@@ -840,17 +824,14 @@ export class OrderService implements OnApplicationBootstrap {
             throw new EntityNotFoundError('Customer', customerId);
         }
 
-        // The Customer must be in the pool of the order's own Store. Each Store has its Channel's id.
-        // The order is also in the default Channel, whose Store can belong to another pool.
-        // TODO(v4-channels P3-2): read the order's storeId once Orders carry it.
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        const ownChannelIds = order.channels.map(c => c.id).filter(id => !idsAreEqual(id, defaultChannel.id));
-        const orderStore = await this.connection.getRepository(ctx, Store).findOne({
-            where: { id: ownChannelIds.length ? In(ownChannelIds) : defaultChannel.id },
-            select: { id: true, poolId: true },
-            // An order is in one Store besides the default Channel's; the first is taken if there are more
-            order: { id: 'ASC' },
-        });
+        // The Customer must be in the pool of the order's Store
+        const orderStore =
+            order.storeId != null
+                ? await this.connection.getRepository(ctx, Store).findOne({
+                      where: { id: order.storeId },
+                      select: { id: true, poolId: true },
+                  })
+                : null;
         if (orderStore && !idsAreEqual(orderStore.poolId, targetCustomer.poolId)) {
             throw new UserInputError('error.target-customer-not-in-order-pool', {
                 storeId: orderStore.id,
@@ -910,10 +891,11 @@ export class OrderService implements OnApplicationBootstrap {
         const storeId = order.storeId ?? ctx.store?.id;
         const market =
             storeId != null &&
-            (await this.channelService.getStoreMarkets(ctx, storeId)).find(m => idsAreEqual(m.id, marketId));
+            (await this.storeService.getStoreMarkets(ctx, storeId)).find(m => idsAreEqual(m.id, marketId));
         if (!market) {
             throw new EntityNotFoundError('Market', marketId);
         }
+        await this.assertMarketAllowedInSalesChannel(ctx, order, market);
         const previousCurrencyCode = order.currencyCode;
         // The lines are checked as the Order would be in the new Market
         const target = { storeId: market.storeId, marketId: market.id, salesChannelId: order.salesChannelId };
@@ -993,6 +975,39 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     /**
+     * Checks that `market` is allowed by the SalesChannel of a non-Admin request (or the Order's
+     * SalesChannel when the context carries none). Admin contexts may move an Order to any Market
+     * of its Store.
+     */
+    private async assertMarketAllowedInSalesChannel(
+        ctx: RequestContext,
+        order: Order,
+        market: Market,
+    ): Promise<void> {
+        if (ctx.apiType === 'admin') {
+            return;
+        }
+        const salesChannel =
+            ctx.salesChannel ??
+            (order.salesChannelId != null
+                ? await this.connection.getRepository(ctx, SalesChannel).findOne({
+                      where: { id: order.salesChannelId },
+                      relations: { allowedMarkets: true },
+                  })
+                : undefined);
+        if (!salesChannel) {
+            return;
+        }
+        const allowedMarkets = await this.salesChannelService.getAllowedMarkets(ctx, salesChannel);
+        if (allowedMarkets.length && !allowedMarkets.some(m => idsAreEqual(m.id, market.id))) {
+            throw new UserInputError('error.market-not-allowed-in-sales-channel', {
+                marketCode: market.code,
+                salesChannelCode: salesChannel.code,
+            });
+        }
+    }
+
+    /**
      * @description
      * Checks lines of the Order against every gate that decides whether its ProductVariant can be
      * bought, as `ProductVariantService.getPurchasableStatus()` does: the listing in the Store, the
@@ -1038,7 +1053,7 @@ export class OrderService implements OnApplicationBootstrap {
             // found, and is NOT_LISTED. A Seller's offer is listed by the Seller's Listing instead.
             const variantIdsOf = (offerLines: OrderLine[]) => unique(offerLines.map(checkedVariantIdOf));
             const relations = { product: true, taxCategory: true };
-            const shopVariants = await this.connection.findByIdsInChannel(
+            const shopVariants = await this.connection.findByIdsInStore(
                 orderCtx,
                 ProductVariant,
                 variantIdsOf(linesToCheck.filter(line => line.sellerId == null)),
@@ -1058,22 +1073,26 @@ export class OrderService implements OnApplicationBootstrap {
                       relations,
                   })
                 : [];
-            for (const line of linesToCheck) {
-                const sellerId = line.sellerId ?? null;
-                const variant = (sellerId == null ? shopVariants : sellerVariants).find(v =>
-                    idsAreEqual(v.id, checkedVariantIdOf(line)),
-                );
-                const status = variant
-                    ? await this.productVariantService.getPurchasableStatus(orderCtx, variant, {
-                          buyer,
-                          sellerId,
-                          // The line's own stock reservation does not make it out of stock
-                          orderId: order.id,
-                          fresh: true,
-                      })
-                    : { reason: 'NOT_LISTED' as const };
-                reasons.set(line, status.reason ?? null);
-            }
+            const statuses = await Promise.all(
+                linesToCheck.map(line => {
+                    const sellerId = line.sellerId ?? null;
+                    const variant = (sellerId == null ? shopVariants : sellerVariants).find(v =>
+                        idsAreEqual(v.id, checkedVariantIdOf(line)),
+                    );
+                    return variant
+                        ? this.productVariantService.getPurchasableStatus(orderCtx, variant, {
+                              buyer,
+                              sellerId,
+                              // The line's own stock reservation does not make it out of stock
+                              orderId: order.id,
+                              fresh: true,
+                          })
+                        : Promise.resolve({ reason: 'NOT_LISTED' as const });
+                }),
+            );
+            linesToCheck.forEach((line, i) => {
+                reasons.set(line, statuses[i].reason ?? null);
+            });
         }
         // One update for each reason that changes, rather than one for each line
         const changed = new Map<NotPurchasableReason | null, OrderLine[]>();
@@ -1116,7 +1135,7 @@ export class OrderService implements OnApplicationBootstrap {
                 return lockedOrder;
             }
             const previousSalesChannelId = lockedOrder.salesChannelId ?? null;
-            // TODO(v4-channels P6-6): provisional: the Order moves to the request's SalesChannel and keeps its Market, rather than a new cart per SalesChannel.
+            // The Order moves to the request's SalesChannel and keeps its Market, rather than a new cart per SalesChannel.
             await this.connection
                 .getRepository(txCtx, Order)
                 .update(lockedOrder.id, { salesChannelId: salesChannel.id });
@@ -1192,7 +1211,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (stockLocationId != null) {
             const storeIds = await this.stockLocationService.getStoreStockLocationIds(
                 ctx,
-                getStoreIdOfContext(ctx),
+                order.storeId ?? ctx.storeId,
             );
             if (!storeIds.some(id => idsAreEqual(id, stockLocationId))) {
                 throw new EntityNotFoundError('StockLocation', stockLocationId);
@@ -1638,23 +1657,48 @@ export class OrderService implements OnApplicationBootstrap {
     ): Promise<UnpurchasableVariantError | undefined> {
         // In the Order's Market, or the Market it would move to
         const ctx = await this.requestContextService.forOrderMarket(requestCtx, market);
-        for (const { variant, quantity, customFields, sellerId = null } of lines) {
-            // A Seller's line is priced with the Seller's offer
-            const pricedVariant = await this.productVariantService.applyOfferPriceAndTax(
-                variant,
-                ctx,
-                sellerId,
-                order,
-            );
-            try {
-                await this.productVariantService.calculateBuyerPriceForOrder(ctx, pricedVariant, order, {
-                    quantity,
-                    orderLineCustomFields: customFields ?? {},
-                    sellerId,
-                });
-            } catch (e: unknown) {
-                if (e instanceof UnpurchasableVariantError) return e;
-                throw e;
+        const offerResults = await Promise.all(
+            lines.map(async ({ variant, sellerId = null }) => {
+                try {
+                    // A Seller's line is priced with the Seller's offer
+                    return {
+                        ok: true as const,
+                        variant: await this.productVariantService.applyOfferPriceAndTax(
+                            variant,
+                            ctx,
+                            sellerId,
+                            order,
+                        ),
+                    };
+                } catch (error: unknown) {
+                    return { ok: false as const, error };
+                }
+            }),
+        );
+        const errors = await Promise.all(
+            lines.map(async ({ quantity, customFields, sellerId = null }, i) => {
+                const offer = offerResults[i];
+                if (!offer.ok) {
+                    return offer.error;
+                }
+                try {
+                    await this.productVariantService.calculateBuyerPriceForOrder(ctx, offer.variant, order, {
+                        quantity,
+                        orderLineCustomFields: customFields ?? {},
+                        sellerId,
+                    });
+                    return undefined;
+                } catch (e: unknown) {
+                    return e;
+                }
+            }),
+        );
+        for (const error of errors) {
+            if (error instanceof UnpurchasableVariantError) {
+                return error;
+            }
+            if (error !== undefined) {
+                throw error;
             }
         }
         return undefined;
@@ -1709,7 +1753,7 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     /**
-     * Whether the variant is missing or not listed in the Channel. The Shop API reason of an
+     * Whether the variant is missing or not listed in the Store. The Shop API reason of an
      * ErrorResult cannot tell this from a missing price, so the merge asks for the internal one.
      */
     private async isNotListed(
@@ -2323,10 +2367,7 @@ export class OrderService implements OnApplicationBootstrap {
      * Returns all {@link Promotion}s associated with an Order.
      */
     async getOrderPromotions(ctx: RequestContext, orderId: ID): Promise<Promotion[]> {
-        const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
-            channelId: getStoreIdOfRead(ctx),
-            relations: ['promotions'],
-        });
+        const order = await this.getVisibleOrderOrThrow(ctx, orderId, ['promotions']);
         return order.promotions.map(p => this.translator.translate(p, ctx)) || [];
     }
 
@@ -2617,7 +2658,7 @@ export class OrderService implements OnApplicationBootstrap {
             const refund = await this.connection.getEntityOrThrow(txCtx, Refund, refundId, {
                 relations: ['payment', 'payment.order'],
             });
-            await assertOrderIsInChannel(txCtx, this.connection, refund.payment.order.id, 'Refund', refundId);
+            await assertOrderIsVisible(txCtx, this.connection, refund.payment.order.id, 'Refund', refundId);
             if (transactionId && refund.transactionId !== transactionId) {
                 refund.transactionId = transactionId;
             }
@@ -2771,7 +2812,7 @@ export class OrderService implements OnApplicationBootstrap {
         // `entityOptions.transactionIsolationLevel` on MySQL/MariaDB, the snapshot is taken before
         // the lock, so the contenders can't see each other and several can keep the coupon.
         // Re-derive these semantics before changing the count or the lock.
-        // Resolve the promotions in the current channel before locking, so that the lock query
+        // Resolve the promotions of the current Store before locking, so that the lock query
         // targets the primary key. PK lookups always hit an index, take a single-row lock on every
         // supported DB, and avoid the gap locks MySQL/MariaDB would take when filtering by
         // `couponCode`, which has no dedicated index. The rows are locked in ascending id order, so
@@ -2784,7 +2825,7 @@ export class OrderService implements OnApplicationBootstrap {
                     couponCode,
                     enabled: true,
                     deletedAt: IsNull(),
-                    channels: { id: ctx.storeId },
+                    ownerStoreId: order.storeId ?? ctx.storeId,
                 },
             });
             if (promotion) {
@@ -3064,7 +3105,7 @@ export class OrderService implements OnApplicationBootstrap {
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             const lineInput = input.lines.find(l => idsAreEqual(l.orderLineId, line.id))!;
 
-            // Judged in the Order's Channel, not the Channel of the Administrator fulfilling it.
+            // Judged in the Order's Store, not the Store of the Administrator fulfilling it.
             const orderCtx = await this.requestContextService.forOrder(ctx, line.order.id);
             const fulfillableStockLevel = await this.productVariantService.getFulfillableStockLevel(
                 orderCtx,
@@ -3130,11 +3171,7 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     async getOrderSurcharges(ctx: RequestContext, orderId: ID): Promise<Surcharge[]> {
-        const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
-            channelId: getStoreIdOfRead(ctx),
-            relations: ['surcharges'],
-            relationLoadStrategy: 'query',
-        });
+        const order = await this.getVisibleOrderOrThrow(ctx, orderId, ['surcharges']);
         return order.surcharges || [];
     }
 
@@ -3381,10 +3418,10 @@ export class OrderService implements OnApplicationBootstrap {
         });
         // An empty `lines` array is a legitimate way to refund shipping or an arbitrary amount, but
         // it also means the PaymentOrderMismatchError check below has nothing to compare against.
-        // The Channel check is therefore the only thing which keeps the Payment (which is not
-        // ChannelAware) inside the caller's Channel, and it must run before the PaymentMethodHandler
+        // The Store check is therefore the only thing which keeps the Payment (which is not
+        // Store-scoped) inside the caller's Store, and it must run before the PaymentMethodHandler
         // is asked to move any money.
-        await assertOrderIsInChannel(ctx, this.connection, payment.order.id, 'Payment', input.paymentId);
+        await assertOrderIsVisible(ctx, this.connection, payment.order.id, 'Payment', input.paymentId);
         if (orders && orders.length && !idsAreEqual(payment.order.id, orders[0].id)) {
             return new PaymentOrderMismatchError();
         }
@@ -3449,10 +3486,7 @@ export class OrderService implements OnApplicationBootstrap {
         ctx: RequestContext,
         orderId: ID,
     ): Promise<Array<{ code: string; description: string; availableForPaymentIds: ID[] }>> {
-        const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
-            relations: REFUND_ORDER_RELATIONS,
-            channelId: getStoreIdOfRead(ctx),
-        });
+        const order = await this.getVisibleOrderOrThrow(ctx, orderId, REFUND_ORDER_RELATIONS);
         // Only Settled Payments are listed, since those are the only ones a refund target or a
         // refund destination is allowed to draw on.
         const refundablePayments = order.payments.filter(p => {
@@ -3525,7 +3559,7 @@ export class OrderService implements OnApplicationBootstrap {
             const refund = await this.connection.getEntityOrThrow(txCtx, Refund, input.id, {
                 relations: ['payment', 'payment.order'],
             });
-            await assertOrderIsInChannel(txCtx, this.connection, refund.payment.order.id, 'Refund', input.id);
+            await assertOrderIsVisible(txCtx, this.connection, refund.payment.order.id, 'Refund', input.id);
             refund.transactionId = input.transactionId;
             const fromState = refund.state;
             const toState = 'Settled';
@@ -3897,7 +3931,7 @@ export class OrderService implements OnApplicationBootstrap {
         line: { productVariantId: ID; quantity: number; customFields?: any; sellerId?: ID | null },
     ): Promise<Order> {
         const fullOrder = await this.getOrderOrThrow(ctx, order.id);
-        // TODO(v4-channels P6-6): provisional: a guest line in another currency is dropped, since its price can't carry over; decide whether to keep it unpriced.
+        // A guest line in another currency is dropped, since its price can't carry over.
         if (guest.currencyCode !== fullOrder.currencyCode) {
             return order;
         }
@@ -3942,12 +3976,11 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * The context in which the saleable stock of an Order being edited is checked: the Order's
-     * Channel. The check on the transition to ArrangingPayment uses the Order's Channel too.
+     * Store. The check on the transition to ArrangingPayment uses the Order's Store too.
      *
-     * Every Order is also assigned to the default Channel, so an Administrator working in a global
-     * context can edit a draft Order of another Channel. In any other context, the Order being edited belongs
-     * to the Channel of the request, so the Order's Channels are not loaded: this keeps a query
-     * off every Shop API add-to-cart.
+     * An Administrator working in a global context can edit a draft Order of any Store. In any
+     * other context, the Order being edited belongs to the Store of the request, so the Order is
+     * not loaded again: this keeps a query off every Shop API add-to-cart.
      */
     private async getStockContextForOrderEdit(ctx: RequestContext, orderId: ID): Promise<RequestContext> {
         if (!ctx.isGlobal) {
@@ -4023,6 +4056,30 @@ export class OrderService implements OnApplicationBootstrap {
             }
             line.productVariant = variant;
         }
+    }
+
+    /**
+     * The Order with only the given relations, if it is visible in the context (see
+     * `restrictToVisibleOrders()`), without the priced lines `findOne()` loads.
+     */
+    private async getVisibleOrderOrThrow(
+        ctx: RequestContext,
+        orderId: ID,
+        relations: RelationPaths<Order>,
+    ): Promise<Order> {
+        const qb = this.connection
+            .getRepository(ctx, Order)
+            .createQueryBuilder('order')
+            .setFindOptions({
+                relations: findOptionsArrayToObject<Order>(relations),
+                relationLoadStrategy: 'query',
+            })
+            .where('order.id = :orderId', { orderId });
+        const order = await restrictToVisibleOrders(qb, ctx).getOne();
+        if (!order) {
+            throw new EntityNotFoundError('Order', orderId);
+        }
+        return order;
     }
 
     private async getOrderOrThrow(
@@ -4151,16 +4208,16 @@ export class OrderService implements OnApplicationBootstrap {
      *
      * Pass `options.recalculateShipping: false` to leave the Order's existing ShippingLine prices
      * untouched. This is needed when the Order's ShippingMethods cannot be resolved in the current
-     * Channel, e.g. for a seller Order whose ShippingLines were already calculated on the aggregate
+     * Store, e.g. for a seller Order whose ShippingLines were already calculated on the aggregate
      * Order. The existing shipping Promotion adjustments are then left in place too, unless
      * `options.recalculateShippingPromotions: true` is also passed, which revalidates them against
-     * the Promotions of the current Channel.
+     * the Promotions of the current Store.
      *
      * Note that `recalculateShipping: false` also leaves the ShippingLine's `taxLines` and
      * `listPriceIncludesTax` as they were, since both are produced by the ShippingMethod's
      * {@link ShippingCalculator} and that is only run when the prices are recalculated. The
-     * OrderLine taxes are still recalculated for the current Channel's tax zone, so an Order priced
-     * this way in a Channel which resolves to a different tax zone, or which has a different
+     * OrderLine taxes are still recalculated for the current Store's tax zone, so an Order priced
+     * this way in a Store which resolves to a different tax zone, or which has a different
      * `pricesIncludeTax` setting, ends up with its lines and its shipping taxed on different bases.
      * The built-in `defaultShippingCalculator` takes its tax rate from a ShippingMethod arg
      * rather than from the tax zone, so this only affects the `includesTax: 'auto'` setting and
@@ -4528,98 +4585,88 @@ export class OrderService implements OnApplicationBootstrap {
         }
     }
 
-    private async removeShippingMethodFromActiveOrders(
-        ctx: RequestContext,
-        shippingMethodId: ID,
-        channelIds: ID[],
-    ) {
-        // Orders are recalculated serially inside the removal transaction, holding
-        // write locks for its duration. A bulk unassign touching many active orders
-        // may trip the blocking-handler slow-warning; a post-commit job queue would
-        // scale better but would trade away the atomic rollback guarantee.
-        for (const channelId of channelIds) {
-            const channel = await this.channelService.findOne(ctx, channelId);
-            if (!channel) {
-                continue;
-            }
-            // Scope to the affected channel so repriceOrder uses its
-            // promotions/taxes/currency, not those of the triggering channel.
-            const orderCtx = await this.requestContextService.forChannel(ctx, channel);
-
-            const affectedOrders = await this.connection
-                .getRepository(orderCtx, Order)
-                .createQueryBuilder('order')
-                .innerJoin('order.channels', 'channel', 'channel.id = :channelId', {
-                    channelId,
-                })
-                .innerJoin(
-                    'order.shippingLines',
-                    'shippingLine',
-                    'shippingLine.shippingMethodId = :shippingMethodId',
-                    { shippingMethodId },
-                )
-                .where('order.active = :active', { active: true })
-                // The price of an Order in ArrangingPayment is frozen: it keeps its shipping line
-                .andWhere('order.state != :frozenState', { frozenState: 'ArrangingPayment' })
-                .getMany();
-
-            if (affectedOrders.length === 0) {
-                continue;
-            }
-            // A shopper may be changing one of these carts at the same time.
-            await this.lockOrders(
-                orderCtx,
-                affectedOrders.map(o => o.id),
-            );
-
-            const orders = await this.connection.getRepository(orderCtx, Order).find({
-                // Read again after the lock, and only the Orders which are still carts: one may
-                // have been paid while this waited for it.
-                where: {
-                    id: In(affectedOrders.map(o => o.id)),
-                    active: true,
-                    state: Not('ArrangingPayment'),
-                },
-                relations: {
-                    lines: { productVariant: true },
-                    shippingLines: true,
-                    surcharges: true,
-                },
+    /**
+     * Removes the ShippingMethod from the active Orders which can no longer use it after a change
+     * of its owner: every Order but those of the Store which now owns it.
+     */
+    private async removeShippingMethodFromActiveOrders(ctx: RequestContext, shippingMethod: ShippingMethod) {
+        const shippingMethodId = shippingMethod.id;
+        // Orders are recalculated serially inside the update's transaction, holding write locks
+        // for its duration. An owner change touching many active orders may trip the
+        // blocking-handler slow-warning; a post-commit job queue would scale better but would
+        // trade away the atomic rollback guarantee.
+        const affectedQb = this.connection
+            .getRepository(ctx, Order)
+            .createQueryBuilder('order')
+            .innerJoin(
+                'order.shippingLines',
+                'shippingLine',
+                'shippingLine.shippingMethodId = :shippingMethodId',
+                { shippingMethodId },
+            )
+            .where('order.active = :active', { active: true })
+            // The price of an Order in ArrangingPayment is frozen: it keeps its shipping line
+            .andWhere('order.state != :frozenState', { frozenState: 'ArrangingPayment' });
+        if (shippingMethod.ownerStoreId != null) {
+            affectedQb.andWhere('(order.storeId IS NULL OR order.storeId != :ownerStoreId)', {
+                ownerStoreId: shippingMethod.ownerStoreId,
             });
+        }
+        const affectedOrders = await affectedQb.getMany();
+        if (affectedOrders.length === 0) {
+            return;
+        }
+        // A shopper may be changing one of these carts at the same time.
+        await this.lockOrders(
+            ctx,
+            affectedOrders.map(o => o.id),
+        );
 
-            // repriceOrder() prices the lines one after another.
-            await this.productVariantService.preloadChannelPrices(
-                orderCtx,
-                orders.flatMap(order => order.lines.map(line => line.productVariant)),
+        const orders = await this.connection.getRepository(ctx, Order).find({
+            // Read again after the lock, and only the Orders which are still carts: one may
+            // have been paid while this waited for it.
+            where: {
+                id: In(affectedOrders.map(o => o.id)),
+                active: true,
+                state: Not('ArrangingPayment'),
+            },
+            relations: {
+                lines: { productVariant: true },
+                shippingLines: true,
+                surcharges: true,
+            },
+        });
+
+        for (const order of orders) {
+            // Each Order is repriced in its own Store and Market, so with its promotions,
+            // taxes and currency, not those of the triggering context
+            const repriceCtx = await this.requestContextService.forOrderMarket(ctx, order);
+            // Remove the lines manually, rather than rely on applyShipping to find that the
+            // method is no longer eligible.
+            const shippingLinesToRemove = order.shippingLines.filter(sl =>
+                idsAreEqual(sl.shippingMethodId, shippingMethodId),
             );
-            for (const order of orders) {
-                // Remove the lines manually: the method is still visible via the
-                // channel-scoped ctx inside this transaction, so applyShipping would
-                // not detect the removal on its own.
-                const shippingLinesToRemove = order.shippingLines.filter(sl =>
-                    idsAreEqual(sl.shippingMethodId, shippingMethodId),
-                );
-                if (shippingLinesToRemove.length) {
-                    const shippingLineIdsToRemove = shippingLinesToRemove.map(sl => sl.id);
-                    // Detach order lines first to avoid an FK violation on delete.
-                    for (const line of order.lines) {
-                        if (
-                            line.shippingLineId &&
-                            shippingLineIdsToRemove.some(id => idsAreEqual(id, line.shippingLineId))
-                        ) {
-                            line.shippingLine = undefined;
-                            line.shippingLineId = undefined;
-                        }
+            if (shippingLinesToRemove.length) {
+                const shippingLineIdsToRemove = shippingLinesToRemove.map(sl => sl.id);
+                // Detach order lines first to avoid an FK violation on delete.
+                for (const line of order.lines) {
+                    if (
+                        line.shippingLineId &&
+                        shippingLineIdsToRemove.some(id => idsAreEqual(id, line.shippingLineId))
+                    ) {
+                        line.shippingLine = undefined;
+                        line.shippingLineId = undefined;
                     }
-                    await this.connection.getRepository(orderCtx, ShippingLine).remove(shippingLinesToRemove);
                 }
-                order.shippingLines = order.shippingLines.filter(
-                    sl => !idsAreEqual(sl.shippingMethodId, shippingMethodId),
-                );
-                await this.repriceOrder(orderCtx, order, { reason: 'cart' });
+                await this.connection.getRepository(ctx, ShippingLine).remove(shippingLinesToRemove);
             }
+            order.shippingLines = order.shippingLines.filter(
+                sl => !idsAreEqual(sl.shippingMethodId, shippingMethodId),
+            );
+            await this.repriceOrder(repriceCtx, order, { reason: 'cart' });
         }
     }
+
     private async hydrateRelationCustomFields(
         order: Order,
         txCtx: RequestContext,
@@ -4666,4 +4713,12 @@ function recordRefusedLines(order: Order, removedLines: OrderLine[]) {
     if (keys.length) {
         order.refusedPricingKeys = [...new Set([...(order.refusedPricingKeys ?? []), ...keys])];
     }
+}
+
+/**
+ * Whether the list options name a sort field. An empty `sort: {}` names none, so the default sort
+ * still applies.
+ */
+function hasSort(options?: ListQueryOptions<Order>): boolean {
+    return Object.values(options?.sort ?? {}).some(direction => direction != null);
 }

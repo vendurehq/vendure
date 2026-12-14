@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     composeStrategy,
     CurrencyCode,
@@ -18,9 +20,6 @@ import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     defaultFakeSapConfig,
@@ -444,10 +443,10 @@ const UPDATE_VARIANTS = gql`
         }
     }
 `;
-const ASSIGN_PRODUCTS = gql`
-    mutation SapAssignProducts($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
-            id
+const LIST_PRODUCTS = gql`
+    mutation SapListProducts($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
         }
     }
 `;
@@ -554,6 +553,9 @@ describe('SAP-style ERP pricing', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -1447,7 +1449,7 @@ describe('SAP-style ERP pricing', () => {
             expect(gifts(order).map((l: any) => l.quantity)).toEqual([ORDER_LINE_ITEMS_LIMIT]);
         });
 
-        it("limits a draft order's free goods by the stock of the order's channel", async () => {
+        it("limits a draft order's free goods by the stock of the order's Store", async () => {
             const { storeId } = await createStore(adminClient, {
                 code: 'sap-channel-b',
                 token: 'sap-channel-b-token',
@@ -1458,21 +1460,22 @@ describe('SAP-style ERP pricing', () => {
                 defaultTaxZoneId: 'T_1',
                 trackInventory: false,
             });
-            await adminClient.query(ASSIGN_PRODUCTS, {
-                input: { channelId: storeId, productIds: [NUT, GIFT], priceFactor: 1 },
+            await adminClient.query(LIST_PRODUCTS, {
+                input: { storeIds: [storeId], productIds: [NUT, GIFT], status: 'LISTED' },
             });
-            // The default Channel tracks GIFT and has 1 in stock; channel B doesn't track it.
+            // The default Store tracks GIFT and has 1 in stock; Store B doesn't track it.
             await adminClient.query(UPDATE_VARIANTS, {
                 input: [{ id: GIFT, trackInventory: 'INHERIT', stockOnHand: 1, outOfStockThreshold: 0 }],
             });
             sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
             adminClient.setChannelToken('sap-channel-b-token');
             const { createDraftOrder } = await adminClient.query(CREATE_DRAFT);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // The draft Order belongs to the Store, so the Store's token adds the line
             const { addItemToDraftOrder } = await adminClient.query(ADD_TO_DRAFT, {
                 orderId: createDraftOrder.id,
                 input: { productVariantId: NUT, quantity: 30 },
             });
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             expect(gifts(addItemToDraftOrder).map((l: any) => l.quantity)).toEqual([3]);
         });
 

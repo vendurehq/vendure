@@ -30,7 +30,7 @@ Reservations are stored in the new `stock_reservation` table. Generate a migrati
 ## Things to check
 
 - **Concurrent add-to-cart requests.** Requests which add the same variant to different carts wait for each other, because the stock check and the reservation happen under one lock. This is short, but a variant which many shoppers buy at the same moment is now added one cart at a time.
-- **Channels.** A reservation counts in every Channel which sells the variant.
+- **Stores.** A reservation counts in every Store which sells the variant.
 - **Order modification.** An Administrator who modifies a placed Order can add only the stock which no cart reserves.
 - **Search.** The search index does not change when stock is reserved. `inStock` in search results can be `true` for a variant whose stock is all reserved.
 - **Isolation level.** Reservations need `READ COMMITTED`. It is the PostgreSQL default, and Vendure sets it on MySQL and MariaDB. If you set a stricter isolation level on PostgreSQL, two carts can reserve the same unit.

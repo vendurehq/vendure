@@ -890,6 +890,8 @@ input NumberOperators {
   """A unique code for the Order"""
   code: SortOrder
   state: SortOrder
+  """An order is active as long as the payment process has not been completed"""
+  active: SortOrder
   totalQuantity: SortOrder
   """
   The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
@@ -1033,6 +1035,7 @@ input PriceRangeInput {
   name: SortOrder
   slug: SortOrder
   description: SortOrder
+  enabled: SortOrder
 }`}
 </GraphQLDoc>
 
@@ -1060,21 +1063,22 @@ input PriceRangeInput {
   sku: StringOperators
   name: StringOperators
   """
-  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
   
   It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
   ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: NumberOperators
-  currencyCode: StringOperators
   """
-  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, with tax. It is null when the ProductVariant has no
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: NumberOperators
   """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: StringOperators
+  """The currency of \`price\` and \`priceWithTax\`: that of the active Market."""
+  currencyCode: StringOperators
   _and: [ProductVariantFilterParameter!]
   _or: [ProductVariantFilterParameter!]
 }`}
@@ -1127,7 +1131,7 @@ input PriceRangeInput {
   sku: SortOrder
   name: SortOrder
   """
-  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
   
   It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
@@ -1135,7 +1139,7 @@ input PriceRangeInput {
   """
   price: SortOrder
   """
-  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, with tax. It is null when the ProductVariant has no
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: SortOrder

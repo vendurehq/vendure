@@ -1,6 +1,11 @@
-import { LanguageCode, OwnerKind } from '@vendure/common/lib/generated-types';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { LanguageCode, OwnerKind, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import {
+    CollectionStore,
     DefaultJobQueuePlugin,
+    Facet,
+    FacetValue,
     DefaultSearchPlugin,
     mergeConfig,
     SearchItem,
@@ -8,23 +13,31 @@ import {
     StockLevel,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'node:path';
 import { EntityTarget, ObjectLiteral } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../../e2e-common/test-config';
 import { reindexDocument } from '../graphql/admin-definitions';
 import { graphql } from '../graphql/graphql-admin';
 import { graphql as shopGraphql } from '../graphql/graphql-shop';
 import {
-    assignProductToChannelDocument,
+    createCollectionDocument,
+    createFacetDocument,
     createProductDocument,
     createProductVariantsDocument,
+    updateProductDocument,
 } from '../graphql/shared-definitions';
 import { awaitRunningJobs } from '../utils/await-running-jobs';
 import { MARKETPLACE_PRICES, MarketplaceFixture, setUpMarketplace } from '../utils/marketplace-fixture';
+
+const setProductsStoreListingDocument = graphql(`
+    mutation StoresSetProductsStoreListing($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
+        }
+    }
+`);
 
 const adminSearchDocument = graphql(`
     query StoresAdminSearch($input: SearchInput!) {
@@ -34,6 +47,34 @@ const adminSearchDocument = graphql(`
                 productId
                 productName
                 storeIds
+            }
+        }
+    }
+`);
+
+const adminSearchWithIdsDocument = graphql(`
+    query StoresAdminSearchWithIds($input: SearchInput!) {
+        search(input: $input) {
+            totalItems
+            items {
+                productId
+                productName
+                storeIds
+                collectionIds
+                facetIds
+                facetValueIds
+            }
+            collections {
+                collection {
+                    id
+                }
+                count
+            }
+            facetValues {
+                facetValue {
+                    id
+                }
+                count
             }
         }
     }
@@ -71,6 +112,47 @@ const shopSearchDocument = shopGraphql(`
     }
 `);
 
+const shopSearchWithIdsDocument = shopGraphql(`
+    query StoresShopSearchWithIds($input: SearchInput!) {
+        search(input: $input) {
+            totalItems
+            items {
+                productId
+                productName
+                collectionIds
+                facetIds
+                facetValueIds
+            }
+            collections {
+                collection {
+                    id
+                }
+                count
+            }
+            facetValues {
+                facetValue {
+                    id
+                }
+                count
+            }
+        }
+    }
+`);
+
+const pendingSearchIndexUpdatesDocument = graphql(`
+    query StoresPendingSearchIndexUpdates {
+        pendingSearchIndexUpdates
+    }
+`);
+
+const runPendingSearchIndexUpdatesDocument = graphql(`
+    mutation StoresRunPendingSearchIndexUpdates {
+        runPendingSearchIndexUpdates {
+            success
+        }
+    }
+`);
+
 const createOwnedProductDocument = graphql(`
     mutation StoresCreateOwnedProduct($input: CreateProductInput!) {
         createProduct(input: $input) {
@@ -102,14 +184,23 @@ describe('Default search plugin with several Stores', () => {
 
     async function reindex() {
         await awaitRunningJobs(adminClient);
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        // A global context rebuilds the index of every Store
+        adminClient.setSalesChannelToken(null);
         await adminClient.query(reindexDocument);
         await awaitRunningJobs(adminClient);
     }
 
     async function shopSearch(token: string, term: string, input: Record<string, unknown> = {}) {
-        shopClient.setChannelToken(token);
+        shopClient.setSalesChannelToken(token);
         const { search } = await shopClient.query(shopSearchDocument, {
+            input: { term, take: 100, ...input },
+        });
+        return search;
+    }
+
+    async function shopSearchWithIds(token: string, term: string, input: Record<string, unknown> = {}) {
+        shopClient.setSalesChannelToken(token);
+        const { search } = await shopClient.query(shopSearchWithIdsDocument, {
             input: { term, take: 100, ...input },
         });
         return search;
@@ -186,7 +277,7 @@ describe('Default search plugin with several Stores', () => {
     });
 
     it('returns a listed variant without a price last, with a null price', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { createProduct } = await adminClient.query(createProductDocument, {
             input: { translations: translations('Kettle descaler') },
         });
@@ -199,8 +290,12 @@ describe('Default search plugin with several Stores', () => {
                 },
             ],
         });
-        await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId: m.megaMart.id, productIds: [createProduct.id] },
+        await adminClient.query(setProductsStoreListingDocument, {
+            input: {
+                storeIds: [m.megaMart.id],
+                productIds: [createProduct.id],
+                status: StoreListingStatus.LISTED,
+            },
         });
         await awaitRunningJobs(adminClient);
 
@@ -224,7 +319,7 @@ describe('Default search plugin with several Stores', () => {
     });
 
     it('does not find a Store-owned Product from another Store', async () => {
-        adminClient.setChannelToken(m.megaMart.token);
+        adminClient.setSalesChannelToken(m.megaMart.token);
         const { createProduct } = await adminClient.query(createOwnedProductDocument, {
             input: {
                 translations: translations('Megamart toaster'),
@@ -247,14 +342,14 @@ describe('Default search plugin with several Stores', () => {
             'Megamart toaster',
         ]);
         expect((await shopSearch(m.outlet.token, 'toaster')).items).toEqual([]);
-        adminClient.setChannelToken(m.outlet.token);
+        adminClient.setSalesChannelToken(m.outlet.token);
         const { search } = await adminClient.query(adminSearchDocument, { input: { term: 'toaster' } });
         expect(search.items).toEqual([]);
     });
 
     it('finds only the own Products of a Seller in a Seller context, without a price', async () => {
         await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         adminClient.setSellerHeader(m.acme.id);
         try {
             await adminClient.query(createProductDocument, {
@@ -262,9 +357,9 @@ describe('Default search plugin with several Stores', () => {
             });
             // The jobs are read in a global context
             adminClient.setSellerHeader(undefined);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await awaitRunningJobs(adminClient);
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setSellerHeader(m.acme.id);
             const { search } = await adminClient.query(adminSearchDocument, { input: { term: 'kettle' } });
             expect(search.items.map(item => item.productName)).toEqual(['Acme kettle stand']);
@@ -300,12 +395,279 @@ describe('Default search plugin with several Stores', () => {
         ]);
     });
 
-    it('lists the Stores which have a result', async () => {
-        adminClient.setChannelToken(m.megaMart.token);
-        const { search } = await adminClient.query(adminSearchDocument, {
+    it('lists all Stores in a global context and only the active Store in a Store context', async () => {
+        adminClient.setSalesChannelToken(null);
+        const { search: globalSearch } = await adminClient.query(adminSearchDocument, {
             input: { term: 'kettle', groupByProduct: true },
         });
-        const kettle = search.items.find(item => item.productId === m.kettle.productId);
-        expect(kettle?.storeIds.slice().sort()).toEqual(['T_1', m.megaMart.id].sort());
+        const globalKettle = globalSearch.items.find(item => item.productId === m.kettle.productId);
+        expect(globalKettle?.storeIds.slice().sort()).toEqual(['T_1', m.megaMart.id].sort());
+
+        adminClient.setSalesChannelToken(m.megaMart.token);
+        const { search: storeSearch } = await adminClient.query(adminSearchDocument, {
+            input: { term: 'kettle', groupByProduct: true },
+        });
+        const storeKettle = storeSearch.items.find(item => item.productId === m.kettle.productId);
+        expect(storeKettle?.storeIds).toEqual([m.megaMart.id]);
+    });
+
+    it('filters private and cross-Store Collections and FacetValues from Shop search inputs and results', async () => {
+        // 1. Create a private Facet + public Facet owned by the default Store
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const { createFacet: privateFacet } = await adminClient.query(createFacetDocument, {
+            input: {
+                code: 'internal-margin',
+                isPrivate: true,
+                translations: [{ languageCode: LanguageCode.en, name: 'Internal Margin' }],
+                values: [
+                    {
+                        code: 'high',
+                        translations: [{ languageCode: LanguageCode.en, name: 'High' }],
+                    },
+                ],
+            },
+        });
+        const privateFacetValueId = privateFacet.values[0].id;
+
+        const { createFacet: defaultOnlyFacet } = await adminClient.query(createFacetDocument, {
+            input: {
+                code: 'default-store-tag',
+                isPrivate: false,
+                translations: [{ languageCode: LanguageCode.en, name: 'Default Store Tag' }],
+                values: [
+                    {
+                        code: 'featured',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Featured' }],
+                    },
+                ],
+            },
+        });
+        const defaultOnlyFacetValueId = defaultOnlyFacet.values[0].id;
+        // Every Store reads the global Facets, so the default Store owns this one (Store id 1)
+        await repository(Facet).update(numericId(defaultOnlyFacet.id), { ownerStoreId: 1 });
+        await repository(FacetValue).update(numericId(defaultOnlyFacetValueId), { ownerStoreId: 1 });
+
+        // Attach both FacetValues to Kettle (which is listed in both default Store and MegaMart)
+        await adminClient.query(updateProductDocument, {
+            input: {
+                id: m.kettle.productId,
+                facetValueIds: [privateFacetValueId, defaultOnlyFacetValueId],
+            },
+        });
+
+        // 2. Create a private Collection, a global hidden-in-default-Store Collection,
+        // a public default-only Collection (not assigned to MegaMart), and a MegaMart Collection
+        const variantFilter = [
+            {
+                code: 'facet-value-filter',
+                arguments: [
+                    { name: 'facetValueIds', value: JSON.stringify([defaultOnlyFacetValueId]) },
+                    { name: 'containsAny', value: 'false' },
+                ],
+            },
+        ];
+        const { createCollection: privateCol } = await adminClient.query(createCollectionDocument, {
+            input: {
+                isPrivate: true,
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'Private Kettles',
+                        slug: 'private-kettles',
+                        description: '',
+                    },
+                ],
+                filters: variantFilter,
+            },
+        });
+        const { createCollection: defaultOnlyCol } = await adminClient.query(createCollectionDocument, {
+            input: {
+                isPrivate: false,
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'Default Only Kettles',
+                        slug: 'default-only-kettles',
+                        description: '',
+                    },
+                ],
+                filters: variantFilter,
+            },
+        });
+        const { createCollection: hiddenGlobalCol } = await adminClient.query(createCollectionDocument, {
+            input: {
+                isPrivate: false,
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'Hidden Global Kettles',
+                        slug: 'hidden-global-kettles',
+                        description: '',
+                    },
+                ],
+                filters: variantFilter,
+            },
+        });
+        // Hide hiddenGlobalCol in the default Store (ALL globalCatalog -> enabled: false row)
+        await repository(CollectionStore).save(
+            new CollectionStore({
+                collectionId: numericId(hiddenGlobalCol.id),
+                storeId: 1,
+                enabled: false,
+            }),
+        );
+
+        adminClient.setSalesChannelToken(m.megaMart.token);
+        const { createCollection: megaMartCol } = await adminClient.query(createCollectionDocument, {
+            input: {
+                isPrivate: false,
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'MegaMart Kettles',
+                        slug: 'megamart-kettles',
+                        description: '',
+                    },
+                ],
+                filters: variantFilter,
+            },
+        });
+        // Remove the default Store's CollectionStore row so megaMartCol belongs exclusively to MegaMart
+        // (and is NOT a member of the default Store)
+        await repository(CollectionStore).delete({
+            collectionId: numericId(megaMartCol.id),
+            storeId: 1,
+        });
+
+        await awaitRunningJobs(adminClient);
+        await reindex();
+
+        // Shop API in default Store:
+        // - Private FacetValue filter returns nothing
+        const byPrivateFacet = await shopSearchWithIds(E2E_DEFAULT_SALES_CHANNEL_TOKEN, 'kettle', {
+            facetValueFilters: [{ and: privateFacetValueId }],
+        });
+        expect(byPrivateFacet.items).toEqual([]);
+
+        // - Private Collection id/ids/slug filters return nothing
+        for (const filter of [
+            { collectionId: privateCol.id },
+            { collectionIds: [privateCol.id] },
+            { collectionSlug: 'private-kettles' },
+            { collectionSlugs: ['private-kettles'] },
+        ]) {
+            const res = await shopSearchWithIds(E2E_DEFAULT_SALES_CHANNEL_TOKEN, 'kettle', filter);
+            expect(res.items).toEqual([]);
+        }
+
+        // - Hidden-in-Store global Collection is excluded from Shop search filter, search.collections, and item.collectionIds
+        const byHiddenCol = await shopSearchWithIds(E2E_DEFAULT_SALES_CHANNEL_TOKEN, 'kettle', {
+            collectionId: hiddenGlobalCol.id,
+        });
+        expect(byHiddenCol.items).toEqual([]);
+
+        // - MegaMart-only Collection (not in default Store) cannot be used to filter in default Store Shop API
+        const byMegaMartOnlyCol = await shopSearchWithIds(E2E_DEFAULT_SALES_CHANNEL_TOKEN, 'kettle', {
+            collectionId: megaMartCol.id,
+        });
+        expect(byMegaMartOnlyCol.items).toEqual([]);
+
+        // - Returned ID arrays on SearchResult exclude private facet/collection, hidden collection, and MegaMart-only collection
+        const defaultShopRes = await shopSearchWithIds(E2E_DEFAULT_SALES_CHANNEL_TOKEN, 'kettle');
+        const defaultKettle = defaultShopRes.items.find(i => i.productId === m.kettle.productId);
+        expect(defaultKettle?.facetValueIds).not.toContain(privateFacetValueId);
+        expect(defaultKettle?.facetIds).not.toContain(privateFacet.id);
+        expect(defaultKettle?.facetValueIds).toContain(defaultOnlyFacetValueId);
+        expect(defaultKettle?.collectionIds).toContain(defaultOnlyCol.id);
+        expect(defaultKettle?.collectionIds).not.toContain(privateCol.id);
+        expect(defaultKettle?.collectionIds).not.toContain(hiddenGlobalCol.id);
+        expect(defaultKettle?.collectionIds).not.toContain(megaMartCol.id);
+        expect(defaultShopRes.collections.map(c => c.collection.id)).toContain(defaultOnlyCol.id);
+        expect(defaultShopRes.collections.map(c => c.collection.id)).not.toContain(hiddenGlobalCol.id);
+        expect(defaultShopRes.collections.map(c => c.collection.id)).not.toContain(privateCol.id);
+        expect(defaultShopRes.collections.map(c => c.collection.id)).not.toContain(megaMartCol.id);
+
+        // Shop API & Store Admin in MegaMart:
+        // - Default Store's Collection (not assigned to MegaMart) cannot be used to filter or leaked in item IDs
+        const megaByDefaultCol = await shopSearchWithIds(m.megaMart.token, 'kettle', {
+            collectionId: defaultOnlyCol.id,
+        });
+        expect(megaByDefaultCol.items).toEqual([]);
+        const megaByDefaultCols = await shopSearchWithIds(m.megaMart.token, 'kettle', {
+            collectionIds: [defaultOnlyCol.id],
+        });
+        expect(megaByDefaultCols.items).toEqual([]);
+
+        // - Default Store's FacetValue (not assigned to MegaMart) cannot be used to filter or leaked in item IDs
+        const megaByDefaultFacet = await shopSearchWithIds(m.megaMart.token, 'kettle', {
+            facetValueFilters: [{ and: defaultOnlyFacetValueId }],
+        });
+        expect(megaByDefaultFacet.items).toEqual([]);
+        const megaShopRes = await shopSearchWithIds(m.megaMart.token, 'kettle');
+        const megaKettle = megaShopRes.items.find(i => i.productId === m.kettle.productId);
+        expect(megaKettle?.facetValueIds).not.toContain(defaultOnlyFacetValueId);
+        expect(megaKettle?.facetIds).not.toContain(defaultOnlyFacet.id);
+        expect(megaKettle?.facetValueIds).not.toContain(privateFacetValueId);
+        expect(megaKettle?.collectionIds).toContain(megaMartCol.id);
+        expect(megaKettle?.collectionIds).not.toContain(defaultOnlyCol.id);
+        expect(megaKettle?.collectionIds).not.toContain(privateCol.id);
+
+        // Store Admin in MegaMart also cannot filter by or see Default Store's unassigned Collection/FacetValue
+        adminClient.setSalesChannelToken(m.megaMart.token);
+        const { search: megaAdminByDefaultCol } = await adminClient.query(adminSearchWithIdsDocument, {
+            input: { term: 'kettle', collectionId: defaultOnlyCol.id },
+        });
+        expect(megaAdminByDefaultCol.items).toEqual([]);
+        const { search: megaAdminByDefaultFacet } = await adminClient.query(adminSearchWithIdsDocument, {
+            input: { term: 'kettle', facetValueFilters: [{ and: defaultOnlyFacetValueId }] },
+        });
+        expect(megaAdminByDefaultFacet.items).toEqual([]);
+        const { search: megaAdminRes } = await adminClient.query(adminSearchWithIdsDocument, {
+            input: { term: 'kettle' },
+        });
+        const megaAdminKettle = megaAdminRes.items.find(i => i.productId === m.kettle.productId);
+        expect(megaAdminKettle?.collectionIds).not.toContain(defaultOnlyCol.id);
+        expect(megaAdminKettle?.facetValueIds).not.toContain(defaultOnlyFacetValueId);
+        expect(megaAdminKettle?.facetIds).not.toContain(defaultOnlyFacet.id);
+
+        // Global Admin in a global context sees private Facet, private Collection, AND MegaMart-only Collection
+        adminClient.setSalesChannelToken(null);
+        const { search: adminPrivateRes } = await adminClient.query(adminSearchWithIdsDocument, {
+            input: {
+                term: 'kettle',
+                facetValueFilters: [{ and: privateFacetValueId }],
+                collectionId: privateCol.id,
+            },
+        });
+        expect(adminPrivateRes.items.map(i => i.productId)).toContain(m.kettle.productId);
+        const adminKettle = adminPrivateRes.items.find(i => i.productId === m.kettle.productId);
+        expect(adminKettle?.facetValueIds).toContain(privateFacetValueId);
+        expect(adminKettle?.collectionIds).toContain(privateCol.id);
+        expect(adminKettle?.collectionIds).toContain(megaMartCol.id);
+
+        const { search: adminByMegaMartOnlyCol } = await adminClient.query(adminSearchWithIdsDocument, {
+            input: {
+                term: 'kettle',
+                collectionId: megaMartCol.id,
+            },
+        });
+        expect(adminByMegaMartOnlyCol.items.map(i => i.productId)).toContain(m.kettle.productId);
+    });
+
+    it('forbids Seller contexts from pendingSearchIndexUpdates and runPendingSearchIndexUpdates', async () => {
+        await adminClient.asSuperAdmin();
+        adminClient.setSalesChannelToken(null);
+        adminClient.setSellerHeader(m.acme.id);
+        try {
+            await expect(adminClient.query(pendingSearchIndexUpdatesDocument)).rejects.toThrow(
+                'You are not currently authorized to perform this action',
+            );
+            await expect(adminClient.query(runPendingSearchIndexUpdatesDocument)).rejects.toThrow(
+                'You are not currently authorized to perform this action',
+            );
+        } finally {
+            adminClient.setSellerHeader(undefined);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        }
     });
 });

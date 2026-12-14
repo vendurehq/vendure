@@ -2,7 +2,7 @@
 title: "ApiOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="97" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="98" packageName="@vendure/core" />
 
 The ApiOptions define how the Vendure GraphQL APIs are exposed, as well as allowing the API layer
 to be extended with middleware.
@@ -93,20 +93,15 @@ A Shop API request without a token resolves to the Store's single SalesChannel, 
 the Store has multiple SalesChannels. Admin API requests and custom routes without a token
 use the Store's default SalesChannel.
 
-An unrecognized token in `salesChannelTokenKey` always fails, even when only one Channel
-exists. By contrast, an unrecognized token in the deprecated `channelTokenKey` falls back to
-that single Channel, matching pre-v4.0 behaviour.
+An unrecognized token in `salesChannelTokenKey` always fails, even when only one
+SalesChannel exists. By contrast, an unrecognized token in the deprecated `channelTokenKey`
+falls back to that single SalesChannel, matching pre-v4.0 behaviour.
 ### channelTokenKey
 
 <MemberInfo kind="property" type={`string`} default={`'vendure-token'`}   />
 
-The name of the property which contains the token of the
-active channel. This property can be included either in
-the request header or as a query string.
-
-Since v4.0, tokens identify a [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) and should be sent in
-`salesChannelTokenKey`. Vendure reads `channelTokenKey` as a fallback when
-`salesChannelTokenKey` is omitted.
+The request header or query parameter name which Vendure reads the [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel)token from when the request omits `salesChannelTokenKey`. Tokens should be sent in
+`salesChannelTokenKey`.
 ### marketCodeKey
 
 <MemberInfo kind="property" type={`string`} default={`'vendure-market'`}  since="4.0.0"  />
@@ -123,7 +118,7 @@ for that Store; otherwise the request fails with a `ForbiddenError`.
 
 For a global administrator, omitting `storeHeaderKey` creates a global context. When
 `storeHeaderKey` is omitted, Vendure falls back to the deprecated `channelTokenKey` and
-resolves the Store of that Channel.
+resolves the Store of that SalesChannel.
 ### sellerHeaderKey
 
 <MemberInfo kind="property" type={`string`} default={`'vendure-seller'`}  since="4.0.0"  />

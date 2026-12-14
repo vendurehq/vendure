@@ -39,8 +39,8 @@ import {
 } from '../helpers/utils/sales-channel-values';
 import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
-import { ChannelService } from './channel.service';
 import { StockLocationService } from './stock-location.service';
+import { StoreService } from './store.service';
 
 const ASSORTMENT_LIST: CatalogLinkPair = ['assortmentProducts', 'assortmentVariants'];
 
@@ -53,9 +53,7 @@ const ASSORTMENT_LIST: CatalogLinkPair = ['assortmentProducts', 'assortmentVaria
  * SalesChannels of that Store only. A global context reads and writes those of any Store, and
  * names the Store when it creates one.
  *
- * Part of the v4 Channel redesign. While {@link Channel} still exists, each Store's default
- * SalesChannel is the SalesChannel of its Channel: it is created and deleted with the Channel,
- * and its code and token are the Channel's, so they are changed on the Channel.
+ * Each Store has a default SalesChannel, which is created and deleted with the Store.
  *
  * @docsCategory services
  * @since 4.0.0
@@ -65,7 +63,7 @@ export class SalesChannelService {
     constructor(
         private connection: TransactionalConnection,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
@@ -190,7 +188,7 @@ export class SalesChannelService {
             this.connection.getRepository(ctx, SalesChannel).save(salesChannel),
         );
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, saved);
-        this.channelService.clearStoreCaches(ctx);
+        this.storeService.clearStoreCaches(ctx);
         const result = await assertFound(this.findOne(ctx, saved.id));
         await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'created', input));
         return result;
@@ -201,11 +199,6 @@ export class SalesChannelService {
      * Updates a SalesChannel. `null` or an empty string for the code or token leaves it
      * unchanged, as an empty token on create gives a generated one. Changing the `assortment`
      * empties the assortment list, whose meaning it reverses.
-     *
-     * The code and token of a Store's default SalesChannel are its Channel's, which the mirror
-     * writes, so changing them here throws `error.sales-channel-default-follows-channel`: change
-     * them on the Channel. MarketService.update() does not need this rule, as a Market's code is
-     * not used to find it in requests.
      */
     async update(ctx: RequestContext, input: UpdateSalesChannelInput): Promise<SalesChannel> {
         const salesChannel = await this.getAccessibleOrThrow(ctx, input.id);
@@ -217,9 +210,6 @@ export class SalesChannelService {
             token: token !== salesChannel.token ? token : undefined,
         };
         if (changed.code || changed.token) {
-            if (await this.isDefault(ctx, salesChannel)) {
-                throw new UserInputError('error.sales-channel-default-follows-channel');
-            }
             await assertSalesChannelValuesFree(this.connection, ctx, changed);
         }
         const assortmentChanged = input.assortment != null && input.assortment !== salesChannel.assortment;
@@ -239,7 +229,7 @@ export class SalesChannelService {
             await clearCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
         }
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, salesChannel);
-        this.channelService.clearStoreCaches(ctx);
+        this.storeService.clearStoreCaches(ctx);
         const result = await assertFound(this.findOne(ctx, salesChannel.id));
         await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'updated', input));
         return result;
@@ -305,7 +295,7 @@ export class SalesChannelService {
     /**
      * @description
      * Deletes a SalesChannel. A Store's default SalesChannel can't be deleted: it is deleted with
-     * its Channel.
+     * its Store.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const salesChannel = await this.getAccessibleOrThrow(ctx, id);
@@ -319,7 +309,7 @@ export class SalesChannelService {
         }
         const deleted = new SalesChannel(salesChannel);
         await this.connection.getRepository(ctx, SalesChannel).delete(id);
-        this.channelService.clearStoreCaches(ctx);
+        this.storeService.clearStoreCaches(ctx);
         await this.eventBus.publish(new SalesChannelEvent(ctx, deleted, 'deleted', id));
         return { result: DeletionResult.DELETED };
     }

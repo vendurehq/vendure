@@ -786,8 +786,7 @@ describe('money scaling', () => {
                 shopCtx,
                 { id: 1, price: 0, priceWithTax: 0, options: [] } as any,
                 'USD' as any,
-            )
-                .customFields,
+            ).customFields,
         ).toBeUndefined();
         expect(
             quoteService.paymentQuote(shopCtx, { id: 2, code: 'card' } as any).customFields,

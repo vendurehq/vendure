@@ -7,7 +7,7 @@ generated: true
 The DefaultStockLocationStrategy was the default implementation of the [StockLocationStrategy](/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy)
 prior to the introduction of the [MultiChannelStockLocationStrategy](/reference/typescript-api/products-stock/multi-channel-stock-location-strategy#multichannelstocklocationstrategy).
 It assumes only a single StockLocation and that all stock is allocated from that location. When
-more than one StockLocation or Channel is used, it will not behave as expected.
+more than one StockLocation or Store is used, it will not behave as expected.
 
 Since 3.7.4, `forAllocation()` caps each allocation at the stock the ProductVariant actually has
 available, read under a write lock. With the default [DefaultStockAllocationStrategy](/reference/typescript-api/orders/default-stock-allocation-strategy#defaultstockallocationstrategy) the

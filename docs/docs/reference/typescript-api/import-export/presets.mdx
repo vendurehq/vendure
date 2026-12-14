@@ -4,16 +4,16 @@ generated: true
 ---
 ## applyPreset
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="57" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/apply-preset.ts" sourceLine="58" packageName="@vendure/core" since="4.0.0" />
 
-Applies a base-data preset to the default Channel, in one transaction. The preset's data and the
+Applies a base-data preset to the only Store, in one transaction. The preset's data and the
 `vendure.seed.preset` sentinel commit together, or nothing is written.
 
 It refuses with a [SeedError](/reference/typescript-api/import-export/presets#seederror):
 
 - `core.preset-unknown` or `core.preset-invalid-option` when the name or the options are wrong;
 - `core.preset-database-not-empty` when the database is not empty: it has countries, zones,
-  tax categories or rates, shipping or payment methods, products, more than one Channel, or a
+  tax categories or rates, shipping or payment methods, products, more than one Store, or a
   preset sentinel.
 
 Errors are never swallowed: any failure rolls the transaction back and is thrown.
@@ -125,7 +125,7 @@ Parameters
 
 ## PresetOptionDefinition
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="23" packageName="@vendure/core" since="4.0.0" />
 
 An option that a [Preset](/reference/typescript-api/import-export/presets#preset) accepts, such as `country`.
 
@@ -153,14 +153,15 @@ interface PresetOptionDefinition {
 </div>
 ## PresetServices
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="36" packageName="@vendure/core" since="4.0.0" />
 
 The services a [Preset](/reference/typescript-api/import-export/presets#preset) creates its data with.
 
 ```ts title="Signature"
 interface PresetServices {
     configService: ConfigService;
-    channelService: ChannelService;
+    storeService: StoreService;
+    marketService: MarketService;
     zoneService: ZoneService;
     countryService: CountryService;
     taxCategoryService: TaxCategoryService;
@@ -178,9 +179,14 @@ interface PresetServices {
 <MemberInfo kind="property" type={`ConfigService`}   />
 
 
-### channelService
+### storeService
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/channel-service#channelservice'>ChannelService</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/store-service#storeservice'>StoreService</a>`}   />
+
+
+### marketService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/market-service#marketservice'>MarketService</a>`}   />
 
 
 ### zoneService
@@ -223,7 +229,7 @@ interface PresetServices {
 </div>
 ## PresetResult
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="55" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="57" packageName="@vendure/core" since="4.0.0" />
 
 What a [Preset](/reference/typescript-api/import-export/presets#preset) created, with a count per entity.
 
@@ -241,10 +247,10 @@ interface PresetResult {
         stockLocations: number;
     };
     notices: string[];
-    channel: {
-        defaultCurrencyCode: CurrencyCode;
+    market: {
+        currencyCode: CurrencyCode;
         pricesIncludeTax: boolean;
-        /** The channel's tax country, when the preset sets one. */
+        /** The Market's tax country, when the preset sets one. */
         taxCountryCode?: string;
         defaultTaxZone: string;
         defaultShippingZone: string;
@@ -274,9 +280,9 @@ interface PresetResult {
 <MemberInfo kind="property" type={`string[]`}   />
 
 
-### channel
+### market
 
-<MemberInfo kind="property" type={`{         defaultCurrencyCode: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>;         pricesIncludeTax: boolean;         /** The channel's tax country, when the preset sets one. */         taxCountryCode?: string;         defaultTaxZone: string;         defaultShippingZone: string;     }`}   />
+<MemberInfo kind="property" type={`{         currencyCode: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>;         pricesIncludeTax: boolean;         /** The <a href='/reference/typescript-api/entities/market#market'>Market</a>'s tax country, when the preset sets one. */         taxCountryCode?: string;         defaultTaxZone: string;         defaultShippingZone: string;     }`}   />
 
 
 
@@ -284,11 +290,12 @@ interface PresetResult {
 </div>
 ## Preset
 
-<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="91" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/data-import/presets/preset-types.ts" sourceLine="95" packageName="@vendure/core" since="4.0.0" />
 
-A base-data preset: a typical starting point for a new store. It sets the default Channel's
-currencies, languages and `pricesIncludeTax`, and creates countries, zones, tax categories and
-rates, a shipping method, a test payment method outside production, and a stock location.
+A base-data preset: a typical starting point for a new store. It sets the currency, languages
+and `pricesIncludeTax` of the default Market of the only Store, and creates countries, zones,
+tax categories and rates, a shipping method, a test payment method outside production, and a
+stock location.
 
 A preset runs once, on an empty database, through [applyPreset](/reference/typescript-api/import-export/presets#applypreset).
 
@@ -387,7 +394,7 @@ interface PresetDatabaseNotEmptyDetails {
     shippingMethods: number;
     paymentMethods: number;
     products: number;
-    channels: number;
+    stores: number;
     appliedPreset?: string;
 }
 ```
@@ -429,7 +436,7 @@ interface PresetDatabaseNotEmptyDetails {
 <MemberInfo kind="property" type={`number`}   />
 
 
-### channels
+### stores
 
 <MemberInfo kind="property" type={`number`}   />
 

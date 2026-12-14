@@ -1,35 +1,58 @@
 import { Query, Resolver } from '@nestjs/graphql';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
 } from '@vendure/common/lib/shared-constants';
-import { Ctx, mergeConfig, PluginCommonModule, RequestContext, VendurePlugin } from '@vendure/core';
+import {
+    Ctx,
+    mergeConfig,
+    OrderService,
+    PluginCommonModule,
+    RequestContext,
+    RequestContextService,
+    Store,
+    StoreService,
+    VendurePlugin,
+} from '@vendure/core';
 import {
     createSalesChannel as addSalesChannel,
     createMarket,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createPromotionDocument,
     createRoleDocument,
-    deleteChannelDocument,
     deletePromotionDocument,
-    updateChannelDocument,
 } from './graphql/shared-definitions';
-import { addItemToOrderDocument, getActiveOrderDocument } from './graphql/shop-definitions';
+import {
+    addItemToOrderDocument,
+    getActiveOrderDocument,
+    setOrderMarketDocument,
+} from './graphql/shop-definitions';
 import { storeScope } from './utils/role-scope';
+import { updateStoreDocument } from './utils/store-catalog-listing';
+
+/** The code of the Store, Market and SalesChannel which Vendure creates on a new install. */
+const DEFAULT_STORE_CODE = 'default-store';
+
+const deleteStoreDocument = graphql(`
+    mutation SalesChannelDeleteStore($id: ID!) {
+        deleteStore(id: $id) {
+            result
+        }
+    }
+`);
 
 async function expectRejects(operation: () => Promise<unknown>, message: string) {
     await expect(operation()).rejects.toThrow(message);
@@ -174,8 +197,7 @@ const deleteMarketDocument = graphql(`
 /**
  * A SalesChannel is where a sale happens. A Store can have several, each with its own token,
  * which Shop API requests send in the SalesChannel token header (`vendure-token` stays as an
- * alias). Part of the v4 Channel redesign: while Channel exists, each Store's default SalesChannel
- * mirrors its Channel and has the Channel's token.
+ * alias). Each Store has a default SalesChannel.
  */
 describe('SalesChannels', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -205,45 +227,36 @@ describe('SalesChannels', () => {
 
     // A failed test must not leave its headers to the next one
     afterEach(() => {
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         shopClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
         shopClient.setMarketCode(null);
     });
 
     describe("a Store's default SalesChannel", () => {
-        it('is the SalesChannel of the Channel, with its token', async () => {
+        it("is the Store's own SalesChannel, with the default token", async () => {
             const { salesChannels } = await adminClient.query(salesChannelsDocument, {});
             expect(salesChannels.totalItems).toBe(1);
             const [salesChannel] = salesChannels.items;
             defaultStoreId = salesChannel.storeId;
             defaultSalesChannelId = salesChannel.id;
             expect(salesChannel).toMatchObject({
-                code: '__default_channel__',
-                token: E2E_DEFAULT_CHANNEL_TOKEN,
+                code: DEFAULT_STORE_CODE,
+                token: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                 isDefault: true,
                 allowedMarkets: [],
             });
-            expect(salesChannel.defaultMarket?.code).toBe('__default_channel__');
+            // The default SalesChannel names no Market of its own: it takes the Store's default Market
+            expect(salesChannel.defaultMarket).toBeNull();
         });
 
         it('serves a Shop API request without a token while it is the only one', async () => {
-            shopClient.setChannelToken(null);
+            shopClient.setSalesChannelToken(null);
             expect(await probe()).toEqual({
                 storeId: defaultStoreId,
-                marketCode: '__default_channel__',
+                marketCode: DEFAULT_STORE_CODE,
                 salesChannelId: defaultSalesChannelId,
-                salesChannelCode: '__default_channel__',
+                salesChannelCode: DEFAULT_STORE_CODE,
             });
-        });
-
-        it("can't change its code or token, which are the Channel's", async () => {
-            await expectRejects(
-                () =>
-                    adminClient.query(updateSalesChannelDocument, {
-                        input: { id: defaultSalesChannelId, token: 'other-token' },
-                    }),
-                'are those of its Channel',
-            );
         });
 
         it("can't be deleted", async () => {
@@ -267,12 +280,17 @@ describe('SalesChannels', () => {
                 token: 'app-token',
                 isDefault: false,
                 allowedMarkets: [],
-                defaultMarket: { code: '__default_channel__' },
+                defaultMarket: { code: DEFAULT_STORE_CODE },
             });
             const { salesChannels } = await adminClient.query(salesChannelsDocument, {});
-            expect(salesChannels.items.map(s => [s.code, s.isDefault])).toEqual([
-                ['__default_channel__', true],
+            // The list has no order of its own
+            expect(
+                salesChannels.items
+                    .map(s => [s.code, s.isDefault] as const)
+                    .sort((a, b) => a[0].localeCompare(b[0])),
+            ).toEqual([
                 ['app', false],
+                [DEFAULT_STORE_CODE, true],
             ]);
         });
 
@@ -295,13 +313,13 @@ describe('SalesChannels', () => {
             await expectRejects(
                 () =>
                     adminClient.query(createSalesChannelDocument, {
-                        input: { code: 'web', token: E2E_DEFAULT_CHANNEL_TOKEN },
+                        input: { code: 'web', token: E2E_DEFAULT_SALES_CHANNEL_TOKEN },
                     }),
                 'already has the token',
             );
         });
 
-        it('keeps a Store from taking its code or token', async () => {
+        it('keeps a Store from taking a token which a SalesChannel has', async () => {
             await expectRejects(
                 () =>
                     createStore(adminClient, {
@@ -315,46 +333,43 @@ describe('SalesChannels', () => {
                     }),
                 'already has the token',
             );
-            await expectRejects(
-                () =>
-                    adminClient.query(updateChannelDocument, {
-                        input: { id: defaultStoreId, code: 'app' },
-                    }),
-                'already has a SalesChannel with the code "app"',
-            );
         });
+
     });
 
     describe('Shop API requests', () => {
         it('are in the SalesChannel whose token they send in the SalesChannel header', async () => {
-            shopClient.setChannelToken(app.token);
+            shopClient.setSalesChannelToken(app.token);
             expect(await probe()).toMatchObject({ storeId: defaultStoreId, salesChannelCode: 'app' });
         });
 
         it('accept the token in the deprecated vendure-token header', async () => {
-            shopClient.setChannelToken(null);
+            shopClient.setSalesChannelToken(null);
             shopClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, app.token);
             expect(await probe()).toMatchObject({ salesChannelCode: 'app' });
             // The SalesChannel header wins
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            expect(await probe()).toMatchObject({ salesChannelCode: '__default_channel__' });
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            expect(await probe()).toMatchObject({ salesChannelCode: DEFAULT_STORE_CODE });
         });
 
         it('fail without a token once the Store has several SalesChannels', async () => {
-            shopClient.setChannelToken(null);
+            shopClient.setSalesChannelToken(null);
             await expectRejects(
                 () => probe(),
-                `has several SalesChannels, so a Shop API request must name one by its token in the "${DEFAULT_SALES_CHANNEL_TOKEN_KEY}" header`,
+                `several SalesChannels, so a Shop API request must name one by its token in the "${DEFAULT_SALES_CHANNEL_TOKEN_KEY}" header`,
             );
         });
 
-        it('fail with a token which names no SalesChannel and no Channel', async () => {
-            shopClient.setChannelToken('no-such-token');
-            await expectRejects(() => probe(), 'No Channel with the token "no-such-token" could be found');
+        it('fail with a token which names no SalesChannel', async () => {
+            shopClient.setSalesChannelToken('no-such-token');
+            await expectRejects(
+                () => probe(),
+                'No SalesChannel with the token "no-such-token" could be found',
+            );
         });
 
         it('share the active order of the Store between its SalesChannels', async () => {
-            shopClient.setChannelToken(app.token);
+            shopClient.setSalesChannelToken(app.token);
             await shopClient.asAnonymousUser();
             const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                 productVariantId: 'T_1',
@@ -362,7 +377,7 @@ describe('SalesChannels', () => {
             });
             const order = addItemToOrder as { code?: string; message?: string };
             expect(order.message).toBeUndefined();
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { activeOrder } = await shopClient.query(getActiveOrderDocument);
             expect(activeOrder?.code).toBe(order.code);
         });
@@ -376,6 +391,8 @@ describe('SalesChannels', () => {
             ({ id: atMarketId } = await createMarket(adminClient, {
                 code: 'at',
                 currencyCode: CurrencyCode.USD,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
             }));
         });
 
@@ -389,24 +406,96 @@ describe('SalesChannels', () => {
         });
 
         it("limit the Market of a request to the SalesChannel's", async () => {
-            shopClient.setChannelToken(pos.token);
+            shopClient.setSalesChannelToken(pos.token);
             expect(await probe()).toMatchObject({ salesChannelCode: 'pos', marketCode: 'at' });
-            shopClient.setMarketCode('__default_channel__');
-            await expectRejects(() => probe(), 'has no Market with the code "__default_channel__"');
+            shopClient.setMarketCode(DEFAULT_STORE_CODE);
+            await expectRejects(() => probe(), 'has no Market with the code "default-store"');
+        });
+
+        it("forbid setOrderMarket to a Market outside the SalesChannel's allowedMarkets, allow allowed Markets, and leave Admin unrestricted", async () => {
+            const { id: chMarketId } = await createMarket(adminClient, {
+                code: 'ch',
+                currencyCode: CurrencyCode.USD,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
+            });
+            const { createSalesChannel: multiPos } = await adminClient.query(createSalesChannelDocument, {
+                input: {
+                    code: 'multi-pos',
+                    token: 'multi-pos-token',
+                    allowedMarketIds: [atMarketId, chMarketId],
+                },
+            });
+
+            try {
+                shopClient.setSalesChannelToken(multiPos.token);
+                shopClient.setMarketCode(null);
+                await shopClient.asAnonymousUser();
+                const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: 'T_1',
+                    quantity: 1,
+                });
+                const order = addItemToOrder as { id: string; code?: string };
+                expect(order.id).toBeDefined();
+
+                // Switching to another Market inside allowedMarkets succeeds
+                const { setOrderMarket: moved } = await shopClient.query(setOrderMarketDocument, {
+                    marketCode: 'ch',
+                });
+                expect(moved).toMatchObject({ id: order.id, currencyCode: CurrencyCode.USD });
+
+                // Switching to a Market outside allowedMarkets is rejected with the single service error
+                await expectRejects(
+                    () =>
+                        shopClient.query(setOrderMarketDocument, {
+                            marketCode: DEFAULT_STORE_CODE,
+                        }),
+                    'is not one of the allowed Markets of the SalesChannel "multi-pos"',
+                );
+
+                // Direct OrderService.setOrderMarket() call in a Shop context also enforces allowedMarkets
+                const shopCtx = await server.app.get(RequestContextService).create({
+                    apiType: 'shop',
+                    salesChannelToken: multiPos.token,
+                });
+                const defaultMarket = await server.app
+                    .get(StoreService)
+                    .getDefaultMarket(shopCtx, shopCtx.store as Store);
+                const numericOrderId = Number(order.id.replace('T_', ''));
+                await expectRejects(
+                    () =>
+                        server.app
+                            .get(OrderService)
+                            .setOrderMarket(shopCtx, numericOrderId, defaultMarket.id),
+                    'error.market-not-allowed-in-sales-channel',
+                );
+
+                // Admin context is unrestricted by SalesChannel.allowedMarkets
+                const adminCtx = await server.app.get(RequestContextService).create({
+                    apiType: 'admin',
+                    salesChannelToken: multiPos.token,
+                });
+                const adminMoved = await server.app
+                    .get(OrderService)
+                    .setOrderMarket(adminCtx, numericOrderId, defaultMarket.id);
+                expect('id' in adminMoved && String(adminMoved.marketId)).toBe(String(defaultMarket.id));
+            } finally {
+                await adminClient.query(deleteSalesChannelDocument, { id: multiPos.id });
+            }
         });
 
         it('leave Admin API requests in any Market of the Store', async () => {
-            adminClient.setChannelToken(pos.token);
-            adminClient.setMarketCode('__default_channel__');
+            adminClient.setSalesChannelToken(pos.token);
+            adminClient.setMarketCode(DEFAULT_STORE_CODE);
             try {
                 const { activeSalesChannelProbe } = await adminClient.query<Probe>(probeDocument);
                 expect(activeSalesChannelProbe).toMatchObject({
                     salesChannelCode: 'pos',
-                    marketCode: '__default_channel__',
+                    marketCode: DEFAULT_STORE_CODE,
                 });
             } finally {
                 adminClient.setMarketCode(null);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         });
 
@@ -422,7 +511,7 @@ describe('SalesChannels', () => {
                 input: { id: pos.id, allowedMarketIds: [], defaultMarketId: defaultStoreId },
             });
             expect(updateSalesChannel.allowedMarkets).toEqual([]);
-            expect(updateSalesChannel.defaultMarket?.code).toBe('__default_channel__');
+            expect(updateSalesChannel.defaultMarket?.code).toBe(DEFAULT_STORE_CODE);
             await adminClient.query(updateSalesChannelDocument, {
                 input: { id: pos.id, allowedMarketIds: [atMarketId], defaultMarketId: atMarketId },
             });
@@ -511,7 +600,7 @@ describe('SalesChannels', () => {
         let outlet: { id: string; token: string };
 
         async function shopCatalog(token: string) {
-            shopClient.setChannelToken(token);
+            shopClient.setSalesChannelToken(token);
             const result = await shopClient.query(shopCatalogDocument);
             return {
                 variantIds: result.product?.variants.map((v: { id: string }) => v.id) ?? null,
@@ -562,11 +651,11 @@ describe('SalesChannels', () => {
                 totalItems: 1,
             });
             // Another SalesChannel of the Store is not affected
-            expect((await shopCatalog(E2E_DEFAULT_CHANNEL_TOKEN)).variantIds).toHaveLength(4);
+            expect((await shopCatalog(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).variantIds).toHaveLength(4);
         });
 
         it('gives the Admin reason NOT_IN_SALES_CHANNEL, and UNAVAILABLE to a shopper', async () => {
-            adminClient.setChannelToken(outlet.token);
+            adminClient.setSalesChannelToken(outlet.token);
             try {
                 const { productVariant } = await adminClient.query(adminPurchasableDocument, { id: 'T_4' });
                 expect(productVariant?.purchasable).toEqual({
@@ -574,9 +663,9 @@ describe('SalesChannels', () => {
                     reason: 'NOT_IN_SALES_CHANNEL',
                 });
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
-            shopClient.setChannelToken(outlet.token);
+            shopClient.setSalesChannelToken(outlet.token);
             await shopClient.asAnonymousUser();
             const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                 productVariantId: 'T_4',
@@ -630,7 +719,7 @@ describe('SalesChannels', () => {
                 },
             });
             const discountsThrough = async (token: string) => {
-                shopClient.setChannelToken(token);
+                shopClient.setSalesChannelToken(token);
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
                 const { activeOrder } = await shopClient.query(activeOrderDiscountsDocument);
@@ -662,7 +751,7 @@ describe('SalesChannels', () => {
                 expect(await discountsThrough(kiosk.token)).toEqual(['Kiosk deal']);
                 expect(await discountsThrough(outlet.token)).toEqual([]);
 
-                adminClient.setChannelToken(kiosk.token);
+                adminClient.setSalesChannelToken(kiosk.token);
                 const { createDraftOrder } = await adminClient.query(gql`
                     mutation {
                         createDraftOrder {
@@ -671,10 +760,10 @@ describe('SalesChannels', () => {
                     }
                 `);
                 expect(await addToDraft(createDraftOrder.id, 'T_1')).toEqual(['Kiosk deal']);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 expect(await addToDraft(createDraftOrder.id, 'T_3')).toEqual(['Kiosk deal']);
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await adminClient.query(deletePromotionDocument, {
                     id: (createPromotion as { id: string }).id,
                 });
@@ -685,8 +774,14 @@ describe('SalesChannels', () => {
     describe('in other Stores', () => {
         let euStore: { storeId: string; token: string; defaultMarketId: string };
 
+        // A request in a global context can work in every Store
         beforeAll(async () => {
+            adminClient.setSalesChannelToken(null);
             euStore = await createStore(adminClient, { code: 'eu-store', currencyCode: CurrencyCode.EUR });
+        });
+
+        afterAll(() => {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         it("names the Store of a request by the SalesChannel's", async () => {
@@ -696,7 +791,7 @@ describe('SalesChannels', () => {
             });
             const { salesChannel } = await adminClient.query(salesChannelDocument, { id });
             expect(salesChannel?.storeId).toBe(euStore.storeId);
-            shopClient.setChannelToken(token);
+            shopClient.setSalesChannelToken(token);
             expect(await probe()).toEqual({
                 storeId: euStore.storeId,
                 marketCode: 'eu-store',
@@ -705,7 +800,7 @@ describe('SalesChannels', () => {
             });
         });
 
-        it('gives a Channel created after a further SalesChannel a SalesChannel of its own', async () => {
+        it('gives a Store created after a further SalesChannel a SalesChannel of its own', async () => {
             const later = await createStore(adminClient, { code: 'later-store' });
             const { salesChannels } = await adminClient.query(salesChannelsDocument, {
                 storeId: later.storeId,
@@ -713,7 +808,7 @@ describe('SalesChannels', () => {
             expect(salesChannels.items.map(s => [s.code, s.token, s.isDefault])).toEqual([
                 ['later-store', later.token, true],
             ]);
-            shopClient.setChannelToken(later.token);
+            shopClient.setSalesChannelToken(later.token);
             expect(await probe()).toMatchObject({ storeId: later.storeId, salesChannelCode: 'later-store' });
         });
 
@@ -735,25 +830,25 @@ describe('SalesChannels', () => {
                 },
             });
             await adminClient.asUserWithCredentials('no-sales-channels@test.com', 'test-password');
-            adminClient.setChannelToken(euStore.token);
+            adminClient.setSalesChannelToken(euStore.token);
             try {
                 await expectRejects(
                     () => adminClient.query(salesChannelsDocument, {}),
                     'You are not currently authorized to perform this action',
                 );
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(null);
                 await adminClient.asSuperAdmin();
             }
         });
 
-        it('deletes the further SalesChannels of a Store with its Channel', async () => {
+        it('deletes the further SalesChannels of a Store with the Store', async () => {
             const { salesChannels } = await adminClient.query(salesChannelsDocument, {
                 storeId: euStore.storeId,
             });
             expect(salesChannels.totalItems).toBe(2);
-            const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: euStore.storeId });
-            expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: euStore.storeId });
+            expect(deleteStore.result).toBe(DeletionResult.DELETED);
             const further = salesChannels.items.find(s => !s.isDefault);
             const { salesChannel } = await adminClient.query(salesChannelDocument, { id: further?.id ?? '' });
             expect(salesChannel).toBeNull();

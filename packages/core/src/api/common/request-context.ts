@@ -2,7 +2,6 @@ import { ExecutionContext } from '@nestjs/common';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import {
-    DEFAULT_CHANNEL_CODE,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     DEFAULT_STORE_HEADER_KEY,
 } from '@vendure/common/lib/shared-constants';
@@ -27,13 +26,12 @@ import {
     CachedSession,
     CachedSessionUser,
 } from '../../config/session-cache/session-cache-strategy';
-import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../entity/market/market.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
-import { storeMirrorFromChannel } from '../../entity/store/store-mirror-columns';
 import { Store } from '../../entity/store/store.entity';
+import { V3_DEFAULT_CHANNEL_CODE } from '../../migration-utils/v3-channels';
 
 import { ApiType } from './get-api-type';
 import { getRequestId, getRequestIdOfRequest } from './request-id';
@@ -41,11 +39,16 @@ import { getRequestId, getRequestIdOfRequest } from './request-id';
 export type SerializedRequestContext = {
     _session: JsonCompatible<Required<Omit<CachedSession, 'token'>>>;
     _apiType: ApiType;
-    _channel: JsonCompatible<Channel>;
+    /**
+     * The Channel of a context serialized before v4.0, for example in a job which was queued
+     * before the upgrade. Such a context has its scope here only. Since 4.0.0 it is read for the
+     * scope of such a context, and never written.
+     */
+    _channel?: SerializedV3Channel;
     _languageCode: LanguageCode;
     /**
-     * The currency of the context. Since 4.0.0; a context serialized without it uses the
-     * Channel's default currency.
+     * The currency of the context. Since 4.0.0; a context serialized before v4.0 uses the
+     * default currency of its Channel.
      */
     _currencyCode?: CurrencyCode;
     _acceptedLanguageCodes?: LanguageCode[];
@@ -54,8 +57,8 @@ export type SerializedRequestContext = {
     _requestId?: string;
     /**
      * The scope fields below were added in v4.0. A context serialized by an earlier version has
-     * none of them, and `deserialize()` then derives the scope from `_channel`. `_isGlobal` is
-     * always written, so it marks the new shape.
+     * none of them, and `deserialize()` then derives the scope from its `_channel`. `_isGlobal`
+     * is always written, so it marks the new shape.
      */
     _store?: SerializedStore;
     _market?: SerializedMarket;
@@ -68,13 +71,21 @@ export type SerializedRequestContext = {
 };
 
 /**
+ * The fields of the Channel of a {@link RequestContext} serialized before v4.0 which are read to
+ * deserialize it. The v4.0 migration gives the Store of each Channel the Channel's id.
+ */
+export type SerializedV3Channel = {
+    id: ID;
+    code?: string;
+    defaultLanguageCode?: LanguageCode;
+    defaultCurrencyCode?: CurrencyCode;
+};
+
+/**
  * The columns of the Store, Market and SalesChannel which a serialized {@link RequestContext}
  * carries: the ids and the scalar settings a worker reads. Custom fields, relations and the
  * SalesChannel token are left out to keep job data, which is readable over the Admin API,
  * minimal. `RequestContextService.deserialize()` loads the full rows again.
- *
- * TODO(v4-channels P11-2): `_channel` still carries the whole Channel, including its token,
- * which is the same value as the SalesChannel token. Whether to trim it is decided separately.
  */
 const SERIALIZED_SCOPE_COLUMNS = {
     store: [
@@ -160,11 +171,8 @@ function pickColumns<T extends object>(entity: T | undefined, columns: readonly 
 /**
  * @description
  * The Store, Market and SalesChannel a {@link RequestContext} is scoped to. Each one is optional:
- * a global context has none of them, and a Store admin context has no SalesChannel.
- *
- * Part of the v4 Channel redesign. While {@link Channel} still exists, each Channel is mirrored
- * into one Store, one Market and one SalesChannel with the Channel's own id, and a context's scope
- * is the mirror of its Channel.
+ * a global context without a Store, and a Seller context without one, have none of them. A
+ * context with a Store has the Store's default Market and SalesChannel, unless it names others.
  *
  * @docsCategory request
  * @since 4.0.0
@@ -319,7 +327,7 @@ export function internal_getRequestContext(
  * _all_ resolvers & REST handler, and then pass it through to the service layer.
  *
  * This allows the service layer to access information about the current user, the active language,
- * the active Channel, and so on. In addition, the {@link TransactionalConnection} relies on the
+ * the active Store, Market and SalesChannel, and so on. In addition, the {@link TransactionalConnection} relies on the
  * presence of the RequestContext object in order to correctly handle per-request database transactions.
  *
  * The RequestContext also provides mechanisms for managing the database replication mode via the
@@ -350,7 +358,6 @@ export class RequestContext {
     private readonly _acceptedLanguageCodes: LanguageCode[];
     /** The currency of a context without a Market, which only a hand-built context has. */
     private readonly _currencyCode?: CurrencyCode;
-    private readonly _channel: Channel;
     private readonly _store?: Store;
     private readonly _market?: Market;
     private readonly _salesChannel?: SalesChannel;
@@ -371,7 +378,6 @@ export class RequestContext {
     constructor(options: {
         req?: Request;
         apiType: ApiType;
-        channel: Channel;
         store?: Store;
         market?: Market;
         salesChannel?: SalesChannel;
@@ -386,25 +392,20 @@ export class RequestContext {
         translationFn?: TFunction;
         requestId?: string;
     }) {
-        const { req, apiType, channel, session, languageCode, currencyCode, translationFn } = options;
+        const { req, apiType, session, languageCode, currencyCode, translationFn } = options;
         this._req = req;
         this._apiType = apiType;
-        this._channel = channel;
-        RequestContext.assertGlobalInDefaultChannel(options.isGlobal, channel);
         this._seller = options.seller;
-        // A Seller context is never global, also in the default Channel
-        this._isGlobal = !options.seller && (options.isGlobal ?? RequestContext.isDefaultChannel(channel));
-        // Only a context created as global, and a Seller context, may have no Store: a context in
-        // the default Channel still has the default Channel's Store, as the single-Store rule needs
-        const scope = RequestContext.scopeOf(channel, options, options.isGlobal === true || !!options.seller);
-        this._store = scope.store;
-        this._market = scope.market;
-        this._salesChannel = scope.salesChannel;
+        // A Seller context or a Shop API context is never global
+        this._isGlobal = RequestContext.canBeGlobal(apiType, options.seller) && options.isGlobal === true;
+        this._store = options.store;
+        this._market = options.market;
+        this._salesChannel = options.salesChannel;
         this._session = session;
-        this._languageCode = languageCode || RequestContext.defaultLanguageCode(channel, scope);
+        this._languageCode = languageCode || RequestContext.defaultLanguageCode(options);
         this._acceptedLanguageCodes = options.acceptedLanguageCodes ?? [];
         // The Market's currency wins: a context with a Market has no other currency
-        this._currencyCode = scope.market ? undefined : currencyCode;
+        this._currencyCode = options.market ? undefined : currencyCode;
         this._isAuthorized = options.isAuthorized;
         this._authorizedAsOwnerOnly = options.authorizedAsOwnerOnly;
         this._translationFn = translationFn || (((key: string) => key) as any);
@@ -412,95 +413,25 @@ export class RequestContext {
     }
 
     /**
-     * The language of a context which was not given one: its Market's default language, else its
-     * Store's. A global
-     * context in an installation with a single Store has that Store (the single-Store rule), and
-     * so its language too. A global context without a Store should be given the default language
-     * of the config, which {@link RequestContextService} does; this class has no access to the
-     * config.
-     *
-     * While Channel still exists, a context without a Store falls back to the Channel's default
-     * language. Under the Channel mirror the two are the same.
-     */
-    private static defaultLanguageCode(
-        channel: Channel | undefined,
-        scope: RequestContextScope,
-    ): LanguageCode {
-        return (scope.market?.defaultLanguageCode ||
-            scope.store?.defaultLanguageCode ||
-            channel?.defaultLanguageCode) as LanguageCode;
-    }
-
-    /**
-     * The given scope, or, when none of its fields is set, the scope built from the Channel's
-     * columns. So a context built by hand from a Channel, as in tests and some plugins, has the
-     * Store with the Channel's id, but no Market or SalesChannel: their ids can't be known without
-     * a query. `RequestContextService.create()` loads it. A context
-     * created as global, and a Channel without an id, as in `RequestContext.empty()`, get no scope.
-     */
-    protected static scopeOf(
-        channel: Channel | undefined,
-        scope: RequestContextScope | undefined,
-        createdAsGlobal: boolean,
-    ): RequestContextScope {
-        if (scope?.store || scope?.market || scope?.salesChannel) {
-            RequestContext.assertMirrorsChannel(channel, scope);
-            return { store: scope.store, market: scope.market, salesChannel: scope.salesChannel };
-        }
-        if (createdAsGlobal || channel?.id == null) {
-            return {};
-        }
-        return storeMirrorFromChannel(channel);
-    }
-
-    /**
-     * TODO(v4-channels P11-2): while Channel still exists, a context's Store is the one which
-     * mirrors its Channel, with the Channel's id, and its SalesChannel is one of that Store's. A
-     * scope of another Channel would mix two Channels in one context, so it throws. The Market is
-     * left out, because Markets are not one per Channel from P3-1 on. Remove this when Channel is
-     * removed.
-     */
-    private static assertMirrorsChannel(channel: Channel | undefined, scope: RequestContextScope) {
-        if (channel?.id == null) {
-            return;
-        }
-        for (const [entity, row, storeId] of [
-            ['Store', scope.store, scope.store?.id],
-            ['SalesChannel', scope.salesChannel, scope.salesChannel?.storeId],
-        ] as const) {
-            if (row && !idsAreEqual(storeId, channel.id)) {
-                throw new InternalServerError('error.request-context-scope-mismatch', {
-                    entity,
-                    id: String(row.id),
-                    channelCode: channel.code,
-                    channelId: String(channel.id),
-                });
-            }
-        }
-    }
-
-    /**
-     * While Channel still exists, the default Channel stands for the global scope, so a context
-     * in it is global unless it is created otherwise. This is the one place where a context is
-     * compared with the default Channel code.
-     */
-    protected static isDefaultChannel(channel: Channel | undefined): boolean {
-        return channel?.code === DEFAULT_CHANNEL_CODE;
-    }
-
-    /**
-     * While Channel still exists, a global context is always in the default Channel, so code can
-     * rely on `isGlobal` implying the default Channel. A Channel without an id, as in `empty()`,
-     * is not checked.
+     * Only an Admin API or system context which is not a Seller context can be global.
      *
      * @internal
      */
-    static assertGlobalInDefaultChannel(isGlobal: boolean | undefined, channel: Channel | undefined) {
-        if (isGlobal && channel?.id != null && !RequestContext.isDefaultChannel(channel)) {
-            throw new InternalServerError('error.global-context-in-non-default-channel', {
-                channelCode: channel.code,
-            });
-        }
+    static canBeGlobal(apiType: ApiType, seller: Seller | undefined): boolean {
+        return !seller && apiType !== 'shop';
+    }
+
+    /**
+     * The language of a context which was not given one: its Market's default language, else its
+     * Store's, else the `defaultLanguageCode` of the config. A global context in an installation
+     * with a single Store has that Store (the single-Store rule), and so its language too.
+     */
+    private static defaultLanguageCode(scope: RequestContextScope): LanguageCode {
+        return (
+            scope.market?.defaultLanguageCode ||
+            scope.store?.defaultLanguageCode ||
+            getConfig()?.defaultLanguageCode
+        );
     }
 
     /**
@@ -511,6 +442,11 @@ export class RequestContext {
      * is to use the {@link RequestContextService} `create()` method, which allows more control
      * over the resulting RequestContext object.
      *
+     * Since v4.0 the context is global and has no Store, Market or SalesChannel, whatever the
+     * number of Stores: `ctx.storeId` throws in it, as in any global context without a Store. Its
+     * language is the `defaultLanguageCode` of the config. Use `RequestContextService.create()`
+     * for work in a Store, which also applies the single-Store rule.
+     *
      * The `apiType` of `admin` is a placeholder, not a statement about a caller. A session created
      * from such a context records the Shop API, see `SessionService.createNewAuthenticatedSession()`.
      */
@@ -518,7 +454,7 @@ export class RequestContext {
         return new RequestContext({
             apiType: 'admin',
             authorizedAsOwnerOnly: false,
-            channel: new Channel(),
+            isGlobal: true,
             isAuthorized: true,
         });
     }
@@ -547,15 +483,14 @@ export class RequestContext {
         ctxObject: SerializedRequestContext,
     ): ConstructorParameters<typeof RequestContext>[0] {
         const session = (ctxObject._session ?? {}) as Partial<CachedSession>;
-        const channel = new Channel(ctxObject._channel);
+        const channel = ctxObject._channel;
         return {
             apiType: ctxObject._apiType,
-            channel,
             ...RequestContext.deserializedScope(ctxObject, channel),
             seller: ctxObject._seller && new Seller(ctxObject._seller),
-            // A context serialized before v4.0 has no `_isGlobal`: it is then global if its
-            // Channel is the default Channel, as for a new context.
-            isGlobal: ctxObject._isGlobal,
+            // A context serialized before v4.0 has no `_isGlobal`: it was global if it was in the
+            // default Channel, which saw everything
+            isGlobal: ctxObject._isGlobal ?? channel?.code === V3_DEFAULT_CHANNEL_CODE,
             session: {
                 ...omit(session, ['token']),
                 expires: session.expires && new Date(session.expires),
@@ -564,7 +499,7 @@ export class RequestContext {
             languageCode: ctxObject._languageCode,
             // A context serialized without a currency, before v4.0, was in its Channel's default
             // currency. A context with a Market has the Market's.
-            currencyCode: ctxObject._currencyCode ?? channel.defaultCurrencyCode,
+            currencyCode: ctxObject._currencyCode ?? channel?.defaultCurrencyCode,
             acceptedLanguageCodes: ctxObject._acceptedLanguageCodes,
             isAuthorized: ctxObject._isAuthorized,
             authorizedAsOwnerOnly: ctxObject._authorizedAsOwnerOnly,
@@ -589,7 +524,7 @@ export class RequestContext {
         };
         const channelPermissions = legacy.channelPermissions ?? [];
         const defaultChannelPermissions = channelPermissions
-            .filter(entry => entry.code === DEFAULT_CHANNEL_CODE)
+            .filter(entry => entry.code === V3_DEFAULT_CHANNEL_CODE)
             .flatMap(entry => entry.permissions ?? []);
         return {
             id: user.id,
@@ -600,7 +535,7 @@ export class RequestContext {
             storePermissions:
                 legacy.storePermissions ??
                 channelPermissions
-                    .filter(entry => entry.code !== DEFAULT_CHANNEL_CODE)
+                    .filter(entry => entry.code !== V3_DEFAULT_CHANNEL_CODE)
                     .map(entry => ({
                         storeId: entry.id,
                         permissions: entry.permissions,
@@ -610,23 +545,35 @@ export class RequestContext {
     }
 
     /**
-     * A context serialized before v4.0 has no scope fields. The constructor then builds its scope
-     * from its Channel, which gives the same ids and mirrored columns as the Channel's mirror
-     * rows, but no custom fields and no pool.
+     * A context serialized before v4.0 has no scope fields. Its scope is then built from its
+     * Channel: the Store with the Channel's id, which the upgrade gave the Store of each Channel,
+     * but no custom fields and no pool. A global one, in the default Channel, has that Store too.
      */
-    private static deserializedScope(
-        ctxObject: SerializedRequestContext,
-        channel: Channel,
-    ): RequestContextScope {
+    private static hasSerializedScope(ctxObject: SerializedRequestContext): boolean {
         // `_isGlobal` is always written, so its absence marks a context from before v4.0. The other
         // scope fields are left out of the JSON when they are not set.
-        const hasScope =
+        return (
             '_isGlobal' in ctxObject ||
             '_store' in ctxObject ||
             '_market' in ctxObject ||
-            '_salesChannel' in ctxObject;
-        if (!hasScope) {
-            return {};
+            '_salesChannel' in ctxObject
+        );
+    }
+
+    private static deserializedScope(
+        ctxObject: SerializedRequestContext,
+        channel: SerializedV3Channel | undefined,
+    ): RequestContextScope {
+        if (!RequestContext.hasSerializedScope(ctxObject)) {
+            return channel?.id != null
+                ? {
+                      store: new Store({
+                          id: channel.id,
+                          code: channel.code,
+                          defaultLanguageCode: channel.defaultLanguageCode,
+                      }),
+                  }
+                : {};
         }
         // Only the serialized columns: RequestContextService.deserialize() loads the full rows.
         const store = ctxObject._store && new Store(ctxObject._store);
@@ -679,8 +626,7 @@ export class RequestContext {
      *
      * @param permissions The permissions to check for.
      * @param target What to check the permissions for. Defaults to the scope of this context.
-     * Since 4.0.0. A plain id is deprecated and is read as a Store id. A Store has the id of the
-     * Channel it mirrors.
+     * Since 4.0.0. A plain id is deprecated and is read as a Store id.
      */
     userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
         const user = this.session?.user;
@@ -738,11 +684,9 @@ export class RequestContext {
     /**
      * @description
      * The target a permission check of this context is about when it names none: its Seller in a
-     * Seller context, else the context's
-     * Store, or the global scope for a context without one. A request to the default Channel is
-     * global and has the default Channel's Store, so its checks are about that Store, which a
-     * global role assignment covers too. The operations that apply only globally, and edits of
-     * entities which the Store does not own, still need a global role assignment there.
+     * Seller context, the global scope in a global context, else the context's Store. A global
+     * context which has a Store, as under the single-Store rule, checks the global scope, which
+     * only a global role assignment covers.
      *
      * @since 4.0.0
      */
@@ -752,8 +696,10 @@ export class RequestContext {
         if (this._seller?.id != null) {
             return { sellerId: this._seller.id };
         }
+        if (this._isGlobal) {
+            return 'global';
+        }
         const storeId = this._store?.id;
-        // TODO(v4-channels P11-2): a global context has the default Channel's Store only while Channel exists; decide its target when the default Channel goes.
         return storeId != null ? { storeId } : 'global';
     }
 
@@ -773,7 +719,7 @@ export class RequestContext {
         if (target === 'global' || typeof target === 'object') {
             return target;
         }
-        // A plain id is a Store id, which the Store shares with the Channel it mirrors
+        // A plain id is a Store id, as it was the id of the Channel which a Store mirrored
         return { storeId: target };
     }
 
@@ -793,7 +739,6 @@ export class RequestContext {
         // fields a worker reads; never copy the instance (GHSA-32jm-mf7r-7qw5).
         const serializableThis = {
             _apiType: this._apiType,
-            _channel: this._channel,
             // Ids and scalar settings only, see SERIALIZED_SCOPE_COLUMNS
             _store: pickColumns(this._store, SERIALIZED_SCOPE_COLUMNS.store),
             _market: pickColumns(this._market, SERIALIZED_SCOPE_COLUMNS.market),
@@ -824,7 +769,9 @@ export class RequestContext {
             expires,
             activeOrderId,
             authenticationStrategy,
-            activeChannelId,
+            activeStoreId,
+            activeMarketId,
+            activeSalesChannelId,
             cacheExpiry,
             user,
             impersonatingAdministratorId,
@@ -834,7 +781,9 @@ export class RequestContext {
             expires,
             activeOrderId,
             authenticationStrategy,
-            activeChannelId,
+            activeStoreId,
+            activeMarketId,
+            activeSalesChannelId,
             cacheExpiry,
             impersonatingAdministratorId,
             user: user && {
@@ -863,85 +812,74 @@ export class RequestContext {
      * @description
      * Creates a shallow copy of the RequestContext instance. This means that
      * mutations to the copy itself will not affect the original, but deep mutations
-     * (e.g. copy.channel.code = 'new') *will* also affect the original.
+     * (e.g. copy.store.code = 'new') *will* also affect the original.
      *
-     * Passing a `channel` re-scopes the copy to it, switching language and currency to the
-     * channel's defaults. This is the low-level API: to re-scope to another Store, prefer
-     * `RequestContextService.forStore()` (or `RequestContextService.forChannel()` for a legacy
-     * `Channel`), which loads the Store, Market and SalesChannel (with their custom fields and
-     * the Store's pool) through the context's transaction while preserving any active transaction
-     * manager.
+     * Passing a `scope` re-scopes the copy to its Store, Market and SalesChannel, switching the
+     * language to the default of the new Market or Store. A scope without a Store gives a copy
+     * without one. This is the low-level API: to re-scope to another Store, prefer
+     * `RequestContextService.forStore()`, which loads the Store, Market and SalesChannel (with
+     * their custom fields and the Store's pool) through the context's transaction while
+     * preserving any active transaction manager.
      *
-     * A copy for another Channel is global only if that Channel is the default Channel, which
-     * stands for the global scope while Channel still exists. A copy of a Seller context keeps its
-     * Seller, and is never global.
+     * A global context stays global in its own Store, and when the copy has no Store. A copy in
+     * another Store is not global, unless `isGlobal: true` says otherwise. A copy is never more
+     * global than this context: `isGlobal: true` on a copy of a context which is not global has no
+     * effect. A Seller context and a Shop API context are never global. A copy of a Seller context
+     * keeps its Seller.
      *
-     * The `scope` gives the copy's Store, Market and SalesChannel. Without one, the copy keeps the
-     * current scope if the channel is the current one, and otherwise builds the scope from the
-     * channel's columns, as the constructor does: the same ids, but no custom fields and no pool.
-     * An empty `scope` gets the same fallback.
-     *
-     * A copy which is global and has no Store keeps its language, which for a context from
-     * `RequestContextService.create()` is the `defaultLanguageCode` of the config.
+     * A copy which has no Store keeps the language of this context.
      *
      * With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's language. Its
      * currency is always the currency of its Market: so the currency is kept only when the copy has
      * no Market, or a Market in this context's currency. To keep the currency in another Store,
      * pass a Market of that Store in the currency as part of the `scope`, which is what
-     * `RequestContextService.forStore()` and `RequestContextService.forChannel()` do.
+     * `RequestContextService.forStore()` does.
      *
      * @example
      * ```ts
      * // Prefer RequestContextService.forStore(), which loads the full scope and preserves
-     * // any active database transaction without touching legacy Channels:
+     * // any active database transaction:
      * const targetCtx = await requestContextService.forStore(ctx, targetStoreId, {
      *     keepCurrencyAndLanguage: true,
      * });
      * ```
      */
     copy(
-        channel?: Channel,
         scope?: RequestContextScope,
         options?: {
             /**
              * @description
              * Keeps the language of this context, rather than switching it to the default of the
-             * channel, and its currency when the copy has no Market. A copy with a Market is in
-             * the Market's currency. Since 4.0.0.
+             * new Market or Store, and its currency when the copy has no Market. A copy with a
+             * Market is in the Market's currency. Since 4.0.0.
              */
             keepCurrencyAndLanguage?: boolean;
+            /**
+             * @description
+             * Whether the copy is global. By default, as described above. Since 4.0.0.
+             */
+            isGlobal?: boolean;
         },
     ): RequestContext {
-        if (!channel) {
+        if (!scope) {
             return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
         }
-        const sameChannel = idsAreEqual(channel.id, this._channel?.id);
-        const isGlobal = sameChannel
-            ? this._isGlobal
-            : !this._seller && RequestContext.isDefaultChannel(channel);
-        // A global or Seller context without a Store stays without one in its own Channel, even
-        // when it is given a scope whose fields are all undefined
-        const keepsNoStore = sameChannel && !this._store && (this._isGlobal || !!this._seller);
-        const newScope =
-            !scope && sameChannel
-                ? { store: this._store, market: this._market, salesChannel: this._salesChannel }
-                : RequestContext.scopeOf(channel, scope, keepsNoStore);
+        const newScope = { store: scope.store, market: scope.market, salesChannel: scope.salesChannel };
+        const storeId = newScope.store?.id;
+        const sameStore = storeId == null ? this._store?.id == null : idsAreEqual(storeId, this._store?.id);
+        // A copy can only narrow isGlobal, never widen it
+        const isGlobal =
+            RequestContext.canBeGlobal(this._apiType, this._seller) &&
+            this._isGlobal &&
+            (options?.isGlobal ?? (sameStore || storeId == null));
         return Object.assign(Object.create(Object.getPrototypeOf(this)), this, {
-            _channel: channel,
             _store: newScope.store,
             _market: newScope.market,
             _salesChannel: newScope.salesChannel,
             _isGlobal: isGlobal,
-            ...(options?.keepCurrencyAndLanguage
+            ...(options?.keepCurrencyAndLanguage || !newScope.store
                 ? {}
-                : {
-                      // A global or Seller context without a Store keeps its language: for a global
-                      // one, the config's default language, which this class can't read
-                      _languageCode:
-                          (isGlobal || keepsNoStore) && !newScope.store
-                              ? this._languageCode
-                              : RequestContext.defaultLanguageCode(channel, newScope),
-                  }),
+                : { _languageCode: RequestContext.defaultLanguageCode(newScope) }),
             // The currency is the new Market's
             _currencyCode:
                 options?.keepCurrencyAndLanguage && !newScope.market ? this.currencyCode : undefined,
@@ -985,22 +923,8 @@ export class RequestContext {
 
     /**
      * @description
-     * The active {@link Channel} of this request.
-     */
-    get channel(): Channel {
-        return this._channel;
-    }
-
-    get channelId(): ID {
-        return this._channel.id;
-    }
-
-    /**
-     * @description
-     * The {@link Store} this context is scoped to, if any. It is not set in a global context.
-     *
-     * While {@link Channel} still exists, this is the Store which mirrors the active Channel, and
-     * it has the Channel's id.
+     * The {@link Store} this context is scoped to, if any. A global context has one only in an
+     * installation with a single Store (the single-Store rule).
      *
      * @since 4.0.0
      */
@@ -1012,9 +936,6 @@ export class RequestContext {
      * @description
      * The id of {@link RequestContext.store}. Throws an error if the context has no Store, as
      * Store-scoped work in a global context does.
-     *
-     * Like `channelId`, it is `undefined` when the context's Channel has no id, as in
-     * {@link RequestContext.empty}, even though the type is `ID`.
      *
      * @since 4.0.0
      */
@@ -1037,9 +958,6 @@ export class RequestContext {
      * @description
      * The id of {@link RequestContext.market}. Throws an error if the context has no Market.
      *
-     * Like `channelId`, it is `undefined` when the context's Channel has no id, as in
-     * {@link RequestContext.empty}, even though the type is `ID`.
-     *
      * @since 4.0.0
      */
     get marketId(): ID {
@@ -1060,11 +978,9 @@ export class RequestContext {
 
     /**
      * @description
-     * The {@link SalesChannel} this context is scoped to, if any.
-     *
-     * While {@link Channel} still exists, every context made from a Channel has one: the
-     * SalesChannel which mirrors the Channel, with the Channel's id. That includes admin contexts.
-     * Once Channel is gone, a Shop API request has one, and an admin context usually does not.
+     * The {@link SalesChannel} this context is scoped to, if any. A Shop API request has the
+     * SalesChannel of its token. A context of a Store which names no SalesChannel has the Store's
+     * default one.
      *
      * @since 4.0.0
      */
@@ -1076,9 +992,6 @@ export class RequestContext {
      * @description
      * The id of {@link RequestContext.salesChannel}. Throws an error if the context has no
      * SalesChannel.
-     *
-     * Like `channelId`, it is `undefined` when the context's Channel has no id, as in
-     * {@link RequestContext.empty}, even though the type is `ID`.
      *
      * @since 4.0.0
      */
@@ -1099,14 +1012,11 @@ export class RequestContext {
 
     /**
      * @description
-     * True if this context was created as global, such as a global admin request or a context
-     * from `RequestContextService.create()` without a Channel. A global context is global even
-     * when `store` is set: in an installation with a single Store, a global context also has that
-     * Store. So test this rather than `!ctx.store`.
-     *
-     * While Channel still exists, the default Channel stands for the global scope: a context in
-     * the default Channel is global. Test this rather than comparing the Channel code with
-     * `DEFAULT_CHANNEL_CODE`.
+     * True if this context was created as global, such as an Admin API request which names no
+     * Store, a context from `RequestContextService.create()` without a Store, or
+     * `RequestContext.empty()`. A global context is global even when `store` is set: in an
+     * installation with a single Store, a global context also has that Store. So test this rather
+     * than `!ctx.store`.
      *
      * @since 4.0.0
      */
@@ -1163,25 +1073,15 @@ export class RequestContext {
     /**
      * The id of the given scope field, or a clear error when it is not set.
      *
-     * A context whose Channel has no id, as from `RequestContext.empty()`, returns `undefined`
-     * instead, like `channelId` does there, because callers such as the ListQueryBuilder treat a
-     * missing channel id as "no channel filter".
-     *
-     * A global context usually has a Store: with one Store, the single-Store rule gives it that
-     * Store, and a context in the default Channel has the default Channel's Store. One without a
-     * Store, and a Seller context which names none, get an error which says how to name one.
+     * With one Store, the single-Store rule gives a global context that Store. A global context
+     * without a Store, and a Seller context which names none, get an error which says how to name
+     * one.
      */
     private requireId(
         entity: { id: ID } | undefined,
         field: 'store' | 'market' | 'salesChannel',
         accessor: string,
     ): ID {
-        // TODO(v4-channels): P11-2 revisits RequestContext.empty(), probably making it a global
-        // context. Until then a context without a Channel id has no scope ids, as it has no
-        // channelId.
-        if (entity?.id == null && this.channel?.id == null) {
-            return undefined as unknown as ID;
-        }
         if (entity?.id == null) {
             if (this.isSellerContext) {
                 throw new InternalServerError('error.request-context-seller-without-store', {

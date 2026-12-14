@@ -14,7 +14,7 @@
     "license": "GPL-3.0-or-later",
     "scripts": {
         "build": "rimraf lib && tsc -p ./tsconfig.build.json && node build.js",
-        "e2e:watch": "cross-env PACKAGE=asset-server-plugin vitest --config ../../e2e-common/vitest.config.mts"
+        "e2e:watch": "cross-env PACKAGE=asset-server-plugin vitest --config ../../tools/e2e/vitest.config.mts"
     },
     "homepage": "https://www.vendure.io",
     "funding": "https://github.com/sponsors/michaelbromley",
@@ -29,7 +29,7 @@
         "@vendure/common": "3.8.2",
         "@vendure/core": "3.8.2",
         "rimraf": "^5.0.5",
-        "typescript": "5.8.2"
+        "typescript": "~7.1.1-rc"
     },
     "dependencies": {
         "@types/express": "^5.0.1",

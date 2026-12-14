@@ -13,7 +13,7 @@ const serializer = {
     }),
 } as any;
 const configService = {
-    apiOptions: { salesChannelTokenKey: 'x-sales-channel', channelTokenKey: 'x-shop-channel' },
+    apiOptions: { salesChannelTokenKey: 'x-sales-channel' },
 } as any;
 
 function ctxWithStoreAccess(storeId: number) {
@@ -53,44 +53,18 @@ describe('SetActiveStoreTool', () => {
     it('returns the token and the header to send it in under local trust, and stores nothing', async () => {
         const { tool, update } = build();
 
-        const result = await tool.execute(ctxWithStoreAccess(2), { token: 'st-2' }, {
-            localTrust: true,
-        } as any);
-
-        expect(result).toEqual({
-            store: { id: 2, code: 'store-2', token: 'st-2' },
-            channelToken: 'st-2',
-            channelTokenHeader: 'x-sales-channel',
-        });
-        expect(update).not.toHaveBeenCalled();
-    });
-
-    it('falls back to channelTokenKey under local trust when salesChannelTokenKey is unset', async () => {
-        const { update } = build();
-        const fallbackConfig = { apiOptions: { channelTokenKey: 'x-shop-channel' } } as any;
-        const fallbackTool = new SetActiveStoreTool(
+        const result = await tool.execute(
+            ctxWithStoreAccess(2),
+            { token: 'st-2' },
             {
-                getRepository: (_ctx: unknown, entity: unknown) => {
-                    if (entity === SalesChannel) {
-                        return {
-                            findOne: () => Promise.resolve({ token: 'st-2', store: storeFixture }),
-                        };
-                    }
-                    return { update };
-                },
-            } as any,
-            serializer,
-            fallbackConfig,
+                localTrust: true,
+            },
         );
 
-        const result = await fallbackTool.execute(ctxWithStoreAccess(2), { token: 'st-2' }, {
-            localTrust: true,
-        } as any);
-
         expect(result).toEqual({
             store: { id: 2, code: 'store-2', token: 'st-2' },
-            channelToken: 'st-2',
-            channelTokenHeader: 'x-shop-channel',
+            salesChannelToken: 'st-2',
+            salesChannelTokenHeader: 'x-sales-channel',
         });
         expect(update).not.toHaveBeenCalled();
     });

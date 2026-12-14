@@ -2,6 +2,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { useQuery } from '@tanstack/react-query';
 
 import { variantPriceListEntriesDocument } from '../price-lists.graphql.js';
+
 import { usePriceListMarkets } from './use-price-list-markets.js';
 
 /** Placeholder: the block shows the first 50 entries. */

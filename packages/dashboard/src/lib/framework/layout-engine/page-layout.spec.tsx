@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserSettingsContext, type UserSettingsContextType } from '../../providers/user-settings.js';
 import type { ActionBarItemPosition } from '../extension-api/types/layout.js';
 import { globalRegistry } from '../registry/global-registry.js';
+
 import { ActionBarItem } from './action-bar-item-wrapper.js';
 import { registerDashboardActionBarItem, registerDashboardPageBlock } from './layout-extensions.js';
 import { PageActionsSlotContext } from './page-actions-slot-context.js';
@@ -124,7 +125,11 @@ function renderActionBar(
             </button>
         </ActionBarItem>
     ),
-    { isDesktop = true, pageId = 'customer-list', entity }: { isDesktop?: boolean; pageId?: string; entity?: any } = {},
+    {
+        isDesktop = true,
+        pageId = 'customer-list',
+        entity,
+    }: { isDesktop?: boolean; pageId?: string; entity?: any } = {},
 ) {
     useIsMobileMock.mockReturnValue(!isDesktop);
     const noop = () => undefined;
@@ -303,7 +308,11 @@ describe('PageLayout', () => {
     it('renders the side column when an extension adds a side block', () => {
         registerDashboardPageBlock({
             id: 'extension-side',
-            location: { pageId: 'customer-list', column: 'side', position: { blockId: 'main-form', order: 'after' } },
+            location: {
+                pageId: 'customer-list',
+                column: 'side',
+                position: { blockId: 'main-form', order: 'after' },
+            },
             component: () => <div data-testid="page-block-extension-side">side</div>,
         });
         const markup = renderPageLayout(

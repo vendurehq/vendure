@@ -1,9 +1,9 @@
 import { INestApplication } from '@nestjs/common';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
-    ChannelService,
+    StoreService,
     CustomerPool,
     Facet,
     mergeStores,
@@ -20,11 +20,10 @@ import {
     StoreMergePreview,
     TransactionalConnection,
 } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import gql from 'graphql-tag';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     FixtureDefinition,
@@ -34,8 +33,12 @@ import {
     regions,
     touchpoints,
 } from './fixtures/v3-channels';
+import { clearV3AssignmentTables } from './fixtures/v3-channels/v3-channel-tables';
 import { FIRST_PAGE, RehearsalScopePlugin } from './migration-rehearsal/rehearsal-suite';
 import { rewindChannelsToV3, runGeneratedV4Statements } from './utils/channels-v3';
+
+/** The Store migrated from the default Channel keeps its code */
+const MIGRATED_DEFAULT_STORE_CODE = V3_DEFAULT_CHANNEL_CODE;
 
 const silent = { info: () => undefined, warn: () => undefined };
 
@@ -59,6 +62,8 @@ interface MergeCase {
 
 interface Conflict {
     blocker: string;
+    /** Part of the blocker's message */
+    message?: string;
     /** Runs outside the transaction, as MySQL commits DDL. Returns the cleanup. */
     prepare?: (db: Db) => Promise<() => Promise<void>>;
     change: (db: Db) => Promise<void>;
@@ -195,6 +200,79 @@ const cases: MergeCase[] = [
                     expect(await db.promotionUsages(kept.id, onlyDuplicate.customerId)).toBe(1);
                 },
             },
+            {
+                name: 'disables a demoted 0-Market base PriceList in markets mode and seeds takenCodes from all merged Stores',
+                run: async (db, merge) => {
+                    const atId = await db.storeId('at');
+                    // Add a non-base PriceList in "at" with the code that demoting "at"'s EUR base list
+                    // would otherwise collide with ("at-base-eur").
+                    await db.manager.insert(PriceList, {
+                        code: 'at-base-eur',
+                        name: 'Existing AT EUR list',
+                        currencyCode: CurrencyCode.EUR,
+                        pricesIncludeTax: true,
+                        isBase: false,
+                        enabled: true,
+                        priority: 2,
+                        ownerStoreId: atId,
+                        ownerSellerId: null,
+                    });
+                    // Add a 0-Market USD base PriceList in both "de" (target) and "at" (source) so
+                    // "at"'s USD base list is demoted with 0 Markets.
+                    const deId = await db.storeId('de');
+                    await db.manager.insert(PriceList, {
+                        code: 'base-usd',
+                        name: 'DE USD base',
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: true,
+                        isBase: true,
+                        baseCurrencyCode: CurrencyCode.USD,
+                        enabled: true,
+                        priority: 0,
+                        ownerStoreId: deId,
+                        ownerSellerId: null,
+                    });
+                    await db.manager.insert(PriceList, {
+                        code: 'base-usd',
+                        name: 'AT USD base (0 Markets)',
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: true,
+                        isBase: true,
+                        baseCurrencyCode: CurrencyCode.USD,
+                        enabled: true,
+                        priority: 0,
+                        ownerStoreId: atId,
+                        ownerSellerId: null,
+                    });
+
+                    const result = await mergeStores(db.queryRunner, merge);
+
+                    // Demoted EUR base list avoided colliding with existing "at-base-eur"
+                    expect(result.priceLists).toContainEqual(
+                        expect.objectContaining({
+                            code: 'base-eur',
+                            from: 'at',
+                            action: 'market-limited',
+                            movedAs: 'at-base-eur-2',
+                        }),
+                    );
+                    // Demoted 0-Market USD base list was disabled instead of applying to all Markets at priority 1
+                    expect(result.priceLists).toContainEqual(
+                        expect.objectContaining({
+                            code: 'base-usd',
+                            from: 'at',
+                            action: 'disabled',
+                            movedAs: 'at-base-usd',
+                        }),
+                    );
+                    const [disabledList] = await db.query<{ isBase: unknown; enabled: unknown }>(
+                        'SELECT "isBase" AS "isBase", enabled FROM price_list WHERE code = :code',
+                        { code: 'at-base-usd' },
+                    );
+                    expect(Boolean(Number(disabledList.isBase))).toBe(false);
+                    expect(Boolean(Number(disabledList.enabled))).toBe(false);
+                },
+            },
         ],
     },
     {
@@ -203,6 +281,24 @@ const cases: MergeCase[] = [
         merge: { target: 'web', sources: ['app'], mode: 'salesChannels' },
         scopeAfter: { app: { market: 'web' } },
         conflicts: [
+            {
+                // Entry type strings ("FIXED" vs "PERCENTAGE") must not collapse to Number(type) -> NaN
+                blocker: 'base-prices-differ',
+                change: async db => {
+                    const [appBase] = await db.query<{ id: ID }>(
+                        'SELECT id FROM price_list WHERE "ownerStoreId" = :app AND "isBase" = TRUE',
+                        { app: await db.storeId('app') },
+                    );
+                    const [entry] = await db.query<{ id: ID }>(
+                        'SELECT id FROM price_list_entry WHERE "priceListId" = :listId LIMIT 1',
+                        { listId: appBase.id },
+                    );
+                    await db.query('UPDATE price_list_entry SET type = :type WHERE id = :id', {
+                        type: 'PERCENTAGE',
+                        id: entry.id,
+                    });
+                },
+            },
             {
                 // Promotions which differ, with the same coupon code
                 blocker: 'coupon-code-conflict',
@@ -261,10 +357,15 @@ const cases: MergeCase[] = [
                 },
             },
             {
-                // The web's poster and the app's lamp have the same SKU
+                // The web's poster and the app's lamp have the same SKU, with a colon in it
                 blocker: 'sku-conflict',
+                message: 'would share the SKU "POSTER:A1"',
                 change: async db => {
                     const [poster, lamp] = [await db.productId('poster'), await db.productId('lamp')];
+                    await db.query('UPDATE product_variant SET sku = :sku WHERE "productId" = :poster', {
+                        sku: 'POSTER:A1',
+                        poster,
+                    });
                     await db.query('UPDATE product SET "ownerStoreId" = :web WHERE id = :poster', {
                         web: await db.storeId('web'),
                         poster,
@@ -274,7 +375,7 @@ const cases: MergeCase[] = [
                         lamp,
                     });
                     await db.query('UPDATE product_variant SET sku = :sku WHERE "productId" = :lamp', {
-                        sku: 'POSTER',
+                        sku: 'POSTER:A1',
                         lamp,
                     });
                 },
@@ -390,7 +491,9 @@ describe('mergeStores', () => {
             await runGeneratedV4Statements(queryRunner);
             await migrateChannelsFromV3(queryRunner, { log: silent, poolForChannel: fixturePools(fixture) });
             await removeLegacyChannelTables(queryRunner, { log: silent });
-            loaded.server.app.get(ChannelService).clearStoreCaches();
+            // As on a database upgraded from v3, where no entity maps the v3 assignment tables
+            await clearV3AssignmentTables(queryRunner);
+            loaded.server.app.get(StoreService).clearStoreCaches();
             before = await readStorefronts(loaded);
         }, TEST_SETUP_TIMEOUT_MS * 2);
 
@@ -405,8 +508,19 @@ describe('mergeStores', () => {
 
             expect(await blockers({ ...merge, sources: [merge.target] })).toEqual(['target-is-source']);
             expect(await blockers({ ...merge, sources: ['nope'] })).toEqual(['unknown-store']);
-            expect(await blockers({ ...merge, sources: [DEFAULT_CHANNEL_CODE] })).toContain('default-store');
+            expect(await blockers({ ...merge, sources: [MIGRATED_DEFAULT_STORE_CODE] })).toContain(
+                'default-store',
+            );
             expect(await blockers({ ...merge, sources: [] })).toEqual(['no-sources']);
+            // The migration report suggests priceLists for customer segments, which has no merge yet
+            const priceLists = { ...merge, mode: 'priceLists' } as unknown as StoreMergeOptions;
+            expect(await blockers(priceLists)).toEqual(['unsupported-mode']);
+            // Only priceLists gets the price list advice
+            const typo = { ...merge, mode: 'markts' } as unknown as StoreMergeOptions;
+            const [typoBlocker] = (await previewStoreMerge(queryRunner, typo)).blocking;
+            expect(typoBlocker.message).toBe(
+                "Stores can't be merged into markts, only into markets or salesChannels.",
+            );
             if (refused) {
                 expect(
                     [...new Set(await blockers({ ...merge, mode: refused.mode }))].sort((a, b) =>
@@ -426,9 +540,13 @@ describe('mergeStores', () => {
                     try {
                         const blockers = await db.rolledBack(async () => {
                             await conflict.change(db);
-                            return (await previewStoreMerge(queryRunner, merge)).blocking.map(b => b.code);
+                            return (await previewStoreMerge(queryRunner, merge)).blocking;
                         });
-                        expect(blockers).toContain(conflict.blocker);
+                        const blocker = blockers.find(b => b.code === conflict.blocker);
+                        expect(blocker?.code).toBe(conflict.blocker);
+                        if (conflict.message) {
+                            expect(blocker?.message).toContain(conflict.message);
+                        }
                     } finally {
                         await cleanup?.();
                     }
@@ -488,7 +606,7 @@ describe('mergeStores', () => {
                 expect({ ...result, applied: false }).toEqual(preview);
                 const stores = await queryRunner.query('SELECT code FROM store ORDER BY id');
                 expect(stores.map((s: { code: string }) => s.code)).toEqual([
-                    DEFAULT_CHANNEL_CODE,
+                    MIGRATED_DEFAULT_STORE_CODE,
                     merge.target,
                 ]);
             },
@@ -501,7 +619,7 @@ describe('mergeStores', () => {
                 await queryRunner.query(
                     `SELECT s.code AS store, c.code AS "salesChannel" FROM "order" o
                  INNER JOIN store s ON s.id = o."storeId" INNER JOIN sales_channel c ON c.id = o."salesChannelId"
-                 WHERE s.code <> '${DEFAULT_CHANNEL_CODE}' ORDER BY o.id`.replace(
+                 WHERE s.code <> '${MIGRATED_DEFAULT_STORE_CODE}' ORDER BY o.id`.replace(
                         /"/g,
                         driverQuote(queryRunner),
                     ),
@@ -516,7 +634,7 @@ describe('mergeStores', () => {
             skip,
         }) => {
             skip(!merged, 'the merge did not run');
-            loaded.server.app.get(ChannelService).clearStoreCaches();
+            loaded.server.app.get(StoreService).clearStoreCaches();
             // The source Channels are gone: their tokens are those of the moved SalesChannels
             const after = await readStorefronts(loaded);
             for (const [code, storefront] of Object.entries(after)) {
@@ -549,7 +667,6 @@ function database(queryRunner: QueryRunner, app: INestApplication) {
         const [statement, values] = queryRunner.connection.driver.escapeQueryWithParameters(
             sql.replace(/"/g, quote),
             parameters,
-            {},
         );
         return queryRunner.query(statement, values);
     };
@@ -566,7 +683,7 @@ function database(queryRunner: QueryRunner, app: INestApplication) {
         const of = async (code: string) =>
             queryRunner.manager
                 .createQueryBuilder(Promotion, 'p')
-                .innerJoin('p.channels', 'c', 'c.id = :id', { id: await storeId(code) })
+                .where('p.ownerStoreId = :id', { id: await storeId(code) })
                 .getMany();
         const others = new Set((await of(other)).map(p => String(p.id)));
         return (await of(store)).filter(p => !others.has(String(p.id)));
@@ -714,7 +831,7 @@ async function readStorefronts(loaded: LoadedFixture): Promise<StorefrontView> {
     await shopClient.asAnonymousUser();
     const view: StorefrontView = {};
     for (const code of Object.keys(loaded.channels).sort((a, b) => a.localeCompare(b))) {
-        shopClient.setChannelToken(loaded.channels[code].token);
+        shopClient.setSalesChannelToken(loaded.channels[code].token);
         view[code] = await shopClient.query<Storefront>(storefrontDocument, { take: FIRST_PAGE });
     }
     return view;

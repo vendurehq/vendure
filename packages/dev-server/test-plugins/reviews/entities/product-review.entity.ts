@@ -10,7 +10,9 @@ import {
     VendureEntity,
 } from '@vendure/core';
 import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
+
 import { ReviewState } from '../types';
+
 import { ProductReviewTranslation } from './product-review-translation.entity';
 
 export class CustomReviewFields {}

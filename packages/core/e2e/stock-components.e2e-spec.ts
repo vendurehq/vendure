@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     DefaultJobQueuePlugin,
@@ -15,9 +18,6 @@ import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
@@ -29,10 +29,10 @@ import {
     createFulfillmentDocument,
     createPromotionDocument,
     deletePromotionDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 // The database ids of the variants of e2e-products-kits.csv
@@ -664,7 +664,7 @@ describe('Kits as order line groups', () => {
         });
 
         it('spreads a gross kit price when the prices include tax', async () => {
-            await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: true } });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
             try {
                 const client = await customerClient(CUSTOMER_A);
 
@@ -674,9 +674,7 @@ describe('Kits as order line groups', () => {
                 expect(lineOf(order, B)).toMatchObject({ linePriceWithTax: 5000, linePrice: 4545 });
                 expect(order.lineGroups[0].linePriceWithTax).toBe(10000);
             } finally {
-                await adminClient.query(updateChannelDocument, {
-                    input: { id: 'T_1', pricesIncludeTax: false },
-                });
+                await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: false });
             }
         });
 

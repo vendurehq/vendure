@@ -60,16 +60,6 @@ export const SEARCH_CONTRACT_CATALOG = {
 
 type Sku = keyof typeof SEARCH_CONTRACT_CATALOG.prices.usd;
 
-// Retained in Wave 1 while FacetValueService.findByIds still calls findByIdsInChannel;
-// remove in Wave 2 once FacetValueService.findByIds drops findByIdsInChannel.
-const ASSIGN_FACETS = gql`
-    mutation SearchContractAssignFacets($input: AssignFacetsToChannelInput!) {
-        assignFacetsToChannel(input: $input) {
-            id
-        }
-    }
-`;
-
 const ZONES_AND_LOCATIONS = gql`
     query SearchContractZonesAndLocations {
         zones(options: { take: 1, sort: { id: ASC } }) {
@@ -289,15 +279,15 @@ export async function setUpSearchContractFixture(
     env: SearchContractEnvironment,
 ): Promise<SearchContractFixture> {
     const { adminClient } = env;
-    const startToken = adminClient.getChannelToken();
+    const startToken = adminClient.getSalesChannelToken();
     const startStoreHeader = adminClient.getStoreHeader();
-    adminClient.setChannelToken(null);
+    adminClient.setSalesChannelToken(null);
     adminClient.setStoreHeader(undefined);
     try {
         return await createFixture(env, adminClient);
     } finally {
         adminClient.setStoreHeader(startStoreHeader);
-        adminClient.setChannelToken(startToken);
+        adminClient.setSalesChannelToken(startToken);
     }
 }
 
@@ -364,15 +354,9 @@ async function createFixture(
         createFacet.values.find((v: { code: string }) => v.code === `search-contract-${code}`).id;
     const red = facetValueId('red');
     const blue = facetValueId('blue');
-    // Wave 1: keep facets assigned to Store A & B while FacetValueService.findByIds uses findByIdsInChannel.
-    for (const store of [storeA, storeB]) {
-        await adminClient.query(ASSIGN_FACETS, {
-            input: { channelId: store.storeId, facetIds: [createFacet.id] },
-        });
-    }
 
     const { names } = SEARCH_CONTRACT_CATALOG;
-    const kettle = await createProduct(adminClient, {
+    const kettle = await createProduct(adminClient, stockLocationId, {
         names: [names.en.kettle, names.de.kettle],
         optionGroup: { code: 'search-contract-kettle-colour', options: ['red', 'blue'] },
         variants: [
@@ -380,11 +364,11 @@ async function createFixture(
             { sku: 'KETTLE-BLUE', facetValueIds: [blue], option: 'blue' },
         ],
     });
-    const toaster = await createProduct(adminClient, {
+    const toaster = await createProduct(adminClient, stockLocationId, {
         names: [names.en.toaster],
         variants: [{ sku: 'TOASTER', facetValueIds: [red], stockOnHand: 0 }],
     });
-    const mug = await createProduct(adminClient, {
+    const mug = await createProduct(adminClient, stockLocationId, {
         names: [names.en.mug, names.de.mug],
         optionGroup: { code: 'search-contract-mug-size', options: ['small', 'large'] },
         variants: [
@@ -392,7 +376,7 @@ async function createFixture(
             { sku: 'MUG-LARGE', facetValueIds: [blue], option: 'large', stockOnHand: 0 },
         ],
     });
-    const lamp = await createProduct(adminClient, {
+    const lamp = await createProduct(adminClient, stockLocationId, {
         names: [names.en.lamp, names.de.lamp],
         slug: SEARCH_CONTRACT_CATALOG.slugs.lamp,
         variants: [{ sku: 'LAMP', facetValueIds: [] }],
@@ -470,7 +454,7 @@ async function createFixture(
         input: variantPrices([[CurrencyCode.USD, SEARCH_CONTRACT_CATALOG.prices.usd]]),
     });
     // Created in Store B's context, so Store B owns it
-    const blender = await createProduct(adminClient, {
+    const blender = await createProduct(adminClient, stockLocationId, {
         ownedByContext: true,
         names: ['Contract Blender'],
         variants: [
@@ -531,8 +515,13 @@ interface ProductSpec {
     }>;
 }
 
+/**
+ * Creates a product with its variants. A global context has no Store, so no default StockLocation:
+ * the stock of a global product goes to `stockLocationId`.
+ */
 async function createProduct(
     adminClient: SimpleGraphQLClient,
+    stockLocationId: string,
     spec: ProductSpec,
 ): Promise<SearchContractProduct> {
     const [en, de] = spec.names;
@@ -579,7 +568,9 @@ async function createProduct(
             facetValueIds: variant.facetValueIds,
             optionIds: variant.option ? [optionIds.get(variant.option)] : [],
             translations: [{ languageCode: LanguageCode.en, name: variant.sku }],
-            stockOnHand: variant.stockOnHand ?? 100,
+            ...(spec.ownedByContext
+                ? { stockOnHand: variant.stockOnHand ?? 100 }
+                : { stockLevels: [{ stockLocationId, stockOnHand: variant.stockOnHand ?? 100 }] }),
             trackInventory: 'TRUE',
             ...(variant.price === undefined ? {} : { price: variant.price }),
         })),

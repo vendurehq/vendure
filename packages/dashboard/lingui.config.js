@@ -34,7 +34,7 @@ export default defineConfig({
         'bg',
         'nl',
         'ro',
-        'uz'
+        'uz',
     ],
     orderBy: 'messageId',
     catalogs: [

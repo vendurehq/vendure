@@ -14,12 +14,15 @@ import { ChevronLeft, Save, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { createProductVariantsDocument } from '../products.graphql.js';
 import { generateVariantCombinations, OptionGroup } from '../utils/variant-combinations.js';
+
 import {
     buildCreateVariantInput,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
 } from './variant-generation-fields.js';
@@ -41,7 +44,7 @@ export function GenerateVariantsPanel({
     };
 }>) {
     const { t } = useLingui();
-    const { defaultLanguageCode, currencyCode } = useVariantGenerationDefaults();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults();
 
     const variants = useMemo(() => generateVariantCombinations(optionGroups), [optionGroups]);
 
@@ -76,6 +79,7 @@ export function GenerateVariantsPanel({
                     productId,
                     productName,
                     languageCode: defaultLanguageCode,
+                    pricing,
                 }),
             );
 
@@ -169,6 +173,7 @@ export function GenerateVariantsPanel({
                         </div>
                     </div>
                 )}
+                <VariantPriceCurrencyPicker pricing={pricing} />
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -239,6 +244,7 @@ export function GenerateVariantsPanel({
                                     control={form.control}
                                     variantId={variant.id}
                                     currency={currencyCode}
+                                    stockDisabled={!pricing.sendsStock}
                                 />
                             </TableRow>
                         ))}
@@ -269,7 +275,9 @@ export function GenerateVariantsPanel({
                     <Button
                         type="button"
                         onClick={handleCreateVariants}
-                        disabled={createVariantsMutation.isPending || enabledCount === 0}
+                        disabled={
+                            createVariantsMutation.isPending || enabledCount === 0 || !pricing.canCreate
+                        }
                     >
                         <Save className="mr-2 h-4 w-4" />
                         {createVariantsMutation.isPending && <Trans>Creating...</Trans>}

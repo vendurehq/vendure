@@ -5,6 +5,7 @@ import { HistoryTimelineWithGrouping } from '@/vdb/components/shared/history-tim
 import { useHistoryNoteEditor } from '@/vdb/components/shared/history-timeline/use-history-note-editor.js';
 import { HistoryEntryItem } from '@/vdb/framework/extension-api/types/history-entries.js';
 import { HistoryEntryProps } from '@/vdb/framework/history-entry/history-entry.js';
+
 import { CustomerHistoryCustomerDetail } from './customer-history-types.js';
 import { customerHistoryUtils } from './customer-history-utils.js';
 import {

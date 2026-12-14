@@ -12,8 +12,10 @@ type EmailGeneratorResult = Pick<EmailDetails, 'from' | 'subject' | 'body'>;
  * @docsPage EmailGenerator
  * @docsWeight 0
  */
-export interface EmailGenerator<T extends string = any, E extends VendureEvent = any>
-    extends InjectableStrategy {
+export interface EmailGenerator<
+    T extends string = any,
+    E extends VendureEvent = any,
+> extends InjectableStrategy {
     /**
      * @description
      * Any necessary setup can be performed here.

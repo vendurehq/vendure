@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Bold, Italic, Underline } from 'lucide-react';
+
 import { ToggleGroup, ToggleGroupItem } from './toggle-group.js';
 
 const meta = {

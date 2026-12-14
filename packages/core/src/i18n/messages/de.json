@@ -41,7 +41,6 @@
     "product-id-slug-mismatch": "Die angegebene ID und Slug verweisen zu unterschiedlichen Produkten",
     "product-variant-option-ids-not-compatible": "Die optionIds einer Produktvariante müssen eine optionId aus jeder dieser Gruppen enthalten: {groupNames}",
     "product-variant-options-combination-already-exists": "Eine Produktvariante mit den gewählten Optionen existiert bereits: {variantName}",
-    "promotion-channels-can-only-be-changed-from-default-channel": "Werbeaktionskanäle können nur vom Standardkanal aus geändert werden",
     "stockonhand-cannot-be-negative": "Die Bestandsmenge kann nicht negativ sein",
     "unauthorized": "Die Anmeldedaten sind falsch oder uns nicht bekannt, bitte versuchen Sie es erneut."
   },
@@ -49,7 +48,6 @@
     "ALREADY_LOGGED_IN_ERROR": "Der Bestellung kann kein Kunde zugewiesen werden, wenn dieser bereits eingeloggt ist",
     "ALREADY_REFUNDED_ERROR": "Es kann kein OrderItem zurückerstattet werden, welches bereits erstattet wurde",
     "CANCEL_ACTIVE_ORDER_ERROR": "Es kann keine OrderLine storniert werden, wenn die Bestellung den Status \"{ orderState }\" hat",
-    "CHANNEL_DEFAULT_LANGUAGE_ERROR": "Die Sprache \"{ language }\" kann nicht geändert werden, da sie als Standardsprache vom Kanal \"{ channelCode }\" festelegt wurde",
     "COUPON_CODE_EXPIRED_ERROR": "Der Gutscheincode \"{ couponCode }\" ist abgelaufen",
     "COUPON_CODE_INVALID_ERROR": "Der Gutscheincode \"{ couponCode }\" ist ungültig",
     "COUPON_CODE_LIMIT_ERROR": "Der Gutscheincode kann nicht mehr als {limit, plural, one {ein Mal} other {# Mal}} pro Kunde verwendet werden",
@@ -61,7 +59,6 @@
     "INSUFFICIENT_STOCK_ON_HAND_ERROR": "Es kann keine Lieferung von \"{productVariantName}\" erfolgen, da der Lagerbestand ({stockOnHand}) zu gering ist",
     "INVALID_CREDENTIALS_ERROR": "Die angegebenen Anmeldedaten sind falsch",
     "ITEMS_ALREADY_FULFILLED_ERROR": "Ein oder mehrere Artikel sind bereits Teil einer Lieferung",
-    "LANGUAGE_NOT_AVAILABLE_ERROR": "Die Sprache \"{languageCode}\" ist nicht vorhanden. Aktiviere sie erst in den globalen Einstellungen und versuche es erneut",
     "MANUAL_PAYMENT_STATE_ERROR": "Eine manuelle Zahlung kann nur im Status \"ArrangingAdditionalPayment\" hinzugefügt werden",
     "MIME_TYPE_ERROR": "Der Dateityp \"{ mimeType }\" ist nicht erlaubt",
     "MISSING_CONDITIONS_ERROR": "Eine Werbeaktion muss eine Bedingung oder einen Gutscheincode enthalten",
@@ -109,8 +106,6 @@
     "facet-used": "Die ausgewählte Facette enthält FacetValues, die {products, plural, =0 {} one {einem Produkt} other {# Produkten}}{both, select, both { und } single {} other {}}{variants, plural, =0 {} one {einer Produktvariante} other {# Produktvarianten}} zugewiesen sind",
     "facet-value-force-deleted": "Der gewählte FacetValue wurde von {products, plural, =0 {} one {einem Produkt} other {# Produkten}}{both, select, both { und } single {} other {}}{variants, plural, =0 {} one {einer Produktvariante} other {# Produktvarianten}} entfernt und gelöscht",
     "facet-value-used": "Der FacetValue \"{ facetValueCode }\" wurde {products, plural, =0 {} one {einem Produkt} other {# Produkten}}{both, select, both { und } single {} other {}}{variants, plural, =0 {} one {einer Produktvariante} other {# Produktvarianten}} zugewiesen",
-    "payment-method-used-in-channels": "Die gewählte Zahlungsmethode wird von den folgenden Kanälen verwendet: { channelCodes }. Mit \"force: true\" wird sie von allen Kanälen entfernt.",
-    "zone-used-in-channels": "Die ausgewählte Zone kann nicht gelöscht werden, da sie als Standard in den folgenden Kanälen verwendet wird: { channelCodes }",
     "zone-used-in-tax-rates": "Die ausgewählte Zone kann nicht gelöscht werden, da sie in den folgenden Steuersätzen verwendet wird: { taxRateNames }"
   },
   "configurableOperation": {

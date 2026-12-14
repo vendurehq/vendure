@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { withDescription } from '../../../../.storybook/with-description.js';
+
 import type { AssetLike } from './vendure-image.js';
 import { VendureImage } from './vendure-image.js';
 

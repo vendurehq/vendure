@@ -13,7 +13,7 @@
         "sourceMap": false,
         "skipLibCheck": true,
         "outDir": "./dist",
-        "baseUrl": "./"
+        "rootDir": "./src"
     },
     "include": ["src/**/*.ts"],
     "exclude": ["node_modules", "migration.ts", "src/plugins/**/dashboard/*", "src/gql/*", "vite.*.*ts"],

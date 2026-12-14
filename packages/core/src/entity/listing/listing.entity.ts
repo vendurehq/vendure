@@ -64,6 +64,8 @@ export enum ListingStatus {
 })
 @Index(['productVariantId', 'storeId', 'sellerScopeKey'], { unique: true })
 @Index(['storeId', 'productVariantId'])
+// For StoreService.sellerSellsInStore(): Listing exists({ sellerId, storeId, status: APPROVED })
+@Index(['sellerId', 'status', 'storeId'])
 export class Listing extends VendureEntity {
     constructor(input?: DeepPartial<Listing>) {
         super(input);
@@ -115,7 +117,7 @@ export class Listing extends VendureEntity {
      * The Listing's own custom fields, declared as `customFields.Listing` in the config: the
      * details of an offer, such as a Seller's own SKU, condition or lead time. A shop Listing also
      * holds here the values of the ProductVariant's Store-scoped custom fields in this Store (see
-     * {@link ChannelAssignment}). The names of the two can't overlap, which Vendure checks at
+     * {@link StoreAssignment}). The names of the two can't overlap, which Vendure checks at
      * startup.
      */
     @Column(type => CustomListingFields)

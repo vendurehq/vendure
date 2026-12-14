@@ -17,7 +17,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
-import { DEFAULT_CHANNEL_CODE, NEW_ENTITY_PATH } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE, NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -41,13 +41,14 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+
 import { CustomerAddressCard } from './components/customer-address-card.js';
 import { CustomerAddressForm } from './components/customer-address-form.js';
 import { CustomerHistoryContainer } from './components/customer-history/customer-history-container.js';
 import { customerHistoryQueryKey } from './components/customer-history/use-customer-history.js';
 import { CustomerOrderTable } from './components/customer-order-table.js';
-import { CustomerStatusBadge } from './components/customer-status-badge.js';
 import { CustomerPoolBadge } from './components/customer-pool-badge.js';
+import { CustomerStatusBadge } from './components/customer-status-badge.js';
 import {
     addCustomerToGroupDocument,
     createCustomerAddressDocument,
@@ -114,7 +115,7 @@ function CustomerDetailPage() {
     // With several customer pools, a Customer belongs to the pool of the Store it is created in.
     // Creating one in the default Store is rarely what is meant.
     const creatingInDefaultCustomerBase =
-        creatingNewEntity && hasSeveralCustomerPools && store?.code === DEFAULT_CHANNEL_CODE;
+        creatingNewEntity && hasSeveralCustomerPools && store?.code === V3_DEFAULT_CHANNEL_CODE;
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [newAddressOpen, setNewAddressOpen] = useState(false);
@@ -244,8 +245,8 @@ function CustomerDetailPage() {
                         <Alert className="mb-4">
                             <AlertDescription>
                                 <Trans>
-                                    This customer will belong to the default channel's customer base. To
-                                    create a customer for another storefront, switch to that channel first.
+                                    This customer will belong to the default Store's customer pool. To create
+                                    a customer for another storefront, switch to that Store first.
                                 </Trans>
                             </AlertDescription>
                         </Alert>

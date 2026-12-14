@@ -22,10 +22,10 @@ visible only if every strategy permits it.
 
 The strategy receives an explicit buyer rather than the session, because draft orders, quotes and
 jobs act for a buyer who is not the active user. Vendure caches the result for up to
-`authOptions.sessionCacheTTL`, keyed by Store, Seller, Customer, and Company (or Shop API session
-when there is no Customer). The result must depend only on those values—never on the Market,
-SalesChannel, or language of the request. A plugin whose data changes calls
-`BuyerVisibilityService.invalidate()`.
+`authOptions.sessionCacheTTL`, keyed by Store, Seller, Customer, and Company (using a shared
+guest key in the Shop API when there is no Customer). The result must depend only on those
+values—never on the Market, SalesChannel, or language of the request. A plugin whose data changes
+calls `BuyerVisibilityService.invalidate()`.
 
 Buyer visibility does not hide the lines of a placed Order, order history or Admin lists: a placed
 Order keeps showing its variants. `OrderService.checkOrderLines()` checks the lines of an active

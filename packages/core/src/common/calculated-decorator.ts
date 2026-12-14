@@ -62,9 +62,9 @@ export function Calculated(queryInstruction?: CalculatedColumnQueryInstruction):
         };
         if (target[CALCULATED_PROPERTIES]) {
             if (
-                !target[CALCULATED_PROPERTIES].map((p: CalculatedColumnDefinition) => p.name).includes(
-                    definition.name,
-                )
+                !target[CALCULATED_PROPERTIES]
+                    .map((p: CalculatedColumnDefinition) => p.name)
+                    .includes(definition.name)
             ) {
                 target[CALCULATED_PROPERTIES].push(definition);
             }

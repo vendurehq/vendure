@@ -70,7 +70,11 @@ describe('ImportParser', () => {
             const result = await importParser.parseProducts(input);
 
             const [mug, cup] = result.results.map(r => r.variants[0]);
-            expect(mug).toMatchObject({ price: undefined, stockOnHand: undefined, trackInventory: undefined });
+            expect(mug).toMatchObject({
+                price: undefined,
+                stockOnHand: undefined,
+                trackInventory: undefined,
+            });
             expect(cup).toMatchObject({ price: 0, stockOnHand: 0, trackInventory: 'FALSE' });
         });
 

@@ -2,6 +2,7 @@ import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js'
 import { FormErrorSummary } from '@/vdb/components/shared/form-error-summary.js';
 import { NavigationConfirmation } from '@/vdb/components/shared/navigation-confirmation.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
+import { Button } from '@/vdb/components/ui/button.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/vdb/components/ui/card.js';
 import {
     DescriptionDetail,
@@ -9,26 +10,6 @@ import {
     DescriptionList,
     DescriptionTerm,
 } from '@/vdb/components/ui/description-list.js';
-import { Form } from '@/vdb/components/ui/form.js';
-import { IdChip } from '@/vdb/components/ui/id-chip.js';
-import { Skeleton } from '@/vdb/components/ui/skeleton.js';
-import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
-import { usePageActionsSlot } from '@/vdb/hooks/use-page-actions-slot.js';
-import { usePage } from '@/vdb/hooks/use-page.js';
-import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
-import { cn } from '@/vdb/lib/utils.js';
-import { MoreHorizontalIcon } from 'lucide-react';
-import React, { ComponentProps, useId, useLayoutEffect, useMemo, useRef } from 'react';
-import { createPortal } from 'react-dom';
-import { Control, UseFormReturn } from 'react-hook-form';
-
-import { ActionBarItemPosition, DashboardActionBarItem } from '../extension-api/types/layout.js';
-import { ActionBarItem, ActionBarItemProps, ActionBarItemWrapper } from './action-bar-item-wrapper.js';
-
-import { Button } from '@/vdb/components/ui/button.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -37,16 +18,35 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
+import { Form } from '@/vdb/components/ui/form.js';
+import { IdChip } from '@/vdb/components/ui/id-chip.js';
 import {
     PageHeader,
     PageHeaderActions,
     PageHeaderContent,
     PageHeaderTitle,
 } from '@/vdb/components/ui/page-header.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { PageBlockContext } from '@/vdb/framework/layout-engine/page-block-provider.js';
 import { PageContext, PageContextValue } from '@/vdb/framework/layout-engine/page-provider.js';
+import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useIsPageSkeleton } from '@/vdb/hooks/use-is-page-skeleton.js';
+import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
+import { usePageActionsSlot } from '@/vdb/hooks/use-page-actions-slot.js';
+import { usePage } from '@/vdb/hooks/use-page.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
+import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { MoreHorizontalIcon } from 'lucide-react';
+import React, { ComponentProps, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { Control, UseFormReturn } from 'react-hook-form';
+
+import { ActionBarItemPosition, DashboardActionBarItem } from '../extension-api/types/layout.js';
+
+import { ActionBarItem, ActionBarItemProps, ActionBarItemWrapper } from './action-bar-item-wrapper.js';
 import { getDashboardActionBarItems, getDashboardPageBlocks } from './layout-extensions.js';
 import { LocationWrapper } from './location-wrapper.js';
 

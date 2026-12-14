@@ -290,7 +290,6 @@ export class CmsSyncService implements OnApplicationBootstrap {
     constructor(
         @Inject(CMS_PLUGIN_OPTIONS) private options: PluginInitOptions,
         private readonly connection: TransactionalConnection,
-        private readonly channelService: ChannelService,
         private readonly collectionService: CollectionService,
         private readonly requestContextService: RequestContextService,
         // Your CMS-specific service

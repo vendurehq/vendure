@@ -75,7 +75,8 @@ export const REQUIRED_SCRIPTS = {
     zh_Hant: { name: 'CJK', test: c => SCRIPT_RANGES.cjk.test(c) },
     ja: {
         name: 'Japanese (Hira/Kana/CJK)',
-        test: c => SCRIPT_RANGES.hiragana.test(c) || SCRIPT_RANGES.katakana.test(c) || SCRIPT_RANGES.cjk.test(c),
+        test: c =>
+            SCRIPT_RANGES.hiragana.test(c) || SCRIPT_RANGES.katakana.test(c) || SCRIPT_RANGES.cjk.test(c),
     },
     ko: { name: 'Hangul', test: c => SCRIPT_RANGES.hangul.test(c) },
     ne: { name: 'Devanagari', test: c => SCRIPT_RANGES.devanagari.test(c) },
@@ -135,11 +136,7 @@ export function parsePOFile(filePath) {
     let i = 0;
     while (i < lines.length) {
         const refs = [];
-        while (
-            i < lines.length &&
-            !lines[i].startsWith('msgid ') &&
-            !lines[i].startsWith('msgctxt ')
-        ) {
+        while (i < lines.length && !lines[i].startsWith('msgid ') && !lines[i].startsWith('msgctxt ')) {
             if (lines[i].startsWith('#:')) refs.push(lines[i].slice(2).trim());
             i++;
         }
@@ -199,9 +196,5 @@ export function entryId(msgctxt, msgid) {
 function unquote(s) {
     s = s.trim();
     if (s.startsWith('"') && s.endsWith('"')) s = s.slice(1, -1);
-    return s
-        .replace(/\\"/g, '"')
-        .replace(/\\n/g, '\n')
-        .replace(/\\t/g, '\t')
-        .replace(/\\\\/g, '\\');
+    return s.replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\\\/g, '\\');
 }

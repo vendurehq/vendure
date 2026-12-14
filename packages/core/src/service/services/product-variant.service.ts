@@ -1,16 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { BuyerPrice } from '@vendure/common/lib/generated-shop-types';
 import {
-    AssignProductVariantsToChannelInput,
     CreateProductVariantInput,
     DeletionResponse,
     DeletionResult,
     Permission,
     ProductVariantFilterParameter,
-    RemoveProductVariantsFromChannelInput,
     UpdateProductVariantInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
 import { In, IsNull, SelectQueryBuilder } from 'typeorm';
@@ -37,17 +36,7 @@ import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy
 import { ConfigService } from '../../config/config.service';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import {
-    Channel,
-    Order,
-    OrderLine,
-    ProductOptionGroup,
-    StockLevel,
-    StockLocation,
-    TaxCategory,
-} from '../../entity';
-import { AssetUsage } from '../../entity/asset/asset-usage';
-import { Asset } from '../../entity/asset/asset.entity';
+import { Order, OrderLine, ProductOptionGroup, StockLevel, StockLocation, TaxCategory } from '../../entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
@@ -58,7 +47,6 @@ import { ProductTranslation } from '../../entity/product/product-translation.ent
 import { Product } from '../../entity/product/product.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
-import { AssetEvent } from '../../event-bus/events/asset-event';
 import { ListingEvent, ListingStatusChange } from '../../event-bus/events/listing-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
@@ -73,8 +61,10 @@ import { RequestContextService } from '../helpers/request-context/request-contex
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
 import {
     getFacetValuesHiddenFromContext,
+    getCatalogStoreIdOfRead,
     getStoreIdOfRead,
     isReadableOwned,
 } from '../helpers/utils/owner-scope';
@@ -83,13 +73,14 @@ import { samplesEach } from '../helpers/utils/samples-each';
 import { AssetService } from './asset.service';
 import { BuyerIdentityService } from './buyer-identity.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';
-import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
 import { ListingService } from './listing.service';
 import { RoleService } from './role.service';
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
+import { StockLocationService } from './stock-location.service';
 import { StockMovementService } from './stock-movement.service';
 import { StockReservationService } from './stock-reservation.service';
+import { StoreService } from './store.service';
 import { TaxCategoryService } from './tax-category.service';
 
 /**
@@ -194,7 +185,7 @@ export class ProductVariantService {
         private listQueryBuilder: ListQueryBuilder,
         private stockMovementService: StockMovementService,
         private stockLevelService: StockLevelService,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private roleService: RoleService,
         private customFieldRelationService: CustomFieldRelationService,
         private requestCache: RequestContextCacheService,
@@ -210,14 +201,15 @@ export class ProductVariantService {
         private basePriceService: BasePriceService,
         private listingService: ListingService,
         private stockReservationService: StockReservationService,
+        private stockLocationService: StockLocationService,
     ) {}
 
     async findAll(
         ctx: RequestContext,
         options?: ListQueryOptions<ProductVariant>,
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
-        // No `channels`: it brings one row per Channel with every variant. The list query builder
-        // joins the active Channel itself, and the `channels` field resolver loads its own.
+        // No `channels`: it brings one row per Store with every variant. The list query builder
+        // joins the active Store itself, and the `channels` field resolver loads its own.
         const relations = ['featuredAsset', 'taxCategory'];
         const customPropertyMap: { [name: string]: string } = {};
         const hasFacetValueIdFilter =
@@ -234,7 +226,7 @@ export class ProductVariantService {
         return this.listQueryBuilder
             .build(ProductVariant, options, {
                 relations,
-                channelId: getStoreIdOfRead(ctx),
+                storeId: getCatalogStoreIdOfRead(ctx),
                 where: { deletedAt: IsNull() },
                 ctx,
                 customPropertyMap,
@@ -256,36 +248,32 @@ export class ProductVariantService {
         productVariantId: ID,
         relations?: RelationPaths<ProductVariant>,
     ): Promise<Translated<ProductVariant> | undefined> {
-        return this.connection
-            .findOneInChannel(ctx, ProductVariant, productVariantId, getStoreIdOfRead(ctx), {
-                relations: [
-                    ...(relations || ['product', 'featuredAsset', 'product.featuredAsset']),
-                    'taxCategory',
-                ],
-                where: { deletedAt: IsNull() },
-            })
-            .then(async result => {
-                if (result) {
-                    return this.translator.translate(await this.applyChannelPriceAndTax(result, ctx), ctx, [
-                        'product',
-                    ]);
-                }
-            });
+        return findInCatalogOfRead(ctx, this.connection, ProductVariant, [productVariantId], {
+            relations: [
+                ...(relations || ['product', 'featuredAsset', 'product.featuredAsset']),
+                'taxCategory',
+            ],
+            where: { deletedAt: IsNull() },
+        }).then(async ([result]) => {
+            if (result) {
+                return this.translator.translate(await this.applyChannelPriceAndTax(result, ctx), ctx, [
+                    'product',
+                ]);
+            }
+        });
     }
 
     findByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<ProductVariant>>> {
-        return this.connection
-            .findByIdsInChannel(ctx, ProductVariant, ids, getStoreIdOfRead(ctx), {
-                relations: [
-                    'options',
-                    'facetValues',
-                    'facetValues.facet',
-                    'taxCategory',
-                    'assets',
-                    'featuredAsset',
-                ],
-            })
-            .then(variants => this.applyPricesAndTranslateVariants(ctx, variants));
+        return findInCatalogOfRead(ctx, this.connection, ProductVariant, ids, {
+            relations: [
+                'options',
+                'facetValues',
+                'facetValues.facet',
+                'taxCategory',
+                'assets',
+                'featuredAsset',
+            ],
+        }).then(variants => this.applyPricesAndTranslateVariants(ctx, variants));
     }
 
     async getVariantsByProductId(
@@ -324,12 +312,13 @@ export class ProductVariantService {
         productId: ID,
         relations?: RelationPaths<ProductVariant>,
     ): Promise<Array<Translated<ProductVariant>>> {
-        // A RequestContext can be switched to another Channel. Shop visibility is per Channel and
-        // API type, and prices are per price scope
+        // A RequestContext can be switched to another Store. Shop visibility is per Store,
+        // SalesChannel and API type, and prices are per price scope
         const scope = priceScopeOf(ctx);
         const key = [
-            ctx.store?.id ?? ctx.channelId,
-            ctx.channelId,
+            ctx.store?.id ?? 'global',
+            ctx.salesChannel?.id,
+            ctx.isSellerContext ? `seller:${String(ctx.sellerId)}` : '',
             ctx.apiType,
             scope?.storeId,
             scope?.marketId,
@@ -445,7 +434,7 @@ export class ProductVariantService {
         });
 
         if (ctx.apiType === 'shop') {
-            // Also restricts the query to the active Channel
+            // Also restricts the query to the active Store
             await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
             // Nor a variant which the active buyer may not see
             await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, qb.alias);
@@ -453,12 +442,16 @@ export class ProductVariantService {
             // The variants of the Seller's own Products
             restrictToSellerRows(qb, ctx);
         } else {
-            this.channelAssignmentService.restrictToChannel(
-                qb,
-                ProductVariant,
-                'productvariant',
-                ctx.storeId,
-            );
+            // A global context without a Store reads the variants of every Store
+            const storeId = getCatalogStoreIdOfRead(ctx);
+            if (storeId != null) {
+                this.channelAssignmentService.restrictToStoreMembers(
+                    qb,
+                    ProductVariant,
+                    'productvariant',
+                    storeId,
+                );
+            }
         }
         return qb;
     }
@@ -477,9 +470,9 @@ export class ProductVariantService {
         const qb = this.listQueryBuilder
             .build(ProductVariant, options, {
                 relations: unique([...relations, 'taxCategory']),
-                // In the Shop API, the per-channel enabled check below restricts the query to the
-                // active Channel, so the ListQueryBuilder does not need to join it as well
-                channelId: isShop ? undefined : getStoreIdOfRead(ctx),
+                // In the Shop API, the per-Store enabled check below restricts the query to the
+                // active Store, so the ListQueryBuilder does not need to join it as well
+                storeId: isShop ? undefined : getCatalogStoreIdOfRead(ctx),
                 ctx,
                 customPropertyMap: this.addProductOwnerFilterMap(options),
                 // After any sort of the options: without one, the database may return the variants
@@ -493,7 +486,7 @@ export class ProductVariantService {
             .andWhere('collection.id = :collectionId', { collectionId });
 
         if (isShop) {
-            // Both the Product and the variant must be available in the active Channel
+            // Both the Product and the variant must be available in the active Store
             await this.channelEnabledChecker.applyToQuery(ctx, qb, Product, 'product');
             await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
             // The Collection itself stays, even when the buyer may see none of its variants
@@ -511,30 +504,12 @@ export class ProductVariantService {
 
     /**
      * @description
-     * Returns the Channels of the Stores of which the ProductVariant is a member, with a
-     * {@link Listing} or without one (see {@link Listing}), also where it is paused, and of the
-     * Stores where a Seller has an `APPROVED` Listing of it. The variant must be in the active Store.
-     *
-     * @since 4.0.0 - also the Channels of the Stores of which it is a member without a Listing.
-     */
-    async getProductVariantChannels(ctx: RequestContext, productVariantId: ID): Promise<Channel[]> {
-        await this.connection.getEntityOrThrow(ctx, ProductVariant, productVariantId, {
-            channelId: getStoreIdOfRead(ctx),
-        });
-        const channels = await this.channelAssignmentService.getChannelsOfMembers(ctx, ProductVariant, [
-            productVariantId,
-        ]);
-        return channels.get(String(productVariantId)) ?? [];
-    }
-
-    /**
-     * @description
      * The base prices of the variant, one per currency: its entries at quantity 1 in the base lists
      * of the active Store, or in a global context the global default lists (see
      * {@link BasePriceService}). The Admin API shows them as `ProductVariant.prices`. The price that
      * applies in a Market can differ: other {@link PriceList}s can apply over the base.
      *
-     * @since 4.0.0 - the base prices, not the ProductVariantPrices of the Channel
+     * @since 4.0.0 - the base prices, not the ProductVariantPrices of the Store
      */
     async getProductVariantPrices(ctx: RequestContext, productVariantId: ID): Promise<BasePrice[]> {
         const prices = await this.getBasePriceLoader(ctx).load(productVariantId);
@@ -575,11 +550,9 @@ export class ProductVariantService {
      * Returns the {@link ProductOption}s for the given ProductVariant.
      */
     getOptionsForVariant(ctx: RequestContext, variantId: ID): Promise<Array<Translated<ProductOption>>> {
-        return this.connection
-            .findOneInChannel(ctx, ProductVariant, variantId, getStoreIdOfRead(ctx), {
-                relations: ['options'],
-            })
-            .then(variant => (!variant ? [] : variant.options.map(o => this.translator.translate(o, ctx))));
+        return findInCatalogOfRead(ctx, this.connection, ProductVariant, [variantId], {
+            relations: ['options'],
+        }).then(([variant]) => (!variant ? [] : variant.options.map(o => this.translator.translate(o, ctx))));
     }
 
     /**
@@ -590,9 +563,11 @@ export class ProductVariantService {
      * @internal
      */
     getFacetValuesForVariant(ctx: RequestContext, variantId: ID): Promise<Array<Translated<FacetValue>>> {
-        // `channels` is not loaded: the values are already limited to the active Channel.
+        // Limited by owner only: a global value is seen in every Store, whether or not it was ever
+        // assigned to the Store, also on a Seller's variant
         return this.connection
-            .findInChannel(ctx, FacetValue, getStoreIdOfRead(ctx), {
+            .getRepository(ctx, FacetValue)
+            .find({
                 where: { productVariants: { id: variantId } },
                 relations: { facet: true },
             })
@@ -628,8 +603,8 @@ export class ProductVariantService {
      * @description
      * Returns the number of saleable units of the ProductVariant, i.e. how many are available
      * for purchase by Customers. This is determined by the ProductVariant's `stockOnHand` value,
-     * as well as the `outOfStockThreshold` of the ProductVariant, or of the Channel of `ctx` when
-     * the variant uses the Channel's threshold.
+     * as well as the `outOfStockThreshold` of the ProductVariant, or of the Store of `ctx` when
+     * the variant uses the Store's threshold.
      *
      * Pass `{ lockStockLevels: true }` when the result is used to decide whether stock may be
      * allocated. This holds a write lock on the StockLevel rows until the surrounding
@@ -653,19 +628,19 @@ export class ProductVariantService {
 
     /**
      * The lowest value `stockOnHand` may be set to: the lowest out-of-stock threshold of the
-     * Channels in which the variant is tracked, or 0 if it is tracked in none. `stockOnHand` is
-     * shared by every Channel of the variant, so tracking and the threshold are decided per Channel
-     * of the variant, not by the Channel of the request. The same update then passes or fails
-     * whichever Channel the Administrator is in.
+     * Stores in which the variant is tracked, or 0 if it is tracked in none. `stockOnHand` is
+     * shared by every Store of the variant, so tracking and the threshold are decided per Store
+     * of the variant, not by the Store of the request. The same update then passes or fails
+     * whichever Store the Administrator is in.
      */
     private async getStockOnHandLowerLimit(ctx: RequestContext, variant: ProductVariant): Promise<number> {
         // Read separately rather than as a relation of the variant being updated, so that saving
-        // the variant cannot touch its Listings. The Channels of the Stores of which the variant is a
-        // member, with or without a Listing row, also where it is paused. A Store where only a
-        // Seller sells it does not count: the Seller's stock is in the Seller's own locations.
-        const variantChannels =
+        // the variant cannot touch its Listings. The Stores of which the variant is a member, with
+        // or without a Listing row, also where it is paused. A Store where only a Seller sells it
+        // does not count: the Seller's stock is in the Seller's own locations.
+        const storeIds =
             (
-                await this.channelAssignmentService.getChannelsOfMembers(
+                await this.channelAssignmentService.getStoreIdsOfMembers(
                     ctx,
                     ProductVariant,
                     [variant.id],
@@ -676,17 +651,13 @@ export class ProductVariantService {
                 )
             ).get(String(variant.id)) ?? [];
         const thresholds: number[] = [];
-        for (const { token } of variantChannels) {
-            // From the cache, so fully loaded, as `ctx.channel` is.
-            const channel = await this.channelService.getChannelFromToken(ctx, token);
-            // Tracked if the variant/Channel says so, or if any of its StockLevels overrides that
+        for (const storeId of storeIds) {
+            const storeCtx = await this.requestContextService.forStore(ctx, storeId);
+            // Tracked if the variant/Store says so, or if any of its StockLevels overrides that
             // to tracked: the same rule the stock lock uses.
-            const tracked = await this.stockLevelService.getTrackedVariantIds(
-                await this.requestContextService.forChannel(ctx, channel),
-                [variant.id],
-            );
-            if (tracked.length) {
-                thresholds.push(resolveOutOfStockThreshold(variant, channel));
+            const tracked = await this.stockLevelService.getTrackedVariantIds(storeCtx, [variant.id]);
+            if (tracked.length && storeCtx.store) {
+                thresholds.push(resolveOutOfStockThreshold(variant, storeCtx.store));
             }
         }
         return thresholds.length ? Math.min(...thresholds) : 0;
@@ -803,29 +774,26 @@ export class ProductVariantService {
                 await this.assetService.updateFeaturedAsset(ctx, variant, input);
             },
             typeOrmSubscriberData: {
-                // The Store of the variant's Listing: none in a Seller context without a Store
-                storeId: getStoreIdOfRead(ctx),
-                // TODO(v4-channels P11-2): kept for subscribers which read the Channel; it has the id of the Store while Channel exists.
-                channelId: ctx.channelId,
+                // The Store of the variant's Listing: none in a context without a Store
+                storeId: ctx.store?.id,
                 taxCategoryId: input.taxCategoryId,
             },
         });
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         const productOwner = await this.getProductOwner(ctx, input.productId);
         // A Seller context adds a variant to the Seller's Product, which it holds in no Store (see
         // ProductService.create()), so the variant gets no Listing in the context's Store
         const heldInNoStore = ctx.isSellerContext;
-        const contextStoreIds = heldInNoStore ? [] : unique([ctx.storeId, defaultChannel.id]);
-        // The shop's Listings in the active Store and the default one, before the Store values of the
-        // input (Store-scoped custom fields, `enabledInChannel`) are written to them
-        // TODO(v4-channels P11-2): the default Channel's Store gets a Listing as it gets the Product; the single-Store rule replaces the default Channel.
+        // A context without a Store lists the variant nowhere, as it does the Product
+        const contextStoreIds = heldInNoStore || !ctx.store ? [] : [ctx.store.id];
+        // The shop's Listing in the active Store, before the Store values of the input (Store-scoped
+        // custom fields, `enabledInChannel`) are written to it
         await this.withListingEvents(
             ctx,
             [createdVariant],
             contextStoreIds,
             async () => {
                 if (contextStoreIds.length) {
-                    await this.channelService.assignToChannels(
+                    await this.channelAssignmentService.assignToStores(
                         ctx,
                         ProductVariant,
                         createdVariant.id,
@@ -850,7 +818,7 @@ export class ProductVariantService {
                             storeId,
                         );
                     }
-                } else if (!heldInNoStore) {
+                } else if (!heldInNoStore && ctx.store) {
                     await this.channelEnabledChecker.updateEnabledInChannel(
                         ctx,
                         ProductVariant,
@@ -861,9 +829,10 @@ export class ProductVariantService {
             },
             { created: true },
         );
+        const plainValuesCtx = await this.plainValuesContext(ctx, input.productId, input);
         if (input.stockOnHand != null || input.stockLevels) {
             await this.stockMovementService.adjustProductVariantStock(
-                ctx,
+                input.stockLevels ? ctx : plainValuesCtx,
                 createdVariant.id,
                 // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
                 input.stockLevels || input.stockOnHand!,
@@ -871,12 +840,12 @@ export class ProductVariantService {
         }
 
         // A variant created without a price has none, rather than a price of 0
-        await this.writeBasePrices(ctx, createdVariant.id, input);
-        // Seed a StockLevel for the current channel's stock locations (idempotent), so that for a
-        // variant created directly within a non-default channel the channel-filtered `stockLevels`
+        await this.writeBasePrices(plainValuesCtx, createdVariant.id, input);
+        // Seed a StockLevel for the current store's stock locations (idempotent), so that for a
+        // variant created directly within a non-default store the store-filtered `stockLevels`
         // field resolves to a real entry rather than an empty array until stock is first adjusted.
-        if (!heldInNoStore) {
-            await this.ensureStockLevelsForChannel(ctx, [createdVariant.id], ctx.storeId);
+        if (!heldInNoStore && ctx.store) {
+            await this.ensureStockLevelsForStore(ctx, [createdVariant.id], ctx.store.id);
         }
 
         // The variant is listed wherever its Product is. A Store which lists the Product without a row
@@ -893,10 +862,11 @@ export class ProductVariantService {
         ]);
         for (const storeId of productStoreIds) {
             if (!contextStoreIds.some(id => idsAreEqual(id, storeId))) {
-                // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists.
-                await this.assignVariantsToChannelUnchecked(
+                await this.addVariantsToStoreUnchecked(
                     ctx,
-                    { productVariantIds: [createdVariant.id], channelId: storeId },
+                    [createdVariant.id],
+                    await this.connection.getEntityOrThrow(ctx, Store, storeId),
+                    {},
                     { created: true },
                 );
             }
@@ -907,8 +877,8 @@ export class ProductVariantService {
 
     private async updateSingle(ctx: RequestContext, input: UpdateProductVariantInput): Promise<ID> {
         const existingVariant = await this.connection.getEntityOrThrow(ctx, ProductVariant, input.id, {
-            channelId: getStoreIdOfRead(ctx),
-            relations: ['facetValues', 'facetValues.channels', 'assets', 'options'],
+            storeId: getCatalogStoreIdOfRead(ctx),
+            relations: ['facetValues', 'assets', 'options'],
         });
         // An update replaces only the FacetValues the context sees, and keeps the others
         const hiddenFacetValues = getFacetValuesHiddenFromContext(ctx, existingVariant.facetValues);
@@ -976,7 +946,9 @@ export class ProductVariantService {
                 }
                 if (input.stockOnHand != null || input.stockLevels) {
                     await this.stockMovementService.adjustProductVariantStock(
-                        ctx,
+                        input.stockLevels
+                            ? ctx
+                            : await this.plainValuesContext(ctx, existingVariant.productId, input),
                         existingVariant.id,
                         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
                         input.stockLevels || input.stockOnHand!,
@@ -986,17 +958,15 @@ export class ProductVariantService {
                 await this.assetService.updateEntityAssets(ctx, v, input);
             },
             typeOrmSubscriberData: {
-                // The Store of the Listing whose values are written
-                storeId: getStoreIdOfRead(ctx),
-                // TODO(v4-channels P11-2): kept for subscribers which read the Channel; it has the id of the Store while Channel exists.
-                channelId: ctx.channelId,
+                // The Store of the Listing whose values are written: none in a context without a Store
+                storeId: ctx.store?.id,
                 taxCategoryId: input.taxCategoryId,
             },
         });
         await this.customFieldRelationService.updateRelations(ctx, ProductVariant, input, updatedVariant);
         if (input.enabledInChannel != null) {
             // There is no Listing to put on or off sale without a Store
-            if (ctx.isSellerContext && !ctx.store) {
+            if (!ctx.store) {
                 throw new UserInputError(
                     'enabledInChannel needs a Store: name one in the Store header of the request',
                 );
@@ -1010,8 +980,38 @@ export class ProductVariantService {
                 ),
             );
         }
-        await this.writeBasePrices(ctx, input.id, input);
+        await this.writeBasePrices(
+            await this.plainValuesContext(ctx, existingVariant.productId, input),
+            input.id,
+            input,
+        );
         return updatedVariant.id;
+    }
+
+    /**
+     * The context of the plain `price` and `stockOnHand` of an input. A global context without a
+     * Store has no currency and no default StockLocation, so for a Product which a Store owns they
+     * go to that Store: the currency of its default Market and its default StockLocation. For a
+     * global Product they stay in the global context, which refuses them: pass `prices` with a
+     * currency and `stockLevels` with a location.
+     */
+    private async plainValuesContext(
+        ctx: RequestContext,
+        productId: ID,
+        input: CreateProductVariantInput | UpdateProductVariantInput,
+    ): Promise<RequestContext> {
+        const hasPlainValue = input.price != null || (input.stockOnHand != null && !input.stockLevels);
+        if (!hasPlainValue || !ctx.isGlobal || ctx.store || ctx.isSellerContext) {
+            return ctx;
+        }
+        const product = await this.connection.getRepository(ctx, Product).findOne({
+            where: { id: productId },
+            select: { id: true, ownerStoreId: true },
+            withDeleted: true,
+        });
+        return product?.ownerStoreId != null
+            ? this.requestContextService.forStore(ctx, product.ownerStoreId)
+            : ctx;
     }
 
     /**
@@ -1047,14 +1047,14 @@ export class ProductVariantService {
      * @description
      * Soft-deletes the ProductVariant(s) with the given id(s).
      *
-     * The lookup is scoped to the active Channel, so an id which does not belong to
-     * `ctx.channelId` throws an {@link EntityNotFoundError}. Previously an unknown or
-     * out-of-channel id was silently reported as deleted.
+     * The lookup is scoped to the catalog the context reads, so an id which is not in it throws an
+     * {@link EntityNotFoundError}. Previously an unknown or
+     * out-of-store id was silently reported as deleted.
      *
      * @param checkChannel - Set to `false` only for trusted internal cascades which have
-     * already verified the parent entity's Channel, such as `ProductService.softDelete`.
+     * already verified the parent entity's Store, such as `ProductService.softDelete`.
      * A global Product deletion must reach every one of its variants, including any which
-     * were individually removed from the active Channel.
+     * were individually removed from the active Store.
      */
     async softDelete(
         ctx: RequestContext,
@@ -1064,18 +1064,12 @@ export class ProductVariantService {
         const ids = Array.isArray(id) ? id : [id];
         let variants: ProductVariant[];
         if (checkChannel) {
-            variants = await this.connection.findByIdsInChannel(
-                ctx,
-                ProductVariant,
-                ids,
-                getStoreIdOfRead(ctx),
-                {},
-            );
+            variants = await findInCatalogOfRead(ctx, this.connection, ProductVariant, ids);
             const missingId = ids.find(candidate => !variants.some(v => idsAreEqual(v.id, candidate)));
             if (missingId != null) {
                 throw new EntityNotFoundError('ProductVariant', missingId);
             }
-            // A variant follows its Product. Without the channel check, the caller has checked the Product.
+            // A variant follows its Product. Without the store check, the caller has checked the Product.
             await this.assertCanEditProducts(ctx, unique(variants.map(v => v.productId)), [
                 Permission.DeleteCatalog,
                 Permission.DeleteProduct,
@@ -1115,12 +1109,12 @@ export class ProductVariantService {
     /**
      * @description
      * Calculates the unit price of the ProductVariant for a buyer, the given quantity and the given
-     * pricing data, without an Order. It applies the Channel price and tax (as for the `price` and
+     * pricing data, without an Order. It applies the Store price and tax (as for the `price` and
      * `priceWithTax` fields), and then runs the configured {@link ProductVariantBuyerPriceStrategy}.
      * The buyer is the `buyer` option, or else the Buyer of the active User from the
      * {@link BuyerIdentityService}.
      *
-     * Returns `undefined` if the variant or its Product is not available in the active Channel, or
+     * Returns `undefined` if the variant or its Product is not available in the active Store, or
      * the request's Market or SalesChannel hides it (see {@link ChannelEnabledChecker}). Then the
      * strategy does not run. It also returns `undefined` if
      * the strategy gives no price for this buyer. The result has the `metadata`
@@ -1179,7 +1173,7 @@ export class ProductVariantService {
     }
 
     /**
-     * Runs the ProductVariantBuyerPriceStrategy for a variant that is available in the active Channel.
+     * Runs the ProductVariantBuyerPriceStrategy for a variant that is available in the active Store.
      */
     private async runBuyerPriceStrategy(
         ctx: RequestContext,
@@ -1220,7 +1214,7 @@ export class ProductVariantService {
      * Calculates the buyer prices of several ProductVariants, as {@link ProductVariantService.calculateBuyerPrice}
      * does for one variant. It loads the variants of all inputs in one database query, and then runs the
      * strategy once for each input. The result has one item for each input, in the order of the inputs.
-     * An item is `undefined` if the variant does not exist in the active Channel or is deleted, and for
+     * An item is `undefined` if the variant does not exist in the active Store or is deleted, and for
      * the same reasons as in `calculateBuyerPrice()`.
      *
      * @since 4.0.0
@@ -1229,11 +1223,11 @@ export class ProductVariantService {
         ctx: RequestContext,
         inputs: Array<BuyerPriceOptions & { productVariantId: ID }>,
     ): Promise<Array<BuyerPriceResult | undefined>> {
-        const variants = await this.connection.findByIdsInChannel(
+        const variants = await findInCatalogOfRead(
             ctx,
+            this.connection,
             ProductVariant,
             unique(inputs.map(input => input.productVariantId)),
-            getStoreIdOfRead(ctx),
             {
                 relations: ['product', 'taxCategory'],
                 where: { deletedAt: IsNull() },
@@ -1249,17 +1243,17 @@ export class ProductVariantService {
 
     /**
      * @description
-     * Whether the ProductVariant can be bought in the active Channel and, if not, the first reason
+     * Whether the ProductVariant can be bought in the active Store and, if not, the first reason
      * in this order:
      *
-     * * `NOT_LISTED`: the variant or its Product is not enabled in the active Channel. A variant
-     *   with no price at all in the Channel counts as not enabled there.
+     * * `NOT_LISTED`: the variant or its Product is not enabled in the active Store. A variant
+     *   with no price at all in the Store counts as not enabled there.
      * * `MARKET_EXCLUDED`: the request's Market excludes the variant or its Product.
      * * `NOT_IN_SALES_CHANNEL`: the assortment of the request's SalesChannel does not offer it.
      * * `NOT_VISIBLE_TO_BUYER`: a {@link BuyerVisibilityStrategy} hides the variant from the buyer.
      *   This is checked in the Shop API, and elsewhere only when the `buyer` option is given. With
      *   the `buyer` option outside the Shop API, the status has the `detail` of the strategy.
-     * * `PRICE_MISSING`: the variant has a price in the Channel, but not in the currency of the
+     * * `PRICE_MISSING`: the variant has a price in the Store, but not in the currency of the
      *   context, and the {@link ProductVariantBuyerPriceStrategy} gives none either.
      * * `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).
      * * `OUT_OF_STOCK`: the variant tracks its inventory and has no saleable stock.
@@ -1567,14 +1561,14 @@ export class ProductVariantService {
      * A custom {@link OrderItemPriceCalculationStrategy} that replaces the default calls it too, so that the
      * cart and the Shop API `buyerPrice` and `buyerPrices` queries use the same strategy and the same buyer.
      *
-     * The `productVariant` must have the Channel price and tax applied, as the
+     * The `productVariant` must have the Store price and tax applied, as the
      * OrderItemPriceCalculationStrategy receives it. The strategy receives the `buyer` option, or else the
      * Buyer of the Customer of the Order, and the OrderLine custom fields as the `data` argument. It
      * receives a copy of the variant and a shallow copy of the custom fields, so the given objects do not
      * change. The result includes the `metadata` of the strategy.
      *
      * If the strategy gives no price for this buyer, this method throws an {@link UnpurchasableVariantError}:
-     * its reason is `PRICE_MISSING` when the variant has a price in the Channel but not in the active
+     * its reason is `PRICE_MISSING` when the variant has a price in the Store but not in the active
      * currency (its `listPrice` is `null`), and `NO_BUYER_PRICE` otherwise. Then Vendure does not add a new OrderLine, and an
      * OrderLine that is already in the Order keeps its current price.
      *
@@ -1614,7 +1608,7 @@ export class ProductVariantService {
     }
 
     /**
-     * The variant and its Product must be available in the active Channel, as for `addItemToOrder`.
+     * The variant and its Product must be available in the active Store, as for `addItemToOrder`.
      * The Product check runs once for each Product and request.
      */
     private async isAvailableInActiveChannel(ctx: RequestContext, variant: ProductVariant): Promise<boolean> {
@@ -1639,7 +1633,7 @@ export class ProductVariantService {
     }
 
     /**
-     * Applies the Channel price and tax to the variant once for each request.
+     * Applies the Store price and tax to the variant once for each request.
      */
     private getVariantWithPrices(ctx: RequestContext, variant: ProductVariant): Promise<ProductVariant> {
         const cacheKey = `hydrate-variant-price-fields-${variant.id}`;
@@ -1691,7 +1685,7 @@ export class ProductVariantService {
 
     /**
      * @description
-     * Loads the Channel prices of the given ProductVariants in one query. Call it before pricing
+     * Loads the Store prices of the given ProductVariants in one query. Call it before pricing
      * variants one after another with `applyChannelPriceAndTax()`, e.g. in a loop which awaits each
      * one. See {@link ProductPriceApplicator.preloadChannelPrices}.
      *
@@ -1703,7 +1697,7 @@ export class ProductVariantService {
 
     /**
      * @description
-     * Populates the `price` field with the price for the specified channel. The price fields are
+     * Populates the `price` field with the price for the specified store. The price fields are
      * `null` when the variant has no price, see {@link ProductPriceApplicator}.
      */
     async applyChannelPriceAndTax(
@@ -1736,95 +1730,74 @@ export class ProductVariantService {
 
     /**
      * @description
-     * Assigns the specified ProductVariants to the specified Channel. In doing so, it will create a new
-     * base price in the Store's base list and also assign the associated Product, any Assets, and the variant's
-     * ProductOptions and their ProductOptionGroups to the Channel too.
+     * Gives the ProductVariants the shop's Listing in the Store, with their Products, and their
+     * base prices in the Store's base lists (times `priceFactor`). `enabledInChannel` puts the
+     * Listings on or off sale. The variants must be readable in the context; those which are not
+     * are ignored. It checks no permission: the caller must have checked the `UpdateCatalog` or
+     * `UpdateProduct` permission in the Store.
+     *
+     * @internal
      */
-    async assignProductVariantsToChannel(
+    async addVariantsToStore(
         ctx: RequestContext,
-        input: AssignProductVariantsToChannelInput,
+        productVariantIds: ID[],
+        store: Store,
+        options: { priceFactor?: number | null; enabledInChannel?: boolean | null } = {},
     ): Promise<Array<Translated<ProductVariant>>> {
-        const hasPermission = await this.roleService.userHasPermissionOn(
-            ctx,
-            { storeId: input.channelId },
-            Permission.UpdateCatalog,
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        await this.channelEnabledChecker.assertNotSellerOwned(ctx, ProductVariant, input.productVariantIds);
-        return this.assignVariantsToChannelUnchecked(ctx, input);
+        await this.channelEnabledChecker.assertNotSellerOwned(ctx, ProductVariant, productVariantIds);
+        return this.addVariantsToStoreUnchecked(ctx, productVariantIds, store, options);
     }
 
     /**
-     * Assigns the variant's library Assets to the Channel, as `AssetService.assignToChannel()` does,
-     * without checking the user's permission in that Channel. The caller has already checked it.
+     * Adds the variants to the Store, as {@link ProductVariantService.addVariantsToStore} does,
+     * without checking that they are not a Seller's. The caller has already checked that the user
+     * may do it.
      */
-    // TODO(v4-channels P11-2): Asset reads still check the Channel assignment as a shim; the assignment goes when only the owner decides where an Asset can be read.
-    private async assignAssetsToChannelUnchecked(ctx: RequestContext, assetIds: ID[], channelId: ID) {
-        if (!assetIds.length) {
-            return;
-        }
-        const assets = (
-            await this.connection.findByIdsInChannel(ctx, Asset, assetIds, getStoreIdOfRead(ctx), {})
-        ).filter(asset => asset.usage === AssetUsage.LIBRARY);
-        for (const asset of assets) {
-            await this.channelService.assignToChannels(ctx, Asset, asset.id, [channelId]);
-            await this.eventBus.publish(new AssetEvent(ctx, asset, 'updated', asset.id));
-        }
-    }
-
-    /**
-     * Assigns the variants to the Channel, as {@link ProductVariantService.assignProductVariantsToChannel}
-     * does, without checking the user's permission in that Channel. The caller has already checked
-     * that the user may do it.
-     */
-    private async assignVariantsToChannelUnchecked(
+    private async addVariantsToStoreUnchecked(
         ctx: RequestContext,
-        input: AssignProductVariantsToChannelInput,
+        productVariantIds: ID[],
+        store: Store,
+        input: { priceFactor?: number | null; enabledInChannel?: boolean | null },
         // The variants are being created: their ListingEvents have `variantCreated` and no status before
         options: { created?: boolean } = {},
     ): Promise<Array<Translated<ProductVariant>>> {
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const variants = await this.connection.findByIdsInChannel(
-            ctx,
-            ProductVariant,
-            input.productVariantIds,
-            getStoreIdOfRead(ctx),
-            {
-                relations: { taxCategory: true, assets: true, options: { group: true } },
-            },
-        );
+        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
+        const variants = await findInCatalogOfRead(ctx, this.connection, ProductVariant, productVariantIds, {
+            relations: { taxCategory: true, assets: true, options: { group: true } },
+        });
         const priceFactor = input.priceFactor != null ? input.priceFactor : 1;
-        const targetChannel = await this.connection.getEntityOrThrow(ctx, Channel, input.channelId);
         // Assigning a variant also assigns its Product, so the Product's slug must be free there.
-        await this.slugValidator.assertNoConflictsInChannel(
+        await this.slugValidator.assertNoConflictsInStore(
             ctx,
             ProductTranslation,
             unique(variants.filter(v => !v.deletedAt).map(v => v.productId)),
-            input.channelId,
+            store.id,
         );
         const assignedVariantIds: ID[] = [];
-        const optionIds: ID[] = [];
-        const optionGroupIds: ID[] = [];
-        const { store, statusChanges } = await this.trackListingStatus(ctx, variants, input.channelId);
+        const statusChanges = await this.trackListingStatus(ctx, variants, store);
         await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
-        // TODO(v4-channels P11-2): the Store of the target Channel has the Channel's id while Channel exists.
-        const targetStoreId = targetChannel.id;
+        const targetStoreId = store.id;
         // The target Store sells in the currencies of its Markets, each with its tax basis
-        const targetMarkets = await this.marketPerCurrency(ctx, targetStoreId);
+        const targetMarkets = await this.marketPerCurrency(ctx, store);
         // A Store's product has no price in a global context, so its owner's base price is copied
         const basePrices = await this.basePriceService.getPrices(
             ctx,
             variants.map(v => v.id),
         );
+        // A global context has no Market, so no tax rate: the variants are priced in the target Store
+        const priceCtx =
+            ctx.isGlobal && !ctx.market ? await this.requestContextService.forStore(ctx, targetStoreId) : ctx;
         for (const variant of variants) {
             if (variant.deletedAt) {
                 continue;
             }
-            await this.applyChannelPriceAndTax(variant, ctx);
-            await this.channelService.assignToChannels(ctx, Product, variant.productId, [input.channelId]);
-            await this.channelService.assignToChannels(ctx, ProductVariant, variant.id, [input.channelId]);
+            await this.applyChannelPriceAndTax(variant, priceCtx);
+            await this.channelAssignmentService.assignToStores(ctx, Product, variant.productId, [
+                targetStoreId,
+            ]);
+            await this.channelAssignmentService.assignToStores(ctx, ProductVariant, variant.id, [
+                targetStoreId,
+            ]);
             const prices = basePrices.get(String(variant.id)) ?? [];
             for (const [index, market] of targetMarkets.entries()) {
                 // The default Market (first) takes the variant's price in the context, or its first
@@ -1832,8 +1805,8 @@ export class ProductVariantService {
                 const price =
                     index === 0
                         ? ((market.pricesIncludeTax ? variant.priceWithTax : variant.price) ??
-                          this.basePriceInTaxBasis(ctx, variant, prices, market, true))
-                        : this.basePriceInTaxBasis(ctx, variant, prices, market, false);
+                          this.basePriceInTaxBasis(priceCtx, variant, prices, market, true))
+                        : this.basePriceInTaxBasis(priceCtx, variant, prices, market, false);
                 // A variant with no price here is assigned without a price, not with a price of 0
                 if (price != null) {
                     await this.basePriceService.setPrice(
@@ -1842,18 +1815,6 @@ export class ProductVariantService {
                         { price: roundMoney(price * priceFactor), currencyCode: market.currencyCode },
                         targetStoreId,
                     );
-                }
-            }
-            const assetIds = variant.assets?.map(a => a.assetId) || [];
-            await this.assignAssetsToChannelUnchecked(ctx, assetIds, input.channelId);
-            // An active variant can still reference a soft-deleted option or group.
-            // assignToChannels throws on those, so they are skipped.
-            for (const option of variant.options ?? []) {
-                if (!option.deletedAt) {
-                    optionIds.push(option.id);
-                }
-                if (!option.group?.deletedAt) {
-                    optionGroupIds.push(option.groupId);
                 }
             }
             assignedVariantIds.push(variant.id);
@@ -1868,24 +1829,12 @@ export class ProductVariantService {
             ProductVariant,
             assignedVariantIds,
             input,
-            input.channelId,
+            targetStoreId,
         );
-        // Also assign the variants' options and their groups, matching
-        // ProductService.assignProductsToChannel(). Otherwise `ProductOption.group`
-        // cannot be resolved in the target channel. Variants of one product share
-        // options, so the ids are de-duplicated and assigned once per call.
-        await Promise.all([
-            ...unique(optionGroupIds).map(id =>
-                this.channelService.assignToChannels(ctx, ProductOptionGroup, id, [input.channelId]),
-            ),
-            ...unique(optionIds).map(id =>
-                this.channelService.assignToChannels(ctx, ProductOption, id, [input.channelId]),
-            ),
-        ]);
-        // Seed a StockLevel for each of the target channel's stock locations so that per-channel
-        // inventory is usable immediately; otherwise the channel-filtered `stockLevels` field
-        // resolves to `[]` in the newly-assigned channel until stock is first adjusted there.
-        await this.ensureStockLevelsForChannel(ctx, assignedVariantIds, input.channelId);
+        // Seed a StockLevel for each of the target Store's stock locations so that its inventory is
+        // usable immediately; otherwise the Store-filtered `stockLevels` field resolves to `[]` in
+        // the Store until stock is first adjusted there.
+        await this.ensureStockLevelsForStore(ctx, assignedVariantIds, targetStoreId);
         const result = await this.findByIds(
             ctx,
             variants.map(v => v.id),
@@ -1928,9 +1877,9 @@ export class ProductVariantService {
      * One Market of the Store per currency, which decides the tax basis of its base list: the
      * default Market first, then the first Market (by id) of each other currency.
      */
-    private async marketPerCurrency(ctx: RequestContext, storeId: ID): Promise<Market[]> {
-        const { market: defaultMarket } = await this.channelService.getStoreMirror(ctx, storeId);
-        const markets = await this.channelService.getStoreMarkets(ctx, storeId);
+    private async marketPerCurrency(ctx: RequestContext, store: Store): Promise<Market[]> {
+        const markets = await this.storeService.getStoreMarkets(ctx, store.id);
+        const defaultMarket = markets.find(m => idsAreEqual(m.id, store.defaultMarketId));
         const result = defaultMarket ? [defaultMarket] : [];
         for (const market of markets) {
             if (!result.some(m => m.currencyCode === market.currencyCode)) {
@@ -1941,18 +1890,16 @@ export class ProductVariantService {
     }
 
     /**
-     * Reads the status of the shop's Listing of each variant in the Store of the Channel, and returns
-     * a function which reads it again after a change. See `ChannelAssignmentService.trackListedValues()`.
+     * Reads the status of the shop's Listing of each variant in the Store, and returns a function
+     * which reads it again after a change. See `ChannelAssignmentService.trackListedValues()`.
      */
-    private async trackListingStatus(ctx: RequestContext, variants: ProductVariant[], channelId: ID) {
-        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, channelId);
-        const statusChanges = await this.channelAssignmentService.trackListedValues<ListingStatus>(
+    private trackListingStatus(ctx: RequestContext, variants: ProductVariant[], store: Store) {
+        return this.channelAssignmentService.trackListedValues<ListingStatus>(
             ctx,
             ProductVariant,
             variants.map(v => v.id),
             store.id,
         );
-        return { store, statusChanges };
     }
 
     /**
@@ -1967,10 +1914,10 @@ export class ProductVariantService {
         change: () => Promise<unknown>,
         options: { created?: boolean } = {},
     ) {
-        // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists.
         const trackers = [];
         for (const storeId of storeIds) {
-            trackers.push(await this.trackListingStatus(ctx, variants, storeId));
+            const store = await this.connection.getEntityOrThrow(ctx, Store, storeId);
+            trackers.push({ store, statusChanges: await this.trackListingStatus(ctx, variants, store) });
         }
         await change();
         for (const { store, statusChanges } of trackers) {
@@ -2008,31 +1955,26 @@ export class ProductVariantService {
 
     /**
      * Ensures a `stockOnHand: 0` StockLevel exists for each given variant at every StockLocation of
-     * the given channel. Idempotent, batched and concurrency-safe: it issues a single bulk insert
+     * the given Store: those it owns or is assigned to. Idempotent, batched and concurrency-safe: it issues a single bulk insert
      * with `orIgnore()`, so rows that already exist (unique productVariantId + stockLocationId) are
      * skipped at the DB level and never overwritten — even under concurrent assignment/create requests.
      */
-    private async ensureStockLevelsForChannel(
+    private async ensureStockLevelsForStore(
         ctx: RequestContext,
         variantIds: ID[],
-        channelId: ID,
+        storeId: ID,
     ): Promise<void> {
         if (variantIds.length === 0) {
             return;
         }
-        const stockLocations = await this.connection
-            .getRepository(ctx, StockLocation)
-            .createQueryBuilder('stockLocation')
-            .innerJoin('stockLocation.channels', 'channel')
-            .where('channel.id = :channelId', { channelId })
-            .getMany();
-        if (stockLocations.length === 0) {
+        const stockLocationIds = await this.stockLocationService.getStoreStockLocationIds(ctx, storeId);
+        if (stockLocationIds.length === 0) {
             return;
         }
         const newStockLevels = variantIds.flatMap(productVariantId =>
-            stockLocations.map(stockLocation => ({
+            stockLocationIds.map(stockLocationId => ({
                 productVariantId,
-                stockLocationId: stockLocation.id,
+                stockLocationId,
                 stockOnHand: 0,
                 stockAllocated: 0,
             })),
@@ -2050,56 +1992,29 @@ export class ProductVariantService {
             .execute();
     }
 
-    async removeProductVariantsFromChannel(
-        ctx: RequestContext,
-        input: RemoveProductVariantsFromChannelInput,
-    ): Promise<Array<Translated<ProductVariant>>> {
-        const hasPermission = await this.roleService.userHasPermissionOn(
-            ctx,
-            { storeId: input.channelId },
-            Permission.UpdateCatalog,
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const variants = await this.connection.findByIdsInChannel(
-            ctx,
-            ProductVariant,
-            input.productVariantIds,
-            getStoreIdOfRead(ctx),
-            {},
-        );
-        return this.removeVariantsFromChannel(ctx, variants, input.channelId);
-    }
-
     /**
      * @description
      * Puts the shop's Listing of ProductVariants which are in the Store on sale there, or takes it
      * off sale (`APPROVED` or `PAUSED`). A variant the Store lists without a Listing gets one. It
-     * publishes a {@link ListingEvent} for each variant. Requires the `UpdateCatalog` permission in
-     * the Store. The variants must be visible in the context; those which are not are ignored. Use
-     * `assignProductVariantsToChannel()` for variants not yet in the Store.
+     * publishes a {@link ListingEvent} for each variant. Requires the `UpdateCatalog` or
+     * `UpdateProduct` permission in the Store. The variants must be visible in the context; those
+     * which are not are ignored. Use `assignProductVariantsToChannel()` for variants not yet in the
+     * Store.
      *
      * @since 4.0.0
      */
     async setEnabledInStore(ctx: RequestContext, productVariantIds: ID[], storeId: ID, enabled: boolean) {
-        const hasPermission = await this.roleService.userHasPermissionOn(
-            ctx,
-            { storeId },
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
             Permission.UpdateCatalog,
-        );
+            Permission.UpdateProduct,
+        ]);
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const variants = await this.connection.findByIdsInChannel(
-            ctx,
-            ProductVariant,
-            productVariantIds,
-            getStoreIdOfRead(ctx),
-            { loadEagerRelations: false },
-        );
+        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
+        const variants = await findInCatalogOfRead(ctx, this.connection, ProductVariant, productVariantIds, {
+            loadEagerRelations: false,
+        });
         if (!variants.length) {
             return;
         }
@@ -2115,42 +2030,34 @@ export class ProductVariantService {
     }
 
     /**
-     * Removes the given ProductVariants from the Channel. The caller must have established that it may
-     * act on these variants: this method does not check permissions and does not scope the variants to
-     * the active Channel. `ProductService.removeProductsFromChannel()` calls it with the variants of a
-     * Product it has already loaded in the active Channel, so that the cascade removes every variant of
-     * that Product, including one which is no longer in the active Channel itself.
-     *
-     * The default-Channel guard lives here rather than in the public method, so that both callers keep
-     * it.
+     * Removes the shop's Listing of the given ProductVariants from the Store. The caller must have
+     * established that it may act on these variants: this method does not check permissions and
+     * does not scope the variants to the context. `ProductService.removeProductsFromStore()` calls
+     * it with the variants of a Product it has already read in the context, so that the cascade
+     * removes every variant of that Product, including one which the context does not read itself.
      *
      * @internal
      */
-    async removeVariantsFromChannel(
+    async removeVariantsFromStore(
         ctx: RequestContext,
         variants: ProductVariant[],
-        channelId: ID,
+        store: Store,
     ): Promise<Array<Translated<ProductVariant>>> {
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
-        const { store, statusChanges } = await this.trackListingStatus(ctx, variants, channelId);
+        const storeId = store.id;
+        const statusChanges = await this.trackListingStatus(ctx, variants, store);
         // A Store which lists a variant without a row keeps it as a paused member: see
-        // ChannelService.removeFromChannels(). It keeps its base price there, so that assigning it again
+        // ChannelAssignmentService.removeFromStores(). It keeps its base price there, so that assigning it again
         // puts it back on sale at that price.
-        // TODO(v4-channels P11-2): the Channel id is also the id of its Store while Channel exists.
         const implicitMembers = await this.channelAssignmentService.getStoreIdsWithImplicitMembership(
             ctx,
             ProductVariant,
             variants.map(v => v.id),
-            [channelId],
+            [storeId],
         );
         for (const variant of variants) {
-            await this.channelService.removeFromChannels(ctx, ProductVariant, variant.id, [channelId]);
+            await this.channelAssignmentService.removeFromStores(ctx, ProductVariant, variant.id, [storeId]);
             if (!implicitMembers.get(String(variant.id))?.length) {
-                // TODO(v4-channels P11-2): the Channel id is also the id of its Store while Channel exists.
-                await this.basePriceService.deleteStorePrices(ctx, [variant.id], channelId);
+                await this.basePriceService.deleteStorePrices(ctx, [variant.id], storeId);
             }
             // If none of the Product's variants has a Listing in the Store any more, remove the Product
             // from the Store
@@ -2164,16 +2071,15 @@ export class ProductVariantService {
                 // A Store which lists the Product without a row keeps it listed, without variants to
                 // buy, as it does before it prices them. So its row is left alone there, and assigning
                 // the variants again makes it purchasable. Removing the Product itself takes it off sale.
-                // TODO(v4-channels P11-2): the Channel id is also the id of its Store while Channel exists.
                 const implicit = await this.channelAssignmentService.getStoreIdsWithImplicitMembership(
                     ctx,
                     Product,
                     [variant.productId],
-                    [channelId],
+                    [storeId],
                 );
                 if (!implicit.get(String(variant.productId))?.length) {
-                    await this.channelService.removeFromChannels(ctx, Product, variant.productId, [
-                        channelId,
+                    await this.channelAssignmentService.removeFromStores(ctx, Product, variant.productId, [
+                        storeId,
                     ]);
                 }
             }
@@ -2264,7 +2170,7 @@ export class ProductVariantService {
         // https://github.com/vendurehq/vendure/issues/328
         const optionGroups = (
             await this.connection.getEntityOrThrow(ctx, Product, productId, {
-                channelId: getStoreIdOfRead(ctx),
+                storeId: getCatalogStoreIdOfRead(ctx),
                 relations: ['optionGroups', 'optionGroups.options'],
                 loadEagerRelations: false,
             })
@@ -2294,7 +2200,7 @@ export class ProductVariantService {
         if (optionIds.length === 0) return;
 
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
-            channelId: getStoreIdOfRead(ctx),
+            storeId: getCatalogStoreIdOfRead(ctx),
             relations: ['variants', 'variants.options'],
             loadEagerRelations: true,
         });

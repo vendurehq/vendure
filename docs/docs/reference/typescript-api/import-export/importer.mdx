@@ -2,7 +2,7 @@
 title: "Importer"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/importer.ts" sourceLine="69" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/importer.ts" sourceLine="84" packageName="@vendure/core" />
 
 Parses and imports Products using the CSV import format.
 
@@ -37,6 +37,14 @@ Parses the contents of the [product import CSV file](/developer-guide/importing-
 the resulting Product & ProductVariants, as well as any associated Assets, Facets & FacetValues.
 
 The `ctxOrLanguageCode` argument is used to specify the languageCode to be used when creating the Products.
+With a languageCode, the import runs in a global context: it imports global Products, with
+their prices in the currency of the only Store's default Market, or with several Stores of the
+oldest Market: a batch import has no client to ask, unlike the Admin API, which refuses a
+price without a currency for a global Product in a global context. With several Stores, such
+an import sets no stock, which is kept in the
+locations of a Store: the `stockOnHand` values are skipped with a warning. Pass a
+RequestContext of a Store to import Products owned by that Store, with their stock. See
+[FastImporterService](/reference/typescript-api/import-export/fast-importer-service#fastimporterservice).
 ### importProducts
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, rows: <a href='/reference/typescript-api/import-export/import-parser#parsedproductwithvariants'>ParsedProductWithVariants</a>[], onProgress: OnProgressFn) => Promise<string[]>`}   />

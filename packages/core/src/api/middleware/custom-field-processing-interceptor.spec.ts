@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest';
 
 import { ConfigService } from '../../config/config.service';
 import { CustomFieldConfig } from '../../config/custom-field/custom-field-types';
-import { Channel } from '../../entity/channel/channel.entity';
 import { internal_setRequestContext, RequestContext } from '../common/request-context';
 
 import {
@@ -112,7 +111,6 @@ describe('CustomFieldProcessingInterceptor with the buyerPrice queries', () => {
             req,
             new RequestContext({
                 apiType: 'shop',
-                channel: new Channel(),
                 authorizedAsOwnerOnly: false,
                 languageCode: LanguageCode.en,
                 isAuthorized: true,

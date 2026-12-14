@@ -1,7 +1,9 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { QueryRunner, Table } from 'typeorm';
+import { QueryRunner, Table, TableColumn } from 'typeorm';
+
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
 
 import { getExplicitIdClauses, MigrationSql, qualifiedTableName } from './migration-sql';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { StoreCatalogMigrationOptions, StoreCatalogMigrationResult } from './v4_0_stores_catalog';
 
 // The steps of migrateStoreCatalog() in v4_0_stores_catalog.ts: the owners of the catalog rows,
@@ -102,7 +104,7 @@ class CatalogSql extends MigrationSql {
         return `(${ownerAlias}.${e('ownerStoreId')} IS NOT NULL AND ${ownerAlias}.${e('ownerStoreId')} <> ${storeRef}
              AND EXISTS (SELECT 1 FROM ${this.tbl('channel')} dsc
                  INNER JOIN ${this.tbl('channel')} osc ON osc.${e('id')} = ${ownerAlias}.${e('ownerStoreId')}
-                 WHERE dsc.${e('id')} = ${storeRef} AND dsc.${e('code')} = '${DEFAULT_CHANNEL_CODE}'
+                 WHERE dsc.${e('id')} = ${storeRef} AND dsc.${e('code')} = '${V3_DEFAULT_CHANNEL_CODE}'
                  AND (osc.${e('sellerId')} = dsc.${e('sellerId')}
                      OR (osc.${e('sellerId')} IS NULL AND dsc.${e('sellerId')} IS NULL))))`;
     }
@@ -185,6 +187,8 @@ export async function prepareStoreCatalogMigrationRecord(queryRunner: QueryRunne
                 columns: [{ name: 'id', type: 'integer', isPrimary: true }],
             }),
         );
+        // A raw START TRANSACTION is for the native drivers only: the Aurora Data API driver
+        // starts its transactions through the API
         const type = queryRunner.connection.options.type;
         if ((type === 'mysql' || type === 'mariadb') && queryRunner.isTransactionActive) {
             await queryRunner.query('START TRANSACTION');
@@ -279,7 +283,7 @@ async function findDefaultStoreId(sql: CatalogSql): Promise<string> {
         `SELECT s.${e('id')} AS ${e('id')} FROM ${sql.tbl('store')} s
          INNER JOIN ${sql.tbl('channel')} c ON c.${e('id')} = s.${e('id')}
          WHERE c.${e('code')} = :code`,
-        { code: DEFAULT_CHANNEL_CODE },
+        { code: V3_DEFAULT_CHANNEL_CODE },
     );
     if (!rows.length) {
         throw new Error(
@@ -490,7 +494,7 @@ async function clearFacetValuesInCollectionFilters(sql: CatalogSql, defaultStore
                  INNER JOIN ${sql.tbl('channel')} d ON d.${e('code')} = :code
                  WHERE c.${e('sellerId')} = d.${e('sellerId')}
                      OR (c.${e('sellerId')} IS NULL AND d.${e('sellerId')} IS NULL)`,
-                { code: DEFAULT_CHANNEL_CODE },
+                { code: V3_DEFAULT_CHANNEL_CODE },
             )
         ).map(row => String(row.id)),
     );
@@ -677,13 +681,41 @@ export async function holdsNoValue(
             return [];
         }
         // A custom field with a default value holds it unless it was set
-        return [
-            column.default == null
-                ? `${value} IS NULL`
-                : `(${value} IS NULL OR ${value} = ${String(column.default)})`,
-        ];
+        const isDefault = equalsDefault(queryRunner, value, column);
+        return [isDefault ? `(${value} IS NULL OR ${isDefault})` : `${value} IS NULL`];
     });
     return conditions.length ? `(${conditions.join(' AND ')})` : '1 = 1';
+}
+
+/**
+ * The condition that the column at `value` holds its default, or `undefined` when the column has
+ * no default which can be compared: none, or an expression such as a function call. A value then
+ * counts as one of the row's own, so the row is kept.
+ *
+ * `TableColumn.default` is the SQL of the default: a number, a boolean or a quoted string. On
+ * MySQL, TypeORM quotes the default without escaping it, so a default with a quote in it, and an
+ * expression default, are not compared. A json column is compared as text, as Postgres has no `=`
+ * for json, and MySQL would compare a string with it as a JSON string.
+ */
+function equalsDefault(queryRunner: QueryRunner, value: string, column: TableColumn): string | undefined {
+    const literal = column.default == null ? undefined : String(column.default).trim();
+    const type = queryRunner.connection.options.type;
+    // TypeORM quotes a MySQL default without escaping it, and MySQL reads a backslash as an
+    // escape, so a quote or a backslash inside the string cannot be compared there
+    const stringLiteral = isMysqlDatabase(type) ? /^'[^'\\]*'$/ : /^'(?:[^']|'')*'$/;
+    if (
+        literal === undefined ||
+        !(/^-?\d+(\.\d+)?$/.test(literal) || /^(true|false)$/i.test(literal) || stringLiteral.test(literal))
+    ) {
+        return undefined;
+    }
+    if (column.type === 'json') {
+        const text = isPostgresDatabase(type) ? 'TEXT' : isMysqlDatabase(type) ? 'CHAR' : undefined;
+        if (text) {
+            return `CAST(${value} AS ${text}) = CAST(${literal} AS ${text})`;
+        }
+    }
+    return `${value} = ${literal}`;
 }
 
 /**

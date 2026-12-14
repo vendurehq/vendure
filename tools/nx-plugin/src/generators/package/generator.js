@@ -44,5 +44,4 @@ async function packageGenerator(tree, options) {
     }
 }
 
-module.exports = packageGenerator;
-module.exports.default = packageGenerator;
+module.exports = Object.assign(packageGenerator, { default: packageGenerator });

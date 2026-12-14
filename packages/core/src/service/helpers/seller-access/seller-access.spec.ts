@@ -1,7 +1,7 @@
 import { Permission } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
-import '../../../entity/index';
 
+import '../../../entity/index';
 import { RequestContext } from '../../../api/common/request-context';
 import { ListingStatus } from '../../../entity/listing/listing.entity';
 
@@ -112,16 +112,18 @@ describe('canSetListingStatus()', () => {
         ).toBe(false);
     });
 
-    it('checks the permission in a global context', () => {
+    it('checks the permission globally in a global context', () => {
         expect(canSetListingStatus(ctx(), pending, ListingStatus.APPROVED, global)).toBe(false);
-        expect(
-            canSetListingStatus(
-                ctx({ permissions: [Permission.ApproveListing] }),
-                pending,
-                ListingStatus.APPROVED,
-                global,
-            ),
-        ).toBe(true);
+        const targets: unknown[] = [];
+        const globalChecker = {
+            activeUserId: 'user',
+            userHasPermissions: (wanted: Permission[], target?: unknown) => {
+                targets.push(target);
+                return target === 'global' && wanted.includes(Permission.ApproveListing);
+            },
+        } as any;
+        expect(canSetListingStatus(globalChecker, pending, ListingStatus.APPROVED, global)).toBe(true);
+        expect(targets).toEqual(['global']);
     });
 
     it('lets trusted code without an active user make any change', () => {

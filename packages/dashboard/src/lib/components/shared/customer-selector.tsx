@@ -22,6 +22,7 @@ import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
 import { Plus, Users } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
+
 import { CustomFieldsForm } from './custom-fields-form.js';
 import { FormFieldWrapper } from './form-field-wrapper.js';
 
@@ -173,7 +174,10 @@ function CustomerSearch({
     );
 }
 
-function CreateCustomerForm({ onSubmit, onCancel }: Readonly<{ onSubmit: (input: CreateCustomerInput) => void; onCancel?: () => void }>) {
+function CreateCustomerForm({
+    onSubmit,
+    onCancel,
+}: Readonly<{ onSubmit: (input: CreateCustomerInput) => void; onCancel?: () => void }>) {
     const form = useForm<CreateCustomerFormValues>({
         resolver: zodResolver(createCustomerFormSchema),
         defaultValues: {
@@ -257,13 +261,7 @@ export function CustomerSelector(props: CustomerSelectorProps) {
 
     // When inline creation is not enabled, the trigger opens the customer search directly.
     if (!props.allowCreateNew) {
-        return (
-            <CustomerSearch
-                onSelect={props.onSelect}
-                trigger={label}
-                disabled={props.readOnly}
-            />
-        );
+        return <CustomerSearch onSelect={props.onSelect} trigger={label} disabled={props.readOnly} />;
     }
 
     return (

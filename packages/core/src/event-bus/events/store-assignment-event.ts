@@ -10,9 +10,7 @@ import { VendureEvent } from '../vendure-event';
  * entity, is assigned to Stores or removed from them. `storeIds` holds only the Stores whose
  * assignment changed, and `entity` is the entity as it was loaded before the change.
  *
- * The {@link StoreAssignmentService} publishes it. While Channel still exists, `ChannelService`
- * also publishes it when it assigns a Product or Collection, whose `channels` relation is keyed by
- * Store, alongside the deprecated {@link ChangeChannelEvent}.
+ * The {@link StoreAssignmentService} publishes it.
  *
  * @docsCategory events
  * @docsPage Event Types

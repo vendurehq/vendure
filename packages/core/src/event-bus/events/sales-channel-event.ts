@@ -18,8 +18,7 @@ type SalesChannelInputTypes =
 /**
  * @description
  * This event is fired whenever a {@link SalesChannel} is added, updated or deleted through the
- * {@link SalesChannelService}. The SalesChannel which mirrors a Channel is also written when the
- * Channel is, which publishes a {@link ChannelEvent} instead.
+ * {@link SalesChannelService}.
  *
  * @docsCategory events
  * @docsPage Event Types

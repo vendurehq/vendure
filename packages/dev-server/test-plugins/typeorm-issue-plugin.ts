@@ -39,7 +39,7 @@ export class TestResolver {
                     orderBy: { id: 'ASC' },
                     where: { deletedAt: null as any },
                     ctx,
-                    channelId: ctx.channelId,
+                    storeId: ctx.storeId,
                 },
             )
             .innerJoinAndSelect('productvariant.product', 'product', 'product.id = :productId', {

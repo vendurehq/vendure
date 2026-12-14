@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro';
 import {
     DashboardWidgetFilterComponentProps,
     Select,
@@ -6,7 +7,6 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@vendure/dashboard';
-import { Trans, useLingui } from '@lingui/react/macro';
 
 /**
  * The id under which this filter's value is exposed to widgets via

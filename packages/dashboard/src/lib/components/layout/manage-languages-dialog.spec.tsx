@@ -20,7 +20,7 @@ vi.mock('@/vdb/hooks/use-scope.js', () => {
     return { useScope: () => ({ scope: { kind: 'STORE', storeId: '1' }, market, refresh: () => {} }) };
 });
 vi.mock('@/vdb/hooks/use-sorted-languages.js', () => ({ useSortedLanguages: () => [] }));
-vi.mock('@/vdb/components/shared/channel-code-label.js', () => ({ ChannelCodeLabel: () => null }));
+vi.mock('@/vdb/components/shared/store-code-label.js', () => ({ StoreCodeLabel: () => null }));
 vi.mock('@/vdb/components/shared/language-selector.js', () => ({ LanguageSelector: () => null }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,6 +30,18 @@ const noLanguages = 'No global languages configured';
 const failed = 'Failed to load global settings';
 const text = () => document.body.textContent;
 const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 20)));
+/**
+ * Waits until the dialog shows the text. A fixed wait is not enough on a busy machine: the query's
+ * rejection and the renders after it can take longer than one tick.
+ */
+const waitForText = (expected: string) =>
+    vi.waitFor(
+        async () => {
+            await settle();
+            expect(text()).toContain(expected);
+        },
+        { timeout: 5_000, interval: 20 },
+    );
 
 // OSS-1799
 describe('ManageLanguagesDialog global settings', () => {
@@ -71,7 +83,7 @@ describe('ManageLanguagesDialog global settings', () => {
         query.mockRejectedValueOnce(new Error('Failed'));
         await open();
 
-        expect(text()).toContain(failed);
+        await waitForText(failed);
         expect(text()).not.toContain(noLanguages);
 
         let answer: (value: unknown) => void = () => {};
@@ -79,13 +91,12 @@ describe('ManageLanguagesDialog global settings', () => {
         const tryAgain = Array.from(document.querySelectorAll('button')).find(
             button => button.textContent === 'Try again',
         );
+        expect(tryAgain).toBeDefined();
         act(() => tryAgain?.click());
-        await settle();
-        expect(text()).toContain('Loading global settings...');
+        await waitForText('Loading global settings...');
 
         await act(async () => answer({ globalSettings: { id: '1', availableLanguages: ['en'] } }));
-        await settle();
-        expect(text()).toContain('Select Available Languages');
+        await waitForText('Select Available Languages');
         expect(text()).not.toContain(failed);
     });
 
@@ -93,6 +104,6 @@ describe('ManageLanguagesDialog global settings', () => {
         query.mockResolvedValue({ globalSettings: { id: '1', availableLanguages: [] } });
         await open();
 
-        expect(text()).toContain(noLanguages);
+        await waitForText(noLanguages);
     });
 });

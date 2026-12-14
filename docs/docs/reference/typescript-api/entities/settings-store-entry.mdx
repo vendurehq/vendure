@@ -6,7 +6,7 @@ generated: true
 
 An entity for storing arbitrary settings data with scoped isolation.
 This is used by the SettingsStore system to provide flexible key-value storage
-with support for user, channel, and custom scoping.
+with support for user, store, and custom scoping.
 
 ```ts title="Signature"
 class SettingsStoreEntry extends VendureEntity {
@@ -41,7 +41,7 @@ The JSON value stored for this setting
 
 <MemberInfo kind="property" type={`string | null`}   />
 
-The scope string that isolates this setting (e.g., 'user:123', 'channel:456', '')
+The scope string that isolates this setting (e.g., 'user:123', 'store:456', '')
 
 
 </div>

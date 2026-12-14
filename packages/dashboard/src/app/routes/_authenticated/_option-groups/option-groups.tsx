@@ -7,6 +7,7 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
+
 import { DeleteOptionGroupsBulkAction } from './components/option-group-bulk-actions.js';
 import { optionGroupListDocument } from './option-groups.graphql.js';
 

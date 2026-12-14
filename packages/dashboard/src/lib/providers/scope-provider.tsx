@@ -55,8 +55,6 @@ export type ScopeMarket = ResultOf<typeof scopeMarketFragment>;
  */
 export type ScopeSeller = ResultOf<typeof scopeSellerFragment>;
 
-type ActiveScopeResult = ResultOf<typeof activeScopeDocument>['activeScope'];
-
 /**
  * @description
  * The active scope of the Dashboard and the means to change it. See {@link useScope}.
@@ -74,11 +72,9 @@ export interface ScopeContextValue {
     market: ScopeMarket | undefined;
     /** The Seller of a Seller scope. */
     seller: ScopeSeller | undefined;
-    /** The SalesChannel of the active scope: the Store's default SalesChannel. */
-    salesChannel: ActiveScopeResult['salesChannel'] | undefined;
     /**
-     * True when the server treats the request as global. While Channel exists, that is also the
-     * case in the default Store.
+     * True when the server treats the request as global: in the global scope, also with a single
+     * Store, where the request names none.
      */
     isGlobal: boolean;
     /** True if the administrator has a global role assignment, so may pick the global scope. */
@@ -171,22 +167,31 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         id => !refusedKeys.has(getScopeTargetKey({ kind: 'SELLER', sellerId: id })),
     );
     const scopeChoiceMade = !!scopes && settingsReady && !stores.isLoading;
+    // The only Store the administrator can list, for the scope saved by a Dashboard before 4.0.0. A
+    // global administrator sees every Store, so it is the installation's only Store; the Stores of
+    // another administrator are those they are assigned to.
+    const soleStoreId = stores.totalItems === 1 ? stores.items[0]?.id : undefined;
+    const severalStores = stores.totalItems > 1;
 
     // Choose the scope once the role assignments, the saved settings and the first Stores are known
     React.useEffect(() => {
         if (!isAuthenticated || !scopeChoiceMade) {
             return;
         }
-        const savedScope = pickLastScope(getSavedScopes(settings), coverage, refusedKeys);
+        const savedScope = pickLastScope(getSavedScopes(settings, soleStoreId), coverage, refusedKeys);
         // A refused Market is dropped for this session, but stays saved
         const lastScope =
             savedScope && refusedMarketKeys.has(getScopeKey(savedScope))
                 ? { ...savedScope, marketCode: undefined }
                 : savedScope;
-        const chosen = chooseDefaultScope({ lastScope, coverage, firstStoreId, firstSellerId });
-        // Without a Store, for example when the Stores could not be loaded, a global admin is not
-        // put in the global scope unless they chose it
-        if (!chosen || (chosen.kind === 'GLOBAL' && lastScope?.kind !== 'GLOBAL')) {
+        const chosen = chooseDefaultScope({
+            lastScope,
+            coverage,
+            firstStoreId,
+            firstSellerId,
+            severalStores,
+        });
+        if (!chosen) {
             return;
         }
         if (getScopeKey(chosen) !== getScopeKey(readStoredScope())) {
@@ -211,6 +216,8 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         refusedMarketKeys,
         firstStoreId,
         firstSellerId,
+        soleStoreId,
+        severalStores,
         scopeKey,
         applyScope,
         setActiveScope,
@@ -258,7 +265,6 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
             store: active?.store ?? undefined,
             market: active?.market ?? active?.store?.defaultMarket ?? undefined,
             seller: active?.seller ?? undefined,
-            salesChannel: active?.salesChannel ?? undefined,
             isGlobal: active?.isGlobal ?? scope?.kind === 'GLOBAL',
             canUseGlobal: coverage.global,
             coverage,

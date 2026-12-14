@@ -447,7 +447,7 @@ import { JobQueue, JobQueueService,
 @Injectable()
 class ProductExportService implements OnModuleInit {
 
-    private jobQueue: JobQueue<{ channelToken: string; languageCode: LanguageCode; }>; // [!code highlight]
+    private jobQueue: JobQueue<{ storeId: ID; languageCode: LanguageCode; }>; // [!code highlight]
 
     constructor(private jobQueueService: JobQueueService,
                 private requestContextService: RequestContextService) {
@@ -459,7 +459,8 @@ class ProductExportService implements OnModuleInit {
             process: async job => {
                 // Reconstruct the RequestContext from the passed data // [!code highlight]
                 const ctx = await this.requestContextService.create({ // [!code highlight]
-                    channelOrToken: job.data.channelToken, // [!code highlight]
+                    apiType: 'admin', // [!code highlight]
+                    store: job.data.storeId, // [!code highlight]
                     languageCode: job.data.languageCode, // [!code highlight]
                 }) // [!code highlight]
                 // ... logic to export the product omitted for brevity
@@ -470,7 +471,7 @@ class ProductExportService implements OnModuleInit {
     exportAllProducts(ctx: RequestContext) {
         // Pass only the necessary data // [!code highlight]
         return this.jobQueue.add({ // [!code highlight]
-            channelId: ctx.channel.token, // [!code highlight]
+            storeId: ctx.storeId, // [!code highlight]
             languageCode: ctx.languageCode // [!code highlight]
         }); // [!code highlight]
     }

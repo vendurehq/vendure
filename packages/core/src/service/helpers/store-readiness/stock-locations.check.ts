@@ -2,42 +2,41 @@ import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { StockLocationService } from '../../services/stock-location.service';
-import { getStoreIdOfChannel } from '../utils/owner-scope';
 import { isInStockLocationList } from '../utils/stock-location-list';
 
 import {
     adminToolPath,
-    ChannelReadinessInput,
-    inChannel,
+    inStore,
     StoreReadinessFinding,
+    StoreReadinessInput,
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
 
-export const noStockLocation = defineError<{ channel: Channel }>({
-    code: 'store.channel.no-stock-location',
+export const noStockLocation = defineError<{ store: Store }>({
+    code: 'store.no-stock-location',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel }) =>
-        `Channel "${channel.code}" has no stock location, so stock cannot be allocated to its orders.`,
+    message: ({ store }) =>
+        `Store "${store.code}" has no stock location, so stock cannot be allocated to its orders.`,
     fix: () => [
         {
             path: adminToolPath('create_stock_location'),
             input: { input: { name: 'Default stock location' } },
-            description: 'Create a stock location in the active channel.',
+            description: 'Create a stock location in the active store.',
         },
     ],
 });
 
-/** The Channel has a stock location assigned. */
+/** The Store has a stock location assigned. */
 export async function checkStockLocations(
-    input: ChannelReadinessInput,
+    input: StoreReadinessInput,
     stockLocationService: StockLocationService,
 ): Promise<StoreReadinessFinding[]> {
-    const { ctx, channel } = input;
+    const { ctx, store } = input;
     const { totalItems } = await stockLocationService.findAll(ctx, { take: 1 });
     if (totalItems > 0) {
         return [];
@@ -45,20 +44,19 @@ export async function checkStockLocations(
     const finding = toFinding(
         noStockLocation,
         StoreReadinessSeverity.ERROR,
-        { channel },
-        { channelId: channel.id, dashboardUrl: '/stock-locations' },
+        { store },
+        { storeId: store.id, dashboardUrl: '/stock-locations' },
     );
-    return [{ ...finding, fixes: inChannel(input, finding.fixes) }];
+    return [{ ...finding, fixes: inStore(input, finding.fixes) }];
 }
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_market tool.
-export const noMarketStockLocation = defineError<{ channel: Channel; market: Market }>({
+export const noMarketStockLocation = defineError<{ store: Store; market: Market }>({
     code: 'store.market.no-stock-location',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, market }) =>
-        `Market "${market.code}" of channel "${channel.code}" lists only stock locations which the ` +
-        `channel does not have, so stock cannot be allocated to its orders. Change its ` +
-        `"stockLocationIds" with the updateMarket mutation, or assign a listed location to the channel.`,
+    message: ({ store, market }) =>
+        `Market "${market.code}" of store "${store.code}" lists only stock locations which the ` +
+        `store does not have, so stock cannot be allocated to its orders. Change its ` +
+        `"stockLocationIds" with the updateMarket mutation, or add a listed location to the store.`,
 });
 
 /**
@@ -66,17 +64,14 @@ export const noMarketStockLocation = defineError<{ channel: Channel; market: Mar
  * stock location at all is reported by {@link checkStockLocations}.
  */
 export async function checkMarketStockLocations(
-    { ctx, channel, markets }: ChannelReadinessInput,
+    { ctx, store, storeId, markets }: StoreReadinessInput,
     stockLocationService: StockLocationService,
 ): Promise<StoreReadinessFinding[]> {
     const narrowed = markets.filter(market => market.stockLocations.length > 0);
     if (narrowed.length === 0) {
         return [];
     }
-    const storeLocationIds = await stockLocationService.getStoreStockLocationIds(
-        ctx,
-        getStoreIdOfChannel(channel.id),
-    );
+    const storeLocationIds = await stockLocationService.getStoreStockLocationIds(ctx, storeId);
     if (storeLocationIds.length === 0) {
         return [];
     }
@@ -91,22 +86,21 @@ export async function checkMarketStockLocations(
             toFinding(
                 noMarketStockLocation,
                 StoreReadinessSeverity.ERROR,
-                { channel, market },
-                { channelId: channel.id },
+                { store, market },
+                { storeId: store.id },
             ),
         );
 }
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_sales_channel tool.
 export const noSalesChannelStockLocation = defineError<{
-    channel: Channel;
+    store: Store;
     salesChannel: SalesChannel;
     market: Market;
 }>({
     code: 'store.sales-channel.no-stock-location',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, salesChannel, market }) =>
-        `SalesChannel "${salesChannel.code}" of channel "${channel.code}" lists no stock location ` +
+    message: ({ store, salesChannel, market }) =>
+        `SalesChannel "${salesChannel.code}" of store "${store.code}" lists no stock location ` +
         `which serves its Market "${market.code}", so stock cannot be allocated to its orders there. ` +
         `Change its "stockLocationIds" with the updateSalesChannel mutation.`,
 });
@@ -117,13 +111,12 @@ export const noSalesChannelStockLocation = defineError<{
  * {@link checkMarketStockLocations}.
  */
 export async function checkSalesChannelStockLocations(
-    { ctx, channel, markets }: ChannelReadinessInput,
+    { ctx, store, storeId, markets }: StoreReadinessInput,
     {
         connection,
         stockLocationService,
     }: { connection: TransactionalConnection; stockLocationService: StockLocationService },
 ): Promise<StoreReadinessFinding[]> {
-    const storeId = getStoreIdOfChannel(channel.id);
     const salesChannels = await connection.getRepository(ctx, SalesChannel).find({
         where: { storeId },
         relations: { stockLocations: true, allowedMarkets: true },
@@ -152,8 +145,8 @@ export async function checkSalesChannelStockLocations(
                     toFinding(
                         noSalesChannelStockLocation,
                         StoreReadinessSeverity.ERROR,
-                        { channel, salesChannel, market },
-                        { channelId: channel.id },
+                        { store, salesChannel, market },
+                        { storeId: store.id },
                     ),
                 );
             }

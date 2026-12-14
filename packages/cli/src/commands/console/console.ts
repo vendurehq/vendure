@@ -31,8 +31,8 @@ import {
     matchesOrganization,
 } from '../../auth/credential.js';
 import { CliCommandExit } from '../../shared/cli-command-exit.js';
-
 import { isCliMadeError } from '../../shared/cli-made-error.js';
+
 import { ConsoleCliError } from './console-cli-error.js';
 import {
     ConsoleLinkContext,

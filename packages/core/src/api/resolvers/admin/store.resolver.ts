@@ -10,27 +10,14 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
-import { Market } from '../../../entity/market/market.entity';
-import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { StoreService } from '../../../service/services/store.service';
+import { ActiveScope } from '../../common/active-scope';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
-
-/**
- * The scope of an Admin API request, as the ActiveScope type returns it.
- */
-interface ActiveScope {
-    isGlobal: boolean;
-    store?: Store;
-    market?: Market;
-    salesChannel?: SalesChannel;
-    seller?: Seller;
-}
 
 @Resolver('Store')
 export class StoreResolver {
@@ -47,7 +34,10 @@ export class StoreResolver {
         @Args() args: QueryStoresArgs,
         @Relations(Store) relations: RelationPaths<Store>,
     ): Promise<PaginatedList<Store>> {
-        return this.storeService.findCovered(ctx, args.options || undefined, { relations });
+        return this.storeService.findCovered(ctx, args.options || undefined, {
+            relations,
+            poolId: args.poolId ?? undefined,
+        });
     }
 
     @Query()
@@ -59,7 +49,6 @@ export class StoreResolver {
     @Query()
     @Allow(Permission.Authenticated)
     activeScope(@Ctx() ctx: RequestContext): ActiveScope {
-        // TODO(v4-channels P11-2): a context in the default Channel is global and has the default Store; a global scope will have no Store.
         return {
             isGlobal: ctx.isGlobal,
             store: ctx.store,

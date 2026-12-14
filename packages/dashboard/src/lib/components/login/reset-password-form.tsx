@@ -2,6 +2,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Card, CardContent } from '@/vdb/components/ui/card.js';
 import { PasswordInput } from '@/vdb/components/ui/password-input.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, VariablesOf } from '@/vdb/graphql/graphql.js';
 import { cn } from '@/vdb/lib/utils.js';
@@ -11,7 +12,6 @@ import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import * as React from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Spinner } from '@/vdb/components/ui/spinner.js';
 
 import { useLoginExtensions } from '../../framework/extension-api/use-login-extensions.js';
 import { LogoMark } from '../shared/logo-mark.js';
@@ -117,8 +117,8 @@ export function ResetPasswordForm({ className, token, onSuccess, ...props }: Res
                                 </h1>
                                 <p className="text-sm text-muted-foreground">
                                     <Trans>
-                                        Password reset links are only valid for a limited time. Request a
-                                        new one to reset your password.
+                                        Password reset links are only valid for a limited time. Request a new
+                                        one to reset your password.
                                     </Trans>
                                 </p>
                             </div>

@@ -1,5 +1,6 @@
 import { CurrencyCode, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
+
 import type { RequestContext } from '../../api/common/request-context';
 import type { Order } from '../../entity/order/order.entity';
 import type { OrderPriceSnapshot } from '../../service/helpers/order-pricing/order-price-snapshot';

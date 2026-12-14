@@ -20,6 +20,7 @@ import { RoleScope } from '@/vdb/utils/role-grants.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
+
 import { PermissionsTableGrid } from './components/permissions-table-grid.js';
 import { RoleOwnerLabel } from './components/role-owner-label.js';
 import { RoleOwnerPicker } from './components/role-owner-picker.js';

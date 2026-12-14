@@ -9,6 +9,7 @@ import {
 } from '@/vdb/components/ui/sheet.js';
 import { Trans } from '@lingui/react/macro';
 import { PanelLeftOpen } from 'lucide-react';
+
 import { CustomerGroupMembersTable } from './customer-group-members-table.js';
 
 export interface CustomerGroupMembersSheetProps {

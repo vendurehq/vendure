@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { Job } from '../../../job-queue/job';
-import { emptySearchIndexScope, SearchIndexScope } from '../indexer/search-index-scope';
+import {
+    emptySearchIndexScope,
+    resolveMarketSelection,
+    SearchIndexScope,
+} from '../indexer/search-index-scope';
 
 import { SearchIndexJobBuffer } from './search-index-job-buffer';
 
@@ -39,7 +43,9 @@ describe('SearchIndexJobBuffer', () => {
         expect(reduced.map(j => j.data.type)).toEqual(['update-asset', 'update-scope']);
         const merged = reduced[1].data;
         expect(merged.ctx).toEqual({ a: 1 });
-        expect(merged.scope.markets).toEqual([
+        expect(
+            merged.scope.markets.map(m => ({ ...m, variants: resolveMarketSelection(merged.scope, m) })),
+        ).toEqual([
             { marketId: 11, storeId: 1, variants: { productIds: [], variantIds: [1, 2, 3] } },
             { marketId: 12, storeId: 1, variants: { productIds: [], variantIds: [1] } },
         ]);

@@ -1,12 +1,12 @@
 {
     "compilerOptions": {
         "target": "es2020",
-        "module": "commonjs",
+        "module": "nodenext",
         "lib": ["es2020"],
         "strict": true,
         "esModuleInterop": true,
         "skipLibCheck": true,
-        "moduleResolution": "node",
+        "moduleResolution": "nodenext",
         "experimentalDecorators": true,
         "emitDecoratorMetadata": true,
         "paths": {
