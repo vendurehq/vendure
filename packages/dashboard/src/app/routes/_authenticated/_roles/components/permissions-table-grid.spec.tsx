@@ -8,6 +8,9 @@ import { PermissionsTableGrid, withPermissionsAppliedAt } from './permissions-ta
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// Sections which a single test adds after the ones below
+const moreSections = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+
 vi.mock('@/vdb/hooks/use-grouped-permissions.js', () => ({
     useGroupedPermissions: () => [
         {
@@ -47,6 +50,7 @@ vi.mock('@/vdb/hooks/use-grouped-permissions.js', () => ({
                 },
             ],
         },
+        ...moreSections,
     ],
 }));
 
@@ -75,6 +79,7 @@ describe('PermissionsTableGrid', () => {
             root.unmount();
         });
         container.remove();
+        moreSections.length = 0;
         vi.unstubAllGlobals();
         vi.unstubAllEnvs();
         vi.restoreAllMocks();
@@ -164,6 +169,44 @@ describe('PermissionsTableGrid', () => {
             toggleAll[0].click();
         });
         expect(onChange).toHaveBeenCalledWith(['ReadProduct', 'CreateProduct', 'UpdateProduct']);
+    });
+
+    it('keeps the focused switch when a change of owner drops the section above it', async () => {
+        const i18n = productionI18n({});
+        const renderFor = (ownerKind: 'GLOBAL' | 'SELLER') =>
+            act(async () => {
+                root.render(
+                    <I18nProvider i18n={i18n}>
+                        <PermissionsTableGrid value={[]} onChange={() => undefined} ownerKind={ownerKind} />
+                    </I18nProvider>,
+                );
+            });
+        await renderFor('GLOBAL');
+        const switches = container.querySelectorAll<HTMLElement>('[role="switch"]');
+        const superAdmin = switches[switches.length - 1];
+        superAdmin.focus();
+
+        // No Product permission applies to a Seller
+        await renderFor('SELLER');
+        expect(container.querySelectorAll('[role="switch"]')).toHaveLength(1);
+        expect(container.querySelector('[role="switch"]')).toBe(superAdmin);
+        expect(document.activeElement).toBe(superAdmin);
+    });
+
+    it('keeps a permission apart from a group with the same label', async () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const permission = (name: string) => ({ name, description: name, assignable: true });
+        moreSections.push(
+            { id: 'section-foo', label: 'Foo', description: 'Foo', permissions: [permission('Foo')] },
+            { id: 'section-foo', label: 'Foo', description: 'Foo', permissions: [permission('ReadFoo')] },
+        );
+        await render(productionI18n({}));
+
+        const ids = Array.from(container.querySelectorAll('[id]'), element => element.id);
+        expect(new Set(ids).size).toBe(ids.length);
+        expect(container.querySelectorAll('[role="group"][aria-label="Foo"]')).toHaveLength(2);
+        // React reports a duplicate key as an error
+        expect(error).not.toHaveBeenCalled();
     });
 
     it('shows disabled switches and no "Toggle all" when read-only', async () => {

@@ -88,9 +88,10 @@ export function PermissionsTableGrid({
                 role="list"
                 className="grid grid-cols-1 -ms-(--card-ps) -me-(--card-px) @min-[50.5rem]:grid-cols-[15.25rem_repeat(4,auto)]"
             >
-                {groupedPermissions.map((section, index) => (
+                {groupedPermissions.map(section => (
                     <ListRow
-                        key={index}
+                        // A permission and a group can have the same label, and then the same id
+                        key={`${section.permissions[0].name === section.label ? 'permission' : 'group'}-${section.label}`}
                         role="listitem"
                         className="col-span-full grid grid-cols-subgrid gap-0 pe-2 @min-[50.5rem]:border-border/50"
                     >
