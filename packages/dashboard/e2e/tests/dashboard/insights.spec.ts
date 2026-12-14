@@ -38,7 +38,7 @@ test.describe('Dashboard Insights', () => {
             await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
             // OSS-1943: the page can replace the chart after its first render, and a detached axis
             // measures 0px. So each attempt finds the axis and measures it in one synchronous call.
-            // It waits for a rendered axis only, and returns the clearance whatever its value.
+            // It waits for a visible axis only, and returns the clearance whatever its value.
             const measurement = await page.waitForFunction(
                 () => {
                     const axis = document.querySelector('.recharts-yAxis');
@@ -48,10 +48,14 @@ test.describe('Dashboard Insights', () => {
                     const labels = Array.from(axis?.querySelectorAll('text') ?? [], label =>
                         label.getBoundingClientRect(),
                     );
+                    // A label with `visibility: hidden` still has a size.
+                    const isFirstLabelVisible = axis
+                        ?.querySelector('text')
+                        ?.checkVisibility({ visibilityProperty: true });
                     // The line is vertical, so its width can be 0.
                     const isRendered =
                         !!line?.height &&
-                        labels.length > 0 &&
+                        !!isFirstLabelVisible &&
                         labels.every(label => label.width > 0 && label.height > 0);
                     return isRendered
                         ? { clearance: Math.min(...labels.map(label => line.left - label.right)) }
