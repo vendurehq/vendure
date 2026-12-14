@@ -64,19 +64,27 @@ function FeaturedAsset({
     onSelectAssets,
     onPreviewAsset,
 }: FeaturedAssetProps) {
+    const { t } = useLingui();
     return (
         <div
             data-testid="entity-assets-featured"
             className={`flex items-center justify-center ${compact ? 'h-40' : 'h-64'} border border-dashed rounded-md`}
         >
             {featuredAsset ? (
-                <VendureImage
-                    asset={featuredAsset}
-                    mode="crop"
-                    preset="small"
+                <Button
+                    variant="link"
+                    // eslint-disable-next-line vendure/button-repaint-syntax -- OSS-1775: the design system has no pressable image tile
+                    className="h-full max-w-full rounded-sm border-0 p-0 active:scale-none"
+                    aria-label={t`Preview of ${featuredAsset.name}`}
                     onClick={() => onPreviewAsset(featuredAsset)}
-                    className="max-w-full max-h-full object-contain cursor-pointer"
-                />
+                >
+                    <VendureImage
+                        asset={featuredAsset}
+                        mode="crop"
+                        preset="small"
+                        className="max-w-full max-h-full object-contain"
+                    />
+                </Button>
             ) : (
                 <div
                     className="flex flex-col items-center justify-center text-muted-foreground cursor-pointer"
@@ -197,6 +205,7 @@ export function EntityAssets({
     multiSelect = true,
     onChange,
 }: EntityAssetsProps) {
+    const { t } = useLingui();
     const [assets, setAssets] = useState<Asset[]>([...initialAssets]);
     const [featuredAsset, setFeaturedAsset] = useState<Asset | undefined | null>(initialFeaturedAsset);
     const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -360,18 +369,21 @@ export function EntityAssets({
                 <div data-asset-count={many ? 'many' : 'few'} className="flex items-start gap-2">
                     {featuredAsset && (
                         // Two thumbnail rows and the gap between them.
-                        <div
+                        <Button
+                            variant="link"
                             data-testid="entity-assets-featured"
-                            className="size-34 shrink-0 overflow-hidden rounded-md border bg-muted"
+                            // eslint-disable-next-line vendure/button-repaint-syntax -- OSS-1775: the design system has no pressable image tile
+                            className="size-34 cursor-zoom-in overflow-hidden rounded-md border-border bg-muted bg-clip-border p-0 active:scale-none"
+                            aria-label={t`Preview of ${featuredAsset.name}`}
+                            onClick={() => setPreviewAsset(featuredAsset)}
                         >
                             <VendureImage
                                 asset={featuredAsset}
                                 mode="crop"
                                 preset="small"
-                                onClick={() => setPreviewAsset(featuredAsset)}
-                                className="size-full object-cover cursor-zoom-in"
+                                className="size-full object-cover"
                             />
-                        </div>
+                        </Button>
                     )}
                     <AssetList
                         assets={assets}
