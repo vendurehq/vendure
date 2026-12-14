@@ -1,109 +1,41 @@
-import { setupI18n } from '@lingui/core';
-import { I18nProvider } from '@lingui/react';
 import { composeStories } from '@storybook/react-vite';
-import { act, type ComponentType } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { RESET_STORY_ARGS, STORY_ARGS_UPDATED, UPDATE_STORY_ARGS } from 'storybook/internal/core-events';
+import { act } from 'react';
+import { RESET_STORY_ARGS } from 'storybook/internal/core-events';
 import { addons } from 'storybook/preview-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+    type Args,
+    click,
+    container,
+    controls,
+    enterText,
+    type Example,
+    open,
+    reset,
+    returnArgs,
+    setControls,
+    setupFieldStoryTests,
+} from '../../../../.storybook/field-story-test.js';
 
 import * as passwordFormInputStories from './password-form-input.stories.js';
 import * as textInputStories from './text-input.stories.js';
 import * as textareaInputStories from './textarea-input.stories.js';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const { Playground: TextPlayground, LongText: TextLongText } = composeStories(textInputStories);
 const { Playground: TextareaPlayground, LongText: TextareaLongText } = composeStories(textareaInputStories);
 const { Playground: PasswordPlayground, ChangePassword } = composeStories(passwordFormInputStories);
 
-type Args = Record<string, unknown>;
-type Example = ComponentType<any> & { id: string; args: Args };
-type Field = HTMLInputElement | HTMLTextAreaElement;
-
-const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 const channel = addons.getChannel();
 
-let container: HTMLDivElement;
-let root: Root;
-let rejections: string[];
-let Story: Example;
-/** What Controls shows. Storybook updates it at once and renders the story later. */
-let controls: Args;
+setupFieldStoryTests();
 
-// `register()` gives an async handler, so its error on a plain value arrives as a rejection
-const onRejection = (reason: unknown) => rejections.push(String(reason));
-const onArgsUpdate = ({ storyId, updatedArgs }: { storyId: string; updatedArgs: Args }) => {
-    if (storyId === Story.id) {
-        controls = { ...controls, ...updatedArgs };
-    }
-};
-
-beforeEach(() => {
-    rejections = [];
-    process.on('unhandledRejection', onRejection);
-    channel.on(UPDATE_STORY_ARGS, onArgsUpdate);
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-});
-
-afterEach(async () => {
-    act(() => root.unmount());
-    container.remove();
-    channel.off(UPDATE_STORY_ARGS, onArgsUpdate);
-    await new Promise(resolve => setTimeout(resolve));
-    process.off('unhandledRejection', onRejection);
-    expect(rejections).toEqual([]);
-});
-
-async function renderArgs(args: Args) {
-    await act(async () =>
-        root.render(
-            <I18nProvider i18n={i18n}>
-                <Story key={Story.id} {...args} />
-            </I18nProvider>,
-        ),
-    );
-}
-
-async function open(example: Example) {
-    Story = example;
-    controls = { ...example.args };
-    await renderArgs(controls);
-}
-
-/** Storybook can render older args after a newer edit, but always reports the args it holds by then */
-async function returnArgs(renderedArgs = controls) {
-    await renderArgs(renderedArgs);
-    await act(async () => channel.emit(STORY_ARGS_UPDATED, { storyId: Story.id, args: controls }));
-}
-
-async function setControls(args: Args) {
-    controls = { ...controls, ...args };
-    await returnArgs();
-}
-
-/** Storybook also resets the args that have no initial value */
-async function reset() {
-    await act(async () => channel.emit(RESET_STORY_ARGS, { storyId: Story.id }));
-    await setControls({
-        ...Object.fromEntries(Object.keys(controls).map(key => [key, undefined])),
-        ...Story.args,
-    });
-}
-
-const fields = () => Array.from(container.querySelectorAll<Field>('input, textarea'));
+const fields = () =>
+    Array.from(container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea'));
 const field = () => fields()[0];
 const values = () => fields().map(({ value }) => value);
 
-async function enter(text: string, element = field()) {
-    await act(async () => {
-        // React ignores an input event when the value was set through its own setter
-        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value')?.set?.call(element, text);
-        element.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-}
+const enter = (text: string, element = field()) => enterText(element, text);
 
 // OSS-1939: these examples passed form event handlers to inputs that report a value
 describe.each([
@@ -169,6 +101,14 @@ it('TextInput shows the placeholder from Controls', async () => {
     expect(field()).toMatchObject({ value: '', placeholder: 'Sample placeholder' });
 });
 
+it.each([
+    ['TextInput', TextLongText],
+    ['TextareaInput', TextareaLongText],
+])('%s LongText starts with a long text', async (_name, example: Example) => {
+    await open(example);
+    expect(field().value.length).toBeGreaterThan(200);
+});
+
 describe('PasswordFormInput examples', () => {
     /** Everything the example sends to Storybook, which Controls, the page link and addons can read */
     let sent: string[];
@@ -180,7 +120,15 @@ describe('PasswordFormInput examples', () => {
             emit(...event);
         });
     });
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    const enterAll = async (...texts: string[]) => {
+        for (const [index, text] of texts.entries()) {
+            await enter(text, fields()[index]);
+        }
+    };
 
     it('Playground keeps the typed password out of Controls and events', async () => {
         await open(PasswordPlayground);
@@ -194,30 +142,93 @@ describe('PasswordFormInput examples', () => {
         expect(sent).toEqual([]);
     });
 
-    it('Playground follows the value control and Reset, and keeps an edit when it is disabled', async () => {
+    it('Playground offers only fixed initial passwords in Controls', () => {
+        expect(PasswordPlayground.argTypes).toMatchObject({
+            value: { options: ['', 'secret123'], control: { type: 'inline-radio' } },
+        });
+    });
+
+    it('Playground takes a new initial password, and keeps an edit when it is disabled', async () => {
         await open(PasswordPlayground);
         await enter('dummy-typed');
         await setControls({ disabled: true });
         expect(field()).toMatchObject({ value: 'dummy-typed', disabled: true });
         await setControls({ disabled: false });
+        expect(field()).toMatchObject({ value: 'dummy-typed', disabled: false });
 
-        await setControls({ value: 'dummy-initial' });
-        expect(field()).toMatchObject({ value: 'dummy-initial', disabled: false });
+        await setControls({ value: '' });
+        expect(field().value).toBe('');
         await enter('dummy-typed');
-        await reset();
-        expect(field().value).toBe('secret123');
-
-        // Reset also works when no control changed
-        await enter('dummy-typed');
-        await reset();
+        await setControls({ value: 'secret123' });
         expect(field().value).toBe('secret123');
         expect(sent.join()).not.toContain('dummy-typed');
     });
 
+    it('Playground returns to the initial password on a full Reset and on a reset of value', async () => {
+        await open(PasswordPlayground);
+        await setControls({ value: '' });
+        await enter('dummy-typed');
+        await setControls({ disabled: true });
+        await reset();
+        expect(field()).toMatchObject({ value: 'secret123', disabled: false });
+
+        // Both also work when no control changed
+        for (const argNames of [undefined, ['value'], ['disabled', 'value']]) {
+            await enter('dummy-typed');
+            await reset(argNames);
+            expect(field().value).toBe('secret123');
+        }
+        expect(sent.join()).not.toContain('dummy-typed');
+    });
+
+    it('ChangePassword clears all three passwords on a full Reset only', async () => {
+        await open(ChangePassword);
+        await enterAll('dummy-current', 'dummy-new', 'dummy-confirm');
+        await setControls({ disabled: true });
+        await reset(['value']);
+        expect(values()).toEqual(['dummy-current', 'dummy-new', 'dummy-confirm']);
+
+        await reset();
+        expect(values()).toEqual(['', '', '']);
+        expect(fields().map(({ disabled }) => disabled)).toEqual([false, false, false]);
+        expect(sent.join()).not.toContain('dummy');
+    });
+
+    it.each([
+        ['Playground', PasswordPlayground, ['dummy-typed']],
+        ['ChangePassword', ChangePassword, ['dummy-current', 'dummy-new', 'dummy-confirm']],
+    ])('%s keeps the typed passwords on a reset of other args or stories', async (_name, example, typed) => {
+        await open(example);
+        await enterAll(...typed);
+        await setControls({ disabled: true });
+
+        await reset([]);
+        expect(values()).toEqual(typed);
+        expect(field().disabled).toBe(true);
+        await reset(['disabled']);
+        expect(values()).toEqual(typed);
+        expect(field().disabled).toBe(false);
+        // The names of the form fields are not args
+        await reset(['password', 'currentPassword', 'newPassword', 'confirmPassword']);
+        expect(values()).toEqual(typed);
+        await act(async () => channel.emit(RESET_STORY_ARGS, { storyId: 'another--story' }));
+        expect(values()).toEqual(typed);
+    });
+
+    it('stops listening for resets when the example closes', async () => {
+        const listeners = () => channel.listenerCount(RESET_STORY_ARGS);
+        const before = listeners();
+        await open(PasswordPlayground);
+        expect(listeners()).toBe(before + 1);
+        await open(TextPlayground);
+        expect(listeners()).toBe(before);
+    });
+
+    // A guard against removing the settings. Only a browser can check what the addons then send
     it.each([
         ['Playground', PasswordPlayground],
         ['ChangePassword', ChangePassword],
-    ])('%s keeps the typed password out of the accessibility report and the Docs code', (_name, example) => {
+    ])('%s sets noHtml for the accessibility addon and the code source type for Docs', (_name, example) => {
         expect(example.parameters).toMatchObject({
             a11y: { config: { noHtml: true } },
             docs: { source: { type: 'code' } },
@@ -229,9 +240,9 @@ describe('PasswordFormInput examples', () => {
         await enter('dummy-typed');
         const toggle = () => container.querySelector('button') as HTMLButtonElement;
         expect(field().type).toBe('password');
-        await act(async () => toggle().click());
+        await click(toggle());
         expect(field()).toMatchObject({ type: 'text', value: 'dummy-typed' });
-        await act(async () => toggle().click());
+        await click(toggle());
         expect(field()).toMatchObject({ type: 'password', value: 'dummy-typed' });
     });
 
@@ -253,10 +264,6 @@ describe('PasswordFormInput examples', () => {
         await setControls({ disabled: true });
         expect(fields().map(({ disabled }) => disabled)).toEqual([true, true, true]);
         expect(values()).toEqual(['dummy-current', '', 'dummy-confirm']);
-
-        await reset();
-        expect(fields().map(({ disabled }) => disabled)).toEqual([false, false, false]);
-        expect(values()).toEqual(['', '', '']);
         expect(sent.join()).not.toContain('dummy');
     });
 });

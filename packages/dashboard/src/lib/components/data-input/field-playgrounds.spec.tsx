@@ -1,11 +1,20 @@
-import { setupI18n } from '@lingui/core';
-import { I18nProvider } from '@lingui/react';
 import { composeStories } from '@storybook/react-vite';
-import { act, type ComponentType } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { STORY_ARGS_UPDATED, UPDATE_STORY_ARGS } from 'storybook/internal/core-events';
-import { addons } from 'storybook/preview-api';
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+    type Args,
+    click,
+    container,
+    controls,
+    enterText,
+    open,
+    renderArgs,
+    reset,
+    returnArgs,
+    setControls,
+    setupFieldStoryTests,
+} from '../../../../.storybook/field-story-test.js';
 
 import * as checkboxInputStories from './checkbox-input.stories.js';
 import * as dateTimeInputStories from './datetime-input.stories.js';
@@ -23,8 +32,6 @@ vi.mock('@/vdb/hooks/use-display-locale.js', () => ({
     useDisplayLocale: () => ({ bcp47Tag: 'en-US', isRTL: false }),
 }));
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
 const { Playground: CheckboxPlayground, MultipleCheckboxes } = composeStories(checkboxInputStories);
 const {
     Playground: NumberPlayground,
@@ -35,29 +42,7 @@ const {
 const { Playground: MoneyPlayground, DifferentCurrencies, LargeAmount } = composeStories(moneyInputStories);
 const { Playground: DateTimePlayground, FutureDate, ClearableValue } = composeStories(dateTimeInputStories);
 
-type Args = Record<string, unknown>;
-type Example = ComponentType<any> & { id: string; args: Args };
-
-const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
-const channel = addons.getChannel();
-
-let container: HTMLDivElement;
-let root: Root;
-let rejections: string[];
-let Story: Example;
-/** What Controls shows. Storybook updates it at once and renders the story later. */
-let controls: Args;
-
-// `register()` gives an async handler, so its error on a plain value arrives as a rejection
-const onRejection = (reason: unknown) => rejections.push(String(reason));
-const onArgsUpdate = ({ storyId, updatedArgs }: { storyId: string; updatedArgs: Args }) => {
-    if (storyId === Story.id) {
-        controls = { ...controls, ...updatedArgs };
-    }
-};
-
 beforeEach(() => {
-    rejections = [];
     vi.stubGlobal(
         'ResizeObserver',
         class {
@@ -68,72 +53,17 @@ beforeEach(() => {
     );
     // Base UI sends a click on to its hidden checkbox as a PointerEvent, which jsdom does not have
     vi.stubGlobal('PointerEvent', MouseEvent);
-    process.on('unhandledRejection', onRejection);
-    channel.on(UPDATE_STORY_ARGS, onArgsUpdate);
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
 });
-
-afterEach(async () => {
-    act(() => root.unmount());
-    container.remove();
-    channel.off(UPDATE_STORY_ARGS, onArgsUpdate);
+afterEach(() => {
     vi.unstubAllGlobals();
-    await new Promise(resolve => setTimeout(resolve));
-    process.off('unhandledRejection', onRejection);
-    expect(rejections).toEqual([]);
 });
-
-async function renderArgs(args: Args) {
-    await act(async () =>
-        root.render(
-            <I18nProvider i18n={i18n}>
-                <Story key={Story.id} {...args} />
-            </I18nProvider>,
-        ),
-    );
-}
-
-async function open(example: Example) {
-    Story = example;
-    controls = { ...example.args };
-    await renderArgs(controls);
-}
-
-/**
- * Storybook can render older args after a newer edit. It then reports the args it holds by then, not
- * the ones it rendered (`onUpdateArgs` in its preview), so the event here always carries `controls`.
- */
-async function returnArgs(renderedArgs = controls) {
-    await renderArgs(renderedArgs);
-    await act(async () => channel.emit(STORY_ARGS_UPDATED, { storyId: Story.id, args: controls }));
-}
-
-async function setControls(args: Args) {
-    controls = { ...controls, ...args };
-    await returnArgs();
-}
-
-/** Storybook also resets the args that have no initial value */
-const reset = () =>
-    setControls({ ...Object.fromEntries(Object.keys(controls).map(key => [key, undefined])), ...Story.args });
+setupFieldStoryTests();
 
 const query = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector) as T;
 const inputs = () => Array.from(container.querySelectorAll<HTMLInputElement>('input:not([type="checkbox"])'));
 const input = () => inputs()[0];
 
-async function enter(text: string, element = input()) {
-    await act(async () => {
-        // React ignores an input event when the value was set through its own setter
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(element, text);
-        element.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-}
-
-async function click(element: HTMLElement) {
-    await act(async () => element.click());
-}
+const enter = (text: string, element = input()) => enterText(element, text);
 
 // OSS-1937: these examples passed form event handlers to inputs that report a value
 describe('CheckboxInput examples', () => {
