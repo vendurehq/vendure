@@ -1553,6 +1553,32 @@ test.describe('Orders', () => {
             expect(savedViews(store, 'user')[0]).toMatchObject({ searchTerm: 'saved-view-b' });
         });
 
+        // OSS-1955 — tabs wider than the toolbar ran over the search input and out of the card
+        test('should show the focused view tab when the tabs are wider than the toolbar', async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width: 390, height: 900 });
+            await mockSettingsStore(page, {
+                userViews: ['Wholesale', 'Subscriptions', 'Marketplace', 'Click and collect'].map(
+                    (name, index) => seededView(`view-${index}`, name, {}, { searchTerm: `term-${index}` }),
+                ),
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            const lastTab = viewsTabs(page).getByRole('tab', { name: 'Click and collect' });
+            await expect(lastTab).not.toBeInViewport({ ratio: 0.5 });
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).focus();
+            for (let i = 0; i < 4; i++) {
+                await page.keyboard.press('ArrowRight');
+            }
+            await expect(lastTab).toBeFocused();
+            await expect(lastTab).toBeInViewport({ ratio: 0.95 });
+            await lp.searchInput.click();
+            await expect(lp.searchInput).toBeFocused();
+        });
+
         test('should save a column change to an applied view', async ({ page }) => {
             const store = await mockSettingsStore(page);
             const lp = listPage(page);

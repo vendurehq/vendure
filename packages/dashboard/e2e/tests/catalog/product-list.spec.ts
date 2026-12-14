@@ -499,6 +499,14 @@ test.describe('Product List', () => {
             await page.keyboard.press('Shift+Tab');
             await expect(save).toBeFocused();
 
+            // "View options" has a larger click area, which must not cover the edge of "Save".
+            const hitTarget = await save.evaluate(button => {
+                const { right, top, height } = button.getBoundingClientRect();
+                const target = document.elementFromPoint(right - 1, top + height / 2);
+                return target?.getAttribute('aria-label') ?? target?.textContent;
+            });
+            expect(hitTarget).toBe('Save');
+
             await save.click();
             await expect(page.getByRole('dialog').getByLabel('View Name')).toBeVisible();
             await page.keyboard.press('Escape');
