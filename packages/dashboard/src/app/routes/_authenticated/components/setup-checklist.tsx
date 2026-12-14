@@ -12,7 +12,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ActionNeeded, type ActionNeededItem } from '@vendure-io/ui/components/molecules/action-needed';
-import { CircleCheck } from 'lucide-react';
+import { CircleCheck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export const storeReadinessDocument = graphql(`
@@ -315,7 +315,16 @@ export function useLateFindingsToast({ isLate, report, storeId }: SetupChecklist
                 ? toast.error(t`Store setup`, {
                       description: t`Fix these before this channel can take orders.`,
                       duration: Infinity,
-                      cancel: { label: t`Close`, onClick: () => undefined },
+                      // An icon: a word takes the room that longer translations of the text need.
+                      cancel: {
+                          label: (
+                              <>
+                                  <X aria-hidden className="size-4" />
+                                  <span className="sr-only">{t`Close`}</span>
+                              </>
+                          ),
+                          onClick: () => undefined,
+                      },
                       action,
                   })
                 : toast.warning(t`Store setup`, {
