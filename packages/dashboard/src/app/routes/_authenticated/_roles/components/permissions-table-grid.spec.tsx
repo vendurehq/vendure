@@ -340,40 +340,63 @@ describe('PermissionsTableGrid', () => {
             expect(helpOf('Warehouse')).not.toBeNull();
         });
 
-        it('opens on a press and opens again after Escape, without a change of the permissions', async () => {
-            const onChange = vi.fn();
-            const onSubmit = vi.fn((event: Event) => event.preventDefault());
-            container.addEventListener('submit', onSubmit);
-            await act(async () => {
-                root.render(
-                    <I18nProvider i18n={productionI18n({})}>
-                        <form>
-                            <PermissionsTableGrid value={[]} onChange={onChange} />
-                        </form>
-                    </I18nProvider>,
-                );
-            });
-            const help = helpOf('Product');
-            const tooltips = () =>
-                Array.from(document.querySelectorAll('[data-slot="tooltip-content"]:not([data-closed])'));
-            const press = () => act(async () => help?.click());
+        it.each([
+            { label: 'Product', description: 'Grants permissions on Product', readonly: false },
+            // Its icon is no tab stop, as the switch shows the same text
+            {
+                label: 'SuperAdmin',
+                description: 'SuperAdmin has unrestricted access to all operations',
+                readonly: false,
+            },
+            {
+                label: 'SuperAdmin',
+                description: 'SuperAdmin has unrestricted access to all operations',
+                readonly: true,
+            },
+        ])(
+            'opens on a press, also after Escape, and changes no permission ($label, readonly: $readonly)',
+            async ({ label, description, readonly }) => {
+                const onChange = vi.fn();
+                const onSubmit = vi.fn((event: Event) => event.preventDefault());
+                container.addEventListener('submit', onSubmit);
+                await act(async () => {
+                    root.render(
+                        <I18nProvider i18n={productionI18n({})}>
+                            <form>
+                                <PermissionsTableGrid value={[]} onChange={onChange} readonly={readonly} />
+                            </form>
+                        </I18nProvider>,
+                    );
+                });
+                const tooltips = () =>
+                    Array.from(
+                        document.querySelectorAll('[data-slot="tooltip-content"]:not([data-closed])'),
+                        tooltip => tooltip.textContent,
+                    );
+                const press = () =>
+                    act(async () => {
+                        iconOf(label)?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+                    });
 
-            await press();
-            expect(tooltips().map(tooltip => tooltip.textContent)).toEqual(['Grants permissions on Product']);
-            // A second press does not hide the text
-            await press();
-            expect(tooltips()).toHaveLength(1);
+                await press();
+                expect(tooltips()).toEqual([description]);
+                // A second press does not hide the text
+                await press();
+                expect(tooltips()).toEqual([description]);
 
-            await act(async () => {
-                help?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-            });
-            expect(tooltips()).toHaveLength(0);
-            await press();
-            expect(tooltips()).toHaveLength(1);
+                await act(async () => {
+                    document.body.dispatchEvent(
+                        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+                    );
+                });
+                expect(tooltips()).toEqual([]);
+                await press();
+                expect(tooltips()).toEqual([description]);
 
-            expect(onChange).not.toHaveBeenCalled();
-            expect(onSubmit).not.toHaveBeenCalled();
-        });
+                expect(onChange).not.toHaveBeenCalled();
+                expect(onSubmit).not.toHaveBeenCalled();
+            },
+        );
 
         it('keeps the tab stop of a single permission with a text of its own', async () => {
             moreSections.push({
@@ -399,6 +422,63 @@ describe('PermissionsTableGrid', () => {
             expect(helpOf('Blank')).toBeNull();
             expect(iconOf('Blank')).toBeNull();
         });
+
+        it.each([
+            { wasInView: true, early: undefined, scrolls: true },
+            { wasInView: false, early: undefined, scrolls: false },
+            // The browser can report the view after the change before it reports the new size
+            { wasInView: true, early: false, scrolls: true },
+            { wasInView: false, early: true, scrolls: false },
+        ])(
+            'stays in view when the layout changes, if it was in view before (%o)',
+            async ({ wasInView, early, scrolls }) => {
+                class TestObserver {
+                    targets: Element[] = [];
+                    constructor(readonly callback: (entries: Array<{ isIntersecting: boolean }>) => void) {}
+                    observe(target: Element) {
+                        this.targets.push(target);
+                    }
+                    unobserve() {}
+                    disconnect() {
+                        this.targets = [];
+                    }
+                }
+                const viewObservers: TestObserver[] = [];
+                const sizeObservers: TestObserver[] = [];
+                const recordIn = (observers: TestObserver[]) =>
+                    class extends TestObserver {
+                        constructor(callback: TestObserver['callback']) {
+                            super(callback);
+                            observers.push(this);
+                        }
+                    };
+                vi.stubGlobal('IntersectionObserver', recordIn(viewObservers));
+                vi.stubGlobal('ResizeObserver', recordIn(sizeObservers));
+                await renderEditable();
+                // The list makes its observer when it mounts, before a tooltip opens and makes its own
+                const [viewObserver] = viewObservers;
+                const list = container.querySelector<HTMLElement>('[role="list"]');
+                const sizeObserver = sizeObservers.find(({ targets }) => targets.some(t => t === list));
+                const help = helpOf('Product');
+                if (!list || !help || !sizeObserver) {
+                    throw new Error('The list, its observer or the help is missing');
+                }
+                help.scrollIntoView = vi.fn();
+
+                await act(async () => help.focus());
+                expect(viewObserver.targets).toEqual([help]);
+                viewObserver.callback([{ isIntersecting: wasInView }]);
+                list.style.gridTemplateColumns = '1fr 1fr';
+                if (early !== undefined) {
+                    viewObserver.callback([{ isIntersecting: early }]);
+                }
+                sizeObserver.callback([]);
+
+                expect(vi.mocked(help.scrollIntoView).mock.calls).toEqual(
+                    scrolls ? [[{ block: 'nearest' }]] : [],
+                );
+            },
+        );
 
         it('is a tab stop in every section when read-only, where no switch takes the focus', async () => {
             await render(productionI18n({}));

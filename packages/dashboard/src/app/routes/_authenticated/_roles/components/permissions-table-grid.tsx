@@ -206,6 +206,8 @@ function SectionHelp({ name, description, tabStop }: Readonly<SectionHelpProps>)
         return null;
     }
     const icon = <InfoIcon className="h-3 w-3 shrink-0 text-muted-foreground" />;
+    // A press shows the text: after Escape, and on a touch screen, which has no hover
+    const showOnPress = { closeOnClick: false, onClick: () => setOpen(true) };
 
     return (
         <Tooltip open={open} onOpenChange={setOpen}>
@@ -213,9 +215,7 @@ function SectionHelp({ name, description, tabStop }: Readonly<SectionHelpProps>)
                 <TooltipTrigger
                     aria-label={name}
                     aria-describedby={descriptionId}
-                    // A press shows the text: after Escape, and on a touch screen, which has no hover
-                    closeOnClick={false}
-                    onClick={() => setOpen(true)}
+                    {...showOnPress}
                     className="shrink-0 cursor-default scroll-my-2 rounded-sm outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                     {icon}
@@ -224,7 +224,7 @@ function SectionHelp({ name, description, tabStop }: Readonly<SectionHelpProps>)
                     </span>
                 </TooltipTrigger>
             ) : (
-                <TooltipTrigger render={icon} />
+                <TooltipTrigger render={icon} {...showOnPress} />
             )}
             <TooltipContent side="right" className="max-w-[250px]">
                 <p className="text-xs">{description}</p>
