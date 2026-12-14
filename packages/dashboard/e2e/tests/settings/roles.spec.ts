@@ -353,6 +353,64 @@ test.describe('Role permission switches', () => {
             });
         }
     });
+
+    // OSS-1936 — the icon beside the section name took the pointer only
+    test('show the section help on keyboard focus in both layouts', async ({ page }) => {
+        const mutations: string[] = [];
+        page.on('request', request => {
+            if (request.postData()?.includes('mutation')) {
+                mutations.push(request.url());
+            }
+        });
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto('/roles/new');
+        const field = permissionsField(page);
+        const asset = field.getByRole('group', { name: 'Asset', exact: true });
+        const help = asset.getByRole('button', { name: 'Asset', exact: true });
+        const toggleAll = asset.getByRole('button', { name: 'Toggle all' });
+        const tooltip = page
+            .locator('[data-slot="tooltip-content"]')
+            .filter({ hasText: 'Grants permissions on Asset' });
+        const checked = field.getByRole('switch', { checked: true });
+        const granted = await checked.count();
+
+        for (const { width, view } of widths.slice(2)) {
+            await test.step(view, async () => {
+                await page.setViewportSize({ width, height: 900 });
+                await expectLayout(page, view);
+                await toggleAll.focus();
+                await page.keyboard.press('Shift+Tab');
+                await expect(help).toBeFocused();
+                await expect(help).toHaveAccessibleDescription('Grants permissions on Asset');
+                await expect(help).toHaveCSS('outline-style', 'solid');
+                await expect(tooltip).toBeInViewport({ ratio: 1 });
+
+                // The help does nothing but show its text
+                await page.keyboard.press('Enter');
+                await page.keyboard.press('Space');
+                await expect(tooltip).toBeVisible();
+
+                await page.keyboard.press('Escape');
+                await expect(tooltip).toHaveCount(0);
+                await expect(help).toBeFocused();
+
+                await page.keyboard.press('Tab');
+                await expect(toggleAll).toBeFocused();
+                await page.keyboard.press('Shift+Tab');
+                await expect(tooltip).toBeVisible();
+                await page.keyboard.press('Tab');
+                await expect(tooltip).toHaveCount(0);
+
+                await help.hover();
+                await expect(tooltip).toBeVisible();
+                await page.mouse.move(0, 0);
+                await expect(tooltip).toHaveCount(0);
+            });
+        }
+        await expect(checked).toHaveCount(granted);
+        await expect(page).toHaveURL(/\/roles\/new$/);
+        expect(mutations).toEqual([]);
+    });
 });
 
 // A Role owned by a Store or a Seller can only be assigned there
