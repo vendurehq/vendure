@@ -165,28 +165,72 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
     }, [editor]);
 
     const options = useMemo(() => {
+        let focusCheck = 0;
+        const menuHas = (node: EventTarget | null) =>
+            node instanceof Node && !!menuRef.current?.contains(node);
+        const editorHas = (node: EventTarget | null) =>
+            node instanceof Node && editor.view.dom.contains(node);
+
+        // The plugin has no command to hide the menu. It hides when the editor loses the focus, so
+        // this reports that. After a press in the menu the plugin skips one report.
+        const hideMenu = () => {
+            const blur = { editor, event: new FocusEvent('blur'), transaction: editor.state.tr };
+            editor.emit('blur', blur);
+            if (menuRef.current?.isConnected) {
+                editor.emit('blur', blur);
+            }
+        };
+        const checkFocusLater = (leftMenu: boolean) => {
+            cancelAnimationFrame(focusCheck);
+            focusCheck = requestAnimationFrame(() => {
+                const menu = menuRef.current;
+                if (editor.isDestroyed || !menu) {
+                    return;
+                }
+                const active = document.activeElement;
+                const scrolledAway = getComputedStyle(menu).visibility === 'hidden';
+                if (scrolledAway && (menuHas(active) || (leftMenu && active === document.body))) {
+                    // A button that hides loses the focus to the page, and the editor's keys stop working
+                    editor.view.focus();
+                } else if (!menuHas(active) && !editorHas(active)) {
+                    hideMenu();
+                }
+            });
+        };
+
         // The plugin follows one scroll target, but both the editor and the page can scroll
         const followScroll = ({ target }: Event) => {
             if (editor.isDestroyed || !(target instanceof Node) || !target.contains(editor.view.dom)) {
                 return;
             }
-            const hadFocus = menuRef.current?.contains(document.activeElement);
+            const hadFocus = menuHas(document.activeElement);
             editor.view.dispatch(editor.state.tr.setMeta(PLUGIN_KEY, 'updatePosition'));
             if (hadFocus) {
-                requestAnimationFrame(returnFocus);
+                checkFocusLater(true);
             }
         };
-        // A menu button that hides loses the focus to the page, and the editor's keys stop working
-        const returnFocus = () => {
-            const menu = menuRef.current;
-            if (editor.isDestroyed || !menu || getComputedStyle(menu).visibility !== 'hidden') {
+        // The plugin sees only the editor lose the focus, not a menu button
+        const followFocus = ({ target, relatedTarget }: FocusEvent) => {
+            if (editor.isDestroyed || (!menuHas(target) && !editorHas(target))) {
                 return;
             }
-            if (document.activeElement === document.body || menu.contains(document.activeElement)) {
-                editor.view.focus();
+            if (!relatedTarget) {
+                // Also when the window loses the focus, or the button hides or goes away
+                checkFocusLater(menuHas(target));
+            } else if (!menuHas(relatedTarget) && !editorHas(relatedTarget)) {
+                hideMenu();
             }
         };
-        const stopFollowing = () => document.removeEventListener('scroll', followScroll, true);
+        const startFollowing = () => {
+            // Scroll events do not bubble, so the listener uses the capture phase
+            document.addEventListener('scroll', followScroll, true);
+            document.addEventListener('focusout', followFocus);
+        };
+        const stopFollowing = () => {
+            cancelAnimationFrame(focusCheck);
+            document.removeEventListener('scroll', followScroll, true);
+            document.removeEventListener('focusout', followFocus);
+        };
         return {
             placement: 'top' as const,
             offset: MENU_OFFSET,
@@ -194,8 +238,7 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
             // With no room above or below the selection, the menu covers text, not the toolbar
             shift: () => ({ ...getMenuBounds(editor), crossAxis: true }),
             hide: () => getSelectionBounds(editor),
-            // Scroll events do not bubble, so the listener uses the capture phase
-            onShow: () => document.addEventListener('scroll', followScroll, true),
+            onShow: startFollowing,
             onHide: stopFollowing,
             onDestroy: stopFollowing,
         };
