@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
 
-import { asField } from '../../../../.storybook/as-field.js';
+import { usePlaygroundValue } from '../../../../.storybook/use-playground-value.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
 import { TextInput } from './text-input.js';
@@ -39,17 +38,15 @@ export const Playground: Story = {
         placeholder: 'Enter text',
         disabled: false,
     },
-    render: args => {
-        const { register } = useForm();
-        const field = register('text');
-        return <TextInput {...asField(field)} {...args} />;
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
+        return <TextInput {...args} {...field} />;
     },
 };
 
 export const LongText: Story = {
-    render: () => {
-        const { register } = useForm();
-        const field = register('longText');
-        return <TextInput {...asField(field)} />;
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
+        return <TextInput {...args} {...field} />;
     },
 };

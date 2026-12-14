@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
 
-import { asField } from '../../../../.storybook/as-field.js';
+import { usePlaygroundValue } from '../../../../.storybook/use-playground-value.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
 import { TextareaInput } from './textarea-input.js';
@@ -34,24 +33,23 @@ export const Playground: Story = {
         value: 'Edit this text!\nMultiple lines supported.',
         disabled: false,
     },
-    render: args => {
-        const { register } = useForm();
-        const field = register('playground');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[500px]">
-                <TextareaInput {...asField(field)} {...args} />
+                <TextareaInput {...args} {...field} value={field.value ?? ''} />
             </div>
         );
     },
 };
 
 export const LongText: Story = {
-    render: () => {
-        const { register } = useForm();
-        const field = register('longText');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[500px]">
-                <TextareaInput {...asField(field)} />
+                {/* A textarea keeps its text when its value becomes null, so Reset sends an empty text */}
+                <TextareaInput {...args} {...field} value={field.value ?? ''} />
             </div>
         );
     },
