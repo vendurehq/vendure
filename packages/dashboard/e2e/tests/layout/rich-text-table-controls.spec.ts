@@ -93,7 +93,7 @@ test.describe('Rich text table controls', () => {
         await expect(editor.locator('table')).toHaveCount(0);
     });
 
-    // OSS-1533 — the red of these items was set by hand, and they lost it while they had focus
+    // OSS-1533 — the focus colour of a plain menu item replaces a red text class
     for (const { menu, label, selector } of [
         { menu: 'Column options', label: 'Delete column', selector: 'tr:first-child > *' },
         { menu: 'Row options', label: 'Delete row', selector: 'tr' },
