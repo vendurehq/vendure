@@ -27,6 +27,10 @@ const meta = {
             description: 'Whether the input is disabled',
         },
     },
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
+        return <TextInput {...args} {...field} />;
+    },
 } satisfies Meta<typeof TextInput>;
 
 export default meta;
@@ -38,15 +42,10 @@ export const Playground: Story = {
         placeholder: 'Enter text',
         disabled: false,
     },
-    render: (args, { id }) => {
-        const field = usePlaygroundValue(id, args);
-        return <TextInput {...args} {...field} />;
-    },
 };
 
 export const LongText: Story = {
-    render: (args, { id }) => {
-        const field = usePlaygroundValue(id, args);
-        return <TextInput {...args} {...field} />;
+    args: {
+        value: 'This text is much longer than the input. '.repeat(8).trim(),
     },
 };

@@ -23,6 +23,15 @@ const meta = {
             description: 'Whether the textarea is disabled',
         },
     },
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
+        return (
+            <div className="grid grid-cols-[minmax(0,500px)]">
+                {/* A textarea keeps its text when its value becomes null, so Reset sends an empty text */}
+                <TextareaInput {...args} {...field} value={field.value ?? ''} />
+            </div>
+        );
+    },
 } satisfies Meta<typeof TextareaInput>;
 
 export default meta;
@@ -33,24 +42,10 @@ export const Playground: Story = {
         value: 'Edit this text!\nMultiple lines supported.',
         disabled: false,
     },
-    render: (args, { id }) => {
-        const field = usePlaygroundValue(id, args);
-        return (
-            <div className="w-[500px]">
-                <TextareaInput {...args} {...field} value={field.value ?? ''} />
-            </div>
-        );
-    },
 };
 
 export const LongText: Story = {
-    render: (args, { id }) => {
-        const field = usePlaygroundValue(id, args);
-        return (
-            <div className="w-[500px]">
-                {/* A textarea keeps its text when its value becomes null, so Reset sends an empty text */}
-                <TextareaInput {...args} {...field} value={field.value ?? ''} />
-            </div>
-        );
+    args: {
+        value: Array(4).fill('This paragraph is longer than one line. '.repeat(4).trim()).join('\n\n'),
     },
 };
