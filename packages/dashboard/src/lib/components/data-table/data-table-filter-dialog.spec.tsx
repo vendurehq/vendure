@@ -100,36 +100,50 @@ async function render(initial?: ColumnFiltersState) {
     );
 }
 
-// Base UI moves the focus and finishes popup transitions in animation frames.
-async function settle() {
-    for (let i = 0; i < 5; i++) {
-        await act(() => new Promise(resolve => setTimeout(resolve, 20)));
-    }
-}
+const waitFor = (assertion: () => void) => act(() => vi.waitFor(assertion, { interval: 5, timeout: 5000 }));
 
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
 const textInput = () => dialog()!.querySelector<HTMLInputElement>('input[placeholder]')!;
+const operatorPicker = () => dialog()!.querySelector<HTMLElement>('[role="combobox"]')!;
 const applied = () => table.getState().columnFilters;
 
-function byRole(role: string, name: string, parent: ParentNode = document) {
-    const element = [...parent.querySelectorAll<HTMLElement>(`[role="${role}"], ${role}`)].find(
-        el => el.textContent?.trim() === name,
+/** The element with this tag or explicit role whose whole text is `text`. */
+function findByText(tagOrRole: string, text: string, parent: ParentNode = document) {
+    return [...parent.querySelectorAll<HTMLElement>(`[role="${tagOrRole}"], ${tagOrRole}`)].find(
+        el => el.textContent?.trim() === text,
     );
-    if (!element) throw new Error(`No ${role} named ${name}`);
+}
+
+function getByText(tagOrRole: string, text: string, parent?: ParentNode) {
+    const element = findByText(tagOrRole, text, parent);
+    if (!element) throw new Error(`No ${tagOrRole} with the text ${text}`);
     return element;
 }
 
-const dialogButton = (name: string) => byRole('button', name, dialog()!) as HTMLButtonElement;
+const filterButton = () => getByText('button', 'Filter');
+const chip = (column: string) => getByText('button', `chip ${column}`);
+const dialogButton = (text: string) => getByText('button', text, dialog()!) as HTMLButtonElement;
 
-async function press(element: HTMLElement) {
-    await user.click(element);
-    await settle();
+// The dialog moves the focus inside itself once it is open.
+const dialogIsReady = () => waitFor(() => expect(dialog()?.contains(document.activeElement)).toBe(true));
+
+async function dialogIsClosed(focused: () => HTMLElement) {
+    await waitFor(() => {
+        expect(dialog()).toBeNull();
+        expect(document.activeElement).toBe(focused());
+    });
 }
 
 async function openFromMenu(column: string) {
-    await press(byRole('button', 'Filter'));
-    await press(byRole('menuitem', column));
-    expect(dialog()).not.toBeNull();
+    await user.click(filterButton());
+    await waitFor(() => expect(findByText('menuitem', column)).toBeDefined());
+    await user.click(getByText('menuitem', column));
+    await dialogIsReady();
+}
+
+async function openFromChip(column: string) {
+    await user.click(chip(column));
+    await dialogIsReady();
 }
 
 async function typeValue(value: string) {
@@ -149,19 +163,14 @@ const dismissals: Array<[string, () => Promise<void>]> = [
     ],
 ];
 
-async function dismiss(action: () => Promise<void>) {
-    await action();
-    await settle();
-    expect(dialog()).toBeNull();
-}
-
 // OSS-1938
-describe.each(dismissals)('a filter edit dismissed with %s', (_, action) => {
+describe.each(dismissals)('a filter edit dismissed with %s', (_, dismiss) => {
     it('does not reach the next column', async () => {
         await render();
         await openFromMenu('Id');
         await typeValue('3');
-        await dismiss(action);
+        await dismiss();
+        await dialogIsClosed(filterButton);
         expect(onFiltersChange).not.toHaveBeenCalled();
 
         await openFromMenu('Created At');
@@ -174,7 +183,8 @@ describe.each(dismissals)('a filter edit dismissed with %s', (_, action) => {
         await render();
         await openFromMenu('Name');
         await typeValue('Aus');
-        await dismiss(action);
+        await dismiss();
+        await dialogIsClosed(filterButton);
 
         await openFromMenu('Code');
 
@@ -185,74 +195,148 @@ describe.each(dismissals)('a filter edit dismissed with %s', (_, action) => {
         await render();
         await openFromMenu('Id');
         await typeValue('3');
-        await dismiss(action);
+        await dismiss();
+        await dialogIsClosed(filterButton);
 
         await openFromMenu('Id');
 
         expect(textInput().value).toBe('');
     });
 
-    it('leaves the applied value, from the chip and from the menu', async () => {
+    it.each<[string, () => Promise<void>, () => HTMLElement]>([
+        ['chip', () => openFromChip('name'), () => chip('name')],
+        ['menu', () => openFromMenu('Name'), filterButton],
+    ])('leaves the applied value when opened from the %s', async (__, open, opener) => {
         const initial = [{ id: 'name', value: { contains: 'Aus' } }];
         await render(initial);
-        await press(byRole('button', 'chip name'));
+        await open();
         await typeValue('Ger');
-        await dismiss(action);
-        expect(document.activeElement).toBe(byRole('button', 'chip name'));
+        await dismiss();
+        await dialogIsClosed(opener);
 
-        await press(byRole('button', 'chip name'));
+        await open();
+
         expect(textInput().value).toBe('Aus');
-        await dismiss(action);
-
-        await openFromMenu('Name');
-        await typeValue('Ger');
-        await dismiss(action);
-        await openFromMenu('Name');
-        expect(textInput().value).toBe('Aus');
-
         expect(onFiltersChange).not.toHaveBeenCalled();
         expect(applied()).toEqual(initial);
     });
 });
 
 describe('DataTableFilterDialog', () => {
+    it('drops a cancelled edit when the chip opens again before the dialog has closed', async () => {
+        // A close animation that does not finish keeps the closing dialog mounted.
+        const getAnimations = vi.fn(() => [{ finished: new Promise(() => undefined) }]);
+        Object.assign(Element.prototype, { getAnimations });
+        try {
+            await render([{ id: 'name', value: { contains: 'Aus' } }]);
+            await openFromChip('name');
+            await typeValue('Ger');
+            await user.click(dialogButton('Cancel'));
+            expect(dialog()).not.toBeNull();
+
+            await act(async () => chip('name').click());
+
+            await waitFor(() => expect(dialog()?.hasAttribute('data-open')).toBe(true));
+            expect(textInput().value).toBe('Aus');
+        } finally {
+            Reflect.deleteProperty(Element.prototype, 'getAnimations');
+        }
+    });
+
     it('cannot apply a cancelled edit to a column without a filter input', async () => {
         await render();
         await openFromMenu('Id');
         await typeValue('3');
-        await dismiss(() => user.click(dialogButton('Cancel')));
+        await user.click(dialogButton('Cancel'));
+        await dialogIsClosed(filterButton);
 
         await openFromMenu('Metadata');
 
         expect(dialogButton('Apply filter').disabled).toBe(true);
     });
 
-    it.each(['Apply filter', 'Enter'])(
-        'applies what was typed with %s after the table renders',
-        async how => {
-            await render([{ id: 'name', value: { contains: 'Aus' } }]);
-            await openFromMenu('Name');
-            await typeValue('Ger');
-            await act(async () => rerenderTable());
-            expect(textInput().value).toBe('Ger');
+    it('picks an operator with Enter and does not apply the edit', async () => {
+        await render();
+        await openFromMenu('Id');
+        await typeValue('3');
+        act(() => operatorPicker().focus());
 
-            if (how === 'Enter') {
-                await user.type(textInput(), '{Enter}');
-            } else {
-                await user.click(dialogButton('Apply filter'));
-            }
-            await settle();
+        await user.keyboard('{Enter}');
+        await waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('option'));
+        await user.keyboard('{ArrowDown}{Enter}');
+        await waitFor(() => expect(operatorPicker().getAttribute('aria-expanded')).toBe('false'));
 
-            expect(dialog()).toBeNull();
-            expect(applied()).toEqual([{ id: 'name', value: { contains: 'Ger' } }]);
-            expect(document.activeElement).toBe(byRole('button', 'Filter'));
-        },
-    );
+        expect(operatorPicker().textContent).toContain('is not equal to');
+        expect(textInput().value).toBe('3');
+        await user.click(dialogButton('Cancel'));
+        await dialogIsClosed(filterButton);
+        expect(onFiltersChange).not.toHaveBeenCalled();
+    });
+
+    it('does not apply the edit with the Enter that opens the calendar', async () => {
+        await render([{ id: 'createdAt', value: { eq: '2026-12-10T00:00:00.000Z' } }]);
+        await openFromChip('createdAt');
+        const datePicker = [...dialog()!.querySelectorAll('button')].find(b =>
+            b.textContent?.includes('2026'),
+        )!;
+        act(() => datePicker.focus());
+
+        await user.keyboard('{Enter}');
+
+        await waitFor(() => expect(document.querySelector('[role="grid"]')).not.toBeNull());
+        expect(onFiltersChange).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, KeyboardEventInit, boolean]>([
+        ['confirms an input method composition', { isComposing: true }, false],
+        ['another handler has used', {}, true],
+    ])('ignores an Enter that %s', async (_, init, prevented) => {
+        await render();
+        await openFromMenu('Name');
+        await typeValue('Aus');
+        const input = textInput();
+        const prevent = (e: Event) => e.preventDefault();
+        if (prevented) input.addEventListener('keydown', prevent);
+
+        act(() => {
+            input.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }),
+            );
+        });
+
+        expect(onFiltersChange).not.toHaveBeenCalled();
+        expect(dialog()?.hasAttribute('data-open')).toBe(true);
+    });
+
+    it.each<[string, () => Promise<void>]>([
+        ['a click on Apply filter', () => user.click(dialogButton('Apply filter'))],
+        [
+            'Enter on Apply filter',
+            async () => {
+                dialogButton('Apply filter').focus();
+                await user.keyboard('{Enter}');
+            },
+        ],
+        ['Enter in the field', () => user.type(textInput(), '{Enter}')],
+    ])('applies what was typed once with %s after the table renders', async (_, apply) => {
+        await render([{ id: 'name', value: { contains: 'Aus' } }]);
+        await openFromMenu('Name');
+        await typeValue('Ger');
+        await act(async () => rerenderTable());
+        expect(textInput().value).toBe('Ger');
+
+        await apply();
+        await dialogIsClosed(filterButton);
+
+        expect(onFiltersChange).toHaveBeenCalledTimes(1);
+        expect(applied()).toEqual([{ id: 'name', value: { contains: 'Ger' } }]);
+    });
 
     it('clears the applied filter', async () => {
         await render([{ id: 'name', value: { contains: 'Aus' } }]);
         await openFromMenu('Name');
-        await press(dialogButton('Clear filter'));
+        await user.click(dialogButton('Clear filter'));
+        await dialogIsClosed(filterButton);
 
         expect(applied()).toEqual([]);
         await openFromMenu('Name');
