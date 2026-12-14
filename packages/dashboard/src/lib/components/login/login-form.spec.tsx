@@ -99,3 +99,21 @@ describe('LoginForm extensions', () => {
         expect(renderedMarkers()).toEqual(['second']);
     });
 });
+
+describe('LoginForm autofill', () => {
+    beforeAll(() => {
+        i18n.loadAndActivate({ locale: 'en', messages: {} });
+    });
+
+    // Password managers such as KeeperFill rely on these tokens to detect the login form
+    it('marks the credential inputs with username and current-password autocomplete tokens', () => {
+        const html = renderLoginForm();
+
+        const usernameInput = html.match(/<input[^>]*name="username"[^>]*>/)?.[0];
+        const passwordInput = html.match(/<input[^>]*name="password"[^>]*>/)?.[0];
+
+        // HTML attribute names are case-insensitive; React's static markup keeps the camelCase prop name
+        expect(usernameInput).toMatch(/autocomplete="username"/i);
+        expect(passwordInput).toMatch(/autocomplete="current-password"/i);
+    });
+});
