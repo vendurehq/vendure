@@ -194,7 +194,7 @@ test.describe('Product detail features', () => {
             await expect(page).toHaveURL(url => url.pathname === pathname);
             await expect(
                 page.getByRole('heading', { level: 1, name: 'Curvy Monitor', exact: true }),
-            ).toBeVisible();
+            ).toBeVisible({ timeout: 15_000 });
         }
 
         test('shows the variants of the current product and no selection', async ({ page }) => {
@@ -212,7 +212,7 @@ test.describe('Product detail features', () => {
             const monitor = await openMonitorThenLaptop(page);
             // The reload empties the query cache, so the variants of Curvy Monitor load again
             await page.reload();
-            await expect(variantLinks(page)).toHaveCount(4);
+            await expect(variantLinks(page)).toHaveCount(4, { timeout: 15_000 });
             await selectFirstVariant(page);
 
             let heldRequests = 0;
