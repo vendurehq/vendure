@@ -480,12 +480,13 @@ function DashboardPage() {
                 )}
             </PageActionBar>
             <PageLayout>
+                {/* The keys keep the widgets mounted when the checklist appears or goes away. */}
                 {setupChecklist.visible && (
-                    <FullWidthPageBlock blockId="setup-checklist">
+                    <FullWidthPageBlock key="home-setup-checklist" blockId="setup-checklist">
                         <SetupChecklist state={setupChecklist} />
                     </FullWidthPageBlock>
                 )}
-                <FullWidthPageBlock blockId="widgets">
+                <FullWidthPageBlock key="home-widgets" blockId="widgets">
                     {/* The mobile action bar shows only its last item, so the filters get their own row. */}
                     {isMobile && <div className="mb-4 flex flex-wrap gap-2">{filterControls}</div>}
                     <div className="w-full">
