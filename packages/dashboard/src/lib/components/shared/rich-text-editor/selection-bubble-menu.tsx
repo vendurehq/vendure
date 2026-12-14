@@ -4,7 +4,7 @@ import { CellSelection } from '@tiptap/pm/tables';
 import { Editor, posToDOMRect, useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { BoldIcon, CodeIcon, ItalicIcon, LinkIcon, StrikethroughIcon, UnderlineIcon } from 'lucide-react';
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 
 import { Separator } from '../../ui/separator.js';
 
@@ -40,14 +40,15 @@ function getMenuBounds(editor: Editor) {
             width: Math.min(viewport.offsetLeft + viewport.width, content.right) - x,
             height: viewport.offsetTop + viewport.height - y,
         },
-        // The plugin adds the offset after it has checked the room
+        // Tiptap runs `flip` and `shift` before `offset` (checked in 3.20.4), so they do not
+        // count the gap. The padding keeps room for it.
         padding: { top: MENU_OFFSET, bottom: MENU_OFFSET },
     };
 }
 
 /**
- * The box of the selected text that is in view. A long editor scrolls its content, and
- * the rest of the selection is then outside the editor.
+ * The box of the selected text that is in view. The editor content has a maximum height and
+ * scrolls, so its own box is the part in view, and a selection can reach past it.
  */
 function getVisibleSelectionRect(editor: Editor) {
     const { view, state } = editor;
@@ -59,7 +60,6 @@ function getVisibleSelectionRect(editor: Editor) {
 
 export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<SelectionBubbleMenuProps>) {
     const { t } = useLingui();
-    const menuRef = useRef<HTMLDivElement>(null);
 
     const editorState = useEditorState({
         editor,
@@ -102,7 +102,6 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
 
     return (
         <BubbleMenu
-            ref={menuRef}
             editor={editor}
             pluginKey="selectionBubbleMenu"
             shouldShow={shouldShow}
@@ -113,11 +112,8 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
                 flip: () => getMenuBounds(editor),
                 // With no room above or below the selection, the menu covers text, not the toolbar
                 shift: () => ({ ...getMenuBounds(editor), crossAxis: true }),
-                // Before the link form in the DOM, whichever opens first. The form can open in the
-                // same place, and the `has-` class then hides this menu until the form closes.
-                onShow: () => menuRef.current && editor.view.dom.after(menuRef.current),
             }}
-            className="flex items-center gap-0.5 rounded-2xl bg-popover p-1.25 text-popover-foreground shadow-overlay has-[~[data-testid=link-bubble-menu]]:invisible!"
+            className="flex items-center gap-0.5 rounded-2xl bg-popover p-1.25 text-popover-foreground shadow-overlay"
             data-testid="selection-bubble-menu"
         >
             <ToolbarButton
