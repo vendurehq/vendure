@@ -280,27 +280,49 @@ test.describe('Role permission switches', () => {
                     await expectLayout(page, from);
                 }
 
-                // Far enough down that the rows above it change height by more than the window
-                const target = field.getByRole('switch').nth(60);
                 const granted = await field.getByRole('switch', { checked: true }).count();
-                await target.focus();
-                await expect(target).toBeInViewport();
+                // Near the top, in the middle and at the end of the page. The rows above change height by
+                // more than the window.
+                for (const permission of ['DeleteCatalog', 'UpdateOrder', 'UpdateZone']) {
+                    await test.step(permission, async () => {
+                        const target = field.getByRole('switch', { name: permission, exact: true });
+                        await target.focus();
+                        await expect(target).toBeInViewport({ ratio: 1 });
 
-                await change(page, to);
-                await expectLayout(page, to);
-                await expect(target).toBeFocused();
-                await expect(target).toBeInViewport();
-                await expect(field.getByRole('switch', { checked: true })).toHaveCount(granted);
+                        await change(page, to);
+                        await expectLayout(page, to);
+                        await expect(target).toBeFocused();
+                        await expect(target).toBeInViewport({ ratio: 1 });
+                        await expect(field.getByRole('switch', { checked: true })).toHaveCount(granted);
 
-                await page.keyboard.press('Tab');
-                await expect(target).not.toBeFocused();
-                await page.keyboard.press('Shift+Tab');
-                await expect(target).toBeFocused();
-                await page.keyboard.press('Space');
-                await expect(target).toBeChecked();
+                        await page.keyboard.press('Shift+Tab');
+                        await expect(target).not.toBeFocused();
+                        await page.keyboard.press('Tab');
+                        await expect(target).toBeFocused();
+
+                        await change(page, from);
+                        await expectLayout(page, from);
+                    });
+                }
             });
         }
     }
+
+    test('do not move the page to a focused switch which was scrolled away', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/roles/new');
+        await expectLayout(page, 'grid');
+        const target = permissionsField(page).getByRole('switch', { name: 'DeleteCatalog', exact: true });
+        await target.focus();
+        await page.getByRole('main').hover();
+        await page.mouse.wheel(0, 5000);
+        await expect(target).not.toBeInViewport();
+
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await expectLayout(page, 'list');
+        await expect(target).toBeFocused();
+        await expect(target).not.toBeInViewport();
+    });
 
     test('show the permission tooltip on keyboard focus in both layouts', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 900 });

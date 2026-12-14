@@ -50,6 +50,12 @@ vi.mock('@/vdb/hooks/use-grouped-permissions.js', () => ({
     ],
 }));
 
+// jsdom has no layout, so it has neither observer
+class FakeObserver {
+    observe() {}
+    disconnect() {}
+}
+
 describe('PermissionsTableGrid', () => {
     let container: HTMLDivElement;
     let root: ReturnType<typeof createRoot>;
@@ -59,6 +65,8 @@ describe('PermissionsTableGrid', () => {
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
+        vi.stubGlobal('ResizeObserver', FakeObserver);
+        vi.stubGlobal('IntersectionObserver', FakeObserver);
         warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
 
@@ -67,6 +75,7 @@ describe('PermissionsTableGrid', () => {
             root.unmount();
         });
         container.remove();
+        vi.unstubAllGlobals();
         vi.unstubAllEnvs();
         vi.restoreAllMocks();
     });
@@ -121,11 +130,7 @@ describe('PermissionsTableGrid', () => {
         const items = Array.from(
             list?.querySelectorAll('[data-slot="list-row"][role="listitem"] > [role="group"]') ?? [],
         );
-        expect(
-            items.map(
-                item => document.getElementById(item.getAttribute('aria-labelledby') ?? '')?.textContent,
-            ),
-        ).toEqual(['Product', 'SuperAdmin']);
+        expect(items.map(item => item.getAttribute('aria-label'))).toEqual(['Product', 'SuperAdmin']);
 
         for (const wrapper of [list, ...items.map(item => item.parentElement)]) {
             expect(wrapper?.className.split(' ')).not.toContain('border');
