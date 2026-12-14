@@ -176,7 +176,6 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
                     finalFocus={false}
                     aria-label={t`Link`}
                     className="w-80 max-w-(--available-width) gap-2 p-3"
-                    data-testid="link-form"
                 >
                     <Input
                         ref={inputRef}
