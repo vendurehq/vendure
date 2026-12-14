@@ -9,8 +9,14 @@ async function insertTable(page: Page) {
     const { products } = await client.gql(`query { products(options: { take: 1 }) { items { id } } }`);
     await page.goto(`/products/${products.items[0].id}`);
     const editor = page.getByTestId('rich-text-editor').first().locator('.ProseMirror');
+    // Out of the undo history, which otherwise joins the insert and the next quick edit into one step
     await editor.evaluate((element: any) =>
-        element.editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+        element.editor
+            .chain()
+            .focus()
+            .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+            .setMeta('addToHistory', false)
+            .run(),
     );
     return editor;
 }
