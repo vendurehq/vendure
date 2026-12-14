@@ -52,6 +52,20 @@ invited Administrator.
 The Admin API never returns the token. It only reaches the Administrator through the `AdministratorInvitedEvent`,
 so invites need the EmailPlugin, or your own handler of that event which delivers the link.
 
+:::note
+Projects created with `@vendure/create` copy the email templates into their own folder (usually
+`static/email/templates`), and the EmailPlugin only loads templates from that folder. To send invites after
+upgrading from an earlier version:
+
+1. Copy the `admin-invite` folder from `node_modules/@vendure/email-plugin/templates/` into your templates folder.
+   Without it, the invite email fails to send and the error only shows in the server logs.
+2. Set the `adminInviteUrl` global template variable of the EmailPlugin. See [Email](/core-concepts/email/).
+3. If you pass your own `handlers` list to the EmailPlugin instead of `defaultEmailHandlers`, add the
+   `adminInviteHandler` to it.
+
+Until then, choose "Set a password now" when you create an Administrator.
+:::
+
 The `NativeAuthenticationStrategy` sends invites. A custom `AuthenticationStrategy` can support them by
 implementing the experimental `inviteAdministrator()` method. If none of the configured admin authentication
 strategies can invite, `createAdministrator` requires a password. The `adminAuthenticationStrategies` field of
