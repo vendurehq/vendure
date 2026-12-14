@@ -80,10 +80,10 @@ export function PermissionsTableGrid({
 
     return (
         <div className="w-full">
-            {/* Grid view, for a page block (the nearest container) which is wide enough for it. The page
-            block is the card, so the rows run to its edges. The first column fits the longest built-in
-            section name, and a longer name wraps. */}
-            <CardTable className="hidden @3xl:block my-0 -ms-(--card-ps) -me-(--card-px)">
+            {/* Grid view. A page block (the nearest container) shows it from 50.5rem, where the built-in
+            names fit on one line. A longer name wraps. The page block is the card, so the rows run to
+            its edges. */}
+            <CardTable className="hidden @min-[50.5rem]:block my-0 -ms-(--card-ps) -me-(--card-px)">
                 <Table>
                     <TableBody>
                         {groupedPermissions.map((section, index) => (
@@ -173,7 +173,7 @@ export function PermissionsTableGrid({
             </CardTable>
 
             {/* List view, for a narrower page block */}
-            <div role="list" className="@3xl:hidden -ms-(--card-ps) -me-(--card-px)">
+            <div role="list" className="@min-[50.5rem]:hidden -ms-(--card-ps) -me-(--card-px)">
                 {groupedPermissions.map((section, index) => (
                     <ListRow key={index} role="listitem" className="block py-4">
                         <div className="mb-3">
