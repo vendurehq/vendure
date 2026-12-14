@@ -214,6 +214,16 @@ describe('PasswordFormInput examples', () => {
         expect(sent.join()).not.toContain('dummy-typed');
     });
 
+    it.each([
+        ['Playground', PasswordPlayground],
+        ['ChangePassword', ChangePassword],
+    ])('%s keeps the typed password out of the accessibility report and the Docs code', (_name, example) => {
+        expect(example.parameters).toMatchObject({
+            a11y: { config: { noHtml: true } },
+            docs: { source: { type: 'code' } },
+        });
+    });
+
     it('reveals and hides the typed password', async () => {
         await open(PasswordPlayground);
         await enter('dummy-typed');

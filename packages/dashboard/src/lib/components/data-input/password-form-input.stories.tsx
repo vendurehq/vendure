@@ -14,6 +14,10 @@ const meta = {
     ...withDescription(import.meta.url, './password-form-input.js'),
     parameters: {
         layout: 'centered',
+        // The accessibility report quotes the HTML of each input, which holds the typed password
+        a11y: { config: { noHtml: true } },
+        // Code built from the rendered example would print the state of the form
+        docs: { source: { type: 'code' } },
     },
     tags: ['autodocs'],
     argTypes: {
