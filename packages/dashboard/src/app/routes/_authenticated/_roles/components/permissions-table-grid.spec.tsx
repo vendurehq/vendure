@@ -102,6 +102,11 @@ describe('PermissionsTableGrid', () => {
         });
     }
 
+    const toggleAllButtons = () =>
+        Array.from(container.querySelectorAll('button')).filter(
+            button => button.textContent === 'Toggle all',
+        );
+
     it('drops a permission the role holds but is not offered when another is toggled', async () => {
         const onChange = vi.fn();
         await act(async () => {
@@ -163,7 +168,7 @@ describe('PermissionsTableGrid', () => {
         expect(container.querySelectorAll('[role="switch"]')).toHaveLength(4);
 
         // SuperAdmin is a single permission, so only Product has the button
-        const toggleAll = container.querySelectorAll<HTMLElement>('button:not([role="switch"])');
+        const toggleAll = toggleAllButtons();
         expect(toggleAll).toHaveLength(1);
         await act(async () => {
             toggleAll[0].click();
@@ -215,7 +220,105 @@ describe('PermissionsTableGrid', () => {
         const switches = Array.from(container.querySelectorAll('[role="switch"]'));
         expect(switches).toHaveLength(4);
         expect(switches.every(el => el.getAttribute('aria-disabled') === 'true')).toBe(true);
-        expect(container.querySelector('button:not([role="switch"])')).toBeNull();
+        expect(toggleAllButtons()).toHaveLength(0);
+    });
+
+    // OSS-1936 — the icon beside the section name took the pointer only
+    describe('section help', () => {
+        const permission = (name: string, description: string) => ({ name, description, assignable: true });
+        const helpOf = (label: string) =>
+            container.querySelector<HTMLElement>(
+                `[role="group"][aria-label="${label}"] button[aria-label="${label}"]`,
+            );
+        const iconOf = (label: string) =>
+            container.querySelector(`[role="group"][aria-label="${label}"] svg.lucide-info`);
+        const descriptionOf = (element: HTMLElement | null) =>
+            document.getElementById(element?.getAttribute('aria-describedby') ?? '')?.textContent;
+
+        async function renderEditable(i18n = productionI18n({}), ownerKind: 'GLOBAL' | 'STORE' = 'GLOBAL') {
+            await act(async () => {
+                root.render(
+                    <I18nProvider i18n={i18n}>
+                        <PermissionsTableGrid value={[]} onChange={() => undefined} ownerKind={ownerKind} />
+                    </I18nProvider>,
+                );
+            });
+        }
+
+        it('is a button with the translated name and description of the section', async () => {
+            await renderEditable(
+                productionI18n({
+                    Product: ['Produkt'],
+                    'Grants permissions on Product': ['Rechte an Produkten'],
+                }),
+            );
+
+            const help = helpOf('Produkt');
+            // The page is a form, which any other type would submit
+            expect(help?.getAttribute('type')).toBe('button');
+            expect(help?.tabIndex).toBe(0);
+            expect(descriptionOf(help)).toBe('Rechte an Produkten');
+        });
+
+        it('adds no tab stop for a text which a switch of the section shows', async () => {
+            moreSections.push({
+                id: 'section-warehouse',
+                label: 'Warehouse',
+                description: 'Allows to create warehouses',
+                permissions: [
+                    {
+                        ...permission('CreateWarehouse', 'Allows to create warehouses'),
+                        scopes: ['GLOBAL'],
+                    },
+                    permission('ReadWarehouse', 'Allows to read warehouses'),
+                ],
+            });
+            await renderEditable();
+            for (const label of ['SuperAdmin', 'Warehouse']) {
+                expect(helpOf(label)).toBeNull();
+                expect(iconOf(label)).not.toBeNull();
+            }
+
+            // A Store role is not offered CreateWarehouse, the switch with the same text
+            await renderEditable(undefined, 'STORE');
+            expect(helpOf('Warehouse')).not.toBeNull();
+        });
+
+        it('keeps the tab stop of a single permission with a text of its own', async () => {
+            moreSections.push({
+                id: 'section-ledger',
+                label: 'Ledger',
+                description: 'Grants permissions on Ledger',
+                permissions: [permission('ReadLedger', 'Grants permission to read Ledger')],
+            });
+            await renderEditable();
+
+            expect(descriptionOf(helpOf('Ledger'))).toBe('Grants permissions on Ledger');
+        });
+
+        it('is left out without a description', async () => {
+            moreSections.push({
+                id: 'section-blank',
+                label: 'Blank',
+                description: ' ',
+                permissions: [permission('Blank', ' ')],
+            });
+            await renderEditable();
+
+            expect(helpOf('Blank')).toBeNull();
+            expect(iconOf('Blank')).toBeNull();
+        });
+
+        it('is a tab stop in every section when read-only, where no switch takes the focus', async () => {
+            await render(productionI18n({}));
+
+            const switches = Array.from(container.querySelectorAll<HTMLElement>('[role="switch"]'));
+            expect(switches.every(element => element.tabIndex === -1)).toBe(true);
+            expect(descriptionOf(helpOf('Product'))).toBe('Grants permissions on Product');
+            expect(descriptionOf(helpOf('SuperAdmin'))).toBe(
+                'SuperAdmin has unrestricted access to all operations',
+            );
+        });
     });
 
     function uncompiledWarnings() {

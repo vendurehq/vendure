@@ -8,7 +8,7 @@ import { ServerConfig } from '@/vdb/providers/server-config.js';
 import { Trans } from '@lingui/react/macro';
 import { ListRow } from '@vendure-io/ui/components/molecules/list-row';
 import { InfoIcon } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
 
 interface PermissionsTableGridProps {
     value: string[];
@@ -105,18 +105,18 @@ export function PermissionsTableGrid({
                                     <span className="font-semibold text-sm min-w-0 wrap-anywhere">
                                         {getTranslatedText(section.label)}
                                     </span>
-                                    <Tooltip>
-                                        <TooltipTrigger
-                                            render={
-                                                <InfoIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
-                                            }
-                                        />
-                                        <TooltipContent side="right" className="max-w-[250px]">
-                                            <p className="text-xs">
-                                                {getTranslatedText(section.description)}
-                                            </p>
-                                        </TooltipContent>
-                                    </Tooltip>
+                                    <SectionHelp
+                                        name={getTranslatedText(section.label)}
+                                        description={getTranslatedText(section.description)}
+                                        // The tooltip of a switch can show the same text. The keyboard
+                                        // reaches it there, unless the switches are read-only.
+                                        tabStop={
+                                            readonly ||
+                                            section.permissions.every(
+                                                p => p.description !== section.description,
+                                            )
+                                        }
+                                    />
                                 </div>
                                 {section.permissions.length > 1 && !readonly && (
                                     <Button
@@ -174,6 +174,45 @@ export function PermissionsTableGrid({
                 ))}
             </div>
         </div>
+    );
+}
+
+interface SectionHelpProps {
+    name: string;
+    description: string;
+    /** Whether the keyboard can reach the help. The pointer always can. */
+    tabStop: boolean;
+}
+
+function SectionHelp({ name, description, tabStop }: Readonly<SectionHelpProps>) {
+    const descriptionId = useId();
+    if (!description.trim()) {
+        return null;
+    }
+    const icon = <InfoIcon className="h-3 w-3 shrink-0 text-muted-foreground" />;
+
+    return (
+        <Tooltip>
+            {tabStop ? (
+                <TooltipTrigger
+                    aria-label={name}
+                    aria-describedby={descriptionId}
+                    // The button has no other action, so a press does not hide its text
+                    closeOnClick={false}
+                    className="shrink-0 cursor-default scroll-my-2 rounded-sm outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                    {icon}
+                    <span id={descriptionId} hidden>
+                        {description}
+                    </span>
+                </TooltipTrigger>
+            ) : (
+                <TooltipTrigger render={icon} />
+            )}
+            <TooltipContent side="right" className="max-w-[250px]">
+                <p className="text-xs">{description}</p>
+            </TooltipContent>
+        </Tooltip>
     );
 }
 
