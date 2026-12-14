@@ -385,14 +385,17 @@ test.describe('Role permission switches', () => {
                 await expect(help).toHaveCSS('outline-style', 'solid');
                 await expect(tooltip).toBeInViewport({ ratio: 1 });
 
-                // The help does nothing but show its text
-                await page.keyboard.press('Enter');
-                await page.keyboard.press('Space');
-                await expect(tooltip).toBeVisible();
-
-                await page.keyboard.press('Escape');
-                await expect(tooltip).toHaveCount(0);
-                await expect(help).toBeFocused();
+                // A press shows the text, also after Escape, and does nothing else
+                for (const key of ['Enter', 'Space']) {
+                    await page.keyboard.press(key);
+                    await expect(tooltip).toBeVisible();
+                    await page.keyboard.press('Escape');
+                    await expect(tooltip).toHaveCount(0);
+                    await page.keyboard.press(key);
+                    await expect(tooltip).toHaveCount(1);
+                    await expect(tooltip).toBeVisible();
+                    await expect(help).toBeFocused();
+                }
 
                 await page.keyboard.press('Tab');
                 await expect(toggleAll).toBeFocused();
@@ -405,11 +408,48 @@ test.describe('Role permission switches', () => {
                 await expect(tooltip).toBeVisible();
                 await page.mouse.move(0, 0);
                 await expect(tooltip).toHaveCount(0);
+
+                // A click which opens the help before the hover does not keep it open
+                await help.click();
+                await expect(tooltip).toBeVisible();
+                await page.mouse.move(0, 0);
+                await expect(tooltip).toHaveCount(0);
+
+                // The switch has the text of its tooltip as its description, open or closed
+                const create = asset.getByRole('switch', { name: 'CreateAsset' });
+                await create.focus();
+                await expect(create).toHaveAccessibleDescription('Grants permission to create Asset');
+                await page.keyboard.press('Escape');
+                await expect(create).toHaveAccessibleDescription('Grants permission to create Asset');
             });
         }
         await expect(checked).toHaveCount(granted);
         await expect(page).toHaveURL(/\/roles\/new$/);
         expect(mutations).toEqual([]);
+    });
+
+    // OSS-1936 — a touch screen has no hover, so a tap opens the description of a section
+    test.describe('on a touch screen', () => {
+        test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+        test('open the section help with a tap and close with a tap elsewhere', async ({ page }) => {
+            await page.goto('/roles/new');
+            const field = permissionsField(page);
+            const asset = field.getByRole('group', { name: 'Asset', exact: true });
+            const help = asset.getByRole('button', { name: 'Asset', exact: true });
+            const tooltip = page.locator('[data-slot="tooltip-content"]');
+            const checked = field.getByRole('switch', { checked: true });
+            const granted = await checked.count();
+
+            await help.tap();
+            await expect(tooltip).toHaveText('Grants permissions on Asset');
+            await expect(tooltip).toBeInViewport({ ratio: 1 });
+            await expect(checked).toHaveCount(granted);
+
+            await asset.getByRole('switch', { name: 'CreateAsset' }).tap();
+            await expect(tooltip).toHaveCount(0);
+            await expect(checked).toHaveCount(granted + 1);
+        });
     });
 });
 
