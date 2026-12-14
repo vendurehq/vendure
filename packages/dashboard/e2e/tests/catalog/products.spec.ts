@@ -494,10 +494,18 @@ test.describe('Product assets with the keyboard', () => {
             page
                 .getByRole('button', { name: /^Reorder / })
                 .evaluateAll(elements => elements.map(element => element.getAttribute('aria-label')));
-        const expectOver = (id: string) =>
-            expect(
-                page.getByText(`Draggable item ${assetIds[0]} was moved over droppable area ${id}.`),
-            ).toBeAttached();
+        const movedOver = (id: string) =>
+            page.getByText(`Draggable item ${assetIds[0]} was moved over droppable area ${id}.`);
+        const pickUpAndMoveRight = async () => {
+            await page.keyboard.press('Space');
+            await expect(movedOver(assetIds[0])).toBeAttached();
+            // dnd-kit listens for the arrow keys a moment after the pick-up, so a key that follows at
+            // once is lost. A second press does nothing: there is no thumbnail further right.
+            await expect(async () => {
+                await page.keyboard.press('ArrowRight');
+                await expect(movedOver(assetIds[1])).toBeAttached({ timeout: 500 });
+            }).toPass({ timeout: 5_000 });
+        };
         const first = page.getByRole('button', { name: `Reorder ${names[0]}` });
         const initialOrder = [`Reorder ${names[0]}`, `Reorder ${names[1]}`];
         expect(await reorderNames()).toEqual(initialOrder);
@@ -505,10 +513,7 @@ test.describe('Product assets with the keyboard', () => {
         await tabTo(page, first);
 
         // Escape cancels the move
-        await page.keyboard.press('Space');
-        await expectOver(assetIds[0]);
-        await page.keyboard.press('ArrowRight');
-        await expectOver(assetIds[1]);
+        await pickUpAndMoveRight();
         await page.keyboard.press('Escape');
         await expect(page.getByText(/^Dragging was cancelled/)).toBeAttached();
         expect(await reorderNames()).toEqual(initialOrder);
@@ -516,10 +521,7 @@ test.describe('Product assets with the keyboard', () => {
         await expect(page.getByRole('button', { name: 'Update' })).toBeDisabled();
 
         // Space drops the thumbnail. The test does not save the new order.
-        await page.keyboard.press('Space');
-        await expectOver(assetIds[0]);
-        await page.keyboard.press('ArrowRight');
-        await expectOver(assetIds[1]);
+        await pickUpAndMoveRight();
         await page.keyboard.press('Space');
         await expect.poll(reorderNames).toEqual([...initialOrder].reverse());
         await expect(first).toBeFocused();
