@@ -28,8 +28,15 @@ const FINDING = {
     dashboardUrl: '/payment-methods',
 };
 
+const WARNING = {
+    code: 'store.search.index-incomplete',
+    severity: 'WARNING',
+    message: 'The search index is incomplete',
+    dashboardUrl: null,
+};
+
 /** Answers the check with `findings`, after `release` was called. */
-async function holdStoreReadiness(page: Page, findings = [FINDING]) {
+async function holdStoreReadiness(page: Page, findings: Array<typeof FINDING | typeof WARNING> = [FINDING]) {
     let release!: () => void;
     const released = new Promise<void>(resolve => (release = resolve));
     await page.route('**/admin-api**', async route => {
@@ -37,10 +44,11 @@ async function holdStoreReadiness(page: Page, findings = [FINDING]) {
             return route.fallback();
         }
         await released;
+        const ready = !findings.some(finding => finding.severity === 'ERROR');
         await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({ data: { storeReadiness: { ready: !findings.length, findings } } }),
+            body: JSON.stringify({ data: { storeReadiness: { ready, findings } } }),
         });
     });
     return release;
@@ -67,6 +75,8 @@ const markWidgets = (page: Page) =>
         cards.forEach(card => card.setAttribute('data-marked', ''));
         return cards.length;
     });
+
+const lateNotice = (page: Page) => page.locator('[data-sonner-toast]').filter({ hasText: 'Store setup' });
 
 const widgetPositions = (page: Page) =>
     widgetCards(page).evaluateAll(cards => cards.map(card => Math.round(card.getBoundingClientRect().y)));
@@ -106,6 +116,7 @@ for (const viewport of [
     { width: 1440, height: 900 },
     // The filters are a row above the widgets here
     { width: 767, height: 900 },
+    { width: 390, height: 844 },
 ]) {
     test(`a late setup check leaves the widgets alone at ${viewport.width}px`, async ({ page }) => {
         await page.setViewportSize(viewport);
@@ -122,7 +133,7 @@ for (const viewport of [
         const positions = await widgetPositions(page);
 
         release();
-        const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Store setup' });
+        const toast = lateNotice(page);
         await expect(toast).toBeVisible();
         expect(await widgetPositions(page)).toEqual(positions);
         await expect(page.getByTestId('setup-checklist')).toHaveCount(0);
@@ -182,4 +193,78 @@ test('opening and leaving the checklist keeps the widgets', async ({ page }) => 
     await expect(page.getByTestId('setup-checklist')).toHaveCount(0);
     await expect(page.locator('[data-marked]')).toHaveCount(marked);
     expect(counts).toEqual(times(1));
+});
+
+test('a late blocking finding stays until it is closed, and leaves the focus alone', async ({ page }) => {
+    await page.clock.install();
+    const release = await holdStoreReadiness(page);
+    await page.goto('/');
+    await expect(widgetCards(page).first()).toBeVisible();
+    const marked = await markWidgets(page);
+
+    const dateRange = page.locator('[data-slot="date-range-picker"]').getByRole('button');
+    await dateRange.focus();
+    release();
+    const notice = lateNotice(page);
+    await expect(notice).toContainText('Fix these before this channel can take orders.');
+    await expect(dateRange).toBeFocused();
+    await page.clock.fastForward(60_000);
+    await expect(notice).toHaveAttribute('data-removed', 'false');
+
+    // Sonner moves the focus to its messages with Alt+T
+    await page.keyboard.press('Alt+T');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(notice.getByRole('button', { name: 'Close' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(notice).toHaveCount(0);
+    await expect(page).toHaveURL(url => !url.searchParams.has('setup'));
+    await expect(page.getByTestId('setup-checklist')).toHaveCount(0);
+
+    await page.locator('[data-sidebar="footer"] [data-sidebar="menu-button"]').click();
+    await page.getByRole('menuitem', { name: 'Setup' }).click();
+    await expect(page.getByTestId('setup-checklist')).toContainText('No payment method');
+    await expect(page.locator('[data-marked]')).toHaveCount(marked);
+});
+
+test('a late warning goes away, and a later blocking finding is announced', async ({ page, context }) => {
+    await page.clock.install();
+    const findings: Array<typeof FINDING | typeof WARNING> = [WARNING];
+    const release = await holdStoreReadiness(page, findings);
+    await page.goto('/');
+    await expect(widgetCards(page).first()).toBeVisible();
+    release();
+    const notice = lateNotice(page);
+    await expect(notice).toContainText('This channel can take orders.');
+    await page.clock.fastForward(10_000);
+    await expect(notice).toHaveCount(0);
+
+    // A report without errors is fresh for ten minutes; coming back online checks a stale one again
+    findings[0] = FINDING;
+    await page.clock.fastForward(10 * 60_000);
+    await context.setOffline(true);
+    await context.setOffline(false);
+    await expect(notice).toContainText('Fix these before this channel can take orders.');
+    await expect(notice).toHaveCount(1);
+    await expect(page.getByTestId('setup-checklist')).toHaveCount(0);
+
+    await page.locator('[data-slot="sidebar-group"]').getByRole('link', { name: 'Orders' }).first().click();
+    await expect(page).toHaveURL(/orders/);
+    await expect(notice).toHaveCount(0);
+});
+
+test('a late finding keeps a layout that is being edited', async ({ page }) => {
+    const release = await holdStoreReadiness(page);
+    await page.goto('/');
+    await expect(widgetCards(page).first()).toBeVisible();
+    const marked = await markWidgets(page);
+    await page.getByRole('button', { name: 'Edit layout' }).click();
+    await page.getByRole('button', { name: 'Remove widget' }).first().click();
+    await expect(page.locator('[data-marked]')).toHaveCount(marked - 1);
+
+    release();
+    await lateNotice(page).getByRole('button', { name: 'View details' }).click();
+    await expect(page.getByTestId('setup-checklist')).toContainText('No payment method');
+    await expect(page.getByRole('button', { name: 'Save Layout' })).toBeVisible();
+    await expect(page.locator('[data-marked]')).toHaveCount(marked - 1);
 });

@@ -44,7 +44,8 @@ const READY_REPORT_STALE_MS = 10 * 60_000;
  */
 const MAX_WAIT_MS = 1000;
 
-const LATE_FINDINGS_TOAST_MS = 10_000;
+/** Warnings go away on their own. Errors stop the Store from taking orders, so they stay until closed. */
+const LATE_WARNINGS_TOAST_MS = 10_000;
 
 export interface SetupChecklistState {
     /** Whether the home page shows the card. */
@@ -73,12 +74,14 @@ export interface SetupChecklistState {
  * The state of the store setup checklist for the active Store, from the Admin API
  * `storeReadiness` query.
  *
- * The card shows on its own while the report has findings. Folding its list is the only way to
- * put it away: the fold is remembered per Store, and a new finding opens the list again. With
- * `open`, as from the "Setup" item of the user menu, the card also shows without findings.
+ * The card shows on its own when the first check finds something in time. Folding its list is then
+ * the only way to put it away: the fold is remembered per Store, and a new finding opens the list
+ * again. With `open`, as from the "Setup" item of the user menu, the card also shows without
+ * findings.
  *
  * The place of the card is decided once per Store, when the rest of the page is ready to show
- * (`contentReady`): findings that arrive later do not move what is already on screen.
+ * (`contentReady`). Findings that arrive later do not move what is already on screen: they are
+ * late, and {@link useLateFindingsToast} tells the person about them.
  *
  * A person without `ReadSettings`, which the query needs, gets no card. Neither does a server
  * without the `storeReadiness` query, unless the card is opened on purpose.
@@ -290,28 +293,37 @@ export function SetupChecklist({ state }: Readonly<{ state: SetupChecklistState 
 /**
  * @description
  * Tells the person about findings that arrived after the widgets were on screen, with a button that
- * opens the checklist. The message goes away with the page: the next visit shows the card.
+ * opens the checklist. Each Store gets one message, and another one when its findings start or stop
+ * to block orders. The message goes away with its reason: when the findings are fixed, the card
+ * opens, the Store changes or the person leaves the page.
  */
 export function useLateFindingsToast({ isLate, report, storeId }: SetupChecklistState) {
     const { t } = useLingui();
     const navigate = useNavigate();
-    const hasErrors = report?.ready === false;
+    const severity = !isLate ? undefined : report?.ready === false ? 'error' : 'warning';
 
     useEffect(() => {
-        if (!isLate) {
+        if (!severity) {
             return;
         }
-        const id = toast.warning(t`Store setup`, {
-            description: hasErrors
-                ? t`Fix these before this channel can take orders.`
-                : t`This channel can take orders. These items are worth a look.`,
-            duration: LATE_FINDINGS_TOAST_MS,
-            action: {
-                label: t`View details`,
-                onClick: () => void navigate({ to: '/', search: { setup: true } }),
-            },
-        });
+        const action = {
+            label: t`View details`,
+            onClick: () => void navigate({ to: '/', search: { setup: true } }),
+        };
+        const id =
+            severity === 'error'
+                ? toast.error(t`Store setup`, {
+                      description: t`Fix these before this channel can take orders.`,
+                      duration: Infinity,
+                      cancel: { label: t`Close`, onClick: () => undefined },
+                      action,
+                  })
+                : toast.warning(t`Store setup`, {
+                      description: t`This channel can take orders. These items are worth a look.`,
+                      duration: LATE_WARNINGS_TOAST_MS,
+                      action,
+                  });
         return () => void toast.dismiss(id);
-        // Once per Store: a new report or language does not repeat the message.
-    }, [isLate, storeId]);
+        // A report that says the same, or a new language, does not repeat the message.
+    }, [severity, storeId]);
 }
