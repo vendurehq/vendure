@@ -511,7 +511,9 @@ function AssetList({
                 strategy={compact ? horizontalListSortingStrategy : rectSortingStrategy}
             >
                 {compact ? (
-                    <div className="max-h-32 overflow-auto p-1">
+                    // The padding keeps the focus ring of the menu trigger inside the scroll area.
+                    // The negative margin takes it back, so the thumbnails line up with the block.
+                    <div className="-m-2 max-h-36 overflow-auto p-3">
                         <div className="flex flex-wrap gap-2">{items}</div>
                     </div>
                 ) : (
