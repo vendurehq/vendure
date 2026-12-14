@@ -73,8 +73,12 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
         }),
     });
 
-    const shouldShow = useCallback(({ editor: e }: { editor: Editor }) => {
+    const shouldShow = useCallback(({ editor: e, element }: { editor: Editor; element: HTMLElement }) => {
         const { selection } = e.state;
+        // As in the plugin's own check: the menu shows only while the editor or the menu has the focus
+        if (!e.view.hasFocus() && !element.contains(document.activeElement)) {
+            return false;
+        }
         if (!e.isEditable || selection.empty) {
             return false;
         }
