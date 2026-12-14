@@ -100,9 +100,11 @@ describe('BooleanInput stories', () => {
 
         await clickSwitch();
         expect(sentArgs).toEqual([{ value: true }]);
-
-        await render(booleanInput.Playground, sentArgs[0]);
         expect(switchStates()).toEqual(['true']);
+
+        await render(booleanInput.Playground, { value: true });
+        await render(booleanInput.Playground, { value: false });
+        expect(switchStates()).toEqual(['false']);
     });
 
     it('ProductSettings toggles each switch on its own', async () => {

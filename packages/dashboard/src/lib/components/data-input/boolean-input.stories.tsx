@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useEffect } from 'react';
 import { useController, useForm } from 'react-hook-form';
 import { useArgs } from 'storybook/preview-api';
 
-import { asField } from '../../../../.storybook/as-field.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
 import { BooleanInput } from './boolean-input.js';
@@ -26,20 +26,39 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// The Docs page shows the playground twice and only passes new args to the first one,
+// so the switch keeps its own value and takes over the value from Controls when that changes.
+function SyncedBooleanInput({
+    value,
+    onChange,
+}: Readonly<{ value: boolean; onChange(value: boolean): void }>) {
+    const { control } = useForm({ defaultValues: { playground: value } });
+    const { field } = useController({ control, name: 'playground' });
+    const { onChange: setChecked } = field;
+    useEffect(() => {
+        setChecked(value);
+    }, [value, setChecked]);
+    return (
+        <div className="flex items-center gap-2">
+            <BooleanInput
+                {...field}
+                onChange={newValue => {
+                    setChecked(newValue);
+                    onChange(newValue);
+                }}
+            />
+            <label className="text-sm font-medium">Enable notifications</label>
+        </div>
+    );
+}
+
 export const Playground: Story = {
     args: {
         value: false,
     },
-    render: args => {
-        const { register } = useForm();
-        const [, updateArgs] = useArgs();
-        const field = register('playground');
-        return (
-            <div className="flex items-center gap-2">
-                <BooleanInput {...asField(field)} {...args} onChange={value => updateArgs({ value })} />
-                <label className="text-sm font-medium">Enable notifications</label>
-            </div>
-        );
+    render: () => {
+        const [{ value }, updateArgs] = useArgs<{ value: boolean }>();
+        return <SyncedBooleanInput value={value} onChange={newValue => updateArgs({ value: newValue })} />;
     },
 };
 
