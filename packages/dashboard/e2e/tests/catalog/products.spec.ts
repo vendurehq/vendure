@@ -473,14 +473,50 @@ test.describe('Product assets with the keyboard', () => {
         const actions = page.getByRole('button', { name: `Actions for ${names[0]}` });
         const revealed = actions.locator('..');
         await expect(revealed).toHaveCSS('opacity', '0');
+        // The opacity as focus arrives, before a fade could finish
+        const opacityOnFocus = actions.evaluate(
+            button =>
+                new Promise(resolve =>
+                    button.addEventListener(
+                        'focus',
+                        () => resolve(getComputedStyle(button.parentElement!).opacity),
+                        { once: true },
+                    ),
+                ),
+        );
 
         await tabTo(page, actions);
+        expect(await opacityOnFocus).toBe('1');
         await expect(revealed).toHaveCSS('opacity', '1');
+        // The button lies on a photo. A color with an alpha value lets the photo show through.
+        await expect(actions).not.toHaveCSS('background-color', /\/|rgba|transparent/);
 
         await page.keyboard.press('Enter');
         await expect(page.getByRole('menuitem', { name: 'Preview' })).toBeFocused();
         await expect(revealed).toHaveCSS('opacity', '1');
 
+        // The button does not fade while the menu closes and focus is on its way back
+        const lowestOpacity = actions.evaluate(
+            button =>
+                new Promise(resolve => {
+                    let lowest = 1;
+                    const readFrame = () => {
+                        lowest = Math.min(lowest, Number(getComputedStyle(button.parentElement!).opacity));
+                        if (document.activeElement === button) {
+                            resolve(lowest);
+                        } else {
+                            requestAnimationFrame(readFrame);
+                        }
+                    };
+                    readFrame();
+                }),
+        );
+        await page.keyboard.press('Escape');
+        await expect(actions).toBeFocused();
+        expect(await lowestOpacity).toBeGreaterThan(0.9);
+
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menuitem', { name: 'Preview' })).toBeFocused();
         await page.keyboard.press('Enter');
         const dialog = page.getByRole('dialog', { name: 'Asset' });
         await expect(dialog).toBeVisible();
