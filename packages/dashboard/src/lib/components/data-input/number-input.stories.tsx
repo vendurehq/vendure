@@ -69,7 +69,7 @@ export const Float: Story = {
             <div className="w-[300px] space-y-2">
                 <NumberInput {...args} {...field} fieldDef={{ type: 'float' } as ConfigurableFieldDef} />
                 <div className="text-sm text-muted-foreground">
-                    {/* The input uses the same step when the control is empty */}
+                    {/* A float input without a step uses 0.01 */}
                     <div>Floating point with step {args.step ?? 0.01}</div>
                 </div>
             </div>
