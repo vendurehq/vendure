@@ -164,7 +164,7 @@ function SortableAsset({
 
             {/* Menu Trigger */}
             {updatePermissions && (
-                <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100 has-aria-expanded:opacity-100 transition-opacity">
                     <DropdownMenu>
                         <DropdownMenuTrigger
                             render={
