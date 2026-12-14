@@ -280,7 +280,8 @@ test.describe('Role permission switches', () => {
                     await expectLayout(page, from);
                 }
 
-                const granted = await field.getByRole('switch', { checked: true }).count();
+                const checked = field.getByRole('switch', { checked: true });
+                const granted = await checked.count();
                 // Near the top, in the middle and at the end of the page. The rows above change height by
                 // more than the window.
                 for (const permission of ['DeleteCatalog', 'UpdateOrder', 'UpdateZone']) {
@@ -293,12 +294,19 @@ test.describe('Role permission switches', () => {
                         await expectLayout(page, to);
                         await expect(target).toBeFocused();
                         await expect(target).toBeInViewport({ ratio: 1 });
-                        await expect(field.getByRole('switch', { checked: true })).toHaveCount(granted);
+                        await expect(checked).toHaveCount(granted);
 
                         await page.keyboard.press('Shift+Tab');
                         await expect(target).not.toBeFocused();
                         await page.keyboard.press('Tab');
                         await expect(target).toBeFocused();
+
+                        await page.keyboard.press('Space');
+                        await expect(target).toBeChecked();
+                        await expect(checked).toHaveCount(granted + 1);
+                        await page.keyboard.press('Space');
+                        await expect(target).not.toBeChecked();
+                        await expect(checked).toHaveCount(granted);
 
                         await change(page, from);
                         await expectLayout(page, from);
@@ -327,13 +335,14 @@ test.describe('Role permission switches', () => {
     test('show the permission tooltip on keyboard focus in both layouts', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.goto('/roles/new');
-        const switches = permissionsField(page).getByRole('switch');
-        const tooltip = page.locator('[data-slot="tooltip-content"]');
+        const readAsset = permissionsField(page).getByRole('switch', { name: 'ReadAsset', exact: true });
+        // The tooltip of ReadAsset can still be closing
+        const tooltip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: 'UpdateAsset' });
         for (const { width, view } of widths.slice(2)) {
             await test.step(view, async () => {
                 await page.setViewportSize({ width, height: 900 });
                 await expectLayout(page, view);
-                await switches.nth(1).focus();
+                await readAsset.focus();
                 await page.keyboard.press('Tab');
                 await expect(tooltip).toContainText('Grants permission to');
                 // OSS-1933 — a page colour is too faint on the inverted tooltip background
