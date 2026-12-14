@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useForm } from 'react-hook-form';
 
 import { asField } from '../../../../.storybook/as-field.js';
+import { usePlaygroundValue } from '../../../../.storybook/use-playground-value.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
 import { CheckboxInput } from './checkbox-input.js';
@@ -29,12 +30,11 @@ export const Playground: Story = {
     args: {
         value: false,
     },
-    render: args => {
-        const { register } = useForm();
-        const field = register('playground');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="flex items-center gap-2">
-                <CheckboxInput {...asField(field)} {...args} />
+                <CheckboxInput {...args} {...field} />
                 <label className="text-sm font-medium">Accept terms and conditions</label>
             </div>
         );

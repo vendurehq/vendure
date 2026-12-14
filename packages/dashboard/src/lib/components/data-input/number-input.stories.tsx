@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useForm } from 'react-hook-form';
 
 import { asField } from '../../../../.storybook/as-field.js';
+import { usePlaygroundValue } from '../../../../.storybook/use-playground-value.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
 import { NumberInput } from './number-input.js';
@@ -50,12 +51,11 @@ export const Playground: Story = {
         step: 1,
         disabled: false,
     },
-    render: args => {
-        const { register } = useForm();
-        const field = register('playground');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px]">
-                <NumberInput {...asField(field)} {...args} />
+                <NumberInput {...args} {...field} />
             </div>
         );
     },
