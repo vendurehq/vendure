@@ -2,10 +2,14 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
-const DESCRIPTION = `<p>${'Enough plain words to fill a number of lines on every screen. '.repeat(12).trim()}</p>`;
+const SENTENCE = 'Enough plain words to fill a number of lines on every screen. ';
+const DESCRIPTION = `<p>${SENTENCE.repeat(12).trim()}</p>`;
+/** Higher than the editor, so the editor scrolls it */
+const LONG_DESCRIPTION = `<p>${SENTENCE.repeat(80).trim()}</p>`;
+const TABLE = `<table><tbody>${'<tr><td><p>One</p></td><td><p>Two</p></td><td><p>Three</p></td></tr>'.repeat(3)}</tbody></table>`;
 
 /** Opens a product and gives it a description, which is not saved. */
-async function openEditor(page: Page) {
+async function openEditor(page: Page, description = DESCRIPTION) {
     const client = new VendureAdminClient(page);
     await client.login();
     const { products } = await client.gql(`query { products(options: { take: 1 }) { items { id } } }`);
@@ -14,7 +18,7 @@ async function openEditor(page: Page) {
     const content = editor.locator('.ProseMirror');
     await content.evaluate(
         (element: any, html) => element.editor.commands.setContent(html, { emitUpdate: false }),
-        DESCRIPTION,
+        description,
     );
     await editor.evaluate(element => element.scrollIntoView({ block: 'center' }));
     return { editor, content, menu: page.getByTestId('selection-bubble-menu') };
@@ -66,12 +70,28 @@ function menuPlacement(content: Locator) {
     });
 }
 
-// OSS-1926 — the selection menu covered the toolbar for a selection in the first lines
+/** The innermost box with the URL field and its buttons, so it fits an inline form and a popover. */
+function linkForm(page: Page) {
+    return page
+        .locator('div')
+        .filter({ has: page.getByRole('textbox', { name: 'Link URL' }) })
+        .filter({ has: page.getByRole('button', { name: 'Cancel' }) })
+        .last();
+}
+
+/** Tiptap updates the menu 250ms after a change, so a menu that comes back late is in view by then. */
+function waitForMenuUpdate(page: Page) {
+    return page.waitForTimeout(500);
+}
+
+// OSS-1926: the selection menu stays off the editor toolbar and inside the editor's width
 test.describe('Rich text selection menu', () => {
     for (const width of [390, 1440]) {
         test(`leaves the toolbar usable for a first-line selection at ${width}px`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
             const { editor, content, menu } = await openEditor(page);
+            const moreOptions = editor.getByRole('button', { name: 'More formatting options' });
+            await expect(moreOptions, 'the toolbar has more buttons than fit at this width').toBeVisible();
             const word = await dragOverLastWord(page, content, 0);
 
             await expect(menu).toBeVisible();
@@ -79,7 +99,7 @@ test.describe('Rich text selection menu', () => {
                 .poll(() => menuPlacement(content))
                 .toEqual({ side: 'below the selection', coversToolbar: false, besideEditor: false });
 
-            await editor.getByRole('button', { name: 'More formatting options' }).click({ timeout: 5_000 });
+            await moreOptions.click({ timeout: 5_000 });
             await expect(page.getByRole('menu')).toBeVisible();
             expect(await selectedText(content)).toBe(word);
             expect(await content.evaluate((element: any) => element.editor.getHTML())).toBe(DESCRIPTION);
@@ -97,18 +117,132 @@ test.describe('Rich text selection menu', () => {
             .toEqual({ side: 'above the selection', coversToolbar: false, besideEditor: false });
     });
 
-    // The link form opens below the selection too
-    test('makes room for the link form and comes back on Cancel', async ({ page }) => {
-        await page.setViewportSize({ width: 1440, height: 900 });
-        const { content, menu } = await openEditor(page);
-        const word = await dragOverLastWord(page, content, 0);
+    test('opens below the editor when the selection reaches past both ends of its view', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 1000 });
+        const { content, menu } = await openEditor(page, LONG_DESCRIPTION);
+        await content.evaluate((element: any) => {
+            element.scrollTop = (element.scrollHeight - element.clientHeight) / 2;
+            element.editor.chain().focus(null, { scrollIntoView: false }).selectAll().run();
+        });
 
-        await menu.getByRole('button', { name: 'Link', exact: true }).click();
-        await expect(page.getByRole('textbox', { name: 'Link URL' })).toBeVisible();
-        await expect(menu).toBeHidden();
-
-        await page.getByRole('button', { name: 'Cancel' }).click();
         await expect(menu).toBeVisible();
-        expect(await selectedText(content)).toBe(word);
+        const scroll = await content.evaluate(element => ({
+            above: element.scrollTop,
+            below: element.scrollHeight - element.clientHeight - element.scrollTop,
+        }));
+        expect(scroll.above, 'text is scrolled out above').toBeGreaterThan(0);
+        expect(scroll.below, 'text is scrolled out below').toBeGreaterThan(0);
+        await expect
+            .poll(() =>
+                content.evaluate(element => {
+                    const rect = document
+                        .querySelector('[data-testid="selection-bubble-menu"]')!
+                        .getBoundingClientRect();
+                    return Math.round(rect.top - element.getBoundingClientRect().bottom);
+                }),
+            )
+            .toBe(6);
     });
+
+    test('covers the text and not the toolbar when there is no room around the selection', async ({
+        page,
+    }) => {
+        await page.setViewportSize({ width: 1440, height: 400 });
+        const { editor, content, menu } = await openEditor(page, LONG_DESCRIPTION);
+        await editor.evaluate(element => element.scrollIntoView({ block: 'center' }));
+        await content.evaluate((element: any) => {
+            // Puts the toolbar in view, and the end of the editor below the window
+            const scroller = (node: Element): Element =>
+                node.scrollHeight > node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY)
+                    ? node
+                    : scroller(node.parentElement ?? document.documentElement);
+            const top = element.getBoundingClientRect().top;
+            const parent = element.closest('[data-testid="rich-text-editor"]').parentElement;
+            scroller(parent).scrollTop += top - 180;
+            element.editor.chain().focus(null, { scrollIntoView: false }).selectAll().run();
+        });
+
+        await expect(menu).toBeVisible();
+        const box = await content.evaluate(element => {
+            const { top, bottom } = element.getBoundingClientRect();
+            return { top, bottom, viewport: innerHeight };
+        });
+        expect(box.top, 'the toolbar is in view').toBeGreaterThan(60);
+        expect(box.bottom, 'the editor ends below the window').toBeGreaterThan(box.viewport);
+        await expect
+            .poll(() => menuPlacement(content))
+            .toEqual({ side: 'over the selection', coversToolbar: false, besideEditor: false });
+        expect(await menu.evaluate(element => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(
+            box.viewport,
+        );
+    });
+
+    test('opens below the middle of the selected table cells', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const { content, menu } = await openEditor(page, TABLE);
+        await content.evaluate((element: any) => {
+            const { editor } = element;
+            const cells: number[] = [];
+            editor.state.doc.descendants((node: any, pos: number) => {
+                if (node.type.name === 'tableCell') cells.push(pos);
+            });
+            editor.chain().focus().setCellSelection({ anchorCell: cells[0], headCell: cells[1] }).run();
+        });
+        await expect(content.locator('.selectedCell')).toHaveCount(2);
+
+        await expect(menu).toBeVisible();
+        await expect
+            .poll(() =>
+                content.evaluate(element => {
+                    const menuBox = document
+                        .querySelector('[data-testid="selection-bubble-menu"]')!
+                        .getBoundingClientRect();
+                    const cells = [...element.querySelectorAll('.selectedCell')].map(cell =>
+                        cell.getBoundingClientRect(),
+                    );
+                    const middle = (cells[0].left + cells[1].right) / 2;
+                    return {
+                        below: menuBox.top >= cells[0].bottom,
+                        offCentre: Math.abs((menuBox.left + menuBox.right) / 2 - middle) > 2,
+                    };
+                }),
+            )
+            .toEqual({ below: true, offCentre: false });
+    });
+
+    for (const { name, line } of [
+        { name: 'first', line: 0 },
+        { name: 'later', line: 3 },
+    ]) {
+        test(`gives way to the link form for a ${name}-line selection`, async ({ page }) => {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            const { content, menu } = await openEditor(page);
+            const word = await dragOverLastWord(page, content, line);
+            const link = menu.getByRole('button', { name: 'Link', exact: true });
+
+            for (const [open, close] of [
+                [() => link.click(), () => linkForm(page).getByRole('button', { name: 'Cancel' }).click()],
+                [() => link.press('Enter'), () => page.keyboard.press('Escape')],
+            ]) {
+                await open();
+                await expect(linkForm(page)).toBeVisible();
+                await waitForMenuUpdate(page);
+                await expect(menu).toBeHidden();
+
+                await close();
+                await expect(linkForm(page)).toBeHidden();
+                await expect(menu).toBeVisible();
+                expect(await selectedText(content)).toBe(word);
+            }
+
+            const productName = page.getByRole('textbox', { name: 'Product name' });
+            await link.click();
+            await expect(linkForm(page)).toBeVisible();
+            await productName.click();
+            await expect(linkForm(page)).toBeHidden();
+            await waitForMenuUpdate(page);
+            await expect(menu).toBeHidden();
+            await expect(productName).toBeFocused();
+        });
+    }
 });
