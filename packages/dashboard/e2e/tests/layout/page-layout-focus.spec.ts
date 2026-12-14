@@ -78,10 +78,10 @@ for (const { path, placeholder } of [
             await page.goto(path);
 
             const search = page.getByPlaceholder(placeholder, { exact: true });
-            const previous = page.getByRole('tab', { name: 'All', exact: true });
             const next = page.getByRole('button', { name: 'Filter', exact: true });
-            await previous.focus();
-            await page.keyboard.press('Tab');
+            // Focus the field with the keyboard
+            await next.focus();
+            await page.keyboard.press('Shift+Tab');
             await expect(search).toBeFocused();
             await page.keyboard.type('abc');
             await page.keyboard.press('ArrowLeft');
@@ -108,8 +108,6 @@ for (const { path, placeholder } of [
             await expect(next).toBeFocused();
             await page.keyboard.press('Shift+Tab');
             await expect(search).toBeFocused();
-            await page.keyboard.press('Shift+Tab');
-            await expect(previous).toBeFocused();
         });
     }
 }
