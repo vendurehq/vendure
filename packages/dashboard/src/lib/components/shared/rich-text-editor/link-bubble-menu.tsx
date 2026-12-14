@@ -40,8 +40,9 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
     });
 
     const openForm = useCallback(() => {
-        // A button in a bubble menu can hold the focus here. The menus hide when the focus leaves
-        // the editor, so the editor takes the focus back before the form does.
+        // The Edit link button or the selection toolbar's Link button can hold the focus here.
+        // The bubble menus hide when the editor loses the focus, so the editor takes it back
+        // first and loses it to the form.
         editor.view.focus();
         setEditing(true);
     }, [editor]);
@@ -70,7 +71,7 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
         ({ editor: e, element }: { editor: Editor; element: HTMLElement }) =>
             e.isEditable &&
             e.isActive('link') &&
-            // As in the plugin's own check: only while the editor or the menu has the focus
+            // Hides the preview when the user moves to another field or to the link form
             (e.view.hasFocus() || element.contains(document.activeElement)),
         [],
     );
