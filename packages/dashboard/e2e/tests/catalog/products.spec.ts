@@ -1,4 +1,5 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
+import path from 'path';
 
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
@@ -380,6 +381,152 @@ async function cleanupVariantEditorProduct(
 // value auto-saves immediately and survives a reload. These tests provision a throwaway
 // product via the admin API so the cached seed DB is never mutated, and clean up
 // unconditionally in `finally`.
+// OSS-1775 — the featured image had no tab stop, the Actions button of a thumbnail stayed invisible
+// with keyboard focus, and the keys of the Reorder control did nothing.
+test.describe('Product assets with the keyboard', () => {
+    const imageNames = ['alexandru-acea-686569-unsplash.jpg', 'derick-david-409858-unsplash.jpg'];
+    let productId: string;
+    /** The two assets of the product. The first one is the featured asset. */
+    let assetIds: string[];
+    let names: string[];
+
+    async function tabTo(page: Page, target: Locator) {
+        await expect(async () => {
+            await page.keyboard.press('Tab');
+            await expect(target).toBeFocused({ timeout: 200 });
+        }).toPass({ intervals: [0], timeout: 5_000 });
+    }
+
+    test.beforeEach(async ({ page }) => {
+        // The seeded products have one asset each, and other tests read them in parallel.
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const { assets } = await client.gql(
+            `query ($options: AssetListOptions) { assets(options: $options) { items { id name } } }`,
+            { options: { filter: { name: { in: imageNames } }, sort: { name: 'ASC' } } },
+        );
+        expect(assets.items).toHaveLength(2);
+        assetIds = assets.items.map((asset: { id: string }) => asset.id);
+        names = assets.items.map((asset: { name: string }) => asset.name);
+        const { createProduct } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    enabled: true,
+                    assetIds,
+                    featuredAssetId: assetIds[0],
+                    translations: [
+                        {
+                            languageCode: 'en',
+                            name: 'E2E Keyboard Assets Product',
+                            slug: `e2e-keyboard-assets-${Date.now()}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        productId = createProduct.id;
+
+        // The seeded asset URLs do not resolve. Serve a real image instead.
+        await page.route('http://test-asset.local/**', route =>
+            route.fulfill({
+                contentType: 'image/jpeg',
+                path: path.resolve('../core/e2e/fixtures/assets/derick-david-409858-unsplash.jpg'),
+            }),
+        );
+        await page.goto(`/products/${productId}`);
+        await expect(page.getByRole('button', { name: `Reorder ${names[1]}` })).toBeVisible();
+        // The description is the last field before the assets.
+        await page.getByRole('textbox', { name: 'Description' }).click();
+    });
+
+    test.afterEach(async ({ page }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id: productId });
+    });
+
+    test('opens the featured asset preview and returns focus to the image', async ({ page }) => {
+        const preview = page.getByRole('button', { name: `Preview of ${names[0]}` });
+        const dialog = page.getByRole('dialog', { name: 'Asset' });
+
+        await page.keyboard.press('Tab');
+        await expect(preview).toBeFocused();
+
+        for (const key of ['Enter', 'Space']) {
+            await page.keyboard.press(key);
+            await expect(dialog).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(dialog).toBeHidden();
+            await expect(preview).toBeFocused();
+        }
+    });
+
+    test('shows the Actions button of a thumbnail while it has focus or its menu is open', async ({
+        page,
+    }) => {
+        const actions = page.getByRole('button', { name: `Actions for ${names[0]}` });
+        const revealed = actions.locator('..');
+        await expect(revealed).toHaveCSS('opacity', '0');
+
+        await tabTo(page, actions);
+        await expect(revealed).toHaveCSS('opacity', '1');
+
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menuitem', { name: 'Preview' })).toBeFocused();
+        await expect(revealed).toHaveCSS('opacity', '1');
+
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog', { name: 'Asset' });
+        await expect(dialog).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(actions).toBeFocused();
+        await expect(revealed).toHaveCSS('opacity', '1');
+
+        await page.keyboard.press('Tab');
+        await expect(revealed).toHaveCSS('opacity', '0');
+    });
+
+    test('reorders the thumbnails and keeps focus on the moved one', async ({ page }) => {
+        const reorderNames = () =>
+            page
+                .getByRole('button', { name: /^Reorder / })
+                .evaluateAll(elements => elements.map(element => element.getAttribute('aria-label')));
+        const expectOver = (id: string) =>
+            expect(
+                page.getByText(`Draggable item ${assetIds[0]} was moved over droppable area ${id}.`),
+            ).toBeAttached();
+        const first = page.getByRole('button', { name: `Reorder ${names[0]}` });
+        const initialOrder = [`Reorder ${names[0]}`, `Reorder ${names[1]}`];
+        expect(await reorderNames()).toEqual(initialOrder);
+
+        await tabTo(page, first);
+
+        // Escape cancels the move
+        await page.keyboard.press('Space');
+        await expectOver(assetIds[0]);
+        await page.keyboard.press('ArrowRight');
+        await expectOver(assetIds[1]);
+        await page.keyboard.press('Escape');
+        await expect(page.getByText(/^Dragging was cancelled/)).toBeAttached();
+        expect(await reorderNames()).toEqual(initialOrder);
+        await expect(first).toBeFocused();
+        await expect(page.getByRole('button', { name: 'Update' })).toBeDisabled();
+
+        // Space drops the thumbnail. The test does not save the new order.
+        await page.keyboard.press('Space');
+        await expectOver(assetIds[0]);
+        await page.keyboard.press('ArrowRight');
+        await expectOver(assetIds[1]);
+        await page.keyboard.press('Space');
+        await expect.poll(reorderNames).toEqual([...initialOrder].reverse());
+        await expect(first).toBeFocused();
+        await expect(page.getByRole('button', { name: 'Update' })).toBeEnabled();
+    });
+});
+
 test.describe('Manage variants inline editing', () => {
     test('option cells are editable selects that auto-save on change', async ({ page }) => {
         const client = new VendureAdminClient(page);
