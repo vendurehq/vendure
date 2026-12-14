@@ -94,14 +94,14 @@ export function PermissionsTableGrid({
                     <ListRow
                         key={index}
                         role="listitem"
-                        className="col-span-full grid grid-cols-subgrid gap-0 @min-[50.5rem]:border-border/50 group-focus-within/permissions:not-focus-within:[overflow-anchor:none]"
+                        className="col-span-full grid grid-cols-subgrid gap-0 pe-2 @min-[50.5rem]:border-border/50 group-focus-within/permissions:not-focus-within:[overflow-anchor:none]"
                     >
                         <div
                             role="group"
                             aria-labelledby={`${section.id}-label`}
                             className="col-span-full grid grid-cols-subgrid"
                         >
-                            <div className="space-y-2 pt-4 pb-3 @min-[50.5rem]:pt-3 @min-[50.5rem]:pe-2">
+                            <div className="space-y-2 pt-4 pb-3 pe-2 @min-[50.5rem]:pt-3">
                                 <div className="flex items-center gap-2">
                                     <span
                                         id={`${section.id}-label`}
@@ -132,7 +132,7 @@ export function PermissionsTableGrid({
                                     </Button>
                                 )}
                             </div>
-                            <div className="grid grid-cols-2 gap-3 pb-4 @min-[50.5rem]:col-span-4 @min-[50.5rem]:grid-cols-subgrid @min-[50.5rem]:gap-0 @min-[50.5rem]:pb-0">
+                            <div className="grid grid-cols-2 gap-3 pb-4 pe-2 @min-[50.5rem]:col-span-4 @min-[50.5rem]:grid-cols-subgrid @min-[50.5rem]:gap-0 @min-[50.5rem]:pb-0 @min-[50.5rem]:pe-0">
                                 {sortPermissions(section.permissions).map(permission => (
                                     <div key={permission.name} className="min-w-0 p-2 only:col-span-full">
                                         <Tooltip>
