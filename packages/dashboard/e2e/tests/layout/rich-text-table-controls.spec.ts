@@ -86,4 +86,28 @@ test.describe('Rich text table controls', () => {
         await page.getByRole('button', { name: 'Delete table' }).click();
         await expect(editor.locator('table')).toHaveCount(0);
     });
+
+    // OSS-1533 — the red of these items was set by hand, and they lost it while they had focus
+    for (const { menu, label, selector } of [
+        { menu: 'Column options', label: 'Delete column', selector: 'tr:first-child > *' },
+        { menu: 'Row options', label: 'Delete row', selector: 'tr' },
+    ]) {
+        test(`${label} stays red on focus, deletes once and can be undone`, async ({ page }) => {
+            const editor = await insertTable(page);
+            await editor.locator('td').first().click();
+            await page.getByRole('button', { name: menu }).click();
+
+            const item = page.getByRole('menuitem', { name: label });
+            await expect(item).toHaveAttribute('data-variant', 'destructive');
+            const red = await item.evaluate(element => getComputedStyle(element).color);
+            await item.hover();
+            await expect(item).toBeFocused();
+            await expect(item).toHaveCSS('color', red);
+            await item.click();
+            await expect(editor.locator(selector)).toHaveCount(2);
+
+            await editor.press('ControlOrMeta+z');
+            await expect(editor.locator(selector)).toHaveCount(3);
+        });
+    }
 });
