@@ -162,7 +162,7 @@ export function PermissionsTableGrid({
                                                     <div className="font-medium">
                                                         {getTranslatedText(permission.name)}
                                                     </div>
-                                                    <div className="text-muted-foreground mt-1">
+                                                    <div className="font-normal mt-1">
                                                         {getTranslatedText(permission.description)}
                                                     </div>
                                                 </div>

@@ -314,6 +314,9 @@ test.describe('Role permission switches', () => {
                 await switches.nth(1).focus();
                 await page.keyboard.press('Tab');
                 await expect(tooltip).toContainText('Grants permission to');
+                // OSS-1933 — a page colour is too faint on the inverted tooltip background
+                const color = await tooltip.evaluate(element => getComputedStyle(element).color);
+                await expect(tooltip.getByText('Grants permission to')).toHaveCSS('color', color);
                 await page.keyboard.press('Escape');
                 await expect(tooltip).toHaveCount(0);
             });
