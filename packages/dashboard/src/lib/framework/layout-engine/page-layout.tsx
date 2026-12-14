@@ -464,24 +464,28 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
         child => isPageBlock(child) && getBlockColumn(child) === 'side',
     );
 
-    // A page with only main blocks keeps its main column element across the mobile breakpoint, so
-    // React keeps the DOM, focus and state of the blocks. This is decided when the breakpoint is
-    // crossed: a block that comes or goes later does not move the other blocks to another parent.
-    const hasOnlyMainBlocks = mainBlocks.length === finalChildArray.length;
-    const [layout, setLayout] = useState({ isMobile, hasOnlyMainBlocks });
+    // A page whose blocks are all in the main column, or all full-width, keeps the element around
+    // them across the mobile breakpoint, so React keeps the DOM, focus and state of the blocks.
+    // This is decided when the breakpoint is crossed: a block that comes or goes later does not
+    // move the other blocks to another parent.
+    const onlyColumn = (['main', 'full'] as const).find(column =>
+        finalChildArray.every(child => getBlockColumn(child) === column),
+    );
+    const [layout, setLayout] = useState({ isMobile, onlyColumn });
     if (layout.isMobile !== isMobile) {
-        setLayout({ isMobile, hasOnlyMainBlocks });
+        setLayout({ isMobile, onlyColumn });
     }
-    const mainColumnKey = layout.hasOnlyMainBlocks ? 'only-main' : 'mixed';
+    const mainColumnKey = layout.onlyColumn === 'main' ? 'only-main' : 'mixed-main';
+    const fullWidthKey = layout.onlyColumn === 'full' ? 'only-full' : 'mixed-full';
 
     return (
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
-            {isMobile && !layout.hasOnlyMainBlocks ? (
+            {isMobile && !layout.onlyColumn ? (
                 <div className="space-y-4">{finalChildArray}</div>
             ) : isMobile ? (
-                // Stands in for the desktop grid, so the main column keeps the same parent element.
+                // Stands in for the desktop grid, so the blocks keep the same parent elements.
                 <div>
-                    <div key={mainColumnKey} className="space-y-4">
+                    <div key={`only-${layout.onlyColumn}`} className="space-y-4">
                         {finalChildArray}
                     </div>
                 </div>
@@ -489,7 +493,11 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                 // No side column: the main blocks form one centred column as wide as the
                 // main column of the 5:2 grid below. Full-width blocks keep the full width.
                 <div className="grid grid-cols-1 gap-4">
-                    {fullWidthBlocks.length > 0 && <div className="space-y-4">{fullWidthBlocks}</div>}
+                    {fullWidthBlocks.length > 0 && (
+                        <div key={fullWidthKey} className="space-y-4">
+                            {fullWidthBlocks}
+                        </div>
+                    )}
                     <div
                         key={mainColumnKey}
                         className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]"
@@ -503,7 +511,9 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                 // and the main column about 830px.
                 <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
                     {fullWidthBlocks.length > 0 && (
-                        <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
+                        <div key={fullWidthKey} className="col-span-full space-y-4">
+                            {fullWidthBlocks}
+                        </div>
                     )}
                     <div key={mainColumnKey} className="min-w-0 space-y-4" data-column="main">
                         {mainBlocks}
