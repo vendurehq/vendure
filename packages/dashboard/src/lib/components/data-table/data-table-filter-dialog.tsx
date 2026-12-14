@@ -11,7 +11,7 @@ import { getEnumValues } from '@/vdb/framework/document-introspection/get-docume
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { Trans } from '@lingui/react/macro';
 import { Column } from '@tanstack/react-table';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { DataTableBooleanFilter } from './filters/data-table-boolean-filter.js';
 import { DataTableDateTimeFilter } from './filters/data-table-datetime-filter.js';
@@ -27,32 +27,10 @@ export interface DataTableFilterDialogProps {
 }
 
 export function DataTableFilterDialog({ column, onEnter }: Readonly<DataTableFilterDialogProps>) {
-    const columnFilter = column.getFilterValue() as Record<string, string> | undefined;
-    const [filter, setFilter] = useState(columnFilter);
-
-    useEffect(() => {
-        setFilter(columnFilter);
-    }, [columnFilter]);
-
-    const columnDataType = (column.columnDef.meta as any)?.fieldInfo?.type as ColumnDataType;
-    const enumValues = getEnumValues(columnDataType);
     const { getTranslatedFieldName } = useDynamicTranslations();
     const columnName = getTranslatedFieldName(column.id);
-    const isEmpty = !filter || Object.keys(filter).length === 0;
-    const setFilterOnColumn = () => {
-        column.setFilterValue(filter);
-        setFilter(undefined);
-    };
-    const handleEnter = (e: React.KeyboardEvent<any>) => {
-        if (e.key === 'Enter') {
-            if (!isEmpty) {
-                setFilterOnColumn();
-                onEnter?.();
-            }
-        }
-    };
     return (
-        <DialogContent onKeyDown={handleEnter}>
+        <DialogContent>
             <DialogHeader>
                 <DialogTitle>
                     <Trans>Filter by {columnName}</Trans>
@@ -61,21 +39,49 @@ export function DataTableFilterDialog({ column, onEnter }: Readonly<DataTableFil
                     <Trans>Set filter criteria for the {columnName} column</Trans>
                 </DialogDescription>
             </DialogHeader>
-            {columnDataType === 'String' ? (
-                <DataTableStringFilter value={filter} onChange={e => setFilter(e)} />
-            ) : columnDataType === 'Int' || columnDataType === 'Float' ? (
-                <DataTableNumberFilter value={filter} onChange={e => setFilter(e)} mode="number" />
-            ) : columnDataType === 'DateTime' ? (
-                <DataTableDateTimeFilter value={filter} onChange={e => setFilter(e)} />
-            ) : columnDataType === 'Boolean' ? (
-                <DataTableBooleanFilter value={filter} onChange={e => setFilter(e)} />
-            ) : columnDataType === 'ID' ? (
-                <DataTableIdFilter value={filter} onChange={e => setFilter(e)} />
-            ) : columnDataType === 'Money' ? (
-                <DataTableNumberFilter value={filter} onChange={e => setFilter(e)} mode="money" />
-            ) : enumValues ? (
-                <DataTableEnumFilter value={filter} options={enumValues} onChange={e => setFilter(e)} />
-            ) : null}
+            <FilterForm key={column.id} column={column} onEnter={onEnter} />
+        </DialogContent>
+    );
+}
+
+/**
+ * Holds the unapplied edit. `DialogContent` unmounts its children when the dialog closes, so an
+ * edit that is not applied is discarded, and the next one starts from the column's applied value.
+ */
+function FilterForm({ column, onEnter }: Readonly<DataTableFilterDialogProps>) {
+    const columnFilter = column.getFilterValue() as Record<string, string> | undefined;
+    const [filter, setFilter] = useState(columnFilter);
+
+    const columnDataType = (column.columnDef.meta as any)?.fieldInfo?.type as ColumnDataType;
+    const enumValues = getEnumValues(columnDataType);
+    const isEmpty = !filter || Object.keys(filter).length === 0;
+    const setFilterOnColumn = () => column.setFilterValue(filter);
+    const handleEnter = (e: React.KeyboardEvent<any>) => {
+        if (e.key === 'Enter' && !isEmpty) {
+            setFilterOnColumn();
+            onEnter?.();
+        }
+    };
+    return (
+        <>
+            {/* Not around the footer: Enter on a button there only presses that button. */}
+            <div className="contents" onKeyDown={handleEnter}>
+                {columnDataType === 'String' ? (
+                    <DataTableStringFilter value={filter} onChange={e => setFilter(e)} />
+                ) : columnDataType === 'Int' || columnDataType === 'Float' ? (
+                    <DataTableNumberFilter value={filter} onChange={e => setFilter(e)} mode="number" />
+                ) : columnDataType === 'DateTime' ? (
+                    <DataTableDateTimeFilter value={filter} onChange={e => setFilter(e)} />
+                ) : columnDataType === 'Boolean' ? (
+                    <DataTableBooleanFilter value={filter} onChange={e => setFilter(e)} />
+                ) : columnDataType === 'ID' ? (
+                    <DataTableIdFilter value={filter} onChange={e => setFilter(e)} />
+                ) : columnDataType === 'Money' ? (
+                    <DataTableNumberFilter value={filter} onChange={e => setFilter(e)} mode="money" />
+                ) : enumValues ? (
+                    <DataTableEnumFilter value={filter} options={enumValues} onChange={e => setFilter(e)} />
+                ) : null}
+            </div>
             <DialogFooter>
                 {columnFilter && (
                     <DialogClose
@@ -100,6 +106,6 @@ export function DataTableFilterDialog({ column, onEnter }: Readonly<DataTableFil
                     <Trans>Apply filter</Trans>
                 </DialogClose>
             </DialogFooter>
-        </DialogContent>
+        </>
     );
 }
