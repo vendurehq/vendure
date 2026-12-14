@@ -320,6 +320,8 @@ describe('MoneyInput examples', () => {
     it('DifferentCurrencies edits each amount on its own, and Controls and Reset set them all', async () => {
         await open(DifferentCurrencies);
         const amounts = () => inputs().map(({ value }) => value);
+        // A change to any visible control sends the stored `value` again, which would undo the edits
+        expect(DifferentCurrencies.argTypes).toMatchObject({ currency: { table: { disable: true } } });
         expect(amounts()).toEqual(['99.99', '99.99', '99.99', '99.99']);
 
         for (const [index, text] of [
