@@ -141,7 +141,12 @@ export const DataTableViewsTabs: React.FC = () => {
 
     return (
         <div className="flex flex-wrap items-center gap-1" data-testid="dt-views-tabs">
-            <Tabs value={activeTabValue} onValueChange={handleTabChange}>
+            {/* Tabs wider than the toolbar scroll sideways. */}
+            <Tabs
+                value={activeTabValue}
+                onValueChange={handleTabChange}
+                className="max-w-full overflow-x-auto"
+            >
                 <TabsList variant="line">
                     {/* The tab does not report a click while it is selected, for example after the
                         user cleared the filters of a view. The click still clears the applied view. */}
@@ -184,7 +189,7 @@ export const DataTableViewsTabs: React.FC = () => {
                 </DropdownMenu>
             )}
             {(isUnsaved || canUpdateAppliedView) && (
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                     <Chip variant="outline">
                         {canUpdateAppliedView ? <Trans>Unsaved changes</Trans> : <Trans>Unsaved view</Trans>}
                     </Chip>
