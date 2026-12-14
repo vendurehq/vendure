@@ -344,7 +344,7 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
     // render does not show.
     const isSkeleton = useIsPageSkeleton();
     // `toArray` gives every block a key from its place in the JSX, so React keeps its DOM
-    // when the order of the blocks changes.
+    // when another block comes or goes.
     for (const child of React.Children.toArray(children)) {
         if (isPageBlock(child)) {
             childArray.push(child);
@@ -466,71 +466,43 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
         child => isPageBlock(child) && getBlockColumn(child) === 'side',
     );
 
-    const hasSideColumn = sideBlocks.length > 0;
-    const orderedBlocks = isMobile ? finalChildArray : [...fullWidthBlocks, ...mainBlocks, ...sideBlocks];
-
-    // Every full and main block is a direct child of the grid at every width, and consecutive
-    // side blocks share one column element. Crossing the mobile breakpoint then only reorders
-    // keyed siblings: React keeps their DOM, focus and state. Under another parent it would
-    // create them again.
-    const items: Array<{
-        key: React.Key | null;
-        column: 'main' | 'side' | 'full';
-        blocks: typeof childArray;
-    }> = [];
-    let sideRuns = 0;
-    for (const block of orderedBlocks) {
-        const column = getBlockColumn(block);
-        const previous = items.at(-1);
-        if (column === 'side' && previous?.column === 'side') {
-            previous.blocks.push(block);
-        } else {
-            items.push({
-                key: column === 'side' ? `side-${sideRuns++}` : block.key,
-                column,
-                blocks: [block],
-            });
-        }
-    }
+    const hasSideColumn = !isMobile && sideBlocks.length > 0;
 
     return (
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
-            {/* Main and side column at 5:2. At 1440px the side column is about 330px and the main
-                column about 830px. The side column spans all the main rows and a last `1fr` row,
-                which takes the extra height of a longer side column. Each item has its own bottom
-                margin instead of a row gap, so that an empty block leaves no gap. */}
+            {/* Main and side column at 5:2. At 1440px the side column is about 330px
+                and the main column about 830px. */}
             <div
                 className={cn(
-                    '-mb-4 grid grid-cols-1 gap-x-4',
+                    !isMobile && 'grid grid-cols-1 gap-4',
                     hasSideColumn && '@3xl/layout:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]',
                 )}
-                style={{ gridTemplateRows: `repeat(${items.length}, auto) 1fr` }}
             >
-                {items.map(({ key, column, blocks }, index) => (
-                    <div
-                        key={key}
-                        data-column={column}
-                        className={cn(
-                            'mb-4 min-w-0 row-start-(--row) empty:hidden',
-                            column === 'full' && 'col-span-full',
-                            // No side column: the main blocks form one centred column as wide as
-                            // the main column of the 5:2 grid. Full-width blocks keep the full width.
-                            column === 'main' &&
-                                !hasSideColumn &&
-                                'mx-auto w-full @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]',
-                            column === 'side' &&
-                                'space-y-4 @3xl/layout:col-start-2 @3xl/layout:row-start-(--side-row) @3xl/layout:row-end-[-1]',
-                        )}
-                        style={
-                            {
-                                '--row': index + 1,
-                                '--side-row': fullWidthBlocks.length + 1,
-                            } as React.CSSProperties
-                        }
-                    >
-                        {blocks}
+                {!isMobile && fullWidthBlocks.length > 0 && (
+                    <div className={cn('space-y-4', hasSideColumn && 'col-span-full')}>{fullWidthBlocks}</div>
+                )}
+                {/* One element at every width: on mobile it holds all the blocks in their own
+                    order, otherwise the main blocks. The main blocks then keep their parent, so
+                    React keeps their DOM, focus and state across the mobile breakpoint. */}
+                <div
+                    className={cn(
+                        'space-y-4',
+                        !isMobile && 'min-w-0',
+                        // No side column: the main blocks form one centred column as wide as the
+                        // main column of the 5:2 grid. Full-width blocks keep the full width.
+                        !isMobile &&
+                            !hasSideColumn &&
+                            'mx-auto w-full @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]',
+                    )}
+                    data-column={isMobile ? undefined : 'main'}
+                >
+                    {isMobile ? finalChildArray : mainBlocks}
+                </div>
+                {hasSideColumn && (
+                    <div className="min-w-0 space-y-4" data-column="side">
+                        {sideBlocks}
                     </div>
-                ))}
+                )}
             </div>
         </div>
     );

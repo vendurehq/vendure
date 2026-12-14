@@ -5,7 +5,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { useForm } from 'react-hook-form';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UserSettingsContext, type UserSettingsContextType } from '../../providers/user-settings.js';
 import type { ActionBarItemPosition } from '../extension-api/types/layout.js';
@@ -14,7 +14,7 @@ import { globalRegistry } from '../registry/global-registry.js';
 import { ActionBarItem } from './action-bar-item-wrapper.js';
 import { registerDashboardActionBarItem, registerDashboardPageBlock } from './layout-extensions.js';
 import { PageActionsSlotContext } from './page-actions-slot-context.js';
-import { Page, PageActionBar, PageBlock, PageLayout, PageTitle } from './page-layout.js';
+import { FullWidthPageBlock, Page, PageActionBar, PageBlock, PageLayout, PageTitle } from './page-layout.js';
 import { PageContext } from './page-provider.js';
 
 const useIsMobileMock = vi.hoisted(() => vi.fn(() => false));
@@ -329,70 +329,130 @@ describe('PageLayout', () => {
         ).not.toBeNull();
     });
 
-    // OSS-1934 — crossing the mobile breakpoint reorders the blocks, but keeps the focused field.
-    it('keeps the focused field and its value when the layout crosses the mobile breakpoint', async () => {
-        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-        hasPermissionsMock.mockReturnValue(true);
-        registerDashboardPageBlock({
-            id: 'extension',
-            location: {
-                pageId: 'product-detail',
-                column: 'main',
-                position: { blockId: 'options', order: 'before' },
-            },
-            component: () => <input name="extension" />,
+    describe('when the layout changes while a field has focus', () => {
+        let host: HTMLElement;
+        let root: ReturnType<typeof createRoot>;
+
+        beforeEach(() => {
+            (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+            hasPermissionsMock.mockReturnValue(true);
+            registerDashboardPageBlock({
+                id: 'extension',
+                location: {
+                    pageId: 'product-detail',
+                    column: 'main',
+                    position: { blockId: 'options', order: 'before' },
+                },
+                component: () => <input name="extension" />,
+            });
+            host = document.createElement('div');
+            document.body.append(host);
+            root = createRoot(host);
         });
-        const contextValue = {
-            settings: { devMode: false, displayUiExtensionPoints: false },
-        } as unknown as UserSettingsContextType;
-        const host = document.createElement('div');
-        document.body.append(host);
-        const root = createRoot(host);
-        const renderAt = (isMobile: boolean) =>
+
+        afterEach(async () => {
+            await act(async () => root.unmount());
+            host.remove();
+        });
+
+        const renderAt = (isMobile: boolean, { withConditionalBlock = false } = {}) =>
             act(async () => {
                 useIsMobileMock.mockReturnValue(isMobile);
+                const contextValue = {
+                    settings: { devMode: false, displayUiExtensionPoints: false },
+                } as unknown as UserSettingsContextType;
                 root.render(
                     <I18nProvider i18n={i18n}>
                         <UserSettingsContext.Provider value={contextValue}>
                             <PageContext.Provider value={{ pageId: 'product-detail' }}>
                                 <PageLayout>
                                     <PageBlock column="main" blockId="main-form">
-                                        <input name="first-main" />
+                                        <input name="main" />
                                     </PageBlock>
                                     <PageBlock column="side" blockId="options">
                                         <input name="side" />
                                     </PageBlock>
-                                    <PageBlock column="main" blockId="stores">
-                                        <input name="last-main" />
+                                    {withConditionalBlock && (
+                                        <PageBlock column="main" blockId="conditional">
+                                            <input name="conditional" />
+                                        </PageBlock>
+                                    )}
+                                    <PageBlock column="side" blockId="facets">
+                                        <input name="last-side" />
                                     </PageBlock>
+                                    <>
+                                        <FullWidthPageBlock blockId="full">
+                                            <input name="full" />
+                                        </FullWidthPageBlock>
+                                        <PageBlock column="main" blockId="stores">
+                                            <input name="fragment-main" />
+                                        </PageBlock>
+                                    </>
                                 </PageLayout>
                             </PageContext.Provider>
                         </UserSettingsContext.Provider>
                     </I18nProvider>,
                 );
             });
-        const fieldNames = () => Array.from(host.querySelectorAll('input'), input => input.name);
-        const desktopOrder = ['first-main', 'extension', 'last-main', 'side'];
-        const mobileOrder = ['first-main', 'extension', 'side', 'last-main'];
 
-        for (const name of desktopOrder) {
-            await renderAt(true);
+        const fieldNames = () => Array.from(host.querySelectorAll('input'), input => input.name);
+
+        function editField(name: string) {
             const field = host.querySelector<HTMLInputElement>(`input[name="${name}"]`);
             if (!field) {
                 throw new Error(`No field ${name}`);
             }
             field.value = 'unsaved';
             field.focus();
-            for (const isMobile of [false, true, false, true]) {
-                await renderAt(isMobile);
-                expect(fieldNames()).toEqual(isMobile ? mobileOrder : desktopOrder);
-                expect(document.activeElement).toBe(field);
-                expect(field.value).toBe('unsaved');
-            }
+            return field;
         }
 
-        await act(async () => root.unmount());
-        host.remove();
+        function expectSameField(field: HTMLInputElement, name: string) {
+            // Without a key, React could reuse the element for the field of another block.
+            expect(host.querySelector(`input[name="${name}"]`)).toBe(field);
+            expect(document.activeElement).toBe(field);
+            expect(field.value).toBe('unsaved');
+        }
+
+        // OSS-1934 — the main blocks keep their DOM when the window crosses the mobile breakpoint.
+        it.each(['main', 'extension', 'fragment-main'])(
+            'keeps the "%s" field across the mobile breakpoint',
+            async name => {
+                await renderAt(true);
+                const field = editField(name);
+
+                for (const isMobile of [false, true, false, true]) {
+                    await renderAt(isMobile);
+                    expect(fieldNames()).toEqual(
+                        isMobile
+                            ? ['main', 'extension', 'side', 'last-side', 'full', 'fragment-main']
+                            : ['full', 'main', 'extension', 'fragment-main', 'side', 'last-side'],
+                    );
+                    expectSameField(field, name);
+                }
+            },
+        );
+
+        // OSS-1934 — a block that comes or goes does not replace the blocks after it.
+        it.each([
+            { name: 'last-side', isMobile: true },
+            { name: 'full', isMobile: true },
+            { name: 'fragment-main', isMobile: true },
+            { name: 'last-side', isMobile: false },
+            { name: 'fragment-main', isMobile: false },
+        ])(
+            'keeps the $name field when a conditional block toggles (mobile: $isMobile)',
+            async ({ name, isMobile }) => {
+                await renderAt(isMobile);
+                const field = editField(name);
+
+                for (const withConditionalBlock of [true, false, true]) {
+                    await renderAt(isMobile, { withConditionalBlock });
+                    expect(fieldNames().includes('conditional')).toBe(withConditionalBlock);
+                    expectSameField(field, name);
+                }
+            },
+        );
     });
 
     it("won't render blocks without required permissions", () => {
