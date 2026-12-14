@@ -54,6 +54,7 @@ interface EntityAssetsProps {
 interface FeaturedAssetProps {
     featuredAsset?: Asset | null;
     compact?: boolean;
+    updatePermissions: boolean;
     onSelectAssets: () => void;
     onPreviewAsset: (asset: Asset) => void;
 }
@@ -61,9 +62,11 @@ interface FeaturedAssetProps {
 function FeaturedAsset({
     featuredAsset,
     compact = false,
+    updatePermissions,
     onSelectAssets,
     onPreviewAsset,
 }: FeaturedAssetProps) {
+    const { t } = useLingui();
     return (
         <div
             data-testid="entity-assets-featured"
@@ -77,13 +80,12 @@ function FeaturedAsset({
                     onClick={() => onPreviewAsset(featuredAsset)}
                     className="max-w-full max-h-full object-contain cursor-pointer"
                 />
+            ) : updatePermissions ? (
+                <Button variant="ghost" size="icon-lg" aria-label={t`Add asset`} onClick={onSelectAssets}>
+                    <ImageIcon className="size-10 text-muted-foreground" />
+                </Button>
             ) : (
-                <div
-                    className="flex flex-col items-center justify-center text-muted-foreground cursor-pointer"
-                    onKeyDown={e => e.key === 'Enter' && onSelectAssets()}
-                    tabIndex={0}
-                    onClick={onSelectAssets}
-                >
+                <div className="flex flex-col items-center justify-center text-muted-foreground">
                     <ImageIcon className={compact ? 'h-10 w-10' : 'h-16 w-16'} />
                     {!compact && (
                         <div className="mt-2">
@@ -201,6 +203,11 @@ export function EntityAssets({
     const [featuredAsset, setFeaturedAsset] = useState<Asset | undefined | null>(initialFeaturedAsset);
     const [isPickerOpen, setIsPickerOpen] = useState(false);
     const [previewAsset, setPreviewAsset] = useState<Asset | null>(null);
+
+    // A field that becomes read-only closes the picker, and it stays closed when editing is allowed again.
+    if (isPickerOpen && !updatePermissions) {
+        setIsPickerOpen(false);
+    }
 
     // Setup sensors for drag and drop
     const sensors = useSensors(
@@ -340,6 +347,7 @@ export function EntityAssets({
                     <FeaturedAsset
                         featuredAsset={featuredAsset}
                         compact={compact}
+                        updatePermissions={updatePermissions}
                         onSelectAssets={handleSelectAssets}
                         onPreviewAsset={setPreviewAsset}
                     />
