@@ -144,6 +144,8 @@ function SortableAsset({
         id: asset.id,
         disabled: !updatePermissions,
     });
+    // True until the menu has closed, so the trigger stays visible until focus returns to it.
+    const [isMenuVisible, setIsMenuVisible] = useState(false);
 
     const style = {
         transform: CSS.Transform.toString(transform),
@@ -179,8 +181,16 @@ function SortableAsset({
 
             {/* Menu Trigger. It lies on a photo, so it takes the variant with an opaque fill. */}
             {updatePermissions && (
-                <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100 has-aria-expanded:opacity-100 transition-opacity has-focus-visible:transition-none">
-                    <DropdownMenu>
+                <div
+                    className={cn(
+                        'absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100 transition-opacity has-focus-visible:transition-none',
+                        isMenuVisible && 'opacity-100',
+                    )}
+                >
+                    <DropdownMenu
+                        onOpenChange={open => open && setIsMenuVisible(true)}
+                        onOpenChangeComplete={open => !open && setIsMenuVisible(false)}
+                    >
                         <DropdownMenuTrigger
                             render={
                                 <Button
