@@ -1,5 +1,6 @@
 import { StrictMode, act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useResolvedTheme } from '../hooks/use-theme.js';
@@ -161,5 +162,20 @@ describe('ThemeProvider', () => {
         vi.stubGlobal('matchMedia', undefined);
         render('system');
         expectTheme('light');
+    });
+
+    it.each([
+        ['System', 'system', undefined, 'light'],
+        ['an explicit Dark', 'dark', undefined, 'dark'],
+        ['a fixed defaultTheme', 'system', 'dark', 'dark'],
+    ] as const)('renders on the server without browser APIs: %s', (_name, theme, defaultTheme, expected) => {
+        vi.stubGlobal('matchMedia', undefined);
+        userSettings.theme = theme;
+        const html = renderToString(
+            <ThemeProvider defaultTheme={defaultTheme}>
+                <ResolvedTheme />
+            </ThemeProvider>,
+        );
+        expect(html).toBe(`<span>${expected}</span>`);
     });
 });

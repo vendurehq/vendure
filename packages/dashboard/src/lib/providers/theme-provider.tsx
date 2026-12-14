@@ -14,8 +14,6 @@ type ThemeProviderProps = {
 type ThemeProviderState = {
     theme: Theme;
     setTheme: (theme: Theme) => void;
-    /** The theme on the page. Undefined outside a `ThemeProvider`. */
-    resolvedTheme?: ResolvedTheme;
 };
 
 const initialState: ThemeProviderState = {
@@ -24,6 +22,9 @@ const initialState: ThemeProviderState = {
 };
 
 export const ThemeProviderContext = createContext<ThemeProviderState>(initialState);
+
+/** The theme on the page, for `useResolvedTheme()`. Undefined outside a `ThemeProvider`. */
+export const ResolvedThemeContext = createContext<ResolvedTheme | undefined>(undefined);
 
 const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)';
 
@@ -46,6 +47,8 @@ export function ThemeProvider({ children, defaultTheme = 'system', ...props }: R
     const resolvedTheme = useSyncExternalStore(
         activeTheme === 'system' ? subscribeToSystemTheme : subscribeToNothing,
         () => (activeTheme === 'system' ? getSystemTheme() : activeTheme),
+        // A server render cannot know the system preference
+        () => (activeTheme === 'system' ? 'light' : activeTheme),
     );
 
     useEffect(() => {
@@ -60,10 +63,9 @@ export function ThemeProvider({ children, defaultTheme = 'system', ...props }: R
             value={{
                 theme: settings.theme,
                 setTheme: setTheme,
-                resolvedTheme,
             }}
         >
-            {children}
+            <ResolvedThemeContext.Provider value={resolvedTheme}>{children}</ResolvedThemeContext.Provider>
         </ThemeProviderContext.Provider>
     );
 }
