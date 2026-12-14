@@ -314,19 +314,17 @@ export function EntityAssets({
     const handleDragEnd = useCallback(
         (event: DragEndEvent) => {
             const { active, over } = event;
+            const oldIndex = assets.findIndex(item => item.id === active.id);
+            const newIndex = assets.findIndex(item => item.id === over?.id);
 
-            if (over && active.id !== over.id) {
-                setAssets(items => {
-                    const oldIndex = items.findIndex(item => item.id === active.id);
-                    const newIndex = items.findIndex(item => item.id === over.id);
-
-                    const newAssets = arrayMove(items, oldIndex, newIndex);
-                    emitChange(newAssets, featuredAsset);
-                    return newAssets;
-                });
+            if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) {
+                return;
             }
+            const newAssets = arrayMove(assets, oldIndex, newIndex);
+            setAssets(newAssets);
+            emitChange(newAssets, featuredAsset);
         },
-        [emitChange, featuredAsset],
+        [assets, featuredAsset, emitChange],
     );
 
     const isFeatured = useCallback(

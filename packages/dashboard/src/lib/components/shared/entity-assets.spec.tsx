@@ -1,9 +1,10 @@
 import { AssetFragment } from '@/vdb/graphql/fragments.js';
+import type { DndContextProps, DragEndEvent } from '@dnd-kit/core';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { act, type ComponentProps } from 'react';
+import { act, type ComponentProps, StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EntityAssets } from './entity-assets.js';
 
@@ -13,6 +14,19 @@ vi.mock('./asset/asset-preview-dialog.js', () => ({
         <div data-testid="preview-dialog">{asset.name}</div>
     ),
 }));
+
+// The real context, which also keeps its drop handler for the drops that no key or pointer can make.
+let dropHandler: DndContextProps['onDragEnd'];
+vi.mock('@dnd-kit/core', async importOriginal => {
+    const original = await importOriginal<typeof import('@dnd-kit/core')>();
+    return {
+        ...original,
+        DndContext: (props: DndContextProps) => {
+            dropHandler = props.onDragEnd;
+            return <original.DndContext {...props} />;
+        },
+    };
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -121,6 +135,116 @@ describe('EntityAssets', () => {
         await pressKey(reorder!, 'Escape');
         expect(reorder?.getAttribute('aria-pressed')).not.toBe('true');
         expect(onChange).not.toHaveBeenCalled();
+    });
+
+    // OSS-1775 — the drop called onChange inside a state updater. React runs an updater while it
+    // renders, and twice in strict mode, so the form logged an error and changed twice.
+    describe('drop', () => {
+        const assets = [asset, secondAsset, { ...asset, id: '3', name: 'lamp.jpg' }];
+        const onChange = vi.fn();
+        const names = () =>
+            Array.from(container.querySelectorAll('[aria-label^="Reorder "]')).map(element =>
+                element.getAttribute('aria-label')?.replace('Reorder ', ''),
+            );
+
+        // A parent that renders on each change, as the form on the detail page does
+        function Parent() {
+            const [changes, setChanges] = useState(0);
+            return (
+                <div data-changes={changes}>
+                    <EntityAssets
+                        assets={assets}
+                        featuredAsset={secondAsset}
+                        onChange={value => {
+                            onChange(value);
+                            setChanges(count => count + 1);
+                        }}
+                    />
+                </div>
+            );
+        }
+        beforeEach(() => {
+            onChange.mockClear();
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            // jsdom has no layout. Put the thumbnails in a row, 72px apart.
+            vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+                const tile = this.querySelector('[aria-label^="Reorder "]') ? this : this.parentElement;
+                const index = tile?.matches('.group')
+                    ? Array.from(tile.parentElement!.children).indexOf(tile)
+                    : 0;
+                return new DOMRect(index * 72, 0, 64, 64);
+            });
+            act(() =>
+                root.render(
+                    <StrictMode>
+                        <I18nProvider i18n={i18n}>
+                            <Parent />
+                        </I18nProvider>
+                    </StrictMode>,
+                ),
+            );
+        });
+
+        afterEach(() => vi.restoreAllMocks());
+
+        const dropWithKeyboard = async () => {
+            const reorder = byLabel('Reorder chair.jpg')!;
+            await pressKey(reorder, 'Space');
+            await pressKey(reorder, 'ArrowRight');
+            await pressKey(reorder, 'Space');
+        };
+        const pointer = (target: EventTarget, type: string, clientX: number) =>
+            act(async () => {
+                // jsdom in Vitest has no PointerEvent
+                const event = new MouseEvent(type, { clientX, clientY: 32, button: 0, bubbles: true });
+                target.dispatchEvent(Object.assign(event, { isPrimary: true }));
+                await new Promise(resolve => setTimeout(resolve));
+            });
+        const dropWithPointer = async () => {
+            await pointer(byLabel('Reorder chair.jpg')!, 'pointerdown', 32);
+            await pointer(document, 'pointermove', 40);
+            await pointer(document, 'pointermove', 104);
+            await pointer(document, 'pointerup', 104);
+        };
+
+        it.each([
+            ['keyboard', dropWithKeyboard],
+            ['pointer', dropWithPointer],
+        ])('emits the new order once after a %s drop, with no React error', async (_, drop) => {
+            await drop();
+
+            expect(names()).toEqual(['table.jpg', 'chair.jpg', 'lamp.jpg']);
+            expect(console.error).not.toHaveBeenCalled();
+            expect(onChange.mock.calls).toEqual([[{ assetIds: ['2', '1', '3'], featuredAssetId: '2' }]]);
+        });
+
+        it('starts a second drop from the order of the first one', async () => {
+            await dropWithKeyboard();
+            await dropWithKeyboard();
+
+            expect(names()).toEqual(['table.jpg', 'lamp.jpg', 'chair.jpg']);
+            expect(onChange.mock.calls.map(([value]) => value.assetIds)).toEqual([
+                ['2', '1', '3'],
+                ['2', '3', '1'],
+            ]);
+        });
+
+        it.each([
+            ['on its own place', '1', '1'],
+            ['outside the list', '1', undefined],
+            ['of an unknown asset', 'unknown', '1'],
+            ['on an unknown asset', '1', 'unknown'],
+        ])('ignores a drop %s', (_, activeId, overId) => {
+            act(() =>
+                dropHandler?.({
+                    active: { id: activeId },
+                    over: overId ? { id: overId } : null,
+                } as DragEndEvent),
+            );
+
+            expect(names()).toEqual(['chair.jpg', 'table.jpg', 'lamp.jpg']);
+            expect(onChange).not.toHaveBeenCalled();
+        });
     });
 
     // OSS-1775 — a button inside a role="button" element is hidden from assistive technology.
