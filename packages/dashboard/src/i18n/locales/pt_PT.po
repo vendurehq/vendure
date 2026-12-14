@@ -2310,16 +2310,16 @@ msgstr ""
 msgid "Total refund:"
 msgstr "Reembolso total:"
 
-#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "You cannot disable your own account"
-msgstr "Não pode desativar a sua própria conta"
-
 #~ msgid "Notifications ({activeCount})"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing tax rate"
 msgstr "Taxa de imposto em falta"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "You cannot disable your own account"
+msgstr "Não pode desativar a sua própria conta"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -5728,6 +5728,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -7773,6 +7774,7 @@ msgstr "Códigos de cupão removidos"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
