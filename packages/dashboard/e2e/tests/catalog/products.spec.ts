@@ -390,11 +390,15 @@ test.describe('Product assets with the keyboard', () => {
     let assetIds: string[];
     let names: string[];
 
+    /** Presses Tab until `target` has focus. The read is immediate, so a slow page cannot pass it. */
     async function tabTo(page: Page, target: Locator) {
-        await expect(async () => {
+        for (let presses = 0; presses < 5; presses++) {
             await page.keyboard.press('Tab');
-            await expect(target).toBeFocused({ timeout: 200 });
-        }).toPass({ intervals: [0], timeout: 5_000 });
+            if (await target.evaluate(element => element === document.activeElement)) {
+                return;
+            }
+        }
+        await expect(target).toBeFocused();
     }
 
     test.beforeEach(async ({ page }) => {
