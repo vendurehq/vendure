@@ -3,7 +3,10 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 const TEXT = 'Soft cotton shirt.';
-let productId: string;
+// The default `updateDelay` of the Tiptap bubble menu, which the selection toolbar uses
+const MENU_UPDATE_DELAY = 250;
+const MENU_WATCH_TIME = 3 * MENU_UPDATE_DELAY;
+let productId: string | undefined;
 
 /** Opens a product with images and types three paragraphs into its description, which is not saved. */
 async function openDescription(page: Page) {
@@ -63,10 +66,10 @@ function uncoveredShare(control: Locator) {
     });
 }
 
-/** Whether one of the bubble menus shows in any frame of a period longer than its update delay (250ms). */
+/** Whether one of the bubble menus shows in any frame of `MENU_WATCH_TIME`. */
 function bubbleMenuShows(page: Page) {
     return page.evaluate(
-        () =>
+        watchTime =>
             new Promise<boolean>(resolve => {
                 const start = performance.now();
                 const check = () => {
@@ -75,7 +78,7 @@ function bubbleMenuShows(page: Page) {
                     );
                     if ([...menus].some(menu => getComputedStyle(menu).visibility === 'visible')) {
                         resolve(true);
-                    } else if (performance.now() - start > 750) {
+                    } else if (performance.now() - start > watchTime) {
                         resolve(false);
                     } else {
                         requestAnimationFrame(check);
@@ -83,17 +86,24 @@ function bubbleMenuShows(page: Page) {
                 };
                 check();
             }),
+        MENU_WATCH_TIME,
     );
 }
 
-// OSS-1924 — the link form opened below the asset thumbnails and left the focus in the description
+// OSS-1924
 test.describe('Rich text link form', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
     test.afterEach(async ({ page }) => {
+        // Not set when the test failed before it created the product
+        if (!productId) {
+            return;
+        }
+        const id = productId;
+        productId = undefined;
         const client = new VendureAdminClient(page);
         await client.login();
-        await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id: productId });
+        await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id });
     });
 
     test('opens above the assets with the focus in the URL field', async ({ page }) => {
