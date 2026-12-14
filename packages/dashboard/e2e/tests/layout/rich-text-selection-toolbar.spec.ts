@@ -235,7 +235,8 @@ test.describe('Rich text selection menu', () => {
                 expect(await selectedText(content)).toBe(word);
             }
 
-            const productName = page.getByRole('textbox', { name: 'Product name' });
+            // By label, as an open popover hides the rest of the page from roles
+            const productName = page.getByLabel('Product name');
             await link.click();
             await expect(linkForm(page)).toBeVisible();
             await productName.click();
