@@ -63,6 +63,15 @@ export const Playground: Story = {
     args: {
         value: '<p>Edit this <strong>rich text</strong> content!</p>',
     },
+    parameters: {
+        docs: {
+            source: {
+                code: `const { field } = useController({ control, name: 'content' });
+
+<RichTextInput {...field} />`,
+            },
+        },
+    },
     render: () => {
         const [{ value }, updateArgs] = useArgs<{ value: string }>();
         return <SyncedRichTextInput value={value} onChange={newValue => updateArgs({ value: newValue })} />;

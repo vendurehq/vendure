@@ -107,6 +107,20 @@ describe('BooleanInput stories', () => {
         expect(switchStates()).toEqual(['false']);
     });
 
+    it('Playground keeps the last toggle when Storybook returns the earlier ones', async () => {
+        await render(booleanInput.Playground);
+        act(() => container.querySelector<HTMLElement>('[role="switch"]')?.focus());
+
+        await clickSwitch();
+        await clickSwitch();
+        expect(sentArgs).toEqual([{ value: true }, { value: false }]);
+
+        for (const args of sentArgs) {
+            await render(booleanInput.Playground, args);
+            expect(switchStates()).toEqual(['false']);
+        }
+    });
+
     it('ProductSettings toggles each switch on its own', async () => {
         await render(booleanInput.ProductSettings);
         expect(switchStates()).toEqual(['false', 'false', 'false', 'false']);

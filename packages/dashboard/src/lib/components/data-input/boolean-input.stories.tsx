@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useController, useForm } from 'react-hook-form';
 import { useArgs } from 'storybook/preview-api';
 
@@ -27,7 +27,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 // The Docs page shows the playground twice and only passes new args to the first one,
-// so the switch keeps its own value and takes over the value from Controls when that changes.
+// so the switch keeps its own value.
 function SyncedBooleanInput({
     value,
     onChange,
@@ -35,11 +35,17 @@ function SyncedBooleanInput({
     const { control } = useForm({ defaultValues: { playground: value } });
     const { field } = useController({ control, name: 'playground' });
     const { onChange: setChecked } = field;
+    const containerRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
-        setChecked(value);
+        // Each toggle comes back from Storybook as an arg with a delay. Applying it here could
+        // undo a newer toggle, so args only change the switch while it is not focused.
+        const isToggling = document.hasFocus() && containerRef.current?.contains(document.activeElement);
+        if (!isToggling) {
+            setChecked(value);
+        }
     }, [value, setChecked]);
     return (
-        <div className="flex items-center gap-2">
+        <div ref={containerRef} className="flex items-center gap-2">
             <BooleanInput
                 {...field}
                 onChange={newValue => {
@@ -55,6 +61,15 @@ function SyncedBooleanInput({
 export const Playground: Story = {
     args: {
         value: false,
+    },
+    parameters: {
+        docs: {
+            source: {
+                code: `const { field } = useController({ control, name: 'enabled' });
+
+<BooleanInput {...field} />`,
+            },
+        },
     },
     render: () => {
         const [{ value }, updateArgs] = useArgs<{ value: boolean }>();
