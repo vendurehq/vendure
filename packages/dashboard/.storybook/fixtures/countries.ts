@@ -1,13 +1,15 @@
-import type { SampleData } from '../providers.js';
+import type {
+    BooleanOperators,
+    Country,
+    CountryFilterParameter,
+    CountryListOptions,
+    DateOperators,
+    DateRange,
+    IdOperators,
+    StringOperators,
+} from '@vendure/common/lib/generated-types';
 
-type SampleCountry = {
-    id: string;
-    createdAt: string;
-    updatedAt: string;
-    name: string;
-    code: string;
-    enabled: boolean;
-};
+type SampleCountry = Pick<Country, 'id' | 'createdAt' | 'updatedAt' | 'name' | 'code' | 'enabled'>;
 
 const countryRows: Array<[code: string, name: string, enabled?: boolean]> = [
     ['AR', 'Argentina'],
@@ -52,51 +54,47 @@ const countries = countryRows.map(([code, name, enabled = true], index): SampleC
     };
 });
 
-type Operators = Record<string, any>;
-type CountryFilter = Record<string, any>;
-interface CountryListOptions {
-    take?: number;
-    skip?: number;
-    sort?: Record<string, 'ASC' | 'DESC'>;
-    filter?: CountryFilter;
-}
+type Operator = keyof (StringOperators & BooleanOperators & DateOperators & IdOperators);
 
-// The filter operators which the list filters offer for the fields of a Country
-const operators: Record<string, (value: any, operand: any) => boolean> = {
+const operators: Record<Operator, (value: string | boolean, operand: unknown) => boolean> = {
     eq: (value, operand) => value === operand,
     notEq: (value, operand) => value !== operand,
-    contains: (value, operand) => value.toLowerCase().includes(operand.toLowerCase()),
-    notContains: (value, operand) => !value.toLowerCase().includes(operand.toLowerCase()),
-    in: (value, operand) => operand.includes(value),
-    notIn: (value, operand) => !operand.includes(value),
-    regex: (value, operand) => new RegExp(operand, 'i').test(value),
-    before: (value, operand) => value < operand,
-    after: (value, operand) => value > operand,
-    between: (value, operand) => value >= operand.start && value <= operand.end,
-    isNull: (value, operand) => (value === null) === operand,
+    contains: (value, operand) => includesText(value, operand),
+    notContains: (value, operand) => !includesText(value, operand),
+    in: (value, operand) => (operand as unknown[]).includes(value),
+    notIn: (value, operand) => !(operand as unknown[]).includes(value),
+    regex: (value, operand) => new RegExp(String(operand), 'i').test(String(value)),
+    before: (value, operand) => value < String(operand),
+    after: (value, operand) => value > String(operand),
+    between: (value, operand) => value >= (operand as DateRange).start && value <= (operand as DateRange).end,
+    // No sample country has an empty field
+    isNull: (_value, operand) => operand !== true,
 };
 
-function matchesFilter(country: SampleCountry, filter: CountryFilter): boolean {
-    return Object.entries(filter).every(([key, condition]) => {
-        if (key === '_and') {
-            return condition.every((nested: CountryFilter) => matchesFilter(country, nested));
-        }
-        if (key === '_or') {
-            return condition.some((nested: CountryFilter) => matchesFilter(country, nested));
-        }
-        return Object.entries((condition ?? {}) as Operators).every(([operator, operand]) =>
-            operators[operator](country[key as keyof SampleCountry], operand),
-        );
-    });
+function includesText(value: string | boolean, text: unknown) {
+    return String(value).toLowerCase().includes(String(text).trim().toLowerCase());
 }
 
-function compareCountries(a: SampleCountry, b: SampleCountry, sort: CountryListOptions['sort'] = {}) {
-    for (const [field, direction] of Object.entries(sort)) {
-        const order = String(a[field as keyof SampleCountry]).localeCompare(
-            String(b[field as keyof SampleCountry]),
-            'en',
-            { numeric: true },
-        );
+function matchesFilter(country: SampleCountry, filter: CountryFilterParameter): boolean {
+    const { _and, _or, ...fields } = filter;
+    return (
+        (_and ?? []).every(nested => matchesFilter(country, nested)) &&
+        (!_or || _or.some(nested => matchesFilter(country, nested))) &&
+        Object.entries(fields).every(([field, conditions]) =>
+            Object.entries(conditions ?? {}).every(([operator, operand]) => {
+                if (!(field in country) || !(operator in operators)) {
+                    throw new Error(`The sample countries have no filter "${field}.${operator}"`);
+                }
+                return operators[operator as Operator](country[field as keyof SampleCountry], operand);
+            }),
+        )
+    );
+}
+
+function compareCountries(a: SampleCountry, b: SampleCountry, sort: CountryListOptions['sort']) {
+    for (const [field, direction] of Object.entries(sort ?? {})) {
+        const [x, y] = [a, b].map(country => String(country[field as keyof SampleCountry]));
+        const order = x.localeCompare(y, 'en', { numeric: true });
         if (order !== 0) {
             return direction === 'DESC' ? -order : order;
         }
@@ -105,29 +103,18 @@ function compareCountries(a: SampleCountry, b: SampleCountry, sort: CountryListO
 }
 
 /**
- * Answers the `countries` list query from a fixed set of countries, with the filters, sorting and
- * paging the list asks for. Any other query has no sample data.
+ * Answers a `countries` list query from a fixed set of countries, with the filters, sorting and paging
+ * the list asks for. A filter it can't apply is an error, as it is on a server.
  */
-export const countriesSampleData: SampleData = (document, variables) => {
-    const queriesCountries = document.definitions.some(
-        definition =>
-            definition.kind === 'OperationDefinition' &&
-            definition.operation === 'query' &&
-            definition.selectionSet.selections.every(
-                selection => selection.kind === 'Field' && selection.name.value === 'countries',
-            ),
-    );
-    if (!queriesCountries) {
-        return undefined;
-    }
-    const { take, skip = 0, sort, filter = {} }: CountryListOptions = variables?.options ?? {};
+export function countriesSampleData({ options }: { options?: CountryListOptions | null }) {
     const matches = countries
-        .filter(country => matchesFilter(country, filter))
-        .sort((a, b) => compareCountries(a, b, sort));
+        .filter(country => matchesFilter(country, options?.filter ?? {}))
+        .sort((a, b) => compareCountries(a, b, options?.sort));
+    const skip = options?.skip ?? 0;
     return {
         countries: {
-            items: matches.slice(skip, take === undefined ? undefined : skip + take),
+            items: matches.slice(skip, options?.take == null ? undefined : skip + options.take),
             totalItems: matches.length,
         },
     };
-};
+}

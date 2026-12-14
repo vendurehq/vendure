@@ -1,14 +1,16 @@
+import { SETTINGS_STORE_KEY_USER_SETTINGS } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
 import {
     getSettingsStoreValueDocument,
     setSettingsStoreValueDocument,
 } from '@/vdb/graphql/settings-store-operations.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { AuthContext, AuthProvider } from '@/vdb/providers/auth.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
 import { ScopeProvider } from '@/vdb/providers/scope-provider.js';
 import { ThemeProvider } from '@/vdb/providers/theme-provider.js';
-import { UserSettingsProvider } from '@/vdb/providers/user-settings.js';
+import { UserSettingsContext, UserSettingsProvider } from '@/vdb/providers/user-settings.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
     AnyRoute,
@@ -18,20 +20,20 @@ import {
     createRouter,
     RouterProvider,
 } from '@tanstack/react-router';
-import type { DocumentNode } from 'graphql';
-import { PropsWithChildren, useEffect, useLayoutEffect, useState } from 'react';
+import { createContext, PropsWithChildren, useContext, useEffect, useState } from 'react';
 
 /**
- * Answers a query from sample data, or returns undefined for a query it has no data for.
+ * Answers a list query from sample data, given the variables of the query.
  */
-export type SampleData = (document: DocumentNode, variables?: Record<string, any>) => object | undefined;
+export type SampleData = (variables: any) => object;
 
-// The sample data of the stories on screen. While there is any, no query or mutation goes to a server.
-const activeSampleData: SampleData[] = [];
+// The variables of the queries to answer from sample data. Only a query sent with one of these exact
+// objects is answered from it, so the calls of other stories on screen still go to the API.
+const sampleVariables = new WeakMap<object, SampleData>();
 
 // Initialize API mocks for Storybook
 mockUserSettingsApi();
-mockSampleDataApi();
+answerSampleQueries();
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -53,8 +55,8 @@ function isApiConfigured() {
 /**
  * These providers are required for all stories and are set in the preview.tsx file.
  *
- * A story with `sampleData` shows that data when no API is configured. With an API configured it
- * uses the API, also when the API fails.
+ * A story with `sampleData` can show that data when no API is configured, see `useSampleData()`. With
+ * an API configured it uses the API, also when the API fails.
  */
 export function CommonProviders({
     children,
@@ -83,6 +85,24 @@ export function CommonProviders({
     );
 }
 
+const SampleDataContext = createContext<SampleData | undefined>(undefined);
+
+/**
+ * For a story with `sampleData`: returns undefined when the story must use the API. Otherwise returns
+ * a function to pass to a list as `transformVariables`, which has its queries answered from the sample
+ * data. The data is read-only, so the story must not pass the list any mutations.
+ */
+export function useSampleData() {
+    const sampleData = useContext(SampleDataContext);
+    return (
+        sampleData &&
+        (<V extends object>(variables: V) => {
+            sampleVariables.set(variables, sampleData);
+            return variables;
+        })
+    );
+}
+
 // Without a session, the ScopeProvider sends no queries
 const signedOut: AuthContext = {
     status: 'unauthenticated',
@@ -102,32 +122,36 @@ function SampleDataProviders({ children, sampleData }: PropsWithChildren<{ sampl
     const [sampleQueryClient] = useState(
         () => new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'always' } } }),
     );
-    const [isActive, setIsActive] = useState(false);
-
-    // The story renders after the sample data is active, so its first query is already answered from it
-    useLayoutEffect(() => {
-        activeSampleData.push(sampleData);
-        setIsActive(true);
-        return () => {
-            activeSampleData.splice(activeSampleData.indexOf(sampleData), 1);
-        };
-    }, [sampleData]);
-
-    if (!isActive) {
-        return null;
-    }
     return (
         <I18nProvider>
             <QueryClientProvider client={sampleQueryClient}>
                 <UserSettingsProvider queryClient={sampleQueryClient}>
-                    <AuthContext.Provider value={signedOut}>
-                        <ThemeProvider defaultTheme="light">
-                            <ScopeProvider>{children}</ScopeProvider>
-                        </ThemeProvider>
-                    </AuthContext.Provider>
+                    <WithoutSettingsStore>
+                        <AuthContext.Provider value={signedOut}>
+                            <ThemeProvider defaultTheme="light">
+                                <ScopeProvider>
+                                    <SampleDataContext.Provider value={sampleData}>
+                                        {children}
+                                    </SampleDataContext.Provider>
+                                </ScopeProvider>
+                            </ThemeProvider>
+                        </AuthContext.Provider>
+                    </WithoutSettingsStore>
                 </UserSettingsProvider>
             </QueryClientProvider>
         </I18nProvider>
+    );
+}
+
+/**
+ * Saved views are kept in the server's settings store. Without it, lists don't load or offer them.
+ */
+function WithoutSettingsStore({ children }: PropsWithChildren) {
+    const settings = useUserSettings();
+    return (
+        <UserSettingsContext.Provider value={{ ...settings, settingsStoreIsAvailable: false }}>
+            {children}
+        </UserSettingsContext.Provider>
     );
 }
 
@@ -231,7 +255,7 @@ function mockUserSettingsApi() {
         // Intercept the user settings query and return mock data immediately
         if (
             document === getSettingsStoreValueDocument &&
-            variables?.key === 'vendure.dashboard.userSettings'
+            variables?.key === SETTINGS_STORE_KEY_USER_SETTINGS
         ) {
             return Promise.resolve({ getSettingsStoreValue: mockUserSettings });
         }
@@ -241,59 +265,32 @@ function mockUserSettingsApi() {
 
     // Mock the mutate function to intercept SetSettingsStoreValue
     const originalMutate = api.mutate.bind(api);
-    api.mutate = ((document: any, variables?: any) => {
+    api.mutate = ((document: any, variables?: any, requestHeaders?: HeadersInit) => {
         // Intercept the user settings mutation and return mock success response
         if (
             document === setSettingsStoreValueDocument &&
-            variables?.input?.key === 'vendure.dashboard.userSettings'
+            variables?.input?.key === SETTINGS_STORE_KEY_USER_SETTINGS
         ) {
             return Promise.resolve({
                 setSettingsStoreValue: {
-                    key: 'vendure.dashboard.userSettings',
+                    key: SETTINGS_STORE_KEY_USER_SETTINGS,
                     result: true,
                     error: null,
                 },
             });
         }
         // Pass through all other mutations to the original implementation
-        return originalMutate(document, variables);
+        return originalMutate(document, variables, requestHeaders);
     }) as typeof api.mutate;
 }
 
 /**
- * Answers the API calls of the stories which show sample data. A call which the sample data does not
- * answer fails instead of going to a server, and so does every mutation.
+ * Answers the queries which `useSampleData()` marked. Every other query goes to the API as before.
  */
-function mockSampleDataApi() {
+function answerSampleQueries() {
     const originalQuery = api.query.bind(api);
-    api.query = ((document: any, variables?: any, requestHeaders?: HeadersInit) => {
-        if (!activeSampleData.length) {
-            return originalQuery(document, variables, requestHeaders);
-        }
-        if (document === getSettingsStoreValueDocument) {
-            return variables?.key === 'vendure.dashboard.userSettings'
-                ? originalQuery(document, variables)
-                : Promise.resolve({ getSettingsStoreValue: null });
-        }
-        for (const sampleData of activeSampleData) {
-            const result = sampleData(document, variables);
-            if (result) {
-                return Promise.resolve(result);
-            }
-        }
-        return Promise.reject(new Error('This story has no sample data for the query'));
+    api.query = (async (document: any, variables?: any, requestHeaders?: HeadersInit) => {
+        const sampleData = variables && sampleVariables.get(variables);
+        return sampleData ? sampleData(variables) : originalQuery(document, variables, requestHeaders);
     }) as typeof api.query;
-
-    const originalMutate = api.mutate.bind(api) as (...args: any[]) => any;
-    api.mutate = ((document: any, variables?: any, ...rest: any[]) => {
-        const isUserSettings =
-            document === setSettingsStoreValueDocument &&
-            variables?.input?.key === 'vendure.dashboard.userSettings';
-        if (!activeSampleData.length || isUserSettings) {
-            return originalMutate(document, variables, ...rest);
-        }
-        const refuse = () => Promise.reject(new Error('The sample data is read-only'));
-        // Without variables, api.mutate() returns a function which sends the mutation
-        return variables ? refuse() : refuse;
-    }) as typeof api.mutate;
 }

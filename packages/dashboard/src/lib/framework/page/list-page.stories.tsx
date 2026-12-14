@@ -7,7 +7,7 @@ import { PlusIcon } from 'lucide-react';
 import { expect } from 'storybook/test';
 
 import { countriesSampleData } from '../../../../.storybook/fixtures/countries.js';
-import { DemoRouterProvider } from '../../../../.storybook/providers.js';
+import { DemoRouterProvider, useSampleData } from '../../../../.storybook/providers.js';
 
 // Sample GraphQL query for countries
 const countryItemFragment = graphql(`
@@ -45,7 +45,16 @@ const deleteCountryDocument = graphql(`
 `);
 
 function ListPageStoryWrapper(props: Omit<ListPageProps<typeof countriesListQuery, any, any, any>, 'route'>) {
-    return <DemoRouterProvider component={route => <ListPage {...props} route={() => route} />} />;
+    const markSampleVariables = useSampleData();
+    const sampleProps = markSampleVariables && {
+        transformVariables: markSampleVariables,
+        deleteMutation: undefined,
+    };
+    return (
+        <DemoRouterProvider
+            component={route => <ListPage {...props} {...sampleProps} route={() => route} />}
+        />
+    );
 }
 
 const meta = {
