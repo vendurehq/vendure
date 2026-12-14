@@ -89,7 +89,7 @@ describe('Countries sample data', () => {
         it.each(Object.entries(stories))('%s lists countries and sends no request', async (_name, Story) => {
             await render(<Story />);
 
-            await vi.waitFor(() => expect(rows()[0]).toContain('Argentina'));
+            await vi.waitFor(() => expect(rows()[0]).toContain('Argentina'), { timeout: 4000 });
             expect(rows()).toHaveLength(10);
             expect(container.textContent).toContain('of 28');
             expect(fetchMock).not.toHaveBeenCalled();

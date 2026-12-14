@@ -58,9 +58,9 @@ const meta = {
         docs: {
             description: {
                 component:
-                    'These examples show a small, read-only set of sample countries. To list the countries of a ' +
-                    'Vendure server instead, set `VITE_ADMIN_API_HOST` and `VITE_ADMIN_API_PORT` before you start ' +
-                    'or build Storybook.',
+                    'When `VITE_ADMIN_API_HOST` or `VITE_ADMIN_API_PORT` is set as Storybook starts or builds, ' +
+                    'these examples list the countries of that Vendure server. Otherwise they show a small, ' +
+                    'read-only set of sample countries.',
             },
         },
     },
