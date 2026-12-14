@@ -362,15 +362,8 @@ export class AdministratorService {
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', input.id);
         }
-        const disables = input.enabled === false && administrator.user.enabled;
-        if (disables) {
-            if (await this.roleAssignmentService.isSoleSuperAdminHolder(ctx, administrator.user.id)) {
-                throw new IllegalOperationError('error.cannot-disable-sole-superadmin');
-            }
-            // Disabling oneself ends the active session and leaves no way back through the API
-            if (ctx.activeUserId != null && idsAreEqual(administrator.user.id, ctx.activeUserId)) {
-                throw new IllegalOperationError('error.cannot-disable-own-administrator');
-            }
+        if (input.enabled === false && administrator.user.enabled) {
+            await this.assertCanDisable(ctx, administrator);
         }
         // Check role-replacement scope permissions before writing anything, so a denied scope
         // leaves no Administrator, email or password changes behind even outside a transaction.
@@ -570,6 +563,16 @@ export class AdministratorService {
             return administrator;
         }
         return undefined;
+    }
+
+    private async assertCanDisable(ctx: RequestContext, administrator: Administrator) {
+        if (await this.roleAssignmentService.isSoleSuperAdminHolder(ctx, administrator.user.id)) {
+            throw new IllegalOperationError('error.cannot-disable-sole-superadmin');
+        }
+        // Disabling oneself ends the active session and leaves no way back through the API
+        if (ctx.activeUserId != null && idsAreEqual(administrator.user.id, ctx.activeUserId)) {
+            throw new IllegalOperationError('error.cannot-disable-own-administrator');
+        }
     }
 
     private async checkForDuplicateEmailAddress(ctx: RequestContext, emailAddress: string, excludeId?: ID) {
