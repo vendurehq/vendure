@@ -343,21 +343,19 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
     // shows as a skeleton card, and one that decides from the entity whether to
     // render does not show.
     const isSkeleton = useIsPageSkeleton();
-    // `toArray` gives every block a key from its place in the JSX, so React keeps its DOM
-    // when another block comes or goes.
-    for (const child of React.Children.toArray(children)) {
+    React.Children.forEach(children, child => {
         if (isPageBlock(child)) {
             childArray.push(child);
         }
         // check for a React Fragment
-        if (React.isValidElement<React.PropsWithChildren>(child) && child.type === React.Fragment) {
-            for (const nested of React.Children.toArray(child.props.children)) {
-                if (isPageBlock(nested)) {
-                    childArray.push(React.cloneElement(nested, { key: `${child.key}${nested.key}` }));
+        if (React.isValidElement(child) && child.type === React.Fragment) {
+            React.Children.forEach((child as React.ReactElement<PageBlockProps>).props.children, child => {
+                if (isPageBlock(child)) {
+                    childArray.push(child);
                 }
-            }
+            });
         }
-    }
+    });
 
     const finalChildArray: React.ReactElement<PageBlockProps>[] = [];
     for (const childBlock of childArray) {
@@ -470,25 +468,20 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
     // React keeps the DOM, focus and state of the blocks. This is decided when the breakpoint is
     // crossed: a block that comes or goes later does not move the other blocks to another parent.
     const hasOnlyMainBlocks = mainBlocks.length === finalChildArray.length;
-    const hasMainColumn = !isMobile || hasOnlyMainBlocks;
-    const [layout, setLayout] = useState({ isMobile, hasMainColumn, mainColumnKey: 0 });
+    const [layout, setLayout] = useState({ isMobile, hasOnlyMainBlocks });
     if (layout.isMobile !== isMobile) {
-        const keepMainColumn = layout.hasMainColumn && hasOnlyMainBlocks;
-        setLayout({
-            isMobile,
-            hasMainColumn,
-            mainColumnKey: keepMainColumn ? layout.mainColumnKey : layout.mainColumnKey + 1,
-        });
+        setLayout({ isMobile, hasOnlyMainBlocks });
     }
+    const mainColumnKey = layout.hasOnlyMainBlocks ? 'only-main' : 'mixed';
 
     return (
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
-            {isMobile && !layout.hasMainColumn ? (
+            {isMobile && !layout.hasOnlyMainBlocks ? (
                 <div className="space-y-4">{finalChildArray}</div>
             ) : isMobile ? (
                 // Stands in for the desktop grid, so the main column keeps the same parent element.
                 <div>
-                    <div key={layout.mainColumnKey} className="space-y-4">
+                    <div key={mainColumnKey} className="space-y-4">
                         {finalChildArray}
                     </div>
                 </div>
@@ -498,7 +491,7 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                 <div className="grid grid-cols-1 gap-4">
                     {fullWidthBlocks.length > 0 && <div className="space-y-4">{fullWidthBlocks}</div>}
                     <div
-                        key={layout.mainColumnKey}
+                        key={mainColumnKey}
                         className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]"
                         data-column="main"
                     >
@@ -512,7 +505,7 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                     {fullWidthBlocks.length > 0 && (
                         <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
                     )}
-                    <div key={layout.mainColumnKey} className="min-w-0 space-y-4" data-column="main">
+                    <div key={mainColumnKey} className="min-w-0 space-y-4" data-column="main">
                         {mainBlocks}
                     </div>
                     <div className="min-w-0 space-y-4" data-column="side">

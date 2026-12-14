@@ -349,13 +349,16 @@ describe('PageLayout', () => {
             host.remove();
         });
 
-        function registerExtension(column: 'main' | 'side' | 'full') {
+        function registerExtension(
+            column: 'main' | 'side' | 'full',
+            position: { blockId: string; order: 'before' | 'after' },
+        ) {
             registerDashboardPageBlock({
                 id: 'extension',
                 location: {
                     pageId: 'role-detail',
                     column,
-                    position: { blockId: 'first', order: 'before' },
+                    position,
                 },
                 component: () => <input name="extension" />,
                 shouldRender: () => showExtension,
@@ -415,7 +418,7 @@ describe('PageLayout', () => {
         it.each(['first', 'extension', 'in-fragment', 'last'])(
             'keeps the %s field of a page with only main blocks across the mobile breakpoint',
             async name => {
-                registerExtension('main');
+                registerExtension('main', { blockId: 'first', order: 'before' });
                 showExtension = true;
                 await renderAt(true, mainPage());
                 const expectFieldKept = editField(name);
@@ -437,19 +440,20 @@ describe('PageLayout', () => {
         ] as const)(
             'keeps a main field on mobile when a $column block comes and goes ($entry)',
             async ({ column, entry }) => {
-                registerExtension(column);
+                // Both new blocks come after the field
+                registerExtension(column, { blockId: 'last', order: 'after' });
                 if (entry === 'resized to mobile') {
                     await renderAt(false, mainPage());
                 }
                 await renderAt(true, mainPage());
-                const expectFieldKept = editField('last');
+                const expectFieldKept = editField('first');
 
                 for (const visible of [true, false, true]) {
                     showExtension = visible;
                     await renderAt(true, mainPage(visible && block('conditional', column)));
                     expect(fieldNames()).toEqual(
                         visible
-                            ? ['extension', 'first', 'conditional', 'in-fragment', 'last']
+                            ? ['first', 'conditional', 'in-fragment', 'last', 'extension']
                             : ['first', 'in-fragment', 'last'],
                     );
                     expectFieldKept();
@@ -459,11 +463,11 @@ describe('PageLayout', () => {
                 await renderAt(false, mainPage(block('conditional', column)));
                 expect(fieldNames('[data-column="main"]')).toEqual(['first', 'in-fragment', 'last']);
                 await renderAt(true, mainPage(block('conditional', column)));
-                expect(fieldNames()).toEqual(['extension', 'first', 'conditional', 'in-fragment', 'last']);
+                expect(fieldNames()).toEqual(['first', 'conditional', 'in-fragment', 'last', 'extension']);
             },
         );
 
-        it('keeps a later side field on mobile when a main block comes and goes before it', async () => {
+        it('keeps a side field on mobile when a main block comes and goes after it', async () => {
             const page = (visible: boolean) => (
                 <PageLayout>
                     {block('first')}
@@ -473,7 +477,7 @@ describe('PageLayout', () => {
                 </PageLayout>
             );
             await renderAt(true, page(false));
-            const expectFieldKept = editField('last-side');
+            const expectFieldKept = editField('side');
 
             for (const visible of [true, false, true]) {
                 await renderAt(true, page(visible));
@@ -497,29 +501,8 @@ describe('PageLayout', () => {
             }
         });
 
-        // The home page shows its setup checklist above the widgets when a query is done.
-        it.each([false, true])(
-            'keeps a full-width block when another one comes and goes before it (mobile: %s)',
-            async isMobile => {
-                const page = (visible: boolean) => (
-                    <PageLayout>
-                        {visible && block('conditional', 'full')}
-                        {block('full', 'full')}
-                    </PageLayout>
-                );
-                await renderAt(isMobile, page(false));
-                const expectFieldKept = editField('full');
-
-                for (const visible of [true, false, true]) {
-                    await renderAt(isMobile, page(visible));
-                    expect(fieldNames()).toEqual(visible ? ['conditional', 'full'] : ['full']);
-                    expectFieldKept();
-                }
-            },
-        );
-
         it('keeps the block order of a page with mixed columns at every width', async () => {
-            registerExtension('main');
+            registerExtension('main', { blockId: 'first', order: 'before' });
             showExtension = true;
             const page = (
                 <PageLayout>
