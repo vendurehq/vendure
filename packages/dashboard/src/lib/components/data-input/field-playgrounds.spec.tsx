@@ -292,7 +292,8 @@ describe('DateTimeInput playground', () => {
         expect(controls).toEqual({ value: null });
         await returnArgs();
 
-        await setControls({ value: localIso(3, 8, 15) });
+        // The date control reports a timestamp
+        await setControls({ value: new Date(localIso(3, 8, 15)).getTime() });
         expect(dateButton().textContent).toBe('Jun 3, 2024');
         expect(input().value).toBe('08:15');
 

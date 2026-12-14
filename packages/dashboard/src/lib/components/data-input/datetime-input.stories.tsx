@@ -19,6 +19,9 @@ const meta = {
         value: {
             // Storybook sends an ISO string to Controls as a `Date`, which a text control cannot show
             control: 'date',
+            // The date control reports a timestamp, and a link to the story holds that timestamp
+            type: 'number',
+            table: { type: { summary: 'string' } },
             description: 'ISO 8601 datetime string',
         },
     },
@@ -38,7 +41,6 @@ export const Playground: Story = {
                 <DateTimeInput
                     {...args}
                     {...field}
-                    // The date control reports a timestamp
                     value={typeof field.value === 'number' ? new Date(field.value) : field.value}
                 />
             </div>
