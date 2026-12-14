@@ -14,7 +14,7 @@ import { globalRegistry } from '../registry/global-registry.js';
 import { ActionBarItem } from './action-bar-item-wrapper.js';
 import { registerDashboardActionBarItem, registerDashboardPageBlock } from './layout-extensions.js';
 import { PageActionsSlotContext } from './page-actions-slot-context.js';
-import { FullWidthPageBlock, Page, PageActionBar, PageBlock, PageLayout, PageTitle } from './page-layout.js';
+import { Page, PageActionBar, PageBlock, PageLayout, PageTitle } from './page-layout.js';
 import { PageContext } from './page-provider.js';
 
 const useIsMobileMock = vi.hoisted(() => vi.fn(() => false));
@@ -329,22 +329,16 @@ describe('PageLayout', () => {
         ).not.toBeNull();
     });
 
+    // OSS-1934 — a focused field must not lose its element when the layout changes around it.
     describe('when the layout changes while a field has focus', () => {
         let host: HTMLElement;
         let root: ReturnType<typeof createRoot>;
+        let showExtension: boolean;
 
         beforeEach(() => {
             (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
             hasPermissionsMock.mockReturnValue(true);
-            registerDashboardPageBlock({
-                id: 'extension',
-                location: {
-                    pageId: 'product-detail',
-                    column: 'main',
-                    position: { blockId: 'options', order: 'before' },
-                },
-                component: () => <input name="extension" />,
-            });
+            showExtension = false;
             host = document.createElement('div');
             document.body.append(host);
             root = createRoot(host);
@@ -355,7 +349,20 @@ describe('PageLayout', () => {
             host.remove();
         });
 
-        const renderAt = (isMobile: boolean, { withConditionalBlock = false } = {}) =>
+        function registerExtension(column: 'main' | 'side' | 'full') {
+            registerDashboardPageBlock({
+                id: 'extension',
+                location: {
+                    pageId: 'role-detail',
+                    column,
+                    position: { blockId: 'first', order: 'before' },
+                },
+                component: () => <input name="extension" />,
+                shouldRender: () => showExtension,
+            });
+        }
+
+        const renderAt = (isMobile: boolean, page: React.ReactNode) =>
             act(async () => {
                 useIsMobileMock.mockReturnValue(isMobile);
                 const contextValue = {
@@ -364,38 +371,22 @@ describe('PageLayout', () => {
                 root.render(
                     <I18nProvider i18n={i18n}>
                         <UserSettingsContext.Provider value={contextValue}>
-                            <PageContext.Provider value={{ pageId: 'product-detail' }}>
-                                <PageLayout>
-                                    <PageBlock column="main" blockId="main-form">
-                                        <input name="main" />
-                                    </PageBlock>
-                                    <PageBlock column="side" blockId="options">
-                                        <input name="side" />
-                                    </PageBlock>
-                                    {withConditionalBlock && (
-                                        <PageBlock column="main" blockId="conditional">
-                                            <input name="conditional" />
-                                        </PageBlock>
-                                    )}
-                                    <PageBlock column="side" blockId="facets">
-                                        <input name="last-side" />
-                                    </PageBlock>
-                                    <>
-                                        <FullWidthPageBlock blockId="full">
-                                            <input name="full" />
-                                        </FullWidthPageBlock>
-                                        <PageBlock column="main" blockId="stores">
-                                            <input name="fragment-main" />
-                                        </PageBlock>
-                                    </>
-                                </PageLayout>
+                            <PageContext.Provider value={{ pageId: 'role-detail' }}>
+                                {page}
                             </PageContext.Provider>
                         </UserSettingsContext.Provider>
                     </I18nProvider>,
                 );
             });
 
-        const fieldNames = () => Array.from(host.querySelectorAll('input'), input => input.name);
+        const block = (name: string, column: 'main' | 'side' | 'full' = 'main') => (
+            <PageBlock column={column} blockId={name}>
+                <input name={name} />
+            </PageBlock>
+        );
+
+        const fieldNames = (selector = '') =>
+            Array.from(host.querySelectorAll<HTMLInputElement>(`${selector} input`), input => input.name);
 
         function editField(name: string) {
             const field = host.querySelector<HTMLInputElement>(`input[name="${name}"]`);
@@ -404,55 +395,128 @@ describe('PageLayout', () => {
             }
             field.value = 'unsaved';
             field.focus();
-            return field;
+            return () => {
+                // Without a key, React could reuse the element for the field of another block.
+                expect(host.querySelector(`input[name="${name}"]`)).toBe(field);
+                expect(document.activeElement).toBe(field);
+                expect(field.value).toBe('unsaved');
+            };
         }
 
-        function expectSameField(field: HTMLInputElement, name: string) {
-            // Without a key, React could reuse the element for the field of another block.
-            expect(host.querySelector(`input[name="${name}"]`)).toBe(field);
-            expect(document.activeElement).toBe(field);
-            expect(field.value).toBe('unsaved');
-        }
+        const mainPage = (conditional: React.ReactNode = null) => (
+            <PageLayout>
+                {block('first')}
+                {conditional}
+                <>{block('in-fragment')}</>
+                {block('last')}
+            </PageLayout>
+        );
 
-        // OSS-1934 — the main blocks keep their DOM when the window crosses the mobile breakpoint.
-        it.each(['main', 'extension', 'fragment-main'])(
-            'keeps the "%s" field across the mobile breakpoint',
+        it.each(['first', 'extension', 'in-fragment', 'last'])(
+            'keeps the %s field of a page with only main blocks across the mobile breakpoint',
             async name => {
-                await renderAt(true);
-                const field = editField(name);
+                registerExtension('main');
+                showExtension = true;
+                await renderAt(true, mainPage());
+                const expectFieldKept = editField(name);
 
                 for (const isMobile of [false, true, false, true]) {
-                    await renderAt(isMobile);
-                    expect(fieldNames()).toEqual(
-                        isMobile
-                            ? ['main', 'extension', 'side', 'last-side', 'full', 'fragment-main']
-                            : ['full', 'main', 'extension', 'fragment-main', 'side', 'last-side'],
-                    );
-                    expectSameField(field, name);
+                    await renderAt(isMobile, mainPage());
+                    expect(fieldNames()).toEqual(['extension', 'first', 'in-fragment', 'last']);
+                    expect(fieldNames('[data-column="main"]')).toHaveLength(isMobile ? 0 : 4);
+                    expectFieldKept();
                 }
             },
         );
 
-        // OSS-1934 — a block that comes or goes does not replace the blocks after it.
         it.each([
-            { name: 'last-side', isMobile: true },
-            { name: 'full', isMobile: true },
-            { name: 'fragment-main', isMobile: true },
-            { name: 'last-side', isMobile: false },
-            { name: 'fragment-main', isMobile: false },
-        ])(
-            'keeps the $name field when a conditional block toggles (mobile: $isMobile)',
-            async ({ name, isMobile }) => {
-                await renderAt(isMobile);
-                const field = editField(name);
-
-                for (const withConditionalBlock of [true, false, true]) {
-                    await renderAt(isMobile, { withConditionalBlock });
-                    expect(fieldNames().includes('conditional')).toBe(withConditionalBlock);
-                    expectSameField(field, name);
+            { column: 'side', entry: 'loaded on mobile' },
+            { column: 'full', entry: 'loaded on mobile' },
+            { column: 'side', entry: 'resized to mobile' },
+            { column: 'full', entry: 'resized to mobile' },
+        ] as const)(
+            'keeps a main field on mobile when a $column block comes and goes ($entry)',
+            async ({ column, entry }) => {
+                registerExtension(column);
+                if (entry === 'resized to mobile') {
+                    await renderAt(false, mainPage());
                 }
+                await renderAt(true, mainPage());
+                const expectFieldKept = editField('last');
+
+                for (const visible of [true, false, true]) {
+                    showExtension = visible;
+                    await renderAt(true, mainPage(visible && block('conditional', column)));
+                    expect(fieldNames()).toEqual(
+                        visible
+                            ? ['extension', 'first', 'conditional', 'in-fragment', 'last']
+                            : ['first', 'in-fragment', 'last'],
+                    );
+                    expectFieldKept();
+                }
+
+                // The new blocks go to their own column on desktop.
+                await renderAt(false, mainPage(block('conditional', column)));
+                expect(fieldNames('[data-column="main"]')).toEqual(['first', 'in-fragment', 'last']);
+                await renderAt(true, mainPage(block('conditional', column)));
+                expect(fieldNames()).toEqual(['extension', 'first', 'conditional', 'in-fragment', 'last']);
             },
         );
+
+        it('keeps a later side field on mobile when a main block comes and goes before it', async () => {
+            const page = (visible: boolean) => (
+                <PageLayout>
+                    {block('first')}
+                    {block('side', 'side')}
+                    {visible && block('conditional')}
+                    {block('last-side', 'side')}
+                </PageLayout>
+            );
+            await renderAt(true, page(false));
+            const expectFieldKept = editField('last-side');
+
+            for (const visible of [true, false, true]) {
+                await renderAt(true, page(visible));
+                expectFieldKept();
+            }
+        });
+
+        it('keeps a full-width field on desktop when the first main block comes and goes', async () => {
+            const page = (visible: boolean) => (
+                <PageLayout>
+                    {visible && block('conditional')}
+                    {block('full', 'full')}
+                </PageLayout>
+            );
+            await renderAt(false, page(false));
+            const expectFieldKept = editField('full');
+
+            for (const visible of [true, false, true]) {
+                await renderAt(false, page(visible));
+                expectFieldKept();
+            }
+        });
+
+        it('keeps the block order of a page with mixed columns at every width', async () => {
+            registerExtension('main');
+            showExtension = true;
+            const page = (
+                <PageLayout>
+                    {block('first')}
+                    {block('side', 'side')}
+                    {block('full', 'full')}
+                    {block('last')}
+                </PageLayout>
+            );
+            for (const isMobile of [true, false, true, false]) {
+                await renderAt(isMobile, page);
+                expect(fieldNames()).toEqual(
+                    isMobile
+                        ? ['extension', 'first', 'side', 'full', 'last']
+                        : ['full', 'extension', 'first', 'last', 'side'],
+                );
+            }
+        });
     });
 
     it("won't render blocks without required permissions", () => {
