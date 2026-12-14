@@ -134,7 +134,8 @@ function SortableAsset({
     };
 
     return (
-        <div ref={setNodeRef} style={style} className="relative group">
+        // Above the next thumbnail, which would cover part of the focus ring of the menu trigger.
+        <div ref={setNodeRef} style={style} className="relative group has-focus-visible:z-1">
             {/* Draggable Image Area. The attributes make it the tab stop, so they stay with the
                 listeners: a key press does not reach the listeners from a parent element. */}
             <div
