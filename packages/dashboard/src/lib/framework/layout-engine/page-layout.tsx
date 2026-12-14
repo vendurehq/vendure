@@ -470,16 +470,13 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
     // React keeps the DOM, focus and state of the blocks. This is decided when the breakpoint is
     // crossed: a block that comes or goes later does not move the other blocks to another parent.
     const hasOnlyMainBlocks = mainBlocks.length === finalChildArray.length;
-    const [layout, setLayout] = useState({
-        isMobile,
-        hasMainColumn: !isMobile || hasOnlyMainBlocks,
-        mainColumnKey: 0,
-    });
+    const hasMainColumn = !isMobile || hasOnlyMainBlocks;
+    const [layout, setLayout] = useState({ isMobile, hasMainColumn, mainColumnKey: 0 });
     if (layout.isMobile !== isMobile) {
         const keepMainColumn = layout.hasMainColumn && hasOnlyMainBlocks;
         setLayout({
             isMobile,
-            hasMainColumn: !isMobile || hasOnlyMainBlocks,
+            hasMainColumn,
             mainColumnKey: keepMainColumn ? layout.mainColumnKey : layout.mainColumnKey + 1,
         });
     }
@@ -489,6 +486,7 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
             {isMobile && !layout.hasMainColumn ? (
                 <div className="space-y-4">{finalChildArray}</div>
             ) : isMobile ? (
+                // Stands in for the desktop grid, so the main column keeps the same parent element.
                 <div>
                     <div key={layout.mainColumnKey} className="space-y-4">
                         {finalChildArray}
