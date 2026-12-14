@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 
-import { asField } from '../../../../.storybook/as-field.js';
 import { usePlaygroundValue } from '../../../../.storybook/use-playground-value.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
@@ -43,19 +42,33 @@ export const Playground: Story = {
 
 export const MultipleCheckboxes: Story = {
     render: () => {
-        const { register } = useForm();
+        const { control } = useForm({
+            defaultValues: { notifications: false, marketing: false, updates: false },
+        });
         return (
             <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                    <CheckboxInput {...asField(register('notifications'))} />
+                    <Controller
+                        control={control}
+                        name="notifications"
+                        render={({ field }) => <CheckboxInput {...field} />}
+                    />
                     <label className="text-sm font-medium">Email notifications</label>
                 </div>
                 <div className="flex items-center gap-2">
-                    <CheckboxInput {...asField(register('marketing'))} />
+                    <Controller
+                        control={control}
+                        name="marketing"
+                        render={({ field }) => <CheckboxInput {...field} />}
+                    />
                     <label className="text-sm font-medium">Marketing emails</label>
                 </div>
                 <div className="flex items-center gap-2">
-                    <CheckboxInput {...asField(register('updates'))} />
+                    <Controller
+                        control={control}
+                        name="updates"
+                        render={({ field }) => <CheckboxInput {...field} />}
+                    />
                     <label className="text-sm font-medium">Product updates</label>
                 </div>
             </div>

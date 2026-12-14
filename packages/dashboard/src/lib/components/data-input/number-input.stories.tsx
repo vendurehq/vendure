@@ -1,8 +1,6 @@
 import type { ConfigurableFieldDef } from '@/vdb/framework/form-engine/form-engine-types.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
 
-import { asField } from '../../../../.storybook/as-field.js';
 import { usePlaygroundValue } from '../../../../.storybook/use-playground-value.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
@@ -62,13 +60,13 @@ export const Playground: Story = {
 };
 
 export const Float: Story = {
-    render: () => {
-        const { register } = useForm();
-        const field = register('float');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px] space-y-2">
                 <NumberInput
-                    {...asField(field)}
+                    {...args}
+                    {...field}
                     step={0.01}
                     fieldDef={{ type: 'float' } as ConfigurableFieldDef}
                 />
@@ -81,13 +79,13 @@ export const Float: Story = {
 };
 
 export const WithPrefixAndSuffix: Story = {
-    render: () => {
-        const { register } = useForm();
-        const field = register('withAffix');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px] space-y-2">
                 <NumberInput
-                    {...asField(field)}
+                    {...args}
+                    {...field}
                     fieldDef={{ ui: { prefix: '$', suffix: 'USD' } } as ConfigurableFieldDef}
                     step={10}
                 />
@@ -100,12 +98,11 @@ export const WithPrefixAndSuffix: Story = {
 };
 
 export const NullValue: Story = {
-    render: () => {
-        const { register } = useForm();
-        const field = register('nullValue');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px] space-y-2">
-                <NumberInput {...asField(field)} />
+                <NumberInput {...args} {...field} />
                 <div className="text-sm text-muted-foreground">
                     <div className="mt-1 text-xs">When input is cleared, value becomes null</div>
                 </div>

@@ -5,17 +5,17 @@ import { STORY_ARGS_UPDATED, UPDATE_STORY_ARGS } from 'storybook/internal/core-e
 import { addons } from 'storybook/preview-api';
 
 /**
- * Gives a playground a form field that stays in sync with the `value` arg in Controls.
+ * Gives an example a form field that starts with the `value` arg and follows Controls and Reset.
+ * Edits stay in the field, so one story can hold several independent fields.
  *
  * Storybook stores an edit at once but renders it later, so fast edits can render with an older
  * value. The field therefore keeps its own value, and follows the event that reports the stored args.
  * Storybook reads the stored args when it sends that event, so the event never holds an older edit.
  */
-export function usePlaygroundValue(storyId: string, args: { value?: unknown }) {
-    const { control } = useForm({ defaultValues: { playground: args.value } });
-    const { field } = useController({ control, name: 'playground' });
+export function useExampleValue(storyId: string, args: { value?: unknown }) {
+    const { control } = useForm({ defaultValues: { example: args.value } });
+    const { field } = useController({ control, name: 'example' });
     const { onChange: setValue } = field;
-
     useEffect(() => {
         const channel = addons.getChannel();
         const onArgsUpdated = (updated: { storyId: string; args: { value?: unknown } }) => {
@@ -27,11 +27,16 @@ export function usePlaygroundValue(storyId: string, args: { value?: unknown }) {
         channel.on(STORY_ARGS_UPDATED, onArgsUpdated);
         return () => channel.off(STORY_ARGS_UPDATED, onArgsUpdated);
     }, [storyId, setValue]);
+    return field;
+}
 
+/** Like `useExampleValue`, and also sends each edit to the `value` arg in Controls. */
+export function usePlaygroundValue(storyId: string, args: { value?: unknown }) {
+    const field = useExampleValue(storyId, args);
     return {
         ...field,
         onChange: (value: unknown) => {
-            setValue(value);
+            field.onChange(value);
             addons.getChannel().emit(UPDATE_STORY_ARGS, { storyId, updatedArgs: { value } });
         },
     };
