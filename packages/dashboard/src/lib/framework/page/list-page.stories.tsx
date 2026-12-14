@@ -6,6 +6,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PlusIcon } from 'lucide-react';
 import { expect } from 'storybook/test';
 
+import { countriesSampleData } from '../../../../.storybook/fixtures/countries.js';
 import { DemoRouterProvider } from '../../../../.storybook/providers.js';
 
 // Sample GraphQL query for countries
@@ -52,6 +53,16 @@ const meta = {
     component: ListPageStoryWrapper,
     parameters: {
         layout: 'fullscreen',
+        // Shown when neither VITE_ADMIN_API_HOST nor VITE_ADMIN_API_PORT is set
+        sampleData: countriesSampleData,
+        docs: {
+            description: {
+                component:
+                    'These examples show a small, read-only set of sample countries. To list the countries of a ' +
+                    'Vendure server instead, set `VITE_ADMIN_API_HOST` and `VITE_ADMIN_API_PORT` before you start ' +
+                    'or build Storybook.',
+            },
+        },
     },
     tags: ['autodocs'],
     argTypes: {
@@ -87,7 +98,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Basic example of a ListPage showing countries from the demo API.
+ * Basic example of a ListPage showing countries.
  * This demonstrates the minimal configuration needed to render a list.
  */
 export const BasicList: Story = {

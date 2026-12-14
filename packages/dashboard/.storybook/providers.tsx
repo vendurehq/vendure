@@ -4,7 +4,7 @@ import {
     setSettingsStoreValueDocument,
 } from '@/vdb/graphql/settings-store-operations.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
-import { AuthProvider } from '@/vdb/providers/auth.js';
+import { AuthContext, AuthProvider } from '@/vdb/providers/auth.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
 import { ScopeProvider } from '@/vdb/providers/scope-provider.js';
 import { ThemeProvider } from '@/vdb/providers/theme-provider.js';
@@ -18,10 +18,20 @@ import {
     createRouter,
     RouterProvider,
 } from '@tanstack/react-router';
-import { PropsWithChildren, useEffect } from 'react';
+import type { DocumentNode } from 'graphql';
+import { PropsWithChildren, useEffect, useLayoutEffect, useState } from 'react';
+
+/**
+ * Answers a query from sample data, or returns undefined for a query it has no data for.
+ */
+export type SampleData = (document: DocumentNode, variables?: Record<string, any>) => object | undefined;
+
+// The sample data of the stories on screen. While there is any, no request leaves Storybook.
+const activeSampleData: SampleData[] = [];
 
 // Initialize API mocks for Storybook
 mockUserSettingsApi();
+mockSampleDataApi();
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -33,11 +43,29 @@ const queryClient = new QueryClient({
 });
 
 /**
- * These providers are required for all stories and are set in the preview.tsx file
- * @param children
- * @constructor
+ * Whether Storybook was started or built with an API to connect to. These are the variables from
+ * which vite.config.mts sets the API host and port, and an empty port means no port there too.
  */
-export function CommonProviders({ children }: { children: React.ReactNode }) {
+function isApiConfigured() {
+    return import.meta.env.VITE_ADMIN_API_HOST !== undefined || !!import.meta.env.VITE_ADMIN_API_PORT;
+}
+
+/**
+ * These providers are required for all stories and are set in the preview.tsx file.
+ *
+ * A story with `sampleData` shows that data when no API is configured. With an API configured it
+ * uses the API, also when the API fails.
+ */
+export function CommonProviders({
+    children,
+    sampleData,
+}: {
+    children: React.ReactNode;
+    sampleData?: SampleData;
+}) {
+    if (sampleData && !isApiConfigured()) {
+        return <SampleDataProviders sampleData={sampleData}>{children}</SampleDataProviders>;
+    }
     return (
         <I18nProvider>
             <QueryClientProvider client={queryClient}>
@@ -49,6 +77,54 @@ export function CommonProviders({ children }: { children: React.ReactNode }) {
                             </ThemeProvider>
                         </DemoAuthProvider>
                     </AuthProvider>
+                </UserSettingsProvider>
+            </QueryClientProvider>
+        </I18nProvider>
+    );
+}
+
+// Without a session, the ScopeProvider sends no queries
+const signedOut: AuthContext = {
+    status: 'unauthenticated',
+    isAuthenticated: false,
+    user: undefined,
+    scopes: undefined,
+    login: () => undefined,
+    logout: () => Promise.resolve(),
+    refreshCurrentUser: () => undefined,
+};
+
+/**
+ * The providers of a story which shows sample data. They don't sign in, and the query cache is the
+ * story's own, so that its data does not show up in another story.
+ */
+function SampleDataProviders({ children, sampleData }: PropsWithChildren<{ sampleData: SampleData }>) {
+    const [sampleQueryClient] = useState(
+        () => new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'always' } } }),
+    );
+    const [isActive, setIsActive] = useState(false);
+
+    // The story renders after the sample data is active, so its first query is already answered from it
+    useLayoutEffect(() => {
+        activeSampleData.push(sampleData);
+        setIsActive(true);
+        return () => {
+            activeSampleData.splice(activeSampleData.indexOf(sampleData), 1);
+        };
+    }, [sampleData]);
+
+    if (!isActive) {
+        return null;
+    }
+    return (
+        <I18nProvider>
+            <QueryClientProvider client={sampleQueryClient}>
+                <UserSettingsProvider queryClient={sampleQueryClient}>
+                    <AuthContext.Provider value={signedOut}>
+                        <ThemeProvider defaultTheme="light">
+                            <ScopeProvider>{children}</ScopeProvider>
+                        </ThemeProvider>
+                    </AuthContext.Provider>
                 </UserSettingsProvider>
             </QueryClientProvider>
         </I18nProvider>
@@ -181,5 +257,43 @@ function mockUserSettingsApi() {
         }
         // Pass through all other mutations to the original implementation
         return originalMutate(document, variables);
+    }) as typeof api.mutate;
+}
+
+/**
+ * Answers the API calls of the stories which show sample data. A call which the sample data does not
+ * answer fails instead of going to a server, and so does every mutation.
+ */
+function mockSampleDataApi() {
+    const originalQuery = api.query.bind(api);
+    api.query = ((document: any, variables?: any, requestHeaders?: HeadersInit) => {
+        if (!activeSampleData.length) {
+            return originalQuery(document, variables, requestHeaders);
+        }
+        if (document === getSettingsStoreValueDocument) {
+            return variables?.key === 'vendure.dashboard.userSettings'
+                ? originalQuery(document, variables)
+                : Promise.resolve({ getSettingsStoreValue: null });
+        }
+        for (const sampleData of activeSampleData) {
+            const result = sampleData(document, variables);
+            if (result) {
+                return Promise.resolve(result);
+            }
+        }
+        return Promise.reject(new Error('This story has no sample data for the query'));
+    }) as typeof api.query;
+
+    const originalMutate = api.mutate.bind(api) as (...args: any[]) => any;
+    api.mutate = ((document: any, variables?: any, ...rest: any[]) => {
+        const isUserSettings =
+            document === setSettingsStoreValueDocument &&
+            variables?.input?.key === 'vendure.dashboard.userSettings';
+        if (!activeSampleData.length || isUserSettings) {
+            return originalMutate(document, variables, ...rest);
+        }
+        const refuse = () => Promise.reject(new Error('The sample data is read-only'));
+        // Without variables, api.mutate() returns a function which sends the mutation
+        return variables ? refuse() : refuse;
     }) as typeof api.mutate;
 }
