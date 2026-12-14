@@ -1,6 +1,7 @@
 import { AssetFragment } from '@/vdb/graphql/fragments.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
+import userEvent from '@testing-library/user-event';
 import { act, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -72,6 +73,38 @@ describe('EntityAssets, compact with no featured asset', () => {
         click(placeholder());
 
         expect(picker()).not.toBeNull();
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { name: 'Enter', key: '{Enter}' },
+        { name: 'Space', key: ' ' },
+    ])('opens the picker with $name', async ({ key }) => {
+        const user = userEvent.setup();
+        renderAssets();
+
+        await act(() => user.tab());
+        expect(document.activeElement).toBe(placeholder());
+        await act(() => user.keyboard(key));
+
+        expect(picker()).not.toBeNull();
+        expect(onSubmit).not.toHaveBeenCalled();
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { name: 'Enter', key: '{Enter}' },
+        { name: 'Space', key: ' ' },
+    ])('takes no focus and ignores $name when read-only', async ({ key }) => {
+        const user = userEvent.setup();
+        renderAssets({ updatePermissions: false });
+
+        await act(() => user.tab());
+        expect(slot().contains(document.activeElement)).toBe(false);
+        await act(() => user.keyboard(key));
+
+        expect(picker()).toBeNull();
         expect(onSubmit).not.toHaveBeenCalled();
         expect(onChange).not.toHaveBeenCalled();
     });
