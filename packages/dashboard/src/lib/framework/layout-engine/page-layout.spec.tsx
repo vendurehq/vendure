@@ -329,6 +329,72 @@ describe('PageLayout', () => {
         ).not.toBeNull();
     });
 
+    // OSS-1934 — crossing the mobile breakpoint reorders the blocks, but keeps the focused field.
+    it('keeps the focused field and its value when the layout crosses the mobile breakpoint', async () => {
+        (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+        hasPermissionsMock.mockReturnValue(true);
+        registerDashboardPageBlock({
+            id: 'extension',
+            location: {
+                pageId: 'product-detail',
+                column: 'main',
+                position: { blockId: 'options', order: 'before' },
+            },
+            component: () => <input name="extension" />,
+        });
+        const contextValue = {
+            settings: { devMode: false, displayUiExtensionPoints: false },
+        } as unknown as UserSettingsContextType;
+        const host = document.createElement('div');
+        document.body.append(host);
+        const root = createRoot(host);
+        const renderAt = (isMobile: boolean) =>
+            act(async () => {
+                useIsMobileMock.mockReturnValue(isMobile);
+                root.render(
+                    <I18nProvider i18n={i18n}>
+                        <UserSettingsContext.Provider value={contextValue}>
+                            <PageContext.Provider value={{ pageId: 'product-detail' }}>
+                                <PageLayout>
+                                    <PageBlock column="main" blockId="main-form">
+                                        <input name="first-main" />
+                                    </PageBlock>
+                                    <PageBlock column="side" blockId="options">
+                                        <input name="side" />
+                                    </PageBlock>
+                                    <PageBlock column="main" blockId="stores">
+                                        <input name="last-main" />
+                                    </PageBlock>
+                                </PageLayout>
+                            </PageContext.Provider>
+                        </UserSettingsContext.Provider>
+                    </I18nProvider>,
+                );
+            });
+        const fieldNames = () => Array.from(host.querySelectorAll('input'), input => input.name);
+        const desktopOrder = ['first-main', 'extension', 'last-main', 'side'];
+        const mobileOrder = ['first-main', 'extension', 'side', 'last-main'];
+
+        for (const name of desktopOrder) {
+            await renderAt(true);
+            const field = host.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+            if (!field) {
+                throw new Error(`No field ${name}`);
+            }
+            field.value = 'unsaved';
+            field.focus();
+            for (const isMobile of [false, true, false, true]) {
+                await renderAt(isMobile);
+                expect(fieldNames()).toEqual(isMobile ? mobileOrder : desktopOrder);
+                expect(document.activeElement).toBe(field);
+                expect(field.value).toBe('unsaved');
+            }
+        }
+
+        await act(async () => root.unmount());
+        host.remove();
+    });
+
     it("won't render blocks without required permissions", () => {
         hasPermissionsMock.mockReturnValue(false);
 

@@ -343,19 +343,21 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
     // shows as a skeleton card, and one that decides from the entity whether to
     // render does not show.
     const isSkeleton = useIsPageSkeleton();
-    React.Children.forEach(children, child => {
+    // `toArray` gives every block a key from its place in the JSX, so React keeps its DOM
+    // when the order of the blocks changes.
+    for (const child of React.Children.toArray(children)) {
         if (isPageBlock(child)) {
             childArray.push(child);
         }
         // check for a React Fragment
-        if (React.isValidElement(child) && child.type === React.Fragment) {
-            React.Children.forEach((child as React.ReactElement<PageBlockProps>).props.children, child => {
-                if (isPageBlock(child)) {
-                    childArray.push(child);
+        if (React.isValidElement<React.PropsWithChildren>(child) && child.type === React.Fragment) {
+            for (const nested of React.Children.toArray(child.props.children)) {
+                if (isPageBlock(nested)) {
+                    childArray.push(React.cloneElement(nested, { key: `${child.key}${nested.key}` }));
                 }
-            });
+            }
         }
-    });
+    }
 
     const finalChildArray: React.ReactElement<PageBlockProps>[] = [];
     for (const childBlock of childArray) {
@@ -464,37 +466,72 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
         child => isPageBlock(child) && getBlockColumn(child) === 'side',
     );
 
+    const hasSideColumn = sideBlocks.length > 0;
+    const orderedBlocks = isMobile ? finalChildArray : [...fullWidthBlocks, ...mainBlocks, ...sideBlocks];
+
+    // Every full and main block is a direct child of the grid at every width, and consecutive
+    // side blocks share one column element. Crossing the mobile breakpoint then only reorders
+    // keyed siblings: React keeps their DOM, focus and state. Under another parent it would
+    // create them again.
+    const items: Array<{
+        key: React.Key | null;
+        column: 'main' | 'side' | 'full';
+        blocks: typeof childArray;
+    }> = [];
+    let sideRuns = 0;
+    for (const block of orderedBlocks) {
+        const column = getBlockColumn(block);
+        const previous = items.at(-1);
+        if (column === 'side' && previous?.column === 'side') {
+            previous.blocks.push(block);
+        } else {
+            items.push({
+                key: column === 'side' ? `side-${sideRuns++}` : block.key,
+                column,
+                blocks: [block],
+            });
+        }
+    }
+
     return (
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
-            {isMobile ? (
-                <div className="space-y-4">{finalChildArray}</div>
-            ) : sideBlocks.length === 0 ? (
-                // No side column: the main blocks form one centred column as wide as the
-                // main column of the 5:2 grid below. Full-width blocks keep the full width.
-                <div className="grid grid-cols-1 gap-4">
-                    {fullWidthBlocks.length > 0 && <div className="space-y-4">{fullWidthBlocks}</div>}
+            {/* Main and side column at 5:2. At 1440px the side column is about 330px and the main
+                column about 830px. The side column spans all the main rows and a last `1fr` row,
+                which takes the extra height of a longer side column. Each item has its own bottom
+                margin instead of a row gap, so that an empty block leaves no gap. */}
+            <div
+                className={cn(
+                    '-mb-4 grid grid-cols-1 gap-x-4',
+                    hasSideColumn && '@3xl/layout:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]',
+                )}
+                style={{ gridTemplateRows: `repeat(${items.length}, auto) 1fr` }}
+            >
+                {items.map(({ key, column, blocks }, index) => (
                     <div
-                        className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]"
-                        data-column="main"
+                        key={key}
+                        data-column={column}
+                        className={cn(
+                            'mb-4 min-w-0 row-start-(--row) empty:hidden',
+                            column === 'full' && 'col-span-full',
+                            // No side column: the main blocks form one centred column as wide as
+                            // the main column of the 5:2 grid. Full-width blocks keep the full width.
+                            column === 'main' &&
+                                !hasSideColumn &&
+                                'mx-auto w-full @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]',
+                            column === 'side' &&
+                                'space-y-4 @3xl/layout:col-start-2 @3xl/layout:row-start-(--side-row) @3xl/layout:row-end-[-1]',
+                        )}
+                        style={
+                            {
+                                '--row': index + 1,
+                                '--side-row': fullWidthBlocks.length + 1,
+                            } as React.CSSProperties
+                        }
                     >
-                        {mainBlocks}
+                        {blocks}
                     </div>
-                </div>
-            ) : (
-                // Main and side column at 5:2. At 1440px the side column is about 330px
-                // and the main column about 830px.
-                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
-                    {fullWidthBlocks.length > 0 && (
-                        <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
-                    )}
-                    <div className="min-w-0 space-y-4" data-column="main">
-                        {mainBlocks}
-                    </div>
-                    <div className="min-w-0 space-y-4" data-column="side">
-                        {sideBlocks}
-                    </div>
-                </div>
-            )}
+                ))}
+            </div>
         </div>
     );
 }
