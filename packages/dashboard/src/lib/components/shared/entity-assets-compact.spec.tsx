@@ -34,7 +34,7 @@ const root = createRoot(container);
 const onChange = vi.fn();
 const onSubmit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
 
-function renderCompact(props: Partial<ComponentProps<typeof EntityAssets>> = {}) {
+function renderAssets(props: Partial<ComponentProps<typeof EntityAssets>> = {}) {
     act(() =>
         root.render(
             <I18nProvider i18n={i18n}>
@@ -62,7 +62,7 @@ describe('EntityAssets, compact with no featured asset', () => {
         { name: 'no assets', assets: [] },
         { name: 'assets but none featured', assets: [asset] },
     ])('opens the picker from a named button: $name', ({ assets }) => {
-        renderCompact({ assets });
+        renderAssets({ assets });
 
         expect(placeholder().tagName).toBe('BUTTON');
         expect(placeholder().getAttribute('type')).toBe('button');
@@ -77,7 +77,7 @@ describe('EntityAssets, compact with no featured asset', () => {
     });
 
     it('keeps the separate Add asset button', () => {
-        renderCompact();
+        renderAssets();
         const addAsset = Array.from(container.querySelectorAll('button')).filter(
             button => button.textContent === 'Add asset' && !slot().contains(button),
         );
@@ -91,7 +91,7 @@ describe('EntityAssets, compact with no featured asset', () => {
         { name: 'no assets', assets: [] },
         { name: 'assets but none featured', assets: [asset] },
     ])('shows an inert placeholder when read-only: $name', ({ assets }) => {
-        renderCompact({ assets, updatePermissions: false });
+        renderAssets({ assets, updatePermissions: false });
 
         expect(slot().querySelector('svg')).not.toBeNull();
         expect(slot().querySelector('button, [role="button"], [tabindex]')).toBeNull();
@@ -104,20 +104,33 @@ describe('EntityAssets, compact with no featured asset', () => {
     });
 
     it('closes the picker when the field becomes read-only, and does not open it again', () => {
-        renderCompact();
+        renderAssets();
         click(placeholder());
         expect(picker()).not.toBeNull();
 
-        renderCompact({ updatePermissions: false });
+        renderAssets({ updatePermissions: false });
         expect(picker()).toBeNull();
 
-        renderCompact();
+        renderAssets();
         expect(picker()).toBeNull();
         expect(onChange).not.toHaveBeenCalled();
     });
 
+    // Both layouts share the picker.
+    it('closes the picker of the standard layout when the field becomes read-only', () => {
+        renderAssets({ compact: false });
+        click(container.querySelector('button'));
+        expect(picker()).not.toBeNull();
+
+        renderAssets({ compact: false, updatePermissions: false });
+        expect(picker()).toBeNull();
+
+        renderAssets({ compact: false });
+        expect(picker()).toBeNull();
+    });
+
     it('still adds the picked asset as the featured asset', () => {
-        renderCompact();
+        renderAssets();
         click(placeholder());
         click(picker());
 
