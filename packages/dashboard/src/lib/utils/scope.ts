@@ -113,27 +113,35 @@ export function isScopeCovered(scope: DashboardScope, coverage: ScopeCoverage): 
 
 /**
  * Chooses the scope to work in: the last one used, if the administrator still covers it;
- * otherwise the first Store; otherwise the first Seller. The global scope is the choice only for
- * an administrator with a global assignment and no Store, because most pages need a Store.
+ * otherwise, for a global administrator of an installation with a single Store, the global scope,
+ * which the server gives that Store, so that what they create stays global; otherwise the first
+ * Store, also for a global administrator of several Stores, because Orders, metrics, Promotions
+ * and payment and shipping methods are those of a Store; otherwise the global scope for an
+ * administrator with a global assignment; otherwise the first Seller.
  */
 export function chooseDefaultScope(input: {
     lastScope: DashboardScope | undefined;
     coverage: ScopeCoverage;
     firstStoreId: string | undefined;
     firstSellerId: string | undefined;
+    /** Whether the installation has more than one Store */
+    severalStores: boolean;
 }): DashboardScope | undefined {
-    const { lastScope, coverage, firstStoreId, firstSellerId } = input;
+    const { lastScope, coverage, firstStoreId, firstSellerId, severalStores } = input;
     if (lastScope && isScopeCovered(lastScope, coverage)) {
         return lastScope;
+    }
+    if (coverage.global && !severalStores) {
+        return { kind: 'GLOBAL' };
     }
     if (firstStoreId) {
         return { kind: 'STORE', storeId: firstStoreId };
     }
-    if (firstSellerId) {
-        return { kind: 'SELLER', sellerId: firstSellerId };
-    }
     if (coverage.global) {
         return { kind: 'GLOBAL' };
+    }
+    if (firstSellerId) {
+        return { kind: 'SELLER', sellerId: firstSellerId };
     }
     return undefined;
 }
@@ -240,37 +248,54 @@ export function pickLastScope(
 
 /**
  * Chooses the scope to log in to, before the Stores are loaded: the first saved scope (see
- * {@link getSavedScopes}) which is still covered, otherwise the first Store or Seller of the role assignments. A global admin's saved
- * global scope is kept, but the global scope is not chosen for them: the ScopeProvider picks
- * their first Store once the Stores load.
+ * {@link getSavedScopes}) which is still covered, otherwise as {@link chooseDefaultScope} with the
+ * first Store or Seller of the role assignments. A global admin without a saved scope gets none:
+ * their requests need no Store header, and the ScopeProvider chooses once the Stores are loaded.
  */
 export function chooseLoginScope(
     scopes: UserScopes | undefined,
     savedScopes: ReadonlyArray<DashboardScope | undefined>,
 ): DashboardScope | undefined {
     const coverage = getScopeCoverage(scopes);
-    const savedScope = pickLastScope(savedScopes, coverage);
-    const chosen = chooseDefaultScope({
-        lastScope: savedScope,
+    const lastScope = pickLastScope(savedScopes, coverage);
+    if (!lastScope && coverage.global) {
+        return undefined;
+    }
+    return chooseDefaultScope({
+        lastScope,
         coverage,
         firstStoreId: coverage.storeIds[0],
         firstSellerId: coverage.sellerIds[0],
+        // Only a global administrator's choice depends on the number of Stores, and without a saved
+        // scope they returned above: the ScopeProvider chooses once the Stores are loaded
+        severalStores: true,
     });
-    return chosen?.kind === 'GLOBAL' && savedScope?.kind !== 'GLOBAL' ? undefined : chosen;
 }
+
+type GraphQLErrorLike = { extensions?: { code?: unknown; vendureCode?: unknown } };
+
+/** The length of the path of an error in a root field of a query, such as `['activeScope']`. */
+const ROOT_FIELD_PATH_LENGTH = 1;
 
 /**
  * Tells whether the server refused the scope of a request: `'scope'` when the administrator does
  * not cover its Store or Seller, or it does not exist, and `'market'` when the Store has no Market
  * with the scope's code (the error `core.market-code-not-found`). Any other error, such as a
- * network error or another server error, is not a refusal.
+ * network error or another server error, is not a refusal. Neither is an error in a field of the
+ * result, such as a field the administrator lacks the permission to read.
  */
 export function getScopeRefusal(
     error: unknown,
     scope: DashboardScope | undefined,
 ): 'scope' | 'market' | undefined {
-    const extensions = (error as { extensions?: { code?: unknown; vendureCode?: unknown } } | null)
-        ?.extensions;
+    const requestError = error as
+        | (GraphQLErrorLike & { fieldErrors?: Array<GraphQLErrorLike & { path?: readonly unknown[] }> })
+        | null;
+    // A refused scope fails the query's root field, or the whole request with no path
+    const scopeError = requestError?.fieldErrors
+        ? requestError.fieldErrors.find(e => (e.path?.length ?? 0) <= ROOT_FIELD_PATH_LENGTH)
+        : requestError;
+    const extensions = scopeError?.extensions;
     if (extensions?.code === 'FORBIDDEN' || extensions?.code === 'ENTITY_NOT_FOUND') {
         return 'scope';
     }
@@ -284,18 +309,45 @@ export function getScopeRefusal(
  * The scopes saved by an earlier session, in order of preference: in the user settings, which
  * follow the administrator across browsers, in localStorage, and the active Channel of a
  * Dashboard before 4.0.0, whose id is its Store's id.
+ *
+ * With a single Store (`soleStoreId`), the Channel of the old Dashboard is read as the global
+ * scope, which sends no Store header: the server gives a global context the only Store, and a
+ * request which names that Store would be a Store context instead, which is not global. An
+ * administrator without a global assignment doesn't cover the global scope, so they keep their
+ * Store scope.
  */
-export function getSavedScopes(settings: {
-    activeScope?: unknown;
-    activeChannelId?: unknown;
-}): Array<DashboardScope | undefined> {
+export function getSavedScopes(
+    settings: {
+        activeScope?: unknown;
+        activeChannelId?: unknown;
+    },
+    soleStoreId?: string,
+): Array<DashboardScope | undefined> {
     const legacyChannelId =
         typeof settings.activeChannelId === 'string' && settings.activeChannelId
             ? settings.activeChannelId
             : undefined;
+    const legacyScope: DashboardScope | undefined = legacyChannelId
+        ? { kind: 'STORE', storeId: legacyChannelId }
+        : undefined;
     return [
         toDashboardScope(settings.activeScope),
         readStoredScope(),
-        legacyChannelId ? { kind: 'STORE', storeId: legacyChannelId } : undefined,
+        legacyChannelId && legacyChannelId === soleStoreId ? { kind: 'GLOBAL' } : legacyScope,
     ];
+}
+
+/**
+ * The Store header of a query of the Stores the administrator covers, which lists them whatever
+ * the active scope. The server checks a request which names no Store in the default Store, which
+ * an administrator without a global role assignment may not cover, so they send it in the first
+ * Store they cover. Undefined for a global admin and for an admin of no Store, who send it
+ * without a scope.
+ */
+export function getStoreListHeaders(
+    coverage: ScopeCoverage,
+    storeHeaderKey: string,
+): Record<string, string> | undefined {
+    const firstStoreId = coverage.storeIds[0];
+    return coverage.global || !firstStoreId ? undefined : { [storeHeaderKey]: firstStoreId };
 }

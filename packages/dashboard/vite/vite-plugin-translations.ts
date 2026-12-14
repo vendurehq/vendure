@@ -70,7 +70,7 @@ export function translationsPlugin(options: TranslationsPluginOptions): Plugin {
 
                 const pluginFiles = pluginTranslations.flatMap(translation => translation.translations);
 
-                const mergedMessageMap = await createMergedMessageMap({
+                const { mergedMessageMap, untranslatedMap } = await createMergedMessageMap({
                     files: pluginFiles,
                     packageRoot: options.packageRoot,
                     catalogs,
@@ -99,6 +99,7 @@ export function translationsPlugin(options: TranslationsPluginOptions): Plugin {
                             })
                             .join(',\n')}
                     };
+                    export const untranslated = ${JSON.stringify(Object.fromEntries(untranslatedMap))};
                     export default translations;
                 `;
             }
@@ -157,8 +158,10 @@ async function createMergedMessageMap({
     packageRoot: string;
     catalogs: Catalog[];
     sourceLocale?: string;
-}): Promise<Map<string, Record<string, string>>> {
+}) {
     const mergedMessageMap = new Map<string, Record<string, string>>();
+    // Ids whose merged message is only the source text, keyed like the emitted translations
+    const untranslatedMap = new Map<string, string[]>();
 
     for (const file of files) {
         const catalogRelativePath = path.relative(packageRoot, file);
@@ -166,16 +169,31 @@ async function createMergedMessageMap({
 
         const { locale, catalog } = fileCatalog;
 
-        const { messages } = await catalog.getTranslations(locale, {
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            fallbackLocales: { default: sourceLocale! },
+        const { messages, missing } = await catalog.getTranslations(locale, {
+            // Lingui falls back to the source locale by itself. Set here, the fallback would count as a
+            // translation and `missing` would stay empty.
+            fallbackLocales: {},
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             sourceLocale: sourceLocale!,
         });
 
         const mergedMessages = mergedMessageMap.get(locale) ?? {};
-        mergedMessageMap.set(locale, { ...mergedMessages, ...messages });
+        const safeLocale = locale.replace(/-/g, '_');
+        const untranslated = new Set(untranslatedMap.get(safeLocale));
+        const missingInFile = new Set(missing.map(message => message.id));
+        for (const [id, message] of Object.entries(messages)) {
+            if (!missingInFile.has(id)) {
+                mergedMessages[id] = message;
+                untranslated.delete(id);
+            } else if (!(id in mergedMessages)) {
+                // An untranslated message must not replace the translation of another plugin
+                mergedMessages[id] = message;
+                untranslated.add(id);
+            }
+        }
+        mergedMessageMap.set(locale, mergedMessages);
+        untranslatedMap.set(safeLocale, [...untranslated]);
     }
 
-    return mergedMessageMap;
+    return { mergedMessageMap, untranslatedMap };
 }

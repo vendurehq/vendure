@@ -1,6 +1,10 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { ID } from '@vendure/common/lib/shared-types';
+import DataLoader from 'dataloader';
 import { GraphQLResolveInfo } from 'graphql';
+import { In } from 'typeorm';
 
+import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Seller } from '../../../entity/seller/seller.entity';
@@ -22,6 +26,7 @@ export class OfferEntityResolver {
         private configService: ConfigService,
         private productVariantService: ProductVariantService,
         private purchasableBuyer: PurchasableBuyerArg,
+        private requestContextCache: RequestContextCacheService,
     ) {}
 
     @ResolveField()
@@ -29,10 +34,25 @@ export class OfferEntityResolver {
         if (offer.sellerId == null) {
             return undefined;
         }
-        const seller = await this.connection.getRepository(ctx, Seller).findOne({
-            where: { id: offer.sellerId },
-        });
-        return seller ?? undefined;
+        return this.getSellerLoader(ctx).load(offer.sellerId);
+    }
+
+    private getSellerLoader(ctx: RequestContext): DataLoader<ID, Seller | undefined, string> {
+        return this.requestContextCache.get(
+            ctx,
+            'OfferEntityResolver.sellerLoader',
+            () =>
+                new DataLoader<ID, Seller | undefined, string>(
+                    async sellerIds => {
+                        const sellers = await this.connection.getRepository(ctx, Seller).find({
+                            where: { id: In([...sellerIds]) },
+                        });
+                        const byId = new Map(sellers.map(s => [String(s.id), s]));
+                        return sellerIds.map(id => byId.get(String(id)));
+                    },
+                    { maxBatchSize: 500, cacheKeyFn: String },
+                ),
+        );
     }
 
     @ResolveField()

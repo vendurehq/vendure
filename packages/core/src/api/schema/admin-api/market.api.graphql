@@ -1,9 +1,24 @@
 type Query {
     """
     Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
-    Store. Since 4.0.0
+    Store.
+
+    With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
+    has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
+    them to that Store, so a Store the Seller doesn't sell in gives an empty list. A Store context
+    only sees the Markets of its own Store. A Seller context, which needs ReadPriceList, may only
+    pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
     """
-    markets(storeId: ID, options: MarketListOptions): MarketList!
+    markets(
+        "The Store whose Markets are listed. With a sellerId, it narrows the Seller's Markets to that Store."
+        storeId: ID
+        """
+        The Seller whose Markets are listed. In a Seller context it must be the context's own Seller,
+        and the Store header does not narrow its Markets: only the storeId argument does.
+        """
+        sellerId: ID
+        options: MarketListOptions
+    ): MarketList!
     "Since 4.0.0"
     market(id: ID!): Market
 }
@@ -15,8 +30,7 @@ type Mutation {
     """
     createMarket(input: CreateMarketInput!): Market!
     """
-    Update a Market. The default Market of a Store is the Market of the Store's Channel, so its
-    settings are written to the Channel too, and its code can't be changed. Since 4.0.0
+    Update a Market. The code of a Store's default Market can't be changed. Since 4.0.0
     """
     updateMarket(input: UpdateMarketInput!): Market!
     "Delete a Market. A Store's default Market can't be deleted. Since 4.0.0"

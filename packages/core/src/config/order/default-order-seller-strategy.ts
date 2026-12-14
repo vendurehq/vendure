@@ -42,9 +42,9 @@ export function splitOrderBySeller(order: Order, state: OrderState): SplitOrderC
 
 /**
  * @description
- * The DefaultOrderSellerStrategy splits an Order with lines of a {@link Seller}'s offer into one
- * seller Order for each Seller (see {@link splitOrderBySeller}), in the state the aggregate Order is
- * placed in. An Order with only the shop's own lines is not split.
+ * Splits an Order into one seller Order per {@link Seller} whose offers appear in the Order's
+ * lines (see {@link splitOrderBySeller}). Each seller Order starts in the same state as the
+ * aggregate Order. An Order with only the shop's own lines is not split.
  *
  * @since 2.0.0
  * @docsCategory orders

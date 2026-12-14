@@ -114,7 +114,7 @@ export class ActiveOrderService {
      * The lock is taken only once no active order was found, rather than up front, so that the
      * requests for a cart which already exists are serialized by the Order lock alone. It is taken
      * whenever an order is about to be created, including when the session points at an order
-     * which is no longer active or belongs to another channel.
+     * which is no longer active or belongs to another store.
      *
      * Locks are taken in the lock order defined on {@link TransactionalConnection}`.lockRow()`, which
      * starts Session, User, Order. Every caller has to use that same order, or two requests can

@@ -7,6 +7,7 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Trans } from '@lingui/react/macro';
 import { ComponentProps } from 'react';
+
 import { AssetPreview, AssetWithTags } from './asset-preview.js';
 
 interface AssetPreviewDialogProps {
@@ -28,8 +29,8 @@ export function AssetPreviewDialog({
 }: AssetPreviewDialogProps) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[800px] lg:max-w-[95vw] w-[95vw] p-0">
-                <DialogHeader className="p-6 pb-0">
+            <DialogContent size="full">
+                <DialogHeader>
                     <DialogTitle>
                         <Trans>Asset</Trans>
                     </DialogTitle>
@@ -37,7 +38,7 @@ export function AssetPreviewDialog({
                         <Trans>Preview of {asset.name}</Trans>
                     </DialogDescription>
                 </DialogHeader>
-                <div className="h-full p-6">
+                <div className="h-full">
                     <AssetPreview
                         asset={asset}
                         assets={assets}

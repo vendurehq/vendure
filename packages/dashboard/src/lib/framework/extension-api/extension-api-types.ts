@@ -5,6 +5,7 @@ import { DashboardCustomProviderDefinition } from './custom-providers.js';
 import {
     DashboardActionBarItem,
     DashboardAlertDefinition,
+    DashboardCommandPaletteItemDefinition,
     DashboardCustomFormComponents,
     DashboardDataTableExtensionDefinition,
     DashboardDetailFormExtensionDefinition,
@@ -35,6 +36,7 @@ import {
  * - Alerts
  * - History entries
  * - Toolbar items
+ * - Command palette entries
  *
  * @docsCategory extensions-api
  * @docsPage defineDashboardExtension
@@ -96,6 +98,8 @@ export interface DashboardExtension {
     /**
      * @description
      * Allows you to define custom alerts that can be displayed in the dashboard.
+     *
+     * @deprecated Alerts are removed in Vendure 4. The field still compiles, and the alerts it lists are ignored.
      */
     alerts?: DashboardAlertDefinition[];
     /**
@@ -162,12 +166,19 @@ export interface DashboardExtension {
     /**
      * @description
      * Allows you to define custom toolbar items in the app shell header bar.
-     * Toolbar items appear alongside the breadcrumbs, Dev Mode indicator,
-     * and alerts icon.
+     * Toolbar items appear alongside the breadcrumbs and the Dev Mode indicator.
      *
      * @since 3.5.3
      */
     toolbarItems?: DashboardToolbarItemDefinition[];
+    /**
+     * @description
+     * Adds entries to the ⌘K command palette, next to the pages of the nav menu. An entry
+     * opens a page or runs an action, and can be restricted by permission.
+     *
+     * @since 4.0.0
+     */
+    commandPaletteItems?: DashboardCommandPaletteItemDefinition[];
 
     /**
      * @description

@@ -1,0 +1,22 @@
+---
+title: "MigrateSettingsStoreScopes"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_settings_store_scopes.ts" sourceLine="34" packageName="@vendure/core" since="4.0.0" />
+
+Rewrites `settings_store_entry.scope` keys from `channel:<id>` (and `user:<uId>:channel:<id>`)
+to `store:<id>` (and `user:<uId>:store:<id>`).
+
+Idempotent: rows already using `store:` are untouched, and if both `channel:<id>` and
+`store:<id>` exist for the same key, the `store:` row is kept and the legacy `channel:` row
+is removed.
+
+```ts title="Signature"
+function migrateSettingsStoreScopes(queryRunner: QueryRunner): Promise<SettingsStoreScopesMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

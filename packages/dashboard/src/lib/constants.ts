@@ -2,6 +2,8 @@ import { schemaCurrencyCodes } from '@/vdb/graphql/schema-enums.js';
 
 export {
     LS_KEY_ACTIVE_SCOPE,
+    LS_KEY_ARG_SUMMARY_WIDTH_PREFIX,
+    LS_KEY_BOOT_SHELL,
     LS_KEY_SELECTED_CHANNEL_TOKEN,
     LS_KEY_SESSION_TOKEN,
     LS_KEY_SHIPPING_TEST_ADDRESS,
@@ -13,11 +15,15 @@ export {
 export const NEW_ENTITY_PATH = 'new';
 // Must match the literal passed to createFileRoute() in src/app/routes/_authenticated.tsx.
 export const AUTHENTICATED_ROUTE_PREFIX = '/_authenticated';
-export const DEFAULT_CHANNEL_CODE = '__default_channel__';
+/**
+ * The code of the Store which the default Channel of a v3 database became. Dashboard labels it
+ * "Default store". A fresh install has no Store with this code.
+ */
+export const V3_DEFAULT_CHANNEL_CODE = '__default_channel__';
 export const SUPER_ADMIN_ROLE_CODE = '__super_admin_role__';
 /**
  * @deprecated The Customer role was removed in v4.0.0 — customer permissions are derived
- * from channel membership (`Authenticated` on every member Channel). This constant will
+ * from Store membership. This constant will
  * be removed in the next major version.
  */
 export const CUSTOMER_ROLE_CODE = '__customer_role__';

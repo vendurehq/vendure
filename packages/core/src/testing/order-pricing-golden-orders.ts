@@ -186,7 +186,7 @@ export function createGoldenOrder(ctx: RequestContext, c: GoldenCase): Order {
         line.id = i + 1;
         line.shippingLineId = shippingLineCount ? 1 + (i % shippingLineCount) : undefined;
         if (rnd.chance(0.15)) {
-            // A line priced in the other tax basis than the channel's.
+            // A line priced in the other tax basis than the store's.
             line.listPriceIncludesTax = !line.listPriceIncludesTax;
         }
         if (rnd.chance(0.15)) {

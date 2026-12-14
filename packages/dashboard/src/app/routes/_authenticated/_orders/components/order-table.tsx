@@ -11,9 +11,9 @@ import { addCustomFields } from '@/vdb/framework/document-introspection/add-cust
 import { getFieldsFromDocumentNode } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import { Trans } from '@lingui/react/macro';
-import { EllipsisVertical } from 'lucide-react';
-import { Fragment, useMemo } from 'react';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { Ellipsis } from 'lucide-react';
+import { Fragment, ReactNode, useMemo } from 'react';
 
 import { orderDetailDocument, orderLineFragment } from '../orders.graphql.js';
 
@@ -30,7 +30,28 @@ export interface OrderTableProps {
     pageId: string;
 }
 
+// Numbers align to the end of their column, header included.
+function NumericCell({ children }: Readonly<{ children: ReactNode }>) {
+    return <div className="text-end">{children}</div>;
+}
+
 // Factory function to create customizeColumns with inline components
+function FulfillmentLinesMenu({ fulfillmentLines }: Readonly<{ fulfillmentLines: unknown }>) {
+    const { t } = useLingui();
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon" aria-label={t`Show fulfillment lines`} />}
+            >
+                <Ellipsis />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+                <JsonViewer data={fulfillmentLines} viewOnly rootFontSize={12} />
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 function createCustomizeColumns(currencyCode: string) {
     return {
         featuredAsset: {
@@ -66,56 +87,88 @@ function createCustomizeColumns(currencyCode: string) {
             },
         },
         unitPriceWithTax: {
-            header: () => <Trans>Unit price</Trans>,
+            header: () => (
+                <NumericCell>
+                    <Trans>Unit price</Trans>
+                </NumericCell>
+            ),
             accessorKey: 'unitPriceWithTax',
             cell: ({ row }: { row: any }) => {
                 const value = row.original.unitPriceWithTax;
                 const netValue = row.original.unitPrice;
-                return <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />;
+                return (
+                    <NumericCell>
+                        <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />
+                    </NumericCell>
+                );
             },
         },
         fulfillmentLines: {
             cell: ({ row }: { row: any }) => (
-                <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button variant="ghost" size="icon" />}>
-                        <EllipsisVertical />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        <JsonViewer data={row.original.fulfillmentLines} viewOnly rootFontSize={12} />
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <FulfillmentLinesMenu fulfillmentLines={row.original.fulfillmentLines} />
             ),
         },
         quantity: {
-            header: () => <Trans>Quantity</Trans>,
+            header: () => (
+                <NumericCell>
+                    <Trans>Quantity</Trans>
+                </NumericCell>
+            ),
             accessorKey: 'quantity',
+            cell: ({ row }: { row: any }) => (
+                <NumericCell>
+                    <span className="tabular-nums">{row.original.quantity}</span>
+                </NumericCell>
+            ),
         },
         unitPrice: {
-            cell: ({ row }: { row: any }) => <Money currency={currencyCode} value={row.original.unitPrice} />,
+            cell: ({ row }: { row: any }) => (
+                <NumericCell>
+                    <Money currency={currencyCode} value={row.original.unitPrice} />
+                </NumericCell>
+            ),
         },
         proratedUnitPrice: {
             cell: ({ row }: { row: any }) => (
-                <Money currency={currencyCode} value={row.original.proratedUnitPrice} />
+                <NumericCell>
+                    <Money currency={currencyCode} value={row.original.proratedUnitPrice} />
+                </NumericCell>
             ),
         },
         proratedUnitPriceWithTax: {
             cell: ({ row }: { row: any }) => (
-                <Money currency={currencyCode} value={row.original.proratedUnitPriceWithTax} />
+                <NumericCell>
+                    <Money currency={currencyCode} value={row.original.proratedUnitPriceWithTax} />
+                </NumericCell>
             ),
         },
         linePrice: {
-            cell: ({ row }: { row: any }) => <Money currency={currencyCode} value={row.original.linePrice} />,
+            cell: ({ row }: { row: any }) => (
+                <NumericCell>
+                    <Money currency={currencyCode} value={row.original.linePrice} />
+                </NumericCell>
+            ),
         },
         discountedLinePrice: {
             cell: ({ row }: { row: any }) => (
-                <Money currency={currencyCode} value={row.original.discountedLinePrice} />
+                <NumericCell>
+                    <Money currency={currencyCode} value={row.original.discountedLinePrice} />
+                </NumericCell>
             ),
         },
         lineTax: {
-            cell: ({ row }: { row: any }) => <Money currency={currencyCode} value={row.original.lineTax} />,
+            cell: ({ row }: { row: any }) => (
+                <NumericCell>
+                    <Money currency={currencyCode} value={row.original.lineTax} />
+                </NumericCell>
+            ),
         },
         linePriceWithTax: {
-            header: () => <Trans>Total</Trans>,
+            header: () => (
+                <NumericCell>
+                    <Trans>Total</Trans>
+                </NumericCell>
+            ),
             accessorKey: 'linePriceWithTax',
             cell: ({ row, table }: { row: any; table: any }) => {
                 const value = row.original.linePriceWithTax;
@@ -123,12 +176,12 @@ function createCustomizeColumns(currencyCode: string) {
                 // The charges column, when shown, lists the charges instead
                 const showCharges = !table.getColumn('charges')?.getIsVisible();
                 return (
-                    <>
+                    <NumericCell>
                         <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />
                         {showCharges && (
                             <OrderCharges charges={row.original.charges} currencyCode={currencyCode} />
                         )}
-                    </>
+                    </NumericCell>
                 );
             },
         },
@@ -140,7 +193,9 @@ function createCustomizeColumns(currencyCode: string) {
         },
         discountedLinePriceWithTax: {
             cell: ({ row }: { row: any }) => (
-                <Money currency={currencyCode} value={row.original.discountedLinePriceWithTax} />
+                <NumericCell>
+                    <Money currency={currencyCode} value={row.original.discountedLinePriceWithTax} />
+                </NumericCell>
             ),
         },
         // The kit of a line is shown by the rows of the table

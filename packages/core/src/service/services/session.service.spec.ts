@@ -8,6 +8,7 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { CachedSession } from '../../config/session-cache/session-cache-strategy';
 import { Order } from '../../entity/order/order.entity';
 import { AnonymousSession } from '../../entity/session/anonymous-session.entity';
+import { User } from '../../entity/user/user.entity';
 
 import { SessionService } from './session.service';
 
@@ -255,5 +256,138 @@ describe('SessionService active order caching', () => {
 
         await expect(service.afterTransactionCommit(event)).resolves.toBeUndefined();
         expect(error).toHaveBeenCalledWith(expect.stringContaining('Delete failed'));
+    });
+});
+
+describe('SessionService.createNewAuthenticatedSession()', () => {
+    let service: SessionService;
+    let cacheStrategy: { get: any; set: ReturnType<typeof vi.fn>; delete: any; clear: any };
+    let resolvePermissions: ReturnType<typeof vi.fn>;
+    // The session rows which the database holds: a rollback removes the row of its session
+    let rows: Map<string, any>;
+    const user = new User({ id: 1, identifier: 'admin@example.com', verified: true });
+
+    beforeEach(() => {
+        rows = new Map();
+        cacheStrategy = {
+            get: vi.fn(),
+            set: vi.fn(() => Promise.resolve()),
+            delete: vi.fn(),
+            clear: vi.fn(),
+        };
+        resolvePermissions = vi.fn(() =>
+            Promise.resolve({ globalPermissions: [], storePermissions: [], sellerPermissions: [] }),
+        );
+        service = new SessionService(
+            {
+                getRepository: () => ({
+                    save: (session: any) => {
+                        rows.set(session.token, session);
+                        return Promise.resolve(session);
+                    },
+                    findOne: () => Promise.resolve(null),
+                }),
+                rawConnection: {
+                    subscribers: [],
+                    getRepository: () => ({ findOne: () => Promise.resolve(null) }),
+                },
+            } as any,
+            {
+                authOptions: {
+                    sessionCacheStrategy: cacheStrategy,
+                    sessionDuration: '1h',
+                    sessionCacheTTL: 60,
+                },
+            } as any,
+            {
+                getActiveOrderForUser: () => Promise.resolve(undefined),
+                mergeOrders: () => Promise.resolve(undefined),
+            } as any,
+            {} as any,
+            {} as any,
+            { resolvePermissions } as any,
+            { ofType: () => new Subject() } as any,
+        );
+    });
+
+    async function createInTransaction() {
+        const queryRunner = {
+            isTransactionActive: true,
+            manager: {
+                getRepository: () => ({
+                    findOne: ({ where }: { where: { token: string } }) =>
+                        Promise.resolve(rows.get(where.token) ?? null),
+                }),
+            },
+        };
+        const ctx = RequestContext.empty();
+        (ctx as any)[TRANSACTION_MANAGER_KEY] = { queryRunner };
+        const session = await service.createNewAuthenticatedSession(ctx, user, 'test', undefined, 'admin');
+        return { queryRunner, session };
+    }
+
+    // A login usually runs in a transaction which also assigns the User's Roles, e.g. for an
+    // Administrator created on a first external login. Permissions read for a cache entry written
+    // before the commit lack those Roles.
+    it('caches a session created in a transaction after the commit, read on its connection', async () => {
+        const { queryRunner, session } = await createInTransaction();
+        expect(cacheStrategy.set).not.toHaveBeenCalled();
+        expect(resolvePermissions).not.toHaveBeenCalled();
+
+        queryRunner.isTransactionActive = false;
+        await service.afterTransactionCommit({ queryRunner } as any);
+
+        expect(cacheStrategy.set).toHaveBeenCalledTimes(1);
+        expect(cacheStrategy.set).toHaveBeenCalledWith(
+            expect.objectContaining({ token: session.token, user: expect.objectContaining({ id: 1 }) }),
+        );
+        const readCtx = resolvePermissions.mock.calls[0][1];
+        expect(resolvePermissions).toHaveBeenCalledWith(1, readCtx);
+        expect(readCtx[TRANSACTION_MANAGER_KEY]).toBe(queryRunner.manager);
+    });
+
+    it('does not cache before the outermost transaction has ended', async () => {
+        const { queryRunner, session } = await createInTransaction();
+        // The release of a savepoint leaves the transaction active
+        await service.afterTransactionCommit({ queryRunner } as any);
+        expect(cacheStrategy.set).not.toHaveBeenCalled();
+
+        queryRunner.isTransactionActive = false;
+        await service.afterTransactionCommit({ queryRunner } as any);
+        expect(cacheStrategy.set).toHaveBeenCalledWith(expect.objectContaining({ token: session.token }));
+    });
+
+    it('does not cache a session whose savepoint rolled back when the outer transaction commits', async () => {
+        const { queryRunner, session } = await createInTransaction();
+        rows.delete(session.token);
+        await service.afterTransactionRollback({ queryRunner } as any);
+
+        queryRunner.isTransactionActive = false;
+        await service.afterTransactionCommit({ queryRunner } as any);
+
+        expect(cacheStrategy.set).not.toHaveBeenCalled();
+    });
+
+    it('does not cache a session created in a transaction which rolls back', async () => {
+        const { queryRunner } = await createInTransaction();
+        queryRunner.isTransactionActive = false;
+        await service.afterTransactionRollback({ queryRunner } as any);
+        await service.afterTransactionCommit({ queryRunner } as any);
+
+        expect(cacheStrategy.set).not.toHaveBeenCalled();
+    });
+
+    it('caches a session created outside a transaction at once', async () => {
+        const session = await service.createNewAuthenticatedSession(
+            RequestContext.empty(),
+            user,
+            'test',
+            undefined,
+            'admin',
+        );
+
+        expect(cacheStrategy.set).toHaveBeenCalledWith(
+            expect.objectContaining({ token: session.token, user: expect.objectContaining({ id: 1 }) }),
+        );
     });
 });

@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateStoreAwareEntity
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="163" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="165" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is [StoreAware](/reference/typescript-api/entities/interfaces#storeaware)in v4. Each v3 Channel assignment becomes an assignment to the Channel's Store, which has the
 Channel's id. The default Channel's assignments are copied too, so the default Store lists what
@@ -42,7 +42,7 @@ Parameters
 
 ## PluginEntityMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="33" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
 
 Options for [migrateStoreAwareEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity), [migrateStoreRecordEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestorerecordentity) and
 [migrateOwnedEntity](/reference/typescript-api/migration/plugin-entity-migrations#migrateownedentity).
@@ -74,7 +74,7 @@ Where the helper writes its messages, such as the `log` of `migrateChannelsFromV
 </div>
 ## PluginEntityConflictReason
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="73" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="75" packageName="@vendure/core" since="4.0.0" />
 
 Why a row was left as it was by a plugin entity migration:
 
@@ -93,7 +93,7 @@ type PluginEntityConflictReason = | 'severalChannels'
 ```
 ## PluginEntityConflict
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="87" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="89" packageName="@vendure/core" since="4.0.0" />
 
 A row which a plugin entity migration left as it was. Decide what to do with it yourself.
 
@@ -127,7 +127,7 @@ interface PluginEntityConflict {
 </div>
 ## PluginEntityMigrationResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="108" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="110" packageName="@vendure/core" since="4.0.0" />
 
 The result of [migrateStoreAwareEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity), [migrateStoreRecordEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestorerecordentity) and
 [migrateOwnedEntity](/reference/typescript-api/migration/plugin-entity-migrations#migrateownedentity).
@@ -156,7 +156,7 @@ interface PluginEntityMigrationResult {
 </div>
 ## migrateStoreRecordEntity
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="237" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="303" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is a
 [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord) in v4. Each row without a `storeId` gets the Store of its one Channel:
@@ -199,7 +199,7 @@ Parameters
 
 ## migrateOwnedEntity
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="305" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="371" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is [Owned](/reference/typescript-api/entities/interfaces#owned) in
 v4. It applies the rule of the catalog (see `migrateStoreCatalog()`): a row in exactly one

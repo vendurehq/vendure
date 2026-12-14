@@ -1,9 +1,11 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { DEFAULT_APIKEY_HEADER_KEY } from '@vendure/common/lib/shared-constants';
 import {
     CACHED_SESSION_USER_SHAPE_VERSION,
     CachedSession,
-    ChannelService,
     ConfigService,
     CustomerStoreLinkService,
     DefaultCachePlugin,
@@ -16,15 +18,11 @@ import {
 import {
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { withE2eSlot } from '../../../e2e-common/e2e-slot';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
 import {
@@ -34,11 +32,23 @@ import {
     getAdministratorsDocument,
     getCustomerListDocument,
     getProductListDocument,
-    MeDocument,
     removeRolesFromUserDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
 import { globalScope, storeScope } from './utils/role-scope';
+
+const MeDocument = graphql(`
+    query SessionCacheMe {
+        me {
+            identifier
+            scopes {
+                stores {
+                    storeId
+                }
+            }
+        }
+    }
+`);
 
 /**
  * Permission changes take effect on the next request of a live session. The
@@ -141,6 +151,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
 
             const A = 'T_1';
             let B_TOKEN: string;
+            let B_STORE_ID: string;
             let catalogRoleId: string;
             let adminReaderRoleId: string;
             let productId: string;
@@ -163,7 +174,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
 
             async function loginVictim() {
                 await victimClient.asUserWithCredentials(victim.email, PASSWORD);
-                victimClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                victimClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
 
             beforeAll(async () => {
@@ -174,7 +185,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 });
                 await adminClient.asSuperAdmin();
 
-                ({ token: B_TOKEN } = await createStore(adminClient, {
+                ({ token: B_TOKEN, storeId: B_STORE_ID } = await createStore(adminClient, {
                     code: 'channel-b',
                     token: 'channel-b-token',
                     defaultLanguageCode: LanguageCode.en,
@@ -261,7 +272,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
             it('a removal is effective on the next request of an API-key session', async () => {
                 const keyClient = new SimpleGraphQLClient(config, adminApiUrl);
                 (keyClient as any).headers[DEFAULT_APIKEY_HEADER_KEY] = apiKey.key;
-                keyClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                keyClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await listProducts(keyClient);
 
                 await revoke(apiKey.userId, catalogRoleId);
@@ -272,9 +283,9 @@ describe('Role assignment changes reach live sessions with each session cache', 
 
             it('a removal is effective after a channel switch mid-session', async () => {
                 await loginVictim();
-                victimClient.setChannelToken(B_TOKEN);
+                victimClient.setSalesChannelToken(B_TOKEN);
                 await listProducts(victimClient).catch(() => undefined);
-                victimClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                victimClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
                 await revoke(victim.userId, catalogRoleId);
                 await expect(listProducts(victimClient)).rejects.toThrow(FORBIDDEN);
@@ -344,12 +355,21 @@ describe('Role assignment changes reach live sessions with each session cache', 
                     laterStoreId,
                 );
                 // Creating a Channel clears the session cache. Put the entry cached before the
-                // Store existed back, so that the check below reads it. Its active Channel is the
-                // new one already, or the visit would re-serialize the session.
-                const reinstated = { ...cachedBefore, activeChannelId: laterStoreId };
+                // Store existed back, so that the check below reads it. Its active Store, Market
+                // and SalesChannel are the new Store's already, or the visit would re-serialize the
+                // session.
+                const laterCtx = await server.app
+                    .get(RequestContextService)
+                    .create({ apiType: 'admin', salesChannelToken: laterStore.token });
+                const reinstated: CachedSession = {
+                    ...cachedBefore,
+                    activeStoreId: laterCtx.store?.id,
+                    activeMarketId: laterCtx.market?.id,
+                    activeSalesChannelId: laterCtx.salesChannel?.id,
+                };
                 await cache.set(reinstated);
 
-                victimClient.setChannelToken(laterStore.token);
+                victimClient.setSalesChannelToken(laterStore.token);
                 const { administrators } = await victimClient.query(getAdministratorsDocument, {});
                 // Only the victim: the SuperAdmin's assignment is not one the victim could grant
                 expect(administrators.totalItems).toBe(1);
@@ -358,7 +378,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 expect(after.user).toEqual(cachedBefore.user);
                 expect(after.cacheExpiry).toBe(cachedBefore.cacheExpiry);
 
-                victimClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                victimClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await revoke(victim.userId, adminReaderRoleId, globalScope);
             });
 
@@ -370,11 +390,12 @@ describe('Role assignment changes reach live sessions with each session cache', 
                     options: { take: 1 },
                 });
                 const customer = customers.items[0];
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await shopClient.asUserWithCredentials(customer.emailAddress, PASSWORD);
-                shopClient.setChannelToken(B_TOKEN);
+                shopClient.setSalesChannelToken(B_TOKEN);
 
                 const { me } = await shopClient.query(MeDocument);
-                expect(me?.channels.map(c => c.token)).toContain(B_TOKEN);
+                expect(me?.scopes.stores.map(s => s.storeId)).toContain(B_STORE_ID);
             });
 
             it('unlinking the customer from the store is effective on the next request', async () => {
@@ -382,11 +403,13 @@ describe('Role assignment changes reach live sessions with each session cache', 
                     options: { take: 1 },
                 });
                 const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-                const channelService = server.app.get(ChannelService);
-                const channelB = await channelService.getChannelFromToken(B_TOKEN);
                 await server.app
                     .get(CustomerStoreLinkService)
-                    .unlinkFromStore(ctx, customers.items[0].id.replace('T_', ''), channelB.id);
+                    .unlinkFromStore(
+                        ctx,
+                        customers.items[0].id.replace('T_', ''),
+                        B_STORE_ID.replace('T_', ''),
+                    );
 
                 // The eviction runs after the transaction commits, so allow it a moment
                 let denied = false;
@@ -400,7 +423,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                     }
                 }
                 expect(denied).toBe(true);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
         });
     }

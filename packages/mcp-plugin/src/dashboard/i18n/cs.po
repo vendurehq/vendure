@@ -124,6 +124,7 @@ msgstr "Tento cíl se nachází na místním počítači. Kód autorizace by moh
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Tím se okamžitě odvolá přístup klienta. Klient se bude muset znovu autorizovat, aby se mohl znovu připojit."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Čas"
 

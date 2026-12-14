@@ -1,8 +1,9 @@
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
 import { Injector, Logger, ProcessContext } from '@vendure/core';
+import { Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { withE2eSlot } from '../../../e2e-common/e2e-slot';
 import { BullMQJobQueueStrategy } from '../src/bullmq/bullmq-job-queue-strategy';
 import { BULLMQ_PLUGIN_OPTIONS } from '../src/bullmq/constants';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';
@@ -77,6 +78,64 @@ describe('BullMQJobQueueStrategy destroy', () => {
         await strategy.destroy();
 
         await vi.waitFor(async () => expect(await openConnections()).toBe(0));
+    });
+
+    // On app shutdown the job queue is stopped before the strategy is destroyed
+    it.each(['destroy', 'stop'] as const)(
+        'closes a worker whose blocking connection is still checking the Redis version (%s)',
+        async method => {
+            const unhandled: unknown[] = [];
+            const onUnhandled = (reason: unknown) => unhandled.push(reason);
+            process.on('unhandledRejection', onUnhandled);
+            // BullMQ reads the Redis version with a bare INFO once a connection is ready. Delaying it
+            // holds the worker's blocking connection in that state, as a slow network does.
+            // `info` is inherited, so the spy shadows it and the original stays on the parent prototype
+            const callInfo = (client: Redis, args: unknown[]) =>
+                Reflect.apply(Object.getPrototypeOf(Redis.prototype).info, client, args);
+            const infoSpy = vi.spyOn(Redis.prototype, 'info').mockImplementation(function (
+                this: Redis,
+                ...args: unknown[]
+            ) {
+                if (args.length) {
+                    return callInfo(this, args);
+                }
+                return new Promise(resolve => setTimeout(resolve, 200)).then(() => callInfo(this, []));
+            } as any);
+            try {
+                const strategy = await createStrategy();
+                const processFn = () => Promise.resolve();
+                await strategy.start('destroy-test', processFn);
+
+                if (method === 'stop') {
+                    await strategy.stop('destroy-test', processFn);
+                }
+                await strategy.destroy();
+                // The delayed INFO settles after the worker has closed
+                await new Promise(resolve => setTimeout(resolve, 400));
+
+                expect(unhandled).toEqual([]);
+            } finally {
+                infoSpy.mockRestore();
+                process.off('unhandledRejection', onUnhandled);
+            }
+        },
+    );
+
+    it('does not wait for workers again when destroyed after being stopped', async () => {
+        const waitUntilReady = vi.spyOn(Worker.prototype, 'waitUntilReady');
+        try {
+            const strategy = await createStrategy();
+            const processFn = () => Promise.resolve();
+            await strategy.start('destroy-test', processFn);
+            await strategy.stop('destroy-test', processFn);
+            expect(waitUntilReady).toHaveBeenCalledTimes(1);
+
+            await strategy.destroy();
+
+            expect(waitUntilReady).toHaveBeenCalledTimes(1);
+        } finally {
+            waitUntilReady.mockRestore();
+        }
     });
 
     it('lets the job index migration finish before closing the connection', async () => {

@@ -94,8 +94,8 @@ export async function captureBehaviour(
             snapshot.storefronts = await probeStorefronts(clients.shopClient, plan);
         }
     } finally {
-        clients.adminClient.setChannelToken(null);
-        clients.shopClient.setChannelToken(null);
+        clients.adminClient.setSalesChannelToken(null);
+        clients.shopClient.setSalesChannelToken(null);
         clients.shopClient.setMarketCode(null);
     }
     return snapshot;
@@ -119,20 +119,20 @@ export async function probeVisibleOrders(
     const readEachToken = async (actor: string) => {
         result[actor] = {};
         for (const [name, { token }] of sortedEntries(plan.tokens)) {
-            adminClient.setChannelToken(token);
+            adminClient.setSalesChannelToken(token);
             result[actor][name] = await readOrderCodes(adminClient);
         }
     };
     await adminClient.asSuperAdmin();
     await readEachToken('superadmin');
     for (const [name, credentials] of sortedEntries(plan.admins ?? {})) {
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         await adminClient.asUserWithCredentials(credentials.emailAddress, credentials.password);
         await readEachToken(`admin:${name}`);
     }
     const header = plan.apiKeyHeader ?? DEFAULT_APIKEY_HEADER_KEY;
     for (const [name, secret] of sortedEntries(plan.apiKeys ?? {})) {
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         await adminClient.asAnonymousUser();
         adminClient.setHeader('Authorization', null);
         adminClient.setHeader(header, secret);
@@ -142,7 +142,7 @@ export async function probeVisibleOrders(
             adminClient.setHeader(header, null);
         }
     }
-    adminClient.setChannelToken(null);
+    adminClient.setSalesChannelToken(null);
     await adminClient.asSuperAdmin();
     return result;
 }
@@ -175,7 +175,7 @@ export async function probeOrderDestinations(
     plan: RehearsalPlan,
 ): Promise<Record<string, Record<string, OrderDestination>>> {
     await adminClient.asSuperAdmin();
-    adminClient.setChannelToken(null);
+    adminClient.setSalesChannelToken(null);
     const stores = await readAll<{ id: string; code: string }>(adminClient, storeNamesDocument, 'stores');
     const sellers = await readAll<{ id: string; name: string }>(adminClient, sellerNamesDocument, 'sellers');
     const byId = (items: Array<{ id: string }>, label: (item: any) => string) =>
@@ -200,7 +200,7 @@ export async function probeOrderDestinations(
 
     const result: Record<string, Record<string, OrderDestination>> = {};
     for (const [tokenName, { token }] of sortedEntries(plan.tokens)) {
-        adminClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
         const orders = await readAll<DestinationRow>(adminClient, orderDestinationsDocument, 'orders');
         const destinations: Record<string, OrderDestination> = {};
         for (const order of orders) {
@@ -223,7 +223,7 @@ export async function probeOrderDestinations(
         }
         result[tokenName] = sortedRecord(destinations);
     }
-    adminClient.setChannelToken(null);
+    adminClient.setSalesChannelToken(null);
     return result;
 }
 
@@ -258,7 +258,7 @@ export async function probeBuyerPays(
     const result: NonNullable<BehaviourSnapshot['buyerPays']> = {};
     for (const buyer of plan.buyers ?? []) {
         const { token } = plan.tokens[buyer.token];
-        shopClient.setChannelToken(token);
+        shopClient.setSalesChannelToken(token);
         await shopClient.asUserWithCredentials(buyer.emailAddress, buyer.password);
         const products = await readAll<{
             slug: string;
@@ -289,7 +289,7 @@ export async function probeBuyerPays(
         await shopClient.query(removeAllLinesDocument);
         await shopClient.asAnonymousUser();
     }
-    shopClient.setChannelToken(null);
+    shopClient.setSalesChannelToken(null);
     return sortedRecord(result);
 }
 
@@ -319,7 +319,7 @@ export async function probeStorefronts(
     const document = plan.readScope ? storefrontWithScopeDocument : storefrontDocument;
     for (const [name, { token, marketCodes }] of sortedEntries(plan.tokens)) {
         // With the token set: a Store with several SalesChannels refuses a request without one
-        shopClient.setChannelToken(token);
+        shopClient.setSalesChannelToken(token);
         // The Market of the previous token's last request may not be one of this token's
         shopClient.setMarketCode(null);
         await shopClient.asAnonymousUser();
@@ -327,7 +327,7 @@ export async function probeStorefronts(
             shopClient.setMarketCode(marketCode);
             const view = await shopClient.query<StorefrontRow>(document, { take: plan.firstPage ?? 20 });
             result[marketCode ? `${name} ${marketCode}` : name] = {
-                channel: view.activeChannel.code,
+                channel: view.activeStore.code,
                 ...(view.rehearsalScope ? { scope: view.rehearsalScope } : {}),
                 totalItems: view.products.totalItems,
                 products: Object.fromEntries(
@@ -340,12 +340,12 @@ export async function probeStorefronts(
         }
     }
     shopClient.setMarketCode(null);
-    shopClient.setChannelToken(null);
+    shopClient.setSalesChannelToken(null);
     return result;
 }
 
 interface StorefrontRow {
-    activeChannel: { code: string };
+    activeStore: { code: string };
     rehearsalScope?: Record<string, string | null>;
     products: {
         totalItems: number;
@@ -485,9 +485,10 @@ const removeAllLinesDocument = gql`
     }
 `;
 
-// Wave 1 keeps `activeChannel { code }` for migration-rehearsal snapshots; Wave 2 switches to `activeStore { code }`.
+// The snapshot keeps the name `channel` for the Store code, so that the committed baselines,
+// captured from v3 data, still compare.
 const storefrontFields = `
-    activeChannel {
+    activeStore {
         code
     }
     products(options: { take: $take, sort: { id: ASC } }) {

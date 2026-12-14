@@ -1,5 +1,6 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { describe, expect, it } from 'vitest';
+
 import {
     filterRowsForActiveScope,
     formatStoreLabel,
@@ -36,14 +37,14 @@ describe('store-listings helpers', () => {
 
     describe('formatStoreLabel', () => {
         it('substitutes defaultStoreLabel for the default channel code', () => {
-            expect(formatStoreLabel(DEFAULT_CHANNEL_CODE, 'Default channel')).toBe('Default channel');
-            expect(formatStoreLabel('e2e-second-store', 'Default channel')).toBe('e2e-second-store');
+            expect(formatStoreLabel(V3_DEFAULT_CHANNEL_CODE, 'Default store')).toBe('Default store');
+            expect(formatStoreLabel('e2e-second-store', 'Default store')).toBe('e2e-second-store');
         });
     });
 
     describe('filterRowsForActiveScope', () => {
         const rows = [
-            { storeId: '1', storeCode: DEFAULT_CHANNEL_CODE },
+            { storeId: '1', storeCode: V3_DEFAULT_CHANNEL_CODE },
             { storeId: '2', storeCode: 'e2e-second-store' },
         ];
 

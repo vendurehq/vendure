@@ -1,38 +1,45 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
     DefaultAssetImportStrategy,
+    Facet,
     FacetValue,
+    Importer,
     Listing,
     ListingStatus,
+    PriceList,
     PriceListEntry,
     Product,
     ProductAsset,
     ProductOptionGroup,
     ProductStore,
     ProductVariant,
+    RequestContextService,
+    Seller,
+    StockLocation,
     TransactionalConnection,
     User,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import * as fs from 'node:fs';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { lastValueFrom } from 'rxjs';
 import { In, IsNull, ObjectLiteral } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import { deleteProductVariantDocument, duplicateEntityDocument } from './graphql/shared-definitions';
+import { assignStockLocationsToStores } from './utils/store-stock-locations';
 
 describe('Import resolver', () => {
     const baseConfig = testConfig();
@@ -334,7 +341,7 @@ describe('Import resolver', () => {
     }, 30000);
 
     // https://github.com/vendure-ecommerce/vendure/issues/4673
-    it('imports facets and variantFacets when re-importing into a new channel', async () => {
+    it('imports facets and variantFacets when re-importing into a new Store', async () => {
         const SECOND_CHANNEL_TOKEN = 'second_channel_token';
         const byName = (e: { name: string }) => e.name;
         const idsByName = (facetValues: Array<{ id: string; name: string }>) =>
@@ -355,7 +362,7 @@ describe('Import resolver', () => {
         const defaultPaperVariantFacetValueIds = idsByName(defaultPaper.variants[0].facetValues);
 
         // Create a new channel
-        await createStore(adminClient, {
+        const secondStore = await createStore(adminClient, {
             code: 'second-channel',
             token: SECOND_CHANNEL_TOKEN,
             defaultLanguageCode: LanguageCode.en,
@@ -364,10 +371,12 @@ describe('Import resolver', () => {
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
         });
+        // A new Store has no StockLocation, so it uses the default one for the imported stock
+        await assignStockLocationsToStores(adminClient, ['T_1'], [secondStore.storeId]);
 
         try {
             // Switch to the new channel
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
 
             // Import the same CSV into the new channel
             const csvFile = path.join(__dirname, 'fixtures', 'product-import.csv');
@@ -416,7 +425,7 @@ describe('Import resolver', () => {
         } finally {
             // Switch back to default channel even if an assertion above fails, so we don't
             // leave the shared client pointed at the second channel for later tests.
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         }
 
         // The default channel must be unharmed by the re-import (entities shared, not moved).
@@ -529,8 +538,30 @@ describe('Import resolver', () => {
         const repository = <T extends ObjectLiteral>(entity: Type<T>) =>
             server.app.get(TransactionalConnection).rawConnection.getRepository(entity);
 
-        async function importCsv(fileName: string, channelToken = E2E_DEFAULT_CHANNEL_TOKEN) {
-            adminClient.setChannelToken(channelToken);
+        // Without a token, the import is shared: it runs in a global context. An Admin API request
+        // which names no Store has no Store once there are two, and stock needs the default stock
+        // location of a Store, so a shared import runs through the Importer, in a global context
+        // which has the default Store.
+        async function importCsv(fileName: string, salesChannelToken: string | null = null) {
+            if (salesChannelToken === null) {
+                const connection = server.app.get(TransactionalConnection).rawConnection;
+                const superAdmin = await connection
+                    .getRepository(User)
+                    .findOneOrFail({ where: { identifier: 'superadmin' } });
+                const ctx = await server.app
+                    .get(RequestContextService)
+                    .create({ apiType: 'admin', store: 1, isGlobal: true, user: superAdmin });
+                const result = await lastValueFrom(
+                    server.app
+                        .get(Importer)
+                        .parseAndImport(
+                            fs.readFileSync(path.join(__dirname, 'fixtures', fileName), 'utf-8'),
+                            ctx,
+                        ),
+                );
+                return { errors: result.errors, imported: result.imported };
+            }
+            adminClient.setSalesChannelToken(salesChannelToken);
             try {
                 const result = await adminClient.fileUploadMutation({
                     mutation: importProductsDocument1,
@@ -539,7 +570,7 @@ describe('Import resolver', () => {
                 });
                 return result.importProducts as { errors: string[]; imported: number };
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         }
 
@@ -553,17 +584,17 @@ describe('Import resolver', () => {
 
         // Without a price, which a variant does not have in a Store that has not priced it
         async function adminVariant(id: ID, channelToken: string, document = storeVariantDocument) {
-            adminClient.setChannelToken(channelToken);
+            adminClient.setSalesChannelToken(channelToken);
             try {
                 const { productVariant } = await adminClient.query(document, { id: apiId(id) });
                 return productVariant;
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         }
 
         async function shopVariants(slug: string, channelToken: string) {
-            shopClient.setChannelToken(channelToken);
+            shopClient.setSalesChannelToken(channelToken);
             const { product } = await shopClient.query(shopProductDocument, { slug });
             return (product?.variants ?? []) as Array<{ id: string; sku: string; price: number }>;
         }
@@ -585,6 +616,8 @@ describe('Import resolver', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
+            // A new Store has no StockLocation, so it uses the default one for the imported stock
+            await assignStockLocationsToStores(adminClient, ['T_1'], [createdStore.storeId]);
             storeAId = createdStore.storeId;
             await adminClient.query(setGlobalCatalogDocument, {
                 id: storeAId,
@@ -605,7 +638,7 @@ describe('Import resolver', () => {
             expect(await repository(Listing).countBy({ productVariantId: In([black.id, white.id]) })).toBe(0);
             // Both ALL Stores list the variants without a row. The default Store sells them at the
             // global price.
-            expect(await shopVariants('shared-kettle', E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([
+            expect(await shopVariants('shared-kettle', E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual([
                 expect.objectContaining({ sku: 'KETTLE-B', price: 10000 }),
                 expect.objectContaining({ sku: 'KETTLE-W', price: 10000 }),
             ]);
@@ -614,7 +647,7 @@ describe('Import resolver', () => {
 
         it("a Store's pause, price and Store-scoped value survive a reimport", async () => {
             const [black] = await variantsBySku('KETTLE-B');
-            adminClient.setChannelToken(STORE_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
                 await adminClient.query(updateStoreVariantDocument, {
                     input: [
@@ -627,7 +660,7 @@ describe('Import resolver', () => {
                     ],
                 });
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
             expect((await listing(black.id, storeAId))?.status).toBe(ListingStatus.PAUSED);
             expect(await shopVariants('shared-kettle', STORE_A_TOKEN)).not.toContainEqual(
@@ -650,11 +683,11 @@ describe('Import resolver', () => {
             expect(await repository(ProductStore).countBy({ productId: black.productId })).toBe(0);
 
             // The global price and stock change, so the default Store sells at the new price
-            expect(await shopVariants('shared-kettle', E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([
+            expect(await shopVariants('shared-kettle', E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual([
                 expect.objectContaining({ sku: 'KETTLE-B', price: 9000 }),
                 expect.objectContaining({ sku: 'KETTLE-W', price: 9000 }),
             ]);
-            expect((await adminVariant(black.id, E2E_DEFAULT_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
+            expect((await adminVariant(black.id, E2E_DEFAULT_SALES_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
 
             // Store A's pause, its own price and its Store-scoped value are unchanged
             expect((await listing(black.id, storeAId))?.status).toBe(ListingStatus.PAUSED);
@@ -673,13 +706,13 @@ describe('Import resolver', () => {
             ).toEqual([12000]);
 
             // Unpaused, Store A sells it at its own price again
-            adminClient.setChannelToken(STORE_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
                 await adminClient.query(updateStoreVariantDocument, {
                     input: [{ id: apiId(black.id), enabledInChannel: true }],
                 });
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
             expect(await shopVariants('shared-kettle', STORE_A_TOKEN)).toContainEqual(
                 expect.objectContaining({ sku: 'KETTLE-B', price: 12000 }),
@@ -688,13 +721,13 @@ describe('Import resolver', () => {
 
         it("deleting and recreating a variant drops every Store's exceptions", async () => {
             const [black] = await variantsBySku('KETTLE-B');
-            adminClient.setChannelToken(STORE_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             try {
                 await adminClient.query(updateStoreVariantDocument, {
                     input: [{ id: apiId(black.id), enabledInChannel: false }],
                 });
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
             await adminClient.query(deleteProductVariantDocument, { id: apiId(black.id) });
 
@@ -722,11 +755,11 @@ describe('Import resolver', () => {
 
             const after = await adminVariant(
                 white.id,
-                E2E_DEFAULT_CHANNEL_TOKEN,
+                E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                 storeVariantWithPriceDocument,
             );
             expect(after?.price).toBe(9000);
-            expect((await adminVariant(white.id, E2E_DEFAULT_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
+            expect((await adminVariant(white.id, E2E_DEFAULT_SALES_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
             const reloaded = await repository(ProductVariant).findOneOrFail({
                 where: { id: white.id },
                 relations: { taxCategory: true },
@@ -763,7 +796,7 @@ describe('Import resolver', () => {
             expect(result.errors).toEqual([]);
 
             const after = await load();
-            expect((await adminVariant(white.id, E2E_DEFAULT_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
+            expect((await adminVariant(white.id, E2E_DEFAULT_SALES_CHANNEL_TOKEN))?.stockOnHand).toBe(5);
             expect(after.trackInventory).toBe(before.trackInventory);
             expect(after.product.facetValues.map(fv => fv.id)).toEqual(
                 before.product.facetValues.map(fv => fv.id),
@@ -797,14 +830,14 @@ describe('Import resolver', () => {
             const result = await importCsv('product-import-store-values.csv');
             expect(result.errors).toEqual([
                 'The Store-scoped custom field "ProductVariant.storeNote" is not imported in a global ' +
-                    'context. Import it in the context of the Store it is for.',
+                    'or a Seller context. Import it in the context of the Store it is for.',
             ]);
             expect(result.imported).toBe(1);
             const [mug] = await variantsBySku('MUG-1');
             expect(mug.product.ownerStoreId).toBeNull();
             expect(await repository(Listing).countBy({ productVariantId: mug.id })).toBe(0);
             expect(
-                (await adminVariant(mug.id, E2E_DEFAULT_CHANNEL_TOKEN))?.customFields.storeNote,
+                (await adminVariant(mug.id, E2E_DEFAULT_SALES_CHANNEL_TOKEN))?.customFields.storeNote,
             ).toBeNull();
         });
 
@@ -823,6 +856,68 @@ describe('Import resolver', () => {
             await importCsv('product-import-store-values.csv', STORE_A_TOKEN);
             const again = (await variantsBySku('MUG-1')).filter(v => v.product.ownerStoreId != null);
             expect(again.map(v => v.id)).toEqual([mug.id]);
+        });
+
+        // A Seller import writes no Store rows, also in a context with a Store, and reports the
+        // Store-scoped values it does not write. It assigns the global Facet values, and creates
+        // none, since a Seller owns no Facets
+        it('a Seller import writes Seller-owned rows and no Store rows', async () => {
+            const seller = await repository(Seller).save(new Seller({ name: 'CSV import seller' }));
+            // The Seller's stock is recorded in a location which it owns
+            await repository(StockLocation).save(
+                new StockLocation({
+                    name: 'CSV import seller warehouse',
+                    description: '',
+                    ownerSellerId: seller.id,
+                }),
+            );
+            await repository(PriceList).save(
+                new PriceList({
+                    name: 'CSV import seller USD',
+                    code: 'csv-import-seller-usd',
+                    currencyCode: CurrencyCode.USD,
+                    isBase: true,
+                    ownerSellerId: seller.id,
+                }),
+            );
+            const ctx = await server.app.get(RequestContextService).create({
+                apiType: 'admin',
+                salesChannelToken: STORE_A_TOKEN,
+                seller,
+            });
+            expect(ctx.isSellerContext).toBe(true);
+            const csv = fs.readFileSync(
+                path.join(__dirname, 'fixtures', 'product-import-seller.csv'),
+                'utf-8',
+            );
+            const result = await lastValueFrom(server.app.get(Importer).parseAndImport(csv, ctx));
+            expect(result.errors).toEqual([
+                'The Store-scoped custom field "ProductVariant.storeNote" is not imported in a global ' +
+                    'or a Seller context. Import it in the context of the Store it is for.',
+                'The Facet value "origin:Mars" does not exist. A Seller import only assigns existing ' +
+                    'global Facet values, so it was not assigned',
+            ]);
+            expect(result.imported).toBe(1);
+
+            const [lamp] = await variantsBySku('SELLER-LAMP-1');
+            expect([lamp.product.ownerStoreId, lamp.product.ownerSellerId]).toEqual([null, seller.id]);
+            expect(await repository(ProductStore).countBy({ productId: lamp.productId })).toBe(0);
+            expect(await repository(Listing).countBy({ productVariantId: lamp.id })).toBe(0);
+            const product = await repository(Product).findOneOrFail({
+                where: { id: lamp.productId },
+                relations: { facetValues: { facet: true } },
+            });
+            const variant = await repository(ProductVariant).findOneOrFail({
+                where: { id: lamp.id },
+                relations: { facetValues: { facet: true } },
+            });
+            for (const facetValues of [product.facetValues, variant.facetValues]) {
+                expect(
+                    facetValues.map(fv => [fv.facet.code, fv.code, fv.ownerStoreId, fv.ownerSellerId]),
+                ).toEqual([['brand', 'steam', null, null]]);
+            }
+            // Nothing was created for the missing value
+            expect(await repository(Facet).countBy({ code: 'origin' })).toBe(0);
         });
 
         it('reimporting shared option groups reuses them', async () => {
@@ -866,12 +961,12 @@ describe('Import resolver', () => {
             const [alpha] = await variantsBySku('ALPHA-1');
             expect((await variantsBySku('ALPHA-1')).length).toBe(1);
             expect(
-                (await adminVariant(alpha.id, E2E_DEFAULT_CHANNEL_TOKEN, storeVariantWithPriceDocument))
+                (await adminVariant(alpha.id, E2E_DEFAULT_SALES_CHANNEL_TOKEN, storeVariantWithPriceDocument))
                     ?.price,
             ).toBe(1100);
             expect((await variantsBySku('BETA-1')).map(v => v.productId)).toEqual([beta.productId]);
             expect(
-                (await adminVariant(beta.id, E2E_DEFAULT_CHANNEL_TOKEN, storeVariantWithPriceDocument))
+                (await adminVariant(beta.id, E2E_DEFAULT_SALES_CHANNEL_TOKEN, storeVariantWithPriceDocument))
                     ?.price,
             ).toBe(2000);
             expect(
@@ -956,10 +1051,23 @@ describe('Import resolver', () => {
             expect(result.errors).toEqual([]);
             expect(result.imported).toBe(1);
             const [copy] = await variantsBySku('KETTLE-W-copy');
+            // The copy was made in the default Store, so it has that Store's price, which a shared
+            // import leaves alone. The import writes the global price.
             expect(
-                (await adminVariant(copy.id, E2E_DEFAULT_CHANNEL_TOKEN, storeVariantWithPriceDocument))
+                (await adminVariant(copy.id, E2E_DEFAULT_SALES_CHANNEL_TOKEN, storeVariantWithPriceDocument))
                     ?.price,
-            ).toBe(7700);
+            ).toBe(9000);
+            expect(
+                (await basePrices(copy.id)).map(e => ({
+                    ownerStoreId: e.priceList.ownerStoreId,
+                    price: e.price,
+                })),
+            ).toEqual(
+                expect.arrayContaining([
+                    { ownerStoreId: null, price: 7700 },
+                    { ownerStoreId: expect.anything(), price: 9000 },
+                ]),
+            );
 
             // A new value would add an option to the group which the original also uses
             const second = await importCsv('product-import-duplicate-2.csv');
@@ -982,6 +1090,7 @@ describe('Import resolver', () => {
                 defaultTaxZoneId: 'T_1',
             });
             const eurStoreId = numericId(createdStore.storeId);
+            await assignStockLocationsToStores(adminClient, ['T_1'], [createdStore.storeId]);
             expect((await importCsv('product-import-store-values.csv', 'import-store-eur')).errors).toEqual(
                 [],
             );
@@ -1309,10 +1418,8 @@ const updateStoreVariantDocument = gql`
 
 const setGlobalCatalogDocument = graphql(`
     mutation ImportSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
-        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
-            ... on Channel {
-                id
-            }
+        updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
+            id
         }
     }
 `);

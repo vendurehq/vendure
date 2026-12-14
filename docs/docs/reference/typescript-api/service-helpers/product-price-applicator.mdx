@@ -5,7 +5,7 @@ generated: true
 <GenerationInfo sourceFile="packages/core/src/service/helpers/product-price-applicator/product-price-applicator.ts" sourceLine="58" packageName="@vendure/core" />
 
 This helper is used to apply the correct price to a ProductVariant based on the current context
-including active Channel, any current Order, etc. If you use the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection) to
+including active Store, any current Order, etc. If you use the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection) to
 directly query ProductVariants, you will find that the `price` and `priceWithTax` properties will
 always be `null` until you use the `applyChannelPriceAndTax()` method:
 

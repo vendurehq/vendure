@@ -13,6 +13,7 @@ import { EntityId } from '../../../entity/entity-id.decorator';
  */
 @Entity()
 @Index(['facetValueId'])
+@Index(['productVariantId'])
 export class SearchItemFacet {
     constructor(input?: Partial<SearchItemFacet>) {
         if (input) {

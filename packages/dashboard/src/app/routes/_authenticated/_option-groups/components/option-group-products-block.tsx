@@ -1,13 +1,14 @@
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { LoadingState } from '@/vdb/components/ui/state-views.js';
+import { EmptyState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { api } from '@/vdb/graphql/api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/vdb/components/ui/button.js';
+
 import { productsByOptionGroupDocument } from '../option-groups.graphql.js';
 
 const PAGE_SIZE = 10;
@@ -56,19 +57,13 @@ export function OptionGroupProductsBlock({
             />
             <div className="divide-y rounded-md border">
                 {isFetching && items.length === 0 ? (
-                    <LoadingState variant="spinner" className="py-6" />
+                    <LoadingState variant="spinner" />
                 ) : items.length === 0 ? (
-                    <div className="p-3 text-sm text-muted-foreground text-center">
-                        <Trans>No products found</Trans>
-                    </div>
+                    <EmptyState size="sm" icon={<Package />} title={<Trans>No products found</Trans>} />
                 ) : (
                     items.map(item => (
                         <div key={item.id} className="px-1 py-0.5">
-                            <DetailPageButton
-                                id={item.id}
-                                label={item.name}
-                                href={`/products/${item.id}`}
-                            />
+                            <DetailPageButton id={item.id} label={item.name} href={`/products/${item.id}`} />
                         </div>
                     ))
                 )}
@@ -83,19 +78,19 @@ export function OptionGroupProductsBlock({
                     <div className="flex items-center gap-1">
                         <Button
                             variant="outline"
-                            size="icon"
-                            className="h-7 w-7"
+                            size="icon-sm"
                             disabled={page <= 1}
                             onClick={() => setPage(p => p - 1)}
+                            aria-label={t`Previous page`}
                         >
                             <ChevronLeft className="h-4 w-4" />
                         </Button>
                         <Button
                             variant="outline"
-                            size="icon"
-                            className="h-7 w-7"
+                            size="icon-sm"
                             disabled={page >= totalPages}
                             onClick={() => setPage(p => p + 1)}
+                            aria-label={t`Next page`}
                         >
                             <ChevronRight className="h-4 w-4" />
                         </Button>

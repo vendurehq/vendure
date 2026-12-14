@@ -13,7 +13,7 @@ import { CreateFulfillmentTool } from './create-fulfillment.tool';
 
 const serializer = {
     fulfillment: (fulfillment: unknown, lines: unknown) => ({ fulfillment, lines }),
-    order: (order: unknown) => order,
+    order: (_ctx: unknown, order: unknown) => order,
 } as any;
 
 /**
@@ -69,11 +69,14 @@ describe('CreateFulfillmentTool', () => {
         });
         const { threw, connection } = connectionStub();
 
-        const result = await tool(orderService, connection).execute({} as any, {
-            orderId: 1,
-            method: 'Test Carrier',
-            state: 'Shipped',
-        } as any);
+        const result = await tool(orderService, connection).execute(
+            {} as any,
+            {
+                orderId: 1,
+                method: 'Test Carrier',
+                state: 'Shipped',
+            } as any,
+        );
 
         expect(result).toBe(REFUSAL);
         // Throwing is what undoes the fulfillment created a moment earlier.

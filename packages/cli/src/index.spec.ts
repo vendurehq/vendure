@@ -18,8 +18,8 @@ export async function resolve(specifier, context, nextResolve) {
 `;
 const registerHooks = `
 import { register } from 'node:module';
-import { pathToFileURL } from 'node:url';
-register('ts-node/esm', pathToFileURL('./'));
+import { register as registerTsx } from ${JSON.stringify(import.meta.resolve('tsx/esm/api'))};
+registerTsx();
 register(${JSON.stringify(`data:text/javascript,${encodeURIComponent(resolveHooks)}`)});
 `;
 
@@ -57,7 +57,6 @@ describe('CLI package root', () => {
             ],
             {
                 cwd: path.join(import.meta.dirname, '..'),
-                env: { ...process.env, TS_NODE_PROJECT: './tsconfig.json', TS_NODE_TRANSPILE_ONLY: 'true' },
                 encoding: 'utf8',
                 timeout: 10_000,
             },

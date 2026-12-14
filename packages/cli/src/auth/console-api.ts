@@ -1,6 +1,6 @@
 import { classifyConsoleApiOrigin } from '../commands/console/console-origins.js';
-
 import { CliMadeError } from '../shared/cli-made-error.js';
+
 import { AuthOptions } from './auth-options.js';
 import { WorkosClient } from './workos-client.js';
 

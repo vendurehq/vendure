@@ -1,6 +1,10 @@
+import { api } from '@/vdb/graphql/api.js';
+import { graphql } from '@/vdb/graphql/graphql.js';
+import { useLingui } from '@lingui/react/macro';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useDebounce } from '@uidotdev/usehooks';
+import { MultiSelect } from '@vendure-io/ui/components/molecules/multi-select';
 import { useState } from 'react';
-import { FacetValueChip } from './facet-value-chip.js';
-import { FacetValueSelector } from './facet-value-selector.js';
 
 // Interface for facet value type
 interface FacetValue {
@@ -21,41 +25,95 @@ interface AssignedFacetValuesProps {
     onChange?: (value: string[]) => void;
 }
 
+const searchFacetsDocument = graphql(`
+    query SearchFacetsForAssignedFacetValues($options: FacetListOptions) {
+        facets(options: $options) {
+            items {
+                id
+            }
+        }
+    }
+`);
+
+const searchFacetValuesDocument = graphql(`
+    query SearchAssignedFacetValues($options: FacetValueListOptions) {
+        facetValues(options: $options) {
+            items {
+                id
+                name
+                code
+                facet {
+                    id
+                    name
+                    code
+                }
+            }
+        }
+    }
+`);
+
+/** The number of options the list shows for one search. */
+const RESULT_LIMIT = 50;
+
+/**
+ * Searches the facet values whose name, or whose facet's name, contains the search. An empty
+ * search returns the first values, so the list has options as soon as it opens.
+ */
+async function searchFacetValues(search: string): Promise<FacetValue[]> {
+    let facetIds: string[] = [];
+    if (search) {
+        const { facets } = await api.query(searchFacetsDocument, {
+            options: { filter: { name: { contains: search } }, take: RESULT_LIMIT },
+        });
+        facetIds = facets.items.map(facet => facet.id);
+    }
+    const filter = search
+        ? {
+              _or: [
+                  { name: { contains: search } },
+                  ...(facetIds.length ? [{ facetId: { in: facetIds } }] : []),
+              ],
+          }
+        : undefined;
+    const { facetValues } = await api.query(searchFacetValuesDocument, {
+        options: { filter, sort: { facetId: 'ASC' }, take: RESULT_LIMIT },
+    });
+    return facetValues.items;
+}
+
 export function AssignedFacetValues({
     value = [],
     facetValues,
     canUpdate = true,
     onChange,
 }: Readonly<AssignedFacetValuesProps>) {
-    const [knownFacetValues, setKnownFacetValues] = useState<FacetValue[]>(facetValues);
+    const { t } = useLingui();
+    const [search, setSearch] = useState('');
+    const debouncedSearch = useDebounce(search.trim(), 200);
 
-    function onSelectHandler(facetValue: FacetValue) {
-        setKnownFacetValues(prev => [...prev, facetValue]);
-        onChange?.([...new Set([...(value ?? []), facetValue.id])]);
-    }
-
-    function onRemoveHandler(id: string) {
-        onChange?.(value?.filter(fvId => fvId !== id) ?? []);
-    }
+    const { data: results, isFetching } = useQuery({
+        queryKey: ['assignedFacetValues', debouncedSearch],
+        queryFn: () => searchFacetValues(debouncedSearch),
+        enabled: canUpdate,
+        // The previous results stay in the list while a search loads.
+        placeholderData: keepPreviousData,
+    });
 
     return (
-        <>
-            <div className="flex flex-wrap">
-                {(value ?? []).map(id => {
-                    const facetValue = knownFacetValues.find(fv => fv.id === id);
-                    if (!facetValue) return null;
-                    return (
-                        <div className="mb-2 mr-1 max-w-full" key={facetValue.id}>
-                            <FacetValueChip
-                                facetValue={facetValue}
-                                removable={canUpdate}
-                                onRemove={onRemoveHandler}
-                            />
-                        </div>
-                    );
-                })}
-            </div>
-            {canUpdate && <FacetValueSelector onValueSelect={onSelectHandler} />}
-        </>
+        <MultiSelect<FacetValue>
+            items={results}
+            selectedItems={facetValues}
+            value={value ?? []}
+            onValueChange={ids => onChange?.(ids.map(String))}
+            itemToValue="id"
+            itemToLabel="name"
+            itemToGroup={facetValue => facetValue.facet.name}
+            onSearchChange={setSearch}
+            // The search is debounced, so the list waits for the typed text to settle too.
+            isLoading={isFetching || search.trim() !== debouncedSearch}
+            placeholder={t`Search facet values…`}
+            aria-label={t`Facet values`}
+            disabled={!canUpdate}
+        />
     );
 }

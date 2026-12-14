@@ -23,7 +23,6 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { CreateRefundResult, PaymentMethodHandler } from '../../config/payment/payment-method-handler';
 import { RefundDestinationStrategy } from '../../config/payment/refund-destination-strategy';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -38,7 +37,7 @@ import { PaymentStateMachine } from '../helpers/payment-state-machine/payment-st
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
 import { getLineRefundAmount } from '../helpers/utils/get-line-refund-amount';
-import { assertOrderIsInChannel } from '../helpers/utils/order-utils';
+import { assertOrderIsVisible } from '../helpers/utils/order-utils';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 
 import { PaymentMethodService } from './payment-method.service';
@@ -84,11 +83,11 @@ export class PaymentService {
 
     /**
      * @description
-     * Loads a Payment by id with no Channel check. Payment is not ChannelAware, so callers must first
-     * load the parent Order in the current Channel (or use a path which does, such as the private
+     * Loads a Payment by id with no Store check. Payment is not Store-scoped, so callers must first
+     * load the parent Order in the current Store (or use a path which does, such as the private
      * `getPaymentInChannelOrThrow` used by the payment mutations). The only core caller is the
      * `Refund.lines` field resolver, which is reached from an Order already loaded in the current
-     * Channel.
+     * Store.
      */
     async findOneOrThrow(ctx: RequestContext, id: ID, relations: string[] = ['order']): Promise<Payment> {
         return await this.connection.getEntityOrThrow(ctx, Payment, id, {
@@ -165,8 +164,8 @@ export class PaymentService {
             paymentMethod,
         );
         const initialState = 'Created';
-        // The DB-write sequence below (payment create, state transition, save, relation
-        // add, onTransitionEnd hooks) is wrapped in withTransaction so it commits or
+        // The DB-write sequence below (payment create, state transition, save,
+        // onTransitionEnd hooks) is wrapped in withTransaction so it commits or
         // rolls back atomically — this is what fixes #4686 for this method. Note that
         // handler.createPayment above is outside this wrap (it is a network call to a
         // third-party gateway), although it does run inside the caller's transaction when
@@ -177,7 +176,7 @@ export class PaymentService {
         return this.connection.withTransaction(ctx, async txCtx => {
             const payment = await this.connection
                 .getRepository(txCtx, Payment)
-                .save(new Payment({ ...result, method, state: initialState }));
+                .save(new Payment({ ...result, method, state: initialState, order }));
             const { finalize } = await this.paymentStateMachine.transition(
                 txCtx,
                 order,
@@ -185,12 +184,6 @@ export class PaymentService {
                 result.state,
             );
             await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
-            await this.connection
-                .getRepository(txCtx, Order)
-                .createQueryBuilder()
-                .relation('payments')
-                .of(order)
-                .add(payment);
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
             );
@@ -262,16 +255,16 @@ export class PaymentService {
     }
 
     /**
-     * Loads a Payment by id and checks that its Order is visible in the active Channel. Payment is
-     * not ChannelAware, so without this check a Channel-scoped administrator can settle, cancel or
-     * refund the payments of any other Channel's Orders. The check must happen before the
+     * Loads a Payment by id and checks that its Order is visible in the active Store. Payment is
+     * not Store-scoped, so without this check a Store-scoped administrator can settle, cancel or
+     * refund the payments of any other Store's Orders. The check must happen before the
      * PaymentMethodHandler is invoked, because a gateway side-effect cannot be rolled back.
      */
     private async getPaymentInChannelOrThrow(ctx: RequestContext, paymentId: ID): Promise<Payment> {
         const payment = await this.connection.getEntityOrThrow(ctx, Payment, paymentId, {
             relations: ['order'],
         });
-        await assertOrderIsInChannel(ctx, this.connection, payment.order.id, 'Payment', paymentId);
+        await assertOrderIsVisible(ctx, this.connection, payment.order.id, 'Payment', paymentId);
         return payment;
     }
 
@@ -323,8 +316,8 @@ export class PaymentService {
     async createManualPayment(ctx: RequestContext, order: Order, amount: number, input: ManualPaymentInput) {
         const initialState = 'Created';
         const endState = 'Settled';
-        // Wrapped in withTransaction so the payment create, state transition, save,
-        // relation add and onTransitionEnd hooks all commit or roll back together.
+        // Wrapped in withTransaction so the payment create, state transition, save
+        // and onTransitionEnd hooks all commit or roll back together.
         // #4686.
         return this.connection.withTransaction(ctx, async txCtx => {
             const payment = await this.connection.getRepository(txCtx, Payment).save(
@@ -332,19 +325,13 @@ export class PaymentService {
                     amount,
                     order,
                     transactionId: input.transactionId,
-                    metadata: input.metadata,
+                    metadata: input.metadata ?? {},
                     method: input.method,
                     state: initialState,
                 }),
             );
             const { finalize } = await this.paymentStateMachine.transition(txCtx, order, payment, endState);
             await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
-            await this.connection
-                .getRepository(txCtx, Order)
-                .createQueryBuilder()
-                .relation('payments')
-                .of(order)
-                .add(payment);
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
             );
@@ -680,23 +667,15 @@ export class PaymentService {
     }
 
     private async createRefundLines(ctx: RequestContext, refund: Refund, input: RefundOrderInput) {
-        const refundLines: RefundLine[] = [];
         for (const { orderLineId, quantity } of input.lines || []) {
-            const refundLine = await this.connection.getRepository(ctx, RefundLine).save(
+            await this.connection.getRepository(ctx, RefundLine).save(
                 new RefundLine({
                     refund,
                     orderLineId,
                     quantity,
                 }),
             );
-            refundLines.push(refundLine);
         }
-        await this.connection
-            .getRepository(ctx, Fulfillment)
-            .createQueryBuilder()
-            .relation('lines')
-            .of(refund)
-            .add(refundLines);
     }
 
     private async transitionRefundState(

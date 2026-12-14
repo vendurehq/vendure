@@ -1,4 +1,4 @@
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { defaultScopeKind, RoleScope, ScopeKindOption } from '@/vdb/utils/role-grants.js';
 
 /**
  * The scope of a role assignment as the Admin API takes and returns it.
@@ -14,6 +14,20 @@ export interface RoleAssignmentValue {
 }
 
 export const GLOBAL_SCOPE: AssignmentScope = { kind: 'GLOBAL' };
+
+/**
+ * The kind of scope and the scopes the "add a role" row starts on when a Role is picked: the
+ * Role's default scopes (see `defaultGrantScopes`) and their kind. Without default scopes, the
+ * first kind the Role can be granted at. The global kind has one scope, so starting on it picks
+ * the global scope, as switching to it does.
+ */
+export function initialAssignmentScopes(
+    kinds: readonly ScopeKindOption[],
+    defaults: readonly AssignmentScope[],
+): { kind: AssignmentScope['kind']; scopes: AssignmentScope[] } {
+    const kind = defaultScopeKind(kinds, defaults);
+    return { kind, scopes: kind === 'GLOBAL' ? [GLOBAL_SCOPE] : [...defaults] };
+}
 
 export const storeScope = (storeId: string): AssignmentScope => ({ kind: 'STORE', storeId });
 
@@ -210,19 +224,10 @@ export function labelMatches(label: string, term: string): boolean {
 
 /**
  * The list filter for searching Stores. Stores are searched by code, but the default Store is
- * shown as `defaultStoreLabel`, so a term that matches that label finds it too. With
- * `excludeDefaultStore`, the default Store is never listed.
+ * shown as `defaultStoreLabel`, so a term that matches that label finds it too.
  */
-export function storeSearchFilter(
-    term: string,
-    defaultStoreLabel: string,
-    defaultStoreCode: string,
-    { excludeDefaultStore = false }: { excludeDefaultStore?: boolean } = {},
-) {
+export function storeSearchFilter(term: string, defaultStoreLabel: string, defaultStoreCode: string) {
     const needle = term.trim();
-    if (excludeDefaultStore) {
-        return { code: { notEq: defaultStoreCode, ...(needle ? { contains: needle } : {}) } };
-    }
     if (!needle) {
         return {};
     }

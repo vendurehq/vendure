@@ -14,6 +14,7 @@ import { EntityId } from '../../../entity/entity-id.decorator';
  */
 @Entity()
 @Index(['collectionId'])
+@Index(['productVariantId'])
 export class SearchItemCollection {
     constructor(input?: Partial<SearchItemCollection>) {
         if (input) {

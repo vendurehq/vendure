@@ -24,6 +24,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, ParsedLocation, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { SharedOptionGroupWarning } from '../_products/components/shared-option-group-warning.js';
 import {
     createProductOptionDocument,
@@ -37,6 +38,20 @@ const pageId = 'option-group-option-detail';
 
 export const Route = createFileRoute('/_authenticated/_option-groups/option-groups_/$groupId/options_/$id')({
     component: OptionGroupOptionDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form' },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'ProductOption',
+                },
+            ],
+        },
+    },
     loader: async ({
         context,
         params,

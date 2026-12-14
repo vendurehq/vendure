@@ -18,9 +18,8 @@ export const ApiMessages = {
         'The permission target is a Store, a Seller or global in v4: pass { storeId }, { sellerId } or ' +
         "'global'. A plain id is deprecated and read as a Store id.",
     currentUserChannels:
-        'CurrentUser.channels is deprecated: it lists every Channel the user holds permissions on, with the ' +
-        'global permissions added to each. Use scopes, which lists global, stores { storeId permissions } and ' +
-        'sellers { sellerId permissions }.',
+        'CurrentUser.channels was removed in v4. Use scopes, which lists global, stores { storeId permissions } ' +
+        'and sellers { sellerId permissions }.',
     splitOrderChannelId:
         'SplitOrderContents.channelId is replaced by sellerId, the Seller of the seller Order. ' +
         'The seller Order belongs to the Store and Market of the aggregate Order.',
@@ -28,9 +27,15 @@ export const ApiMessages = {
         'OrderSellerStrategy.setOrderLineSellerChannel() was removed in v4: the customer chooses the Seller ' +
         'of a line (the sellerId of addItemToOrder), and the line records it in OrderLine.sellerId.',
     externalAuthRoles:
-        'createAdministratorAndUser() grants each of roles at the scope of the active Channel in v4: ' +
-        'globally in a request to the default Channel, in its Store otherwise. To choose the scope, pass ' +
+        'createAdministratorAndUser() grants each of roles at the scope of the request in v4: ' +
+        'globally in a global context, in its Store otherwise. To choose the scope, pass ' +
         'roleAssignments: [{ role, scope }].',
+    channelOrToken:
+        'The channelOrToken of RequestContextService.create() was removed in v4. Pass a SalesChannel token as ' +
+        'salesChannelToken, or the Store (or its id) as store.',
+    getChannelsOfMembers:
+        'ChannelAssignmentService.getChannelsOfMembers() was removed in v4, since Channels no longer exist. ' +
+        'getStoreIdsOfMembers() returns the ids of the Stores of each member, and the Stores can be loaded from them.',
     sessionCacheStrategy:
         'A SessionCacheStrategy must store the whole CachedSession: v4 adds user.globalPermissions, ' +
         'storePermissions, sellerPermissions and customerPoolId, and impersonatingAdministratorId and ' +
@@ -59,6 +64,8 @@ export function planApiBreaks(sourceFile: SourceFile): ApiBreakPlan {
     for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
         planPermissionCheck(call, plan);
         flagExternalAuthRoles(call, plan);
+        planRequestContextCreate(call, plan);
+        flagChannelsOfMembers(call, plan);
     }
     for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
         const name = access.getName();
@@ -162,6 +169,88 @@ function readsContextChannel(node: Node): boolean {
             (access.getName() === 'channel' || access.getName() === 'channelId') &&
             isRequestContextType(access.getExpression().getType()),
     );
+}
+
+/**
+ * `RequestContextService.create({ channelOrToken })`: a string becomes `salesChannelToken`, which
+ * names the same SalesChannel. Anything else, such as a Channel, is flagged.
+ */
+function planRequestContextCreate(call: CallExpression, plan: ApiBreakPlan) {
+    const callee = call.getExpression();
+    if (
+        !Node.isPropertyAccessExpression(callee) ||
+        callee.getName() !== 'create' ||
+        getCoreSymbolName(callee.getExpression().getType()) !== 'RequestContextService'
+    ) {
+        return;
+    }
+    const config = call.getArguments()[0];
+    const property = Node.isObjectLiteralExpression(config)
+        ? config.getProperty('channelOrToken')
+        : undefined;
+    if (!property || !Node.isObjectLiteralExpression(config) || config.getProperty('salesChannelToken')) {
+        return;
+    }
+    const value = Node.isPropertyAssignment(property)
+        ? property.getInitializer()
+        : Node.isShorthandPropertyAssignment(property)
+          ? property.getNameNode()
+          : undefined;
+    const type = value?.getType().getNonNullableType();
+    const members = type ? (type.isUnion() ? type.getUnionTypes() : [type]) : [];
+    // `channelOrToken: undefined` has no value to keep, so it is renamed like a token
+    const isToken =
+        value?.getText() === 'undefined' ||
+        (members.length > 0 && members.every(member => member.isString() || member.isStringLiteral()));
+    if (!isToken) {
+        plan.flags.push({ position: property.getStart(), message: ApiMessages.channelOrToken });
+        return;
+    }
+    plan.rewritten++;
+    if (Node.isShorthandPropertyAssignment(property)) {
+        plan.edits.push({
+            start: property.getStart(),
+            end: property.getEnd(),
+            text: `salesChannelToken: ${property.getName()}`,
+        });
+    } else if (Node.isPropertyAssignment(property)) {
+        const name = property.getNameNode();
+        plan.edits.push({ start: name.getStart(), end: name.getEnd(), text: 'salesChannelToken' });
+    }
+}
+
+function flagChannelsOfMembers(call: CallExpression, plan: ApiBreakPlan) {
+    const callee = call.getExpression();
+    if (
+        Node.isPropertyAccessExpression(callee) &&
+        callee.getName() === 'getChannelsOfMembers' &&
+        getCoreSymbolName(callee.getExpression().getType()) === 'ChannelAssignmentService'
+    ) {
+        plan.flags.push({
+            position: callee.getNameNode().getStart(),
+            message: ApiMessages.getChannelsOfMembers,
+        });
+    }
+}
+
+/**
+ * `ChannelAssignmentService.restrictToChannel()` is `restrictToStoreMembers()`, with the same
+ * arguments. The rename comes after the read rules, which recognise the call by its old name.
+ */
+export function planRestrictToChannelRenames(sourceFile: SourceFile): TextEdit[] {
+    const edits: TextEdit[] = [];
+    for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+        const callee = call.getExpression();
+        if (
+            Node.isPropertyAccessExpression(callee) &&
+            callee.getName() === 'restrictToChannel' &&
+            getCoreSymbolName(callee.getExpression().getType()) === 'ChannelAssignmentService'
+        ) {
+            const name = callee.getNameNode();
+            edits.push({ start: name.getStart(), end: name.getEnd(), text: 'restrictToStoreMembers' });
+        }
+    }
+    return edits;
 }
 
 function flagExternalAuthRoles(call: CallExpression, plan: ApiBreakPlan) {

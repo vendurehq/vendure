@@ -5,7 +5,6 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -13,56 +12,57 @@ import { PriceListTarget } from '../../../entity/price-list/price-list-target.en
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { PriceListResolutionScope, PriceListResolver } from '../price-list-resolver/price-list-resolver';
 import { sellerPriceListCondition } from '../price-list/store-price-lists';
 
 import {
-    ChannelReadinessInput,
     StoreReadinessFinding,
+    StoreReadinessInput,
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
-import { storeListsInCurrency, variantsInChannel } from './variant-queries';
+import { storeListsInCurrency, variantsInStore } from './variant-queries';
 
 export const missingPrices = defineError<{
-    channel: Channel;
+    store: Store;
     marketCode: string;
     currencyCode: CurrencyCode;
     missing: number;
 }>({
-    code: 'store.channel.missing-prices',
+    code: 'store.market.missing-prices',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, marketCode, currencyCode, missing }) =>
-        `${missing} product variant(s) in channel "${channel.code}" have no price in ${currencyCode} ` +
+    message: ({ store, marketCode, currencyCode, missing }) =>
+        `${missing} product variant(s) in store "${store.code}" have no price in ${currencyCode} ` +
         `in market "${marketCode}", so they cannot be bought there.`,
 });
 
 export const sellerListingsMissingPrices = defineError<{
-    channel: Channel;
+    store: Store;
     sellerName: string;
     currencyCode: CurrencyCode;
     missing: number;
 }>({
-    code: 'store.channel.seller-listings-missing-prices',
+    code: 'store.seller-listings-missing-prices',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, sellerName, currencyCode, missing }) =>
-        `${missing} approved listing(s) of seller "${sellerName}" in channel "${channel.code}" have no ` +
+    message: ({ store, sellerName, currencyCode, missing }) =>
+        `${missing} approved listing(s) of seller "${sellerName}" in store "${store.code}" have no ` +
         `price in ${currencyCode} in the seller's price lists, so their offers may not be purchasable ` +
         `in that currency.`,
 });
 
-export const noMarkets = defineError<{ channel: Channel }>({
-    code: 'store.channel.no-market',
+export const noMarkets = defineError<{ store: Store }>({
+    code: 'store.no-market',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel }) =>
-        `Channel "${channel.code}" has no market, so none of its product variants have a price.`,
+    message: ({ store }) =>
+        `Store "${store.code}" has no market, so none of its product variants have a price.`,
 });
 
-export const pricesRiseWithQuantity = defineError<{ channel: Channel; variants: number; atLeast: boolean }>({
-    code: 'store.channel.price-rises-with-quantity',
+export const pricesRiseWithQuantity = defineError<{ store: Store; variants: number; atLeast: boolean }>({
+    code: 'store.price-rises-with-quantity',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, variants, atLeast }) =>
-        `${atLeast ? 'At least ' : ''}${variants} product variant(s) in channel "${channel.code}" have a ` +
+    message: ({ store, variants, atLeast }) =>
+        `${atLeast ? 'At least ' : ''}${variants} product variant(s) in store "${store.code}" have a ` +
         `price which rises with quantity, so buying more costs more per unit. Check the quantity tiers ` +
         `of their price lists.`,
 });
@@ -74,37 +74,35 @@ export const pricesRiseWithQuantity = defineError<{ channel: Channel; variants: 
 export const RISING_PRICE_SAMPLE = 500;
 
 /**
- * Every variant which the Store lists has a catalog price in each of its Markets, in every currency
- * of the Channel, and no price rises with quantity: an error for a missing price, as the shop's own
+ * Every variant which the Store lists has a catalog price in each of its Markets, in the Market's
+ * currency, and no price rises with quantity: an error for a missing price, as the shop's own
  * offer can't be bought. And every `APPROVED` Listing of a Seller in the Store has a price in each
- * currency in the Seller's lists: a warning for each Seller, as the shop's offer, or another
- * Seller's, may still sell the variant. The Markets, validity and buyer targets of the Seller's
- * lists are not checked.
+ * currency of the Store's Markets in the Seller's lists: a warning for each Seller, as the shop's
+ * offer, or another Seller's, may still sell the variant. The Markets, validity and buyer targets
+ * of the Seller's lists are not checked.
  *
- * Cost, per currency: one count query per Market for the missing prices, one query for the rises
- * within a list, and the resolution of at most {@link RISING_PRICE_SAMPLE} tiered variants per
- * Market. No query returns all the Store's variants. A rise across lists in a variant beyond the
- * sample is not reported, and the count then reads "at least".
+ * Cost, per currency: one count query per Market of the currency for the missing prices, one
+ * query for the rises within a list, and the resolution of at most {@link RISING_PRICE_SAMPLE}
+ * tiered variants per Market. No query returns all the Store's variants. A rise across lists in a
+ * variant beyond the sample is not reported, and the count then reads "at least".
  *
  * On Postgres, with 100,000 variants, 3 currencies and 5 Markets, the whole check took about 3
  * seconds.
  */
 export async function checkPrices(
-    { ctx, channel }: ChannelReadinessInput,
+    { ctx, store, storeId }: StoreReadinessInput,
     connection: TransactionalConnection,
     priceListResolver: PriceListResolver,
 ): Promise<StoreReadinessFinding[]> {
-    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
-    const storeId = channel.id;
     const markets = await connection
         .getRepository(ctx, Market)
         .find({ where: { storeId }, order: { id: 'ASC' } });
-    const target = { channelId: channel.id, dashboardUrl: '/products' };
+    const target = { storeId: store.id, dashboardUrl: '/products' };
     if (markets.length === 0) {
-        return [toFinding(noMarkets, StoreReadinessSeverity.ERROR, { channel }, { channelId: channel.id })];
+        return [toFinding(noMarkets, StoreReadinessSeverity.ERROR, { store }, { storeId: store.id })];
     }
-    // TODO(v4-channels P3-1): a Market's only currency is its currencyCode.
-    const currencies = new Set([channel.defaultCurrencyCode, ...(channel.availableCurrencyCodes ?? [])]);
+    // A Market sells in its own currency only, so the Store's currencies are its Markets'
+    const currencies = new Set(markets.map(market => market.currencyCode));
     const findings: StoreReadinessFinding[] = [];
     const rising = new Set<string>();
     let sampled = false;
@@ -115,7 +113,7 @@ export async function checkPrices(
         for (const id of await findRisingTiers(ctx, connection, storeId, currencyCode)) {
             rising.add(String(id));
         }
-        for (const market of markets) {
+        for (const market of markets.filter(m => m.currencyCode === currencyCode)) {
             const scope = { storeId, marketId: market.id, currencyCode };
             const missing = await countUnpricedVariants(ctx, connection, scope);
             if (missing > 0) {
@@ -123,7 +121,7 @@ export async function checkPrices(
                     toFinding(
                         missingPrices,
                         StoreReadinessSeverity.ERROR,
-                        { channel, marketCode: market.code, currencyCode, missing },
+                        { store, marketCode: market.code, currencyCode, missing },
                         target,
                     ),
                 );
@@ -138,19 +136,20 @@ export async function checkPrices(
             toFinding(
                 pricesRiseWithQuantity,
                 StoreReadinessSeverity.WARNING,
-                { channel, variants: rising.size, atLeast: sampled },
+                { store, variants: rising.size, atLeast: sampled },
                 target,
             ),
         );
     }
-    findings.push(...(await checkSellerListingPrices(ctx, connection, channel, currencies)));
+    findings.push(...(await checkSellerListingPrices(ctx, connection, store, storeId, currencies)));
     return findings;
 }
 
 async function checkSellerListingPrices(
     ctx: RequestContext,
     connection: TransactionalConnection,
-    channel: Channel,
+    store: Store,
+    storeId: ID,
     currencies: Set<CurrencyCode>,
 ): Promise<StoreReadinessFinding[]> {
     const findings: StoreReadinessFinding[] = [];
@@ -167,11 +166,10 @@ async function checkSellerListingPrices(
             .andWhere(sellerPriceListCondition(qb, 'priceList', 'listing.sellerId'))
             .andWhere('priceList.currencyCode = :priceCurrencyCode')
             .getQuery();
-        // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
         const rows = await qb
             .innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
             .innerJoin(Seller, 'seller', 'seller.id = listing.sellerId')
-            .where('listing.storeId = :storeId', { storeId: channel.id })
+            .where('listing.storeId = :storeId', { storeId })
             .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED })
             .andWhere('variant.deletedAt IS NULL')
             .andWhere(`NOT EXISTS ${priced}`, { priceCurrencyCode: currencyCode })
@@ -187,8 +185,8 @@ async function checkSellerListingPrices(
                 toFinding(
                     sellerListingsMissingPrices,
                     StoreReadinessSeverity.WARNING,
-                    { channel, sellerName, currencyCode, missing: Number(missing) },
-                    { channelId: channel.id },
+                    { store, sellerName, currencyCode, missing: Number(missing) },
+                    { storeId: store.id },
                 ),
             );
         }
@@ -197,7 +195,7 @@ async function checkSellerListingPrices(
 }
 
 function listedVariants(ctx: RequestContext, connection: TransactionalConnection, storeId: ID) {
-    return variantsInChannel(ctx, connection, storeId).andWhere('variant.deletedAt IS NULL');
+    return variantsInStore(ctx, connection, storeId).andWhere('variant.deletedAt IS NULL');
 }
 
 /**

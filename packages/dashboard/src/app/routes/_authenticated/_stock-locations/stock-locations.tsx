@@ -6,6 +6,7 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
+
 import {
     AssignStockLocationsToStoresBulkAction,
     DeleteStockLocationsBulkAction,
@@ -30,6 +31,10 @@ function StockLocationListPage() {
             title={<Trans>Stock Locations</Trans>}
             listQuery={stockLocationListQuery}
             route={Route}
+            defaultVisibility={{
+                name: true,
+                description: true,
+            }}
             customizeColumns={{
                 ...owner.customizeColumns,
                 name: {

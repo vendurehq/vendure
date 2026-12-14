@@ -1,15 +1,14 @@
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
-import { ChannelColorPicker } from '@/vdb/components/shared/channel-color-picker.js';
 import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { LanguageSelector } from '@/vdb/components/shared/language-selector.js';
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
+import { StoreColorPicker } from '@/vdb/components/shared/store-color-picker.js';
 import { ZoneSelector } from '@/vdb/components/shared/zone-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     CustomFieldsPageBlock,
@@ -21,13 +20,14 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
-import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
+import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { EnumSelect } from '../../../common/enum-select.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
 import { TaxCountrySelect } from '../../../common/tax-country-select.js';
+
 import { CustomerPoolSelector } from './components/customer-pool-selector.js';
 import { StoreDefaultMarket } from './components/store-default-market.js';
 import { StoreMarketsTable } from './components/store-markets-table.js';
@@ -35,17 +35,31 @@ import { StoreSalesChannelsTable } from './components/store-sales-channels-table
 import { STORE_DETAIL_PAGE_ID, useStoreDetail } from './hooks/use-store-detail.js';
 import { storeDetailDocument } from './stores.graphql.js';
 
-const pageId = STORE_DETAIL_PAGE_ID;
+// A literal, so the skeleton check can read it; the type keeps it equal to the hook's
+const pageId: typeof STORE_DETAIL_PAGE_ID = 'store-detail';
 
 export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
     component: StoreDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 3 },
+                { column: 'main', blockId: 'store-stock', title: true },
+                { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Store' },
+                { column: 'main', blockId: 'store-markets', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'store-sales-channels', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'store-default-market', content: 'list', rows: 2, title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: storeDetailDocument,
         breadcrumb(isNew, entity) {
             return [
                 { path: '/stores', label: <Trans>Stores</Trans> },
-                isNew ? <Trans>New store</Trans> : <ChannelCodeLabel code={entity?.code ?? ''} />,
+                isNew ? <Trans>New store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />,
             ];
         },
     }),
@@ -58,17 +72,13 @@ function StoreDetailPage() {
     const { form, submitHandler, entity, isPending, creatingNewEntity, canChangePool } = useStoreDetail(
         params.id,
     );
-    const { canEdit: canEditColors, isAvailable: colorsAvailable } = useChannelColors();
+    const { canEdit: canEditColors, isAvailable: colorsAvailable } = useStoreColors();
     const availableLanguageCodes = form.watch('availableLanguageCodes');
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>
-                {creatingNewEntity ? (
-                    <Trans>New store</Trans>
-                ) : (
-                    <ChannelCodeLabel code={entity?.code ?? ''} />
-                )}
+                {creatingNewEntity ? <Trans>New store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />}
             </PageTitle>
             <PageActionBar>
                 <ActionBarItem
@@ -88,9 +98,7 @@ function StoreDetailPage() {
                             control={form.control}
                             name="code"
                             label={<Trans>Code</Trans>}
-                            render={({ field }) => (
-                                <Input {...field} disabled={entity?.code === DEFAULT_CHANNEL_CODE} />
-                            )}
+                            render={({ field }) => <Input {...field} />}
                         />
                         <FormFieldWrapper
                             control={form.control}
@@ -279,11 +287,13 @@ function StoreDetailPage() {
                     </>
                 ) : null}
                 {!creatingNewEntity && entity && canEditColors && colorsAvailable ? (
-                    <PageBlock column="side" blockId="appearance" title={<Trans>Appearance</Trans>}>
-                        <p className="mb-4 text-sm text-muted-foreground">
-                            <Trans>Choose the shared marker color used for this Store.</Trans>
-                        </p>
-                        <ChannelColorPicker channelId={entity.id} />
+                    <PageBlock
+                        column="side"
+                        blockId="appearance"
+                        title={<Trans>Appearance</Trans>}
+                        description={<Trans>Choose the shared marker color used for this Store.</Trans>}
+                    >
+                        <StoreColorPicker storeId={entity.id} />
                     </PageBlock>
                 ) : null}
             </PageLayout>

@@ -43,7 +43,7 @@ import { VendureEntity } from '../../entity/base/base.entity';
  *
  * @example
  * ```ts
- * // Override gate-level permissions per channel (#2051 use case)
+ * // Override gate-level permissions per store (#2051 use case)
  * class B2BAccessControlStrategy extends DefaultEntityAccessControlStrategy {
  *     async canAccess(ctx: RequestContext, permissions: Permission[]) {
  *         if (permissions.includes(Permission.Public)

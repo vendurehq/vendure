@@ -1,7 +1,7 @@
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { isWriteConflict } from '../service/helpers/store-mirror/store-mirror';
+import { isWriteConflict } from '../service/helpers/utils/is-write-conflict';
 
 import { qualifiedTableName } from './migration-sql';
 import {
@@ -76,9 +76,9 @@ export interface StoreCatalogMigrationOptions extends CatalogAssignmentsMigratio
      * Which Stores become `ALL`, listing every global Product and Collection without a row,
      * including the global Products created later:
      *
-     * - `'detect'`: the default Channel's Store, and each Store whose Channel had every global
-     *   Product which is in some Channel. Their rows of global Products and Collections are then
-     *   removed, unless they hold a value of their own.
+     * - `'detect'`: the default Channel's Store, plus any Store whose v3 Channel contained every
+     *   assigned global Product. Their assignment rows for global Products and Collections are
+     *   removed unless a row holds its own values.
      * - `'defaultOnly'`: only the default Channel's Store. Every other Store is `SELECTED` and keeps
      *   its rows and Listings, so a new global Product is listed there only once someone lists it,
      *   as in v3.
@@ -583,6 +583,8 @@ const CATALOG_MIGRATION_LOCK = 'vendure_store_catalog_migration';
  */
 async function withCatalogMigrationLock<T>(queryRunner: QueryRunner, work: () => Promise<T>): Promise<T> {
     const type = queryRunner.connection.options.type;
+    // A session lock needs one database session for the whole run. The Aurora Data API drivers
+    // may send each statement in another session, so they take no lock, as SQLite takes none.
     const lock =
         type === 'postgres'
             ? {

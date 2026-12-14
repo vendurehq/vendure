@@ -2,6 +2,18 @@ import { AccessorFnColumnDef, ExpandedState } from '@tanstack/react-table';
 import { AccessorKeyColumnDef } from '@tanstack/table-core';
 
 /**
+ * The sorting options of a list table. The server sorts the rows. A click on a sortable column
+ * header sorts ascending first. Without `sortDescFirst: false`, TanStack picks the first direction
+ * from the type of the first row's value: descending for a number, and for every column while no
+ * row has loaded.
+ */
+export const SORTING_TABLE_OPTIONS = {
+    enableSorting: true,
+    manualSorting: true,
+    sortDescFirst: false,
+} as const;
+
+/**
  * Returns the default column visibility configuration.
  *
  * @example
@@ -18,8 +30,10 @@ export function getColumnVisibility(
     defaultVisibility?: Record<string, boolean | undefined>,
     customFieldColumnNames?: string[],
 ): Record<string, boolean> {
-    const allDefaultsTrue = defaultVisibility && Object.values(defaultVisibility).every(v => v === true);
-    const allDefaultsFalse = defaultVisibility && Object.values(defaultVisibility).every(v => v === false);
+    // An empty map passes both `every` checks, so it must count as no defaults.
+    const defaults = Object.values(defaultVisibility ?? {});
+    const allDefaultsTrue = defaults.length > 0 && defaults.every(v => v === true);
+    const allDefaultsFalse = defaults.length > 0 && defaults.every(v => v === false);
     return {
         id: false,
         createdAt: false,

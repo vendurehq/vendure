@@ -142,13 +142,12 @@ Parameters
 
 ## probeOrderDestinations
 
-<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="174" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="173" packageName="@vendure/testing" since="4.0.0" />
 
 The `orderDestinations` probe of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour): for each token of the plan, and each
 order other than active ones which the SuperAdmin lists with it, the order's Store, Market,
 SalesChannel and Seller, its aggregate order and that order's Store, and the Seller and unit
-price of each line. While Channels exist, a Store has the id of its Channel, which names it here
-by its code.
+price of each line.
 
 ```ts title="Signature"
 function probeOrderDestinations(adminClient: SimpleGraphQLClient, plan: RehearsalPlan): Promise<Record<string, Record<string, OrderDestination>>>
@@ -165,7 +164,7 @@ Parameters
 
 ## probeBuyerPays
 
-<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="259" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="254" packageName="@vendure/testing" since="4.0.0" />
 
 The `buyerPays` probe of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour): each buyer of the plan signs in with the
 token, puts the first variant of each product in the cart, one of each, and the probe reads the
@@ -189,12 +188,12 @@ Parameters
 
 ## probeStorefronts
 
-<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="319" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="314" packageName="@vendure/testing" since="4.0.0" />
 
 The `storefronts` probe of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour): what each token, and each of its other
-Markets, opens for an anonymous shopper: the active Channel, with `readScope` the Store, Market
-and SalesChannel, and the first page of products by id with their variants' prices, whether
-they can be bought, and their `defaultOffer`: its Seller and prices.
+Markets, opens for an anonymous shopper: with `readScope` the Store, Market and SalesChannel,
+and the first page of products by id with their variants' prices, whether they can be bought,
+and their `defaultOffer`: its Seller and prices.
 
 ```ts title="Signature"
 function probeStorefronts(shopClient: SimpleGraphQLClient, plan: RehearsalPlan): Promise<Record<string, StorefrontSnapshot>>

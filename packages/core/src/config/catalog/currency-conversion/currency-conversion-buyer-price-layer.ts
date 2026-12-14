@@ -1,21 +1,22 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
+
 import type { RequestContext } from '../../../api/common/request-context';
 import type { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+import { UserInputError } from '../../../common/error/errors';
 import type { Injector } from '../../../common/injector';
+import { roundMoney } from '../../../common/round-money';
 import type { PriceCalculationResult } from '../../../common/types/common-types';
 import type { Order } from '../../../entity/order/order.entity';
 import type { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import type { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import type { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
+import { StrategyLayer } from '../../strategy-layer/strategy-layer';
 import type {
     ProductVariantBuyerPriceArgs,
     ProductVariantBuyerPriceStrategy,
 } from '../product-variant-buyer-price-strategy';
-import type { ExchangeRateProvider } from './exchange-rate-provider';
 
-import { UserInputError } from '../../../common/error/errors';
-import { roundMoney } from '../../../common/round-money';
-import { StrategyLayer } from '../../strategy-layer/strategy-layer';
+import type { ExchangeRateProvider } from './exchange-rate-provider';
 
 /**
  * @description
@@ -40,9 +41,11 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
 
 /**
  * @description
- * A {@link StrategyLayer} over the {@link ProductVariantBuyerPriceStrategy} which converts the buyer
- * price from another currency, when a variant has no price in the currency of the Market. It is off
- * unless you add it to the strategy.
+ * A {@link StrategyLayer} over the {@link ProductVariantBuyerPriceStrategy} that converts the buyer
+ * price from another currency when a variant has no price in the Market's currency. For example, a
+ * European merchant maintaining prices in EUR can launch in Switzerland (CHF) or Norway (NOK) by
+ * converting EUR prices on the fly, while still overriding specific SKUs with explicit local
+ * PriceList entries. This layer is inactive unless you add it to the strategy.
  *
  * The layer converts only when the variant has no catalog price in the currency and the inner
  * strategy gives no price either. So a price list in the Market's currency always wins, and a
@@ -53,8 +56,9 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
  * {@link MoneyStrategy}. A tax-inclusive price whose tax rate differs from that of the request is
  * converted without its tax, so that the tax of the request applies.
  *
- * The result's `metadata` has `convertedFrom` (the source currency) and `rate`. It has no
- * `appliedPriceList`, as the price is not the price of that list.
+ * The result's `metadata` contains `convertedFrom` (the source currency) and `rate`. The result
+ * omits `appliedPriceList` because the price was converted rather than taken directly from a
+ * PriceList.
  *
  * A converted price is a buyer price only. The catalog price (`ProductVariant.price`, the prices of
  * offers and the search index) stays empty, so a storefront reads `buyerPrice` or `buyerPrices`.
@@ -100,7 +104,7 @@ export class CurrencyConversionBuyerPriceLayer
     private productPriceApplicator: ProductPriceApplicator;
 
     async init(injector: Injector) {
-        // Imported here, as they import the config themselves
+        // Dynamic import breaks a circular dependency with VendureConfig.
         const { RequestContextCacheService } =
             await import('../../../cache/request-context-cache.service.js');
         const { RequestContextService } =
@@ -125,7 +129,8 @@ export class CurrencyConversionBuyerPriceLayer
         const result = await this.inner.calculateUnitPrice(ctx, productVariant, args);
         const from = this.options.sourceCurrencyCode;
         const to = productVariant.currencyCode;
-        if (result || productVariant.listPrice != null || to === from) {
+        // A context without a Market has no currency to convert to
+        if (result || productVariant.listPrice != null || to == null || to === from) {
             return result;
         }
         const sourceCtx = await this.getSourceContext(ctx, args.order);

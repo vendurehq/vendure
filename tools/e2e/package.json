@@ -1,0 +1,15 @@
+{
+    "name": "@tools/e2e",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Shared helpers and Vitest configs of the e2e tests in this repository. Not published.",
+    "exports": {
+        "./test-config": "./test-config.ts",
+        "./e2e-initial-data": "./e2e-initial-data.ts",
+        "./e2e-slot": {
+            "types": "./e2e-slot.d.ts",
+            "default": "./e2e-slot.js"
+        },
+        "./tsconfig.e2e.json": "./tsconfig.e2e.json"
+    }
+}

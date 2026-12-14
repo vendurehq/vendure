@@ -10,14 +10,14 @@ Stock control (whether inventory is tracked) is set at three levels. The most sp
 
 1. **Stock level**: a ProductVariant at a particular StockLocation (`StockLevel.trackInventory`). For example, track a variant in your warehouse but not at a drop-ship supplier's location.
 2. **ProductVariant** (`ProductVariant.trackInventory`).
-3. **Channel** (`Channel.trackInventory`): the default for everything set to "inherit". For anything to do with an Order (allocation, fulfillment, cancellation), the Order's own Channel decides, even when an Administrator works from another Channel.
+3. **Store** (`Store.trackInventory`): the default for everything set to "inherit". For anything to do with an Order (allocation, fulfillment, cancellation), the Order's own Store decides, even when an Administrator works from another Store.
 
-Tracking can be disabled if, for example, you manage your stock with a separate inventory management system and synchronize stock levels into Vendure automatically, or if a Channel sells made-to-order or drop-shipped goods.
+Tracking can be disabled if, for example, you manage your stock with a separate inventory management system and synchronize stock levels into Vendure automatically, or if a Store sells made-to-order or drop-shipped goods.
 
 Each stock movement records whether it changed the stock figures. If you change a tracking setting while Orders are open, their remaining releases, sales and cancellations still follow the setting that applied when their stock was allocated, so no stock is left allocated or released twice.
 
 :::info
-Before Vendure v4.0 the default was set in the Global Settings (`GlobalSettings.trackInventory`). The v4.0 migration copies that value to every Channel.
+Before Vendure v4.0 the default was set in the Global Settings (`GlobalSettings.trackInventory`). The v4.0 migration copies that value to every Store.
 :::
 
 ## Stock Locations
@@ -78,7 +78,7 @@ export const config: VendureConfig = {
 
 * **Stock on hand:** This refers to the number of physical units of a particular variant which you have in stock right now. This can be zero or more, but not negative.
 * **Allocated:** This refers to the number of units which have been assigned to Orders, but which have not yet been fulfilled.
-* **Out-of-stock threshold:** This value determines the stock level at which the variant is considered "out of stock". This value is set per channel, but can be overridden for specific variants. It defaults to `0`.
+* **Out-of-stock threshold:** This value determines the stock level at which the variant is considered "out of stock". This value is set per Store, but can be overridden for specific variants. It defaults to `0`.
 * **Reserved:** This refers to the number of units which carts and other holds keep for a limited time. See [Stock reservations](#stock-reservations).
 * **Saleable:** This means the number of units that can be sold right now. The formula is:
     `saleable = stockOnHand - allocated - outOfStockThreshold - reserved`
@@ -131,7 +131,7 @@ export const config: VendureConfig = {
 };
 ```
 
-A reservation is kept per ProductVariant and Seller, not per stock location, and counts in every Channel which sells the variant. Requests which add the same variant to different carts wait for each other, because the stock check and the reservation happen under one lock. The search index does not change when stock is reserved.
+A reservation is kept per ProductVariant and Seller, not per stock location, and counts in every Store which sells the variant. Requests which add the same variant to different carts wait for each other, because the stock check and the reservation happen under one lock. The search index does not change when stock is reserved.
 
 The Admin API shows the reserved units in `ProductVariant.stockReserved` and lists them in `ProductVariant.stockReservations`. The `releaseStockReservation` mutation releases one. In a Seller context, these fields and the mutation see only the reservations of that Seller. The Shop API shows `stockReservedQuantity` and `stockReservationExpiresAt` on each `OrderLine`, which a storefront can use to show how long the cart holds its items.
 

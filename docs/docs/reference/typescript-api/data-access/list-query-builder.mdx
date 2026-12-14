@@ -4,7 +4,7 @@ generated: true
 ---
 ## ListQueryBuilder
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="329" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="322" packageName="@vendure/core" />
 
 This helper class is used when fetching entities the database from queries which return a [PaginatedList](/reference/typescript-api/common/paginated-list#paginatedlist) type.
 These queries all follow the same format:
@@ -114,7 +114,6 @@ Options which can be passed to the ListQueryBuilder's `build()` method.
 ```ts title="Signature"
 type ExtendedListQueryOptions<T extends VendureEntity> = {
     relations?: string[];
-    channelId?: ID;
     storeId?: ID;
     owners?: readonly EntityOwner[];
     poolId?: ID | null;
@@ -136,19 +135,14 @@ type ExtendedListQueryOptions<T extends VendureEntity> = {
 <MemberInfo kind="property" type={`string[]`}   />
 
 
-### channelId
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
-
-Limits the list to entities assigned to the given Channel.
 ### storeId
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
 
 Limits the list to entities in the given Store: [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entities assigned to it,
-or [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord)s which belong to it. Product and Collection are limited as by
-`channelId`, since each Store has the id of the Channel it mirrors. Only use it with entities
-which are scoped to Stores, and not together with `channelId`.
+[StoreRecord](/reference/typescript-api/entities/interfaces#storerecord)s which belong to it, and the members of its catalog (Products,
+ProductVariants, Collections) or of another Store assignment entity. Only use it with entities
+which are scoped to Stores.
 ### owners
 
 <MemberInfo kind="property" type={`readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[]`}  since="4.0.0"  />
@@ -257,15 +251,15 @@ as it could become a vector for a denial of service attack if an attacker reques
 
 <MemberInfo kind="property" type={`boolean`} default={`false`}  since="4.0.0"  />
 
-When the list is scoped to a Channel (`channelId`) and the entity has a channel assignment
-entity (see [ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment)), loads the assignment row of that Channel onto each
-entity. [ChannelAssignmentService](/reference/typescript-api/services/channel-assignment-service#channelassignmentservice)`.getAssignment()` then returns it without a further
-query, e.g. for a field resolver of per-channel data on each item of the list.
+When the list is scoped to a Store (`storeId`) and the entity has a Store assignment entity
+(see [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment)), loads the assignment row of that Store onto each entity.
+[ChannelAssignmentService](/reference/typescript-api/services/channel-assignment-service#channelassignmentservice)`.getAssignment()` then returns it without a further query,
+e.g. for a field resolver of per-Store data on each item of the list.
 ### storeCatalogCondition
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>`} default={`'member'`}  since="4.0.0"  />
 
-When the list is scoped to a Store (`channelId`) and the entity is a Product, ProductVariant or
+When the list is scoped to a Store (`storeId`) and the entity is a Product, ProductVariant or
 Collection, which members of the Store it lists: see [StoreCatalogCondition](/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition). The Shop API lists
 only those which are `listed`.
 

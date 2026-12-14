@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { setListingStatusDocument } from '@/vdb/graphql/listing.graphql.js';
@@ -16,6 +16,7 @@ import { PagedListState, SCOPE_LIST_PAGE_SIZE, usePagedList } from '@/vdb/hooks/
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
 import {
     hasAllowedPermissionInScope,
     hasAllowedPermissionInStore,
@@ -361,12 +362,7 @@ export function useProductStoreListings(
     const permissions = useStoreListingPermissions(PRODUCT_UPDATE_PERMISSIONS);
 
     const filtered = useMemo(
-        () =>
-            filterRowsForActiveScope(
-                query.data?.items ?? [],
-                query.data?.totalItems ?? 0,
-                activeStoreId,
-            ),
+        () => filterRowsForActiveScope(query.data?.items ?? [], query.data?.totalItems ?? 0, activeStoreId),
         [query.data, activeStoreId],
     );
 
@@ -542,12 +538,7 @@ export function useProductVariantStoreListings(
     const permissions = useStoreListingPermissions(VARIANT_UPDATE_PERMISSIONS);
 
     const filtered = useMemo(
-        () =>
-            filterRowsForActiveScope(
-                query.data?.items ?? [],
-                query.data?.totalItems ?? 0,
-                activeStoreId,
-            ),
+        () => filterRowsForActiveScope(query.data?.items ?? [], query.data?.totalItems ?? 0, activeStoreId),
         [query.data, activeStoreId],
     );
 
@@ -607,27 +598,28 @@ export function useStorePickerOptions(
     const { scope } = useScope();
     const scopesByName = usePermissionScopesByName();
     const isGlobalScope = scope?.kind === 'GLOBAL';
+    const storeHeaders = useStoreListHeaders();
 
     const fetchPage = useCallback(
         async (skip: number, term: string) => {
             const matchesDefault = !!term && defaultStoreLabel.toLowerCase().includes(term.toLowerCase());
             const filter = term
                 ? matchesDefault
-                    ? { _or: [{ code: { contains: term } }, { code: { eq: DEFAULT_CHANNEL_CODE } }] }
+                    ? { _or: [{ code: { contains: term } }, { code: { eq: V3_DEFAULT_CHANNEL_CODE } }] }
                     : { code: { contains: term } }
                 : undefined;
             const result = await api.query(
                 scopeStoreOptionsDocument,
                 { options: { skip, take: SCOPE_LIST_PAGE_SIZE, sort: { id: 'ASC' }, filter } },
-                WITHOUT_SCOPE_HEADERS,
+                storeHeaders,
             );
             return result.stores;
         },
-        [defaultStoreLabel],
+        [defaultStoreLabel, storeHeaders],
     );
 
     const list = usePagedList<StorePickerOption>(
-        ['storePickerOptions', enabled],
+        ['storePickerOptions', enabled, storeHeaders],
         fetchPage,
         enabled,
         searchTerm,
@@ -651,21 +643,29 @@ export function useStorePickerOptions(
 
 /**
  * @description
+ * Options for {@link useListInStoreBulkAction}.
+ *
+ * @docsCategory hooks
+ * @docsPage useStoreListings
+ * @since 4.0.0
+ */
+export interface UseListInStoreBulkActionOptions {
+    table: any;
+    mutationFn: (storeIds: string[]) => Promise<unknown>;
+    successMessage: string;
+    errorMessage?: string;
+    onSuccess?: () => void;
+}
+
+/**
+ * @description
  * Encapsulates dialog state, scope visibility, and mutation execution for {@link ListInStoreBulkAction}.
  *
  * @docsCategory hooks
  * @docsPage useStoreListings
  * @since 4.0.0
  */
-export function useListInStoreBulkAction(
-    options: Readonly<{
-        table: any;
-        mutationFn: (storeIds: string[]) => Promise<unknown>;
-        successMessage: string;
-        errorMessage?: string;
-        onSuccess?: () => void;
-    }>,
-) {
+export function useListInStoreBulkAction(options: Readonly<UseListInStoreBulkActionOptions>) {
     const { table, mutationFn, successMessage, errorMessage, onSuccess } = options;
     const { t } = useLingui();
     const { refetchPaginatedList } = usePaginatedList();

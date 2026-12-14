@@ -2,7 +2,7 @@
 title: "CatalogOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1086" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1078" packageName="@vendure/core" />
 
 Options related to products and collections.
 
@@ -14,6 +14,7 @@ interface CatalogOptions {
     productVariantPriceCalculationStrategy?: ProductVariantPriceCalculationStrategy;
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
     offerSelectionStrategy?: OfferSelectionStrategy;
+    listingApprovalStrategy?: ListingApprovalStrategy;
     stockDisplayStrategy?: StockDisplayStrategy;
     variantComponentStrategy?: VariantComponentStrategy;
     stockLocationStrategy?: StockLocationStrategy;
@@ -32,22 +33,23 @@ Allows custom [CollectionFilter](/reference/typescript-api/configuration/collect
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy'>BuyerTargetStrategy</a>[]`} default={`<a href='/reference/typescript-api/products-stock/buyer-target-strategy#defaultbuyertargetstrategies'>defaultBuyerTargetStrategies</a>`}  since="4.0.0"  />
 
-The types of buyer target, in addition to the public: what price lists, and other features
-which are only for some buyers, can target. A plugin pushes its own onto this array.
+Strategies defining buyer target types (in addition to public targets) that PriceLists and
+other buyer-scoped features can target. Plugins append custom [BuyerTargetStrategy](/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy)instances to this array.
 ### buyerVisibilityStrategies
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy'>BuyerVisibilityStrategy</a>[]`} default={`[]`}  since="4.0.0"  />
 
-The strategies that decide which ProductVariants each buyer may see, for example the buyer
-catalogs of a B2B catalogs plugin. With none, every buyer sees every variant that the Listing,
-Market and SalesChannel allow. With several, a variant is visible only when every strategy
-allows it. A plugin pushes its own onto this array. See [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy).
+Strategies that decide which ProductVariants each buyer may see, such as the buyer catalogs
+of a B2B plugin. When empty, every buyer sees all ProductVariants permitted by the Listing,
+Market, and SalesChannel. When multiple strategies are configured, a ProductVariant is
+visible only if every strategy permits it. Plugins append custom
+[BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) instances to this array.
 ### productVariantPriceCalculationStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/product-variant-price-calculation-strategy#productvariantpricecalculationstrategy'>ProductVariantPriceCalculationStrategy</a>`} default={`DefaultTaxCalculationStrategy`}   />
 
 Defines the strategy used for calculating the price of ProductVariants based
-on the Channel settings and active tax Zone.
+on the Store settings and active tax Zone.
 ### productVariantBuyerPriceStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy'>ProductVariantBuyerPriceStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#defaultproductvariantbuyerpricestrategy'>DefaultProductVariantBuyerPriceStrategy</a>`}  since="4.0.0"  />
@@ -59,9 +61,17 @@ and the Shop API `buyerPrice` and `buyerPrices` queries use it without an Order.
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#offerselectionstrategy'>OfferSelectionStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#defaultofferselectionstrategy'>DefaultOfferSelectionStrategy</a>`}  since="4.0.0"  />
 
-Selects the default offer of a ProductVariant among the shop's offer and the offers of the
-Sellers with an `APPROVED` Listing of it in the Store: the "buy box". The API gives it as
-`ProductVariant.defaultOffer`; the variant's own price stays the shop's.
+Selects the default offer (the "buy box") for a ProductVariant from the shop's own offer and
+any Seller offers with an `APPROVED` Listing in the Store. The API exposes the selected offer
+as `ProductVariant.defaultOffer`, while `ProductVariant.price` remains the shop's own offer
+price.
+### listingApprovalStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalstrategy'>ListingApprovalStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/listing-approval-strategy#defaultlistingapprovalstrategy'>DefaultListingApprovalStrategy</a>`}  since="4.0.0"  />
+
+Decides the status of a Seller's Listing when it is created: `PENDING`, for an administrator
+of the Store to approve, or `APPROVED`, so that a marketplace can put the offers of trusted
+Sellers on sale at once.
 ### stockDisplayStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/stock-display-strategy#stockdisplaystrategy'>StockDisplayStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-stock-display-strategy#defaultstockdisplaystrategy'>DefaultStockDisplayStrategy</a>`}   />
@@ -89,9 +99,9 @@ amount of stock available for sale.
 
 <MemberInfo kind="property" type={`Pick<<a href='/reference/typescript-api/migration/store-catalog-migration-options#storecatalogmigrationoptions'>StoreCatalogMigrationOptions</a>, 'allStores'>`} default={`{ allStores: 'detect' }`}  since="4.0.0"  />
 
-The options of the Store catalog migration when Vendure runs it on startup, which it does
-only with `dbConnectionOptions.synchronize` enabled on a database upgraded from v3. A
-migration passes them to [migrateStoreCatalog](/reference/typescript-api/migration/migrate-store-catalog#migratestorecatalog) instead. See
+Options for the Store catalog migration that Vendure runs at startup when
+`dbConnectionOptions.synchronize` is enabled on a database upgraded from v3. For manual
+migrations, pass these options directly to [migrateStoreCatalog](/reference/typescript-api/migration/migrate-store-catalog#migratestorecatalog). See
 [StoreCatalogMigrationOptions](/reference/typescript-api/migration/store-catalog-migration-options#storecatalogmigrationoptions).
 
 

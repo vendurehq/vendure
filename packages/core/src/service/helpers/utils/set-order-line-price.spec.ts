@@ -1,9 +1,11 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import DataLoader from 'dataloader';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { UnpurchasableVariantError } from '../../../common/error/errors';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { OrderItemPriceCalculationStrategy } from '../../../config/order/order-item-price-calculation-strategy';
+import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -287,6 +289,114 @@ describe('setOrderLinePrices()', () => {
             await expect(setOrderLinePrices(ctx(), malformed, new Order(), [entry(1)])).rejects.toThrow(
                 'must be an object with an id and a code',
             );
+        });
+    });
+
+    describe('DataLoader batching and error ordering', () => {
+        const ctx = () => createRequestContext({ pricesIncludeTax: false });
+
+        it('fans out calculateUnitPrice across own entries and kit groups in a single tick', async () => {
+            const batchFn = vi.fn(async (ids: readonly number[]) =>
+                ids.map(id => ({ price: id * 100, priceIncludesTax: false })),
+            );
+            const loader = new DataLoader<number, { price: number; priceIncludesTax: boolean }>(batchFn, {
+                cache: false,
+            });
+            const strategy: OrderItemPriceCalculationStrategy = {
+                calculateUnitPrice: (_ctx, variant) => loader.load(Number(variant.id)),
+            };
+
+            const own1 = {
+                line: new OrderLine({ id: 1, quantity: 1, adjustments: [], taxLines: [] }),
+                variant: new ProductVariant({ id: 1, listPrice: 100, listPriceIncludesTax: false }),
+            };
+            const own2 = {
+                line: new OrderLine({ id: 2, quantity: 2, adjustments: [], taxLines: [] }),
+                variant: new ProductVariant({ id: 2, listPrice: 200, listPriceIncludesTax: false }),
+            };
+            const kitVariant = new ProductVariant({ id: 10, listPrice: 1000, listPriceIncludesTax: false });
+            const group = new OrderLineGroup({ id: 50, quantity: 1, productVariant: kitVariant });
+            const kitComp1 = {
+                line: new OrderLine({
+                    id: 3,
+                    quantity: 1,
+                    groupId: 50,
+                    groupQuantity: 1,
+                    adjustments: [],
+                    taxLines: [],
+                }),
+                variant: new ProductVariant({ id: 3, listPrice: 600, listPriceIncludesTax: false }),
+                kit: { group, variant: kitVariant },
+            };
+            const kitComp2 = {
+                line: new OrderLine({
+                    id: 4,
+                    quantity: 1,
+                    groupId: 50,
+                    groupQuantity: 1,
+                    adjustments: [],
+                    taxLines: [],
+                }),
+                variant: new ProductVariant({ id: 4, listPrice: 400, listPriceIncludesTax: false }),
+                kit: { group, variant: kitVariant },
+            };
+
+            await setOrderLinePrices(ctx(), strategy, new Order(), [own1, own2, kitComp1, kitComp2]);
+
+            // Own entries (1, 2) and kit (10) all batched in ONE DataLoader call
+            expect(batchFn).toHaveBeenCalledTimes(1);
+            expect(batchFn.mock.calls[0][0]).toEqual([1, 2, 10]);
+            expect(own1.line.listPrice).toBe(100);
+            expect(own2.line.listPrice).toBe(200);
+            expect(kitComp1.line.listPrice + kitComp2.line.listPrice).toBe(1000);
+        });
+
+        it('preserves first-line error ordering and sequential mutation order', async () => {
+            const strategy: OrderItemPriceCalculationStrategy = {
+                calculateUnitPrice: async (_ctx, variant) => {
+                    if (variant.id === 1) {
+                        await new Promise(resolve => setTimeout(resolve, 20));
+                        throw new UnpurchasableVariantError(1, 'NO_BUYER_PRICE');
+                    }
+                    if (variant.id === 2) {
+                        // Rejects faster than variant 1, but variant 1 must still win
+                        throw new UnpurchasableVariantError(2, 'PRICE_MISSING');
+                    }
+                    return { price: 500, priceIncludesTax: false };
+                },
+            };
+
+            const line0 = {
+                line: new OrderLine({ id: 0, quantity: 1, adjustments: [], taxLines: [] }),
+                variant: new ProductVariant({ id: 0, listPrice: 500, listPriceIncludesTax: false }),
+                isNewLine: true,
+            };
+            const line1 = {
+                line: new OrderLine({ id: 1, quantity: 1, adjustments: [], taxLines: [] }),
+                variant: new ProductVariant({ id: 1, listPrice: 500, listPriceIncludesTax: false }),
+                isNewLine: true,
+            };
+            const line2 = {
+                line: new OrderLine({ id: 2, quantity: 1, adjustments: [], taxLines: [] }),
+                variant: new ProductVariant({ id: 2, listPrice: 500, listPriceIncludesTax: false }),
+                isNewLine: true,
+            };
+            const comparisonOrder: number[] = [];
+
+            await expect(
+                setOrderLinePrices(ctx(), strategy, new Order(), [line0, line1, line2], {
+                    beforePriceComparison: async line => {
+                        comparisonOrder.push(Number(line.id));
+                    },
+                }),
+            ).rejects.toMatchObject({
+                productVariantId: 1,
+                reason: 'NO_BUYER_PRICE',
+            });
+
+            // line0 was applied sequentially before line1's error was thrown
+            expect(comparisonOrder).toEqual([0]);
+            expect(line0.line.listPrice).toBe(500);
         });
     });
 });

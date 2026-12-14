@@ -4,13 +4,13 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="305" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="309" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
 ```ts title="Signature"
 class OrderService implements OnApplicationBootstrap {
-    constructor(stockLocationService: StockLocationService, connection: TransactionalConnection, configService: ConfigService, productVariantService: ProductVariantService, customerService: CustomerService, countryService: CountryService, orderPricingRunner: OrderPricingRunner, shippingCalculator: ShippingCalculator, orderStateMachine: OrderStateMachine, orderMerger: OrderMerger, paymentService: PaymentService, paymentMethodService: PaymentMethodService, fulfillmentService: FulfillmentService, listQueryBuilder: ListQueryBuilder, refundStateMachine: RefundStateMachine, historyService: HistoryService, promotionService: PromotionService, eventBus: EventBus, channelService: ChannelService, orderModifier: OrderModifier, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, translator: TranslatorService, stockLevelService: StockLevelService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, buyerIdentityService: BuyerIdentityService, buyerVisibilityService: BuyerVisibilityService, listingService: ListingService, stockReservationService: StockReservationService)
+    constructor(stockLocationService: StockLocationService, connection: TransactionalConnection, configService: ConfigService, productVariantService: ProductVariantService, customerService: CustomerService, countryService: CountryService, orderPricingRunner: OrderPricingRunner, shippingCalculator: ShippingCalculator, orderStateMachine: OrderStateMachine, orderMerger: OrderMerger, paymentService: PaymentService, paymentMethodService: PaymentMethodService, fulfillmentService: FulfillmentService, listQueryBuilder: ListQueryBuilder, refundStateMachine: RefundStateMachine, historyService: HistoryService, promotionService: PromotionService, eventBus: EventBus, orderModifier: OrderModifier, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, translator: TranslatorService, stockLevelService: StockLevelService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, buyerIdentityService: BuyerIdentityService, buyerVisibilityService: BuyerVisibilityService, listingService: ListingService, stockReservationService: StockReservationService, salesChannelService: SalesChannelService, storeService: StoreService)
     getOrderProcessStates() => OrderProcessState[];
     findAll(ctx: RequestContext, options?: OrderListOptions, relations?: RelationPaths<Order>) => Promise<PaginatedList<Order>>;
     findOne(ctx: RequestContext, orderId: ID, relations?: RelationPaths<Order>) => Promise<Order | undefined>;
@@ -22,7 +22,6 @@ class OrderService implements OnApplicationBootstrap {
     getPaymentRefunds(ctx: RequestContext, paymentId: ID) => Promise<Refund[]>;
     getSellerOrders(ctx: RequestContext, order: Order) => Promise<Order[]>;
     getAggregateOrder(ctx: RequestContext, order: Order) => Promise<Order | undefined>;
-    getOrderChannels(ctx: RequestContext, order: Order) => Promise<Channel[]>;
     getActiveOrderForUser(ctx: RequestContext, userId: ID) => Promise<Order | undefined>;
     create(ctx: RequestContext, userId?: ID) => Promise<Order>;
     createDraft(ctx: RequestContext) => ;
@@ -144,11 +143,6 @@ Returns any [Refund](/reference/typescript-api/entities/refund#refund)s associat
 ### getAggregateOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | undefined>`}   />
-
-
-### getOrderChannels
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]>`}   />
 
 
 ### getActiveOrderForUser
@@ -599,16 +593,16 @@ before calling this method: one which only exists in the `order.surcharges` arra
 
 Pass `options.recalculateShipping: false` to leave the Order's existing ShippingLine prices
 untouched. This is needed when the Order's ShippingMethods cannot be resolved in the current
-Channel, e.g. for a seller Order whose ShippingLines were already calculated on the aggregate
+Store, e.g. for a seller Order whose ShippingLines were already calculated on the aggregate
 Order. The existing shipping Promotion adjustments are then left in place too, unless
 `options.recalculateShippingPromotions: true` is also passed, which revalidates them against
-the Promotions of the current Channel.
+the Promotions of the current Store.
 
 Note that `recalculateShipping: false` also leaves the ShippingLine's `taxLines` and
 `listPriceIncludesTax` as they were, since both are produced by the ShippingMethod's
 [ShippingCalculator](/reference/typescript-api/shipping/shipping-calculator#shippingcalculator) and that is only run when the prices are recalculated. The
-OrderLine taxes are still recalculated for the current Channel's tax zone, so an Order priced
-this way in a Channel which resolves to a different tax zone, or which has a different
+OrderLine taxes are still recalculated for the current Store's tax zone, so an Order priced
+this way in a Store which resolves to a different tax zone, or which has a different
 `pricesIncludeTax` setting, ends up with its lines and its shipping taxed on different bases.
 The built-in `defaultShippingCalculator` takes its tax rate from a ShippingMethod arg
 rather than from the tax zone, so this only affects the `includesTax: 'auto'` setting and
@@ -634,7 +628,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="263" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="267" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 

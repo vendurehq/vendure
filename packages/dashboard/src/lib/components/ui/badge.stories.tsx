@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { Badge } from './badge.js';
 
 const meta = {
@@ -11,7 +12,7 @@ const meta = {
     argTypes: {
         variant: {
             control: 'select',
-            options: ['default', 'destructive', 'outline', 'success', 'warning'],
+            options: ['default', 'primary', 'brand', 'destructive', 'outline', 'ghost', 'link'],
             description: 'Badge variant',
         },
     },

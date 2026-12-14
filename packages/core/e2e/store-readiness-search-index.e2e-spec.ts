@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     DefaultJobQueuePlugin,
@@ -13,9 +15,6 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { awaitRunningJobs } from './utils/await-running-jobs';
 
 // The search index findings of storeReadiness. The other checks are in store-readiness.e2e-spec.ts,
@@ -25,7 +24,7 @@ interface Finding {
     code: string;
     severity: 'ERROR' | 'WARNING';
     message: string;
-    channelId: string | null;
+    storeId: string | null;
     dashboardUrl: string | null;
 }
 
@@ -36,7 +35,7 @@ const STORE_READINESS = gql`
                 code
                 severity
                 message
-                channelId
+                storeId
                 dashboardUrl
             }
         }
@@ -109,16 +108,21 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
     });
 
     it('reports a Market with no entries as an error, until it is indexed', async () => {
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
-                    defaultTaxZone {
+                activeScope {
+                    store {
                         id
+                        defaultMarket {
+                            defaultTaxZone {
+                                id
+                            }
+                        }
                     }
                 }
             }
         `);
+        const activeStore = activeScope.store;
         await adminClient.query(
             gql`
                 mutation ($input: CreateMarketInput!) {
@@ -129,19 +133,18 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
             `,
             {
                 input: {
-                    // The Store of a Channel has the Channel's id
-                    storeId: activeChannel.id,
+                    storeId: activeStore.id,
                     code: 'search-eu',
                     currencyCode: CurrencyCode.EUR,
                     defaultLanguageCode: LanguageCode.en,
                     pricesIncludeTax: true,
-                    defaultTaxZoneId: activeChannel.defaultTaxZone.id,
+                    defaultTaxZoneId: activeStore.defaultMarket.defaultTaxZone.id,
                 },
             },
         );
         const findings = await searchFindings();
         expect(findings.map(f => [f.code, f.severity])).toEqual([['store.search.index-missing', 'ERROR']]);
-        expect(findings[0]).toMatchObject({ channelId: activeChannel.id, dashboardUrl: '/products' });
+        expect(findings[0]).toMatchObject({ storeId: activeStore.id, dashboardUrl: '/products' });
         expect(findings[0].message).toContain('Market "search-eu"');
 
         await runPendingUpdates();
@@ -166,7 +169,7 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
             ['store.search.index-incomplete', 'WARNING'],
         ]);
         expect(findings[0].message).toContain(
-            `Market "search-eu" of channel "__default_channel__" holds ${entries.length - 1} of its ${entries.length}`,
+            `Market "search-eu" of store "default-store" holds ${entries.length - 1} of its ${entries.length}`,
         );
 
         await adminClient.query(gql`
@@ -212,7 +215,7 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
 
     // After an upgrade the old index is dropped, not migrated, so the plugin says on bootstrap that
     // the index must be rebuilt
-    it('warns on bootstrap of an empty index while the catalogue has variants, until it is rebuilt', async () => {
+    it('warns of an empty index while the catalogue has variants, until it is rebuilt', async () => {
         const message =
             'The search index is empty, though the catalogue has variants, so search returns no ' +
             'results. Run the `reindex` mutation to build it.';
@@ -227,17 +230,28 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
                 warn.mockRestore();
             }
         };
+        // Index updates which earlier tests left buffered or queued write rows after a delete. The
+        // buffered ones are flushed, then the index is emptied until it is still empty after the
+        // job queue has been idle for a confirmation window.
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
-        await rawConnection.getRepository(SearchPrice).createQueryBuilder().delete().execute();
+        const searchPrices = rawConnection.getRepository(SearchPrice);
+        await runPendingUpdates();
+        await vi.waitFor(
+            async () => {
+                await awaitRunningJobs(adminClient, 10_000, 1000);
+                await searchPrices.createQueryBuilder().delete().execute();
+                await awaitRunningJobs(adminClient, 10_000, 1000);
+                expect(await searchPrices.count()).toBe(0);
+            },
+            { timeout: 30_000, interval: 100 },
+        );
 
-        expect(
-            await pluginWarnings(async () => {
-                await server.destroy();
-                await server.bootstrap();
-            }),
-        ).toEqual([message]);
+        // The check of the bootstrap is run directly, as a restart races with the jobs of the queue.
+        // The check is private, and the app returns the plugin untyped. That the bootstrap calls it
+        // is covered by the unit test of the plugin.
+        const plugin: { warnIfIndexIsEmpty(): Promise<void> } = server.app.get(DefaultSearchPlugin);
+        expect(await pluginWarnings(() => plugin.warnIfIndexIsEmpty())).toEqual([message]);
 
-        await adminClient.asSuperAdmin();
         await adminClient.query(gql`
             mutation {
                 reindex {
@@ -246,9 +260,6 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
             }
         `);
         await awaitRunningJobs(adminClient);
-        // The check of the bootstrap, run again: on SQLite a restart would reload the seed data
-        // The check is private, and the app returns the plugin untyped
-        const plugin: { warnIfIndexIsEmpty(): Promise<void> } = server.app.get(DefaultSearchPlugin);
         expect(await pluginWarnings(() => plugin.warnIfIndexIsEmpty())).toEqual([]);
     });
 });

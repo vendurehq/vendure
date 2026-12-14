@@ -197,7 +197,7 @@ tool calls go through it:
 
 Set `usesActiveOrder: true` on a Shop tool that uses the shopper's active Order (cart). This lets anonymous callers continue the same cart across tool calls using a `sessionToken`.
 
-When the shopper already has a cart, `ctx.currencyCode` is the cart's currency instead of the channel's default, so changes to the cart keep its currency and prices.
+When the shopper already has a cart, `ctx.currencyCode` is the cart's currency instead of the default currency of the Market, so changes to the cart keep its currency and prices.
 
 Session creation depends on the tool's `behavior`:
 

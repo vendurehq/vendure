@@ -1,16 +1,11 @@
 type Product implements Node {
     """
-    The Channels of the Stores which have the Product, including a Store where only a Seller sells
-    one of its variants, through an approved Listing.
-    """
-    channels: [Channel!]! @deprecated(reason: "Use storeIds")
-    """
     The ids of the Stores the Product is in, listed or paused: see productStoreListings. In a Store
     context, only that Store, if the Product is in it. Since 4.0.0
     """
     storeIds: [ID!]!
     """
-    Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
+    Whether the Product is enabled in the active Store. It is available in the Store only if it is
     also enabled globally (`enabled`).
     """
     enabledInChannel: Boolean!
@@ -26,15 +21,20 @@ type ProductVariantPrice {
 }
 
 type ProductVariant implements Node {
+    """
+    The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
+    without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
+    """
+    currencyCode: CurrencyCode
     enabled: Boolean!
     """
-    Whether the ProductVariant is enabled in the active Channel. It is available in the Channel only if it is
+    Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
     also enabled globally (`enabled`).
     """
     enabledInChannel: Boolean!
     trackInventory: GlobalFlag!
     """
-    Whether stock limits apply to this ProductVariant in the active Channel: false when any
+    Whether stock limits apply to this ProductVariant in the active Store: false when any
     StockLevel the StockLocationStrategy counts does not track inventory, so the variant can be
     sold and fulfilled without limit.
     """
@@ -42,7 +42,7 @@ type ProductVariant implements Node {
     """
     The total stock on hand, as reported by the configured StockLocationStrategy. By default this
     is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
-    StockLocations of the active Channel. Use `stockLevels` for the per-location values.
+    StockLocations of the active Store. Use `stockLevels` for the per-location values.
     """
     stockOnHand: Int!
     """
@@ -57,7 +57,7 @@ type ProductVariant implements Node {
     "The active stock reservations, soonest to expire first. Since 4.0.0"
     stockReservations: [StockReservation!]!
     outOfStockThreshold: Int!
-    "When true, the `outOfStockThreshold` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"
+    "When true, the `outOfStockThreshold` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings"
     useGlobalOutOfStockThreshold: Boolean!
     prices: [ProductVariantPrice!]!
     """
@@ -65,13 +65,13 @@ type ProductVariant implements Node {
     its prices can be compared across currencies and Markets. Since 4.0.0
     """
     priceListEntries(options: PriceListEntryListOptions): PriceListEntryList!
+    """
+    The stock levels in the StockLocations which serve the active Store. A Seller context without a
+    Store has those of the Seller's own locations, and a global context without a Store those of
+    every location.
+    """
     stockLevels: [StockLevel!]!
     stockMovements(options: StockMovementListOptions): StockMovementList!
-    """
-    The Channels of the Stores which have the variant, including a Store where only a Seller sells
-    it, through an approved Listing.
-    """
-    channels: [Channel!]! @deprecated(reason: "Use storeIds")
     """
     The ids of the Stores in which the shop lists the variant, or has paused it: see
     productVariantStoreListings. In a Store context, only that Store, if the variant is in it.
@@ -85,7 +85,7 @@ Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper
 variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
 """
 enum NotPurchasableReason {
-    "The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel"
+    "The ProductVariant or its Product is not enabled in the active Store, or the ProductVariant has no price in the active Store"
     NOT_LISTED
     "The Market of the request excludes the ProductVariant or its Product"
     MARKET_EXCLUDED
@@ -93,7 +93,7 @@ enum NotPurchasableReason {
     NOT_IN_SALES_CHANNEL
     "A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0"
     NOT_VISIBLE_TO_BUYER
-    "The ProductVariant has a price in the active Channel, but not in the active currency"
+    "The ProductVariant has a price in the active Store, but not in the active currency"
     PRICE_MISSING
     "The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"
     NO_BUYER_PRICE
@@ -111,7 +111,7 @@ extend type PurchasableStatus {
 
 extend type ProductVariant {
     """
-    Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+    Whether the ProductVariant can be bought in the active Store and, if not, why. It is the
     status of the shop's own offer, as for `price`. Buyer visibility is checked only with a `buyer`.
     Since 4.0.0
     """

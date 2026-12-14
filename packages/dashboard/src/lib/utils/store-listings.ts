@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 
 /**
  * @description
@@ -38,10 +38,7 @@ export const STORE_LISTINGS_PAGE_SIZE = 10;
  * An implicit listing (owned by the Store or via `globalCatalog: ALL`) can be paused or resumed,
  * not unlisted, because unlisting an implicit listing pauses it.
  */
-export function getStoreListingActions(
-    status: StoreListingStatus,
-    implicit: boolean,
-): StoreListingAction[] {
+export function getStoreListingActions(status: StoreListingStatus, implicit: boolean): StoreListingAction[] {
     switch (status) {
         case 'NOT_LISTED':
             return ['list'];
@@ -71,7 +68,7 @@ export function getTargetStatusForAction(action: StoreListingAction): StoreListi
  * Formats a Store code for display, substituting `defaultStoreLabel` for the default channel code.
  */
 export function formatStoreLabel(storeCode: string, defaultStoreLabel: string): string {
-    return storeCode === DEFAULT_CHANNEL_CODE ? defaultStoreLabel : storeCode;
+    return storeCode === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : storeCode;
 }
 
 /**

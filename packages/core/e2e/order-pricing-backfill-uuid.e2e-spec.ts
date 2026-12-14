@@ -1,6 +1,5 @@
+import { testConfig } from '@tools/e2e/test-config';
 import { mergeConfig, UuidIdStrategy } from '@vendure/core';
-
-import { testConfig } from '../../../e2e-common/test-config';
 
 import { orderPricingBackfillTests } from './utils/order-pricing-backfill-tests';
 

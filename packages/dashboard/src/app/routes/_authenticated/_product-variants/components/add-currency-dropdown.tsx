@@ -1,6 +1,3 @@
-import { useLingui } from '@lingui/react/macro';
-import { PlusIcon } from 'lucide-react';
-
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     DropdownMenu,
@@ -9,6 +6,8 @@ import {
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useLingui } from '@lingui/react/macro';
+import { PlusIcon } from 'lucide-react';
 
 interface AddCurrencyDropdownProps {
     unusedCurrencies: string[];

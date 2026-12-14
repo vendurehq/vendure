@@ -1,5 +1,6 @@
+import { TooltipProvider } from '@/vdb/components/ui/tooltip.js';
 import { CustomProviders } from '@/vdb/framework/extension-api/custom-providers.js';
-import { AlertsProvider } from '@/vdb/providers/alerts-provider.js';
+import { QUERY_RETRY_DELAY_MS, shouldRetryQuery } from '@/vdb/graphql/query-retry.js';
 import { AuthProvider } from '@/vdb/providers/auth.js';
 import { FormatBridge } from '@/vdb/providers/format-bridge.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
@@ -22,7 +23,11 @@ export const queryClient = new QueryClient({
             // session and cause visible flashes. Individual queries can opt-in
             // again where it matters (e.g. polling).
             refetchOnWindowFocus: false,
+            retry: shouldRetryQuery,
+            retryDelay: QUERY_RETRY_DELAY_MS,
         },
+        // The server may have applied a mutation whose answer was lost, so never send it twice.
+        mutations: { retry: false },
     },
 });
 
@@ -36,9 +41,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
                             <ServerConfigProvider>
                                 <FormatBridge>
                                     <ScopeProvider>
-                                        <AlertsProvider>
+                                        {/* One provider, so moving between triggers opens the next tooltip at once. */}
+                                        <TooltipProvider>
                                             <CustomProviders location={'app'}>{children}</CustomProviders>
-                                        </AlertsProvider>
+                                        </TooltipProvider>
                                     </ScopeProvider>
                                 </FormatBridge>
                             </ServerConfigProvider>

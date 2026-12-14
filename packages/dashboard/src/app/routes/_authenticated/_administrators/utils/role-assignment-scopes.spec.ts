@@ -6,6 +6,7 @@ import {
     filterAssignmentGroups,
     GLOBAL_SCOPE,
     groupAssignmentsByRole,
+    initialAssignmentScopes,
     labelMatches,
     removeAssignments,
     RoleAssignmentValue,
@@ -149,28 +150,56 @@ describe('filterAssignmentGroups', () => {
 
 describe('storeSearchFilter', () => {
     it('searches by code, and finds the default Store by its label', () => {
-        expect(storeSearchFilter('', 'Default channel', '__default_channel__')).toEqual({});
-        expect(storeSearchFilter('shop', 'Default channel', '__default_channel__')).toEqual({
+        expect(storeSearchFilter('', 'Default store', 'default-store')).toEqual({});
+        expect(storeSearchFilter('shop', 'Default store', 'default-store')).toEqual({
             code: { contains: 'shop' },
         });
-        expect(storeSearchFilter(' Default ', 'Default channel', '__default_channel__')).toEqual({
-            _or: [{ code: { contains: 'Default' } }, { code: { eq: '__default_channel__' } }],
+        expect(storeSearchFilter(' Default ', 'Default store', 'default-store')).toEqual({
+            _or: [{ code: { contains: 'Default' } }, { code: { eq: 'default-store' } }],
         });
-    });
-
-    it('leaves out the default Store when asked, also when searching for its label', () => {
-        expect(
-            storeSearchFilter('', 'Default channel', '__default_channel__', { excludeDefaultStore: true }),
-        ).toEqual({ code: { notEq: '__default_channel__' } });
-        expect(
-            storeSearchFilter('Default', 'Default channel', '__default_channel__', {
-                excludeDefaultStore: true,
-            }),
-        ).toEqual({ code: { notEq: '__default_channel__', contains: 'Default' } });
     });
 
     it('matches labels ignoring case', () => {
         expect(labelMatches('Store 12', 'store 1')).toBe(true);
         expect(labelMatches('Store 12', 'seller')).toBe(false);
+    });
+});
+
+describe('initialAssignmentScopes()', () => {
+    const grantable = (...kinds: Array<'GLOBAL' | 'STORE' | 'SELLER'>) =>
+        (['GLOBAL', 'STORE', 'SELLER'] as const).map(kind =>
+            kinds.includes(kind) ? { kind } : { kind, refusal: 'MISSING_PERMISSIONS' as const },
+        );
+
+    it('starts on the default scope of the active Store or Seller', () => {
+        expect(initialAssignmentScopes(grantable('GLOBAL', 'STORE'), [storeScope('2')])).toEqual({
+            kind: 'STORE',
+            scopes: [storeScope('2')],
+        });
+        expect(initialAssignmentScopes(grantable('GLOBAL', 'SELLER'), [sellerScope('7')])).toEqual({
+            kind: 'SELLER',
+            scopes: [sellerScope('7')],
+        });
+    });
+
+    it('picks the global scope when it starts on the global kind', () => {
+        // The SuperAdmin Role defaults to the global scope
+        expect(initialAssignmentScopes(grantable('GLOBAL'), [GLOBAL_SCOPE])).toEqual({
+            kind: 'GLOBAL',
+            scopes: [GLOBAL_SCOPE],
+        });
+        // In All Stores a shared Role has no default scope, and the global kind is the first grantable one
+        expect(initialAssignmentScopes(grantable('GLOBAL', 'STORE'), [])).toEqual({
+            kind: 'GLOBAL',
+            scopes: [GLOBAL_SCOPE],
+        });
+    });
+
+    it('starts on the first grantable kind with no scope when the global kind is refused', () => {
+        expect(initialAssignmentScopes(grantable('STORE', 'SELLER'), [])).toEqual({
+            kind: 'STORE',
+            scopes: [],
+        });
+        expect(initialAssignmentScopes(grantable(), [])).toEqual({ kind: 'STORE', scopes: [] });
     });
 });

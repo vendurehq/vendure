@@ -1,7 +1,13 @@
 import { JsonViewer } from '@/vdb/components/data-display/json-viewer.js';
-import { LabeledData } from '@/vdb/components/labeled-data.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/vdb/components/ui/collapsible.js';
+import {
+    DescriptionDetail,
+    DescriptionItem,
+    DescriptionList,
+    DescriptionListItem,
+    DescriptionTerm,
+} from '@/vdb/components/ui/description-list.js';
 import {
     Dialog,
     DialogContent,
@@ -14,6 +20,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { cn } from '@/vdb/lib/utils.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -160,6 +167,7 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                         ? t`Cancel payment`
                         : t`Transition to ${getTranslatedPaymentState(state)}`,
                 tone: orderStateDictionary.toneFor(state),
+                icon: orderStateDictionary.iconFor(state),
                 destructive: isDestructiveTransition(state),
                 onClick: () => handlePaymentStateTransition(state),
                 disabled: transitionPaymentMutation.isPending || cancelPaymentMutation.isPending,
@@ -185,38 +193,40 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                             }
                         />
                     </div>
-                    <div className="grid gap-2 md:grid-cols-2 sm:col-start-1 sm:row-start-1">
-                        <LabeledData label={<Trans>Payment method</Trans>} value={payment.method} />
-                        <LabeledData
-                            label={<Trans>Amount</Trans>}
-                            value={formatCurrency(payment.amount, currencyCode)}
-                        />
-                        <LabeledData
-                            label={<Trans>Created at</Trans>}
-                            value={formatDate(payment.createdAt, { dateStyle: 'short', timeStyle: 'short' })}
-                        />
+                    <DescriptionList className="grid gap-4 md:grid-cols-2 sm:col-start-1 sm:row-start-1">
+                        <DescriptionListItem label={<Trans>Payment method</Trans>}>
+                            {payment.method}
+                        </DescriptionListItem>
+                        <DescriptionListItem label={<Trans>Amount</Trans>}>
+                            {formatCurrency(payment.amount, currencyCode)}
+                        </DescriptionListItem>
+                        <DescriptionListItem label={<Trans>Created at</Trans>}>
+                            {formatDate(payment.createdAt, { dateStyle: 'short', timeStyle: 'short' })}
+                        </DescriptionListItem>
                         {payment.transactionId && (
-                            <LabeledData
-                                label={<Trans>Transaction ID</Trans>}
-                                value={payment.transactionId}
-                            />
+                            <DescriptionListItem label={<Trans>Transaction ID</Trans>}>
+                                {payment.transactionId}
+                            </DescriptionListItem>
                         )}
                         {/* We need to check if there is errorMessage field in the Payment type */}
                         {payment.errorMessage && (
-                            <LabeledData
-                                label={<Trans>Error message</Trans>}
-                                value={payment.errorMessage}
-                                className="text-destructive"
-                            />
+                            <DescriptionItem>
+                                <DescriptionTerm>
+                                    <Trans>Error message</Trans>
+                                </DescriptionTerm>
+                                <DescriptionDetail className="text-destructive">
+                                    {payment.errorMessage}
+                                </DescriptionDetail>
+                            </DescriptionItem>
                         )}
-                    </div>
+                    </DescriptionList>
                 </div>
                 <div className="mt-4">
                     <Dialog>
                         <DialogTrigger render={<Button variant="outline" size="sm" />}>
                             <Trans>View payment metadata</Trans>
                         </DialogTrigger>
-                        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
+                        <DialogContent size="xl" className="max-h-[85vh] overflow-hidden flex flex-col">
                             <DialogHeader>
                                 <DialogTitle>
                                     <Trans>Payment metadata</Trans>
@@ -240,51 +250,51 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                 </div>
                 {payment.refunds && payment.refunds.length > 0 && (
                     <Collapsible className="mt-2 border-t pt-2">
-                        <CollapsibleTrigger className="flex items-center justify-between w-full text-sm hover:underline text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md p-1 -m-1">
+                        <CollapsibleTrigger
+                            className={cn(
+                                'group flex w-full items-center justify-between rounded-md p-1 -m-1 text-sm text-muted-foreground hover:underline',
+                                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                            )}
+                        >
                             <Trans>Refunds ({payment.refunds.length})</Trans>
-                            <ChevronDown className="h-4 w-4 transition-transform duration-200 data-[state=open]:rotate-180" />
+                            <ChevronDown className="h-4 w-4 transition-[rotate] duration-slow ease-height motion-reduce:transition-none group-data-[panel-open]:rotate-180" />
                         </CollapsibleTrigger>
-                        <CollapsibleContent className="mt-2 space-y-3">
+                        <CollapsibleContent className="mt-2 divide-y">
                             {payment.refunds.map(refund => (
-                                <div key={refund.id} className="p-3 rounded-md bg-muted/50">
-                                    <div className="space-y-1">
-                                        <LabeledData label={<Trans>Refund ID</Trans>} value={refund.id} />
-                                        <LabeledData
-                                            label={<Trans>State</Trans>}
-                                            value={getTranslatedRefundState(refund.state)}
-                                        />
-                                        <LabeledData
-                                            label={<Trans>Created at</Trans>}
-                                            value={formatDate(refund.createdAt, {
+                                <div key={refund.id} className="py-3 first:pt-1 last:pb-0">
+                                    <DescriptionList orientation="horizontal">
+                                        <DescriptionListItem label={<Trans>Refund ID</Trans>}>
+                                            {refund.id}
+                                        </DescriptionListItem>
+                                        <DescriptionListItem label={<Trans>State</Trans>}>
+                                            {getTranslatedRefundState(refund.state)}
+                                        </DescriptionListItem>
+                                        <DescriptionListItem label={<Trans>Created at</Trans>}>
+                                            {formatDate(refund.createdAt, {
                                                 dateStyle: 'short',
                                                 timeStyle: 'short',
                                             })}
-                                        />
-                                        <LabeledData
-                                            label={<Trans>Total</Trans>}
-                                            value={formatCurrency(refund.total, currencyCode)}
-                                        />
+                                        </DescriptionListItem>
+                                        <DescriptionListItem label={<Trans>Total</Trans>}>
+                                            {formatCurrency(refund.total, currencyCode)}
+                                        </DescriptionListItem>
                                         {refund.destination && (
-                                            <LabeledData
-                                                label={<Trans>Destination</Trans>}
-                                                value={refund.destination}
-                                            />
+                                            <DescriptionListItem label={<Trans>Destination</Trans>}>
+                                                {refund.destination}
+                                            </DescriptionListItem>
                                         )}
                                         {refund.reason && (
-                                            <LabeledData
-                                                label={<Trans>Reason</Trans>}
-                                                value={refund.reason}
-                                            />
+                                            <DescriptionListItem label={<Trans>Reason</Trans>}>
+                                                {refund.reason}
+                                            </DescriptionListItem>
                                         )}
                                         {refund.transactionId && (
-                                            <LabeledData
-                                                label={<Trans>Transaction ID</Trans>}
-                                                value={refund.transactionId}
-                                            />
+                                            <DescriptionListItem label={<Trans>Transaction ID</Trans>}>
+                                                {refund.transactionId}
+                                            </DescriptionListItem>
                                         )}
                                         {refund.metadata && Object.keys(refund.metadata).length > 0 && (
-                                            <div className="mt-2">
-                                                <LabeledData label={<Trans>Metadata</Trans>} value="" />
+                                            <DescriptionListItem label={<Trans>Metadata</Trans>}>
                                                 <JsonViewer
                                                     viewOnly
                                                     rootFontSize={11}
@@ -293,12 +303,13 @@ export function PaymentDetails({ payment, currencyCode, onSuccess }: Readonly<Pa
                                                     data={refund.metadata}
                                                     collapse
                                                 />
-                                            </div>
+                                            </DescriptionListItem>
                                         )}
-                                    </div>
+                                    </DescriptionList>
                                     {refund.state === 'Pending' && (
-                                        <div className="mt-3 pt-3 border-t">
+                                        <div className="mt-3">
                                             <Button
+                                                variant="outline"
                                                 size="sm"
                                                 onClick={() => handleSettleRefund(refund.id)}
                                                 disabled={settleRefundMutation.isPending}

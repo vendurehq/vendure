@@ -124,6 +124,7 @@ msgstr "该目标位于本机。运行在该机器上的任何应用程序都可
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "这将立即撤销该客户端的访问权限。客户端需要重新授权才能重新连接。"
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "时间"
 

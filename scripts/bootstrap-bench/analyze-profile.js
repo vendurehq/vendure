@@ -44,5 +44,7 @@ const total = [...selfTime.values()].reduce((a, b) => a + b, 0);
 const sorted = [...byGroup.entries()].sort((a, b) => b[1] - a[1]).slice(0, top);
 console.log(`total sampled: ${(total / 1000).toFixed(1)}ms`);
 for (const [key, us] of sorted) {
-    console.log(`${(us / 1000).toFixed(1).padStart(9)}ms  ${((us / total) * 100).toFixed(1).padStart(5)}%  ${key}`);
+    console.log(
+        `${(us / 1000).toFixed(1).padStart(9)}ms  ${((us / total) * 100).toFixed(1).padStart(5)}%  ${key}`,
+    );
 }

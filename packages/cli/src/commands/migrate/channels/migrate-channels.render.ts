@@ -69,6 +69,7 @@ const PATTERN_NAMES: Record<ChannelsMigrationReport['patterns'][number]['kind'],
     touchpoints: 'Touchpoints',
     b2bSegments: 'B2B segments',
     b2bSegmentsWithOtherProducts: 'B2B segments with other products',
+    branches: 'Branches',
     tenants: 'Tenants',
     marketplace: 'Marketplace Sellers',
 };

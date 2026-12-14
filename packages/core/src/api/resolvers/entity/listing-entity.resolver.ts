@@ -122,6 +122,8 @@ export class ListingEntityResolver {
         if (listing.sellerId == null) {
             return;
         }
-        return listing.seller ?? this.sellerService.findOne(ctx, listing.sellerId);
+        return (
+            listing.seller ?? this.sellerService.findOne(ctx, listing.sellerId, { includeListedStores: true })
+        );
     }
 }

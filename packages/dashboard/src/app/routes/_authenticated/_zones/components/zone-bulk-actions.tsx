@@ -1,28 +1,34 @@
-import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.js';
-import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
-import { deleteZonesDocument, removeCountryFromZoneMutation } from '../zones.graphql.js';
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { TrashIcon } from 'lucide-react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.js';
 import { api } from '@/vdb/graphql/api.js';
-import { toast } from 'sonner';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { TrashIcon } from 'lucide-react';
+import { toast } from 'sonner';
 
-export const DeleteZonesBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
+import { deleteZonesDocument, removeCountryFromZoneMutation } from '../zones.graphql.js';
+
+export const DeleteZonesBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
     return (
         <DeleteBulkAction
             mutationDocument={deleteZonesDocument}
             entityName="zones"
             requiredPermissions={['DeleteZone']}
             selection={selection}
+            selectedRowIds={selectedRowIds}
             table={table}
         />
     );
 };
 
 export function removeCountryFromZoneBulkAction(zoneId: string): BulkActionComponent<any> {
-    const RemoveCountryFromZoneBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+    const RemoveCountryFromZoneBulkAction: BulkActionComponent<any> = ({
+        selection,
+        selectedRowIds,
+        table,
+    }) => {
         const { t } = useLingui();
         const queryClient = useQueryClient();
 
@@ -30,7 +36,7 @@ export function removeCountryFromZoneBulkAction(zoneId: string): BulkActionCompo
             mutationFn: api.mutate(removeCountryFromZoneMutation),
             onSuccess: () => {
                 toast.success(
-                    plural(selection.length, {
+                    plural(selectedRowIds.length, {
                         one: 'Removed # country from zone',
                         other: 'Removed # countries from zone',
                     }),
@@ -49,17 +55,20 @@ export function removeCountryFromZoneBulkAction(zoneId: string): BulkActionCompo
                 onClick={() => {
                     mutate({
                         zoneId,
-                        memberIds: selection.map(s => s.id),
+                        memberIds: selectedRowIds,
                     });
                 }}
                 label={<Trans>Remove from zone</Trans>}
-                confirmationText={
+                confirmationTitle={
                     <Plural
-                        value={selection.length}
-                        one="Are you sure you want to remove # country from this zone?"
-                        other="Are you sure you want to remove # countries from this zone?"
+                        value={selectedRowIds.length}
+                        one="Remove # country from this zone?"
+                        other="Remove # countries from this zone?"
                     />
                 }
+                confirmationText={<Trans>The countries stay available in other zones.</Trans>}
+                confirmLabel={<Trans>Remove from zone</Trans>}
+                variant="destructive"
                 icon={TrashIcon}
             />
         );
@@ -67,4 +76,3 @@ export function removeCountryFromZoneBulkAction(zoneId: string): BulkActionCompo
 
     return RemoveCountryFromZoneBulkAction;
 }
-

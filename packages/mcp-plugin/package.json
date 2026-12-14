@@ -15,8 +15,8 @@
         "directory": "packages/mcp-plugin"
     },
     "scripts": {
-        "codegen:dashboard": "ts-node codegen/generate-schema-types.ts",
-        "e2e:watch": "cross-env PACKAGE=mcp-plugin vitest --config ../../e2e-common/vitest.config.mts"
+        "codegen:dashboard": "node -r @vendure/cli/register codegen/generate-schema-types.ts",
+        "e2e:watch": "cross-env PACKAGE=mcp-plugin vitest --config ../../tools/e2e/vitest.config.mts"
     },
     "homepage": "https://www.vendure.io/",
     "funding": "https://github.com/sponsors/michaelbromley",

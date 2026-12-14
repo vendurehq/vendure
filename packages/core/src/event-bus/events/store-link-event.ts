@@ -1,7 +1,7 @@
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import type { StoreLink } from '../../entity/store-link/store-link.entity';
 
 import { RequestContext } from '../../api/common/request-context';
+import type { StoreLink } from '../../entity/store-link/store-link.entity';
 import { VendureEvent } from '../vendure-event';
 
 /**

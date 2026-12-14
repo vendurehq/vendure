@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
     Buyer,
@@ -10,9 +12,6 @@ import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 /** The Customers who are in the "gold" tier. */
 const goldCustomerIds = new Set<string>();
@@ -79,7 +78,7 @@ describe('Buyer prices from targeted price lists', () => {
             customerCount: 2,
         });
         await adminClient.asSuperAdmin();
-        const { customers, activeChannel } = await adminClient.query(gql`
+        const { customers, activeScope } = await adminClient.query(gql`
             query {
                 customers(options: { sort: { id: ASC } }) {
                     items {
@@ -87,13 +86,18 @@ describe('Buyer prices from targeted price lists', () => {
                         emailAddress
                     }
                 }
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
+                    salesChannel {
+                        id
+                    }
                 }
             }
         `);
         [member, other] = customers.items;
-        const storeId = activeChannel.id;
+        const storeId = activeScope.store.id;
         goldCustomerIds.add(member.id.replace('T_', ''));
         const { createCustomerGroup } = await adminClient.query(
             gql`
@@ -138,7 +142,7 @@ describe('Buyer prices from targeted price lists', () => {
         await createList('contract', 'T_2', 125_000, 10, { type: 'customer', targetId: member.id });
         await createList('web-shop', 'T_3', 200_000, 1, {
             type: 'salesChannel',
-            targetId: activeChannel.id,
+            targetId: activeScope.salesChannel.id,
         });
         await createList('gold-tier', 'T_4', 210_000, 1, { type: 'loyaltyTier', targetId: 'gold' });
     }, TEST_SETUP_TIMEOUT_MS);

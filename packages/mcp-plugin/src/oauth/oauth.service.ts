@@ -39,7 +39,7 @@ import { McpOauthClient } from '../entities/mcp-oauth-client.entity';
 import { McpOauthGrant } from '../entities/mcp-oauth-grant.entity';
 import { getLanguageCodeFromQuery } from '../get-language-code';
 import { McpAuthenticatedContext, ResolvedMcpPluginOptions } from '../internal-types';
-import { withRequestContextOverrides } from '../request-context-overrides';
+import { resolveMcpAdminScope } from '../resolve-mcp-admin-scope';
 import { McpGrantUserType } from '../types';
 
 import { McpCimdClientResolverService } from './cimd/cimd-client-resolver.service';
@@ -264,7 +264,9 @@ export class McpOauthService {
         if (!ctx.activeUserId || !ctx.session?.token) {
             throw new UnauthorizedException('Admin consent requires an authenticated administrator session');
         }
-
+        if (ctx.isSellerContext) {
+            throw new ForbiddenException('Admin consent is not supported in a Seller context');
+        }
         if (!ctx.userHasPermissions([mcpServerPermission.Update])) {
             throw new ForbiddenException(
                 'Admin consent requires an administrator with the UpdateMcpServer permission',
@@ -274,10 +276,14 @@ export class McpOauthService {
         if (!approved) {
             return this.denyAuthorizationRequest(requestToken, 'admin');
         }
+        const scope = resolveMcpAdminScope(ctx, mcpServerPermission.Update);
+        if (scope.kind === 'forbidden') {
+            throw new ForbiddenException('Admin consent requires a Store or global scope');
+        }
         return this.approveAuthorizationRequest(requestToken, 'admin', {
             actorId: ctx.activeUserId,
             actorType: 'admin',
-            channelId: ctx.store?.id ?? null,
+            channelId: scope.kind === 'store' ? scope.storeId : null,
         });
     }
 
@@ -343,14 +349,20 @@ export class McpOauthService {
     }
 
     async revokeGrantById(ctx: RequestContext, grantId: ID): Promise<boolean> {
+        const scope = resolveMcpAdminScope(ctx, mcpServerPermission.Update);
+        if (scope.kind === 'forbidden') {
+            return false;
+        }
         const grant = await this.connection
             .getRepository(ctx, McpOauthGrant)
             .findOne({ where: { id: grantId } });
         if (!grant) {
             return false;
         }
-        const storeId = ctx.store?.id;
-        if (storeId != null && (grant.channelId == null || !idsAreEqual(grant.channelId, storeId))) {
+        if (
+            scope.kind === 'store' &&
+            (grant.channelId == null || !idsAreEqual(grant.channelId, scope.storeId))
+        ) {
             return false;
         }
         await this.grantSessions.revokeGrant(ctx, grant);
@@ -415,7 +427,16 @@ export class McpOauthService {
             vendureSession = await this.grantSessions.recreateGrantSession(adminCtx, grant, user);
         }
 
-        let channelToken: string | undefined;
+        if (
+            apiType === 'admin' &&
+            grant.channelId == null &&
+            !vendureSession.user?.globalPermissions?.length
+        ) {
+            await this.grantSessions.revokeGrant(adminCtx, grant);
+            throw new UnauthorizedException('Global MCP grant requires global permissions');
+        }
+
+        let salesChannelToken: string | undefined;
         if (grant.channelId != null) {
             const store = await this.storeService.findOne(adminCtx, grant.channelId);
             if (!store) {
@@ -423,7 +444,7 @@ export class McpOauthService {
                 throw new UnauthorizedException('Store no longer exists');
             }
             const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
-            channelToken = defaultSalesChannel.token;
+            salesChannelToken = defaultSalesChannel.token;
         } else if (apiType === 'shop') {
             const { items } = await this.storeService.findCovered(adminCtx, {
                 take: 1,
@@ -435,20 +456,15 @@ export class McpOauthService {
                 throw new UnauthorizedException('Store no longer exists');
             }
             const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
-            channelToken = defaultSalesChannel.token;
+            salesChannelToken = defaultSalesChannel.token;
         }
-        const base = await this.requestContextService.create({
+        const ctx = await this.requestContextService.create({
             req,
             apiType,
-            channelOrToken: channelToken,
-            isGlobal: apiType === 'admin' && !channelToken ? true : undefined,
+            salesChannelToken,
+            isGlobal: apiType === 'admin' && grant.channelId == null,
             languageCode: getLanguageCodeFromQuery(req),
-        });
-        const ctx = withRequestContextOverrides(base, {
-            req,
             session: vendureSession,
-            isAuthorized: true,
-            authorizedAsOwnerOnly: false,
         });
         this.touchGrantActivity(adminCtx, grant);
         return { ctx, grant };

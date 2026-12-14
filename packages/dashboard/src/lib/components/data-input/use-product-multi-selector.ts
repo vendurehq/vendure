@@ -4,6 +4,7 @@ import { getScopeKey } from '@/vdb/utils/scope.js';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
 import {
     productsByIdsDocument,
     searchProductsDocument,

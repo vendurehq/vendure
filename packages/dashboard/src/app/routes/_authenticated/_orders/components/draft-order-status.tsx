@@ -1,6 +1,5 @@
 import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { AlertTriangle, CheckCircle } from 'lucide-react';
 
 import {
     DraftCompletionBlocker,
@@ -23,7 +22,6 @@ export function DraftOrderStatus(props: DraftOrderStatusProps) {
     };
     const completeDraftDisabledReason = blocker ? reasons[blocker] : null;
 
-    const Icon = isCompleteDraftDisabled ? AlertTriangle : CheckCircle;
     const title = isCompleteDraftDisabled ? (
         <Trans>Order draft isn't ready to be completed</Trans>
     ) : (
@@ -31,9 +29,8 @@ export function DraftOrderStatus(props: DraftOrderStatusProps) {
     );
 
     return (
-        <Alert variant={isCompleteDraftDisabled ? 'destructive' : 'default'}>
-            <Icon className={isCompleteDraftDisabled ? '' : 'stroke-success'} />
-            <AlertTitle className={isCompleteDraftDisabled ? '' : 'text-success'}>{title}</AlertTitle>
+        <Alert tone={isCompleteDraftDisabled ? 'critical' : 'success'}>
+            <AlertTitle>{title}</AlertTitle>
             {completeDraftDisabledReason ? (
                 <AlertDescription>{completeDraftDisabledReason}</AlertDescription>
             ) : null}

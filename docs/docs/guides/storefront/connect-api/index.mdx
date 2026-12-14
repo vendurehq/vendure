@@ -1,7 +1,7 @@
 ---
 title: Connect to the API
 metaTitle: "Connecting Your Storefront to the Vendure Shop API"
-metaDescription: "Configure a GraphQL client to connect to Vendure's Shop API with session management, channel tokens, and language settings. Includes Fetch, Apollo, and TanStack examples."
+metaDescription: "Configure a GraphQL client to connect to Vendure's Shop API with session management, SalesChannel tokens, and language settings. Includes Fetch, Apollo, and TanStack examples."
 ---
 
 The first thing you'll need to do is to connect your storefront app to the **Shop API**. The Shop API is a GraphQL API
@@ -131,13 +131,13 @@ The duration of a session is determined by the [AuthOptions.sessionDuration](/re
 property. Sessions will automatically extend (or "refresh") when a user interacts with the API, so in effect the `sessionDuration` signifies the
 length of time that a session will stay valid since the last API call.
 
-## Specifying a channel
+## Specifying a sales channel
 
-If your project has multiple [channels](/core-concepts/channels/), you can specify the active channel by setting
-the `vendure-token` header on each request to match the `channelToken` for the desired channel.
+A storefront is a [SalesChannel](/core-concepts/channels/). If your project has more than one, specify the active one by setting
+the `vendure-sales-channel-token` header on each request to the token of the desired SalesChannel.
 
-Let's say you have a channel with the token `uk-channel` and you want to make a request to the Shop API to get the
-products in that channel. You would set the `vendure-token` header to `uk-channel`:
+Let's say you have a SalesChannel with the token `uk-storefront` and you want to make a request to the Shop API to get the
+products it sells. You would set the `vendure-sales-channel-token` header to `uk-storefront`:
 
 ```ts title="src/client.ts"
 export function query(document: string, variables: Record<string, any> = {}) {
@@ -145,7 +145,7 @@ export function query(document: string, variables: Record<string, any> = {}) {
         method: 'POST',
         headers: {
             'content-type': 'application/json',
-            'vendure-token': 'uk-channel', // [!code highlight]
+            'vendure-sales-channel-token': 'uk-storefront', // [!code highlight]
         },
         credentials: 'include',
         body: JSON.stringify({
@@ -159,12 +159,14 @@ export function query(document: string, variables: Record<string, any> = {}) {
 ```
 
 :::note
-If no channel token is specified, then the **default channel** will be used.
+If no token is specified and the installation has one SalesChannel, that one is used. If it has several, the request fails with `error.sales-channel-token-required`.
 :::
 
 :::info
-The header name `vendure-token` is the default, but can be changed using the [`apiOptions.channelTokenKey`](/reference/typescript-api/configuration/api-options/#channeltokenkey) config option.
+The header name `vendure-sales-channel-token` is the default, but can be changed using the [`apiOptions.salesChannelTokenKey`](/reference/typescript-api/configuration/api-options/#saleschanneltokenkey) config option.
 :::
+
+To sell in another currency, name a Market of the Store with its code in the `vendure-market` header (`apiOptions.marketCodeKey`).
 
 ## Setting language
 
@@ -183,7 +185,7 @@ See the [GraphQL Code Generation guide](/storefront/codegen/) for more informati
 
 ## Examples
 
-Here are some examples of how to set up clients to connect to the Shop API. All of these examples include functions for setting the language and channel token.
+Here are some examples of how to set up clients to connect to the Shop API. All of these examples include functions for setting the language and SalesChannel token.
 
 ### Fetch
 
@@ -206,14 +208,14 @@ const AUTH_TOKEN_KEY = 'auth_token';
 const API_URL = 'https://readonlydemo.vendure.io/shop-api';
 
 let languageCode: string | undefined;
-let channelToken: string | undefined;
+let salesChannelToken: string | undefined;
 
 export function setLanguageCode(value: string | undefined) {
     languageCode = value;
 }
 
-export function setChannelToken(value: string | undefined) {
-    channelToken = value;
+export function setSalesChannelToken(value: string | undefined) {
+    salesChannelToken = value;
 }
 
 export function query(document: string, variables: Record<string, any> = {}) {
@@ -224,8 +226,8 @@ export function query(document: string, variables: Record<string, any> = {}) {
     if (authToken) {
         headers.append('authorization', `Bearer ${authToken}`);
     }
-    if (channelToken) {
-        headers.append('vendure-token', channelToken);
+    if (salesChannelToken) {
+        headers.append('vendure-sales-channel-token', salesChannelToken);
     }
     let endpoint = API_URL;
     if (languageCode) {
@@ -378,7 +380,7 @@ const API_URL = `https://demo.vendure.io/shop-api`;
 // in localStorage using this key.
 const AUTH_TOKEN_KEY = 'auth_token';
 
-let channelToken: string | undefined;
+let salesChannelToken: string | undefined;
 let languageCode: string | undefined;
 
 const httpLink = new HttpLink({
@@ -410,11 +412,11 @@ const afterwareLink = new ApolloLink((operation, forward) => {
 });
 
 /**
- * Used to specify a channel token for projects that use
- * multiple Channels.
+ * Used to specify a SalesChannel token for projects that use
+ * multiple SalesChannels.
  */
-export function setChannelToken(value: string | undefined) {
-    channelToken = value;
+export function setSalesChannelToken(value: string | undefined) {
+    salesChannelToken = value;
 }
 
 /**
@@ -434,8 +436,8 @@ export const client = new ApolloClient({
             if (authToken) {
                 headers.authorization = `Bearer ${authToken}`;
             }
-            if (channelToken) {
-                headers['vendure-token'] = channelToken;
+            if (salesChannelToken) {
+                headers['vendure-sales-channel-token'] = salesChannelToken;
             }
             return { headers };
         }),
@@ -582,13 +584,13 @@ export function setLanguageCode(languageCode: string | undefined) {
 }
 
 /**
- * Sets the channel token to be used for all subsequent requests.
+ * Sets the SalesChannel token to be used for all subsequent requests.
  */
-export function setChannelToken(channelToken: string | undefined) {
-    if (!channelToken) {
-        client.setHeader('vendure-token', undefined);
+export function setSalesChannelToken(salesChannelToken: string | undefined) {
+    if (!salesChannelToken) {
+        client.setHeader('vendure-sales-channel-token', undefined);
     } else {
-        client.setHeader('vendure-token', channelToken);
+        client.setHeader('vendure-sales-channel-token', salesChannelToken);
     }
 }
 

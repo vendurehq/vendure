@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+
 import { withDescription } from '../../../../../.storybook/with-description.js';
+
 import { HotspotEditor, HotspotPosition } from './hotspot-editor.js';
 
 // A neutral technical drawing, inlined so the story needs no asset server.

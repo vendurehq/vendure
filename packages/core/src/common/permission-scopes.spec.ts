@@ -27,8 +27,6 @@ describe('permission scopes', () => {
         expect(namesWith('global')).toEqual(
             [
                 ...crud('Country', 'CustomerPool', 'System', 'TaxCategory'),
-                'CreateChannel',
-                'DeleteChannel',
                 'CreateSeller',
                 'DeleteSeller',
                 'CreateStore',
@@ -43,7 +41,6 @@ describe('permission scopes', () => {
                     'Collection',
                     'Customer',
                     'CustomerGroup',
-                    'Facet',
                     'Market',
                     'PaymentMethod',
                     'SalesChannel',
@@ -52,8 +49,9 @@ describe('permission scopes', () => {
                     'TaxRate',
                     'Zone',
                 ),
-                'ReadChannel',
-                'UpdateChannel',
+                'CreateFacet',
+                'UpdateFacet',
+                'DeleteFacet',
                 'ImpersonateCustomer',
                 'ReadPoolCustomers',
                 'UpdatePoolCustomers',
@@ -80,6 +78,7 @@ describe('permission scopes', () => {
                 'Authenticated',
                 'Owner',
                 'Public',
+                'ReadFacet',
                 'ReadSecret',
                 'ReadSeller',
                 'UpdateSeller',
@@ -202,11 +201,23 @@ describe('allowedPermissionsAt()', () => {
         expect(lists.filter(list => aggregatesAt(list, 'store').length)).toEqual([]);
     });
 
-    it('never lets Catalog grant a Collection or Facet operation at Seller scope', () => {
-        const lists = listsWithAggregate.filter(list => list.some(p => /(Collection|Facet)$/.test(p)));
+    it('never lets Catalog grant a Collection operation or a Facet change at Seller scope', () => {
+        const lists = listsWithAggregate.filter(list =>
+            list.some(p => /Collection$|^(Create|Update|Delete)Facet$/.test(p)),
+        );
 
         expect(lists.length).toBeGreaterThanOrEqual(8);
         expect(lists.filter(list => aggregatesAt(list, 'seller').length)).toEqual([]);
+    });
+
+    // A Seller reads the global Facets, to use their values on its own Products
+    it('lets ReadCatalog read Facets at Seller scope', () => {
+        const lists = listsWithAggregate.filter(list => list.includes(Permission.ReadFacet));
+
+        expect(lists.length).toBeGreaterThanOrEqual(4);
+        expect(lists.filter(list => !aggregatesAt(list, 'seller').includes(Permission.ReadCatalog))).toEqual(
+            [],
+        );
     });
 
     it('limits an aggregate only by the specific permissions it is listed with', () => {
@@ -225,7 +236,8 @@ describe('allowedPermissionsAt()', () => {
             'ReadProduct',
         ]);
         // A specific permission still grants what the list gives it
-        expect(at(['ReadCatalog', 'ReadProduct', 'ReadFacet'], 'seller')).toEqual(['ReadProduct']);
+        expect(at(['UpdateCatalog', 'UpdateProduct', 'UpdateFacet'], 'seller')).toEqual(['UpdateProduct']);
+        expect(at(['ReadSettings', 'ReadMarket', 'ReadPriceList'], 'seller')).toEqual(['ReadPriceList']);
         expect(at(['SuperAdmin', 'UpdateCatalog'], 'seller')).toEqual(['UpdateCatalog']);
     });
 

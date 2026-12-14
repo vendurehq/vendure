@@ -113,7 +113,7 @@ export function canSetListingStatus(
     }
     switch (scope.kind) {
         case 'global':
-            return ctx.userHasPermissions([permission]);
+            return ctx.userHasPermissions([permission], 'global');
         case 'store':
             return idsAreEqual(scope.storeId, listing.storeId) && ctx.userHasPermissions([permission]);
         case 'seller':

@@ -84,7 +84,7 @@ export function useListings() {
     const [newDialogOpen, setNewDialogOpen] = useState(false);
 
     const hasStoreAccess = (scopes?.global.length ?? 0) > 0 || (scopes?.stores.length ?? 0) > 0;
-    const defaultStoreLabel = t`Default channel`;
+    const defaultStoreLabel = t`Default store`;
     const stores = useScopeStoreList(newDialogOpen && !mode.storeId && hasStoreAccess, '', defaultStoreLabel);
 
     const statusMutation = useSetListingStatus({

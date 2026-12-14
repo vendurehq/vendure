@@ -5,15 +5,17 @@ import path from 'path';
 import pc from 'picocolors';
 import { DataSource, DataSourceOptions, EntityMetadata, MigrationExecutor, QueryRunner } from 'typeorm';
 import { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
+import { Query } from 'typeorm/driver/Query';
 import { SqlInMemory } from 'typeorm/driver/SqlInMemory';
 import { camelCase } from 'typeorm/util/StringUtils';
 
 import { preBootstrapConfig } from './bootstrap';
 import { resetConfig } from './config/config-helpers';
 import { VendureConfig } from './config/vendure-config';
-import { getDatabaseType } from './connection/database-type';
+import { getDatabaseType, VendureDatabaseType } from './connection/database-type';
 import { initializeDataSource } from './connection/initialize-data-source';
 import { getMissingOwnerCheckQueries } from './connection/owner-metadata';
+import { isMysqlDatabase, isPostgresDatabase } from './connection/timezone-utils';
 import { Product } from './entity/product/product.entity';
 import {
     mergeStores,
@@ -40,6 +42,8 @@ import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
 import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
+import { withPendingOrderStoreColumnNullable } from './migration-utils/v4_0_order_stores';
+import { withMissingStoreRecordColumnsNullable } from './migration-utils/v4_0_plugin_entities';
 import {
     findTimestamptzColumnsDeclaredAsTimestamp,
     withUnconvertedTimestampColumns,
@@ -469,22 +473,41 @@ export async function writeMigrationFiles(
             : logSchemaChanges(connection);
     // The date columns which are still `timestamp` are left out of the diff, which would drop and
     // re-add them. The timestamptz migration converts them, keeping their values.
-    // Likewise the poolId columns of Customers and CustomerGroups which the database lacks:
-    // migrateCustomersToPools fills them and then sets NOT NULL.
+    // Likewise the poolId columns of Customers and CustomerGroups, the storeId column of Orders and
+    // the storeId columns of StoreRecord plugin entities, which the database lacks:
+    // migrateCustomersToPools(), migrateOrdersToStores() and migrateStoreRecordEntity() fill them
+    // after the schema migration.
     let poolUpgrade = false;
+    let storeRecordUpgrade = false;
+    let orderStoreUpgrade = false;
     const { result: sqlInMemory, columns: timestampColumns } = options.fromEmpty
         ? { result: await logChanges(), columns: [] }
         : await withUnconvertedTimestampColumns(connection, () =>
               withMissingPoolColumnsNullable(connection, columnsAdded => {
                   poolUpgrade = columnsAdded > 0;
-                  return logChanges();
+                  return withMissingStoreRecordColumnsNullable(connection, storeRecordColumnsAdded => {
+                      storeRecordUpgrade = storeRecordColumnsAdded > 0;
+                      return withPendingOrderStoreColumnNullable(connection, columnAdded => {
+                          orderStoreUpgrade = columnAdded;
+                          return logChanges();
+                      });
+                  });
               }),
           );
     // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
     // double quotes; every other driver uses template-literal backticks.
     const isMysql = connection.driver instanceof MysqlDriver;
-    const upSqls = sqlInMemory.upQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
-    const downSqls = sqlInMemory.downQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
+    const format = (q: Query) => {
+        const portable = makeMetadataQueryPortable(
+            q,
+            getDatabaseType(connection),
+            connection.metadataTableName,
+            connection.driver.database,
+        );
+        return formatMigrationQuery(portable.query, portable.parameters, isMysql);
+    };
+    const upSqls = sqlInMemory.upQueries.map(format);
+    const downSqls = sqlInMemory.downQueries.map(format);
     const translationTablesToDeduplicate = getTranslationTablesGainingUniqueConstraint(
         connection.entityMetadatas,
         sqlInMemory.upQueries.map(q => q.query),
@@ -539,10 +562,12 @@ export async function writeMigrationFiles(
                 },
             );
         }
+        const entityMapping = channelsUpgrade ? readEntityMapping() : undefined;
         const channelStatements = channelsUpgrade
             ? splitChannelsMigrationStatements(
                   sqlInMemory.upQueries.map(q => q.query),
                   upSqls,
+                  getDeferredChannelJoinTables(connection, entityMapping),
               )
             : undefined;
         schemaFile = `${timestamp}-${options.name}.ts`;
@@ -557,7 +582,7 @@ export async function writeMigrationFiles(
                     translationTablesToDeduplicate,
                     channelStatements && {
                         afterComposer: channelStatements.afterComposer,
-                        entityMapping: readEntityMapping(),
+                        entityMapping,
                     },
                     (pricingFiles.length
                         ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
@@ -568,6 +593,15 @@ export async function writeMigrationFiles(
                               (channelsUpgrade
                                   ? `// migrateChannelsFromV3() fills them and sets NOT NULL.\n`
                                   : `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`)
+                            : '') +
+                        (orderStoreUpgrade
+                            ? `// The storeId column of the Orders is added nullable here. ` +
+                              `${channelsUpgrade ? 'migrateChannelsFromV3()' : 'migrateOrdersToStores()'} fills it, and ` +
+                              `removeLegacyChannelTables() sets NOT NULL.\n`
+                            : '') +
+                        (storeRecordUpgrade
+                            ? `// The storeId columns of StoreRecord plugin entities are added nullable here.\n` +
+                              `// migrateStoreRecordEntity() fills them; make them NOT NULL once there are no conflicts.\n`
                             : ''),
                 ),
             },
@@ -841,6 +875,109 @@ async function disableForeignKeysForSqLite<T>(connection: DataSource, work: () =
 }
 
 /**
+ * @description
+ * TypeORM keeps the expression of each generated column, and the SQL of each view, in its metadata
+ * table. A row holds the name of the database, and TypeORM finds the row again by the name of the
+ * database it is connected to. The queries of a generated migration contain the name of the
+ * database the migration was generated against, such as the shadow database of `--from-empty`.
+ * When the migration runs on a database with another name, TypeORM finds no expression, and each
+ * later migration drops and adds the generated columns again. On MySQL and MariaDB, the table name
+ * of the metadata table also contains the database name, so the migration writes into the other
+ * database, or fails when it does not exist. See https://github.com/typeorm/typeorm/issues/9776.
+ *
+ * This function changes a metadata query of a generated migration to use the database that the
+ * migration runs on: `current_database()` on Postgres, and `DATABASE()` and the table name without
+ * the database on MySQL and MariaDB. It changes only the INSERT, DELETE and UPDATE queries that
+ * TypeORM writes, and only when the value is the name of `database`. Otherwise the query does not
+ * change. SQLite keeps no database name. A query on the metadata table with an unknown shape does
+ * not change either, and a warning names it.
+ *
+ * Exported for testing.
+ */
+export function makeMetadataQueryPortable(
+    query: Query,
+    dbType: VendureDatabaseType,
+    metadataTableName: string,
+    database: string | undefined,
+): Query {
+    const dialect = isPostgresDatabase(dbType) ? 'postgres' : isMysqlDatabase(dbType) ? 'mysql' : undefined;
+    if (!dialect || !database) {
+        return query;
+    }
+    const quote = dialect === 'postgres' ? '"' : '`';
+    const name = (part: string) => `${quote}${part}${quote}`;
+    if (!query.query.includes(name(metadataTableName))) {
+        return query;
+    }
+    const placeholder = dialect === 'postgres' ? '\\$\\d+' : '\\?';
+    const identifier = `${quote}\\w+${quote}`;
+    const assignment = `${identifier} = ${placeholder}`;
+    const conditions = `${assignment}(?: AND ${assignment})*`;
+    const table = `((?:${quote}[^${quote}]+${quote}\\.)?${escapeRegExp(name(metadataTableName))})`;
+    const value = `(?:${placeholder}|DEFAULT)`;
+    const shapes = [
+        `^(INSERT INTO )${table}(\\(${identifier}(?:, ${identifier})*\\) VALUES \\(${value}(?:, ${value})*\\))$`,
+        `^(DELETE FROM )${table}( WHERE ${conditions})$`,
+        `^(UPDATE )${table}( SET ${assignment}(?:, ${assignment})* WHERE ${conditions})$`,
+    ];
+    const match = shapes.map(shape => new RegExp(shape).exec(query.query)).find(m => m);
+    if (!match) {
+        log(
+            pc.yellow(
+                'The generated migration contains a query on the TypeORM metadata table which Vendure ' +
+                    `does not know, so it may contain the name of the database "${database}": ${query.query}`,
+            ),
+        );
+        return query;
+    }
+    const [, verb, matchedTable, rest] = match;
+    const databaseColumn = name(dialect === 'postgres' ? 'database' : 'schema');
+    // The placeholder of the database name: in an INSERT, the value at the position of its column;
+    // in a DELETE or UPDATE, the one of its condition
+    let target: RegExpExecArray | null = null;
+    if (verb === 'INSERT INTO ') {
+        const index = rest.slice(1, rest.indexOf(')')).split(', ').indexOf(databaseColumn);
+        if (index !== -1) {
+            target = new RegExp(`VALUES \\((?:${value}, ){${index}}(${placeholder})`).exec(rest);
+        }
+    } else {
+        target = new RegExp(` WHERE (?:.* AND )?${escapeRegExp(databaseColumn)} = (${placeholder})`).exec(
+            rest,
+        );
+    }
+    if (!target) {
+        return query;
+    }
+    const token = target[1];
+    const offset = target.index + target[0].length - token.length;
+    const parameters = query.parameters ?? [];
+    // Postgres numbers its parameters, MySQL takes them in order
+    const parameterIndex =
+        dialect === 'postgres'
+            ? Number(token.slice(1)) - 1
+            : (rest.slice(0, offset).match(new RegExp(placeholder, 'g')) ?? []).length;
+    if (parameters[parameterIndex] !== database) {
+        return query;
+    }
+    let portableRest =
+        rest.slice(0, offset) +
+        (dialect === 'postgres' ? 'current_database()' : 'DATABASE()') +
+        rest.slice(offset + token.length);
+    if (dialect === 'postgres') {
+        // The parameters after the removed one move down by one
+        portableRest = portableRest.replace(/\$(\d+)/g, (current, number) =>
+            Number(number) > parameterIndex + 1 ? `$${Number(number) - 1}` : current,
+        );
+    }
+    // On MySQL the qualifier of the table name is the database, on Postgres it is the schema
+    const tableName = dialect === 'mysql' ? name(metadataTableName) : matchedTable;
+    return new Query(
+        `${verb}${tableName}${portableRest}`,
+        parameters.filter((_, index) => index !== parameterIndex),
+    );
+}
+
+/**
  * Formats a single schema-builder query as a line of migration source. mysql escapes identifiers
  * with backticks, so its queries are wrapped in double quotes; all other drivers use backticks.
  */
@@ -973,21 +1110,86 @@ async function hasV3ChannelSchema(connection: DataSource): Promise<boolean> {
 }
 
 /**
+ * The v3 join tables whose `DROP`/`ALTER` statements must run after `migrateChannelsFromV3()`:
+ * `api_key_channels_channel` (read by `narrowApiKeyRoleAssignments()`) and the v3 `channels` join
+ * tables of non-`Child` plugin entities in `vendure-v4-entities.json` (read by the plugin entity
+ * helpers), each with the connection's `entityPrefix` applied.
+ *
+ * @internal
+ */
+export function getDeferredChannelJoinTables(
+    connection: DataSource,
+    entityMapping?: Record<string, unknown>,
+): string[] {
+    const prefix = connection.options.entityPrefix ?? '';
+    const tables = new Set<string>([`${prefix}api_key_channels_channel`]);
+    for (const [name, value] of Object.entries(entityMapping ?? {})) {
+        const entry =
+            value != null && typeof value === 'object'
+                ? (value as { shape?: unknown; channelJoinTable?: unknown })
+                : undefined;
+        const shape = entry ? entry.shape : value;
+        if (shape === 'Child') {
+            continue;
+        }
+        if (typeof entry?.channelJoinTable === 'string' && entry.channelJoinTable.length > 0) {
+            tables.add(`${prefix}${entry.channelJoinTable}`);
+            continue;
+        }
+        const metadata = connection.entityMetadatas.find(
+            m => typeof m.target === 'function' && m.target.name === name,
+        );
+        if (metadata) {
+            const joinTable = connection.namingStrategy.joinTableName(
+                metadata.tableNameWithoutPrefix,
+                'channel',
+                'channels',
+                '',
+            );
+            tables.add(`${prefix}${joinTable}`);
+        }
+    }
+    return [...tables];
+}
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
  * Splits the generated statements of a v3 database into those which run before
- * `migrateChannelsFromV3()`, and those which drop the v3 `api_key_channels_channel` table or its
- * keys: `narrowApiKeyRoleAssignments()` reads that table, so they run after it.
+ * `migrateChannelsFromV3()`, and those which drop or alter the v3 `api_key_channels_channel` table
+ * or non-`Child` plugin entity `channels` join tables: `narrowApiKeyRoleAssignments()` and the
+ * plugin entity helpers read those tables, so they run after `migrateChannelsFromV3()`.
  *
  * @internal
  */
 export function splitChannelsMigrationStatements(
     queries: string[],
     formatted: string[],
+    deferredTables: string[] = ['api_key_channels_channel'],
 ): { beforeComposer: string[]; afterComposer: string[] } {
-    const dropsApiKeyChannels = (query: string) =>
-        /\bapi_key_channels_channel\b/.test(query) && /^\s*(DROP|ALTER)\b/i.test(query);
+    const recreated = new Set(
+        deferredTables.filter(table =>
+            queries.some(query =>
+                new RegExp(`RENAME\\s+TO\\s+["\`]${escapeRegExp(table)}["\`]`, 'i').test(query),
+            ),
+        ),
+    );
+    const activeDeferred = deferredTables.filter(table => !recreated.has(table));
+    const wordPatterns = activeDeferred.map(
+        table => new RegExp(`(?:^|[^\\w])${escapeRegExp(table)}(?:$|[^\\w])`),
+    );
+    const matchesDeferredTable = (query: string) => {
+        if (!/^\s*(DROP|ALTER)\b/i.test(query)) {
+            return false;
+        }
+        const identifiers = new Set(Array.from(query.matchAll(/["`]([^"`]+)["`]/g), match => match[1]));
+        return activeDeferred.some((table, i) => identifiers.has(table) || wordPatterns[i].test(query));
+    };
     return {
-        beforeComposer: formatted.filter((_, i) => !dropsApiKeyChannels(queries[i])),
-        afterComposer: formatted.filter((_, i) => dropsApiKeyChannels(queries[i])),
+        beforeComposer: formatted.filter((_, i) => !matchesDeferredTable(queries[i])),
+        afterComposer: formatted.filter((_, i) => matchesDeferredTable(queries[i])),
     };
 }
 
@@ -1088,7 +1290,10 @@ export function getTemplate(
         await migrateChannelsFromV3(queryRunner${channels.entityMapping ? formatEntityMapping(channels.entityMapping) : ''});
         // Drops the v3 tables. For a rolling deployment, in which v3 servers keep running, move
         // these statements to a later migration, and run it once the last v3 server has stopped.
-${[...channels.afterComposer, '        await removeLegacyChannelTables(queryRunner);'].join(`
+${[
+    ...channels.afterComposer,
+    `        await removeLegacyChannelTables(queryRunner${channels.entityMapping ? formatEntityMapping(channels.entityMapping) : ''});`,
+].join(`
 `)}
 `
         : '';

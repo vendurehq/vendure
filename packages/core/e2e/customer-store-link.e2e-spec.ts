@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     AccountRegistrationEvent,
-    ChannelService,
     CustomerService,
     CustomerStoreLinkService,
     EventBus,
@@ -11,13 +13,10 @@ import {
     OrderPlacedEvent,
     RequestContextService,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { ResultOf } from './graphql/graphql-admin';
 import {
@@ -90,7 +89,7 @@ describe('Customers linked to Stores', () => {
         } else {
             await adminClient.asUserWithCredentials(credentials.emailAddress, credentials.password);
         }
-        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
     }
 
     async function listedEmails() {
@@ -98,13 +97,22 @@ describe('Customers linked to Stores', () => {
         return customers.items.map(customer => customer.emailAddress);
     }
 
-    /** Whether the Customer is linked to the Store of the Channel with the given token. */
+    /** The database id of the Store whose SalesChannel has the given token. */
+    async function storeIdOfToken(token: string) {
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', salesChannelToken: token });
+        return ctx.storeId;
+    }
+
+    /** Whether the Customer is linked to the Store of the SalesChannel with the given token. */
     async function isLinked(customerId: string, token: string) {
-        const channel = await server.app.get(ChannelService).getChannelFromToken(token);
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN });
         return server.app
             .get(CustomerStoreLinkService)
-            .isLinked(ctx, customerId.replace('T_', ''), channel.id);
+            .isLinked(ctx, customerId.replace('T_', ''), await storeIdOfToken(token));
     }
 
     beforeAll(async () => {
@@ -211,7 +219,7 @@ describe('Customers linked to Stores', () => {
             createdCustomerId = (createCustomer as { id: string }).id;
 
             expect(await isLinked(createdCustomerId, SECOND_CHANNEL_TOKEN)).toBe(true);
-            expect(await isLinked(createdCustomerId, E2E_DEFAULT_CHANNEL_TOKEN)).toBe(false);
+            expect(await isLinked(createdCustomerId, E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toBe(false);
         });
 
         it('a Store admin sees only the Customers linked to the Store', async () => {
@@ -226,7 +234,7 @@ describe('Customers linked to Stores', () => {
 
         it('a global context lists every Customer', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             expect(await listedEmails()).toHaveLength(numberOfCustomers + 1);
         });
 
@@ -290,7 +298,7 @@ describe('Customers linked to Stores', () => {
         it(
             'are refused without UpdatePoolCustomers for a Customer also linked to another Store',
             assertThrowsWithMessage(async () => {
-                // The first Customer is linked to the default Channel's Store and to this one
+                // The first Customer is linked to the default Store and to this one
                 await asAdmin(STORE_ADMIN);
                 await adminClient.query(updateCustomerDocument, {
                     input: { id: firstCustomer.id, emailAddress: 'first.renamed@test.com' },
@@ -310,7 +318,7 @@ describe('Customers linked to Stores', () => {
         });
     });
 
-    // The first Customer is linked to the default Channel's Store and to this one
+    // The first Customer is linked to the default Store and to this one
     describe('Customers shared with other Stores', () => {
         it(
             'cannot be edited without UpdatePoolCustomers',
@@ -342,7 +350,7 @@ describe('Customers linked to Stores', () => {
             expect(updateCustomer.customFields.storeNote).toBe('second store note');
 
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { customer } = await adminClient.query(GET_STORE_NOTE, { id: firstCustomer.id });
             expect(customer.customFields.storeNote).toBeNull();
         });
@@ -367,7 +375,7 @@ describe('Customers linked to Stores', () => {
 
         it('are only unlinked from the Store when a Store admin deletes them', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { createCustomer } = await adminClient.query(createCustomerDocument, {
                 input: { firstName: 'Sha', lastName: 'Red', emailAddress: 'shared@test.com' },
                 password: 'test',
@@ -389,7 +397,7 @@ describe('Customers linked to Stores', () => {
                 'The Customer was removed from this Store only, because other Stores of its customer pool share it',
             );
             expect(await isLinked(sharedId, SECOND_CHANNEL_TOKEN)).toBe(false);
-            expect(await isLinked(sharedId, E2E_DEFAULT_CHANNEL_TOKEN)).toBe(true);
+            expect(await isLinked(sharedId, E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toBe(true);
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             const customer = await server.app
                 .get(CustomerService)
@@ -402,11 +410,12 @@ describe('Customers linked to Stores', () => {
     describe('Shop API', () => {
         it('links a Customer which signs in at another Store of its pool', async () => {
             expect(await isLinked(secondCustomer.id, SECOND_CHANNEL_TOKEN)).toBe(false);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await shopClient.asUserWithCredentials(secondCustomer.emailAddress, 'test');
 
             // The link immediately grants Authenticated in the Store. The token is set after the
-            // login, which pins the client to the user's only Channel.
-            shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            // login, which pins the client to the user's only Store.
+            shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { me } = await shopClient.query(MeDocument);
 
             expect(me?.identifier).toBe(secondCustomer.emailAddress);
@@ -422,7 +431,7 @@ describe('Customers linked to Stores', () => {
                     verificationToken =
                         event.user.getNativeAuthenticationMethod().verificationToken ?? undefined;
                 });
-            shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             await shopClient.asAnonymousUser();
             await shopClient.query(registerAccountDocument, {
                 input: { emailAddress: 'john.doe.2@test.com' },
@@ -443,7 +452,7 @@ describe('Customers linked to Stores', () => {
         // https://github.com/vendurehq/vendure/issues/834
         it('handles concurrent links to a new Store', async () => {
             await shopClient.asUserWithCredentials(secondCustomer.emailAddress, 'test');
-            shopClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(THIRD_CHANNEL_TOKEN);
 
             // Concurrent requests from a Customer not yet linked to the Store must not throw (#834):
             // an unhandled rejection here fails the test with the real error.
@@ -456,18 +465,19 @@ describe('Customers linked to Stores', () => {
         // reach the Customer's cached session, not wait for sessionCacheTTL.
         it('evicts the cached session when the link to a Store is removed', async () => {
             await shopClient.asUserWithCredentials(secondCustomer.emailAddress, 'test');
-            shopClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(THIRD_CHANNEL_TOKEN);
             const { me } = await shopClient.query(MeDocument);
             expect(me?.identifier).toBe(secondCustomer.emailAddress);
 
             // No API mutation removes a link; plugins do it through the service
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-            const thirdChannel = await server.app
-                .get(ChannelService)
-                .getChannelFromToken(THIRD_CHANNEL_TOKEN);
             await server.app
                 .get(CustomerStoreLinkService)
-                .unlinkFromStore(ctx, secondCustomer.id.replace('T_', ''), thirdChannel.id);
+                .unlinkFromStore(
+                    ctx,
+                    secondCustomer.id.replace('T_', ''),
+                    await storeIdOfToken(THIRD_CHANNEL_TOKEN),
+                );
 
             // The eviction runs after the transaction commits
             await vi.waitFor(
@@ -478,15 +488,19 @@ describe('Customers linked to Stores', () => {
                 },
                 { timeout: 2000, interval: 100 },
             );
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         it('links the Customer of an order placed in a Store', async () => {
             expect(await isLinked(thirdCustomer.id, THIRD_CHANNEL_TOKEN)).toBe(false);
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'shop', channelOrToken: THIRD_CHANNEL_TOKEN });
-            const order = new Order({ id: 1, customerId: thirdCustomer.id.replace('T_', '') });
+                .create({ apiType: 'shop', salesChannelToken: THIRD_CHANNEL_TOKEN });
+            const order = new Order({
+                id: 1,
+                storeId: ctx.storeId,
+                customerId: thirdCustomer.id.replace('T_', ''),
+            });
 
             await server.app
                 .get(EventBus)
@@ -500,6 +514,124 @@ describe('Customers linked to Stores', () => {
                 },
             );
         });
+
+        // Shop API requests on Store 1 (the default Store) must never be global, so registering and
+        // verifying a Customer on Store 1 links them to Store 1, and findOneByUserId enforces
+        // Store 1 link membership.
+        it('links a newly registered Customer on Store 1 (the default Store) to Store 1', async () => {
+            let verificationToken: string | undefined;
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(AccountRegistrationEvent)
+                .subscribe(event => {
+                    verificationToken =
+                        event.user.getNativeAuthenticationMethod().verificationToken ?? undefined;
+                });
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            await shopClient.asAnonymousUser();
+            await shopClient.query(registerAccountDocument, {
+                input: { emailAddress: 'store1-shop-customer@test.com' },
+            });
+            await vi.waitFor(() => expect(verificationToken).toBeDefined());
+            subscription.unsubscribe();
+
+            await shopClient.query(verifyEmailDocument, {
+                token: verificationToken!,
+                password: 'test-password',
+            });
+
+            await adminClient.asSuperAdmin();
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { customers } = await adminClient.query(getCustomerListDocument, {
+                options: { filter: { emailAddress: { eq: 'store1-shop-customer@test.com' } } },
+            });
+            expect(customers.items).toHaveLength(1);
+            const store1Customer = customers.items[0];
+            expect(await isLinked(store1Customer.id, E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toBe(true);
+
+            // A Shop API context on Store 1 must have isGlobal === false and enforce link checks
+            const shopCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'shop', salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN });
+            expect(shopCtx.isGlobal).toBe(false);
+            const customerService = server.app.get(CustomerService);
+            // createdCustomerId is linked to SECOND_CHANNEL_TOKEN only, not Store 1
+            const unlinkedCustomer = await customerService.findOne(
+                await server.app.get(RequestContextService).create({ apiType: 'admin' }),
+                createdCustomerId.replace('T_', ''),
+                ['user'],
+            );
+            expect(
+                await customerService.findOneByUserId(shopCtx, unlinkedCustomer!.user!.id),
+            ).toBeUndefined();
+        });
+
+        it('links the Customer to event.order.storeId rather than event.ctx.store?.id', async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const fourthToken = 'fourth_channel_token';
+            const fourthStoreId = await addStore('fourth-channel', fourthToken);
+            const rawFourthStoreId = fourthStoreId.replace('T_', '');
+
+            expect(await isLinked(thirdCustomer.id, fourthToken)).toBe(false);
+            expect(await isLinked(thirdCustomer.id, SECOND_CHANNEL_TOKEN)).toBe(false);
+
+            // Context is for SECOND_CHANNEL_TOKEN, while the Order belongs to fourthStoreId
+            const otherStoreCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', salesChannelToken: SECOND_CHANNEL_TOKEN });
+            const order = new Order({
+                id: 2,
+                storeId: rawFourthStoreId,
+                customerId: thirdCustomer.id.replace('T_', ''),
+            });
+
+            await server.app
+                .get(EventBus)
+                .publish(new OrderPlacedEvent('ArrangingPayment', 'PaymentSettled', otherStoreCtx, order));
+
+            await vi.waitFor(async () => expect(await isLinked(thirdCustomer.id, fourthToken)).toBe(true), {
+                timeout: 2000,
+                interval: 100,
+            });
+            // Must NOT have linked to the context's Store
+            expect(await isLinked(thirdCustomer.id, SECOND_CHANNEL_TOKEN)).toBe(false);
+        });
+
+        it('rejects linking a Customer to a Store in a different CustomerPool', async () => {
+            await adminClient.asSuperAdmin();
+            // A CustomerPool is only available in a global context
+            adminClient.setSalesChannelToken(null);
+            const { createCustomerPool } = await adminClient.query(
+                gql`
+                    mutation CreateOtherPool($input: CreateCustomerPoolInput!) {
+                        createCustomerPool(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                { input: { code: 'other-pool-for-link-guard' } },
+            );
+            const { storeId: otherPoolStoreId } = await createStore(adminClient, {
+                code: 'other-pool-store',
+                token: 'other-pool-store-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+                customerPoolId: createCustomerPool.id,
+            });
+            const rawOtherStoreId = otherPoolStoreId.replace('T_', '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+
+            await expect(
+                server.app
+                    .get(CustomerStoreLinkService)
+                    .linkToStore(ctx, thirdCustomer.id.replace('T_', ''), rawOtherStoreId),
+            ).rejects.toThrow('error.store-link-other-pool');
+            expect(await isLinked(thirdCustomer.id, 'other-pool-store-token')).toBe(false);
+        });
     });
 
     describe('customer groups', () => {
@@ -511,7 +643,7 @@ describe('Customers linked to Stores', () => {
             });
 
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { customerGroup } = await adminClient.query(getCustomerGroupDocument, {
                 id: customerGroupId,
             });
@@ -520,7 +652,7 @@ describe('Customers linked to Stores', () => {
 
         it("shows only the Customers linked to the Store in a group's members", async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await adminClient.query(addCustomersToGroupDocument, {
                 groupId: customerGroupId,
                 customerIds: [secondCustomer.id, thirdCustomer.id],

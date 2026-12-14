@@ -246,6 +246,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             productVariantPriceCalculationStrategy,
             productVariantBuyerPriceStrategy,
             offerSelectionStrategy,
+            listingApprovalStrategy,
             buyerTargetStrategies,
             buyerVisibilityStrategies,
             stockDisplayStrategy,
@@ -265,8 +266,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             customerStoreLinkStrategy,
             customerImpersonation,
         } = this.configService.authOptions;
-        const { taxZoneStrategy, taxLineCalculationStrategy } =
-            this.configService.taxOptions;
+        const { taxZoneStrategy, taxLineCalculationStrategy } = this.configService.taxOptions;
         const { jobQueueStrategy, jobBufferStorageStrategy } = this.configService.jobQueueOptions;
         const { schedulerStrategy } = this.configService.schedulerOptions;
         const {
@@ -292,7 +292,8 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
         const { process: fulfillmentProcess, shippingLineAssignmentStrategy } =
             this.configService.shippingOptions;
         const { process: paymentProcess, refundDestinations } = this.configService.paymentOptions;
-        const { entityIdStrategy, moneyStrategy, slugStrategy } = this.configService.entityOptions;
+        const { entityIdStrategy, moneyStrategy, slugStrategy, entityInterceptors } =
+            this.configService.entityOptions;
         const { marketResolutionStrategy } = this.configService.apiOptions;
         const { errorHandlers } = this.configService.systemOptions;
         const { assetImportStrategy } = this.configService.importExportOptions;
@@ -321,6 +322,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             productVariantPriceCalculationStrategy,
             productVariantBuyerPriceStrategy,
             offerSelectionStrategy,
+            listingApprovalStrategy,
             ...(buyerTargetStrategies ?? []),
             ...(buyerVisibilityStrategies ?? []),
             orderItemPriceCalculationStrategy,
@@ -351,6 +353,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             ...(encryptionStrategy ? [encryptionStrategy] : []),
             ...(secretAccessStrategy ? [secretAccessStrategy] : []),
             ...orderInterceptors,
+            ...entityInterceptors,
             schedulerStrategy,
             adminApiKeyStrategy,
             shopApiKeyStrategy,

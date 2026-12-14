@@ -33,6 +33,7 @@ import { EventBus } from '../../../event-bus/event-bus';
 import {
     createOrder,
     createRequestContext,
+    mockShippingCalculator,
     MockTaxRateService,
     taxCategoryReduced,
     taxCategoryStandard,
@@ -385,7 +386,7 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
                     { provide: TransactionalConnection, useValue: {} },
                     RequestContextCacheService,
                     { provide: TaxRateService, useClass: MockTaxRateService },
-                    { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
+                    { provide: ShippingCalculator, useValue: mockShippingCalculator() },
                     {
                         provide: ShippingMethodService,
                         useValue: {
@@ -500,7 +501,9 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
             code: 'order_total_condition',
             description: [{ languageCode: LanguageCode.en, value: '' }],
             check(ctx, order, args) {
-                const threshold = ctx.requireMarket().pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
+                const threshold = ctx.requireMarket().pricesIncludeTax
+                    ? order.subTotalWithTax
+                    : order.subTotal;
                 return args.minimum <= threshold;
             },
         });
@@ -519,7 +522,9 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
             description: [{ languageCode: LanguageCode.en, value: '' }],
             args: {},
             execute(ctx, order) {
-                return (ctx.requireMarket().pricesIncludeTax ? -order.subTotalWithTax : -order.subTotal) + 420;
+                return (
+                    (ctx.requireMarket().pricesIncludeTax ? -order.subTotalWithTax : -order.subTotal) + 420
+                );
             },
         });
 
@@ -550,7 +555,9 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
             description: [{ languageCode: LanguageCode.en, value: '' }],
             args: { discount: { type: 'int' } },
             execute(ctx, order, args) {
-                const orderTotal = ctx.requireMarket().pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
+                const orderTotal = ctx.requireMarket().pricesIncludeTax
+                    ? order.subTotalWithTax
+                    : order.subTotal;
                 return -orderTotal * (args.discount / 100);
             },
         });
@@ -560,7 +567,9 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
             description: [{ languageCode: LanguageCode.en, value: 'Free shipping' }],
             args: {},
             execute(ctx, shippingLine, order, args) {
-                return ctx.requireMarket().pricesIncludeTax ? -shippingLine.priceWithTax : -shippingLine.price;
+                return ctx.requireMarket().pricesIncludeTax
+                    ? -shippingLine.priceWithTax
+                    : -shippingLine.price;
             },
         });
 
@@ -1934,7 +1943,7 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
 
                 expect(order.subTotal).toBe(900);
 
-                // A disabled Promotion is not returned by getActivePromotionsInChannel(), so it
+                // A disabled Promotion is not returned by getActivePromotionsInStore(), so it
                 // never reaches order pricing at all.
                 await priceOrder(ctx, order, [], [], {
                     freezePromotions: true,
@@ -2691,7 +2700,9 @@ describe("Order pricing with taxRounding 'rate-group'", () => {
             description: [{ languageCode: LanguageCode.en, value: '' }],
             args: { discount: { type: 'int' } },
             execute(_ctx, _order, args) {
-                const orderTotal = _ctx.requireMarket().pricesIncludeTax ? _order.subTotalWithTax : _order.subTotal;
+                const orderTotal = _ctx.requireMarket().pricesIncludeTax
+                    ? _order.subTotalWithTax
+                    : _order.subTotal;
                 return -orderTotal * (args.discount / 100);
             },
         });
@@ -2744,7 +2755,7 @@ async function createTestModule() {
             { provide: TransactionalConnection, useValue: {} },
             RequestContextCacheService,
             { provide: TaxRateService, useClass: MockTaxRateService },
-            { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
+            { provide: ShippingCalculator, useValue: mockShippingCalculator() },
             {
                 provide: ShippingMethodService,
                 useValue: {

@@ -2,11 +2,13 @@ import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js'
 import { Button } from '@/vdb/components/ui/button.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { Trans } from '@lingui/react/macro';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { Control, useFieldArray, useForm } from 'react-hook-form';
+
 import { OptionValueInput } from './option-value-input.js';
 
 export const optionValueSchema = z.object({
@@ -37,7 +39,6 @@ export interface SingleOptionGroup {
 export interface OptionGroupConfiguration {
     optionGroups: SingleOptionGroup[];
 }
-
 
 // The `control` of any react-hook-form form. Since react-hook-form 7.72.0 a form's `Control<T>`
 // is not assignable to `Control<any, any>`. Typing every member as `any` keeps the check that
@@ -102,6 +103,7 @@ interface OptionGroupsEditorProps {
 }
 
 export function OptionGroupsEditor({ onChange, initialGroups = [] }: Readonly<OptionGroupsEditorProps>) {
+    const { t } = useLingui();
     const form = useForm<MultiGroupForm>({
         resolver: zodResolver(multiGroupFormSchema),
         defaultValues: {
@@ -152,14 +154,21 @@ export function OptionGroupsEditor({ onChange, initialGroups = [] }: Readonly<Op
                     <div key={group.id} className="flex items-start">
                         <SingleOptionGroupEditor control={control} fieldArrayPath={`optionGroups.${index}`} />
                         <div className="shrink-0 mt-6">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => removeOptionGroup(index)}
-                                title="Remove Option"
-                            >
-                                <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <Tooltip>
+                                <TooltipTrigger
+                                    render={
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            onClick={() => removeOptionGroup(index)}
+                                            aria-label={t`Remove option group`}
+                                        />
+                                    }
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                </TooltipTrigger>
+                                <TooltipContent>{t`Remove option group`}</TooltipContent>
+                            </Tooltip>
                         </div>
                     </div>
                 ))}

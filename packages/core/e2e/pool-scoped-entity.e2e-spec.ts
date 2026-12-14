@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     CustomerPool,
@@ -7,18 +9,17 @@ import {
     migratePoolScopedEntity,
     RequestContext,
     RequestContextService,
+    SalesChannel,
+    Seller,
     StoreLinkEvent,
     StoreLinkService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { IsNull, QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     BuyerAccount,
@@ -27,10 +28,20 @@ import {
 } from './fixtures/test-plugins/pool-scoped-entity-test-plugin';
 import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import { storeScope } from './utils/role-scope';
+import { updateStoreDocument } from './utils/store-catalog-listing';
 
 const buyerAccountNames = gql`
     query BuyerAccountNames {
         buyerAccountNames
+    }
+`;
+
+const deleteCustomerPool = gql`
+    mutation DeletePoolOfBuyerAccounts($id: ID!) {
+        deleteCustomerPool(id: $id) {
+            result
+            message
+        }
     }
 `;
 
@@ -75,7 +86,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
     async function createAdmin(
         credentials: { emailAddress: string; password: string },
         extra: Permission[],
-        channelId: number,
+        storeId: number,
     ) {
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
@@ -90,28 +101,43 @@ describe('Pool-scoped plugin entities with Store links', () => {
                 lastName: 'Admin',
                 emailAddress: credentials.emailAddress,
                 password: credentials.password,
-                roleAssignments: [{ roleId: createRole.id, scope: storeScope(`T_${channelId}`) }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(`T_${storeId}`) }],
             },
         });
     }
 
     async function namesSeenBy(
         credentials: { emailAddress: string; password: string } | 'superadmin',
-        token: string,
+        token: string | null,
     ): Promise<string[]> {
-        adminClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
         if (credentials === 'superadmin') {
             await adminClient.asSuperAdmin();
         } else {
             await adminClient.asUserWithCredentials(credentials.emailAddress, credentials.password);
         }
         const { buyerAccountNames: names } = await adminClient.query(buyerAccountNames);
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         await adminClient.asSuperAdmin();
         return names;
     }
 
+    /**
+     * Creates the tables of a v3 database which the migration helper reads: the join table of the
+     * entity's `channels` relation, and the `channel` table, which the v4 schema no longer has. The
+     * default Channel has the id of the default Store.
+     */
     async function createJoinTable(queryRunner: QueryRunner, rows: Array<Array<ID | number>>) {
+        await queryRunner.createTable(
+            new Table({
+                name: 'channel',
+                columns: [
+                    { name: 'id', type: 'int', isPrimary: true },
+                    { name: 'code', type: 'varchar', length: '255' },
+                ],
+            }),
+        );
+        await queryRunner.query(`INSERT INTO channel VALUES (1, '__default_channel__')`);
         await queryRunner.createTable(
             new Table({
                 name: JOIN_TABLE,
@@ -126,6 +152,11 @@ describe('Pool-scoped plugin entities with Store links', () => {
                 `INSERT INTO ${JOIN_TABLE} VALUES (${Number(accountId)}, ${Number(channelId)})`,
             );
         }
+    }
+
+    async function dropJoinTable(queryRunner: QueryRunner) {
+        await queryRunner.dropTable(JOIN_TABLE, true);
+        await queryRunner.dropTable('channel', true);
     }
 
     async function setPoolIdNullable(queryRunner: QueryRunner, tableName: string, isNullable: boolean) {
@@ -217,11 +248,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
     });
 
     it('shows every pool in a global context', async () => {
-        expect(await namesSeenBy('superadmin', E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([
-            'elsewhere',
-            'shared',
-            'unlinked',
-        ]);
+        expect(await namesSeenBy('superadmin', null)).toEqual(['elsewhere', 'shared', 'unlinked']);
     });
 
     it('unlinks a root from a Store', async () => {
@@ -230,6 +257,39 @@ describe('Pool-scoped plugin entities with Store links', () => {
         expect(await linkedStoreIds(shared)).toEqual([secondStoreId]);
         expect(await namesSeenBy(admins.store, 'first')).toEqual([]);
         await vi.waitFor(() => expect(events.map(e => e.type)).toEqual(['unlinked']));
+    });
+
+    it('does not move a Store which links accounts of its pool to another pool', async () => {
+        // The shared account is still linked to the second Store
+        await expect(
+            adminClient.query(updateStoreDocument, {
+                input: { id: `T_${secondStoreId}`, poolId: `T_${otherPoolId}` },
+            }),
+        ).rejects.toThrow(
+            'the Store still references accounts of its current CustomerPool in: buyer_account_store',
+        );
+    });
+
+    it("does not delete a CustomerPool which holds a plugin's accounts", async () => {
+        const pool = await connection()
+            .getRepository(CustomerPool)
+            .save(new CustomerPool({ code: 'held' }));
+        const account = await createAccount('held', Number(pool.id));
+
+        const { deleteCustomerPool: held } = await adminClient.query(deleteCustomerPool, {
+            id: `T_${pool.id}`,
+        });
+        expect(held).toEqual({
+            result: 'NOT_DELETED',
+            message:
+                'The CustomerPool cannot be deleted while it holds Customers, CustomerGroups or other accounts (1)',
+        });
+
+        await connection().getRepository(BuyerAccount).delete(account.id);
+        const { deleteCustomerPool: afterwards } = await adminClient.query(deleteCustomerPool, {
+            id: `T_${pool.id}`,
+        });
+        expect(afterwards.result).toBe('DELETED');
     });
 
     it('migrates v3 Channel assignments, and reports rows which span two pools', async () => {
@@ -260,7 +320,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
             const again = await migratePoolScopedEntity(queryRunner, BuyerAccount, options);
             expect(again.linked).toBe(0);
         } finally {
-            await queryRunner.dropTable(JOIN_TABLE, true);
+            await dropJoinTable(queryRunner);
             await queryRunner.release();
         }
         const accounts = connection().getRepository(BuyerAccount);
@@ -290,11 +350,88 @@ describe('Pool-scoped plugin entities with Store links', () => {
             // Restores the column also when the test fails before the helper gave the row its pool
             await queryRunner.manager.update(BuyerAccount, { poolId: IsNull() }, { poolId: defaultPoolId });
             await setPoolIdNullable(queryRunner, tableName, false);
-            await queryRunner.dropTable(JOIN_TABLE, true);
+            await dropJoinTable(queryRunner);
             await queryRunner.release();
         }
         const accounts = connection().getRepository(BuyerAccount);
         expect((await accounts.findOneByOrFail({ id: noPool.id })).poolId).toBe(defaultPoolId);
         expect(await linkedStoreIds(noPool)).toEqual([]);
+    });
+
+    // A pure Seller's Channel has no Store after migrateChannelsFromV3(): its rows go to the Store
+    // which its SalesChannel moved to, as v4_seller_channel records it. Here the second Store's
+    // Channel is the Seller's, and its SalesChannel moved to the other Store, in the other pool.
+    // The first Store's Channel is another Seller's, whose SalesChannel moved to the default Store:
+    // unlike a membership of the default Channel, that one was chosen, so its row is linked.
+    it("gives the row of a pure Seller's Channel the pool of the Store where the Seller sells", async () => {
+        const ofSeller = await createAccount('of-seller', defaultPoolId);
+        const ofMarketplaceSeller = await createAccount('of-marketplace-seller', defaultPoolId);
+        const seller = await connection()
+            .getRepository(Seller)
+            .save(new Seller({ name: 'Pure seller' }));
+        const salesChannels = connection().getRepository(SalesChannel);
+        const queryRunner = connection().createQueryRunner();
+        try {
+            await queryRunner.createTable(
+                new Table({
+                    name: 'v4_seller_channel',
+                    columns: [
+                        { name: 'channelId', type: 'int', isPrimary: true },
+                        { name: 'sellerId', type: 'int' },
+                        { name: 'kind', type: 'varchar', length: '32' },
+                    ],
+                }),
+            );
+            await queryRunner.query(
+                `INSERT INTO v4_seller_channel VALUES (${secondStoreId}, ${Number(seller.id)}, 'seller'), ` +
+                    `(${firstStoreId}, ${Number(seller.id)}, 'seller')`,
+            );
+            await salesChannels.update(secondStoreId, { storeId: otherStoreId });
+            await salesChannels.update(firstStoreId, { storeId: 1 });
+            await createJoinTable(queryRunner, [
+                [ofSeller.id, 1],
+                [ofSeller.id, secondStoreId],
+                [ofMarketplaceSeller.id, firstStoreId],
+            ]);
+            const result = await migratePoolScopedEntity(queryRunner, BuyerAccount, {
+                channelJoinTable: JOIN_TABLE,
+                linkEntity: BuyerAccountStore,
+            });
+            expect(result).toEqual({ assigned: 2, linked: 2, conflicts: [] });
+        } finally {
+            await salesChannels.update(secondStoreId, { storeId: secondStoreId });
+            await salesChannels.update(firstStoreId, { storeId: firstStoreId });
+            await queryRunner.dropTable('v4_seller_channel', true);
+            await dropJoinTable(queryRunner);
+            await queryRunner.release();
+        }
+        const accounts = connection().getRepository(BuyerAccount);
+        expect((await accounts.findOneByOrFail({ id: ofSeller.id })).poolId).toBe(otherPoolId);
+        expect(await linkedStoreIds(ofSeller)).toEqual([otherStoreId]);
+        expect((await accounts.findOneByOrFail({ id: ofMarketplaceSeller.id })).poolId).toBe(defaultPoolId);
+        expect(await linkedStoreIds(ofMarketplaceSeller)).toEqual([1]);
+    });
+
+    it('reports a row whose Channels have no Store', async () => {
+        const storeless = await createAccount('storeless', defaultPoolId);
+        const queryRunner = connection().createQueryRunner();
+        try {
+            await createJoinTable(queryRunner, [
+                [storeless.id, 1],
+                [storeless.id, 9999],
+            ]);
+            const result = await migratePoolScopedEntity(queryRunner, BuyerAccount, {
+                channelJoinTable: JOIN_TABLE,
+                linkEntity: BuyerAccountStore,
+            });
+            expect(result).toEqual({
+                assigned: 0,
+                linked: 0,
+                conflicts: [{ id: String(storeless.id), poolIds: [] }],
+            });
+        } finally {
+            await dropJoinTable(queryRunner);
+            await queryRunner.release();
+        }
     });
 });

@@ -1,4 +1,7 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DefaultJobQueuePlugin, DefaultSearchPlugin, mergeConfig } from '@vendure/core';
+import { E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import {
     createTestEnvironment,
     searchContractCases,
@@ -9,9 +12,6 @@ import {
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { TestSearchVisibilityPlugin } from './fixtures/test-plugins/search-visibility-test-plugin';
 import { awaitRunningJobs } from './utils/await-running-jobs';
@@ -74,6 +74,8 @@ describe('Search plugin contract: DefaultSearchPlugin', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several SalesChannels, a Shop API request names one: the default, unless a test names another
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         fixture = await setUpSearchContractFixture(env);
     }, TEST_SETUP_TIMEOUT_MS);
 

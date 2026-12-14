@@ -9,6 +9,7 @@ import { Link } from '@tanstack/react-router';
 import { SortingState } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
 import { ReactNode, useRef, useState } from 'react';
+
 import { DeleteFacetValuesBulkAction } from './facet-value-bulk-actions.js';
 
 const pageId = 'facet-values-table';
@@ -66,11 +67,7 @@ export function FacetValuesTable({
             title={title}
             actions={
                 readOnly ? undefined : (
-                    <Button
-                        render={<Link to={`/facets/${facetId}/values/new`} />}
-                        variant="outline"
-                        size="sm"
-                    >
+                    <Button render={<Link to={`/facets/${facetId}/values/new`} />} variant="outline">
                         <PlusIcon />
                         <Trans>Add facet value</Trans>
                     </Button>

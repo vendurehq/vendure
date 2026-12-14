@@ -10,6 +10,7 @@ import { Trans } from '@lingui/react/macro';
 import { AnyRoute, useNavigate } from '@tanstack/react-router';
 import { ResultOf, VariablesOf } from 'gql.tada';
 import { ControllerRenderProps, FieldPath, FieldValues } from 'react-hook-form';
+
 import {
     FieldInfo,
     getEntityName,
@@ -24,6 +25,7 @@ import {
     PageLayout,
     PageTitle,
 } from '../layout-engine/page-layout.js';
+
 import { DetailEntityPath } from './page-types.js';
 
 /**
@@ -58,7 +60,8 @@ export interface DetailPageProps<
     route: AnyRoute;
     /**
      * @description
-     * The title of the page.
+     * The title of the page. It is the page's `h1` for screen readers and is
+     * not shown: the last breadcrumb names the page.
      */
     title: (entity: ResultOf<T>[EntityField]) => string;
     /**

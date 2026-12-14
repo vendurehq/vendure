@@ -124,6 +124,7 @@ msgstr "هذه الوجهة موجودة على الجهاز المحلي. أي 
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "يؤدي هذا إلى إلغاء وصول العميل فورًا. سيحتاج العميل إلى التفويض مرة أخرى لإعادة الاتصال."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "الوقت"
 

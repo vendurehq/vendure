@@ -8,10 +8,9 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
-import { getStoreIdOfChannel } from '../utils/owner-scope';
 
 /**
  * The report, its findings and their fixes are the generated Admin API types, so the service, the
@@ -24,27 +23,44 @@ export type {
     StoreReadinessReport,
 } from '@vendure/common/lib/generated-types';
 
-/** What a check that runs once per Channel receives. */
-export interface ChannelReadinessInput {
-    /** A context for the Channel being checked. */
+/** What a check that runs once per Store receives. */
+export interface StoreReadinessInput {
+    /** A context for the Store being checked, in its default Market and default SalesChannel. */
     ctx: RequestContext;
-    /** The Store of the caller's request, whose tool calls a fix makes. */
-    callerStoreId: ID;
+    /** The Store of the caller's request, whose tool calls a fix makes. None in a global context without a Store. */
+    callerStoreId: ID | undefined;
     /**
-     * A new context for the Channel. Core caches the active tax zone per context, so each sample order
+     * A new context for the Store. Core caches the active tax zone per context, so each sample order
      * is priced with a context of its own.
      */
     newContext: () => Promise<RequestContext>;
-    /** The Channel, with its default Zones loaded. */
-    channel: Channel;
-    /** The Markets of the Channel's Store, with their stock locations, default tax Zone and countries. */
+    /** The Store being checked. */
+    store: Store;
+    /** The ID of the Store being checked. */
+    storeId: ID;
+    /** The Markets of the Store, with their stock locations, default tax Zone and countries. */
     markets: Market[];
-    /** The Market which mirrors the Channel, so the Channel checks cover its tax settings. */
-    defaultMarketId?: ID | null;
+    /**
+     * The default Market of the Store: the Market `store.defaultMarketId` names, else the first. It
+     * holds the currency, the tax settings and the default Zones that the Store-wide checks read.
+     * Undefined when the Store has no Market.
+     */
+    defaultMarket: Market | undefined;
     /** Every Zone, with its members, which the tax zone strategy chooses from. */
     allZones: Zone[];
-    /** The Zones the Channel ships to: every Zone with at least one enabled country, with its members. */
+    /** The Zones the Store ships to: every Zone with at least one enabled country, with its members. */
     shippingZones: Zone[];
+}
+
+/** The default Market of a Store, from the Store's Markets. */
+export function pickDefaultMarket(
+    store: Pick<Store, 'defaultMarketId'>,
+    markets: Market[],
+): Market | undefined {
+    return (
+        markets.find(market => idsAreEqual(market.id, store.defaultMarketId)) ??
+        (markets.length ? markets[0] : undefined)
+    );
 }
 
 /**
@@ -57,8 +73,7 @@ export interface ChannelReadinessInput {
  * @since 4.0.0
  */
 export const STORE_READINESS_FIX_TOOLS = [
-    'set_active_channel',
-    'update_channel',
+    'set_active_store',
     'list_zones',
     'update_zone',
     'enable_countries',
@@ -83,26 +98,24 @@ export function adminToolPath(tool: (typeof STORE_READINESS_FIX_TOOLS)[number]):
 }
 
 /**
- * Fixes that create or list entities of a Channel act on the caller's active Channel. When the
- * finding is about another Channel, the fixes start by switching to it.
+ * Fixes that create or list entities of a Store act on the caller's active Store. When the finding
+ * is about another Store, the fixes start by switching to it.
  */
-export function inChannel(input: ChannelReadinessInput, fixes: StoreReadinessFix[]): StoreReadinessFix[] {
-    if (fixes.length === 0 || idsAreEqual(input.callerStoreId, getStoreIdOfChannel(input.channel.id))) {
+export function inStore(input: StoreReadinessInput, fixes: StoreReadinessFix[]): StoreReadinessFix[] {
+    if (
+        fixes.length === 0 ||
+        (input.callerStoreId != null && idsAreEqual(input.callerStoreId, input.storeId))
+    ) {
         return fixes;
     }
     return [
         {
-            path: adminToolPath('set_active_channel'),
-            input: { channelToken: input.channel.token },
-            description: `Switch to channel "${input.channel.code}", which this finding is about.`,
+            path: adminToolPath('set_active_store'),
+            input: { id: input.storeId },
+            description: `Switch to store "${input.store.code}", which this finding is about.`,
         },
         ...fixes,
     ];
-}
-
-/** The Markets whose tax settings the Channel checks don't cover. */
-export function additionalMarkets({ markets, defaultMarketId }: ChannelReadinessInput): Market[] {
-    return markets.filter(market => defaultMarketId == null || !idsAreEqual(market.id, defaultMarketId));
 }
 
 /** Zone members are Regions. Only countries count as places an order can ship to. */
@@ -113,7 +126,7 @@ export function countryMembers(zone: Zone) {
 /** Where a finding points and how to follow it up, besides its code and message. */
 export type FindingTarget = Pick<
     StoreReadinessFinding,
-    'channelId' | 'zoneId' | 'countryCode' | 'taxCategoryId' | 'dashboardUrl'
+    'storeId' | 'zoneId' | 'countryCode' | 'taxCategoryId' | 'dashboardUrl'
 >;
 
 /**

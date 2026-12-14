@@ -124,6 +124,7 @@ msgstr "この送信先はローカルマシン上にあります。そのマシ
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "これにより、クライアントのアクセスが直ちに取り消されます。再接続するには、クライアントは再度認可する必要があります。"
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "時刻"
 

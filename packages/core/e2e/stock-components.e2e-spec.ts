@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     DefaultJobQueuePlugin,
@@ -15,9 +18,6 @@ import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
@@ -29,10 +29,10 @@ import {
     createFulfillmentDocument,
     createPromotionDocument,
     deletePromotionDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 // The database ids of the variants of e2e-products-kits.csv
@@ -246,10 +246,13 @@ const adminOrderFragment = graphqlAdmin(`
         lineGroups {
             id
             quantity
+            unitPrice
+            linePrice
         }
         lines {
             id
             quantity
+            linePrice
             group {
                 id
             }
@@ -624,6 +627,32 @@ describe('Kits as order line groups', () => {
             expect(order.lineGroups[0].linePrice).toBe(10000);
         });
 
+        it('rounds the group unit price once from the line prices', async () => {
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: KIT_THREE, price: 4000 }],
+            });
+            try {
+                const client = await customerClient(CUSTOMER_A);
+
+                const order = await addItem(client, KIT_THREE, 2);
+
+                // Line shares 2667, 2667 and 2666 give the rounded unit prices 1334, 1334 and 1333
+                expect(order.lines.map((l: any) => l.linePrice).sort()).toEqual([2666, 2667, 2667]);
+                expect(order.lineGroups[0]).toMatchObject({
+                    quantity: 2,
+                    unitPrice: 4000,
+                    linePrice: 8000,
+                    // 9333 does not divide by 2: the unit price is rounded once
+                    unitPriceWithTax: 4667,
+                    linePriceWithTax: 9333,
+                });
+            } finally {
+                await adminClient.query(updateProductVariantsDocument, {
+                    input: [{ id: KIT_THREE, price: 10000 }],
+                });
+            }
+        });
+
         it('taxes each component line with the TaxCategory of its component', async () => {
             const client = await customerClient(CUSTOMER_A);
 
@@ -635,7 +664,7 @@ describe('Kits as order line groups', () => {
         });
 
         it('spreads a gross kit price when the prices include tax', async () => {
-            await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: true } });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
             try {
                 const client = await customerClient(CUSTOMER_A);
 
@@ -645,9 +674,7 @@ describe('Kits as order line groups', () => {
                 expect(lineOf(order, B)).toMatchObject({ linePriceWithTax: 5000, linePrice: 4545 });
                 expect(order.lineGroups[0].linePriceWithTax).toBe(10000);
             } finally {
-                await adminClient.query(updateChannelDocument, {
-                    input: { id: 'T_1', pricesIncludeTax: false },
-                });
+                await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: false });
             }
         });
 
@@ -730,6 +757,40 @@ describe('Kits as order line groups', () => {
             });
             const placed = await adminOrder(order.id);
             expect(placed.lineGroups.map((g: any) => g.quantity)).toEqual([2]);
+        });
+
+        it('keeps the group unit price when one kit of the lines is cancelled', async () => {
+            const order = await placeOrder([[KIT, 2]]);
+            const lines = await placedOrderLines(order.id);
+
+            const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                input: {
+                    orderId: order.id,
+                    lines: lines.map(l => ({ orderLineId: l.id, quantity: l.quantity / 2 })),
+                    reason: 'test',
+                },
+            });
+            expect((cancelOrder as any).errorCode).toBeUndefined();
+
+            const placed = await adminOrder(order.id);
+            // The group keeps 2 kits, but its lines have the units of 1 kit
+            expect(quantities(placed)).toEqual({ [A]: 1, [B]: 2, [C]: 1 });
+            expect(placed.lineGroups[0]).toMatchObject({ quantity: 2, unitPrice: 10000, linePrice: 10000 });
+        });
+
+        it('adds the unit price of a fully cancelled line to the group unit price', async () => {
+            const order = await placeOrder([[KIT, 2]]);
+            const lineA = (await placedOrderLines(order.id)).find(l => l.productVariant.id === A)!;
+
+            const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                input: { orderId: order.id, lines: [{ orderLineId: lineA.id, quantity: 2 }], reason: 'test' },
+            });
+            expect((cancelOrder as any).errorCode).toBeUndefined();
+
+            const placed = await adminOrder(order.id);
+            expect(quantities(placed)).toEqual({ [A]: 0, [B]: 4, [C]: 2 });
+            // A 25.00 (its unit price), B 2 × 25.00 and C 25.00
+            expect(placed.lineGroups[0]).toMatchObject({ quantity: 2, unitPrice: 10000, linePrice: 15000 });
         });
 
         it('changes the units of a kit with modifyOrder, and refuses a component line by itself', async () => {

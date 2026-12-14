@@ -1,5 +1,6 @@
 import { useRoles } from '@/vdb/hooks/use-roles.js';
 import { useLingui } from '@lingui/react/macro';
+
 import { MultiSelect } from './multi-select.js';
 
 export interface RoleSelectorProps<T extends boolean> {
@@ -34,7 +35,6 @@ export function RoleSelector<T extends boolean>(props: RoleSelectorProps<T>) {
             multiple={multiple}
             items={items}
             placeholder={t`Select a role`}
-            searchPlaceholder={t`Search roles...`}
             showSearch
         />
     );

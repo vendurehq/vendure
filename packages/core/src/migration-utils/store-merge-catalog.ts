@@ -4,8 +4,8 @@ import { CollectionTranslation } from '../entity/collection/collection-translati
 import { Collection } from '../entity/collection/collection.entity';
 import { ListingStatus } from '../entity/listing/listing.entity';
 import { Market } from '../entity/market/market.entity';
-import { Product } from '../entity/product/product.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
+import { Product } from '../entity/product/product.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import { StoreGlobalCatalog } from '../entity/store/store.entity';
 import { storeCatalogCondition } from '../service/helpers/channel-assignment/store-catalog-membership';

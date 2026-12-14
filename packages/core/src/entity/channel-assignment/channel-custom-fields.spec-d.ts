@@ -6,7 +6,7 @@ import { CustomFacetFields, CustomStockLocationFields } from '../custom-entity-f
 import { Facet } from '../facet/facet.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 
-import { FacetChannel } from './channel-assignment.entities';
+import { FacetStore } from './channel-assignment.entities';
 
 // Augmentations apply to the whole type-check program, so a type which no other code constructs is
 // augmented, with optional fields.
@@ -22,7 +22,7 @@ declare const facet: Facet;
 declare const stockLocation: StockLocation;
 
 // #490: Store-scoped custom fields are declared and read like other custom fields: entities loaded
-// with a RequestContext have the values of its Channel on `customFields`.
+// with a RequestContext have the values of its Store on `customFields`.
 describe('Store-scoped custom fields of Facet (#490)', () => {
     it('are part of customFields, like other custom fields', () => {
         expectTypeOf(facet.customFields.channelNote).toEqualTypeOf<string | null | undefined>();
@@ -46,10 +46,10 @@ describe('Store-scoped custom fields of Facet (#490)', () => {
     });
 
     it('are typed on the assignment row', () => {
-        expectTypeOf<FacetChannel['customFields']>().toEqualTypeOf<Partial<CustomFacetFields>>();
+        expectTypeOf<FacetStore['customFields']>().toEqualTypeOf<Partial<CustomFacetFields>>();
     });
 
-    it('are typed per entity on every ChannelAware entity with an assignment entity', () => {
+    it('are typed per entity on every entity with a Store assignment entity', () => {
         expectTypeOf(stockLocation.getChannelCustomFields(ctx)).toEqualTypeOf<
             Promise<Partial<CustomStockLocationFields> | undefined>
         >();

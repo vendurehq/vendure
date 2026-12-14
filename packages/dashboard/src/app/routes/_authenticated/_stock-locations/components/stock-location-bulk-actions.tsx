@@ -14,7 +14,11 @@ import { useState } from 'react';
 
 import { DeleteStockLocationsDialog } from './delete-stock-locations-dialog.js';
 
-export const DeleteStockLocationsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const DeleteStockLocationsBulkAction: BulkActionComponent<any> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     const { refetchPaginatedList } = usePaginatedList();
     const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -25,15 +29,12 @@ export const DeleteStockLocationsBulkAction: BulkActionComponent<any> = ({ selec
                 onClick={() => setDialogOpen(true)}
                 label={<Trans>Delete</Trans>}
                 icon={TrashIcon}
-                className="text-destructive"
-                // Keep the dropdown open so opening the dialog in the same tick doesn't race with
-                // the menu unmounting (which would prevent the dialog from mounting).
-                closeOnClick={false}
+                variant="destructive"
             />
             <DeleteStockLocationsDialog
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
-                selection={selection}
+                selection={selectedRowIds.map(id => ({ id }))}
                 onSuccess={() => {
                     refetchPaginatedList();
                     table.resetRowSelection();
@@ -43,8 +44,11 @@ export const DeleteStockLocationsBulkAction: BulkActionComponent<any> = ({ selec
     );
 };
 
-export const AssignStockLocationsToStoresBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
-    const count = selection.length;
+export const AssignStockLocationsToStoresBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -67,7 +71,7 @@ export const AssignStockLocationsToStoresBulkAction: BulkActionComponent<any> = 
             mutationFn={storeIds =>
                 api.mutate(assignStockLocationsToStoresDocument, {
                     input: {
-                        stockLocationIds: selection.map(s => s.id),
+                        stockLocationIds: selectedRowIds,
                         storeIds,
                     },
                 })
@@ -80,8 +84,11 @@ export const AssignStockLocationsToStoresBulkAction: BulkActionComponent<any> = 
     );
 };
 
-export const RemoveStockLocationsFromStoresBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
-    const count = selection.length;
+export const RemoveStockLocationsFromStoresBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -104,7 +111,7 @@ export const RemoveStockLocationsFromStoresBulkAction: BulkActionComponent<any> 
             mutationFn={storeIds =>
                 api.mutate(removeStockLocationsFromStoresDocument, {
                     input: {
-                        stockLocationIds: selection.map(s => s.id),
+                        stockLocationIds: selectedRowIds,
                         storeIds,
                     },
                 })

@@ -2,6 +2,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Card, CardContent } from '@/vdb/components/ui/card.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, VariablesOf } from '@/vdb/graphql/graphql.js';
 import { cn } from '@/vdb/lib/utils.js';
@@ -9,7 +10,6 @@ import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Loader2 } from 'lucide-react';
 import * as React from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
@@ -80,13 +80,13 @@ export function ForgotPasswordForm({ className, ...props }: ForgotPasswordFormPr
                     {submittedEmailAddress ? (
                         <div className="flex flex-col items-center text-center gap-6">
                             <div className="flex flex-col items-center text-center gap-1">
-                                <h1 className="text-2xl font-semibold tracking-tight">
+                                <h1 className="text-style-page-title">
                                     <Trans>Check your email</Trans>
                                 </h1>
                                 <p className="text-sm text-muted-foreground">
                                     <Trans>
-                                        If an account exists for {submittedEmailAddress}, you will receive
-                                        an email with a link to reset your password.
+                                        If an account exists for {submittedEmailAddress}, you will receive an
+                                        email with a link to reset your password.
                                     </Trans>
                                 </p>
                             </div>
@@ -101,13 +101,13 @@ export function ForgotPasswordForm({ className, ...props }: ForgotPasswordFormPr
                                 onSubmit={form.handleSubmit(data => requestPasswordReset(data))}
                             >
                                 <div className="flex flex-col items-center text-center gap-1">
-                                    <h1 className="text-2xl font-semibold tracking-tight">
+                                    <h1 className="text-style-page-title">
                                         <Trans>Forgot your password?</Trans>
                                     </h1>
                                     <p className="text-sm text-muted-foreground">
                                         <Trans>
-                                            Enter your email address and we will send you a link to reset
-                                            your password
+                                            Enter your email address and we will send you a link to reset your
+                                            password
                                         </Trans>
                                     </p>
                                 </div>
@@ -132,7 +132,7 @@ export function ForgotPasswordForm({ className, ...props }: ForgotPasswordFormPr
                                     <Button type="submit" className="w-full" disabled={isPending}>
                                         {isPending ? (
                                             <>
-                                                <Loader2 className="animate-spin" />
+                                                <Spinner />
                                                 <Trans>Please wait</Trans>
                                             </>
                                         ) : (

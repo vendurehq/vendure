@@ -1,9 +1,9 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { AnonymousSession, mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createStore, createTestEnvironment, TestServer } from '@vendure/testing';
 import { gql } from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpPlugin } from '../src/plugin';
 import { McpPluginOptions } from '../src/types';
 
@@ -30,7 +30,7 @@ const TOKEN_SECRET = 'mcp-transport-secret-0000000000000000000000';
 const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
-const CHANNEL_TOKEN_HEADER = 'vendure-token';
+const SALES_CHANNEL_TOKEN_HEADER = 'vendure-sales-channel-token';
 
 /** Anonymous session rows are the thing an unmetered public endpoint accumulates, so tests count them. */
 const countAnonymousSessions = (server: TestServer) =>
@@ -147,7 +147,7 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
         const defaultChannelId = defaultCall.body.result.structuredContent.channelId;
 
         const scoped = await postMcp(baseUrl(), 'shop', callTool('shop_ping', {}, 2), {
-            headers: { [CHANNEL_TOKEN_HEADER]: secondChannelToken as string },
+            headers: { [SALES_CHANNEL_TOKEN_HEADER]: secondChannelToken as string },
         });
         const scopedChannelId = scoped.body.result.structuredContent.channelId;
         expect(scopedChannelId).toBeTruthy();

@@ -1,15 +1,15 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     LanguageCode,
     StoreGlobalCatalog as StoreGlobalCatalogInput,
+    StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import { Product, ProductVariant, TransactionalConnection } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
 
@@ -20,12 +20,14 @@ describe('Slug and SKU uniqueness per Store', () => {
     const ALL_TOKEN = 'scope-all';
     const SELECTED_TOKEN = 'scope-selected';
     const OTHER_TOKEN = 'scope-other';
+    // The global context names no Store: it makes and reads global data
+    const GLOBAL: string | null = null;
 
-    const channelIds: Record<string, string> = {};
-    const assignProducts = graphql(`
-        mutation ScopeAssignProducts($input: AssignProductsToChannelInput!) {
-            assignProductsToChannel(input: $input) {
-                id
+    const storeIds: Record<string, string> = {};
+    const listProducts = graphql(`
+        mutation ScopeListProducts($input: SetProductsStoreListingInput!) {
+            setProductsStoreListing(input: $input) {
+                productId
             }
         }
     `);
@@ -36,12 +38,10 @@ describe('Slug and SKU uniqueness per Store', () => {
             }
         }
     `);
-    const updateChannel = graphql(`
-        mutation ScopeUpdateChannel($input: UpdateChannelInput!) {
-            updateChannel(input: $input) {
-                ... on Channel {
-                    id
-                }
+    const updateStore = graphql(`
+        mutation ScopeUpdateStore($input: UpdateStoreInput!) {
+            updateStore(input: $input) {
+                id
             }
         }
     `);
@@ -145,31 +145,31 @@ describe('Slug and SKU uniqueness per Store', () => {
             .update(raw(productId), { ownerStoreId: null, ownerSellerId: 1 });
     }
 
-    async function newProduct(token: string, slug: string) {
-        adminClient.setChannelToken(token);
+    async function newProduct(token: string | null, slug: string) {
+        adminClient.setSalesChannelToken(token);
         const { createProduct: p } = await adminClient.query(createProduct, {
             input: { translations: translations(slug) },
         });
         return p;
     }
 
-    async function newCollection(token: string, slug: string) {
-        adminClient.setChannelToken(token);
+    async function newCollection(token: string | null, slug: string) {
+        adminClient.setSalesChannelToken(token);
         const { createCollection: c } = await adminClient.query(createCollection, {
             input: { filters: [], translations: translations(slug) },
         });
         return c;
     }
 
-    async function rename(token: string, id: string, slug: string) {
-        adminClient.setChannelToken(token);
+    async function rename(token: string | null, id: string, slug: string) {
+        adminClient.setSalesChannelToken(token);
         return adminClient.query(updateProduct, {
             input: { id, translations: [{ languageCode: LanguageCode.en, slug }] },
         });
     }
 
-    async function newVariant(token: string, productId: string, sku: string) {
-        adminClient.setChannelToken(token);
+    async function newVariant(token: string | null, productId: string, sku: string) {
+        adminClient.setSalesChannelToken(token);
         const { createProductVariants } = await adminClient.query(createVariants, {
             input: [{ productId, sku, translations: [{ languageCode: LanguageCode.en, name: sku }] }],
         });
@@ -210,9 +210,9 @@ describe('Slug and SKU uniqueness per Store', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            channelIds[token] = createdStore.storeId;
+            storeIds[token] = createdStore.storeId;
             if (token === ALL_TOKEN) {
-                await adminClient.query(updateChannel, {
+                await adminClient.query(updateStore, {
                     input: {
                         id: createdStore.storeId,
                         globalCatalog: StoreGlobalCatalogInput.ALL,
@@ -228,7 +228,7 @@ describe('Slug and SKU uniqueness per Store', () => {
 
     describe('slugs', () => {
         it('a Store product cannot take the slug of a global product listed in the Store', async () => {
-            await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'global-chair');
+            await newProduct(GLOBAL, 'global-chair');
             expect((await newProduct(ALL_TOKEN, 'global-chair')).slug).toBe('global-chair-2');
             // The SELECTED Store does not list it
             expect((await newProduct(SELECTED_TOKEN, 'global-chair')).slug).toBe('global-chair');
@@ -236,29 +236,29 @@ describe('Slug and SKU uniqueness per Store', () => {
 
         it('renaming a global product names the Store in which it clashes', async () => {
             await newProduct(ALL_TOKEN, 'store-lamp');
-            const global = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'plain-lamp');
-            await expect(rename(E2E_DEFAULT_CHANNEL_TOKEN, global.id, 'store-lamp')).rejects.toThrow(
+            const global = await newProduct(GLOBAL, 'plain-lamp');
+            await expect(rename(GLOBAL, global.id, 'store-lamp')).rejects.toThrow(
                 slugTaken('store-lamp'),
             );
         });
 
         it('creating a global product with the slug of a Store product names the Store', async () => {
             await newProduct(ALL_TOKEN, 'store-desk');
-            await expect(newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'store-desk')).rejects.toThrow(
+            await expect(newProduct(GLOBAL, 'store-desk')).rejects.toThrow(
                 slugTaken('store-desk'),
             );
         });
 
         it('only the requested slug is rejected, a taken suffix is skipped', async () => {
-            await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'suffixed');
+            await newProduct(GLOBAL, 'suffixed');
             await newProduct(ALL_TOKEN, 'suffixed-2');
-            expect((await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'suffixed')).slug).toBe('suffixed-3');
+            expect((await newProduct(GLOBAL, 'suffixed')).slug).toBe('suffixed-3');
         });
 
         it('a global product cannot take the slug of a Seller product in a Store', async () => {
             const owned = await newProduct(ALL_TOKEN, 'seller-bench');
             await makeSellerOwned(owned.id);
-            await expect(newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'seller-bench')).rejects.toThrow(
+            await expect(newProduct(GLOBAL, 'seller-bench')).rejects.toThrow(
                 slugTaken('seller-bench'),
             );
         });
@@ -266,28 +266,28 @@ describe('Slug and SKU uniqueness per Store', () => {
         it('a global product may take the slug of a Store which does not list it', async () => {
             await newProduct(OTHER_TOKEN, 'other-sofa');
             // Only the Stores which list a global product count. The ALL Store has no such slug.
-            const global = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'other-sofa');
+            const global = await newProduct(GLOBAL, 'other-sofa');
             expect(global.slug).toBe('other-sofa');
         });
 
         it('two global products listed in the same Store get a suffix', async () => {
-            await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'global-twin');
-            expect((await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'global-twin')).slug).toBe('global-twin-2');
+            await newProduct(GLOBAL, 'global-twin');
+            expect((await newProduct(GLOBAL, 'global-twin')).slug).toBe('global-twin-2');
         });
 
         it('a global context finds the global product before a Store product', async () => {
             // The Store product is older
             await newProduct(OTHER_TOKEN, 'find-me');
-            const global = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'find-me');
+            const global = await newProduct(GLOBAL, 'find-me');
             expect(global.slug).toBe('find-me');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL);
             expect((await adminClient.query(productBySlug, { slug: 'find-me' })).product?.id).toBe(global.id);
         });
 
         it('slugForEntity counts the global products the Store lists', async () => {
-            await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'suggest-me');
+            await newProduct(GLOBAL, 'suggest-me');
             const suggest = async (token: string) => {
-                adminClient.setChannelToken(token);
+                adminClient.setSalesChannelToken(token);
                 const result = await adminClient.query(slugForEntity, {
                     input: { entityName: 'Product', fieldName: 'slug', inputValue: 'suggest me' },
                 });
@@ -298,10 +298,14 @@ describe('Slug and SKU uniqueness per Store', () => {
         });
 
         it('renaming into the slug of a global product listed by a row in a SELECTED Store', async () => {
-            const global = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'rowed-stool');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignProducts, {
-                input: { channelId: channelIds[SELECTED_TOKEN], productIds: [global.id] },
+            const global = await newProduct(GLOBAL, 'rowed-stool');
+            adminClient.setSalesChannelToken(GLOBAL);
+            await adminClient.query(listProducts, {
+                input: {
+                    storeIds: [storeIds[SELECTED_TOKEN]],
+                    productIds: [global.id],
+                    status: StoreListingStatus.LISTED,
+                },
             });
             const own = await newProduct(SELECTED_TOKEN, 'own-stool');
             const { updateProduct: renamed } = await rename(SELECTED_TOKEN, own.id, 'rowed-stool');
@@ -309,29 +313,29 @@ describe('Slug and SKU uniqueness per Store', () => {
         });
 
         it('a Store context finds the Store product by slug', async () => {
-            await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'two-owners');
+            await newProduct(GLOBAL, 'two-owners');
             const own = await newProduct(SELECTED_TOKEN, 'two-owners');
             expect(own.slug).toBe('two-owners');
-            adminClient.setChannelToken(SELECTED_TOKEN);
+            adminClient.setSalesChannelToken(SELECTED_TOKEN);
             const { product } = await adminClient.query(productBySlug, { slug: 'two-owners' });
             expect(product?.id).toBe(own.id);
         });
 
         it('without an ALL Store, a global product ignores the slugs of Stores', async () => {
             const setAll = (globalCatalog: StoreGlobalCatalogInput) => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                return adminClient.query(updateChannel, {
-                    input: { id: channelIds[ALL_TOKEN], globalCatalog },
+                adminClient.setSalesChannelToken(GLOBAL);
+                return adminClient.query(updateStore, {
+                    input: { id: storeIds[ALL_TOKEN], globalCatalog },
                 });
             };
             await newProduct(SELECTED_TOKEN, 'no-all-chest');
             await setAll(StoreGlobalCatalogInput.SELECTED);
             try {
                 // The default Store of a new install is ALL, which does not count
-                expect((await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'no-all-chest')).slug).toBe(
+                expect((await newProduct(GLOBAL, 'no-all-chest')).slug).toBe(
                     'no-all-chest',
                 );
-                expect((await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'no-all-chest')).slug).toBe(
+                expect((await newProduct(GLOBAL, 'no-all-chest')).slug).toBe(
                     'no-all-chest-2',
                 );
             } finally {
@@ -340,9 +344,9 @@ describe('Slug and SKU uniqueness per Store', () => {
         });
 
         it('a Collection created in a global context under a Store Collection is the Store’s', async () => {
-            await newCollection(E2E_DEFAULT_CHANNEL_TOKEN, 'global-shelf');
+            await newCollection(GLOBAL, 'global-shelf');
             const parent = await newCollection(ALL_TOKEN, 'store-parent');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL);
             const { createCollection: child } = await adminClient.query(createCollection, {
                 input: { parentId: parent.id, filters: [], translations: translations('global-shelf') },
             });
@@ -351,9 +355,9 @@ describe('Slug and SKU uniqueness per Store', () => {
         });
 
         it('duplicating never rejects the generated slug of the copy', async () => {
-            const global = await newProduct(E2E_DEFAULT_CHANNEL_TOKEN, 'copied-chair');
-            const copySlug = async (token: string) => {
-                adminClient.setChannelToken(token);
+            const global = await newProduct(GLOBAL, 'copied-chair');
+            const copySlug = async (token: string | null) => {
+                adminClient.setSalesChannelToken(token);
                 const { duplicateEntity: result } = await adminClient.query(duplicateEntity, {
                     input: {
                         entityName: 'Product',
@@ -371,14 +375,14 @@ describe('Slug and SKU uniqueness per Store', () => {
             };
             expect(await copySlug(ALL_TOKEN)).toBe('copied-chair-copy');
             // The Store's copy holds the slug which the global copy would get
-            expect(await copySlug(E2E_DEFAULT_CHANNEL_TOKEN)).toBe('copied-chair-copy-2');
+            expect(await copySlug(GLOBAL)).toBe('copied-chair-copy-2');
         });
 
         it('collections follow the same rules', async () => {
-            await newCollection(E2E_DEFAULT_CHANNEL_TOKEN, 'global-sale');
+            await newCollection(GLOBAL, 'global-sale');
             expect((await newCollection(ALL_TOKEN, 'global-sale')).slug).toBe('global-sale-2');
             await newCollection(ALL_TOKEN, 'store-sale');
-            await expect(newCollection(E2E_DEFAULT_CHANNEL_TOKEN, 'store-sale')).rejects.toThrow(
+            await expect(newCollection(GLOBAL, 'store-sale')).rejects.toThrow(
                 slugTaken('store-sale'),
             );
         });
@@ -387,16 +391,16 @@ describe('Slug and SKU uniqueness per Store', () => {
     describe('SKUs', () => {
         // Each test makes its own Products and uses its own SKUs
         let n = 0;
-        const productIn = async (token: string) => (await newProduct(token, `sku-product-${++n}`)).id;
+        const productIn = async (token: string | null) => (await newProduct(token, `sku-product-${++n}`)).id;
 
         it('two Stores, and global data, can use the same SKU', async () => {
-            for (const token of [ALL_TOKEN, SELECTED_TOKEN, E2E_DEFAULT_CHANNEL_TOKEN]) {
+            for (const token of [ALL_TOKEN, SELECTED_TOKEN, GLOBAL]) {
                 expect((await newVariant(token, await productIn(token), 'SHARED')).sku).toBe('SHARED');
             }
         });
 
         it('a SKU is unique within a Store and within global data', async () => {
-            for (const token of [ALL_TOKEN, E2E_DEFAULT_CHANNEL_TOKEN]) {
+            for (const token of [ALL_TOKEN, GLOBAL]) {
                 const sku = `UNIQUE-${token}`;
                 await newVariant(token, await productIn(token), sku);
                 const other = await productIn(token);
@@ -430,7 +434,7 @@ describe('Slug and SKU uniqueness per Store', () => {
 
         it('rejects the same SKU twice in one bulk create, and creates neither', async () => {
             const productId = await productIn(SELECTED_TOKEN);
-            adminClient.setChannelToken(SELECTED_TOKEN);
+            adminClient.setSalesChannelToken(SELECTED_TOKEN);
             const input = {
                 productId,
                 sku: 'BULK',
@@ -444,14 +448,14 @@ describe('Slug and SKU uniqueness per Store', () => {
         });
 
         it('each Seller has its own SKUs', async () => {
-            await newVariant(E2E_DEFAULT_CHANNEL_TOKEN, await productIn(E2E_DEFAULT_CHANNEL_TOKEN), 'SELLER');
+            await newVariant(GLOBAL, await productIn(GLOBAL), 'SELLER');
             const first = await productIn(ALL_TOKEN);
             const second = await productIn(ALL_TOKEN);
             await makeSellerOwned(first);
             await makeSellerOwned(second);
             // The same SKU as global data
-            expect((await newVariant(E2E_DEFAULT_CHANNEL_TOKEN, first, 'SELLER')).sku).toBe('SELLER');
-            await expect(newVariant(E2E_DEFAULT_CHANNEL_TOKEN, second, 'SELLER')).rejects.toThrow(
+            expect((await newVariant(GLOBAL, first, 'SELLER')).sku).toBe('SELLER');
+            await expect(newVariant(GLOBAL, second, 'SELLER')).rejects.toThrow(
                 skuTaken('SELLER'),
             );
         });
@@ -459,7 +463,8 @@ describe('Slug and SKU uniqueness per Store', () => {
         it('numbers the copies of two variants which share a SKU', async () => {
             // Two of the four variants of the fixture product, as v3 allowed it
             await rawConnection().getRepository(ProductVariant).update([1, 2], { sku: 'TWIN' });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // Duplicating variants needs a Store, which the global context has not
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const skus = await duplicateSkus('T_1');
             expect(skus?.filter(sku => sku.startsWith('TWIN')).sort()).toEqual(['TWIN-copy', 'TWIN-copy-2']);
         });

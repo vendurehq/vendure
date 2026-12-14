@@ -55,7 +55,7 @@ export interface PresetDatabaseNotEmptyDetails {
     shippingMethods: number;
     paymentMethods: number;
     products: number;
-    channels: number;
+    stores: number;
     /** The preset recorded in the `vendure.seed.preset` sentinel, if one was applied. */
     appliedPreset?: string;
 }
@@ -187,8 +187,8 @@ function describeExisting(details: PresetDatabaseNotEmptyDetails): string {
     add(details.shippingMethods, 'shipping method', 'shipping methods');
     add(details.paymentMethods, 'payment method', 'payment methods');
     add(details.products, 'product', 'products');
-    if (details.channels > 1) {
-        parts.push(`${details.channels} channels`);
+    if (details.stores > 1) {
+        parts.push(`${details.stores} stores`);
     }
     return parts.join(', ');
 }

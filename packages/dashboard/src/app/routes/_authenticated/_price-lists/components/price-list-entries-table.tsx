@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { priceListEntriesQueryKey, usePriceListEntries } from '../hooks/use-price-list-entries.js';
 import { priceListEntriesDocument } from '../price-lists.graphql.js';
 import { PriceListEntryFormValue } from '../utils/price-list-input.js';
+
 import { PriceListEntryDialog } from './price-list-entry-dialog.js';
 
 export interface PriceListEntriesTableProps {
@@ -52,7 +53,7 @@ export function PriceListEntriesTable({
                 actions={
                     canEdit ? (
                         <Button type="button" variant="outline" onClick={() => openDialog()}>
-                            <PlusIcon className="size-4" />
+                            <PlusIcon />
                             <Trans>Add price</Trans>
                         </Button>
                     ) : undefined

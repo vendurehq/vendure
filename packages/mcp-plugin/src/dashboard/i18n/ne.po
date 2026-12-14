@@ -124,6 +124,7 @@ msgstr "यो गन्तव्य स्थानीय मेसिनमा
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "यसले तुरुन्तै क्लाइन्टको पहुँच रद्द गर्छ। पुनः जडान गर्न क्लाइन्टले फेरि प्राधिकरण गर्नुपर्नेछ।"
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "समय"
 

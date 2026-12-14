@@ -6,11 +6,11 @@ import { Buyer } from './product-variant-buyer-price-strategy';
 
 /**
  * @description
- * The default {@link OfferSelectionStrategy}: the cheapest offer with stock. When no offer has
- * stock, the cheapest offer. The shop's own offer wins a tie, and then the offer listed first.
- * With a buyer, the offers are compared by their buyer prices, and an offer with no buyer price is
- * not selected. An offer which the buyer can't buy for any reason but its stock (e.g. a price on
- * request) is not selected either.
+ * The default {@link OfferSelectionStrategy} selects the cheapest in-stock offer, or the cheapest
+ * offer overall when no offer has stock. The shop's own offer wins a tie, followed by the first
+ * offer in the list. When a buyer is present, offers are compared by their buyer prices, and an
+ * offer with no buyer price is excluded. Any offer the buyer cannot buy for a reason other than
+ * stock (such as price on request) is also excluded.
  *
  * @docsCategory products & stock
  * @docsPage OfferSelectionStrategy

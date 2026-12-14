@@ -1,8 +1,10 @@
 import type { ConfigurableFieldDef } from '@/vdb/framework/form-engine/form-engine-types.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { FormProvider, useForm } from 'react-hook-form';
+
 import { asField } from '../../../../.storybook/as-field.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
+
 import { SlugInput } from './slug-input.js';
 
 const meta = {
@@ -59,7 +61,7 @@ export const AutoGenerating: Story = {
                         <label className="text-sm font-medium mb-2 block">Name</label>
                         <input
                             {...form.register('name')}
-                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors"
+                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-control transition-colors"
                             placeholder="Enter product name"
                         />
                     </div>
@@ -100,7 +102,7 @@ export const WithExistingValue: Story = {
                         <label className="text-sm font-medium mb-2 block">Name</label>
                         <input
                             {...form.register('name')}
-                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors"
+                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-control transition-colors"
                             placeholder="Enter product name"
                         />
                     </div>
@@ -142,7 +144,7 @@ export const ManualEditing: Story = {
                         <label className="text-sm font-medium mb-2 block">Name</label>
                         <input
                             {...form.register('name')}
-                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm transition-colors"
+                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-control transition-colors"
                             placeholder="Enter product name"
                         />
                     </div>

@@ -1,10 +1,14 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     AdjustmentType,
     CurrencyCode,
     ErrorCode,
     HistoryEntryType,
     LanguageCode,
+    OwnerKind,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
@@ -33,15 +37,13 @@ import {
     createErrorResultGuard,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { freeShipping } from '../src/config/promotion/actions/free-shipping-action';
 import { orderFixedDiscount } from '../src/config/promotion/actions/order-fixed-discount-action';
 import { orderLineFixedDiscount } from '../src/config/promotion/actions/order-line-fixed-discount-action';
@@ -53,8 +55,6 @@ import { getTaxCategoryListDocument } from './graphql/admin-definitions';
 import { promotionFragment } from './graphql/fragments-admin';
 import { graphql as adminGraphql, FragmentOf, ResultOf, VariablesOf } from './graphql/graphql-admin';
 import {
-    assignProductToChannelDocument,
-    assignPromotionsToChannelDocument,
     cancelOrderDocument,
     createCustomerGroupDocument,
     createPromotionDocument,
@@ -85,6 +85,7 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { listProductsInStores } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 /**
@@ -132,6 +133,8 @@ describe('Promotions applied to Orders', () => {
     });
 
     type OrderSuccessResult = FragmentOf<typeof updatedOrderFragment> | FragmentOf<typeof testOrderFragment>;
+    /** The ids of the copies which copyPromotionsToStore() made, by the id of the original. */
+    const promotionCopies = new Map<string, string[]>();
     const orderResultGuard: ErrorResultGuard<OrderSuccessResult> = createErrorResultGuard(
         input => !!input.lines,
     );
@@ -171,6 +174,9 @@ describe('Promotions applied to Orders', () => {
             customerCount: 2,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         await getProducts();
         await createGlobalPromotions();
@@ -488,7 +494,7 @@ describe('Promotions applied to Orders', () => {
             ]);
         });
 
-        describe('coupon codes in other channels', () => {
+        describe('coupon codes in other Stores', () => {
             const OTHER_CHANNEL_TOKEN = 'other-channel';
             const OTHER_CHANNEL_COUPON_CODE = 'OTHER_CHANNEL_CODE';
 
@@ -505,7 +511,7 @@ describe('Promotions applied to Orders', () => {
 
                 await createPromotion({
                     enabled: true,
-                    name: 'Other Channel Promo',
+                    name: 'Other Store Promo',
                     couponCode: OTHER_CHANNEL_COUPON_CODE,
                     conditions: [],
                     actions: [freeOrderAction],
@@ -513,12 +519,12 @@ describe('Promotions applied to Orders', () => {
             });
 
             afterAll(() => {
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             // https://github.com/vendurehq/vendure/issues/1692
-            it('does not allow a couponCode from another channel', async () => {
-                shopClient.setChannelToken(OTHER_CHANNEL_TOKEN);
+            it('does not allow a couponCode from another Store', async () => {
+                shopClient.setSalesChannelToken(OTHER_CHANNEL_TOKEN);
                 const { applyCouponCode } = await shopClient.query(applyCouponCodeDocument, {
                     couponCode: OTHER_CHANNEL_COUPON_CODE,
                 });
@@ -879,7 +885,7 @@ describe('Promotions applied to Orders', () => {
         let taxIncludedStore: CreatedStore;
 
         beforeAll(async () => {
-            // Create a channel where the prices include tax, so we can ensure
+            // Create a Store where the prices include tax, so we can ensure
             // that PromotionActions are working as expected when taxes are included
             taxIncludedStore = await createStore(adminClient, {
                 code: 'tax-included-channel',
@@ -890,27 +896,16 @@ describe('Promotions applied to Orders', () => {
                 defaultLanguageCode: LanguageCode.en,
                 token: TAX_INCLUDED_CHANNEL_TOKEN,
             });
-            await adminClient.query(assignProductToChannelDocument, {
-                input: {
-                    channelId: taxIncludedStore.storeId,
-                    priceFactor: 1,
-                    productIds: products.map(p => p.id),
-                },
-            });
+            await listProductsInStores(
+                adminClient,
+                products.map(p => p.id),
+                [taxIncludedStore.storeId],
+            );
         });
 
         beforeEach(async () => {
             await shopClient.asAnonymousUser();
         });
-
-        async function assignPromotionToTaxIncludedChannel(promotionId: string | string[]) {
-            await adminClient.query(assignPromotionsToChannelDocument, {
-                input: {
-                    promotionIds: Array.isArray(promotionId) ? promotionId : [promotionId],
-                    channelId: taxIncludedStore.storeId,
-                },
-            });
-        }
 
         describe('orderPercentageDiscount', () => {
             const couponCode = '50%_off_order';
@@ -929,7 +924,7 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
@@ -937,7 +932,7 @@ describe('Promotions applied to Orders', () => {
             });
 
             it('prices exclude tax', async () => {
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,
                     quantity: 1,
@@ -956,7 +951,7 @@ describe('Promotions applied to Orders', () => {
             });
 
             it('prices include tax', async () => {
-                shopClient.setChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
                 const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,
                     quantity: 1,
@@ -989,7 +984,7 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,
                     quantity: 1,
@@ -1025,16 +1020,16 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
                 await deletePromotion(promotion.id);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             it('prices exclude tax', async () => {
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,
                     quantity: 1,
@@ -1055,7 +1050,7 @@ describe('Promotions applied to Orders', () => {
             });
 
             it('prices include tax', async () => {
-                shopClient.setChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
                 const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,
                     quantity: 1,
@@ -1074,7 +1069,7 @@ describe('Promotions applied to Orders', () => {
             });
 
             it('does not result in negative total when shipping is included', async () => {
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-100').id,
                     quantity: 1,
@@ -1149,7 +1144,7 @@ describe('Promotions applied to Orders', () => {
                         ],
                     },
                 });
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-1000').id,
                     quantity: 1,
@@ -1272,12 +1267,12 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
                 await deletePromotion(promotion.id);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             it('prices exclude tax', async () => {
@@ -1325,7 +1320,7 @@ describe('Promotions applied to Orders', () => {
             });
 
             it('prices include tax', async () => {
-                shopClient.setChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
                 await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-1000').id,
                     quantity: 1,
@@ -1393,12 +1388,12 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
                 await deletePromotion(promotion.id);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             it('prices exclude tax', async () => {
@@ -1423,7 +1418,7 @@ describe('Promotions applied to Orders', () => {
             });
 
             it('prices include tax', async () => {
-                shopClient.setChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
                 const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,
                     quantity: 1,
@@ -1449,10 +1444,10 @@ describe('Promotions applied to Orders', () => {
             const couponCode = 'FREE_SHIPPING';
             let promotion: PromotionFragment;
 
-            // The test shipping method needs to be created in each Channel, since ShippingMethods
-            // are ChannelAware
+            // The test shipping method needs to be created in each Store, since ShippingMethods
+            // are owned by a Store
             async function createTestShippingMethod(channelToken: string) {
-                adminClient.setChannelToken(channelToken);
+                adminClient.setSalesChannelToken(channelToken);
                 const result = await adminClient.query(createShippingMethodDocument, {
                     input: {
                         code: 'test-method',
@@ -1479,7 +1474,7 @@ describe('Promotions applied to Orders', () => {
                         ],
                     },
                 });
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 return result.createShippingMethod;
             }
 
@@ -1496,12 +1491,12 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
                 await deletePromotion(promotion.id);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             it('prices exclude tax', async () => {
@@ -1509,7 +1504,7 @@ describe('Promotions applied to Orders', () => {
                     productVariantId: getVariantBySlug('item-5000').id,
                     quantity: 1,
                 });
-                const method = await createTestShippingMethod(E2E_DEFAULT_CHANNEL_TOKEN);
+                const method = await createTestShippingMethod(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
                     id: [method.id],
                 });
@@ -1534,7 +1529,7 @@ describe('Promotions applied to Orders', () => {
             });
 
             it('prices include tax', async () => {
-                shopClient.setChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
                 const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,
                     quantity: 1,
@@ -1565,7 +1560,7 @@ describe('Promotions applied to Orders', () => {
 
             // https://github.com/vendurehq/vendure/pull/1150
             it('shipping discounts get correctly removed', async () => {
-                shopClient.setChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
                 const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,
                     quantity: 1,
@@ -1632,13 +1627,13 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel([promotion1.id, promotion2.id]);
+                await copyPromotionsToStore(taxIncludedStore.storeId, [promotion1, promotion2]);
             });
 
             afterAll(async () => {
                 await deletePromotion(promotion1.id);
                 await deletePromotion(promotion2.id);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             it('prices exclude tax', async () => {
@@ -1682,7 +1677,7 @@ describe('Promotions applied to Orders', () => {
             });
 
             it('prices include tax', async () => {
-                shopClient.setChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(TAX_INCLUDED_CHANNEL_TOKEN);
                 await shopClient.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-sale-1000').id,
                     quantity: 2,
@@ -2145,6 +2140,7 @@ describe('Promotions applied to Orders', () => {
                 const config = testConfig();
                 const shopApiUrl = `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(config.apiOptions.shopApiPath)}`;
                 const client = new SimpleGraphQLClient(config, shopApiUrl);
+                client.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await client.asAnonymousUser();
                 await client.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,
@@ -2617,7 +2613,7 @@ describe('Promotions applied to Orders', () => {
         let taxIncludedStore: CreatedStore;
 
         beforeAll(async () => {
-            // Create a channel where the prices include tax, so we can ensure
+            // Create a Store where the prices include tax, so we can ensure
             // that PromotionActions are working as expected when taxes are included
             taxIncludedStore = await createStore(adminClient, {
                 code: 'tax-included-channel-2',
@@ -2628,13 +2624,11 @@ describe('Promotions applied to Orders', () => {
                 defaultLanguageCode: LanguageCode.en,
                 token: TAX_INCLUDED_CHANNEL_TOKEN_2,
             });
-            await adminClient.query(assignProductToChannelDocument, {
-                input: {
-                    channelId: taxIncludedStore.storeId,
-                    priceFactor: 1,
-                    productIds: products.map(p => p.id),
-                },
-            });
+            await listProductsInStores(
+                adminClient,
+                products.map(p => p.id),
+                [taxIncludedStore.storeId],
+            );
             const item1000 = getVariantBySlug('item-1000')!;
             const promo100 = await createPromotion({
                 enabled: true,
@@ -2672,12 +2666,7 @@ describe('Promotions applied to Orders', () => {
                     },
                 ],
             });
-            await adminClient.query(assignPromotionsToChannelDocument, {
-                input: {
-                    promotionIds: [promo100.id, promo20.id],
-                    channelId: taxIncludedStore.storeId,
-                },
-            });
+            await copyPromotionsToStore(taxIncludedStore.storeId, [promo100, promo20]);
         });
 
         it('prices exclude tax', async () => {
@@ -2704,7 +2693,7 @@ describe('Promotions applied to Orders', () => {
         });
 
         it('prices include tax', async () => {
-            shopClient.setChannelToken(TAX_INCLUDED_CHANNEL_TOKEN_2);
+            shopClient.setSalesChannelToken(TAX_INCLUDED_CHANNEL_TOKEN_2);
             await shopClient.asAnonymousUser();
             const item1000 = getVariantBySlug('item-1000')!;
 
@@ -2797,7 +2786,7 @@ describe('Promotions applied to Orders', () => {
             const { promotion } = await adminClient.query(getPromotionDocument, { id: buyXGetYPromotion.id });
             expect(promotion!.conditions.map(c => c.code)).toEqual([buyXGetYFreeCondition.code]);
 
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await shopClient.asAnonymousUser();
             await shopClient.query(addItemToOrderDocument, {
                 productVariantId: getVariantBySlug('item-100').id,
@@ -2837,12 +2826,12 @@ describe('Promotions applied to Orders', () => {
     });
 
     // https://github.com/vendurehq/vendure/issues/2052
-    describe('multi-channel usage', () => {
+    describe('multi-Store usage', () => {
         const SECOND_CHANNEL_TOKEN = 'second_channel_token';
         const THIRD_CHANNEL_TOKEN = 'third_channel_token';
         const promoCode = 'TEST_COMMON_CODE';
 
-        async function createStoreAndAssignProducts(code: string, token: string) {
+        async function createStoreAndListProducts(code: string, token: string) {
             const result = await createStore(adminClient, {
                 code,
                 token,
@@ -2853,13 +2842,11 @@ describe('Promotions applied to Orders', () => {
                 defaultTaxZoneId: 'T_1',
             });
 
-            await adminClient.query(assignProductToChannelDocument, {
-                input: {
-                    channelId: result.storeId,
-                    priceFactor: 1,
-                    productIds: products.map(p => p.id),
-                },
-            });
+            await listProductsInStores(
+                adminClient,
+                products.map(p => p.id),
+                [result.storeId],
+            );
 
             return result;
         }
@@ -2880,12 +2867,12 @@ describe('Promotions applied to Orders', () => {
         }
 
         beforeAll(async () => {
-            await createStoreAndAssignProducts('second-channel', SECOND_CHANNEL_TOKEN);
-            await createStoreAndAssignProducts('third-channel', THIRD_CHANNEL_TOKEN);
+            await createStoreAndListProducts('second-channel', SECOND_CHANNEL_TOKEN);
+            await createStoreAndListProducts('third-channel', THIRD_CHANNEL_TOKEN);
         });
 
-        it('create promotion in second channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        it('create promotion in second Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
 
             const result = await createPromotion({
                 enabled: true,
@@ -2903,8 +2890,8 @@ describe('Promotions applied to Orders', () => {
             expect(result.name).toBe('common-promotion-second-channel');
         });
 
-        it('create promotion in third channel', async () => {
-            adminClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+        it('create promotion in third Store', async () => {
+            adminClient.setSalesChannelToken(THIRD_CHANNEL_TOKEN);
 
             const result = await createPromotion({
                 enabled: true,
@@ -2922,24 +2909,24 @@ describe('Promotions applied to Orders', () => {
             expect(result.name).toBe('common-promotion-third-channel');
         });
 
-        it('applies promotion in second channel', async () => {
-            shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        it('applies promotion in second Store', async () => {
+            shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
 
             const result = await addItemAndApplyPromoCode();
             expect(result.discounts.length).toBe(1);
             expect(result.discounts[0].description).toBe('common-promotion-second-channel');
         });
 
-        it('applies promotion in third channel', async () => {
-            shopClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+        it('applies promotion in third Store', async () => {
+            shopClient.setSalesChannelToken(THIRD_CHANNEL_TOKEN);
 
             const result = await addItemAndApplyPromoCode();
             expect(result.discounts.length).toBe(1);
             expect(result.discounts[0].description).toBe('common-promotion-third-channel');
         });
 
-        it('applies promotion from current channel, not default channel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        it('applies promotion from current Store, not default Store', async () => {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const defaultChannelPromotion = await createPromotion({
                 enabled: true,
                 name: 'common-promotion-default-channel',
@@ -2953,7 +2940,7 @@ describe('Promotions applied to Orders', () => {
                 conditions: [],
             });
 
-            shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
 
             const result = await addItemAndApplyPromoCode();
             expect(result.discounts.length).toBe(1);
@@ -2966,8 +2953,8 @@ describe('Promotions applied to Orders', () => {
         let promotion: PromotionFragment;
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             promotion = await createPromotion({
                 enabled: true,
                 name: '50% off items over 10000',
@@ -3098,8 +3085,45 @@ describe('Promotions applied to Orders', () => {
         return products.find(p => p.slug === slug)!.variants[0];
     }
 
+    /**
+     * A Promotion applies only in the Store which owns it, so a test which shops in a second
+     * Store gives that Store its own copy of each Promotion. deletePromotion() deletes the copies.
+     */
+    async function copyPromotionsToStore(
+        storeId: string,
+        promotions: PromotionFragment | PromotionFragment[],
+    ) {
+        for (const original of Array.isArray(promotions) ? promotions : [promotions]) {
+            const toInput = ({ code, args }: PromotionFragment['actions'][number]) => ({
+                code,
+                arguments: args,
+            });
+            const { createPromotion: copy } = await adminClient.query(createPromotionDocument, {
+                input: {
+                    enabled: original.enabled,
+                    couponCode: original.couponCode,
+                    conditions: original.conditions.map(toInput),
+                    actions: original.actions.map(toInput),
+                    translations: [{ languageCode: LanguageCode.en, name: original.name }],
+                    owner: { kind: OwnerKind.STORE, storeId },
+                },
+            });
+            const copyId = (copy as PromotionFragment).id;
+            promotionCopies.set(original.id, [...(promotionCopies.get(original.id) ?? []), copyId]);
+        }
+    }
+
     async function deletePromotion(promotionId: string) {
-        await adminClient.query(deletePromotionDocument, { id: promotionId });
+        // The copies belong to other Stores, so a global context deletes them
+        adminClient.setSalesChannelToken(null);
+        try {
+            for (const id of [promotionId, ...(promotionCopies.get(promotionId) ?? [])]) {
+                await adminClient.query(deletePromotionDocument, { id });
+            }
+        } finally {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        }
+        promotionCopies.delete(promotionId);
     }
 });
 

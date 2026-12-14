@@ -3,7 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Roles have a permissions grid that doesn't fit the standard CRUD factory.
@@ -102,9 +102,12 @@ test.describe('Roles', () => {
 
         const testRoleRow = lp.getRows().filter({ hasText: 'E2E Updated Role' });
         await testRoleRow.getByRole('checkbox').click();
-        await page.getByRole('button', { name: /Actions/i }).click();
+        await page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
-        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
         await lp.expectSuccessToast();
 
         await expect(lp.getRows().filter({ hasText: 'E2E Updated Role' })).toHaveCount(0);
@@ -193,7 +196,7 @@ test.describe('Role owners and assignment scopes', () => {
         await expect(scopeSelect.locator('option[value="SELLER"]')).toBeDisabled();
         // The owner Store is picked, and is the only Store offered
         await expect(page.getByTestId('add-role-assignment')).toContainText(ownerStoreCode);
-        await page.getByRole('button', { name: 'Select Stores' }).click();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await expect(page.getByRole('option', { name: ownerStoreCode })).toBeVisible();
         await expect(page.getByRole('option', { name: otherStoreCode })).toHaveCount(0);
     });
@@ -214,6 +217,7 @@ test.describe('Role owners and assignment scopes', () => {
     });
 
     test('a global admin creates a Seller-owned role in the Dashboard', async ({ page }) => {
+        await startInAllStores(page);
         const description = `E2E picked-owner role ${suffix}`;
         const dp = new BaseDetailPage(page, {
             newPath: '/roles/new',
@@ -224,7 +228,7 @@ test.describe('Role owners and assignment scopes', () => {
         await dp.expectNewPageLoaded();
         await dp.fillInput('Description', description);
         await dp.fillInput('Code', `e2e-picked-owner-${suffix}`);
-        // In the default Store, a new role is shared
+        // In All Stores, a new role is shared
         await expect(page.getByTestId('role-owner-note')).toContainText('This role will be shared');
 
         // A global-only permission ticked for a shared role is dropped for a Seller-owned one
@@ -236,14 +240,14 @@ test.describe('Role owners and assignment scopes', () => {
             .click();
         await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
         await expect(page.getByRole('row').filter({ hasText: /Global ?settings/i })).toHaveCount(0);
-        // The default Store can't own a role, so it is not offered
+        // Every Store can own a role, the default one too
         await page.getByRole('combobox', { name: 'Owner' }).selectOption('STORE');
-        await page.getByRole('button', { name: 'Select Stores' }).click();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await expect(page.getByRole('option', { name: ownerStoreCode })).toBeVisible();
-        await expect(page.getByRole('option', { name: 'Default channel' })).toHaveCount(0);
+        await expect(page.getByRole('option', { name: 'default-store' })).toBeVisible();
         await page.keyboard.press('Escape');
         await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
-        await page.getByRole('button', { name: 'Select Sellers' }).click();
+        await page.getByRole('combobox', { name: 'Select Sellers' }).click();
         await page.getByRole('option', { name: sellerName, exact: true }).click();
         await expect(page.getByTestId('role-owner-picked')).toHaveText(sellerName);
         await expect(page.getByTestId('role-owner-note')).toContainText(

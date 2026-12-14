@@ -18,6 +18,7 @@ vi.mock('../../../utilities/monorepo-utils.js', () => ({
 }));
 
 import fs from 'fs-extra';
+
 import { detectMonorepoStructure, findPackageJsonWithDependency } from '../../../utilities/monorepo-utils.js';
 
 describe('project-check', () => {

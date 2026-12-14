@@ -24,7 +24,7 @@ class MultiChannelStockLocationStrategy extends BaseStockLocationStrategy {
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, stockLocations: <a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[], orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, quantity: number) => Promise<<a href='/reference/typescript-api/products-stock/stock-location-strategy#locationwithquantity'>LocationWithQuantity</a>[]>`}  since="4.0.0 - Tracking is resolved per StockLevel; tracked stock is used before untracked"  />
 
-Allocates from the active Channel's StockLocations, in their order: first from tracked
+Allocates from the active Store's StockLocations, in their order: first from tracked
 StockLevels, each giving at most `stockOnHand - stockAllocated - outOfStockThreshold`, then
 whatever is still needed from the first untracked StockLevel. Tracked StockLevels are read
 under a write lock, so concurrent allocations of the same variant cannot both take the same

@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     Asset,
@@ -15,6 +16,7 @@ import {
     OrderService,
     Payment,
     Product,
+    ProductTranslation,
     ProductVariant,
     ProductVariantService,
     RequestContext,
@@ -27,7 +29,12 @@ import {
     VendureEntity,
 } from '@vendure/core';
 import { McpTool, McpToolMetadata } from '@vendure/mcp-sdk';
-import { createStore, createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import {
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+    SimpleGraphQLClient,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -36,7 +43,6 @@ import { Readable } from 'stream';
 import { SelectQueryBuilder } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';
 import { deriveHashKey, hashLookupToken } from '../src/oauth/token-hash';
 import { McpPlugin } from '../src/plugin';
@@ -227,11 +233,22 @@ describe('MCP built-in admin tools (direct mode)', () => {
         rateLimits: { oauthIp: false, perUser: { rpm: 0 } },
     };
     const config = mergeConfig(testConfig(), {
-        // Two Product custom fields no tool may write: one internal, one read-only.
+        // Two Product custom fields no tool may write: one internal, one read-only. get_product and
+        // get_customer read back the others.
         customFields: {
             Product: [
                 { name: 'internalCode', type: 'string', internal: true },
                 { name: 'lockedCode', type: 'string', readonly: true },
+                { name: 'material', type: 'string' },
+                { name: 'tagline', type: 'localeString' },
+                { name: 'margin', type: 'int', requiresPermission: Permission.ReadSettings },
+                { name: 'bundleVariant', type: 'relation', entity: ProductVariant },
+                { name: 'launchedAt', type: 'datetime' },
+                { name: 'restockDates', type: 'datetime', list: true },
+            ],
+            Customer: [
+                { name: 'loyaltyTier', type: 'string' },
+                { name: 'creditLimit', type: 'int', requiresPermission: Permission.ReadSettings },
             ],
         },
         // `upload_asset` fetches over HTTP, and core's default import strategy refuses hostnames
@@ -272,6 +289,8 @@ describe('MCP built-in admin tools (direct mode)', () => {
         await server.init(testServerInit);
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
+        // The suite creates more Stores, so a Shop API request names its SalesChannel
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         connection = server.app.get(TransactionalConnection);
         const idStrategy = getIdStrategy(server.app.get(ConfigService));
@@ -376,19 +395,26 @@ describe('MCP built-in admin tools (direct mode)', () => {
             baseUrl: baseUrl(),
             issuer: getIssuer(),
             superAdminToken: consentToken,
+            // The grant is in the default Store, whose Market prices the catalog: with several
+            // Stores a grant which names none is global, and has no prices
+            salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
         });
         return flow.access_token;
     }
 
     async function createDraftOrder(): Promise<{ graphqlId: string; id: ID }> {
-        const result = await adminClient.query(gql`
-            mutation {
-                createDraftOrder {
-                    id
-                    state
+        // An Order is in a Store: the default one
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const result = await adminClient
+            .query(gql`
+                mutation {
+                    createDraftOrder {
+                        id
+                        state
+                    }
                 }
-            }
-        `);
+            `)
+            .finally(() => adminClient.setSalesChannelToken(null));
         const idStrategy = getIdStrategy(server.app.get(ConfigService));
         return { graphqlId: result.createDraftOrder.id, id: idStrategy.decodeId(result.createDraftOrder.id) };
     }
@@ -1548,13 +1574,17 @@ describe('MCP built-in admin tools (direct mode)', () => {
         'adjust_stock keeps a concurrent first adjustment at a location without stock',
         async () => {
             const token = await adminAccessToken();
-            const { createStockLocation } = await adminClient.query(gql`
-                mutation {
-                    createStockLocation(input: { name: "adjust-stock-new-location" }) {
-                        id
+            // A location of the default Store, in which the grant adjusts stock
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { createStockLocation } = await adminClient
+                .query(gql`
+                    mutation {
+                        createStockLocation(input: { name: "adjust-stock-new-location" }) {
+                            id
+                        }
                     }
-                }
-            `);
+                `)
+                .finally(() => adminClient.setSalesChannelToken(null));
             const newLocationId = getIdStrategy(server.app.get(ConfigService)).decodeId(
                 createStockLocation.id,
             );
@@ -1612,7 +1642,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         },
     );
 
-    it('get_stock_levels refuses a variant that is not in the active channel', async () => {
+    it('get_stock_levels refuses a variant that is not in the active store', async () => {
         const token = await adminAccessToken();
         // The seeded variant belongs to the default channel only, so once this grant is switched to the
         // second channel the variant is out of scope for it.
@@ -1630,7 +1660,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
 
         expect(response.body.result.isError).toBe(true);
         expect(response.body.result.content[0].text).toContain(
-            `Product variant ${String(variantId)} is not available in the active channel.`,
+            `Product variant ${String(variantId)} is not available in the active store.`,
         );
     });
 
@@ -1721,7 +1751,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         // the generic failure an unhandled database error would produce.
         expect(response.body.result.isError).toBe(true);
         expect(response.body.result.content[0].text).toContain(
-            'Stock location 99999 is not available in the active channel.',
+            'Stock location 99999 is not available in the active store.',
         );
         expect((await stockLevel()).stockOnHand).toBe(before.stockOnHand);
     });
@@ -2304,6 +2334,123 @@ describe('MCP built-in admin tools (direct mode)', () => {
             const readonly = await update({ lockedCode: 'locked' }, 2);
             expect(readonly.body.result.isError).toBe(true);
             expect(readonly.body.result.content[0].text).toContain('lockedCode');
+        });
+
+        it('get_product returns a custom field written by update_product', async () => {
+            const token = await adminAccessToken();
+            try {
+                const updated = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool(
+                        'update_product',
+                        { id: productId, input: { customFields: { material: 'Matte' } } },
+                        1,
+                    ),
+                    { token },
+                );
+                expect(updated.body.result.isError).toBeUndefined();
+
+                const read = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool('get_product', { id: productId }, 2),
+                    { token },
+                );
+                expect(read.body.result.isError).toBeUndefined();
+                expect(read.body.result.structuredContent.product.customFields).toMatchObject({
+                    material: 'Matte',
+                });
+            } finally {
+                await connection.getRepository(adminCtx, Product).update(productId, {
+                    customFields: { material: null },
+                });
+            }
+        });
+
+        // #5656 — a tool returns the custom fields its caller may read
+        it('get_product returns the custom fields, but not an internal one', async () => {
+            const token = await adminAccessToken();
+            const translation = { base: { id: productId }, languageCode: LanguageCode.en };
+            await connection.getRepository(adminCtx, Product).update(productId, {
+                customFields: {
+                    internalCode: 'X-1',
+                    lockedCode: 'L-1',
+                    material: 'Oak',
+                    margin: 40,
+                    bundleVariantId: variantId,
+                    launchedAt: new Date('2026-01-02T03:04:05.000Z'),
+                    restockDates: [new Date('2026-02-01T00:00:00.000Z')],
+                },
+            });
+            await connection
+                .getRepository(adminCtx, ProductTranslation)
+                .update(translation, { customFields: { tagline: 'Sit well' } });
+            try {
+                const response = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool('get_product', { id: productId }, 1),
+                    { token },
+                );
+
+                expect(response.body.result.isError).toBeUndefined();
+                expect(response.body.result.structuredContent.product.customFields).toEqual({
+                    lockedCode: 'L-1',
+                    material: 'Oak',
+                    tagline: 'Sit well',
+                    margin: 40,
+                    bundleVariantId: variantId,
+                    launchedAt: '2026-01-02T03:04:05.000Z',
+                    restockDates: ['2026-02-01T00:00:00.000Z'],
+                });
+            } finally {
+                await connection.getRepository(adminCtx, Product).update(productId, {
+                    customFields: {
+                        internalCode: null,
+                        lockedCode: null,
+                        material: null,
+                        margin: null,
+                        bundleVariantId: null,
+                        launchedAt: null,
+                        restockDates: null,
+                    },
+                });
+                await connection
+                    .getRepository(adminCtx, ProductTranslation)
+                    .update(translation, { customFields: { tagline: null } });
+            }
+        });
+
+        // #5656 — a custom field with requiresPermission is returned only to a caller who holds it
+        it('get_customer returns a permission-gated custom field only to a caller with the permission', async () => {
+            const read = async (token: string) => {
+                const response = await postMcp(
+                    baseUrl(),
+                    'admin',
+                    callTool('get_customer', { id: seededCustomerId }, 1),
+                    { token },
+                );
+                expect(response.body.result.isError).toBeUndefined();
+                return response.body.result.structuredContent.customer.customFields;
+            };
+            await connection.getRepository(adminCtx, Customer).update(seededCustomerId, {
+                customFields: { loyaltyTier: 'Gold', creditLimit: 500 },
+            });
+            try {
+                expect(await read(await adminAccessToken())).toEqual({
+                    loyaltyTier: 'Gold',
+                    creditLimit: 500,
+                });
+                // This administrator may read customers, but does not hold ReadSettings.
+                expect(await read(await adminAccessToken(limitedAdminToken))).toEqual({
+                    loyaltyTier: 'Gold',
+                });
+            } finally {
+                await connection.getRepository(adminCtx, Customer).update(seededCustomerId, {
+                    customFields: { loyaltyTier: null, creditLimit: null },
+                });
+            }
         });
 
         it('update_variant writes the new price and SKU', async () => {

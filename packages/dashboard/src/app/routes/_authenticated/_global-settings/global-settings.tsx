@@ -21,12 +21,27 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
+
 import { globalSettingsDocument, updateGlobalSettingsDocument } from './global-settings.graphql.js';
 
 const pageId = 'global-settings';
 
 export const Route = createFileRoute('/_authenticated/_global-settings/global-settings')({
     component: GlobalSettingsPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 2 },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'GlobalSettings',
+                },
+            ],
+        },
+    },
     loader: async ({ context }) => {
         const { extendedQuery: extendedQueryDocument } = extendDetailFormQuery(
             addCustomFields(globalSettingsDocument),
@@ -112,8 +127,8 @@ function GlobalSettingsPage() {
                             label={<Trans>Available languages</Trans>}
                             description={
                                 <Trans>
-                                    Sets the languages that are available for all channels. Individual
-                                    channels can then support a subset of these languages.
+                                    Sets the languages that are available for all Stores. Individual
+                                    Stores can then support a subset of these languages.
                                 </Trans>
                             }
                             render={({ field }) => (

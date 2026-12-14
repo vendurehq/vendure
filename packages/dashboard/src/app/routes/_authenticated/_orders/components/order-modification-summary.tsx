@@ -1,5 +1,6 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
+import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
 import { Trans } from '@lingui/react/macro';
 import { ResultOf, VariablesOf } from 'gql.tada';
@@ -297,29 +298,29 @@ export function OrderModificationSummary({
                     <Trans>No modifications made</Trans>
                 </div>
             )}
-            <div className="mt-4 flex items-center gap-2" data-testid="recalculate-shipping-field">
+            <Field orientation="horizontal" className="mt-4" data-testid="recalculate-shipping-field">
                 <Checkbox
                     id="recalculate-shipping"
                     disabled={hasNoModifications}
                     checked={modifyOrderInput.options?.recalculateShipping ?? true}
                     onCheckedChange={checked => onRecalculateShippingChange?.(!!checked)}
                 />
-                <label htmlFor="recalculate-shipping" className="text-sm cursor-pointer">
+                <FieldLabel htmlFor="recalculate-shipping">
                     <Trans>Recalculate shipping</Trans>
-                </label>
-            </div>
+                </FieldLabel>
+            </Field>
             {hasTax && (
-                <div className="mt-2 flex items-center gap-2" data-testid="recalculate-tax-field">
+                <Field orientation="horizontal" className="mt-2" data-testid="recalculate-tax-field">
                     <Checkbox
                         id="recalculate-tax"
                         disabled={hasNoModifications}
                         checked={modifyOrderInput.options?.recalculateTax ?? false}
                         onCheckedChange={checked => onRecalculateTaxChange?.(!!checked)}
                     />
-                    <label htmlFor="recalculate-tax" className="text-sm cursor-pointer">
+                    <FieldLabel htmlFor="recalculate-tax">
                         <Trans>Recalculate tax, replacing the tax that was paid</Trans>
-                    </label>
-                </div>
+                    </FieldLabel>
+                </Field>
             )}
             <div className="mb-4 mt-4">
                 <div className="font-medium mb-2">

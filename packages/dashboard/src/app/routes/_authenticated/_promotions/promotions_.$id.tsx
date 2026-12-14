@@ -26,6 +26,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { PromotionActionsSelector } from './components/promotion-actions-selector.js';
 import { PromotionConditionsSelector } from './components/promotion-conditions-selector.js';
 import {
@@ -38,6 +39,23 @@ const pageId = 'promotion-detail';
 
 export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$id')({
     component: PromotionDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'side', blockId: 'enabled', content: 'list', rows: 2 },
+                { column: 'main', blockId: 'main-form', rows: 3, editor: true },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'Promotion',
+                },
+                { column: 'main', blockId: 'conditions', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'actions', content: 'list', rows: 2, title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: promotionDetailDocument,

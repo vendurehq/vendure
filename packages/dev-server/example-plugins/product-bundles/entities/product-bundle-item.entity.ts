@@ -1,6 +1,7 @@
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { EntityId, ID, Money, ProductVariant, VendureEntity } from '@vendure/core';
 import { Column, Entity, ManyToOne } from 'typeorm';
+
 import { ProductBundle } from './product-bundle.entity';
 
 @Entity()

@@ -4,7 +4,7 @@ generated: true
 ---
 ## VendureImage
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/vendure-image.tsx" sourceLine="141" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/vendure-image.tsx" sourceLine="144" packageName="@vendure/dashboard" since="3.4.0" />
 
 A component for displaying an image from a Vendure asset.
 
@@ -17,6 +17,9 @@ Supports the following features:
 * Quality
 * Focal point
 * Fallback
+
+When the image fails to load, the `<img>` element is replaced by the fallback or the
+placeholder.
 
 *Example*
 
@@ -107,8 +110,8 @@ Whether to use the asset's focal point in crop mode.
 
 <MemberInfo kind="property" type={`React.ReactNode`}   />
 
-The fallback to show if no asset is provided. If no fallback is provided,
-a default placeholder will be shown.
+The fallback to show if no asset is provided or the image fails to load. If no
+fallback is provided, a default placeholder will be shown.
 ### ref
 
 <MemberInfo kind="property" type={`React.Ref<HTMLImageElement>`}   />

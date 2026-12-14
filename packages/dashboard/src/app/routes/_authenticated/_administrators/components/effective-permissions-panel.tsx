@@ -3,6 +3,7 @@ import { Trans } from '@lingui/react/macro';
 
 import { useEffectivePermissions } from '../hooks/use-effective-permissions.js';
 import { AssignmentScope, RoleAssignmentValue } from '../utils/role-assignment-scopes.js';
+
 import { RolePermissionsDisplay } from './role-permissions-display.js';
 
 export interface EffectivePermissionsPanelProps {

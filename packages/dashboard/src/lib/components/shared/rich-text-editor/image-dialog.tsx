@@ -1,10 +1,18 @@
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { SetImageOptions } from '@tiptap/extension-image';
 import { Editor } from '@tiptap/react';
 import { ImageIcon, PaperclipIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
+
 import { Button } from '../../ui/button.js';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog.js';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '../../ui/dialog.js';
 import { Input } from '../../ui/input.js';
 import { Label } from '../../ui/label.js';
 import { Asset } from '../asset/asset-gallery.js';
@@ -17,6 +25,7 @@ export interface ImageDialogProps {
 }
 
 export function ImageDialog({ editor, isOpen, onClose }: Readonly<ImageDialogProps>) {
+    const { t } = useLingui();
     const [src, setSrc] = useState('');
     const [alt, setAlt] = useState('');
     const [title, setTitle] = useState('');
@@ -100,13 +109,17 @@ export function ImageDialog({ editor, isOpen, onClose }: Readonly<ImageDialogPro
     return (
         <>
             <Dialog open={isOpen} onOpenChange={open => !open && handleClose()}>
-                <DialogContent className="sm:max-w-[525px]">
+                <DialogContent size="lg">
                     <DialogHeader>
                         <DialogTitle>
                             {isEditing ? <Trans>Edit image</Trans> : <Trans>Insert image</Trans>}
                         </DialogTitle>
                         <DialogDescription className="sr-only">
-                            {isEditing ? <Trans>Edit the selected image properties</Trans> : <Trans>Insert a new image with source, title, and dimensions</Trans>}
+                            {isEditing ? (
+                                <Trans>Edit the selected image properties</Trans>
+                            ) : (
+                                <Trans>Insert a new image with source, title, and dimensions</Trans>
+                            )}
                         </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
@@ -114,7 +127,7 @@ export function ImageDialog({ editor, isOpen, onClose }: Readonly<ImageDialogPro
                             {previewUrl ? (
                                 <img
                                     src={previewUrl}
-                                    alt={alt || 'Preview'}
+                                    alt={alt || t`Preview`}
                                     className="max-w-[200px] max-h-[200px] object-contain border rounded"
                                 />
                             ) : (

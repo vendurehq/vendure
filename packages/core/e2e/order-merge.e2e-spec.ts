@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, GlobalFlag } from '@vendure/common/lib/generated-types';
 import {
     mergeConfig,
@@ -12,19 +15,20 @@ import {
     UseGuestIfExistingEmptyStrategy,
     UseGuestStrategy,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createMarket,
+    createTestEnvironment,
+    ErrorResultGuard,
+} from '@vendure/testing';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { currentUserFragment } from './graphql/fragments-admin';
 import { FragmentOf, graphql, ResultOf, VariablesOf } from './graphql/graphql-shop';
 import {
     attemptLoginDocument,
     getCustomerListDocument,
-    updateChannelDocument,
     updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
@@ -33,7 +37,7 @@ import {
     addItemToOrderDocument,
     getNextStatesDocument,
 } from './graphql/shop-definitions';
-import { inCurrencyMarket } from './utils/currency-market';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 import { sortById } from './utils/test-order-utils';
 
 /**
@@ -419,8 +423,12 @@ describe('Order merging', () => {
     // other guest lines are still merged. Only a variant that is no longer listed fails the merge.
     it('MergeOrdersStrategy leaves out a guest line that has no price in the currency of the Order', async () => {
         DelegateMergeStrategy.activeStrategy = new MergeOrdersStrategy();
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: currencyMarketCode(CurrencyCode.GBP),
+            currencyCode: CurrencyCode.GBP,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
         });
         // T_6 is priced in GBP only; T_4 is priced in USD and GBP
         await adminClient.query(updateProductVariantsDocument, {
@@ -456,9 +464,7 @@ describe('Order merging', () => {
             await adminClient.query(updateProductVariantsDocument, {
                 input: [{ id: 'T_6', prices: [{ currencyCode: CurrencyCode.USD, price: 1000 }] }],
             });
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
-            });
+            // The GBP Market stays: the guest Order that used it refers to it
         }
     });
 

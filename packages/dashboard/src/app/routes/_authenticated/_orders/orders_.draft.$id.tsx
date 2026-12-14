@@ -23,7 +23,9 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ResultOf } from 'gql.tada';
 import { User } from 'lucide-react';
 import { toast } from 'sonner';
+
 import { addressFragment } from '../_customers/customers.graphql.js';
+
 import { CustomerAddressSelector } from './components/customer-address-selector.js';
 import { DraftOrderStatus } from './components/draft-order-status.js';
 import { EditOrderTable } from './components/edit-order-table.js';
@@ -59,6 +61,19 @@ import {
 
 export const Route = createFileRoute('/_authenticated/_orders/orders_/draft/$id')({
     component: DraftOrderPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId: 'draft-order-detail',
+            blocks: [
+                { column: 'side', blockId: 'draft-order-status', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'order-table', content: 'list', rows: 4 },
+                { column: 'main', blockId: 'order-custom-fields', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'customer', content: 'list', rows: 3, title: true },
+                { column: 'side', blockId: 'shipping-address', content: 'list', rows: 3, title: true },
+                { column: 'side', blockId: 'billing-address', content: 'list', rows: 3, title: true },
+            ],
+        },
+    },
     loader: ({ context, params }) => loadDraftOrder(context, params),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
@@ -117,7 +132,12 @@ function DraftOrderPage() {
         },
     });
 
-    const { data: eligibleShippingMethods } = useQuery({
+    const {
+        data: eligibleShippingMethods,
+        isLoading: isLoadingShippingMethods,
+        error: shippingMethodsError,
+        refetch: refetchShippingMethods,
+    } = useQuery({
         queryKey: ['eligibleShippingMethods', entity?.id],
         queryFn: () => api.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
         enabled: !!entity?.shippingAddress?.streetLine1,
@@ -472,6 +492,9 @@ function DraftOrderPage() {
                         eligibleShippingMethods={
                             eligibleShippingMethods?.eligibleShippingMethodsForDraftOrder ?? []
                         }
+                        isLoadingShippingMethods={isLoadingShippingMethods}
+                        shippingMethodsError={shippingMethodsError}
+                        onRetryShippingMethods={() => void refetchShippingMethods()}
                         onSetShippingMethod={e =>
                             setShippingMethodForDraftOrder({
                                 orderId: entity.id,

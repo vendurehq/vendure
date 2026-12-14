@@ -124,6 +124,7 @@ msgstr "此目的地位於本機。該機器上執行的任何應用程式都可
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "這將立即撤銷該用戶端的存取權限。用戶端需要重新授權才能重新連線。"
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "時間"
 

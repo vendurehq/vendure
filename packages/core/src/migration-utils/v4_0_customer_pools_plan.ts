@@ -1,13 +1,12 @@
 // Works out where migrateCustomersToPools() puts each Customer and CustomerGroup, before anything
 // is written, so that a dry run and the checks see the whole picture. The split rules are those
 // of the v4 nightly identity scope helper, with pools in place of identity scopes.
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { QueryRunner } from 'typeorm';
 
-import { Channel } from '../entity/channel/channel.entity';
-import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 
+import { qualifiedTableName } from './migration-sql';
+import { loadV3Channels, V3_DEFAULT_CHANNEL_CODE, V3Channel } from './v3-channels';
 import { Sql } from './v4_0_customer_pools_split';
 
 /** @internal */
@@ -89,12 +88,10 @@ export function addTo<K, V>(map: Map<K, V[]>, key: K, value: V) {
  */
 export async function loadChannelPools(
     queryRunner: QueryRunner,
-    poolForChannel: ((channel: Channel) => string | Promise<string>) | undefined,
+    poolForChannel: ((channel: V3Channel) => string | Promise<string>) | undefined,
     defaultChannelIsStorefront: boolean,
 ): Promise<ChannelPools> {
-    const channels = await queryRunner.manager.getRepository(Channel).find({
-        relations: { defaultShippingZone: true, defaultTaxZone: true, seller: true },
-    });
+    const channels = await loadV3Channels(queryRunner, { withRelations: poolForChannel != null });
     const byChannel = new Map<string, string>();
     for (const channel of channels) {
         const pool = poolForChannel ? await poolForChannel(channel) : DEFAULT_CUSTOMER_POOL_CODE;
@@ -106,7 +103,7 @@ export async function loadChannelPools(
         }
         byChannel.set(String(channel.id), pool);
     }
-    const defaultChannel = channels.find(ch => ch.code === DEFAULT_CHANNEL_CODE);
+    const defaultChannel = channels.find(ch => ch.code === V3_DEFAULT_CHANNEL_CODE);
     const defaultChannelId = defaultChannel ? String(defaultChannel.id) : undefined;
     return {
         poolOf: (channelId: string): string => {
@@ -130,8 +127,15 @@ export async function loadChannelPools(
  * @internal
  */
 export async function loadCustomerData(sql: Sql, hasPoolColumns: boolean): Promise<CustomerData> {
+    const poolTable = qualifiedTableName(sql.queryRunner, 'customer_pool');
     const poolCodes = new Map<string, string>(
-        (await sql.queryRunner.manager.getRepository(CustomerPool).find()).map(p => [String(p.id), p.code]),
+        (await sql.queryRunner.hasTable(poolTable))
+            ? (
+                  await sql.query(
+                      `SELECT ${sql.c('id')} AS ${sql.c('id')}, ${sql.c('code')} AS ${sql.c('code')} FROM ${sql.t('customer_pool')}`,
+                  )
+              ).map((p: { id: any; code: string }) => [String(p.id), p.code])
+            : [],
     );
     const poolColumn = hasPoolColumns ? `, ${sql.c('poolId')}` : '';
     const customerRows: Array<MigrationCustomer & { poolId?: any }> = await sql.query(

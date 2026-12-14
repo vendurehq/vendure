@@ -4,7 +4,7 @@ import { DataSourceOptions } from 'typeorm';
 
 import { getConfig } from './config-helpers';
 import { CustomFields } from './custom-field/custom-field-types';
-import { Logger, VendureLogger } from './logger/vendure-logger';
+import { VendureLogger } from './logger/vendure-logger';
 import { SettingsStoreFields } from './settings-store/settings-store-types';
 import {
     ApiOptions,
@@ -30,10 +30,6 @@ export class ConfigService implements VendureConfig {
 
     constructor() {
         this.activeConfig = getConfig();
-        if (this.activeConfig.authOptions.disableAuth) {
-            // eslint-disable-next-line
-            Logger.warn('Auth has been disabled. This should never be the case for a production system!');
-        }
     }
 
     get apiOptions(): Required<ApiOptions> {
@@ -48,8 +44,8 @@ export class ConfigService implements VendureConfig {
         return this.activeConfig.catalogOptions;
     }
 
-    get defaultChannelToken(): string | null {
-        return this.activeConfig.defaultChannelToken;
+    get defaultSalesChannelToken(): string | null {
+        return this.activeConfig.defaultSalesChannelToken;
     }
 
     get defaultLanguageCode(): LanguageCode {

@@ -5,9 +5,14 @@ export interface AdminProvisioningContext {
     adminClient: SimpleGraphQLClient;
     /** Fully-qualified admin API URL, e.g. `http://localhost:3050/admin-api`. */
     adminApiUrl: string;
-    /** GraphQL id of the channel the new role is granted on. */
-    channelId: string;
+    /** GraphQL id of the Store the new role is granted on. */
+    storeId: string;
 }
+
+export type AdminRoleAssignmentScope =
+    | { kind: 'GLOBAL' }
+    | { kind: 'STORE'; storeId: string }
+    | { kind: 'SELLER'; sellerId: string };
 
 /**
  * Creates an administrator with exactly these permissions and returns its login token. `key` names
@@ -20,8 +25,10 @@ export async function provisionAdmin(
     context: AdminProvisioningContext,
     key: string,
     permissions: string[],
+    scope?: AdminRoleAssignmentScope,
 ): Promise<string> {
-    const { adminClient, adminApiUrl, channelId } = context;
+    const { adminClient, adminApiUrl, storeId } = context;
+    const roleScope: AdminRoleAssignmentScope = scope ?? { kind: 'STORE', storeId };
     const email = `${key}@example.test`;
     const role = await adminClient.query(
         gql`
@@ -53,10 +60,7 @@ export async function provisionAdmin(
                 lastName: 'Admin',
                 emailAddress: email,
                 password: 'test',
-                // A Store has the id of its Channel
-                roleAssignments: [
-                    { roleId: role.createRole.id, scope: { kind: 'STORE', storeId: channelId } },
-                ],
+                roleAssignments: [{ roleId: role.createRole.id, scope: roleScope }],
             },
         },
     );

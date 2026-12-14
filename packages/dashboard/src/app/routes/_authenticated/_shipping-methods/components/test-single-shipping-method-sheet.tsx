@@ -11,7 +11,9 @@ import { Trans } from '@lingui/react/macro';
 import { VariablesOf } from 'gql.tada';
 import { FlaskConical } from 'lucide-react';
 import { useState } from 'react';
+
 import { testShippingMethodDocument } from '../shipping-methods.graphql.js';
+
 import { TestSingleShippingMethod } from './test-single-shipping-method.js';
 
 interface TestSingleShippingMethodDialogProps {
@@ -20,9 +22,9 @@ interface TestSingleShippingMethodDialogProps {
 }
 
 export function TestSingleShippingMethodSheet({
-                                                  checker,
-                                                  calculator,
-                                              }: Readonly<TestSingleShippingMethodDialogProps>) {
+    checker,
+    calculator,
+}: Readonly<TestSingleShippingMethodDialogProps>) {
     const [open, setOpen] = useState(false);
 
     return (
@@ -31,7 +33,7 @@ export function TestSingleShippingMethodSheet({
                 <FlaskConical />
                 <Trans>Test</Trans>
             </SheetTrigger>
-            <SheetContent className="w-[800px] sm:max-w-[800px]">
+            <SheetContent size="xl">
                 <SheetHeader>
                     <SheetTitle>
                         <Trans>Test Shipping Method</Trans>

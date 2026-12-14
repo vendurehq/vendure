@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { PaymentInput } from '@vendure/common/lib/generated-shop-types';
 import {
     type CreateAddressInput,
@@ -37,9 +39,6 @@ import path from 'path';
 import { firstValueFrom, timeout } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { testSuccessfulPaymentMethod, twoStagePaymentMethod } from './fixtures/test-payment-methods';
 import {
     testCreateStockLocationDocument,
@@ -58,7 +57,6 @@ import {
     getStockMovementDocument,
     modifyOrderDocument,
     settlePaymentDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
@@ -78,6 +76,7 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { updateStoreDocument } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 type VariantWithStockFragment = FragmentOf<typeof variantWithStockFragment>;
@@ -220,9 +219,7 @@ describe('Stock control', () => {
         await adminClient.asSuperAdmin();
 
         // #2908: the default for INHERIT is Channel.trackInventory, not GlobalSettings.
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', trackInventory: false },
-        });
+        await adminClient.query(updateStoreDocument, { input: { id: 'T_1', trackInventory: false } });
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -634,7 +631,7 @@ describe('Stock control', () => {
         let order: TestOrderWithPaymentsFragment;
 
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
+            await adminClient.query(updateStoreDocument, {
                 input: { id: 'T_1', trackInventory: true, outOfStockThreshold: -5 },
             });
 

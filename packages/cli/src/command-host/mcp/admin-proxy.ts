@@ -5,6 +5,7 @@ import type {
     ToolBehavior,
 } from '@vendure/common/lib/command';
 import { isErrorResult } from '@vendure/common/lib/command';
+import { DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import fs from 'node:fs';
 
 import {
@@ -35,10 +36,10 @@ export const ADMIN_TOOL_PREFIX = 'admin_';
 export const STORE_TOOL_KEYWORDS_META_KEY = 'vendure.io/keywords';
 
 /**
- * The header that selects the channel of a Store MCP call, until `set_active_channel` names the
- * one the server reads (`apiOptions.channelTokenKey`).
+ * The header that selects the SalesChannel of a Store MCP call, until `set_active_store` names the
+ * one the server reads (`apiOptions.salesChannelTokenKey`).
  */
-export const CHANNEL_TOKEN_HEADER = 'vendure-token';
+export const SALES_CHANNEL_TOKEN_HEADER = DEFAULT_SALES_CHANNEL_TOKEN_KEY;
 
 /** How long a check that the dev server's process is alive is reused. It runs `ps`. */
 const ALIVE_CHECK_TTL_MS = 1000;
@@ -116,9 +117,9 @@ type Availability =
  * - The tool list comes from `tools/list` on the Store MCP. A local-trust caller sees every tool
  *   there, whatever the plugin's `toolExposure`.
  * - Results are passed through unchanged, including the `incomplete` result of a destructive tool.
- * - The active channel is kept for this connection and sent in the channel token header.
- *   `set_active_channel` returns the channel's token and the header's name under local trust, and
- *   the server keeps no state.
+ * - The active Store is kept for this connection, as the token of its SalesChannel, and sent in the
+ *   SalesChannel token header. `set_active_store` returns the token and the header's name under
+ *   local trust, and the server keeps no state.
  * - When the state file appears or disappears, or a call fails, listeners are told that the tool
  *   list changed.
  */
@@ -129,8 +130,8 @@ export class AdminProxy {
     private readonly listeners = new Set<() => void>();
     private cached: { key: string; tools: AdminTool[] } | undefined;
     private lastKey: string | undefined;
-    private channelToken: string | undefined;
-    private channelHeader = CHANNEL_TOKEN_HEADER;
+    private salesChannelToken: string | undefined;
+    private salesChannelHeader = SALES_CHANNEL_TOKEN_HEADER;
     private aliveCheck: { key: string; until: number; alive: boolean } | undefined;
     /** Why the last `tools/list` failed while the dev server was running. */
     private listError: CommandEnvelope | undefined;
@@ -302,28 +303,24 @@ export class AdminProxy {
             return toolResult(options.readonly ? response.error : withMayHaveRun(response.error));
         }
         const result = response.result as { structuredContent?: any; isError?: boolean } | undefined;
-        this.rememberChannel(storeName, result);
+        this.rememberSalesChannel(storeName, result);
         return result ?? {};
     }
 
-    /** The channel/sales-channel token this connection sends, set by `set_active_store` (or legacy `set_active_channel`). */
-    get activeChannelToken(): string | undefined {
-        return this.channelToken;
+    /** The SalesChannel token this connection sends, set by `set_active_store`. */
+    get activeSalesChannelToken(): string | undefined {
+        return this.salesChannelToken;
     }
 
-    private rememberChannel(
+    private rememberSalesChannel(
         storeName: string,
         result: { structuredContent?: any; isError?: boolean } | undefined,
     ) {
-        const { channelToken, channelTokenHeader } = result?.structuredContent ?? {};
-        if (
-            (storeName === 'set_active_store' || storeName === 'set_active_channel') &&
-            !result?.isError &&
-            typeof channelToken === 'string'
-        ) {
-            this.channelToken = channelToken;
-            if (typeof channelTokenHeader === 'string' && channelTokenHeader) {
-                this.channelHeader = channelTokenHeader;
+        const { salesChannelToken, salesChannelTokenHeader } = result?.structuredContent ?? {};
+        if (storeName === 'set_active_store' && !result?.isError && typeof salesChannelToken === 'string') {
+            this.salesChannelToken = salesChannelToken;
+            if (typeof salesChannelTokenHeader === 'string' && salesChannelTokenHeader) {
+                this.salesChannelHeader = salesChannelTokenHeader;
             }
         }
     }
@@ -335,8 +332,8 @@ export class AdminProxy {
         signal: AbortSignal,
     ): Promise<{ ok: true; result: unknown } | { ok: false; error: CommandEnvelope }> {
         const headers: Record<string, string> = {};
-        if (this.channelToken) {
-            headers[this.channelHeader] = this.channelToken;
+        if (this.salesChannelToken) {
+            headers[this.salesChannelHeader] = this.salesChannelToken;
         }
         const message = { jsonrpc: '2.0', id: 1, method, params };
         const timeoutMs = method === 'tools/list' ? LIST_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
@@ -380,16 +377,16 @@ export class AdminProxy {
         }
         if (
             response.status === 400 &&
-            this.channelToken &&
+            this.salesChannelToken &&
             /sales channel/.test(String(response.body?.message ?? ''))
         ) {
-            // The server refuses an unknown channel token before the tool runs. The channel was
-            // deleted or its token changed, so later calls go to the default channel.
-            this.channelToken = undefined;
+            // The server refuses an unknown SalesChannel token before the tool runs. The SalesChannel
+            // was deleted or its token changed, so later calls go to the default store.
+            this.salesChannelToken = undefined;
             return {
                 ok: false,
-                error: errorEnvelope(adminToolsErrors.channelRefused, {
-                    message: String(response.body?.message ?? 'the channel token was refused'),
+                error: errorEnvelope(adminToolsErrors.salesChannelRefused, {
+                    message: String(response.body?.message ?? 'the SalesChannel token was refused'),
                 }),
             };
         }
@@ -488,7 +485,7 @@ const NOT_SENT_CODES = new Set([
     localAdminApiErrors.endpointUnknown.code,
     localAdminApiErrors.endpointNotLocal.code,
     adminToolsErrors.storeMcpMissing.code,
-    adminToolsErrors.channelRefused.code,
+    adminToolsErrors.salesChannelRefused.code,
     adminToolsErrors.storeTimedOut.code,
 ]);
 

@@ -1,5 +1,4 @@
 import { ID } from '@vendure/common/lib/shared-types';
-import type { GlobalSettingsService, StockLevelService } from '../../service/index';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
@@ -11,6 +10,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { OrderLineStockLedger } from '../../service/helpers/utils/order-line-stock-ledger';
+import type { GlobalSettingsService, StockLevelService } from '../../service/index';
 import { Logger } from '../logger/vendure-logger';
 
 import { resolveOutOfStockThreshold } from './out-of-stock-threshold';
@@ -79,7 +79,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
      * Resolved on first use, like {@link BaseStockLocationStrategy.getStockLevelService}.
      *
      * @deprecated since 4.0.0. Not used by the built-in strategies any more: the out-of-stock
-     * threshold comes from the Channel (see {@link resolveOutOfStockThreshold}). Kept for
+     * threshold comes from the Store (see {@link resolveOutOfStockThreshold}). Kept for
      * subclasses which call it, and removed in v5.
      */
     protected async getGlobalSettingsService(): Promise<GlobalSettingsService> {
@@ -125,7 +125,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
     /**
      * @description
      * Decides whether inventory is tracked for the ProductVariant, at the given StockLevel when one
-     * is passed. The default resolves StockLevel, then ProductVariant, then the active Channel
+     * is passed. The default resolves StockLevel, then ProductVariant, then the active Store
      * (see {@link resolveTrackInventory}). Override to apply other rules. See
      * {@link StockLocationStrategy}`.isInventoryTracked` for what the arguments carry.
      *
@@ -164,7 +164,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
     /**
      * @description
      * Sums the given StockLevels and reports whether any of them does not track inventory. When
-     * there are no StockLevels, the ProductVariant and Channel settings decide whether the variant
+     * there are no StockLevels, the ProductVariant and Store settings decide whether the variant
      * is untracked. Untracked levels are still summed: the Admin API's stockOnHand/stockAllocated
      * show them, and consumers checking available stock short-circuit on `hasUntrackedStock`.
      *
@@ -248,9 +248,9 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
     /**
      * Resolves the ProductVariant setting which decides how much of it may be allocated: the
      * threshold below which its stock may not fall, taken from `ctx.store` when the variant
-     * uses the Channel's threshold (see {@link resolveOutOfStockThreshold}).
+     * uses the Store's threshold (see {@link resolveOutOfStockThreshold}).
      *
-     * `inventoryNotTracked` is the variant/Channel-level setting only. It ignores StockLevel
+     * `inventoryNotTracked` is the variant/Store-level setting only. It ignores StockLevel
      * overrides, so it does not say whether a given allocation is tracked.
      *
      * @deprecated since 4.0.0, `inventoryNotTracked`: use `isInventoryTracked()` per StockLevel.
@@ -339,7 +339,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
  * The DefaultStockLocationStrategy was the default implementation of the {@link StockLocationStrategy}
  * prior to the introduction of the {@link MultiChannelStockLocationStrategy}.
  * It assumes only a single StockLocation and that all stock is allocated from that location. When
- * more than one StockLocation or Channel is used, it will not behave as expected.
+ * more than one StockLocation or Store is used, it will not behave as expected.
  *
  * Since 3.7.4, `forAllocation()` caps each allocation at the stock the ProductVariant actually has
  * available, read under a write lock. With the default {@link DefaultStockAllocationStrategy} the

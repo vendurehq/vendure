@@ -6,6 +6,8 @@ import { Address } from '../entity/address/address.entity';
 import { Customer } from '../entity/customer/customer.entity';
 import { User } from '../entity/user/user.entity';
 
+import { escTable, qualifiedTableName } from './migration-sql';
+
 /**
  * Splitting inserts copies of Customer, User, AuthenticationMethod and Address rows. That needs
  * database-generated ids, and fails on a unique custom field, so both are checked before anything
@@ -92,7 +94,7 @@ export class SplitJournal {
     constructor(private readonly sql: Sql) {}
 
     private tableName(name: string) {
-        return `${this.sql.queryRunner.connection.options.entityPrefix ?? ''}${name}`;
+        return qualifiedTableName(this.sql.queryRunner, name);
     }
 
     exists(): Promise<boolean> {
@@ -342,8 +344,7 @@ export class Sql {
     }
 
     t(name: string) {
-        const prefix = this.queryRunner.connection.options.entityPrefix ?? '';
-        return this.queryRunner.connection.driver.escape(`${prefix}${name}`);
+        return escTable(this.queryRunner, qualifiedTableName(this.queryRunner, name));
     }
 
     c(name: string) {
@@ -396,8 +397,9 @@ export class Sql {
      * external identifier).
      */
     async copyAuthenticationMethods(fromUserId: any, toUserId: any) {
-        const prefix = this.queryRunner.connection.options.entityPrefix ?? '';
-        const table = await this.queryRunner.getTable(`${prefix}authentication_method`);
+        const table = await this.queryRunner.getTable(
+            qualifiedTableName(this.queryRunner, 'authentication_method'),
+        );
         const names = (table?.columns ?? []).map(col => col.name).filter(name => name !== 'id');
         // Pending tokens stay with the original: two Users holding the same token would make
         // redeeming it depend on which row the database returns first.
@@ -457,7 +459,7 @@ export class Sql {
         for (const junction of junctions) {
             const owner = junction.ownerColumns[0].databaseName;
             const inverse = junction.inverseColumns[0].databaseName;
-            const table = this.queryRunner.connection.driver.escape(junction.tableName);
+            const table = escTable(this.queryRunner, junction.tablePath);
             await this.query(`DELETE FROM ${table} WHERE ${this.c(owner)} = ${this.p(1)}`, [toId]);
             await this.query(
                 `INSERT INTO ${table} (${this.c(owner)}, ${this.c(inverse)})
@@ -480,8 +482,9 @@ export class Sql {
         channelId: any,
         { move }: { move: boolean },
     ) {
-        const prefix = this.queryRunner.connection.options.entityPrefix ?? '';
-        const legacyTable = await this.queryRunner.getTable(`${prefix}customer_channels_channel`);
+        const legacyTable = await this.queryRunner.getTable(
+            qualifiedTableName(this.queryRunner, 'customer_channels_channel'),
+        );
         if (!legacyTable) {
             return;
         }
@@ -518,10 +521,10 @@ export class Sql {
      * reports it for this insert.
      */
     async copyRow(table: string, id: any, overrides: Record<string, any>): Promise<string> {
-        const prefix = this.queryRunner.connection.options.entityPrefix ?? '';
-        const tableMetadata = await this.queryRunner.getTable(`${prefix}${table}`);
+        const qualified = qualifiedTableName(this.queryRunner, table);
+        const tableMetadata = await this.queryRunner.getTable(qualified);
         if (!tableMetadata) {
-            throw new Error(`The ${prefix}${table} table is missing`);
+            throw new Error(`The ${qualified} table is missing`);
         }
         const columns = tableMetadata.columns.map(col => col.name).filter(name => name !== 'id');
         const params: any[] = [];

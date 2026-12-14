@@ -1,0 +1,45 @@
+---
+title: "MigrateStockLocationsToStores"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stock_location_stores.ts" sourceLine="66" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for the assignments of StockLocations.
+
+In v4, a StockLocation serves the Stores it is assigned to, as well as the Store which owns it.
+Its assignments move from the v3 `stock_location_channels_channel` table to the
+`stock_location_store` table, whose rows refer to the Store. Each Channel has a Store with the
+Channel's id, so every row keeps its ids, and the Store-scoped custom field columns are copied
+with it.
+
+Call it after `migrateChannelsToStores()`, which creates the Stores, and before
+`removeLegacyChannelTables()`, which drops the v3 table. Rows of a Channel without a Store are
+skipped. It copies only the rows which are not in the new table yet, so it can be run again.
+
+It never deletes a row: during a rolling deployment, v4 servers write `stock_location_store`
+directly, so a row which the v3 table lacks need not have been removed. Such rows are listed in
+`notInLegacyTable`.
+
+*Example*
+
+```ts
+import { migrateChannelsToStores, migrateStockLocationsToStores } from '@vendure/core';
+
+export class V4Migration implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        // ... the generated statements
+        await migrateChannelsToStores(queryRunner);
+        await migrateStockLocationsToStores(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function migrateStockLocationsToStores(queryRunner: QueryRunner): Promise<StockLocationStoresMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

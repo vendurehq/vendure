@@ -36,9 +36,13 @@ const store = (id: string) => ({
     trackInventory: true,
     outOfStockThreshold: 0,
     defaultMarket: market,
-    defaultSalesChannel: { id, token: `token-${id}` },
 });
 const globalAdmin = { global: ['ReadProduct'], stores: [], sellers: [] };
+const storeAdmin = {
+    global: [],
+    stores: ['1', '2', '3'].map(storeId => ({ storeId, permissions: ['ReadProduct'] })),
+    sellers: [],
+};
 
 function operationName(document: any): string {
     return document?.definitions?.[0]?.name?.value ?? '';
@@ -62,6 +66,8 @@ describe('ScopeProvider', () => {
      */
     let failingStores: Record<string, unknown>;
     let activeScopeCalls: number;
+    /** The ids of the Stores the installation has. */
+    let storeIds: string[];
 
     beforeEach(() => {
         container = document.createElement('div');
@@ -70,9 +76,10 @@ describe('ScopeProvider', () => {
         settings = {};
         failingStores = {};
         activeScopeCalls = 0;
+        storeIds = ['1', '2', '3'];
         setActiveScope.mockReset();
         useAuthMock.mockReturnValue({
-            scopes: globalAdmin,
+            scopes: storeAdmin,
             isAuthenticated: true,
             refreshCurrentUser: vi.fn(),
         });
@@ -80,7 +87,7 @@ describe('ScopeProvider', () => {
         apiQueryMock.mockImplementation(async (document: any) => {
             const name = operationName(document);
             if (name === 'ScopeStores') {
-                return { stores: { items: [store('1'), store('2'), store('3')], totalItems: 3 } };
+                return { stores: { items: storeIds.map(store), totalItems: storeIds.length } };
             }
             if (name === 'ScopeSellers') {
                 return { sellers: { items: [], totalItems: 0 } };
@@ -99,7 +106,6 @@ describe('ScopeProvider', () => {
                         isGlobal: scope?.kind === 'GLOBAL',
                         store: scope?.storeId ? store(scope.storeId) : null,
                         market: null,
-                        salesChannel: null,
                         seller: null,
                     },
                 };
@@ -149,11 +155,88 @@ describe('ScopeProvider', () => {
         });
     }
 
-    it("chooses a global admin's first Store, not the global scope", async () => {
+    function asGlobalAdmin() {
+        useAuthMock.mockReturnValue({
+            scopes: globalAdmin,
+            isAuthenticated: true,
+            refreshCurrentUser: vi.fn(),
+        });
+    }
+
+    async function settleOnGlobal() {
+        await waitUntil(() => {
+            if (result?.scope?.kind !== 'GLOBAL' || !result.isGlobal) {
+                throw new Error(`scope is ${JSON.stringify(result?.scope)}`);
+            }
+        });
+    }
+
+    it("chooses a Store admin's first Store", async () => {
         await render();
         await settleOn('1');
         expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
         expect(setActiveScope).toHaveBeenCalledWith({ kind: 'STORE', storeId: '1' });
+    });
+
+    // A scope with a Store is never global on the server, also for the default Store
+    // Orders, metrics, Promotions and payment methods are those of a Store
+    it('chooses the first Store for a global admin with no saved scope', async () => {
+        asGlobalAdmin();
+        await render();
+        await settleOn('1');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
+        expect(setActiveScope).toHaveBeenCalledWith({ kind: 'STORE', storeId: '1' });
+    });
+
+    it("keeps a global admin's saved Store", async () => {
+        asGlobalAdmin();
+        settings = { activeScope: { kind: 'STORE', storeId: '2' } };
+        await render();
+        await settleOn('2');
+    });
+
+    // The server gives a global context the only Store; a request which names it is not global
+    it('reads the active Channel of a Dashboard before 4.0.0 as the global scope with a single Store', async () => {
+        asGlobalAdmin();
+        storeIds = ['1'];
+        settings = { activeChannelId: '1' };
+        await render();
+        await settleOnGlobal();
+        expect(storedScope()).toEqual({ kind: 'GLOBAL' });
+        expect(setActiveScope).toHaveBeenCalledWith({ kind: 'GLOBAL' });
+    });
+
+    it('keeps the Store scope this Dashboard saved, also with a single Store', async () => {
+        asGlobalAdmin();
+        storeIds = ['1'];
+        settings = { activeScope: { kind: 'STORE', storeId: '1' } };
+        await render();
+        await settleOn('1');
+    });
+
+    it('keeps the active Channel of a global admin as a Store once there are several Stores', async () => {
+        asGlobalAdmin();
+        storeIds = ['1', '2'];
+        settings = { activeChannelId: '1' };
+        await render();
+        await settleOn('1');
+    });
+
+    it('keeps the Store scope of an admin without a global role, whatever the number of Stores', async () => {
+        storeIds = ['1'];
+        await render();
+        await settleOn('1');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
+    });
+
+    it('falls back to the first Store when the saved Store of a global admin was deleted', async () => {
+        asGlobalAdmin();
+        failingStores = { '9': { extensions: { code: 'ENTITY_NOT_FOUND' } } };
+        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '9' }));
+        settings = { activeScope: { kind: 'STORE', storeId: '9' } };
+        await render();
+        await settleOn('1');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
     });
 
     it('reads the active Channel saved by a Dashboard before 4.0.0 as a Store scope', async () => {

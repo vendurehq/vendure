@@ -1,8 +1,7 @@
-import type { StoreMergeOptions, StoreMergePreview } from './store-merge';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
+import { getStoreAssignmentOf } from '../entity/channel-assignment/channel-assignment-registry';
 import { Market } from '../entity/market/market.entity';
 import { Order } from '../entity/order/order.entity';
 import { PaymentMethodTranslation } from '../entity/payment-method/payment-method-translation.entity';
@@ -15,15 +14,19 @@ import { ShippingMethodTranslation } from '../entity/shipping-method/shipping-me
 import { ShippingMethod } from '../entity/shipping-method/shipping-method.entity';
 import { StockLocation } from '../entity/stock-location/stock-location.entity';
 import { StoreGlobalCatalog } from '../entity/store/store.entity';
-import { SELLER_CHANNEL_TABLE } from '../service/helpers/store-mirror/seller-channel-record';
-import { findStoreMirrorDrift } from '../service/helpers/store-mirror/store-mirror';
 
 import { escTable, MigrationSql } from './migration-sql';
+import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
+import type { StoreMergeMode, StoreMergeOptions, StoreMergePreview } from './store-merge';
 import { CatalogSnapshot, StoreMergeCatalog } from './store-merge-catalog';
 import { chunks, freeCode, isTrue, isUniqueViolation, Junction, normalizeId } from './store-merge-utils';
+import { findStoreMirrorDrift } from './store-mirror';
 import { findTableReferences, lastSegment, TableReference } from './table-references';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { findSkuConflicts } from './v4_0_sku_conflicts';
 import { findSlugConflicts } from './v4_0_slug_conflicts';
+
+const STORE_MERGE_MODES: readonly StoreMergeMode[] = ['markets', 'salesChannels'];
 
 /** @internal */
 export interface StoreRow {
@@ -152,6 +155,7 @@ export class StoreMergeRun {
     private catalog!: StoreMergeCatalog;
     private catalogBefore!: CatalogSnapshot;
     private stockOf = new Map<string, string[]>();
+    /** The keys of the slug and SKU conflicts before the merge, which it does not block on */
     private conflictsBefore = new Set<string>();
     private driftBefore = new Set<string>();
 
@@ -249,7 +253,21 @@ export class StoreMergeRun {
     // ---- Reading -------------------------------------------------------------------------------
 
     private async loadStores(): Promise<void> {
-        const { target, sources } = this.options;
+        const { target, sources, mode } = this.options;
+        // The report of the v3 migration may suggest priceLists, which has no merge yet
+        if (!STORE_MERGE_MODES.includes(mode)) {
+            const priceListsHint =
+                String(mode) === 'priceLists'
+                    ? ' To turn Stores for customer segments into price lists, create a customer group and a ' +
+                      'price list for each segment in the target Store, and move their customers yourself.'
+                    : '';
+            this.block(
+                'unsupported-mode',
+                `Stores can't be merged into ${String(mode)}, only into ${STORE_MERGE_MODES.join(' or ')}.` +
+                    priceListsHint,
+            );
+            return;
+        }
         if (!sources.length) {
             this.block('no-sources', 'Name at least one Store to merge into the target.');
             return;
@@ -279,10 +297,10 @@ export class StoreMergeRun {
         this.sources = sources.map(code => byCode.get(code) as StoreRow);
         this.stores = [this.target, ...this.sources];
         this.stores.forEach(s => this.codeOf.set(norm(s.id), s.code));
-        if (sources.includes(DEFAULT_CHANNEL_CODE)) {
+        if (sources.includes(V3_DEFAULT_CHANNEL_CODE)) {
             this.block(
                 'default-store',
-                'The default Store cannot be a source. Merge the other Stores into it instead.',
+                'The Store of the v3 default Channel cannot be a source. Merge the other Stores into it instead.',
             );
         }
         if (await this.sql.hasTable(SELLER_CHANNEL_TABLE)) {
@@ -338,11 +356,8 @@ export class StoreMergeRun {
         ).sort((a, b) =>
             `${lastSegment(a.table)}.${a.column}`.localeCompare(`${lastSegment(b.table)}.${b.column}`),
         );
-        // The Store's stock locations are those assigned to its Channel
-        const { table, owner, inverse } = this.junction(StockLocation, 'channels');
-        const stock = { table, owner: inverse, inverse: owner };
         for (const store of this.stores) {
-            this.stockOf.set(norm(store.id), await this.junctionValues(stock, store.id));
+            this.stockOf.set(norm(store.id), await this.stockLocationsOf(store.id));
         }
         if (this.options.mode === 'salesChannels') {
             await this.planMarketMapping();
@@ -364,15 +379,47 @@ export class StoreMergeRun {
         this.catalog = new StoreMergeCatalog(this);
         this.catalogBefore = await this.catalog.snapshot();
         for (const conflict of await this.findConflicts()) {
-            this.conflictsBefore.add(conflict);
+            this.conflictsBefore.add(conflict.key);
         }
         for (const drift of await this.findDrift()) {
             this.driftBefore.add(drift);
         }
     }
 
+    /**
+     * The stock locations which serve the Store: those it owns, and those assigned to it in the
+     * Store assignment table of StockLocation. Sorted.
+     */
+    private async stockLocationsOf(storeId: ID): Promise<string[]> {
+        const { esc, tbl } = this.sql;
+        const assignment = getStoreAssignmentOf(StockLocation);
+        if (!assignment) {
+            throw new Error('mergeStores: StockLocation has no Store assignment table');
+        }
+        const [assignmentEntity, { entityProperty }] = assignment;
+        const metadata = this.queryRunner.connection.getMetadata(assignmentEntity);
+        const locationColumn = metadata.findColumnWithPropertyName(`${entityProperty}Id`)?.databaseName;
+        const storeColumn = metadata.findColumnWithPropertyName('storeId')?.databaseName;
+        if (!locationColumn || !storeColumn) {
+            throw new Error(
+                `mergeStores: ${metadata.tableName} has no ${entityProperty}Id or storeId column`,
+            );
+        }
+        const rows = await this.sql.rows<{ id: ID }>(
+            `SELECT ${esc('id')} AS ${esc('id')} FROM ${tbl('stock_location')} WHERE ${esc('ownerStoreId')} = :storeId
+             UNION SELECT ${esc(locationColumn)} AS ${esc('id')} FROM ${escTable(this.queryRunner, metadata.tablePath)}
+             WHERE ${esc(storeColumn)} = :storeId`,
+            { storeId },
+        );
+        return [...new Set(rows.map(r => norm(r.id)))].sort((a, b) => a.localeCompare(b));
+    }
+
     /** The differences between the Channels and their Stores, which the startup check refuses. */
     private async findDrift(): Promise<string[]> {
+        // A database created on v4, or migrated from v3 with its Channel tables removed, has none
+        if (!(await this.sql.hasTable('channel'))) {
+            return [];
+        }
         return (await findStoreMirrorDrift(this.queryRunner.manager)).map(d => JSON.stringify(d));
     }
 
@@ -503,7 +550,11 @@ export class StoreMergeRun {
                 `${norm(r.productVariantId)}:${norm(r.minQuantity)}`,
                 {
                     id: r.id as ID,
-                    value: [r.type, r.price, r.percentage].map(v => (v == null ? '' : Number(v))).join(':'),
+                    value: [
+                        norm(r.type),
+                        r.price == null ? '' : Number(r.price),
+                        r.percentage == null ? '' : Number(r.percentage),
+                    ].join(':'),
                 },
             ]),
         );
@@ -511,10 +562,10 @@ export class StoreMergeRun {
 
     private async planPromotions(): Promise<PromotionGroup[]> {
         const { esc, tbl } = this.sql;
-        const junction = this.junction(Promotion, 'channels');
+        // A Promotion is offered by the Store which owns it
         const links = await this.sql.rows<{ id: ID; storeId: ID }>(
-            `SELECT ${esc(junction.owner)} AS ${esc('id')}, ${esc(junction.inverse)} AS ${esc('storeId')}
-             FROM ${escTable(this.queryRunner, junction.table)} WHERE ${esc(junction.inverse)} IN (:...ids)`,
+            `SELECT ${esc('id')} AS ${esc('id')}, ${esc('ownerStoreId')} AS ${esc('storeId')}
+             FROM ${tbl('promotion')} WHERE ${esc('ownerStoreId')} IN (:...ids)`,
             { ids: this.allIds },
         );
         const ids = [...new Set(links.map(l => norm(l.id)))];
@@ -588,19 +639,12 @@ export class StoreMergeRun {
         const { esc } = this.sql;
         const metadata = this.queryRunner.connection.getMetadata(entity);
         const table = escTable(this.queryRunner, metadata.tablePath);
-        const junction = this.junction(entity, 'channels');
-        const links = await this.sql.rows<{ id: ID; storeId: ID }>(
-            `SELECT ${esc(junction.owner)} AS ${esc('id')}, ${esc(junction.inverse)} AS ${esc('storeId')}
-             FROM ${escTable(this.queryRunner, junction.table)} WHERE ${esc(junction.inverse)} IN (:...ids)`,
-            { ids: this.allIds },
-        );
         const softDelete = metadata.findColumnWithPropertyName('deletedAt')
             ? `m.${esc('deletedAt')} IS NULL AND `
             : '';
         const rows = await this.sql.rows<Record<string, unknown>>(
             `SELECT ${this.cols('m', ['id', 'code', 'ownerStoreId', ...columns])} FROM ${table} m
-             WHERE ${softDelete}m.${esc('ownerSellerId')} IS NULL AND (m.${esc('ownerStoreId')} IN (:...ids) OR m.${esc('id')} IN (
-                 SELECT ${esc(junction.owner)} FROM ${escTable(this.queryRunner, junction.table)} WHERE ${esc(junction.inverse)} IN (:...ids)))
+             WHERE ${softDelete}m.${esc('ownerSellerId')} IS NULL AND m.${esc('ownerStoreId')} IN (:...ids)
              ORDER BY m.${esc('id')}`,
             { ids: this.allIds },
         );
@@ -608,19 +652,14 @@ export class StoreMergeRun {
             translation,
             rows.map(r => norm(r.id)),
         );
-        return rows.map(r => {
-            const storeIds = links.filter(l => norm(l.id) === norm(r.id)).map(l => l.storeId);
-            if (this.isMerged(r.ownerStoreId)) {
-                storeIds.push(r.ownerStoreId as ID);
-            }
-            return {
-                id: r.id as ID,
-                code: r.code as string,
-                ownerStoreId: (r.ownerStoreId as ID) ?? null,
-                fingerprint: JSON.stringify([...columns.map(c => norm(r[c])), names.get(norm(r.id)) ?? '']),
-                stores: this.storeCodesOf(storeIds),
-            };
-        });
+        // A method is offered by the Store which owns it
+        return rows.map(r => ({
+            id: r.id as ID,
+            code: r.code as string,
+            ownerStoreId: (r.ownerStoreId as ID) ?? null,
+            fingerprint: JSON.stringify([...columns.map(c => norm(r[c])), names.get(norm(r.id)) ?? '']),
+            stores: this.storeCodesOf([r.ownerStoreId]),
+        }));
     }
 
     private checkPaymentMethods(): void {
@@ -673,14 +712,28 @@ export class StoreMergeRun {
         return this.stores.filter(s => ids.has(norm(s.id))).map(s => s.code);
     }
 
-    private async findConflicts(): Promise<string[]> {
-        const slugs = (await findSlugConflicts(this.queryRunner)).map(
-            c =>
-                `slug:${c.entity}:${c.languageCode}:${c.slug}:${[...c.entityIds].sort((a, b) => a.localeCompare(b)).join(',')}`,
-        );
-        const skus = (await findSkuConflicts(this.queryRunner)).map(
-            c => `sku:${c.sku}:${[...c.variantIds].sort((a, b) => a.localeCompare(b)).join(',')}`,
-        );
+    /**
+     * The slug and SKU conflicts, each with a key which tells it from the others, and the blocker
+     * it is when the merge makes it.
+     */
+    private async findConflicts(): Promise<Array<{ key: string; code: string; message: string }>> {
+        const sorted = (ids: string[]) => [...ids].sort((a, b) => a.localeCompare(b));
+        const slugs = (await findSlugConflicts(this.queryRunner)).map(c => {
+            const entityIds = sorted(c.entityIds);
+            return {
+                key: JSON.stringify(['slug', c.entity, c.languageCode, c.slug, entityIds]),
+                code: 'slug-conflict',
+                message: `In the merged Store, the ${c.entity}s ${entityIds.join(',')} would share the slug "${c.slug}" (${c.languageCode}). Change the slugs first.`,
+            };
+        });
+        const skus = (await findSkuConflicts(this.queryRunner)).map(c => {
+            const variantIds = sorted(c.variantIds);
+            return {
+                key: JSON.stringify(['sku', c.sku, variantIds]),
+                code: 'sku-conflict',
+                message: `In the merged Store, the ProductVariants ${variantIds.join(',')} would share the SKU "${c.sku}". Change the SKUs first.`,
+            };
+        });
         return [...slugs, ...skus];
     }
 
@@ -693,14 +746,8 @@ export class StoreMergeRun {
             );
         }
         for (const conflict of await this.findConflicts()) {
-            if (!this.conflictsBefore.has(conflict)) {
-                const [kind, ...rest] = conflict.split(':');
-                this.block(
-                    kind === 'slug' ? 'slug-conflict' : 'sku-conflict',
-                    kind === 'slug'
-                        ? `In the merged Store, the ${rest[0]}s ${rest[3]} would share the slug "${rest[2]}" (${rest[1]}). Change the slugs first.`
-                        : `In the merged Store, the ProductVariants ${rest.slice(1).join(':')} would share the SKU "${rest[0]}". Change the SKUs first.`,
-                );
+            if (!this.conflictsBefore.has(conflict.key)) {
+                this.block(conflict.code, conflict.message);
             }
         }
     }
@@ -971,7 +1018,11 @@ export class StoreMergeRun {
             { ids: this.allIds },
         );
         const ofStore = (storeId: ID) => lists.filter(l => norm(l.ownerStoreId) === norm(storeId));
-        const takenCodes = new Set(ofStore(this.targetId).map(l => l.code));
+        // Seed takenCodes from every merged Store so renaming a source list never collides with
+        // another list still in that Store (before ownerStoreId moves), while assignedCodes tracks
+        // codes already claimed in the target Store so non-colliding source lists keep their code.
+        const takenCodes = new Set(lists.map(l => l.code));
+        const assignedCodes = new Set(ofStore(this.targetId).map(l => l.code));
         const baseCurrencies = new Set(
             ofStore(this.targetId)
                 .filter(l => bool(l.isBase))
@@ -985,10 +1036,15 @@ export class StoreMergeRun {
         const marketsIn = (storeId: ID, currencyCode: string) =>
             (this.marketsOf.get(norm(storeId)) ?? []).filter(m => m.currencyCode === currencyCode);
         const rename = async (list: { id: ID; code: string }, storeCode: string, force = false) => {
+            if (!force && !assignedCodes.has(list.code)) {
+                assignedCodes.add(list.code);
+                return list.code;
+            }
             const code = force
                 ? freeCode(takenCodes, `${storeCode}-${list.code}`, storeCode)
                 : freeCode(takenCodes, list.code, storeCode);
             takenCodes.add(code);
+            assignedCodes.add(code);
             if (code !== list.code) {
                 await this.exec(
                     'price_list',
@@ -1024,22 +1080,41 @@ export class StoreMergeRun {
                     }
                     const markets = marketsIn(store.id, list.currencyCode);
                     const limitedCode = await rename(list, store.code, true);
-                    await this.exec(
-                        'price_list',
-                        `UPDATE ${tbl('price_list')} SET ${esc('isBase')} = FALSE, ${esc('baseCurrencyCode')} = NULL, ${esc('priority')} = 1
-                         WHERE ${esc('id')} = :id`,
-                        { id: list.id },
-                    );
-                    await this.insertPairs(
-                        listMarkets,
-                        markets.map(m => [list.id, m.id]),
-                    );
-                    this.result.priceLists.push({
-                        ...entry,
-                        action: 'market-limited',
-                        movedAs: limitedCode,
-                        markets: markets.map(m => m.code),
-                    });
+                    if (markets.length) {
+                        await this.exec(
+                            'price_list',
+                            `UPDATE ${tbl('price_list')} SET ${esc('isBase')} = FALSE, ${esc('baseCurrencyCode')} = NULL, ${esc('priority')} = 1
+                             WHERE ${esc('id')} = :id`,
+                            { id: list.id },
+                        );
+                        await this.insertPairs(
+                            listMarkets,
+                            markets.map(m => [list.id, m.id]),
+                        );
+                        this.result.priceLists.push({
+                            ...entry,
+                            action: 'market-limited',
+                            movedAs: limitedCode,
+                            markets: markets.map(m => m.code),
+                        });
+                    } else {
+                        // A regular price list with 0 Markets applies to every Market of the Store,
+                        // so a demoted 0-Market base list must be disabled rather than overriding
+                        // the target's base prices at priority 1.
+                        await this.exec(
+                            'price_list',
+                            `UPDATE ${tbl('price_list')}
+                             SET ${esc('isBase')} = FALSE, ${esc('baseCurrencyCode')} = NULL,
+                                 ${esc('priority')} = 1, ${esc('enabled')} = FALSE
+                             WHERE ${esc('id')} = :id`,
+                            { id: list.id },
+                        );
+                        this.result.priceLists.push({
+                            ...entry,
+                            action: 'disabled',
+                            movedAs: limitedCode,
+                        });
+                    }
                     continue;
                 }
                 const code = isTarget ? list.code : await rename(list, store.code);
@@ -1138,10 +1213,7 @@ export class StoreMergeRun {
      */
     private async mergePromotions(): Promise<void> {
         const { esc, tbl } = this.sql;
-        const kept = [
-            lastSegment(this.queryRunner.connection.getMetadata(PromotionTranslation).tablePath),
-            lastSegment(this.junction(Promotion, 'channels').table),
-        ];
+        const kept = [lastSegment(this.queryRunner.connection.getMetadata(PromotionTranslation).tablePath)];
         const references = (await findTableReferences(this.sql, ['promotion']))
             .filter(r => !kept.includes(lastSegment(r.table)))
             .sort((a, b) => `${a.table}.${a.column}`.localeCompare(`${b.table}.${b.column}`));
@@ -1514,7 +1586,7 @@ export class StoreMergeRun {
 
     /**
      * The column which, with the reference's, is the primary key of a junction table or of an
-     * assignment entity's table, such as `promotionId` of `promotion_channels_channel`.
+     * assignment entity's table, such as `stockLocationId` of `stock_location_store`.
      */
     private otherKeyColumn(reference: TableReference): string | undefined {
         const metadata = this.queryRunner.connection.entityMetadatas.find(
@@ -1596,7 +1668,8 @@ export class StoreMergeRun {
                 }
             }
         }
-        if (this.options.mode === 'markets') {
+        // A database migrated from v3 may keep its `channel` table, whose rows the Stores mirror
+        if (this.options.mode === 'markets' && (await this.sql.hasTable('channel'))) {
             const [channel] = await this.sql.rows<{ availableCurrencyCodes: string | null }>(
                 `SELECT ${esc('availableCurrencyCodes')} AS ${esc('availableCurrencyCodes')} FROM ${tbl('channel')} WHERE ${esc('id')} = :id`,
                 { id: this.targetId },
@@ -1640,9 +1713,11 @@ export class StoreMergeRun {
                 );
             }
         }
-        await this.exec('channel', `DELETE FROM ${tbl('channel')} WHERE ${esc('id')} IN (:...ids)`, {
-            ids: this.sourceIds,
-        });
+        if (await this.sql.hasTable('channel')) {
+            await this.exec('channel', `DELETE FROM ${tbl('channel')} WHERE ${esc('id')} IN (:...ids)`, {
+                ids: this.sourceIds,
+            });
+        }
         await this.exec('store', `DELETE FROM ${tbl('store')} WHERE ${esc('id')} IN (:...ids)`, {
             ids: this.sourceIds,
         });

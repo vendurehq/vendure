@@ -1,10 +1,10 @@
-import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Input } from '../ui/input.js';
-
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isReadonlyField } from '@/vdb/framework/form-engine/utils.js';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 
-export type AffixedInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'prefix'> &
+import { Input } from '../ui/input.js';
+
+export type AffixedInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'prefix' | 'size'> &
     DashboardFormComponentProps & {
         prefix?: ReactNode;
         suffix?: ReactNode;

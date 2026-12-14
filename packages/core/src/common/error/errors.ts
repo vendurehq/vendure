@@ -34,6 +34,18 @@ export class UserInputError extends I18nError {
 
 /**
  * @description
+ * The error which is thrown when an {@link EntityInterceptor} rejects a write. When code catches it
+ * and carries on, the transaction throws it again when its work ends, so its writes are rolled
+ * back. A rejection inside a nested `withTransaction()` only rolls back that nested transaction.
+ *
+ * @docsCategory errors
+ * @docsPage Error Types
+ * @since 4.0.0
+ */
+export class EntityInterceptorRejection extends UserInputError {}
+
+/**
+ * @description
  * This error should be thrown when an operation is attempted which is not allowed.
  *
  * @docsCategory errors
@@ -74,7 +86,7 @@ export interface PurchasableStatus {
 /**
  * @description
  * This error is thrown when a ProductVariant cannot be bought while an Order is priced, for example
- * when it has no price in the Channel (`PRICE_MISSING`), or when the {@link ProductVariantBuyerPriceStrategy}
+ * when it has no price in the Store (`PRICE_MISSING`), or when the {@link ProductVariantBuyerPriceStrategy}
  * gives no price for the buyer of an OrderLine (`NO_BUYER_PRICE`), see
  * `ProductVariantService.calculateBuyerPriceForOrder()`. A new OrderLine with no price is not added.
  * An OrderLine that is already in the Order keeps its current price.
@@ -163,15 +175,15 @@ export class UnverifiedExternalEmailError extends I18nError {
 
 /**
  * @description
- * This error should be thrown when a {@link Channel} cannot be found based on the provided
- * channel token.
+ * This error should be thrown when no {@link SalesChannel} has the provided token.
  *
  * @docsCategory errors
  * @docsPage Error Types
+ * @since 4.0.0
  */
-export class ChannelNotFoundError extends I18nError {
+export class SalesChannelNotFoundError extends I18nError {
     constructor(token: string) {
-        super('error.channel-not-found', { token }, 'CHANNEL_NOT_FOUND', LogLevel.Info);
+        super('error.sales-channel-not-found', { token }, 'SALES_CHANNEL_NOT_FOUND', LogLevel.Info);
     }
 }
 

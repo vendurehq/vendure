@@ -21,22 +21,6 @@ generated: true
 }`}
 </GraphQLDoc>
 
-<a name="activechannel"></a>
-
-## activeChannel
-
-<GraphQLDoc
-  type="query"
-  typeName="activeChannel"
-  typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
-  }}
->
-{`type Query {
-  activeChannel: Channel!
-}`}
-</GraphQLDoc>
-
 <a name="activescope"></a>
 
 ## activeScope
@@ -158,41 +142,6 @@ type Query {
 {`"""Get a list of Assets"""
 type Query {
   assets(options: AssetListOptions): AssetList!
-}`}
-</GraphQLDoc>
-
-<a name="channel"></a>
-
-## channel
-
-<GraphQLDoc
-  type="query"
-  typeName="channel"
-  typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`type Query {
-  channel(id: ID!): Channel
-}`}
-</GraphQLDoc>
-
-<a name="channels"></a>
-
-## channels
-
-<GraphQLDoc
-  type="query"
-  typeName="channels"
-  typeLinks={{
-    ChannelList: '/reference/graphql-api/admin/object-types#channellist',
-    ChannelListOptions: '/reference/graphql-api/admin/input-types#channellistoptions',
-  }}
->
-{`"""Lists the Channels. An Administrator who holds ReadChannel or ReadSettings only in some Stores sees those Channels, and those of the Sellers they hold one for."""
-type Query {
-  channels(options: ChannelListOptions): ChannelList!
 }`}
 </GraphQLDoc>
 
@@ -735,10 +684,16 @@ type Query {
 >
 {`"""
 Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
-Store. Since 4.0.0
+Store.
+
+With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
+has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
+them to that Store, so a Store the Seller doesn't sell in gives an empty list. A Store context
+only sees the Markets of its own Store. A Seller context, which needs ReadPriceList, may only
+pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
 """
 type Query {
-  markets(storeId: ID, options: MarketListOptions): MarketList!
+  markets(storeId: ID, sellerId: ID, options: MarketListOptions): MarketList!
 }`}
 </GraphQLDoc>
 
@@ -755,28 +710,6 @@ type Query {
 >
 {`type Query {
   me: CurrentUser
-}`}
-</GraphQLDoc>
-
-<a name="mychannels"></a>
-
-## myChannels
-
-<GraphQLDoc
-  type="query"
-  typeName="myChannels"
-  typeLinks={{
-    ChannelList: '/reference/graphql-api/admin/object-types#channellist',
-    ChannelListOptions: '/reference/graphql-api/admin/input-types#channellistoptions',
-  }}
->
-{`"""
-The Channels where the active Administrator holds any permission, for a channel switcher. It
-needs no \`ReadChannel\` or \`ReadSettings\` permission. Paged, so it stays cheap with thousands
-of Stores.
-"""
-type Query {
-  myChannels(options: ChannelListOptions): ChannelList!
 }`}
 </GraphQLDoc>
 
@@ -1633,11 +1566,11 @@ type Query {
   }}
 >
 {`"""
-Reports the setup gaps that stop a Channel from taking an order. Checks every Channel on which the
+Reports the setup gaps that stop a Store from taking an order. Checks every Store on which the
 active user holds ReadSettings, or only the given ones. It writes nothing.
 """
 type Query {
-  storeReadiness(channelIds: [ID!]): StoreReadinessReport!
+  storeReadiness(storeIds: [ID!]): StoreReadinessReport!
 }`}
 </GraphQLDoc>
 
@@ -1650,15 +1583,17 @@ type Query {
   typeName="stores"
   typeLinks={{
     StoreList: '/reference/graphql-api/admin/object-types#storelist',
+    ID: '/reference/graphql-api/admin/object-types#id',
     StoreListOptions: '/reference/graphql-api/admin/input-types#storelistoptions',
   }}
 >
 {`"""
 Lists the Stores the active administrator holds any permission in: every Store for an
-administrator with a global role assignment. A Seller assignment covers no Store. Since 4.0.0
+administrator with a global role assignment. A Seller assignment covers no Store. With a
+poolId, only those of them whose customers come from that CustomerPool. Since 4.0.0
 """
 type Query {
-  stores(options: StoreListOptions): StoreList!
+  stores(poolId: ID, options: StoreListOptions): StoreList!
 }`}
 </GraphQLDoc>
 

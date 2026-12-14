@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
+
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
-    Channel,
     Customer,
     CustomerStore,
     migrateCustomerStoreLinks,
@@ -9,12 +9,12 @@ import {
     removeLegacyCustomerChannelTable,
     TransactionalConnection,
 } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import { DataSource, QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { LoadedFixture, loadFixture, summarizeChannels, v3ChannelFixtures } from './fixtures/v3-channels';
+import { V3ChannelEntity, V3OrderChannel } from './fixtures/v3-channels/v3-channel-tables';
 
 describe('v3 multi-channel fixtures', () => {
     const config = testConfig();
@@ -42,8 +42,8 @@ describe('v3 multi-channel fixtures', () => {
             const links = await ds.getRepository(CustomerStore).find();
             const customers = await ds.getRepository(Customer).find({ withDeleted: true });
             const defaultChannel = await ds
-                .getRepository(Channel)
-                .findOneByOrFail({ code: DEFAULT_CHANNEL_CODE });
+                .getRepository(V3ChannelEntity)
+                .findOneByOrFail({ code: V3_DEFAULT_CHANNEL_CODE });
             const isDefault = (l: { storeId: unknown }) => String(l.storeId) === String(defaultChannel.id);
             // The v3 memberships: every link, and every Customer in the default Channel
             const memberships = [
@@ -94,14 +94,19 @@ describe('v3 multi-channel fixtures', () => {
             const storefront = await withQueryRunner(qr =>
                 migrateCustomerStoreLinks(qr, { defaultChannelIsStorefront: true }),
             );
-            const orders = await ds.getRepository(Order).find({ relations: { channels: true } });
+            const orders = await ds.getRepository(Order).find();
+            const orderChannels = await ds.getRepository(V3OrderChannel).find();
+            const channelIdsOf = (order: Order) =>
+                orderChannels
+                    .filter(row => String(row.orderId) === String(order.id))
+                    .map(row => row.channelId);
             const shoppedInDefaultOnly = new Set(
                 orders
                     .filter(
                         o =>
                             o.orderPlacedAt &&
                             o.customerId != null &&
-                            o.channels.every(c => c.id === defaultChannel.id),
+                            channelIdsOf(o).every(id => String(id) === String(defaultChannel.id)),
                     )
                     .map(o => String(o.customerId)),
             );

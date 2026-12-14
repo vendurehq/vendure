@@ -67,10 +67,7 @@ async function runBenchmark(options: Options) {
     if (options.populate) {
         console.log(`Populating benchmark database "${DATABASE_NAME}"`);
         await clearAllTables(config, true);
-        const populateApp = await populate(
-            () => bootstrap(config),
-            initialData,
-        );
+        const populateApp = await populate(() => bootstrap(config), initialData);
         await createProducts(populateApp);
         await createOrders(populateApp);
         await populateApp.close();

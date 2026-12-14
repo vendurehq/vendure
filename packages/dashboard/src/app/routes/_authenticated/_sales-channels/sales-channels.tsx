@@ -8,6 +8,7 @@ import { PlusIcon } from 'lucide-react';
 
 import { useSettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
+
 import { AssortmentLabel } from './components/assortment-label.js';
 import { DeleteSalesChannelsBulkAction } from './components/sales-channel-bulk-actions.js';
 import { salesChannelListQuery } from './sales-channels.graphql.js';

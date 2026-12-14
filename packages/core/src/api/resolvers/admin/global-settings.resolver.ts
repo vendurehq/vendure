@@ -25,7 +25,7 @@ import {
 
 import { getAllPermissionsMetadata } from '../../../common/constants';
 import { ErrorResultUnion } from '../../../common/error/error-result';
-import { ChannelDefaultLanguageError } from '../../../common/error/generated-graphql-admin-errors';
+import { DefaultLanguageInUseError } from '../../../common/error/generated-graphql-admin-errors';
 import { PermissionScope } from '../../../common/permission-definition';
 import { ConfigService } from '../../../config/config.service';
 import {
@@ -35,8 +35,10 @@ import {
     StructCustomFieldConfig,
 } from '../../../config/custom-field/custom-field-types';
 import { getMoneyPrecision } from '../../../config/entity/money-strategy';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { GlobalSettings } from '../../../entity/global-settings/global-settings.entity';
-import { ChannelService } from '../../../service/services/channel.service';
+import { Market } from '../../../entity/market/market.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { GlobalSettingsService } from '../../../service/services/global-settings.service';
 import { OrderService } from '../../../service/services/order.service';
@@ -56,7 +58,7 @@ export class GlobalSettingsResolver {
     constructor(
         private configService: ConfigService,
         private globalSettingsService: GlobalSettingsService,
-        private channelService: ChannelService,
+        private connection: TransactionalConnection,
         private orderService: OrderService,
         private customerPoolService: CustomerPoolService,
     ) {}
@@ -93,18 +95,21 @@ export class GlobalSettingsResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdateGlobalSettingsArgs,
     ): Promise<ErrorResultUnion<UpdateGlobalSettingsResult, GlobalSettings>> {
-        // This validation is performed here in the resolver rather than at the service
-        // layer to avoid a circular dependency [ChannelService <> GlobalSettingsService]
+        // The default languages of the Stores and Markets must stay available
         const { availableLanguages } = args.input;
         if (availableLanguages) {
-            const channels = await this.channelService.findAll(ctx);
-            const unavailableDefaults = channels.items.filter(
-                c => !availableLanguages.includes(c.defaultLanguageCode),
-            );
-            if (unavailableDefaults.length) {
-                return new ChannelDefaultLanguageError({
-                    language: unavailableDefaults.map(c => c.defaultLanguageCode).join(', '),
-                    channelCode: unavailableDefaults.map(c => c.code).join(', '),
+            const holders = [
+                ...(await this.connection.getRepository(ctx, Store).find({
+                    select: { code: true, defaultLanguageCode: true },
+                })),
+                ...(await this.connection.getRepository(ctx, Market).find({
+                    select: { code: true, defaultLanguageCode: true },
+                })),
+            ].filter(holder => !availableLanguages.includes(holder.defaultLanguageCode));
+            if (holders.length) {
+                return new DefaultLanguageInUseError({
+                    language: [...new Set(holders.map(h => h.defaultLanguageCode))].join(', '),
+                    codes: [...new Set(holders.map(h => h.code))].join(', '),
                 });
             }
         }

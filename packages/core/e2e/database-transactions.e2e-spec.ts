@@ -1,11 +1,10 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig, TransactionSubscriber } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     FAILED_AFTER_RETRY,
@@ -137,6 +136,22 @@ describe('Transaction infrastructure', () => {
         expect(verify.users.length).toBe(3);
         expect(!!verify.admins.find(a => a.emailAddress === 'test4')).toBe(false);
         expect(!!verify.users.find(u => u.identifier === 'test4')).toBe(true);
+    });
+
+    it('rolls back the writes of a context which RequestContextService.create() made from the caller', async () => {
+        try {
+            await adminClient.query(createTestAdministratorInCreatedContextDocument, {
+                emailAddress: 'created-context',
+                fail: true,
+            });
+            fail('Should have thrown');
+        } catch (e: any) {
+            expect(e.message).toContain('Failed!');
+        }
+
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
+
+        expect(verify.users.find(u => u.identifier === 'created-context')).toBeUndefined();
     });
 
     it('failing mutation inside connection.withTransaction() wrapper with request context', async () => {
@@ -375,6 +390,17 @@ const createTestAdministrator2Document = graphql(
     `
         mutation CreateTestAdmin2($emailAddress: String!, $fail: Boolean!) {
             createTestAdministrator2(emailAddress: $emailAddress, fail: $fail) {
+                ...CreatedAdmin
+            }
+        }
+    `,
+    [createdAdminFragment],
+);
+
+const createTestAdministratorInCreatedContextDocument = graphql(
+    `
+        mutation CreateTestAdminInCreatedContext($emailAddress: String!, $fail: Boolean!) {
+            createTestAdministratorInCreatedContext(emailAddress: $emailAddress, fail: $fail) {
                 ...CreatedAdmin
             }
         }

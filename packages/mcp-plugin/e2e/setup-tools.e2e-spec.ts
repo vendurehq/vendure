@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
 import {
@@ -13,7 +14,6 @@ import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { MCP_TOOL_TOGGLES_STORE_KEY } from '../src/constants';
 import { McpToolCallLog } from '../src/entities/mcp-tool-call-log.entity';
 import { McpPlugin } from '../src/plugin';
@@ -425,7 +425,7 @@ describe('MCP setup-entity admin tools', () => {
             const refused = await callRaw('delete_zone', { id: europeZoneId });
             expect(refused.isError).toBe(true);
             expect(refused.content[0].text).toContain('is a default zone of markets');
-            expect(refused.content[0].text).toContain('"__default_channel__"');
+            expect(refused.content[0].text).toContain('"default-store"');
             expect(await ids('list_zones')).toContain(String(europeZoneId));
         });
 
@@ -598,7 +598,7 @@ describe('MCP setup-entity admin tools', () => {
             expect(refused.content[0].text).toContain('is a system role and cannot be deleted');
         });
 
-        it('refuses the active store and the default store, and deletes another store', async () => {
+        it('refuses the active store and the store which core keeps, and deletes another store', async () => {
             const { store } = await call('create_store', {
                 input: {
                     code: 'mcp-temporary-store',
@@ -611,9 +611,7 @@ describe('MCP setup-entity admin tools', () => {
                 },
             });
             const stores = await call('list_stores', {});
-            const defaultStore = stores.items.find(
-                (s: { code: string }) => s.code === '__default_channel__',
-            );
+            const defaultStore = stores.items.find((s: { code: string }) => s.code === 'default-store');
             const switchTo = async (storeToken: string) => {
                 const message = callTool('set_active_store', { token: storeToken });
                 const preview = await postMcp(baseUrl(), 'admin', message, { token });
@@ -626,15 +624,19 @@ describe('MCP setup-entity admin tools', () => {
                 expect(switched.body.result.isError).toBeUndefined();
             };
 
-            // While the new store is active, deleting it is refused, and so is the default store.
+            // While the new store is active, deleting it is refused, and so is the store which core keeps.
             await switchTo('mcp-temporary-store-token');
             try {
                 const active = await callRaw('delete_store', { id: store.id });
                 expect(active.isError).toBe(true);
                 expect(active.content[0].text).toContain('"mcp-temporary-store" is the active store');
-                const defaultRefused = await callRaw('delete_store', { id: defaultStore.id });
+                const defaultRefused = await deleteWithConsent(
+                    'delete_store',
+                    { id: defaultStore.id },
+                    `Delete store "${defaultStore.code}"`,
+                );
                 expect(defaultRefused.isError).toBe(true);
-                expect(defaultRefused.content[0].text).toContain('The default store cannot be deleted');
+                expect(defaultRefused.content[0].text).toContain('cannot be deleted');
             } finally {
                 await switchTo(defaultStore.token);
             }
@@ -690,17 +692,16 @@ describe('MCP setup-entity admin tools', () => {
                 input: { code: 'mcp-catalog', description: 'Catalog editing', permissions: ['ReadCatalog'] },
             });
             expect(created.role).toMatchObject({ code: 'mcp-catalog' });
-            expect(
-                [...created.role.permissions].sort((a: string, b: string) => a.localeCompare(b)),
-            ).toEqual(['Authenticated', 'ReadCatalog']);
+            expect([...created.role.permissions].sort((a: string, b: string) => a.localeCompare(b))).toEqual([
+                'Authenticated',
+                'ReadCatalog',
+            ]);
 
             const updated = await call('update_role', {
                 id: created.role.id,
                 input: { permissions: ['ReadCatalog', 'UpdateCatalog'] },
             });
-            expect(
-                [...updated.role.permissions].sort((a: string, b: string) => a.localeCompare(b)),
-            ).toEqual([
+            expect([...updated.role.permissions].sort((a: string, b: string) => a.localeCompare(b))).toEqual([
                 'Authenticated',
                 'ReadCatalog',
                 'UpdateCatalog',
@@ -711,9 +712,9 @@ describe('MCP setup-entity admin tools', () => {
                 id: created.role.id,
                 input: { permissions: ['UpdateCatalog'] },
             });
-            expect(
-                [...narrowed.role.permissions].sort((a: string, b: string) => a.localeCompare(b)),
-            ).toEqual(['Authenticated', 'UpdateCatalog']);
+            expect([...narrowed.role.permissions].sort((a: string, b: string) => a.localeCompare(b))).toEqual(
+                ['Authenticated', 'UpdateCatalog'],
+            );
 
             const listed = await call('list_roles', { limit: 100 });
             expect(listed.items.map((role: { code: string }) => role.code)).toContain('mcp-catalog');

@@ -1,7 +1,7 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
-    Channel,
-    ChannelService,
     discountOnItemWithFacets,
     hasFacetValues,
     Order,
@@ -15,15 +15,14 @@ import {
     ShippingLine,
     ShippingMethod,
     ShippingMethodService,
+    Store,
+    StoreService,
     TransactionalConnection,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { FragmentOf } from './graphql/graphql-shop';
@@ -100,9 +99,10 @@ describe('Entity serialization', () => {
         expect(parsed.createdAt).toBe(shippingMethod.createdAt.toISOString());
     });
 
-    it('serialize Channel', async () => {
-        const result = await server.app.get(ChannelService).getDefaultChannel();
-        expect(result instanceof Channel).toBe(true);
+    it('serialize Store', async () => {
+        const ctx = await createCtx();
+        const result = await server.app.get(StoreService).findOne(ctx, ctx.storeId);
+        expect(result instanceof Store).toBe(true);
 
         assertCanBeSerialized(result);
     });

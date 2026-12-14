@@ -77,7 +77,8 @@ function main() {
     const sampleSize = parseInt(args.find(a => a.startsWith('--sample='))?.split('=')[1] ?? '20', 10);
     const onlyLocale = args.find(a => a.startsWith('--locale='))?.split('=')[1];
 
-    const localeFiles = fs.readdirSync(LOCALES_DIR)
+    const localeFiles = fs
+        .readdirSync(LOCALES_DIR)
         .filter(f => f.endsWith('.po'))
         .map(f => f.slice(0, -3))
         .filter(l => !EXCLUDE.has(l))
@@ -121,9 +122,9 @@ function main() {
                 msgctxt: e.msgctxt,
                 msgid: e.msgid,
                 msgstr: e.msgstr,
-                verdict: null,           // verifier fills: 'ok' | 'wrong-language' | 'mistranslation' | 'unsure'
-                note: null,              // verifier fills: explanation if not 'ok'
-                suggestedFix: null,      // verifier fills: corrected msgstr if applicable
+                verdict: null, // verifier fills: 'ok' | 'wrong-language' | 'mistranslation' | 'unsure'
+                note: null, // verifier fills: explanation if not 'ok'
+                suggestedFix: null, // verifier fills: corrected msgstr if applicable
             })),
         };
         fs.writeFileSync(batchPath, JSON.stringify(batch, null, 2));
@@ -134,13 +135,17 @@ function main() {
         };
         manifest.batches.push({ locale: loc, file: path.relative(OUT_DIR, batchPath), count: sample.length });
 
-        console.log(`${loc}: sampled ${sample.length} (covered ${covered.size + sample.length}/${filled.length}).`);
+        console.log(
+            `${loc}: sampled ${sample.length} (covered ${covered.size + sample.length}/${filled.length}).`,
+        );
     }
 
     saveState(state);
     fs.writeFileSync(path.join(OUT_DIR, 'latest-manifest.json'), JSON.stringify(manifest, null, 2));
     console.log(`\nManifest: ${path.join(OUT_DIR, 'latest-manifest.json')}`);
-    console.log('Verifier agent should read each batch JSON, fill in verdict/note/suggestedFix per sample, and write back.');
+    console.log(
+        'Verifier agent should read each batch JSON, fill in verdict/note/suggestedFix per sample, and write back.',
+    );
 }
 
 main();

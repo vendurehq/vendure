@@ -124,6 +124,7 @@ msgstr "Тази дестинация се намира на локалната 
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Това незабавно отменя достъпа на клиента. Клиентът ще трябва да оторизира отново, за да се свърже."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Час"
 

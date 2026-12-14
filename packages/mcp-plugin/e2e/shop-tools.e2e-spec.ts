@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ActiveOrderService,
@@ -19,6 +20,7 @@ import {
     PaymentMethodHandler,
     Permission,
     PluginCommonModule,
+    Product,
     RequestContext,
     RequestContextService,
     Session,
@@ -36,14 +38,13 @@ import {
     createStore,
     CreateStoreHelperInput,
     createTestEnvironment,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { awaitRunningJobs } from '../../core/e2e/utils/await-running-jobs';
-import { withRequestContextOverrides } from '../src/request-context-overrides';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';
 import { McpToolCallLog } from '../src/entities/mcp-tool-call-log.entity';
 import { McpOauthService } from '../src/oauth/oauth.service';
@@ -60,7 +61,9 @@ const TOKEN_SECRET = 'shop-tools-secret-000000000000000000000';
 // The plugin's default issuer: localhost on the port that the test server listens on.
 const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
-const CHANNEL_TOKEN_HEADER = 'vendure-token';
+const SALES_CHANNEL_TOKEN_HEADER = 'vendure-sales-channel-token';
+// The carts of these tests are in the default Store, one of several, so an anonymous request names it
+const DEFAULT_SALES_CHANNEL = { headers: { [SALES_CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_SALES_CHANNEL_TOKEN } };
 
 /**
  * The fixture prices the shirt's Small, Medium and Large sizes at 500.00, 600.00 and 700.00 net,
@@ -259,12 +262,19 @@ const usOnlyShippingChecker = new ShippingEligibilityChecker({
 describe('MCP built-in shop tools', () => {
     const orderByCodeAccessStrategy = new TestOrderByCodeAccessStrategy();
     const config = mergeConfig(testConfig(), {
-        // Three Address custom fields: one a shopper may write, one internal, one admin-only.
+        // Three Address custom fields: one a shopper may write, one internal, one admin-only. The
+        // Product ones are read back by the tools, each by the rules of its config.
         customFields: {
             Address: [
                 { name: 'deliveryNote', type: 'string' },
                 { name: 'internalRef', type: 'string', internal: true },
                 { name: 'riskScore', type: 'int', public: false },
+            ],
+            Product: [
+                { name: 'material', type: 'string' },
+                { name: 'staffNote', type: 'string', public: false },
+                { name: 'margin', type: 'int', requiresPermission: Permission.ReadSettings },
+                { name: 'badge', type: 'string', public: true, requiresPermission: Permission.ReadSettings },
             ],
         },
         orderOptions: { orderByCodeAccessStrategy },
@@ -570,7 +580,7 @@ describe('MCP built-in shop tools', () => {
         shirtCollectionSlug = shirtCollection.createCollection.slug;
         await awaitRunningJobs(adminClient);
 
-        shopClient.setChannelToken(secondChannelToken);
+        shopClient.setSalesChannelToken(secondChannelToken);
         const login = await shopClient.asUserWithCredentials(customerEmail, 'test');
         if (!login || login.errorCode) {
             throw new Error(`Customer login failed: ${JSON.stringify(login)}`);
@@ -700,12 +710,10 @@ describe('MCP built-in shop tools', () => {
         }
         const defaultSalesChannel = await storeService.getDefaultSalesChannel(adminCtx, store);
         const requestContextService = server.app.get(RequestContextService);
-        const base = await requestContextService.create({
+        return requestContextService.create({
             apiType: 'shop',
-            channelOrToken: defaultSalesChannel.token,
+            salesChannelToken: defaultSalesChannel.token,
             currencyCode,
-        });
-        return withRequestContextOverrides(base, {
             session,
             isAuthorized: false,
             authorizedAsOwnerOnly: true,
@@ -734,7 +742,7 @@ describe('MCP built-in shop tools', () => {
             baseUrl: baseUrl(),
             issuer: getIssuer(),
             vendureAuthToken: customerAuthToken,
-            channelToken: secondChannelToken,
+            salesChannelToken: secondChannelToken,
         });
     }
 
@@ -798,6 +806,7 @@ describe('MCP built-in shop tools', () => {
                 baseUrl(),
                 'shop',
                 callTool('add_to_cart', { variantId, quantity: 1, sessionToken: session.token }, 1),
+                DEFAULT_SALES_CHANNEL,
             ),
             postMcp(
                 baseUrl(),
@@ -807,6 +816,7 @@ describe('MCP built-in shop tools', () => {
                     { variantId: secondVariantId, quantity: 1, sessionToken: session.token },
                     2,
                 ),
+                DEFAULT_SALES_CHANNEL,
             ),
         ]);
 
@@ -844,6 +854,7 @@ describe('MCP built-in shop tools', () => {
                         { variantId: String(id), sessionToken: session.token },
                         index + 1,
                     ),
+                    DEFAULT_SALES_CHANNEL,
                 ),
             ),
         );
@@ -881,6 +892,7 @@ describe('MCP built-in shop tools', () => {
             baseUrl(),
             'shop',
             callTool('add_to_cart', { variantId, quantity: 1, sessionToken }, 1),
+            DEFAULT_SALES_CHANNEL,
         );
         expect(added.body.result.isError).toBeUndefined();
         expect(added.body.result.structuredContent.order.currencyCode).toBe(second);
@@ -890,6 +902,7 @@ describe('MCP built-in shop tools', () => {
             baseUrl(),
             'shop',
             callTool('update_cart_line', { orderLineId, quantity: 3, sessionToken }, 2),
+            DEFAULT_SALES_CHANNEL,
         );
         expect(updated.body.result.isError).toBeUndefined();
         expect(updated.body.result.structuredContent.order.currencyCode).toBe(second);
@@ -913,6 +926,7 @@ describe('MCP built-in shop tools', () => {
             baseUrl(),
             'shop',
             callTool('plugin_add_to_cart', { variantId: String(variantId), sessionToken }, 1),
+            DEFAULT_SALES_CHANNEL,
         );
         expect(added.body.result.isError).toBeUndefined();
         expect(added.body.result.structuredContent.currencyCode).toBe(second);
@@ -959,7 +973,12 @@ describe('MCP built-in shop tools', () => {
         // A TTL of 0 makes every cart stale on every read.
         orderOptions.orderRecalculationStrategy = new TtlOrderRecalculationStrategy({ ttlMs: 0 });
         try {
-            const cart = await postMcp(baseUrl(), 'shop', callTool('get_cart', { sessionToken }, 1));
+            const cart = await postMcp(
+                baseUrl(),
+                'shop',
+                callTool('get_cart', { sessionToken }, 1),
+                DEFAULT_SALES_CHANNEL,
+            );
             expect(cart.body.result.isError).toBeUndefined();
             expect(cart.body.result.structuredContent.order.currencyCode).toBe(second);
         } finally {
@@ -973,12 +992,12 @@ describe('MCP built-in shop tools', () => {
         expect(stored.lines[0].listPrice).toBe(2000);
     });
 
-    it('creates an anonymous cart in the channel selected by vendure-token', async () => {
+    it('creates an anonymous cart in the channel selected by vendure-sales-channel-token', async () => {
         const added = await postMcp(
             baseUrl(),
             'shop',
             callTool('add_to_cart', { variantId, quantity: 1 }, 1),
-            { headers: { [CHANNEL_TOKEN_HEADER]: secondChannelToken } },
+            { headers: { [SALES_CHANNEL_TOKEN_HEADER]: secondChannelToken } },
         );
 
         expect(added.body.result.isError).toBeUndefined();
@@ -1072,7 +1091,10 @@ describe('MCP built-in shop tools', () => {
         it('refuses activeMcpClientGrants for an anonymous caller instead of returning an empty list', async () => {
             const response = await fetch(`${baseUrl()}/shop-api`, {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: {
+                    'content-type': 'application/json',
+                    [SALES_CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+                },
                 body: JSON.stringify({ query: 'query { activeMcpClientGrants { id } }' }),
             });
             const body = (await response.json()) as {
@@ -1305,7 +1327,7 @@ describe('MCP built-in shop tools', () => {
 
     // The suite's only test of the answer to an unknown channel token: a looser duplicate in
     // mcp-transport.e2e-spec.ts accepted any status at or above 400.
-    it('rejects an invalid vendure-token instead of falling back to the default channel', async () => {
+    it('rejects an invalid vendure-sales-channel-token instead of falling back to the default channel', async () => {
         // Created here rather than shared: the second channel is deleted by an earlier test.
         const created = await createStore(adminClient, {
             code: 'shop-tools-invalid-token-channel',
@@ -1315,7 +1337,7 @@ describe('MCP built-in shop tools', () => {
         expect(created.storeId).toBeDefined();
         try {
             const response = await postMcp(baseUrl(), 'shop', callTool('get_product', { id: productId }), {
-                headers: { [CHANNEL_TOKEN_HEADER]: 'not-a-real-channel-token' },
+                headers: { [SALES_CHANNEL_TOKEN_HEADER]: 'not-a-real-channel-token' },
             });
 
             expect(response.status).toBe(400);
@@ -1463,8 +1485,8 @@ describe('MCP built-in shop tools', () => {
         expect(await search('shirt product')).toEqual({ names: [], total: 0 });
     });
 
-    // #3777 — a product disabled in the active channel only is hidden from the shop tools
-    it('hides a product disabled in the active channel from search_products and get_product', async () => {
+    // #3777 — a product disabled in the active store only is hidden from the shop tools
+    it('hides a product disabled in the active store from search_products and get_product', async () => {
         const { products } = await adminClient.query(gql`
             query TestProductId {
                 products(options: { filter: { name: { eq: "Test Product" } } }) {
@@ -1668,7 +1690,7 @@ describe('MCP built-in shop tools', () => {
         }
     });
 
-    it('search_products prices a product from the variants in the active channel only', async () => {
+    it('search_products prices a product from the variants in the active store only', async () => {
         // A channel holding the Small and Medium shirt only; the Large one stays in the default
         // channel alone. Created here rather than shared: the second channel is deleted by an
         // earlier test.
@@ -1699,7 +1721,7 @@ describe('MCP built-in shop tools', () => {
                     },
                 },
             );
-            expect(await shirtRange({ [CHANNEL_TOKEN_HEADER]: created.token })).toEqual({
+            expect(await shirtRange({ [SALES_CHANNEL_TOKEN_HEADER]: created.token })).toEqual({
                 ...SHIRT_SMALL_TO_MEDIUM,
                 currencyCode: defaultCurrencyCode,
             });
@@ -1738,6 +1760,27 @@ describe('MCP built-in shop tools', () => {
         expect(past.variants).toEqual([]);
         expect(past.variantTotal).toBe(shirtVariantCount);
         expect(past.hasMoreVariants).toBe(false);
+    });
+
+    // #5656 — a shopper gets the custom fields the Shop API would show
+    it('get_product returns a shopper only the custom fields the Shop API would show', async () => {
+        await connection.getRepository(adminCtx, Product).update(productId, {
+            customFields: { material: 'Oak', staffNote: 'fragile', margin: 40, badge: 'new' },
+        });
+        try {
+            const response = await postMcp(baseUrl(), 'shop', callTool('get_product', { id: productId }, 1));
+
+            expect(response.body.result.isError).toBeUndefined();
+            // `public: true` makes a permission-gated field public, as in the Shop API.
+            expect(response.body.result.structuredContent.product.customFields).toEqual({
+                material: 'Oak',
+                badge: 'new',
+            });
+        } finally {
+            await connection.getRepository(adminCtx, Product).update(productId, {
+                customFields: { material: null, staffNote: null, margin: null, badge: null },
+            });
+        }
     });
 
     it('returns the product variants a shopper needs to add anything to a cart', async () => {

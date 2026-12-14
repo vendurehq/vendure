@@ -21,8 +21,8 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
-import { Product } from '../../entity/product/product.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 import { CustomerEvent } from '../../event-bus/events/customer-event';
@@ -130,7 +130,7 @@ const CACHE_TAG = 'buyer-visibility';
  * ```
  *
  * The keys of a buyer are cached in the {@link CacheService} for each Store, Seller, Customer and
- * Company, or, in the Shop API, for each session for a buyer without a Customer, for up to
+ * Company, or, in the Shop API, under a shared guest key for a buyer without a Customer, for up to
  * `authOptions.sessionCacheTTL`. So a change that another server process makes can take that long to
  * reach browsing. Changes to a Customer's groups and Store links in this process clear the cache at
  * once, and a plugin clears it with `invalidate()`. The checks of an Order's lines pass
@@ -577,10 +577,13 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         );
         let loader = loaders.get(set);
         if (!loader) {
-            loader = new DataLoader<string, boolean>(async batch => {
-                const visible = await this.findVisibleInSet(ctx, set, [...batch]);
-                return batch.map(id => visible.has(id));
-            });
+            loader = new DataLoader<string, boolean>(
+                async batch => {
+                    const visible = await this.findVisibleInSet(ctx, set, [...batch]);
+                    return batch.map(id => visible.has(id));
+                },
+                { maxBatchSize: 500 },
+            );
             loaders.set(set, loader);
         }
         const ids = unique(variantIds.map(String));
@@ -601,19 +604,32 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         set: BuyerVisibilitySet,
         variantIds: string[],
     ): Promise<Set<string>> {
-        if (!set.keys.length) {
+        if (!set.keys.length || !variantIds.length) {
             return new Set();
         }
         const { entity, keyColumn, variantIdColumn } = this.getMembershipMetadata(set.strategyCode);
-        const rows: Array<{ variantId: ID }> = await this.connection
-            .getRepository(ctx, entity)
-            .createQueryBuilder('membership')
-            .select(`membership.${variantIdColumn.propertyPath}`, 'variantId')
-            .distinct(true)
-            .where(`membership.${variantIdColumn.propertyPath} IN (:...variantIds)`, { variantIds })
-            .andWhere(`membership.${keyColumn.propertyPath} IN (:...keys)`, { keys: set.keys })
-            .getRawMany();
-        return new Set(rows.map(row => String(row.variantId)));
+        const visible = new Set<string>();
+        const chunkSize = 500;
+        for (let i = 0; i < variantIds.length; i += chunkSize) {
+            const variantChunk = variantIds.slice(i, i + chunkSize);
+            for (let j = 0; j < set.keys.length; j += chunkSize) {
+                const keyChunk = set.keys.slice(j, j + chunkSize);
+                const rows: Array<{ variantId: ID }> = await this.connection
+                    .getRepository(ctx, entity)
+                    .createQueryBuilder('membership')
+                    .select(`membership.${variantIdColumn.propertyPath}`, 'variantId')
+                    .distinct(true)
+                    .where(`membership.${variantIdColumn.propertyPath} IN (:...variantIds)`, {
+                        variantIds: variantChunk,
+                    })
+                    .andWhere(`membership.${keyColumn.propertyPath} IN (:...keys)`, { keys: keyChunk })
+                    .getRawMany();
+                for (const row of rows) {
+                    visible.add(String(row.variantId));
+                }
+            }
+        }
+        return visible;
     }
 
     private setCondition(qb: SelectQueryBuilder<any>, variantAlias: string, set: BuyerVisibilitySet): string {
@@ -641,8 +657,9 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
     }
 
     /**
-     * The cache key of the buyer, Store and Seller. A buyer without a Customer is cached for each
-     * session in the Shop API only, where it is the session's own buyer, and not at all elsewhere.
+     * The cache key of the buyer, Store and Seller. A buyer without a Customer shares a guest key
+     * in the Shop API (per Store, Seller and Company), and is not cached in the shared cache
+     * elsewhere.
      */
     private async getIdentity(
         ctx: RequestContext,
@@ -664,10 +681,8 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
             };
         }
         const companyKey = String(company?.id ?? '');
-        const token = ctx.session?.token;
-        if (token && ctx.apiType === 'shop') {
-            const session = createHash('sha256').update(token).digest('hex').slice(0, 32);
-            return { cacheKey: `${scope}:session:${session}:${companyKey}`, shared: true, tags };
+        if (ctx.apiType === 'shop') {
+            return { cacheKey: `${scope}:guest:${companyKey}`, shared: true, tags };
         }
         return { cacheKey: `${scope}:none:${companyKey}`, shared: false, tags };
     }

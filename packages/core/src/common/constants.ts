@@ -1,5 +1,6 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+
 import type { RequestContext } from '../api/common/request-context';
 
 import {
@@ -15,6 +16,12 @@ import {
  */
 export const DEFAULT_LANGUAGE_CODE = LanguageCode.en;
 export const TRANSACTION_MANAGER_KEY = Symbol('TRANSACTION_MANAGER');
+/**
+ * The code of the CustomerPool which a new Store joins when it names none.
+ *
+ * @internal
+ */
+export const DEFAULT_CUSTOMER_POOL_CODE = 'default';
 /**
  * Set on a QueryRunner's `data` when the current attempt of a transaction must not be retried.
  * See `TransactionalConnection.preventTransactionRetry()`.
@@ -39,7 +46,7 @@ export const REQUEST_CONTEXT_KEY = 'vendureRequestContext';
 export const IMPERSONATION_AUTH_STRATEGY_NAME = 'impersonation';
 export const REQUEST_CONTEXT_MAP_KEY = 'vendureRequestContextMap';
 // The scopes of the default permissions. A tag limits only Store and Seller role assignments.
-// Data which every Store shares, and the lifecycle of Stores, Sellers and Channels
+// Data which every Store shares, and the lifecycle of Stores and Sellers
 const GLOBAL_ONLY: PermissionScope[] = ['global'];
 // What a Store team manages, but which a Seller does not own
 const GLOBAL_STORE: PermissionScope[] = ['global', 'store'];
@@ -130,14 +137,21 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Administrator', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('ApiKey', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Asset', { scopes: GLOBAL_STORE_SELLER }),
-    new CrudPermissionDefinition('Channel', { scopes: globalLifecycle(GLOBAL_STORE) }),
     new CrudPermissionDefinition('Collection', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Country', { scopes: GLOBAL_ONLY }),
     new CrudPermissionDefinition('Customer', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('CustomerGroup', { scopes: GLOBAL_STORE }),
     // CustomerPools are global-only: the permissions grant nothing in a Store or Seller role.
     new CrudPermissionDefinition('CustomerPool', { scopes: GLOBAL_ONLY }),
-    new CrudPermissionDefinition('Facet', { scopes: GLOBAL_STORE }),
+    // A Seller reads the global Facets to use them on its own Products, and owns none
+    new CrudPermissionDefinition('Facet', {
+        scopes: {
+            create: GLOBAL_STORE,
+            read: GLOBAL_STORE_SELLER,
+            update: GLOBAL_STORE,
+            delete: GLOBAL_STORE,
+        },
+    }),
     new CrudPermissionDefinition('Market', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Order', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('PaymentMethod', { scopes: GLOBAL_STORE }),
@@ -214,15 +228,14 @@ export const CacheKey = {
     ActiveTaxZone: (ctx: RequestContext, orderId?: ID) =>
         `ActiveTaxZone:${ctx.store?.id ?? ''}:${ctx.market?.id ?? ''}:${orderId ?? ''}`,
     // By Store and Market: the search indexer switches both within one context. A context built
-    // by hand from a Channel has no Market, so the Market id may be missing.
+    // by hand without a Market has none, so the Market id may be missing.
     ActiveTaxZone_PPA: (ctx: RequestContext, orderId?: ID) =>
         `ActiveTaxZone_PPA:${ctx.store?.id ?? ''}:${ctx.market?.id ?? ''}:${orderId ?? ''}`,
     CollectionVariantCounts: 'CollectionService.getProductVariantCounts',
     CollectionVariantCountLoader: 'CollectionEntityResolver.productVariantCountLoader',
+    CollectionReadableLoader: 'CollectionEntityResolver.readableLoader',
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',
-    ProductChannelsLoader: 'ProductAdminEntityResolver.channelsLoader',
     ProductEnabledInChannelLoader: 'ProductAdminEntityResolver.enabledInChannelLoader',
-    ProductVariantChannelsLoader: 'ProductVariantAdminEntityResolver.channelsLoader',
     ProductStoreIdsLoader: 'ProductAdminEntityResolver.storeIdsLoader',
     ProductVariantStoreIdsLoader: 'ProductVariantAdminEntityResolver.storeIdsLoader',
     ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',

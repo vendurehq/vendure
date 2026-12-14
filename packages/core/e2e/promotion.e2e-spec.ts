@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     DeletionResult,
@@ -25,14 +27,10 @@ import {
 import gql from 'graphql-tag';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
 import type { promotionFragment } from './graphql/fragments-admin';
 import type { FragmentOf, ResultOf } from './graphql/graphql-admin';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import {
-    assignPromotionsToChannelDocument,
     createAdministratorDocument,
     createPromotionDocument,
     createRoleDocument,
@@ -40,7 +38,6 @@ import {
     getAdjustmentOperationsDocument,
     getPromotionDocument,
     getPromotionListDocument,
-    removePromotionsFromChannelDocument,
     updatePromotionDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -357,13 +354,13 @@ describe('Promotion resolver', () => {
         expect(result.promotionConditions).toMatchSnapshot();
     });
 
-    describe('channels', () => {
-        const SECOND_CHANNEL_TOKEN = 'SECOND_CHANNEL_TOKEN';
+    describe('Stores', () => {
+        const SECOND_STORE_TOKEN = 'SECOND_STORE_TOKEN';
         let secondStore: CreatedStore;
         beforeAll(async () => {
             secondStore = await createStore(adminClient, {
-                code: 'second-channel',
-                token: SECOND_CHANNEL_TOKEN,
+                code: 'second-store',
+                token: SECOND_STORE_TOKEN,
                 defaultLanguageCode: LanguageCode.en,
                 pricesIncludeTax: true,
                 currencyCode: CurrencyCode.EUR,
@@ -372,16 +369,17 @@ describe('Promotion resolver', () => {
             });
         });
 
-        it('does not list Promotions not in active channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        // A Promotion belongs to the Store which owns it, and no other Store sees it
+        it('does not list Promotions owned by another Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             const { promotions } = await adminClient.query(getPromotionListDocument);
 
             expect(promotions.totalItems).toBe(0);
             expect(promotions.items).toEqual([]);
         });
 
-        it('does not return Promotion not in active channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        it('does not return a Promotion owned by another Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             const { promotion: result } = await adminClient.query(getPromotionDocument, {
                 id: promotion.id,
             });
@@ -389,104 +387,47 @@ describe('Promotion resolver', () => {
             expect(result).toBeNull();
         });
 
-        it('assignPromotionsToChannel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { assignPromotionsToChannel } = await adminClient.query(assignPromotionsToChannelDocument, {
-                input: {
-                    channelId: secondStore.storeId,
-                    promotionIds: [promotion.id],
-                },
+        it('lists a Promotion created in a Store in that Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
+            const { createPromotion } = await adminClient.query(createPromotionDocument, {
+                input: promotionInput('second store promotion', 'SECONDSTORE'),
             });
-
-            expect(assignPromotionsToChannel).toEqual([{ id: promotion.id, name: promotion.name }]);
-
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { promotion: result } = await adminClient.query(getPromotionDocument, {
-                id: promotion.id,
-            });
-            expect(result?.id).toBe(promotion.id);
+            promotionGuard.assertSuccess(createPromotion);
 
             const { promotions } = await adminClient.query(getPromotionListDocument);
-            expect(promotions.totalItems).toBe(1);
-            expect(promotions.items.map(pick(['id']))).toEqual([{ id: promotion.id }]);
+            expect(promotions.items.map(pick(['id']))).toEqual([{ id: createPromotion.id }]);
         });
 
-        it('removePromotionsFromChannel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { removePromotionsFromChannel } = await adminClient.query(
-                removePromotionsFromChannelDocument,
-                {
-                    input: {
-                        channelId: secondStore.storeId,
-                        promotionIds: [promotion.id],
-                    },
-                },
-            );
-
-            expect(removePromotionsFromChannel).toEqual([{ id: promotion.id, name: promotion.name }]);
-
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { promotion: result } = await adminClient.query(getPromotionDocument, {
-                id: promotion.id,
-            });
-            expect(result).toBeNull();
-
-            const { promotions } = await adminClient.query(getPromotionListDocument);
-            expect(promotions.totalItems).toBe(0);
-        });
-
-        // #5093 — cannot remove a Promotion from the default channel
-        it('cannot remove a Promotion from the default channel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await expect(
-                adminClient.query(removePromotionsFromChannelDocument, {
-                    input: {
-                        channelId: 'T_1',
-                        promotionIds: [promotion.id],
-                    },
-                }),
-            ).rejects.toThrow('Items cannot be removed from the default Channel');
-        });
-
-        it('cannot delete a Promotion belonging to another channel', async () => {
-            // promotion belongs to default channel only (removed from second channel above)
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        it('cannot delete a Promotion owned by another Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             await expect(
                 adminClient.query(deletePromotionDocument, {
                     id: promotion.id,
                 }),
             ).rejects.toThrow(/No Promotion with the id .* could be found/);
 
-            // Verify the Promotion still exists in the default channel
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // Verify the Promotion still exists in its own Store
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { promotion: result } = await adminClient.query(getPromotionDocument, {
                 id: promotion.id,
             });
             expect(result?.name).toBe('test promotion');
         });
 
-        describe('cannot assign/remove without permission on the target channel', () => {
-            const RESTRICTED_ADMIN_EMAIL = 'promotion-channel-permission-test@e2e.com';
+        describe('cannot create a Promotion without permission in the Store', () => {
+            const RESTRICTED_ADMIN_EMAIL = 'promotion-store-permission-test@e2e.com';
             const RESTRICTED_ADMIN_PASSWORD = 'test';
 
             beforeAll(async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                // A role for another Store is assigned in a global context
+                adminClient.setSalesChannelToken(null);
                 await adminClient.asSuperAdmin();
-
-                // Make the Promotion visible in secondChannel so the restricted admin can
-                // reach it below, rather than being stopped by the visibility filter.
-                await adminClient.query(assignPromotionsToChannelDocument, {
-                    input: {
-                        channelId: secondStore.storeId,
-                        promotionIds: [promotion.id],
-                    },
-                });
 
                 const { createRole } = await adminClient.query(createRoleDocument, {
                     input: {
-                        code: 'promotion-channel-permission-test-role',
+                        code: 'promotion-store-permission-test-role',
                         description: '',
-                        permissions: [Permission.UpdatePromotion],
+                        permissions: [Permission.CreatePromotion],
                     },
                 });
                 await adminClient.query(createAdministratorDocument, {
@@ -498,54 +439,29 @@ describe('Promotion resolver', () => {
                         roleAssignments: [{ roleId: createRole.id, scope: storeScope(secondStore.storeId) }],
                     },
                 });
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
                 await adminClient.asUserWithCredentials(RESTRICTED_ADMIN_EMAIL, RESTRICTED_ADMIN_PASSWORD);
             });
 
             afterAll(async () => {
                 await adminClient.asSuperAdmin();
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(removePromotionsFromChannelDocument, {
-                    input: {
-                        channelId: secondStore.storeId,
-                        promotionIds: [promotion.id],
-                    },
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            });
+
+            it('can create a Promotion in the Store it has permission on', async () => {
+                // Positive control for the rejection below.
+                const { createPromotion } = await adminClient.query(createPromotionDocument, {
+                    input: promotionInput('restricted admin promotion', 'RESTRICTED'),
                 });
+                promotionGuard.assertSuccess(createPromotion);
             });
 
-            it('can assign a Promotion to a channel it has permission on', async () => {
-                // Positive control for the rejections below.
-                const { assignPromotionsToChannel } = await adminClient.query(
-                    assignPromotionsToChannelDocument,
-                    {
-                        input: {
-                            channelId: secondStore.storeId,
-                            promotionIds: [promotion.id],
-                        },
-                    },
-                );
-                expect(assignPromotionsToChannel).toEqual([{ id: promotion.id, name: promotion.name }]);
-            });
-
-            it('cannot assign a Promotion to a channel it has no permission on', async () => {
-                // the restricted admin only has UpdatePromotion on secondChannel, not on the default channel
+            it('cannot create a Promotion in a Store it has no permission on', async () => {
+                // the restricted admin only has CreatePromotion in the second Store, not in the default Store
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await expect(
-                    adminClient.query(assignPromotionsToChannelDocument, {
-                        input: {
-                            channelId: 'T_1',
-                            promotionIds: [promotion.id],
-                        },
-                    }),
-                ).rejects.toThrow(/not currently authorized/);
-            });
-
-            it('cannot remove a Promotion from a channel it has no permission on', async () => {
-                await expect(
-                    adminClient.query(removePromotionsFromChannelDocument, {
-                        input: {
-                            channelId: 'T_1',
-                            promotionIds: [promotion.id],
-                        },
+                    adminClient.query(createPromotionDocument, {
+                        input: promotionInput('forbidden promotion', 'FORBIDDEN'),
                     }),
                 ).rejects.toThrow(/not currently authorized/);
             });
@@ -557,7 +473,7 @@ describe('Promotion resolver', () => {
         let promotionToDelete: PromotionListItem;
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const result = await adminClient.query(getPromotionListDocument);
             allPromotions = result.promotions.items;
         });
@@ -603,6 +519,16 @@ describe('Promotion resolver', () => {
         );
     });
 });
+
+function promotionInput(name: string, couponCode: string) {
+    return {
+        enabled: true,
+        couponCode,
+        translations: [{ languageCode: LanguageCode.en, name, description: '' }],
+        conditions: [],
+        actions: [{ code: 'promo_action', arguments: [{ name: 'facetValueIds', value: '["T_1"]' }] }],
+    };
+}
 
 function generateTestCondition(code: string): PromotionCondition {
     return new PromotionCondition({

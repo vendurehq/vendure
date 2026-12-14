@@ -34,6 +34,7 @@ import { DefaultVerificationTokenStrategy } from './auth/default-verification-to
 import { NativeAuthenticationStrategy } from './auth/native-authentication-strategy';
 import { defaultBuyerTargetStrategies } from './catalog/default-buyer-target-strategies';
 import { defaultCollectionFilters } from './catalog/default-collection-filters';
+import { DefaultListingApprovalStrategy } from './catalog/default-listing-approval-strategy';
 import { DefaultOfferSelectionStrategy } from './catalog/default-offer-selection-strategy';
 import { DefaultProductVariantBuyerPriceStrategy } from './catalog/default-product-variant-buyer-price-strategy';
 import { DefaultProductVariantPriceCalculationStrategy } from './catalog/default-product-variant-price-calculation-strategy';
@@ -88,7 +89,7 @@ import { RuntimeVendureConfig } from './vendure-config';
  * @docsCategory configuration
  */
 export const defaultConfig: RuntimeVendureConfig = {
-    defaultChannelToken: null,
+    defaultSalesChannelToken: null,
     defaultLanguageCode: LanguageCode.en,
     logger: new DefaultLogger(),
     apiOptions: {
@@ -119,7 +120,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         apolloServerPlugins: [],
     },
     authOptions: {
-        disableAuth: false,
         tokenMethod: 'cookie',
         cookieOptions: {
             secret: randomBytes(16).toString('base64url'),
@@ -160,6 +160,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         productVariantPriceCalculationStrategy: new DefaultProductVariantPriceCalculationStrategy(),
         productVariantBuyerPriceStrategy: new DefaultProductVariantBuyerPriceStrategy(),
         offerSelectionStrategy: new DefaultOfferSelectionStrategy(),
+        listingApprovalStrategy: new DefaultListingApprovalStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
         variantComponentStrategy: new DefaultVariantComponentStrategy(),
         storeCatalogMigration: { allStores: 'detect' },
@@ -180,7 +181,8 @@ export const defaultConfig: RuntimeVendureConfig = {
         entityIdStrategy: new AutoIncrementIdStrategy(),
         moneyStrategy: new DefaultMoneyStrategy(),
         entityDuplicators: defaultEntityDuplicators,
-        channelCacheTtl: 30000,
+        entityInterceptors: [],
+        storeCacheTtl: 30000,
         zoneCacheTtl: 30000,
         taxRateCacheTtl: 30000,
         metadataModifiers: [],

@@ -65,6 +65,10 @@ interface KeyAssignment {
  *   table, so a key gets no role where v3 gave it none. Call this helper before
  *   {@link removeLegacyRoleData}: it throws if a global assignment is left to replace and the
  *   table is gone.
+ * - Roles carrying the `SuperAdmin` permission are kept global, because in v4 SuperAdmin roles
+ *   can only be held globally and {@link removeLegacyRoleData} would otherwise delete a
+ *   Store-scoped SuperAdmin grant as revoked. This widens a v3 Channel-scoped SuperAdmin API key
+ *   to all Stores; each such key is logged as a warning so an operator can review or revoke it.
  *
  * Call it from the same migration as {@link migrateRoleAssignmentData}, **after** that helper
  * and **before** the statements that drop the `api_key_channels_channel` table. TypeORM places
@@ -94,6 +98,7 @@ export async function narrowApiKeyRoleAssignments(
     const apiKeyTable = name('api_key');
     const apiKeyChannelsTable = name('api_key_channels_channel');
     const roleChannelsTable = name('role_channels_channel');
+    const roleTable = name('role');
 
     if (!(await queryRunner.hasTable(roleAssignmentTable))) {
         throw new Error(
@@ -150,7 +155,27 @@ export async function narrowApiKeyRoleAssignments(
         }
     }
 
-    if (!rolesOfChannel && assignments.some(a => a.storeId == null && a.sellerId == null)) {
+    // Roles carrying the SuperAdmin permission can only be held globally in v4, and
+    // removeLegacyRoleData() treats a Store-scoped SuperAdmin grant as revoked.
+    const superAdminRoleIds = new Set<string>();
+    if (await queryRunner.hasTable(roleTable)) {
+        const roleRows: Array<{ id: string | number; permissions: string | null }> = await queryRunner.query(
+            `SELECT ${esc('id')} AS ${esc('id')}, ${esc('permissions')} AS ${esc('permissions')}
+             FROM ${escTable(queryRunner, roleTable)}`,
+        );
+        for (const row of roleRows) {
+            if ((row.permissions ?? '').split(',').includes('SuperAdmin')) {
+                superAdminRoleIds.add(String(row.id));
+            }
+        }
+    }
+
+    if (
+        !rolesOfChannel &&
+        assignments.some(
+            a => a.storeId == null && a.sellerId == null && !superAdminRoleIds.has(String(a.roleId)),
+        )
+    ) {
         throw new Error(
             `The ${roleChannelsTable} table does not exist, but API key Users hold global role ` +
                 'assignments. Without the table the Channels each role was assigned to in v3 are unknown, ' +
@@ -185,10 +210,19 @@ export async function narrowApiKeyRoleAssignments(
             `DELETE FROM ${escTable(queryRunner, roleAssignmentTable)} WHERE ${esc('id')} = ${literal(assignmentId)}`,
         );
 
+    const superAdminKeysPreserved = new Map<string, { apiKeyId: string | number; userId: string | number }>();
     for (const a of assignments) {
         const channels = channelsOfKey.get(String(a.apiKeyId)) ?? [];
         if (a.sellerId != null) {
             // v3 had no Sellers in role grants, so this is not a copy of anything
+            continue;
+        }
+        if (superAdminRoleIds.has(String(a.roleId))) {
+            // SuperAdmin roles stay global so removeLegacyRoleData() preserves them
+            superAdminKeysPreserved.set(String(a.apiKeyId), {
+                apiKeyId: a.apiKeyId,
+                userId: a.userId,
+            });
             continue;
         }
         if (a.storeId != null) {
@@ -219,6 +253,13 @@ export async function narrowApiKeyRoleAssignments(
         getReport(a).replacedGlobalAssignments++;
     }
 
+    for (const key of superAdminKeysPreserved.values()) {
+        console.warn(
+            `API key ${String(key.apiKeyId)} (User ${String(key.userId)}) holds a SuperAdmin role ` +
+                'which was kept global: in v4 SuperAdmin roles apply across all Stores. Review this ' +
+                'key and revoke or replace it with a Store-scoped role if global access is unintended.',
+        );
+    }
     const narrowedKeys = [...narrowed.values()];
     for (const key of narrowedKeys) {
         console.log(

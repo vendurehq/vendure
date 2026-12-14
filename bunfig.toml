@@ -1,7 +1,7 @@
 # Bun package manager configuration.
 # Security policy:
 #   - `install.minimumReleaseAge` defers installation of any package version
-#     published less than 7 days ago. This defeats the typical "publish-malware,
+#     published less than 3 days ago. This defeats the typical "publish-malware,
 #     worm-spreads-fast, maintainer-yanks-within-48h" supply-chain pattern.
 #   - `install.minimumReleaseAgeExcludes` lets first-party packages bypass the
 #     age check so internal hotfixes can be consumed immediately.
@@ -9,7 +9,7 @@
 # in the root package.json.
 # See https://bun.com/docs/runtime/bunfig#install-minimumreleaseage
 [install]
-minimumReleaseAge = 604800
+minimumReleaseAge = 259200
 minimumReleaseAgeExcludes = [
     "@vendure-io/design-lint",
     "@vendure-io/design-tokens",

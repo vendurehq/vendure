@@ -4,10 +4,10 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
-// Stores replace the Channel pages (phase 10, P10-2). A new Store gets its default Market and
+// Stores replace the old Channel pages (phase 10, P10-2). A new Store gets its default Market and
 // SalesChannel, so the create form also has the Market's currency and zones.
 
 const listPage = (page: Page) =>
@@ -18,6 +18,8 @@ const detailPage = (page: Page) =>
 
 test.describe('Stores', () => {
     test.describe.configure({ mode: 'serial' });
+    // Every Store is listed, and can be created, in All Stores
+    test.beforeEach(async ({ page }) => startInAllStores(page));
 
     createCrudTestSuite({
         entityName: 'store',
@@ -43,6 +45,8 @@ test.describe('Stores', () => {
 
 test.describe('Store settings', () => {
     test.describe.configure({ mode: 'serial' });
+    // Every Store is listed, and can be created, in All Stores
+    test.beforeEach(async ({ page }) => startInAllStores(page));
 
     const storeCode = `e2e-store-settings-${Date.now()}`;
     let fixtures: ScopeFixtures;
@@ -69,8 +73,8 @@ test.describe('Store settings', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
-        // The default Store's code is shown as "Default channel"
-        await expect(lp.getRows().filter({ hasText: 'Default channel' }).first()).toBeVisible();
+        // The default Store's code is shown as it is, "default-store"
+        await expect(lp.getRows().filter({ hasText: 'default-store' }).first()).toBeVisible();
         await lp.search(storeCode);
         await expect(lp.getRows().filter({ hasText: storeCode })).toHaveCount(1);
         await saveScreenshot(page, 'a4-stores-list');
@@ -142,18 +146,18 @@ test.describe('Store settings', () => {
 
     // #4995 — the Appearance PageBlock must be a direct PageLayout child or it is silently omitted
     test('should update the store color from the appearance card', async ({ page }) => {
-        let channelColors: Record<string, string> = {};
+        let storeColors: Record<string, string> = {};
         await page.route('**/admin-api**', async route => {
             const body = route.request().postData() ?? '';
             if (body.includes('GetSettingsStoreValue')) {
                 await route.fulfill({
                     status: 200,
                     contentType: 'application/json',
-                    body: JSON.stringify({ data: { getSettingsStoreValue: channelColors } }),
+                    body: JSON.stringify({ data: { getSettingsStoreValue: storeColors } }),
                 });
             } else if (body.includes('SetSettingsStoreValue')) {
                 const request = route.request().postDataJSON();
-                channelColors = request.variables.input.value;
+                storeColors = request.variables.input.value;
                 await route.fulfill({
                     status: 200,
                     contentType: 'application/json',
@@ -181,7 +185,7 @@ test.describe('Store settings', () => {
         await colorSelect.click();
         await page.getByRole('option', { name: 'Color 2' }).click();
         await expect(colorSelect).toContainText('Color 2');
-        await expect.poll(() => Object.values(channelColors)).toContain('viz-2');
+        await expect.poll(() => Object.values(storeColors)).toContain('viz-2');
     });
 
     test('should hide store color controls without DashboardPlugin', async ({ page }) => {
@@ -199,7 +203,11 @@ test('should recover the active store after deleting the current one', async ({ 
     const storeCode = `e2e-active-del-${Date.now()}`;
     const fixtures = await ScopeFixtures.open(browser);
     try {
-        await fixtures.createStore(storeCode);
+        const deletedStoreId = await fixtures.createStore(storeCode);
+        // The UI deletes this Store, so it is cleaned up by its code below, if it is still there
+        fixtures.storeIds.splice(fixtures.storeIds.indexOf(deletedStoreId), 1);
+        // A second Store keeps several Stores after the delete, so the admin lands in the first Store
+        await fixtures.createStore(`e2e-active-other-${Date.now()}`);
         await withOwnSession(browser, async page => {
             await page.goto('/');
             const switcher = page.getByTestId('scope-switcher');
@@ -222,17 +230,19 @@ test('should recover the active store after deleting the current one', async ({ 
             await expect(lp.getRows()).toHaveCount(1);
             await expect(lp.newButton).toHaveCount(0);
             await lp.getRows().filter({ hasText: storeCode }).getByRole('checkbox').click();
-            await page.getByRole('button', { name: /Actions/i }).click();
+            await page
+                .getByRole('toolbar', { name: 'Bulk actions' })
+                .getByRole('button', { name: 'Actions', exact: true })
+                .click();
             await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
-            await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+            await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
             await lp.expectSuccessToast();
 
             await expect(switcher).not.toContainText(storeCode, { timeout: 10_000 });
-            await expect(switcher).toContainText('Default channel', { timeout: 10_000 });
+            // A global admin of several Stores falls back to the first Store
+            await expect(switcher).toContainText('default-store', { timeout: 10_000 });
         });
     } finally {
-        // On the happy path the UI deleted the Store already
-        fixtures.storeIds.length = 0;
         await fixtures
             .gql(
                 `query ($code: String!) { stores(options: { filter: { code: { eq: $code } } }) { items { id } } }`,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { createPaginationState, syncPaginationState } from './data-table-pagination-state.js';
 
 describe('data table pagination state', () => {

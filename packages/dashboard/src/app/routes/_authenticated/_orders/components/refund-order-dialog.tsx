@@ -12,17 +12,12 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/vdb/components/ui/select.js';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { AlertCircle, Loader2 } from 'lucide-react';
 import { forwardRef, useImperativeHandle, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
@@ -133,8 +128,7 @@ function RefundTargetRow({
                         <SelectContent>
                             {eligiblePayments.map(payment => (
                                 <SelectItem key={payment.id} value={payment.id}>
-                                    {payment.label} (
-                                    {formatCurrency(payment.refundableAmount, currencyCode)})
+                                    {payment.label} ({formatCurrency(payment.refundableAmount, currencyCode)})
                                 </SelectItem>
                             ))}
                         </SelectContent>
@@ -142,15 +136,16 @@ function RefundTargetRow({
                 </div>
             )}
             {target.selected && ConfigComponent && (
-                <div className="pl-6" data-testid={`refund-target-config-${target.destinationCode ?? target.id}`}>
+                <div
+                    className="pl-6"
+                    data-testid={`refund-target-config-${target.destinationCode ?? target.id}`}
+                >
                     <ConfigComponent
                         amount={target.amountToRefund}
                         paymentId={target.paymentId}
                         currencyCode={currencyCode}
                         value={target.args}
-                        onChange={(args: Record<string, any> | undefined) =>
-                            onArgsChange(target.id, args)
-                        }
+                        onChange={(args: Record<string, any> | undefined) => onArgsChange(target.id, args)}
                     />
                 </div>
             )}
@@ -201,47 +196,43 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
             if (!canRefund) return null;
 
             return (
-                <tr
-                    key={line.id}
-                    className="border-t"
-                    data-testid={isKitLine ? 'refund-kit-line' : undefined}
-                >
-                    <td className="p-2">
+                <TableRow key={line.id} data-testid={isKitLine ? 'refund-kit-line' : undefined}>
+                    <TableCell>
                         <VendureImage
                             asset={line.featuredAsset}
                             preset="tiny"
                             className="w-10 h-10 object-cover"
                         />
-                    </td>
-                    <td className={isKitLine ? 'p-2 ps-8' : 'p-2'}>
+                    </TableCell>
+                    <TableCell className={isKitLine ? 'whitespace-normal ps-8' : 'whitespace-normal'}>
                         <div className={isKitLine ? 'text-muted-foreground' : 'font-medium'}>
                             {line.productVariant.name}
                         </div>
                         <div className="text-muted-foreground text-xs">
                             <Trans>SKU:</Trans> {line.productVariant.sku}
                         </div>
-                    </td>
-                    <td className="p-2 text-right">
+                    </TableCell>
+                    <TableCell className="text-end">
                         {formatCurrency(line.proratedUnitPriceWithTax, order.currencyCode)}
-                    </td>
-                    <td className="p-2 text-center">
+                    </TableCell>
+                    <TableCell className="whitespace-normal text-center">
                         {refundableQuantity}
                         {maxRefundable < refundableQuantity && (
                             <div className="text-xs text-muted-foreground">
                                 <Trans>({maxRefundable} refundable)</Trans>
                             </div>
                         )}
-                    </td>
+                    </TableCell>
                     {isKitLine ? (
                         <>
-                            <td className="p-2 text-center text-muted-foreground">
+                            <TableCell className="text-center text-muted-foreground">
                                 {selection?.quantity || 0}
-                            </td>
-                            <td className="p-2" />
+                            </TableCell>
+                            <TableCell />
                         </>
                     ) : (
                         <>
-                            <td className="p-2 text-center">
+                            <TableCell className="text-center">
                                 <Input
                                     type="number"
                                     min={0}
@@ -258,8 +249,8 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                                     }}
                                     className="w-20 text-right"
                                 />
-                            </td>
-                            <td className="p-2 text-center">
+                            </TableCell>
+                            <TableCell className="text-center">
                                 <div className="flex items-center justify-center">
                                     <Checkbox
                                         checked={selection?.cancel ?? false}
@@ -267,10 +258,10 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                                         onCheckedChange={checked => refund.onCancelChange(line.id, !!checked)}
                                     />
                                 </div>
-                            </td>
+                            </TableCell>
                         </>
                     )}
-                </tr>
+                </TableRow>
             );
         };
 
@@ -288,15 +279,15 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
             );
             const cancel = lines.every(line => refund.lineSelections[line.id]?.cancel);
             return (
-                <tr key={`kit-${group.id}`} className="border-t" data-testid="refund-kit">
-                    <td className="p-2">
+                <TableRow key={`kit-${group.id}`} data-testid="refund-kit">
+                    <TableCell>
                         <VendureImage
                             asset={group.featuredAsset}
                             preset="tiny"
                             className="w-10 h-10 object-cover"
                         />
-                    </td>
-                    <td className="p-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                         <div className="font-medium">
                             {group.name}{' '}
                             <span className="text-muted-foreground font-normal">
@@ -306,19 +297,19 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                         <div className="text-muted-foreground text-xs">
                             <Trans>SKU:</Trans> {group.sku}
                         </div>
-                    </td>
-                    <td className="p-2 text-right">
+                    </TableCell>
+                    <TableCell className="text-end">
                         {formatCurrency(group.unitPriceWithTax, order.currencyCode)}
-                    </td>
-                    <td className="p-2 text-center">
+                    </TableCell>
+                    <TableCell className="whitespace-normal text-center">
                         {group.quantity}
                         {maxKits < group.quantity && (
                             <div className="text-xs text-muted-foreground">
                                 <Trans>({maxKits} refundable)</Trans>
                             </div>
                         )}
-                    </td>
-                    <td className="p-2 text-center">
+                    </TableCell>
+                    <TableCell className="text-center">
                         <Input
                             type="number"
                             min={0}
@@ -339,8 +330,8 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                             }}
                             className="w-20 text-right"
                         />
-                    </td>
-                    <td className="p-2 text-center">
+                    </TableCell>
+                    <TableCell className="text-center">
                         <div className="flex items-center justify-center">
                             <Checkbox
                                 checked={selectedKits > 0 && cancel}
@@ -352,8 +343,8 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                                 }
                             />
                         </div>
-                    </td>
-                </tr>
+                    </TableCell>
+                </TableRow>
             );
         };
 
@@ -379,7 +370,7 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
 
         return (
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="!max-w-4xl max-h-[90vh] overflow-y-auto">
+                <DialogContent size="xl" className="max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle>
                             <Trans>Refund and cancel order</Trans>
@@ -392,56 +383,56 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                     <div className="space-y-6">
                         {/* Order Lines Table */}
                         <div className="space-y-2">
-                            <Label className="text-base font-medium">
+                            <h3 className="text-style-card-title">
                                 <Trans>Order lines</Trans>
-                            </Label>
-                            <div className="border rounded-md overflow-hidden">
-                                <table className="w-full text-sm">
-                                    <thead className="bg-muted">
-                                        <tr>
-                                            <th className="p-2 text-left w-16">
-                                                <Trans>Image</Trans>
-                                            </th>
-                                            <th className="p-2 text-left">
-                                                <Trans>Product</Trans>
-                                            </th>
-                                            <th className="p-2 text-right">
-                                                <Trans>Unit price</Trans>
-                                            </th>
-                                            <th className="p-2 text-center">
-                                                <Trans>Qty</Trans>
-                                            </th>
-                                            <th className="p-2 text-center w-24">
-                                                <Trans>Refund</Trans>
-                                            </th>
-                                            <th className="p-2 text-center">
-                                                <Trans>Return to stock</Trans>
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {getOrderTableRows(order.lines, order.lineGroups).map(row => {
-                                            if (row.type === 'kit') {
-                                                return renderKitRow(row.group, row.lines);
-                                            }
-                                            return renderLineRow(row.line, row.type === 'kit-line');
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
+                            </h3>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-16">
+                                            <Trans>Image</Trans>
+                                        </TableHead>
+                                        <TableHead>
+                                            <Trans>Product</Trans>
+                                        </TableHead>
+                                        <TableHead className="text-end">
+                                            <Trans>Unit price</Trans>
+                                        </TableHead>
+                                        <TableHead className="text-center">
+                                            <Trans>Qty</Trans>
+                                        </TableHead>
+                                        <TableHead className="w-24 text-center">
+                                            <Trans>Refund</Trans>
+                                        </TableHead>
+                                        <TableHead className="text-center">
+                                            <Trans>Return to stock</Trans>
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {getOrderTableRows(order.lines, order.lineGroups).map(row => {
+                                        if (row.type === 'kit') {
+                                            return renderKitRow(row.group, row.lines);
+                                        }
+                                        return renderLineRow(row.line, row.type === 'kit-line');
+                                    })}
+                                </TableBody>
+                            </Table>
                         </div>
 
                         {/* Shipping Refund */}
                         {order.shippingLines.length > 0 && (
                             <div className="space-y-2">
-                                <Label className="text-base font-medium">
+                                <h3 className="text-style-card-title">
                                     <Trans>Shipping</Trans>
-                                </Label>
+                                </h3>
                                 <div className="space-y-2">
                                     {order.shippingLines.map(shippingLine => (
                                         <div key={shippingLine.id} className="flex items-center gap-2">
                                             <Checkbox
-                                                checked={refund.refundShippingLineIds.includes(shippingLine.id)}
+                                                checked={refund.refundShippingLineIds.includes(
+                                                    shippingLine.id,
+                                                )}
                                                 onCheckedChange={() =>
                                                     refund.toggleShippingRefund(shippingLine.id)
                                                 }
@@ -462,13 +453,17 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
 
                         {/* Reason Selection */}
                         <div className="space-y-2">
-                            <Label className="text-base font-medium">
+                            <h3 className="text-style-card-title">
                                 <Trans>Reason</Trans>
-                            </Label>
+                            </h3>
                             <Select
-                                items={Object.fromEntries(refundReasons.map(r => [r.value, getTranslatedRefundReason(r.label)]))}
+                                items={Object.fromEntries(
+                                    refundReasons.map(r => [r.value, getTranslatedRefundReason(r.label)]),
+                                )}
                                 value={refund.selectedReason}
-                                onValueChange={(value) => { if (value != null) refund.setSelectedReason(value) }}
+                                onValueChange={value => {
+                                    if (value != null) refund.setSelectedReason(value);
+                                }}
                             >
                                 <SelectTrigger className="w-full">
                                     <SelectValue placeholder={t`Select a reason...`} />
@@ -494,13 +489,15 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                         {/* Refund Total */}
                         <div className="space-y-2">
                             <div className="flex items-center gap-2">
-                                <Label className="text-base font-medium">
+                                <h3 className="text-style-card-title">
                                     <Trans>Refund total</Trans>
-                                </Label>
+                                </h3>
                                 <div className="flex items-center gap-2">
                                     <Checkbox
                                         checked={refund.manuallySetRefundTotal}
-                                        onCheckedChange={checked => refund.setManuallySetRefundTotal(!!checked)}
+                                        onCheckedChange={checked =>
+                                            refund.setManuallySetRefundTotal(!!checked)
+                                        }
                                     />
                                     <Label className="font-normal text-sm text-muted-foreground">
                                         <Trans>Override</Trans>
@@ -521,35 +518,40 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                                     disabled={!refund.manuallySetRefundTotal}
                                     className="w-32"
                                 />
-                                {refund.isCalculating && <Loader2 className="size-4 animate-spin" />}
+                                {refund.isCalculating && <Spinner />}
                                 <span className="text-muted-foreground">{order.currencyCode}</span>
                                 <span className="text-muted-foreground text-sm">
-                                    <Trans>(max: {formatCurrency(refund.totalRefundableAmount, order.currencyCode)})</Trans>
+                                    <Trans>
+                                        (max:{' '}
+                                        {formatCurrency(refund.totalRefundableAmount, order.currencyCode)})
+                                    </Trans>
                                 </span>
                             </div>
                         </div>
 
                         {/* Payment methods */}
                         <div className="space-y-2">
-                            <Label className="text-base font-medium">
+                            <h3 className="text-style-card-title">
                                 <Trans>Payment methods</Trans>
-                            </Label>
+                            </h3>
                             <div className="space-y-3">{renderTargetRows('payment')}</div>
                         </div>
 
                         {/* Refund destinations */}
                         {refund.refundTargets.some(rt => rt.type === 'destination') && (
                             <div className="space-y-2">
-                                <Label className="text-base font-medium">
+                                <h3 className="text-style-card-title">
                                     <Trans>Other refund destinations</Trans>
-                                </Label>
+                                </h3>
                                 <div className="space-y-3">{renderTargetRows('destination')}</div>
                             </div>
                         )}
 
                         {/* Allocation summary */}
                         {refund.refundTotal > 0 && (
-                            <div className={`text-sm flex justify-between px-1 ${remaining === 0 ? 'text-muted-foreground' : 'text-destructive font-medium'}`}>
+                            <div
+                                className={`text-sm flex justify-between px-1 ${remaining === 0 ? 'text-muted-foreground' : 'text-destructive font-medium'}`}
+                            >
                                 <span>
                                     <Trans>Allocated</Trans>:{' '}
                                     {formatCurrency(refund.amountToRefundTotal, order.currencyCode)}
@@ -569,8 +571,7 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                         {refund.validationErrors.length > 0 && (
                             <div className="space-y-2">
                                 {refund.validationErrors.map(error => (
-                                    <Alert key={error} variant="destructive">
-                                        <AlertCircle className="h-4 w-4" />
+                                    <Alert key={error} tone="critical">
                                         <AlertDescription>{error}</AlertDescription>
                                     </Alert>
                                 ))}
@@ -589,9 +590,7 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                             {refund.isSubmitting ? (
                                 <Trans>Processing...</Trans>
                             ) : (
-                                <Trans>
-                                    Refund {formatCurrency(refund.refundTotal, order.currencyCode)}
-                                </Trans>
+                                <Trans>Refund {formatCurrency(refund.refundTotal, order.currencyCode)}</Trans>
                             )}
                         </Button>
                     </DialogFooter>

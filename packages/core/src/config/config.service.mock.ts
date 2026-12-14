@@ -25,7 +25,7 @@ export class MockConfigService implements MockClass<ConfigService> {
         apolloServerPlugins: [],
     };
     authOptions: {};
-    defaultChannelToken: 'channel-token';
+    defaultSalesChannelToken: 'channel-token';
     defaultLanguageCode: Mock<any>;
     roundingStrategy: {};
     entityOptions = { entityIdStrategy: new MockIdStrategy() };

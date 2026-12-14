@@ -54,9 +54,9 @@ This mutation will:
 - Create a ShippingMethod owned by Bob's Seller, which ships only his lines
 - Create Bob's offers on the given variants: a `PENDING` Listing of each in the marketplace
   Store, which a Store admin then approves (see "Listings" below)
-- Create a Role & Administrator for Bob to access his shop admin account. Until Roles can be
-  scoped to a Seller, the Role is granted on a Channel of Bob's Seller, which is used for
-  nothing else.
+- Create a Role & Administrator for Bob to access his shop admin account. The Role is granted
+  on Bob's Seller, so Bob works on the rows of his Seller, such as its seller Orders, in every
+  Store he sells in.
 
 The returned Seller id is what the storefront passes to `addItemToOrder` to buy Bob's offer.
 
@@ -127,8 +127,8 @@ mutation {
 
 ### Payment
 
-This plugin automatically creates a "connected payment method" when the server starts, and assigns
-it to every Channel that exists then (not to Channels created later), which is a simple simulation
+This plugin automatically creates a "connected payment method" when the server starts, if there is
+only one Store (with several Stores, create it in each Store), which is a simple simulation
 of something like Stripe Connect.
 
 ```graphql

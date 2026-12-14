@@ -687,7 +687,6 @@ describe('ConfigCollector', () => {
                     ...mockConfigService.authOptions,
                     tokenMethod: ['cookie', 'bearer'],
                     requireVerification: false,
-                    disableAuth: true,
                     superadminCredentials: { identifier: 'superadmin', password: 'superadmin' },
                     cookieOptions: { secure: true, sameSite: 'strict' },
                 };
@@ -705,7 +704,6 @@ describe('ConfigCollector', () => {
                 expect(result.corsWildcardOrigin).toBe(true);
                 expect(result.tokenMethods).toEqual(['cookie', 'bearer']);
                 expect(result.requireVerification).toBe(false);
-                expect(result.authDisabled).toBe(true);
                 expect(result.cookieSecure).toBe(true);
                 expect(result.cookieSameSite).toBe('strict');
                 expect(result.settingsStoreFieldCount).toBe(3);

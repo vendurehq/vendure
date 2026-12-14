@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { OnModuleInit } from '@nestjs/common';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     HistoryEntryType,
@@ -19,19 +21,15 @@ import {
     TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import crypto from 'crypto';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as adminGraphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
-    assignProductToChannelDocument,
     createAdministratorDocument,
     createRoleDocument,
     getCustomerListDocument,
@@ -47,6 +45,7 @@ import {
     updatePasswordDocument,
 } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
+import { listProductsInStores } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 const FORBIDDEN_MESSAGE = 'You are not currently authorized to perform this action';
@@ -222,6 +221,10 @@ describe('Customer impersonation', () => {
             customerCount: 2,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another.
+        // The setup of the Roles, Stores and CustomerPools below is global.
+        adminClient.setSalesChannelToken(null);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         const { createRole: impersonator } = await adminClient.query(createRoleDocument, {
             input: {
@@ -265,9 +268,10 @@ describe('Customer impersonation', () => {
                 defaultTaxZoneId: 'T_1',
             });
             channelIds.push(channelId);
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId, productIds: ['T_1'] },
-            });
+            // Listing prices the Products, which needs the Store of the default Market
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            await listProductsInStores(adminClient, ['T_1'], [channelId]);
+            adminClient.setSalesChannelToken(null);
         }
 
         await adminClient.query(createAdministratorDocument, {
@@ -304,6 +308,7 @@ describe('Customer impersonation', () => {
             input: { name: 'Impersonation Seller' },
         });
         sellerId = createSeller.id;
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -312,21 +317,21 @@ describe('Customer impersonation', () => {
 
     async function createCode(
         customerId: string,
-        channelToken = E2E_DEFAULT_CHANNEL_TOKEN,
+        channelToken: string | null = E2E_DEFAULT_SALES_CHANNEL_TOKEN,
         admin: { emailAddress: string; password: string } = SUPPORT_ADMIN,
     ) {
         await adminClient.asUserWithCredentials(admin.emailAddress, admin.password);
-        adminClient.setChannelToken(channelToken);
+        adminClient.setSalesChannelToken(channelToken);
         const { createCustomerImpersonationCode } = await adminClient.query(createCodeDocument, {
             customerId,
         });
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         return createCustomerImpersonationCode;
     }
 
     async function codeFor(
         customerId: string,
-        channelToken?: string,
+        channelToken?: string | null,
         admin?: { emailAddress: string; password: string },
     ): Promise<string> {
         const result = await createCode(customerId, channelToken, admin);
@@ -336,8 +341,8 @@ describe('Customer impersonation', () => {
         return result.code;
     }
 
-    async function exchange(code: string, channelToken = E2E_DEFAULT_CHANNEL_TOKEN) {
-        shopClient.setChannelToken(channelToken);
+    async function exchange(code: string, channelToken = E2E_DEFAULT_SALES_CHANNEL_TOKEN) {
+        shopClient.setSalesChannelToken(channelToken);
         // A new browser tab of the storefront, without a session
         shopClient.setAuthToken('');
         const { startImpersonationSession } = await shopClient.query(startSessionDocument, { code });
@@ -353,9 +358,9 @@ describe('Customer impersonation', () => {
 
     async function activeCustomerId(
         token: string,
-        channelToken = E2E_DEFAULT_CHANNEL_TOKEN,
+        channelToken = E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ): Promise<string | undefined> {
-        shopClient.setChannelToken(channelToken);
+        shopClient.setSalesChannelToken(channelToken);
         shopClient.setAuthToken(token);
         const { activeCustomer } = await shopClient.query(getActiveCustomerDocument);
         return activeCustomer?.id;
@@ -363,10 +368,14 @@ describe('Customer impersonation', () => {
 
     /** Starts an impersonation session of the buyer and returns its token. */
     async function impersonateBuyerIn(
-        channelToken: string,
+        channelToken: string | null,
         admin?: { emailAddress: string; password: string },
     ): Promise<string> {
-        const result = await exchange(await codeFor(buyer.id, channelToken, admin), channelToken);
+        // A code of a global context is exchanged in the default Store
+        const result = await exchange(
+            await codeFor(buyer.id, channelToken, admin),
+            channelToken ?? E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+        );
         expect(result).toEqual(expect.objectContaining({ identifier: buyer.emailAddress }));
         return shopClient.getAuthToken();
     }
@@ -471,7 +480,7 @@ describe('Customer impersonation', () => {
         });
 
         it('returns no impersonation for a session of the buyer', async () => {
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await shopClient.asUserWithCredentials(buyer.emailAddress, 'test');
 
             const { activeImpersonation } = await shopClient.query(activeImpersonationDocument);
@@ -510,7 +519,7 @@ describe('Customer impersonation', () => {
         });
 
         it('accepts a code of a global administrator in a global context in another Store of the pool', async () => {
-            const result = await exchange(await codeFor(buyer.id), SAME_POOL_CHANNEL.token);
+            const result = await exchange(await codeFor(buyer.id, null), SAME_POOL_CHANNEL.token);
 
             expect(result).toEqual(expect.objectContaining({ identifier: buyer.emailAddress }));
             // The first request in the Store links the buyer to it, as for the buyer's own session
@@ -522,7 +531,7 @@ describe('Customer impersonation', () => {
             // The previous exchange linked the buyer to the Store of that Channel
             const code = await codeFor(buyer.id, SAME_POOL_CHANNEL.token);
 
-            const result = await exchange(code, E2E_DEFAULT_CHANNEL_TOKEN);
+            const result = await exchange(code, E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             expect(result).toEqual(
                 expect.objectContaining({ errorCode: 'INVALID_IMPERSONATION_CODE_ERROR' }),
             );
@@ -534,7 +543,7 @@ describe('Customer impersonation', () => {
             expect(await activeCustomerId(token, SAME_POOL_CHANNEL.token)).toBe(buyer.id);
 
             // The default Channel is another Store of the same pool
-            expect(await activeCustomerId(token, E2E_DEFAULT_CHANNEL_TOKEN)).toBeUndefined();
+            expect(await activeCustomerId(token, E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toBeUndefined();
             const { activeImpersonation } = await shopClient.query(activeImpersonationDocument);
             expect(activeImpersonation).toBeNull();
         });
@@ -543,18 +552,18 @@ describe('Customer impersonation', () => {
             const token = await impersonateBuyerIn(SAME_POOL_CHANNEL.token);
 
             expect(await activeCustomerId(token, SAME_POOL_CHANNEL.token)).toBe(buyer.id);
-            expect(await activeCustomerId(token, E2E_DEFAULT_CHANNEL_TOKEN)).toBeUndefined();
+            expect(await activeCustomerId(token, E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toBeUndefined();
         });
 
         it('accepts the session of a global administrator in a global context in every Store of the pool', async () => {
-            const token = await impersonateBuyerIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const token = await impersonateBuyerIn(null);
 
-            expect(await activeCustomerId(token, E2E_DEFAULT_CHANNEL_TOKEN)).toBe(buyer.id);
+            expect(await activeCustomerId(token, E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toBe(buyer.id);
             expect(await activeCustomerId(token, SAME_POOL_CHANNEL.token)).toBe(buyer.id);
         });
 
         it('refuses the code of a default Store administrator in another Store', async () => {
-            const code = await codeFor(buyer.id, E2E_DEFAULT_CHANNEL_TOKEN, DEFAULT_STORE_ADMIN);
+            const code = await codeFor(buyer.id, E2E_DEFAULT_SALES_CHANNEL_TOKEN, DEFAULT_STORE_ADMIN);
 
             const result = await exchange(code, SAME_POOL_CHANNEL.token);
             expect(result).toEqual(
@@ -648,9 +657,9 @@ describe('Customer impersonation', () => {
             const globalSession = await sessionOf(await impersonateBuyer());
 
             await adminClient.asUserWithCredentials(STORE_ADMIN.emailAddress, STORE_ADMIN.password);
-            adminClient.setChannelToken(SAME_POOL_CHANNEL.token);
+            adminClient.setSalesChannelToken(SAME_POOL_CHANNEL.token);
             const { customerImpersonationSessions } = await adminClient.query(sessionsDocument);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const ids = customerImpersonationSessions.items.map(item => item.id);
             expect(ids).toContain(`T_${storeSession.id}`);
@@ -683,7 +692,7 @@ describe('Customer impersonation', () => {
         });
 
         it('ends only the impersonation session on logout', async () => {
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await shopClient.asUserWithCredentials(buyer.emailAddress, 'test');
             const buyerToken = shopClient.getAuthToken();
             const impersonationToken = await impersonateBuyer();
@@ -701,14 +710,14 @@ describe('Customer impersonation', () => {
 
         it('ends the session at the time limit without sliding', async () => {
             const options = server.app.get(ConfigService).authOptions.customerImpersonation;
-            options.sessionDuration = 3000;
+            options.sessionDuration = 6000;
             try {
                 const token = await impersonateBuyer();
                 const expires = await expiresOf(token);
                 expect(await activeCustomerId(token)).toBe(buyer.id);
 
                 // Past half of the duration, a normal session would slide. Read it from the database.
-                await new Promise(resolve => setTimeout(resolve, 2000));
+                await new Promise(resolve => setTimeout(resolve, 3500));
                 const { user } = await sessionOf(token);
                 await server.app.get(SessionService).clearSessionCacheForUser(user.id);
                 expect(await activeCustomerId(token)).toBe(buyer.id);

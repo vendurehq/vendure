@@ -124,6 +124,7 @@ msgstr "Ovo odredište nalazi se na lokalnom računalu. Svaka aplikacija koja se
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Time se odmah opoziva pristup klijenta. Klijent će se morati ponovno autorizirati kako bi se ponovno povezao."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Vrijeme"
 

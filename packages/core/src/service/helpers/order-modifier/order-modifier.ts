@@ -74,7 +74,6 @@ import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 import { OrderEvent } from '../../../event-bus';
 import { EventBus } from '../../../event-bus/event-bus';
 import { OrderLineEvent } from '../../../event-bus/events/order-line-event';
-import { ChannelService } from '../../services/channel.service';
 import { CountryService } from '../../services/country.service';
 import { HistoryService } from '../../services/history.service';
 import { PaymentService } from '../../services/payment.service';
@@ -189,7 +188,6 @@ export class OrderModifier {
         private historyService: HistoryService,
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
-        private channelService: ChannelService,
         private requestCache: RequestContextCacheService,
         private requestContextService: RequestContextService,
     ) {}
@@ -326,6 +324,7 @@ export class OrderModifier {
         const featuredAssetId = variant.featuredAssetId ?? variant.product.featuredAssetId;
         const orderLine = await this.connection.getRepository(ctx, OrderLine).save(
             new OrderLine({
+                order: { id: order.id },
                 productVariant: variant,
                 taxCategory: variant.taxCategory,
                 featuredAsset: featuredAssetId ? { id: featuredAssetId } : undefined,
@@ -346,12 +345,6 @@ export class OrderModifier {
             }),
         );
         order.lines.push(orderLine);
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder()
-            .relation('lines')
-            .of(order)
-            .add(orderLine);
         await this.completeNewOrderLine(ctx, order, orderLine, customFields);
         return orderLine;
     }
@@ -586,7 +579,7 @@ export class OrderModifier {
      * The lines that get fewer units than asked for (or, on a line the customer may change, than
      * the customer's quantity) are the `shortfalls`.
      * A line with no units left is a removal. `stockCtx` is the context in which the saleable stock
-     * is read: the Order's own Channel when the Order is edited from a global context.
+     * is read: the Order's own Store when the Order is edited from a global context.
      *
      * @internal
      */
@@ -1000,6 +993,9 @@ export class OrderModifier {
             }
         }
         storeOrderPriceSnapshot(fullOrder, fullOrder, pricing.snapshot);
+        // OSS-1836: the lines changed even when the totals didn't (a free line), so stamp the
+        // order: tools that read the orders priced since a point in time rely on `updatedAt` moving.
+        fullOrder.pricingUpdatedAt = new Date();
         // The promotions are left out: a cancellation doesn't change them
         await this.connection
             .getRepository(ctx, Order)
@@ -1120,8 +1116,8 @@ export class OrderModifier {
             reason: refund.reason || input.note,
         }));
 
-        // Saleable stock is judged in the Order's Channel, not the Administrator's, and the lock is
-        // taken in the same Channel so it covers the variants the check treats as tracked.
+        // Saleable stock is judged in the Order's Store, not the Administrator's, and the lock is
+        // taken in the same Store so it covers the variants the check treats as tracked.
         const stockCtx = await this.requestContextService.forOrder(ctx, order.id);
         await this.lockStockLevelsForModification(stockCtx, order, input);
 
@@ -1253,7 +1249,7 @@ export class OrderModifier {
 
             const orderModificationLine = await this.connection
                 .getRepository(ctx, OrderModificationLine)
-                .save(new OrderModificationLine({ orderLine, quantity: quantity - initialQuantity }));
+                .save(new OrderModificationLine({ orderLine, quantity: correctedQuantity }));
             modification.lines.push(orderModificationLine);
         }
 
@@ -1617,6 +1613,9 @@ export class OrderModifier {
         const createdModification = await this.connection
             .getRepository(ctx, OrderModification)
             .save(modification);
+        // OSS-1836: the prices were recalculated, so stamp the order even when its totals didn't
+        // change.
+        order.pricingUpdatedAt = new Date();
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
         await this.eventBus.publish(new OrderEvent(ctx, order, 'updated', input));
@@ -1694,10 +1693,7 @@ export class OrderModifier {
         // does not assign below keeps no reference to a removed or changed ShippingLine
         await this.connection
             .getRepository(ctx, OrderLine)
-            .createQueryBuilder('line')
-            .update({ shippingLineId: () => 'NULL' })
-            .whereInIds(order.lines.map(l => l.id))
-            .execute();
+            .update({ id: In(order.lines.map(l => l.id)) }, { shippingLineId: null });
         for (const line of order.lines) {
             line.shippingLine = undefined;
             line.shippingLineId = undefined;
@@ -1718,10 +1714,10 @@ export class OrderModifier {
             }
             await this.connection
                 .getRepository(ctx, OrderLine)
-                .createQueryBuilder('line')
-                .update({ shippingLineId: shippingLine.id })
-                .whereInIds(orderLinesForShippingLine.map(l => l.id))
-                .execute();
+                .update(
+                    { id: In(orderLinesForShippingLine.map(l => l.id)) },
+                    { shippingLineId: shippingLine.id },
+                );
             // Matched by id, as the strategy may return other instances than those of order.lines
             for (const line of order.lines) {
                 if (orderLinesForShippingLine.some(assigned => idsAreEqual(assigned.id, line.id))) {
@@ -1910,7 +1906,7 @@ export class OrderModifier {
         };
         const variant =
             sellerId == null
-                ? await this.connection.findOneInChannel(
+                ? await this.connection.findOneInStore(
                       ctx,
                       ProductVariant,
                       productVariantId,

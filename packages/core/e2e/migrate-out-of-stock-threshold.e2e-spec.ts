@@ -6,22 +6,27 @@
  * The "generated" schema migration is produced the same way `generateMigration()` does it
  * (`createSchemaBuilder().log()`), so this works on every driver the e2e suite runs on.
  */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { DataSource, QueryRunner, TableColumn } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { assertGlobalStockSettingsMigrated } from '../src/migration-utils/v4_0_global_stock_settings';
 import { migrateOutOfStockThresholdToChannels } from '../src/migration-utils/v4_0_out_of_stock_threshold';
+
+import { withV3ChannelTables, writeV3DefaultChannel } from './fixtures/v3-channels/v3-channel-tables';
 
 describe('v4.0 outOfStockThreshold migration helper', () => {
     // Runs with a table prefix, so the helper must honour `entityPrefix`.
     const PREFIX = 'vdr_';
     const { server } = createTestEnvironment(
-        mergeConfig(testConfig(), { dbConnectionOptions: { entityPrefix: PREFIX } as any }),
+        withV3ChannelTables(
+            mergeConfig(testConfig(), { dbConnectionOptions: { entityPrefix: PREFIX } as any }),
+        ),
     );
     const table = (name: string) => PREFIX + name;
     let rawConnection: DataSource;
@@ -41,6 +46,8 @@ describe('v4.0 outOfStockThreshold migration helper', () => {
             customerCount: 1,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
         });
+        // The v3 `channel` table, with the default Channel of the first Store
+        await writeV3DefaultChannel(server);
         rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);

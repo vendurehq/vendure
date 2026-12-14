@@ -16,21 +16,46 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { EnumSelect } from '../../../common/enum-select.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
 import { useSettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
+
 import { SALES_CHANNEL_DETAIL_PAGE_ID, useSalesChannelDetail } from './hooks/use-sales-channel-detail.js';
 import { salesChannelDetailDocument } from './sales-channels.graphql.js';
 
-const pageId = SALES_CHANNEL_DETAIL_PAGE_ID;
+// A literal, so the skeleton check can read it; the type keeps it equal to the hook's
+const pageId: typeof SALES_CHANNEL_DETAIL_PAGE_ID = 'sales-channel-detail';
 
 export const Route = createFileRoute('/_authenticated/_sales-channels/sales-channels_/$id')({
     component: SalesChannelDetailPage,
     // The Store of a new SalesChannel, when it is not the active Store
     validateSearch: validateStoreIdSearch,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 3 },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'SalesChannel',
+                },
+                {
+                    column: 'main',
+                    blockId: 'sales-channel-assortment',
+                    content: 'list',
+                    rows: 2,
+                    title: true,
+                },
+                { column: 'side', blockId: 'sales-channel-store', content: 'list', rows: 1, title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: salesChannelDetailDocument,
@@ -207,9 +232,12 @@ function SalesChannelDetailPage() {
                     </PageBlock>
                 ) : storeId ? (
                     <PageBlock column="side" blockId="sales-channel-store" title={<Trans>Store</Trans>}>
-                        <Link to="/stores/$id" params={{ id: storeId }} className="text-sm hover:underline">
+                        <TextLink
+                            render={<Link to="/stores/$id" params={{ id: storeId }} />}
+                            className="text-sm"
+                        >
                             <Trans>Open the Store</Trans>
-                        </Link>
+                        </TextLink>
                     </PageBlock>
                 ) : null}
             </PageLayout>

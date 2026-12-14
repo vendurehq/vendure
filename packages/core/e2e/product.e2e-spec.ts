@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DeletionResult, ErrorCode, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
@@ -6,12 +8,9 @@ import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from 
 import path from 'path';
 import { Logger as TypeOrmLogger } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
 import type { productVariantFragment, productWithVariantsFragment } from './graphql/fragments-admin';
 import type { ResultOf, VariablesOf } from './graphql/graphql-admin';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { graphql } from './graphql/graphql-admin';
 import {
     addOptionGroupToProductDocument,
@@ -29,12 +28,12 @@ import {
     getProductWithVariantListDocument,
     getProductWithVariantsDocument,
     removeOptionGroupFromProductDocument,
-    updateChannelDocument,
     updateGlobalSettingsDocument,
     updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
@@ -67,9 +66,6 @@ describe('Product resolver', () => {
             { errorCode: string }
         >
     > = createErrorResultGuard(input => !!input && 'optionGroups' in input);
-
-    const updateChannelGuard: ErrorResultGuard<ResultOf<typeof updateChannelDocument>['updateChannel']> =
-        createErrorResultGuard(input => !!input && 'id' in input);
 
     const productGuard: ErrorResultGuard<
         NonNullable<ResultOf<typeof getProductWithVariantsDocument>['product']>
@@ -1805,7 +1801,7 @@ describe('Product resolver', () => {
             });
 
             // https://github.com/vendurehq/vendure/issues/1631
-            describe('changing the Channel default language', () => {
+            describe('changing the default language of the default Market', () => {
                 let productId: string;
 
                 function getProductWithVariantsInLanguage(
@@ -1856,12 +1852,7 @@ describe('Product resolver', () => {
 
                 afterAll(async () => {
                     // Restore the default language to English for the subsequent tests
-                    await adminClient.query(updateChannelDocument, {
-                        input: {
-                            id: 'T_1',
-                            defaultLanguageCode: LanguageCode.en,
-                        },
-                    });
+                    await updateDefaultMarket(adminClient, 'T_1', { defaultLanguageCode: LanguageCode.en });
                 });
 
                 it('returns all variants', async () => {
@@ -1874,15 +1865,11 @@ describe('Product resolver', () => {
                     );
                     expect(product1?.variants.length).toBe(1);
 
-                    // Change the default language of the channel to "de"
-                    const { updateChannel } = await adminClient.query(updateChannelDocument, {
-                        input: {
-                            id: 'T_1',
-                            defaultLanguageCode: LanguageCode.de,
-                        },
+                    // Change the default language of the default Market to "de"
+                    const { updateMarket } = await updateDefaultMarket(adminClient, 'T_1', {
+                        defaultLanguageCode: LanguageCode.de,
                     });
-                    updateChannelGuard.assertSuccess(updateChannel);
-                    expect((updateChannel as any).defaultLanguageCode).toBe(LanguageCode.de);
+                    expect(updateMarket.defaultLanguageCode).toBe(LanguageCode.de);
 
                     // Fetch the product in en, it should still return 1 variant
                     const { product: product2 } = await getProductWithVariantsInLanguage(

@@ -1,14 +1,15 @@
 import { CustomFieldListInput } from '@/vdb/components/data-input/custom-field-list-input.js';
 import { StructFormInput } from '@/vdb/components/data-input/struct-form-input.js';
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
+import { Button } from '@/vdb/components/ui/button.js';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { getInputComponent } from '@/vdb/framework/extension-api/input-component-extensions.js';
 import { CustomFormComponent } from '@/vdb/framework/form-engine/custom-form-component.js';
 import { ConfigurableFieldDef } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { toRelationIdValue } from '@/vdb/framework/form-engine/relation-id-value.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
@@ -17,7 +18,9 @@ import { ResultOf } from 'gql.tada';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Control, Controller, ControllerFieldState, useFormContext } from 'react-hook-form';
+
 import { FormControlAdapter } from '../../framework/form-engine/form-control-adapter.js';
+
 import { applyControlProps } from './apply-control-props.js';
 import { TranslatableFormField } from './translatable-form-field.js';
 
@@ -153,6 +156,7 @@ export function CustomFieldsForm({
 }
 
 function ScrollableTabsList({ children }: Readonly<{ children: React.ReactNode }>) {
+    const { t } = useLingui();
     const scrollRef = useRef<HTMLDivElement>(null);
     const [canScrollLeft, setCanScrollLeft] = useState(false);
     const [canScrollRight, setCanScrollRight] = useState(false);
@@ -189,14 +193,16 @@ function ScrollableTabsList({ children }: Readonly<{ children: React.ReactNode }
     return (
         <div className="relative">
             {canScrollLeft && (
-                <button
+                <Button
                     type="button"
+                    variant="outline"
+                    size="icon-sm"
                     onClick={() => scroll('left')}
-                    className="absolute left-0 top-0 z-10 flex h-full items-center bg-gradient-to-r from-muted via-muted/80 to-transparent pl-1 pr-3"
-                    aria-label="Scroll tabs left"
+                    className="absolute start-0.5 top-1/2 z-10 -translate-y-1/2"
+                    aria-label={t`Scroll tabs left`}
                 >
-                    <ChevronLeft className="h-4 w-4" />
-                </button>
+                    <ChevronLeft />
+                </Button>
             )}
             <TabsList
                 ref={scrollRef}
@@ -205,14 +211,16 @@ function ScrollableTabsList({ children }: Readonly<{ children: React.ReactNode }
                 {children}
             </TabsList>
             {canScrollRight && (
-                <button
+                <Button
                     type="button"
+                    variant="outline"
+                    size="icon-sm"
                     onClick={() => scroll('right')}
-                    className="absolute right-0 top-0 z-10 flex h-full items-center bg-gradient-to-l from-muted via-muted/80 to-transparent pl-3 pr-1"
-                    aria-label="Scroll tabs right"
+                    className="absolute end-0.5 top-1/2 z-10 -translate-y-1/2"
+                    aria-label={t`Scroll tabs right`}
                 >
-                    <ChevronRight className="h-4 w-4" />
-                </button>
+                    <ChevronRight />
+                </Button>
             )}
         </div>
     );
@@ -464,10 +472,9 @@ function CustomFieldFormItem({
                 <FieldDescription>{getTranslation(fieldDef.description)}</FieldDescription>
             )}
             {showStoreScopedHint && (
-                <FieldDescription data-testid="channel-scoped-hint">
+                <FieldDescription data-testid="store-scoped-hint">
                     <Trans>
-                        Applies to <ChannelCodeLabel code={store?.code} /> only. Each channel has its
-                        own value.
+                        Applies to <StoreCodeLabel code={store?.code} /> only. Each Store has its own value.
                     </Trans>
                 </FieldDescription>
             )}

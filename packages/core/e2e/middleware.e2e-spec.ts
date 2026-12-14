@@ -1,12 +1,11 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig, MiddlewareHandler } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import { json } from 'express';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 // https://github.com/vendurehq/vendure/issues/5028
 //
@@ -62,7 +61,7 @@ describe('route-scoped beforeListen middleware (#5028)', () => {
                 }
             }
         `);
-        expect(activeStore.code).toBe('__default_channel__');
+        expect(activeStore.code).toBe('default-store');
     });
 
     it('parses JSON bodies on the route-scoped admin API', async () => {

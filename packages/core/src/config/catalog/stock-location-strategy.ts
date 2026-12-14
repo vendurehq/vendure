@@ -27,9 +27,9 @@ export interface AvailableStock {
      * @description
      * True when at least one StockLevel which counts towards the available stock does not track
      * inventory (or when there is no such StockLevel and the ProductVariant does not track
-     * inventory in the active Channel). The ProductVariant can then be sold without limit.
+     * inventory in the active Store). The ProductVariant can then be sold without limit.
      *
-     * When a strategy leaves this undefined, core falls back to the ProductVariant/Channel
+     * When a strategy leaves this undefined, core falls back to the ProductVariant/Store
      * setting, which is the pre-v4 behaviour.
 
      *
@@ -99,11 +99,11 @@ export interface StockLocationStrategy extends InjectableStrategy {
     /**
      * @description
      * Decides whether inventory is tracked for the ProductVariant, at the given StockLevel when one
-     * is passed, in the context of the active Channel. Stock movement bookkeeping (whether an
+     * is passed, in the context of the active Store. Stock movement bookkeeping (whether an
      * Allocation, Sale, Release or Cancellation changes the StockLevel figures) follows this.
      *
      * When not implemented, core uses {@link resolveTrackInventory}: StockLevel, then
-     * ProductVariant, then Channel.
+     * ProductVariant, then Store.
      *
      * The arguments are deliberately minimal, because this is called on hot paths (locking,
      * saleable stock of every variant in a list):
@@ -112,7 +112,7 @@ export interface StockLocationStrategy extends InjectableStrategy {
      * - `stockLevel` has its columns but no relations (`stockLocation` is not loaded; use
      *   `stockLevel.stockLocationId`).
      * - `ctx.store` is the Store whose rules apply: for anything to do with an Order, the
-     *   Order's own Channel, even when an Administrator acts from another Channel.
+     *   Order's own Store, even when an Administrator acts from another Store.
      *
      * @since 4.0.0
      */

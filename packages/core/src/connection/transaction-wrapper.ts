@@ -11,10 +11,13 @@ import {
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
 import { ConfigService } from '../config/config.service';
+import { EntityInterceptorApiInput } from '../config/entity/entity-interceptor';
 import { Logger } from '../config/logger/vendure-logger';
 
 import { getDatabaseType } from './database-type';
+import { EntityInterceptorRunner } from './entity-interceptor-runner';
 import { isRetriableTransactionError } from './is-retriable-transaction-error';
+import { RunningTransaction, TransactionStorage } from './transaction-storage';
 import { TransactionSubscriber } from './transaction-subscriber';
 
 /**
@@ -27,6 +30,8 @@ export class TransactionWrapper {
     constructor(
         private configService: ConfigService,
         private transactionSubscriber: TransactionSubscriber,
+        private transactionStorage: TransactionStorage,
+        private entityInterceptorRunner: EntityInterceptorRunner,
     ) {}
 
     /**
@@ -45,6 +50,7 @@ export class TransactionWrapper {
         mode: TransactionMode,
         isolationLevel: TransactionIsolationLevel | undefined,
         connection: DataSource,
+        apiInput?: EntityInterceptorApiInput,
     ): Promise<T> {
         // Copy to make sure original context will remain valid after transaction completes
         let ctx = originalCtx.copy();
@@ -54,6 +60,8 @@ export class TransactionWrapper {
             entityManager?.queryRunner && !entityManager.queryRunner.isReleased
                 ? entityManager.queryRunner
                 : undefined;
+        const transactionApiInput =
+            apiInput ?? this.transactionStorage.getRunningTransaction(inheritedQueryRunner)?.apiInput;
         let queryRunner = inheritedQueryRunner ?? connection.createQueryRunner();
         const effectiveIsolationLevel = this.resolveIsolationLevel(isolationLevel, connection);
         if (mode === 'auto') {
@@ -64,11 +72,11 @@ export class TransactionWrapper {
             // the mark was set must not erase it. (SQLite drivers share one runner between requests.)
             delete queryRunner.data[TRANSACTION_NO_RETRY_KEY];
         }
-        (ctx as any)[TRANSACTION_MANAGER_KEY] = queryRunner.manager;
+        (ctx as any)[TRANSACTION_MANAGER_KEY] = this.entityInterceptorRunner.managerOf(queryRunner);
 
         try {
             const result = await this.runWithRetries(
-                () => work(ctx),
+                () => this.runAttempt(ctx, queryRunner, transactionApiInput, work),
                 () => queryRunner,
                 // A retry has to roll the transaction back and start a fresh one. That is only
                 // ours to do when we opened the transaction in the first place. When the runner
@@ -84,7 +92,8 @@ export class TransactionWrapper {
                           // A fresh copy for each attempt: request-scoped caches are keyed on the
                           // context, and must not carry what the rolled-back attempt read.
                           ctx = originalCtx.copy();
-                          (ctx as any)[TRANSACTION_MANAGER_KEY] = queryRunner.manager;
+                          (ctx as any)[TRANSACTION_MANAGER_KEY] =
+                              this.entityInterceptorRunner.managerOf(queryRunner);
                       }
                     : undefined,
             );
@@ -112,6 +121,36 @@ export class TransactionWrapper {
         }
     }
 
+    private async runAttempt<T>(
+        ctx: RequestContext,
+        queryRunner: QueryRunner,
+        apiInput: EntityInterceptorApiInput | undefined,
+        work: (ctx: RequestContext) => Observable<T> | Promise<T>,
+    ): Promise<T> {
+        if (!this.entityInterceptorRunner.hasInterceptors) {
+            return lastValueFrom(from(work(ctx)));
+        }
+        const transaction: RunningTransaction = {
+            ctx,
+            queryRunner,
+            apiInput,
+            workIsRunning: true,
+        };
+        try {
+            const result = await this.transactionStorage.run(transaction, () =>
+                lastValueFrom(from(work(ctx))),
+            );
+            if (transaction.rejection) {
+                throw transaction.rejection;
+            }
+            return result;
+        } catch (error) {
+            throw transaction.rejection ?? error;
+        } finally {
+            transaction.workIsRunning = false;
+        }
+    }
+
     /**
      * Runs the unit of work, retrying it from the top if the database rejects it with an error
      * which is expected to succeed on a second attempt, such as a deadlock.
@@ -127,7 +166,7 @@ export class TransactionWrapper {
      * never retried.
      */
     private async runWithRetries<T>(
-        work: () => Observable<T> | Promise<T>,
+        work: () => Promise<T>,
         getQueryRunner: () => QueryRunner,
         restartTransaction: (() => Promise<void>) | undefined,
     ): Promise<T> {
@@ -136,7 +175,7 @@ export class TransactionWrapper {
         // eslint-disable-next-line no-constant-condition
         while (true) {
             try {
-                return await lastValueFrom(from(work()));
+                return await work();
             } catch (err: any) {
                 attempts++;
                 if (

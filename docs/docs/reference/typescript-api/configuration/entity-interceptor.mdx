@@ -1,0 +1,204 @@
+---
+title: "EntityInterceptor"
+generated: true
+---
+## EntityInterceptor
+
+<GenerationInfo sourceFile="packages/core/src/config/entity/entity-interceptor.ts" sourceLine="129" packageName="@vendure/core" since="4.0.0" />
+
+An EntityInterceptor can reject the creation, update or deletion of an entity before it is
+saved. It works for every entity class which extends [VendureEntity](/reference/typescript-api/entities/vendure-entity#vendureentity), including the
+entities which plugins define.
+
+Each method returns nothing or an empty string to let the change through, or a message to reject
+it. A rejection throws an [EntityInterceptorRejection](/reference/typescript-api/errors/error-types#entityinterceptorrejection), a `UserInputError` with that
+message, and the transaction rolls back. [EntityInterceptorRejection](/reference/typescript-api/errors/error-types#entityinterceptorrejection) describes what
+happens when code catches it.
+
+Vendure translates the message as it does its own error messages, so it can be a translation
+key. A message which is not a key is returned as it is.
+
+Interceptors run in the order of the `entityOptions.entityInterceptors` array, and the first
+rejection stops the change. The `ctx` they get is the [RequestContext](/reference/typescript-api/request/request-context#requestcontext) of the transaction
+which the write is made in.
+
+Not every write runs interceptors. The
+[Entity interceptors guide](/guides/developer-guide/entity-interceptors/) explains when they
+run and lists the writes of Vendure core which they do not see.
+
+:::info
+
+This is configured via the `entityOptions.entityInterceptors` property of
+your VendureConfig.
+
+:::
+
+*Example*
+
+```ts
+import { Customer, EntityInterceptor, EntityInterceptorUpdateContext, RequestContext } from '@vendure/core';
+
+// Once a Customer has an external ID, it cannot be changed.
+export class ExternalIdInterceptor implements EntityInterceptor<Customer> {
+    entities = [Customer];
+
+    willUpdate(
+        ctx: RequestContext,
+        customer: Customer,
+        { before, changedFields }: EntityInterceptorUpdateContext<Customer>,
+    ) {
+        if (changedFields.includes('customFields.externalId') && before.customFields?.externalId) {
+            return 'The external ID of a customer cannot be changed';
+        }
+    }
+}
+```
+
+```ts title="Signature"
+interface EntityInterceptor<T extends VendureEntity = VendureEntity> extends InjectableStrategy {
+    entities: Array<{ prototype: T }>;
+    willCreate?(
+        ctx: RequestContext,
+        entity: T,
+        context: EntityInterceptorContext,
+    ): Promise<void | string> | void | string;
+    willUpdate?(
+        ctx: RequestContext,
+        entity: T,
+        context: EntityInterceptorUpdateContext<T>,
+    ): Promise<void | string> | void | string;
+    willDelete?(
+        ctx: RequestContext,
+        entity: T,
+        context: EntityInterceptorContext,
+    ): Promise<void | string> | void | string;
+}
+```
+* Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
+
+
+
+<div className="members-wrapper">
+
+### entities
+
+<MemberInfo kind="property" type={`Array<{ prototype: T }>`}   />
+
+The entity classes which this interceptor runs for. A class also matches its subclasses,
+so `Session` matches both `AuthenticatedSession` and `AnonymousSession`.
+### willCreate
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: T, context: <a href='/reference/typescript-api/configuration/entity-interceptor#entityinterceptorcontext'>EntityInterceptorContext</a>) => Promise<void | string> | void | string`}   />
+
+Called before a new entity is inserted. When it is inserted with `insert()`, `upsert()` or
+the QueryBuilder, `entity` holds the inserted values rather than an instance of the class.
+### willUpdate
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: T, context: <a href='/reference/typescript-api/configuration/entity-interceptor#entityinterceptorupdatecontext'>EntityInterceptorUpdateContext</a><T>) => Promise<void | string> | void | string`}   />
+
+Called before an existing entity is updated: when it is saved with `save()`, and for each
+row which `update()`, `increment()` or `decrement()` of a repository changes. It is
+not called when a write changes nothing, or when the write is a deletion which sets `deletedAt`.
+### willDelete
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: T, context: <a href='/reference/typescript-api/configuration/entity-interceptor#entityinterceptorcontext'>EntityInterceptorContext</a>) => Promise<void | string> | void | string`}   />
+
+Called before an entity is deleted: when it is removed with `remove()` or `softRemove()`,
+for each row which `delete()` or `softDelete()` of a repository deletes, and when a write
+sets its `deletedAt` date, which is how Vendure deletes entities such as Product.
+
+
+</div>
+## EntityInterceptorApiInput
+
+<GenerationInfo sourceFile="packages/core/src/config/entity/entity-interceptor.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+
+The GraphQL mutation which caused a write.
+
+```ts title="Signature"
+interface EntityInterceptorApiInput {
+    apiType: ApiType;
+    operation: string;
+    args: Record<string, unknown>;
+}
+```
+
+<div className="members-wrapper">
+
+### apiType
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/request/api-type#apitype'>ApiType</a>`}   />
+
+The API which received the mutation.
+### operation
+
+<MemberInfo kind="property" type={`string`}   />
+
+The name of the mutation, for example `updateCustomer`.
+### args
+
+<MemberInfo kind="property" type={`Record<string, unknown>`}   />
+
+The arguments of the mutation, as its resolver receives them.
+
+
+</div>
+## EntityInterceptorContext
+
+<GenerationInfo sourceFile="packages/core/src/config/entity/entity-interceptor.ts" sourceLine="40" packageName="@vendure/core" since="4.0.0" />
+
+The context passed to every method of an [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor#entityinterceptor).
+
+```ts title="Signature"
+interface EntityInterceptorContext {
+    apiInput?: EntityInterceptorApiInput;
+}
+```
+
+<div className="members-wrapper">
+
+### apiInput
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/configuration/entity-interceptor#entityinterceptorapiinput'>EntityInterceptorApiInput</a>`}   />
+
+The mutation whose transaction the write is made in. One mutation can write several
+entities, and each write gets the same `apiInput`. It is `undefined` when the write is not
+made in the transaction of a mutation with the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator, for example
+in a job.
+
+
+</div>
+## EntityInterceptorUpdateContext
+
+<GenerationInfo sourceFile="packages/core/src/config/entity/entity-interceptor.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
+
+The context passed to [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor#entityinterceptor)`.willUpdate()`.
+
+```ts title="Signature"
+interface EntityInterceptorUpdateContext<T extends VendureEntity> extends EntityInterceptorContext {
+    before: Partial<T>;
+    changedFields: string[];
+}
+```
+* Extends: [`EntityInterceptorContext`](/reference/typescript-api/configuration/entity-interceptor#entityinterceptorcontext)
+
+
+
+<div className="members-wrapper">
+
+### before
+
+<MemberInfo kind="property" type={`Partial<T>`}   />
+
+The entity as it was loaded from the database for the update, without a lock. It has every
+column of the entity apart from columns with `select: false`. A relation is only there when
+the saved entity also has it, and then it only has the `id` of the related entity.
+### changedFields
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+The property paths of the columns and relations which the update changes, for example
+`['emailAddress', 'customFields.externalId']`.
+
+
+</div>

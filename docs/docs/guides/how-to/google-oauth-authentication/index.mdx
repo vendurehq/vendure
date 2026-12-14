@@ -346,10 +346,11 @@ const AUTHENTICATE_MUTATION = gql`
       ... on CurrentUser {
         id
         identifier
-        channels {
-          code
-          token
-          permissions
+        scopes {
+          stores {
+            storeId
+            permissions
+          }
         }
       }
       ... on InvalidCredentialsError {
@@ -426,10 +427,11 @@ mutation AuthenticateWithGoogle {
     ... on CurrentUser {
       id
       identifier
-      channels {
-        code
-        token
-        permissions
+      scopes {
+        stores {
+          storeId
+          permissions
+        }
       }
     }
     ... on InvalidCredentialsError {
@@ -454,13 +456,14 @@ mutation AuthenticateWithGoogle {
     "authenticate": {
       "id": "1",
       "identifier": "user@gmail.com",
-      "channels": [
-        {
-          "code": "__default_channel__",
-          "token": "session_token_here",
-          "permissions": ["Authenticated"]
-        }
-      ]
+      "scopes": {
+        "stores": [
+          {
+            "storeId": "1",
+            "permissions": ["Authenticated"]
+          }
+        ]
+      }
     }
   }
 }

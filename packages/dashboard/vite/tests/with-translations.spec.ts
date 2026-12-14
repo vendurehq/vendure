@@ -36,7 +36,7 @@ describe('plugin translation catalogs in virtual:plugin-translations', () => {
     const fixtureRoot = join(__dirname, 'fixtures-plugin-translations');
 
     async function loadVirtualModule(
-        root: string = fixtureRoot,
+        root: string | string[] = fixtureRoot,
         dashboardRoot = packageRoot,
     ): Promise<string> {
         const plugin = translationsPlugin({ packageRoot: dashboardRoot }) as any;
@@ -46,13 +46,11 @@ describe('plugin translation catalogs in virtual:plugin-translations', () => {
                 getVendureConfig: () =>
                     Promise.resolve({
                         vendureConfig: {},
-                        pluginInfo: [
-                            {
-                                name: 'TranslatedPlugin',
-                                pluginPath: join(root, 'src', 'my.plugin.js'),
-                                dashboardEntryPath: './dashboard/index.tsx',
-                            },
-                        ],
+                        pluginInfo: [root].flat().map(pluginRoot => ({
+                            name: 'TranslatedPlugin',
+                            pluginPath: join(pluginRoot, 'src', 'my.plugin.js'),
+                            dashboardEntryPath: './dashboard/index.tsx',
+                        })),
                     }),
             },
         };
@@ -71,9 +69,15 @@ describe('plugin translation catalogs in virtual:plugin-translations', () => {
         return result as string;
     }
 
-    function evaluateVirtualModule(code: string): Record<string, Record<string, unknown>> {
+    function evaluateVirtualModule(
+        code: string,
+        exportName: 'translations' | 'untranslated' = 'translations',
+    ): Record<string, any> {
+        const body = code
+            .replace('export const untranslated', 'const untranslated')
+            .replace('export default translations;', `return ${exportName};`);
         // eslint-disable-next-line @typescript-eslint/no-implied-eval
-        return new Function(code.replace('export default translations;', 'return translations;'))();
+        return new Function(body)();
     }
 
     it('emits messages in the compiled Lingui format, not raw ICU source', async () => {
@@ -104,6 +108,41 @@ describe('plugin translation catalogs in virtual:plugin-translations', () => {
             process.env.NODE_ENV = previousNodeEnv;
         }
     });
+
+    // OSS-1813: an untranslated message is compiled to its source text. `loadI18nMessages` must not
+    // put it in place of a translation, so the module lists the ids.
+    it('lists the messages that no plugin translates', async () => {
+        const code = await loadVirtualModule(
+            join(__dirname, 'fixtures-plugin-translations-untranslated', 'a'),
+        );
+
+        expect(evaluateVirtualModule(code).de).toEqual({
+            'shared.one': ['Eins'],
+            'shared.two': ['Two'],
+            'shared.three': ['Three'],
+        });
+        expect(evaluateVirtualModule(code, 'untranslated').de.sort()).toEqual(['shared.three', 'shared.two']);
+        expect(evaluateVirtualModule(code, 'untranslated').en).toEqual([]);
+    });
+
+    it.each([
+        ['a', 'b'],
+        ['b', 'a'],
+    ])(
+        'keeps a translation when another plugin leaves the message untranslated (%s, %s)',
+        async (...order) => {
+            const code = await loadVirtualModule(
+                order.map(name => join(__dirname, 'fixtures-plugin-translations-untranslated', name)),
+            );
+
+            expect(evaluateVirtualModule(code).de).toEqual({
+                'shared.one': ['Eins'],
+                'shared.two': ['Zwei'],
+                'shared.three': ['Three'],
+            });
+            expect(evaluateVirtualModule(code, 'untranslated').de).toEqual(['shared.three']);
+        },
+    );
 
     // The published package does not contain the dashboard's .po files: the dashboard's own
     // catalogs are compiled into the bundle, and only the extensions' catalogs are compiled here.

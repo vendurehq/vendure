@@ -14,12 +14,7 @@ import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
 import { canActForSeller, getSellerActingScope } from '../seller-access/seller-access';
-import {
-    getDefaultCreateOwner,
-    getStoreIdOfContext,
-    isReadableOwned,
-    OwnerColumnValues,
-} from '../utils/owner-scope';
+import { getDefaultCreateOwner, isReadableOwned, OwnerColumnValues } from '../utils/owner-scope';
 
 /**
  * @description
@@ -28,8 +23,7 @@ import {
  * A user may edit an entity owned by the Store of the context, and a global admin, a user who
  * holds one of the given permissions through a global role assignment, may edit any entity. This
  * holds in a global context too: a global entity, or one owned by another Store, needs a global
- * admin there as well. A role assignment in the default Channel's Store, which a request to the
- * default Channel checks its permissions in, does not make a global admin. A Seller context, also
+ * admin there as well. A role assignment in a Store does not make a global admin. A Seller context, also
  * of a global admin, may edit and create only the entities of its Seller.
  *
  * A context with no active user is trusted server code, such as a job or a plugin, and is not
@@ -162,7 +156,8 @@ export class OwnerAccessChecker {
             const defaultOwner: OwnerColumnValues =
                 allowedKinds.includes(OwnerKind.GLOBAL) || ctx.isSellerContext
                     ? getDefaultCreateOwner(ctx)
-                    : { ownerStoreId: getStoreIdOfContext(ctx), ownerSellerId: null };
+                    : // Throws in a context without a Store: the owner is never guessed
+                      { ownerStoreId: ctx.storeId, ownerSellerId: null };
             assertSellerOwnerAllowed(defaultOwner, { allowedKinds });
             return this.assertCanCreateFor(ctx, defaultOwner, permissions);
         }
@@ -338,7 +333,7 @@ export class OwnerAccessChecker {
 
     /**
      * A global administrator for these permissions holds one of them through a global role
-     * assignment. An assignment in a Store, the default Channel's Store included, does not count.
+     * assignment. An assignment in a Store does not count.
      */
     private isGlobalAdmin(ctx: RequestContext, permissions: Permission[]): Promise<boolean> {
         return this.roleService.userHasAnyPermissionsOn(ctx, 'global', permissions);
@@ -355,7 +350,7 @@ function isOwnedByContextSeller(ctx: RequestContext, owner: OwnerColumnValues): 
 /**
  * True if the owner is the Store of the context. A context checks its permissions in its Store,
  * so a user who passed the API's permission guard may edit what that Store owns. In a global
- * context this is the default Channel's Store, while Channel exists, and not the global owner.
+ * context there is no such Store, so nothing is owned by it.
  */
 function isOwnedByContextStore(ctx: RequestContext, owner: OwnerColumnValues): boolean {
     const storeId = ctx.store?.id;

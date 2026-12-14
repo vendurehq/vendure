@@ -24,6 +24,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { PaymentEligibilityCheckerSelector } from './components/payment-eligibility-checker-selector.js';
 import { PaymentHandlerSelector } from './components/payment-handler-selector.js';
 import {
@@ -36,6 +37,29 @@ const pageId = 'payment-method-detail';
 
 export const Route = createFileRoute('/_authenticated/_payment-methods/payment-methods_/$id')({
     component: PaymentMethodDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'side', blockId: 'enabled', content: 'list', rows: 2 },
+                { column: 'main', blockId: 'main-form', editor: true },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'PaymentMethod',
+                },
+                {
+                    column: 'main',
+                    blockId: 'payment-eligibility-checker',
+                    content: 'list',
+                    rows: 1,
+                    title: true,
+                },
+                { column: 'main', blockId: 'payment-handler', content: 'list', rows: 2, title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: paymentMethodDetailDocument,

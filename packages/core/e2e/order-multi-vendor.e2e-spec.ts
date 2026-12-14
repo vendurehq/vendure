@@ -1,5 +1,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { ListingStatus } from '@vendure/common/lib/generated-types';
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { ListingStatus, Permission } from '@vendure/common/lib/generated-types';
 import {
     mergeConfig,
     PriceList,
@@ -7,19 +10,22 @@ import {
     StockLocation,
     TransactionalConnection,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createTestEnvironment,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+    ErrorResultGuard,
+} from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { getOrderWithSellerOrdersDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
+import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -34,6 +40,7 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { setListingStatusDocument } from './utils/marketplace-fixture';
+import { globalScope } from './utils/role-scope';
 import { listSellerOffers } from './utils/seller-offers';
 
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
@@ -96,6 +103,26 @@ const orderSellersDocument = graphql(`
     }
 `);
 
+const customerOrderTreeDocument = graphql(`
+    query MultivendorCustomerOrderTree($email: String!) {
+        customers(options: { filter: { emailAddress: { eq: $email } } }) {
+            items {
+                orders {
+                    items {
+                        id
+                        aggregateOrder {
+                            id
+                        }
+                        sellerOrders {
+                            id
+                        }
+                    }
+                }
+            }
+        }
+    }
+`);
+
 // registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
 const sellerInput = (input: object) => input as never;
 
@@ -131,6 +158,8 @@ describe('Multi-vendor orders', () => {
             customerCount: 3,
         });
         await adminClient.asSuperAdmin();
+        // With several SalesChannels, a Shop API request names one: the default, unless a test names another
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -165,12 +194,10 @@ describe('Multi-vendor orders', () => {
         expect(await owned(StockLocation)).toBe(1);
         expect(await owned(PriceList)).toBe(1);
         expect(await owned(ShippingMethod)).toBe(1);
-        // A Seller's shipping method is in no Channel
         const method = await connection
             .getRepository(ShippingMethod)
-            .findOneOrFail({ where: { ownerSellerId: sellerId }, relations: { channels: true } });
+            .findOneOrFail({ where: { ownerSellerId: sellerId } });
         expect(method.code).toBe('bobs-parts-shipping');
-        expect(method.channels).toEqual([]);
 
         // The Sellers sell existing variants of the shop's catalog in the default Store
         bobsParts = { sellerId: bob.id, variantIds: ['T_1', 'T_2', 'T_3', 'T_4'] };
@@ -274,6 +301,47 @@ describe('Multi-vendor orders', () => {
         expect(orders.items).toEqual([
             { aggregateOrderId: orderId, seller: { id: alicesWares.sellerId, name: "Alice's Wares" } },
         ]);
+    });
+
+    // v4 channels review #16: an administrator who reaches an Order without ReadOrder, here through
+    // Customer.orders, cannot traverse from it to the aggregate and seller Orders
+    it('needs ReadOrder to traverse to the aggregate and seller Orders', async () => {
+        const customerOrders = async () => {
+            const { customers } = await adminClient.query(customerOrderTreeDocument, {
+                email: 'hayden.zieme12@hotmail.com',
+            });
+            return customers.items[0].orders.items;
+        };
+        const asSuperAdmin = await customerOrders();
+        const aggregate = asSuperAdmin.find(o => o.id === orderId);
+        expect(aggregate?.sellerOrders.length).toBe(2);
+        const sellerOrderIds = aggregate!.sellerOrders.map(o => o.id);
+        const sellerOrder = asSuperAdmin.find(o => sellerOrderIds.includes(o.id));
+        expect(sellerOrder?.aggregateOrder?.id).toBe(orderId);
+
+        const { createRole } = await adminClient.query(createRoleDocument, {
+            input: { code: 'customer-reader', description: '', permissions: [Permission.ReadCustomer] },
+        });
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Customer',
+                lastName: 'Reader',
+                emailAddress: 'customer-reader@test.com',
+                password: 'test',
+                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
+            },
+        });
+        await adminClient.asUserWithCredentials('customer-reader@test.com', 'test');
+        try {
+            const asCustomerReader = await customerOrders();
+            expect(asCustomerReader.length).toBeGreaterThan(0);
+            for (const order of asCustomerReader) {
+                expect(order.aggregateOrder).toBeNull();
+                expect(order.sellerOrders).toEqual([]);
+            }
+        } finally {
+            await adminClient.asSuperAdmin();
+        }
     });
 
     it('order lines get split', async () => {

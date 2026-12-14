@@ -1,18 +1,21 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { HistoryEntryListOptions, OrderHistoryArgs, SortOrder } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
+import {
+    HistoryEntryListOptions,
+    OrderHistoryArgs,
+    Permission,
+    SortOrder,
+} from '@vendure/common/lib/generated-types';
 import { GraphQLResolveInfo } from 'graphql';
 
-import { holdsSomePermissionFor } from '../../../common/permission-coverage';
 import { assertFound, idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { CustomerService, TranslatorService } from '../../../service/index';
-import { ChannelService } from '../../../service/services/channel.service';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
 import { SellerService } from '../../../service/services/seller.service';
+import { StoreService } from '../../../service/services/store.service';
 import { ApiType } from '../../common/get-api-type';
 import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { RequestContext } from '../../common/request-context';
@@ -128,7 +131,7 @@ export class OrderEntityResolver {
 export class OrderAdminEntityResolver {
     constructor(
         private orderService: OrderService,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private sellerService: SellerService,
         private translator: TranslatorService,
     ) {}
@@ -142,7 +145,7 @@ export class OrderAdminEntityResolver {
         if (order.seller?.translations) {
             return this.translator.translate(order.seller, ctx);
         }
-        return this.sellerService.findOne(ctx, order.sellerId);
+        return this.sellerService.findOne(ctx, order.sellerId, { includeListedStores: true });
     }
 
     @ResolveField()
@@ -153,14 +156,8 @@ export class OrderAdminEntityResolver {
         if (order.marketId == null || order.storeId == null) {
             return null;
         }
-        const markets = await this.channelService.getStoreMarkets(ctx, order.storeId);
+        const markets = await this.storeService.getStoreMarkets(ctx, order.storeId);
         return markets.find(market => idsAreEqual(market.id, order.marketId)) ?? null;
-    }
-
-    @ResolveField()
-    async channels(@Ctx() ctx: RequestContext, @Parent() order: Order) {
-        const channels = order.channels ?? (await this.orderService.getOrderChannels(ctx, order));
-        return channels.filter(channel => this.holdsPermissionsInChannel(ctx, channel.id));
     }
 
     @ResolveField()
@@ -179,29 +176,42 @@ export class OrderAdminEntityResolver {
     @ResolveField()
     async sellerOrders(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const sellerOrders = await this.orderService.getSellerOrders(ctx, order);
-        // Only return seller orders on those channels to which the active user has access.
-        return sellerOrders.filter(sellerOrder =>
-            sellerOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id)),
-        );
+        // Only the seller Orders the active user may read: a Seller context reads its own Seller's
+        // only, with ReadOrder for that Seller, and any other context those of a Store or Seller
+        // where the user holds ReadOrder
+        if (ctx.isSellerContext) {
+            if (!ctx.userHasPermissions([Permission.ReadOrder], { sellerId: ctx.sellerId })) {
+                return [];
+            }
+            return sellerOrders.filter(
+                sellerOrder =>
+                    sellerOrder.sellerId != null && idsAreEqual(sellerOrder.sellerId, ctx.sellerId),
+            );
+        }
+        return sellerOrders.filter(sellerOrder => this.canReadOrder(ctx, sellerOrder));
     }
 
     @ResolveField()
     async aggregateOrder(@Ctx() ctx: RequestContext, @Parent() order: Order) {
+        // The aggregate Order holds the lines of every Seller, so a Seller context never reads it.
+        // getAggregateOrder() also returns nothing there.
+        if (ctx.isSellerContext) {
+            return undefined;
+        }
         const aggregateOrder = await this.orderService.getAggregateOrder(ctx, order);
-        // Only return the aggregate order if the active user has permissions on one of its channels
-        return aggregateOrder &&
-            aggregateOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id))
-            ? aggregateOrder
-            : undefined;
+        return aggregateOrder && this.canReadOrder(ctx, aggregateOrder) ? aggregateOrder : undefined;
     }
 
     /**
-     * Whether the active user holds any permission in the Store of the Channel, which has the
-     * Channel's id. A global role assignment covers every Store.
+     * Whether the active user holds ReadOrder in the Order's Store, or for the Seller of a seller
+     * Order. Any other permission there does not let the user read the Order.
      */
-    private holdsPermissionsInChannel(ctx: RequestContext, channelId: ID): boolean {
-        // TODO(v4-channels P6-3): an Order's Channels stand for its Store and its Seller; check the Order's Store and Seller instead.
-        const user = ctx.session?.user;
-        return !!user && holdsSomePermissionFor(user, { storeId: channelId });
+    private canReadOrder(ctx: RequestContext, order: Order): boolean {
+        return (
+            (order.storeId != null &&
+                ctx.userHasPermissions([Permission.ReadOrder], { storeId: order.storeId })) ||
+            (order.sellerId != null &&
+                ctx.userHasPermissions([Permission.ReadOrder], { sellerId: order.sellerId }))
+        );
     }
 }

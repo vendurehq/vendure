@@ -1,5 +1,6 @@
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
 export interface StoreDefaultMarketProps {
     market: { id: string; code: string; currencyCode: string };
@@ -12,9 +13,9 @@ export function StoreDefaultMarket({ market }: Readonly<StoreDefaultMarketProps>
     return (
         <div className="flex flex-col gap-2 text-sm" data-testid="store-default-market">
             <p>
-                <Link to="/markets/$id" params={{ id: market.id }} className="font-medium hover:underline">
+                <TextLink render={<Link to="/markets/$id" params={{ id: market.id }} />}>
                     {market.code}
-                </Link>{' '}
+                </TextLink>{' '}
                 ({market.currencyCode})
             </p>
             <p className="text-muted-foreground">

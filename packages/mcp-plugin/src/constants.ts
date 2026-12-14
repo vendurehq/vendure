@@ -29,7 +29,9 @@ export const RATE_LIMIT_ERROR_CODE = -31029;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_CACHE_PREFIX = 'mcp:rate-limit';
 
-export const mcpServerPermission = new CrudPermissionDefinition('McpServer');
+export const mcpServerPermission = new CrudPermissionDefinition('McpServer', {
+    scopes: ['global', 'store'],
+});
 
 /** Throttles how often a bearer-token call bumps `McpOauthGrant.lastActivityAt`. */
 export const MCP_GRANT_ACTIVITY_UPDATE_INTERVAL_MS = 60_000;

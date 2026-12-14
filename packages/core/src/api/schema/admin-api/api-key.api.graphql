@@ -44,7 +44,7 @@ which gets determined by the User who does the request.
 input CreateApiKeyInput {
     """
     Which roles to attach to this ApiKey, granted at the scope of the request: globally in a request
-    to the default Channel, and in the request's Store otherwise.
+    in a global context, and in the request's Store otherwise.
     You may only grant roles which you, yourself have.
     Cannot be combined with roleAssignments.
     """
@@ -77,7 +77,7 @@ input UpdateApiKeyInput {
     id: ID!
     """
     Which roles to attach to this ApiKey, replacing its Roles at the scope of the request (global in
-    a request to the default Channel, otherwise the request's Store): Roles held there but absent
+    a global context, otherwise the request's Store): Roles held there but absent
     from the list are removed, Roles in the list not yet held are assigned.
     You may only make changes for roles which you, yourself have, including the removals.
     """

@@ -2,7 +2,7 @@
 title: "Promotion"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/promotion/promotion.entity.ts" sourceLine="83" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/promotion/promotion.entity.ts" sourceLine="78" packageName="@vendure/core" />
 
 A Promotion is used to define a set of conditions under which promotions actions (typically discounts)
 will be applied to an Order.
@@ -18,7 +18,7 @@ It applies only to an Order with lines of its Seller.
 Each discount records the owner of its Promotion as its `funder`.
 
 ```ts title="Signature"
-class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned {
+class Promotion extends AdjustmentSource implements SoftDeletable, HasCustomFields, Translatable, Owned {
     type = AdjustmentType.PROMOTION;
     constructor(input?: DeepPartial<Promotion> & {
             promotionConditions?: Array<PromotionCondition<any>>;
@@ -45,15 +45,10 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
     @OneToMany(type => PromotionTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<Promotion>>;
     @Column() enabled: boolean;
-    @ManyToMany(type => Channel, channel => channel.promotions)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
     @ManyToMany(type => Order, order => order.promotions, { onDelete: 'NO ACTION', onUpdate: 'NO ACTION' })
     orders: Order[];
     @Column(type => CustomPromotionFields)
     customFields: CustomPromotionFields;
-    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomPromotionFields>) => Promise<Partial<CustomPromotionFields> | undefined>;
     @Column('simple-json') conditions: ConfigurableOperation[];
     @Column('simple-json') actions: ConfigurableOperation[];
     @Column() priorityScore: number;
@@ -68,7 +63,7 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
 * Extends: AdjustmentSource
 
 
-* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
+* Implements: [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
@@ -149,11 +144,6 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
 <MemberInfo kind="property" type={`boolean`}   />
 
 
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
 ### orders
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a>[]`}   />
@@ -164,13 +154,6 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
 <MemberInfo kind="property" type={`CustomPromotionFields`}   />
 
 
-### getChannelCustomFields
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomPromotionFields>) => Promise<Partial<CustomPromotionFields> | undefined>`}  since="4.0.0"  />
-
-Returns the values of the Promotion's Store-scoped custom fields in a Channel, or `undefined` if
-it is not assigned to that Channel. A Promotion loaded with a RequestContext already has the
-values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### conditions
 
 <MemberInfo kind="property" type={`ConfigurableOperation[]`}   />

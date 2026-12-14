@@ -1,24 +1,38 @@
+import { ID } from '@vendure/common/lib/shared-types';
 import BetterSqlite3 from 'better-sqlite3';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { Column, DataSource, DefaultNamingStrategy, Entity, NamingStrategyInterface } from 'typeorm';
-import ts from 'typescript';
+import { Query } from 'typeorm/driver/Query';
+import { ScriptTarget } from 'typescript/ast';
+import { API, formatDiagnostics, ModuleKind, ModuleResolutionKind } from 'typescript/sync';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { StoreRecord } from './common/types/common-types';
+import { ensureConfigLoaded } from './config/config-helpers';
+import { AutoIncrementIdStrategy } from './config/entity/auto-increment-id-strategy';
+import { VendureDatabaseType } from './connection/database-type';
 import { VendureEntity } from './entity/base/base.entity';
+import { coreEntitiesMap } from './entity/entities';
+import { setEntityIdStrategy } from './entity/set-entity-id-strategy';
+import { StoreRecordColumns } from './entity/store-record/store-record-columns.decorator';
+import { Store } from './entity/store/store.entity';
 import {
     flattenReplication,
     generateMigration,
+    getDeferredChannelJoinTables,
     getOrderPricingBackfillTemplate,
     getOrderPricingConstraintsTemplate,
     getTemplate,
     getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
+    makeMetadataQueryPortable,
     splitChannelsMigrationStatements,
     withDatabase,
 } from './migrate';
 import { deduplicateTranslations } from './migration-utils/translation-deduplication';
+import { withMissingStoreRecordColumnsNullable } from './migration-utils/v4_0_plugin_entities';
 import { VendurePlugin } from './plugin/vendure-plugin';
 
 @Entity()
@@ -26,6 +40,19 @@ class ComposedMigrationEntity extends VendureEntity {
     @Column()
     value: string;
 }
+
+@StoreRecordColumns()
+@Entity()
+class MigrationStoreRecordEntity extends VendureEntity implements StoreRecord {
+    storeId: ID;
+    store?: Store;
+
+    @Column()
+    label: string;
+}
+
+@VendurePlugin({ entities: [MigrationStoreRecordEntity as any] })
+class StoreRecordMigrationPlugin {}
 
 @VendurePlugin({ entities: [ComposedMigrationEntity as any] })
 class MigrationEntityPlugin {}
@@ -464,6 +491,188 @@ describe('getTemplate()', () => {
     });
 });
 
+/**
+ * The queries are those that TypeORM writes into a generated migration for the scope key column
+ * of the `listing` table, generated against the database "shop".
+ */
+describe('makeMetadataQueryPortable()', () => {
+    const expression = "COALESCE(CAST(`sellerId` AS CHAR), '')";
+    const portable = (dbType: VendureDatabaseType, query: string, parameters?: any[]) => {
+        const result = makeMetadataQueryPortable(
+            new Query(query, parameters),
+            dbType,
+            'typeorm_metadata',
+            'shop',
+        );
+        return { query: result.query, parameters: result.parameters };
+    };
+
+    describe('postgres', () => {
+        it('uses current_database() in an INSERT', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'INSERT INTO "typeorm_metadata"("database", "schema", "table", "type", "name", "value") VALUES ($1, $2, $3, $4, $5, $6)',
+                    ['shop', 'public', 'listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression],
+                ),
+            ).toEqual({
+                query: 'INSERT INTO "typeorm_metadata"("database", "schema", "table", "type", "name", "value") VALUES (current_database(), $1, $2, $3, $4, $5)',
+                parameters: ['public', 'listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression],
+            });
+        });
+
+        it('uses current_database() in a DELETE and numbers the later parameters again', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'DELETE FROM "typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = $3 AND "schema" = $4 AND "table" = $5',
+                    ['GENERATED_COLUMN', 'sellerScopeKey', 'shop', 'public', 'listing'],
+                ),
+            ).toEqual({
+                query: 'DELETE FROM "typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = current_database() AND "schema" = $3 AND "table" = $4',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', 'public', 'listing'],
+            });
+        });
+
+        it('uses current_database() in the UPDATE of a column rename', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'UPDATE "typeorm_metadata" SET "name" = $1 WHERE "type" = $2 AND "name" = $3 AND "database" = $4 AND "schema" = $5 AND "table" = $6',
+                    ['newKey', 'GENERATED_COLUMN', 'oldKey', 'shop', 'public', 'listing'],
+                ),
+            ).toEqual({
+                query:
+                    'UPDATE "typeorm_metadata" SET "name" = $1 WHERE "type" = $2 AND "name" = $3 ' +
+                    'AND "database" = current_database() AND "schema" = $4 AND "table" = $5',
+                parameters: ['newKey', 'GENERATED_COLUMN', 'oldKey', 'public', 'listing'],
+            });
+        });
+
+        it('uses current_database() in the UPDATE of a table rename', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'UPDATE "typeorm_metadata" SET "table" = $1 WHERE "type" = $2 AND "database" = $3 AND "schema" = $4 AND "table" = $5',
+                    ['listing_new', 'GENERATED_COLUMN', 'shop', 'public', 'listing'],
+                ),
+            ).toEqual({
+                query: 'UPDATE "typeorm_metadata" SET "table" = $1 WHERE "type" = $2 AND "database" = current_database() AND "schema" = $3 AND "table" = $4',
+                parameters: ['listing_new', 'GENERATED_COLUMN', 'public', 'listing'],
+            });
+        });
+
+        it('keeps the name of another database', () => {
+            const query =
+                'DELETE FROM "typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = $3 AND "schema" = $4 AND "table" = $5';
+            const parameters = ['GENERATED_COLUMN', 'sellerScopeKey', 'other', 'public', 'listing'];
+            expect(portable('postgres', query, parameters)).toEqual({ query, parameters });
+        });
+
+        it('keeps the schema of a schema-qualified metadata table', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'DELETE FROM "public"."typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = $3 AND "schema" = $4 AND "table" = $5',
+                    ['GENERATED_COLUMN', 'sellerScopeKey', 'shop', 'public', 'listing'],
+                ),
+            ).toEqual({
+                query: 'DELETE FROM "public"."typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = current_database() AND "schema" = $3 AND "table" = $4',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', 'public', 'listing'],
+            });
+        });
+
+        it('finds the database value of an INSERT in which it is not the first column', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'INSERT INTO "typeorm_metadata"("type", "database", "name", "value") VALUES ($1, $2, $3, $4)',
+                    ['GENERATED_COLUMN', 'shop', 'sellerScopeKey', expression],
+                ),
+            ).toEqual({
+                query: 'INSERT INTO "typeorm_metadata"("type", "database", "name", "value") VALUES ($1, current_database(), $2, $3)',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', expression],
+            });
+        });
+    });
+
+    describe.each(['mysql', 'mariadb'] as const)('%s', dbType => {
+        it('uses DATABASE() and the table name without the database in an INSERT', () => {
+            expect(
+                portable(
+                    dbType,
+                    'INSERT INTO `shop`.`typeorm_metadata`(`database`, `schema`, `table`, `type`, `name`, `value`) VALUES (DEFAULT, ?, ?, ?, ?, ?)',
+                    ['shop', 'listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression],
+                ),
+            ).toEqual({
+                query: 'INSERT INTO `typeorm_metadata`(`database`, `schema`, `table`, `type`, `name`, `value`) VALUES (DEFAULT, DATABASE(), ?, ?, ?, ?)',
+                parameters: ['listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression],
+            });
+        });
+
+        it('uses DATABASE() and the table name without the database in a DELETE', () => {
+            expect(
+                portable(
+                    dbType,
+                    'DELETE FROM `shop`.`typeorm_metadata` WHERE `type` = ? AND `name` = ? AND `schema` = ? AND `table` = ?',
+                    ['GENERATED_COLUMN', 'sellerScopeKey', 'shop', 'listing'],
+                ),
+            ).toEqual({
+                query: 'DELETE FROM `typeorm_metadata` WHERE `type` = ? AND `name` = ? AND `schema` = DATABASE() AND `table` = ?',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', 'listing'],
+            });
+        });
+
+        it('uses DATABASE() and the table name without the database in an UPDATE', () => {
+            expect(
+                portable(
+                    dbType,
+                    'UPDATE `shop`.`typeorm_metadata` SET `value` = ? WHERE `type` = ? AND `name` = ? AND `schema` = ? AND `table` = ?',
+                    [expression, 'GENERATED_COLUMN', 'sellerScopeKey', 'shop', 'listing'],
+                ),
+            ).toEqual({
+                query: 'UPDATE `typeorm_metadata` SET `value` = ? WHERE `type` = ? AND `name` = ? AND `schema` = DATABASE() AND `table` = ?',
+                parameters: [expression, 'GENERATED_COLUMN', 'sellerScopeKey', 'listing'],
+            });
+        });
+
+        it('keeps a query whose schema value names another database', () => {
+            const query =
+                'DELETE FROM `shop`.`typeorm_metadata` WHERE `type` = ? AND `name` = ? AND `schema` = ? AND `table` = ?';
+            const parameters = ['GENERATED_COLUMN', 'sellerScopeKey', 'other', 'listing'];
+            expect(portable(dbType, query, parameters)).toEqual({ query, parameters });
+        });
+
+        it('keeps a query on the metadata table with an unknown shape, and warns', () => {
+            const warn = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+            const query = 'DELETE FROM `shop`.`typeorm_metadata` WHERE `schema` = ? OR `schema` IS NULL';
+            expect(portable(dbType, query, ['shop'])).toEqual({ query, parameters: ['shop'] });
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining(query));
+            warn.mockRestore();
+        });
+    });
+
+    it('keeps the queries of SQLite, which keep no database name', () => {
+        const query =
+            'INSERT INTO "typeorm_metadata"("database", "schema", "table", "type", "name", "value") VALUES (NULL, NULL, ?, ?, ?, ?)';
+        const parameters = ['listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression];
+        expect(portable('better-sqlite3', query, parameters)).toEqual({ query, parameters });
+    });
+
+    it('keeps the queries on other tables', () => {
+        const query = 'ALTER TABLE "listing" DROP COLUMN "sellerScopeKey"';
+        expect(portable('postgres', query)).toEqual({ query, parameters: undefined });
+    });
+
+    it('keeps a query on the metadata table with an unknown shape, and warns', () => {
+        const warn = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        const query = 'DELETE FROM "typeorm_metadata" WHERE "database" = $1 OR "database" IS NULL';
+        expect(portable('postgres', query, ['shop'])).toEqual({ query, parameters: ['shop'] });
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(query));
+        warn.mockRestore();
+    });
+});
+
 describe('the migration of a v3 database with Channels', () => {
     const queries = [
         'ALTER TABLE "api_key_channels_channel" DROP CONSTRAINT "FK_1"',
@@ -479,6 +688,142 @@ describe('the migration of a v3 database with Channels', () => {
             afterComposer: [formatted[0], formatted[2]],
         });
     });
+
+    it('defers DROP/ALTER statements for prefixed api_key_channels_channel and non-Child plugin join tables', () => {
+        class Brand {}
+        class Ticket {}
+        class Review {}
+        const fakeConnection = {
+            options: { entityPrefix: 'v_' },
+            namingStrategy: new DefaultNamingStrategy(),
+            entityMetadatas: [
+                { target: Brand, tableNameWithoutPrefix: 'brand' },
+                { target: Ticket, tableNameWithoutPrefix: 'ticket' },
+                { target: Review, tableNameWithoutPrefix: 'review' },
+            ],
+        } as unknown as DataSource;
+
+        const deferred = getDeferredChannelJoinTables(fakeConnection, {
+            Brand: 'StoreAware',
+            Ticket: { shape: 'StoreRecord', channelJoinTable: 'ticket_v3_channels' },
+            Review: 'Child',
+        });
+        expect(deferred).toEqual([
+            'v_api_key_channels_channel',
+            'v_brand_channels_channel',
+            'v_ticket_v3_channels',
+        ]);
+
+        const prefixedQueries = [
+            'ALTER TABLE "v_api_key_channels_channel" DROP CONSTRAINT "FK_1"',
+            'DROP TABLE "v_api_key_channels_channel"',
+            'ALTER TABLE `v_brand_channels_channel` DROP FOREIGN KEY `FK_2`',
+            'DROP INDEX `IDX_brand` ON `v_brand_channels_channel`',
+            'DROP TABLE `v_brand_channels_channel`',
+            'DROP TABLE "public"."v_ticket_v3_channels"',
+            'DROP TABLE "v_review_channels_channel"',
+            'CREATE TABLE "v_store" ("id" SERIAL NOT NULL)',
+            'ALTER TABLE "v_brand" ADD "name" varchar',
+        ];
+        const prefixedFormatted = prefixedQueries.map(q => `        await queryRunner.query(\`${q}\`);`);
+
+        expect(splitChannelsMigrationStatements(prefixedQueries, prefixedFormatted, deferred)).toEqual({
+            beforeComposer: [prefixedFormatted[6], prefixedFormatted[7], prefixedFormatted[8]],
+            afterComposer: prefixedFormatted.slice(0, 6),
+        });
+    });
+
+    it('does not split SQLite table recreations of a deferred table', () => {
+        const sqliteQueries = [
+            'CREATE TABLE "temporary_brand_channels_channel" ("brandId" integer, "channelId" integer)',
+            'INSERT INTO "temporary_brand_channels_channel" SELECT "brandId", "channelId" FROM "brand_channels_channel"',
+            'DROP TABLE "brand_channels_channel"',
+            'ALTER TABLE "temporary_brand_channels_channel" RENAME TO "brand_channels_channel"',
+            'DROP TABLE "api_key_channels_channel"',
+        ];
+        const sqliteFormatted = sqliteQueries.map(q => `        await queryRunner.query(\`${q}\`);`);
+        expect(
+            splitChannelsMigrationStatements(sqliteQueries, sqliteFormatted, [
+                'api_key_channels_channel',
+                'brand_channels_channel',
+            ]),
+        ).toEqual({
+            beforeComposer: sqliteFormatted.slice(0, 4),
+            afterComposer: [sqliteFormatted[4]],
+        });
+    });
+
+    it('generates missing StoreRecord storeId columns nullable so existing v3 rows can be migrated', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-migrate-store-record-'));
+        const dbPath = path.join(tmpDir, 'test.sqlite');
+        const outputDir = path.join(tmpDir, 'migrations');
+        const cfg = {
+            dbConnectionOptions: {
+                type: 'better-sqlite3' as const,
+                database: dbPath,
+                logging: false as const,
+            },
+            plugins: [StoreRecordMigrationPlugin],
+        };
+        try {
+            // Seed current schema, then rewrite migration_store_record_entity to v3 shape (without storeId)
+            // containing an existing row.
+            const seed = await generateMigration(cfg, { name: 'seed', outputDir, fromEmpty: true });
+            const db = new BetterSqlite3(dbPath);
+            db.pragma('foreign_keys = OFF');
+            runUpStatements(db, seed as string);
+            db.exec('DROP TABLE "migration_store_record_entity"');
+            db.exec(
+                'CREATE TABLE "migration_store_record_entity" (' +
+                    '"createdAt" datetime NOT NULL DEFAULT (datetime(\'now\')), ' +
+                    '"updatedAt" datetime NOT NULL DEFAULT (datetime(\'now\')), ' +
+                    '"label" varchar NOT NULL, "id" integer PRIMARY KEY AUTOINCREMENT NOT NULL)',
+            );
+            db.exec(`INSERT INTO "migration_store_record_entity" ("label") VALUES ('legacy-row')`);
+            db.pragma('foreign_keys = ON');
+            db.close();
+
+            const migrationFile = await generateMigration(cfg, { name: 'add-store-record', outputDir });
+            expect(migrationFile).toBeTruthy();
+            const content = fs.readFileSync(migrationFile as string, 'utf-8');
+            expect(content).toContain('StoreRecord plugin entities');
+            // storeId must be added nullable (not NOT NULL) on the recreated table
+            expect(content).toMatch(/"storeId" integer(?! NOT NULL)/);
+
+            // Applying the generated statements succeeds with the existing row intact and storeId NULL
+            const dbAfter = new BetterSqlite3(dbPath);
+            dbAfter.pragma('foreign_keys = OFF');
+            runUpStatements(dbAfter, migrationFile as string);
+            const rows = dbAfter
+                .prepare('SELECT "label", "storeId" FROM "migration_store_record_entity"')
+                .all();
+            expect(rows).toEqual([{ label: 'legacy-row', storeId: null }]);
+            dbAfter.close();
+
+            // Verify withMissingStoreRecordColumnsNullable restores metadata and leaves existing columns untouched
+            await ensureConfigLoaded();
+            const entities = [...Object.values(coreEntitiesMap), MigrationStoreRecordEntity] as any[];
+            setEntityIdStrategy(new AutoIncrementIdStrategy(), entities);
+            const ds = await new DataSource({
+                type: 'better-sqlite3',
+                database: dbPath,
+                entities,
+            }).initialize();
+            try {
+                const col = ds.getMetadata(MigrationStoreRecordEntity).findColumnWithPropertyName('storeId');
+                expect(col?.isNullable).toBe(false);
+                const added = await withMissingStoreRecordColumnsNullable(ds, count =>
+                    Promise.resolve(count),
+                );
+                expect(added).toBe(0);
+                expect(col?.isNullable).toBe(false);
+            } finally {
+                await ds.destroy();
+            }
+        } finally {
+            fs.removeSync(tmpDir);
+        }
+    }, 60_000);
 
     it('calls prepareChannelsMigration before the generated statements, and migrateChannelsFromV3 and removeLegacyChannelTables after them', () => {
         const { beforeComposer, afterComposer } = splitChannelsMigrationStatements(queries, formatted);
@@ -500,23 +845,23 @@ describe('the migration of a v3 database with Channels', () => {
         expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
 
-    it('passes the entity mapping to migrateChannelsFromV3 as an object literal', () => {
+    it('passes the entity mapping to migrateChannelsFromV3 and removeLegacyChannelTables as an object literal', () => {
         const template = getTemplate('v4-upgrade', 1700000000000, [], [], [], {
             afterComposer: [],
             entityMapping: { Review: 'PoolScoped', Banner: null },
         });
         expect(template).not.toContain('.json"');
-        expect(template).toContain(
-            [
-                'await migrateChannelsFromV3(queryRunner, {',
-                '            // From vendure-v4-entities.json, when this migration was generated',
-                '            entities: {',
-                '                "Banner": null,',
-                '                "Review": "PoolScoped",',
-                '            },',
-                '        });',
-            ].join('\n'),
-        );
+        const mapping = [
+            '            // From vendure-v4-entities.json, when this migration was generated',
+            '            entities: {',
+            '                "Banner": null,',
+            '                "Review": "PoolScoped",',
+            '            },',
+            '        });',
+        ];
+        expect(template).toContain(['await migrateChannelsFromV3(queryRunner, {', ...mapping].join('\n'));
+        // It drops only the join tables of the plugin entities which the mapping migrated
+        expect(template).toContain(['await removeLegacyChannelTables(queryRunner, {', ...mapping].join('\n'));
     });
 
     // A generated migration must compile in a project with the default tsconfig, which has no
@@ -546,24 +891,28 @@ describe('the migration of a v3 database with Channels', () => {
                 `export { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '${source('v4_0_channels')}';\n` +
                     `export { deduplicateTranslations } from '${source('translation-deduplication')}';\n`,
             );
-            const program = ts.createProgram([file], {
-                noEmit: true,
-                strict: true,
-                skipLibCheck: true,
-                experimentalDecorators: true,
-                emitDecoratorMetadata: true,
-                target: ts.ScriptTarget.ES2021,
-                module: ts.ModuleKind.CommonJS,
-                moduleResolution: ts.ModuleResolutionKind.Node10,
-                esModuleInterop: true,
-                baseUrl: dir,
-                paths: { '@vendure/core': [stub] },
-            });
-            const diagnostics = ts
-                .getPreEmitDiagnostics(program)
-                .filter(d => d.file?.fileName === file)
-                .map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-            expect(diagnostics).toEqual([]);
+            const api = new API({ cwd: dir });
+            try {
+                const program = api.createProgram([file], {
+                    noEmit: true,
+                    strict: true,
+                    skipLibCheck: true,
+                    experimentalDecorators: true,
+                    emitDecoratorMetadata: true,
+                    target: ScriptTarget.ES2021,
+                    module: ModuleKind.NodeNext,
+                    moduleResolution: ModuleResolutionKind.NodeNext,
+                    esModuleInterop: true,
+                    paths: { '@vendure/core': [stub] },
+                });
+                const diagnostics = [
+                    ...program.getSyntacticDiagnostics(file),
+                    ...program.getSemanticDiagnostics(file),
+                ];
+                expect(formatDiagnostics(diagnostics, program)).toBe('');
+            } finally {
+                api.close();
+            }
         } finally {
             fs.removeSync(dir);
         }

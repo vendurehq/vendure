@@ -10,8 +10,8 @@ export class StockLevelAdminEntityResolver {
     constructor(private stockLevelService: StockLevelService) {}
 
     /**
-     * Whether inventory is tracked at this StockLevel in the active Channel, after resolving
-     * INHERIT against the ProductVariant and the Channel.
+     * Whether inventory is tracked at this StockLevel in the active Store, after resolving
+     * INHERIT against the ProductVariant and the Store.
      */
     @ResolveField()
     async tracksInventory(@Ctx() ctx: RequestContext, @Parent() stockLevel: StockLevel): Promise<boolean> {

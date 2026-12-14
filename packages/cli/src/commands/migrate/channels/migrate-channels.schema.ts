@@ -93,6 +93,7 @@ export const output = z.object({
                             'touchpoints',
                             'b2bSegments',
                             'b2bSegmentsWithOtherProducts',
+                            'branches',
                             'tenants',
                             'marketplace',
                         ]),

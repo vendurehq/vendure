@@ -23,6 +23,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import {
     createFacetValueDocument,
     facetValueDetailDocument,
@@ -33,6 +34,20 @@ const pageId = 'facet-value-detail';
 
 export const Route = createFileRoute('/_authenticated/_facets/facets_/$facetId/values_/$id')({
     component: FacetValueDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form' },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'FacetValue',
+                },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: facetValueDetailDocument,

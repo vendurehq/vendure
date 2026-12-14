@@ -7,7 +7,14 @@ const ADMIN_API = `http://localhost:${VENDURE_PORT}/admin-api`;
 /** Thin wrapper around Playwright's request API with Vendure bearer-token auth. */
 export class VendureAdminClient {
     private authToken: string | null = null;
-    constructor(private page: Page) {}
+    /**
+     * @param options.salesChannelToken - the default of the `salesChannelToken` of `gql()`: a
+     * client of a test about Store data, such as Orders, names the default Store
+     */
+    constructor(
+        private page: Page,
+        private options: { salesChannelToken?: string } = {},
+    ) {}
 
     async login(username = 'superadmin', password = 'superadmin') {
         const response = await this.page.request.post(ADMIN_API, {
@@ -29,21 +36,23 @@ export class VendureAdminClient {
     }
 
     /**
-     * @param channelToken - runs the operation in that Channel (the `vendure-token` header);
-     * defaults to the default Channel.
+     * @param salesChannelToken - runs the operation in the Store of that SalesChannel (the
+     * `vendure-token` header); without it, in the global scope.
      * @param headers - more request headers, such as the Seller header (`vendure-seller`).
      */
     async gql(
         query: string,
         variables?: Record<string, unknown>,
-        channelToken?: string,
+        salesChannelToken?: string,
         headers?: Record<string, string>,
     ) {
         if (!this.authToken) throw new Error('Call login() first');
         const response = await this.page.request.post(ADMIN_API, {
             headers: {
                 Authorization: `Bearer ${this.authToken}`,
-                ...(channelToken ? { 'vendure-token': channelToken } : {}),
+                ...((salesChannelToken ?? this.options.salesChannelToken)
+                    ? { 'vendure-token': salesChannelToken ?? this.options.salesChannelToken }
+                    : {}),
                 ...headers,
             },
             data: { query, variables },

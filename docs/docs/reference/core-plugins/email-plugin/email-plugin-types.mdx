@@ -7,7 +7,7 @@ generated: true
 <GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="23" packageName="@vendure/email-plugin" />
 
 A VendureEvent which also includes a `ctx` property containing the current
-[RequestContext](/reference/typescript-api/request/request-context#requestcontext), which is used to determine the channel and language
+[RequestContext](/reference/typescript-api/request/request-context#requestcontext), which is used to determine the Store, Market and language
 to use when generating the email.
 
 ```ts title="Signature"
@@ -25,7 +25,7 @@ type EventWithAsyncData<Event extends EventWithContext, R> = Event & { data: R }
 ```
 ## EmailDetails
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="326" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="325" packageName="@vendure/email-plugin" />
 
 The final, generated email details to be sent.
 
@@ -95,7 +95,7 @@ interface EmailDetails<Type extends 'serialized' | 'unserialized' = 'unserialize
 </div>
 ## LoadDataFn
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="361" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="360" packageName="@vendure/email-plugin" />
 
 A function used to load async data for use by an [EmailEventHandler](/reference/core-plugins/email-plugin/email-event-handler#emaileventhandler).
 
@@ -107,7 +107,7 @@ type LoadDataFn<Event extends EventWithContext, R> = (context: {
 ```
 ## EmailAttachment
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="380" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="379" packageName="@vendure/email-plugin" />
 
 An object defining a file attachment for an email. Based on the object described
 [here in the Nodemailer docs](https://nodemailer.com/message/attachments), but
@@ -119,7 +119,7 @@ type EmailAttachment = Omit<Attachment, 'raw'> & { path?: string }
 ```
 ## LoadTemplateInput
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="442" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="451" packageName="@vendure/email-plugin" />
 
 The object passed to the [TemplateLoader](/reference/core-plugins/email-plugin/template-loader#templateloader) `loadTemplate()` method.
 
@@ -155,7 +155,7 @@ EmailEventHandler's `setTemplateVars()` method.
 </div>
 ## SetTemplateVarsFn
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="475" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="484" packageName="@vendure/email-plugin" />
 
 A function used to define template variables available to email templates.
 See [EmailEventHandler](/reference/core-plugins/email-plugin/email-event-handler#emaileventhandler).setTemplateVars().
@@ -168,7 +168,7 @@ type SetTemplateVarsFn<Event> = (
 ```
 ## SetPlainTextBodyFn
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="492" packageName="@vendure/email-plugin" since="3.8.0" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="501" packageName="@vendure/email-plugin" since="3.8.0" />
 
 A function used to define the plain-text body of the email.
 See [EmailEventHandler](/reference/core-plugins/email-plugin/email-event-handler#emaileventhandler).setPlainTextBody().
@@ -184,7 +184,7 @@ type SetPlainTextBodyFn<Event> = (
 ```
 ## SetAttachmentsFn
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="506" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="515" packageName="@vendure/email-plugin" />
 
 A function used to define attachments to be sent with the email.
 See https://nodemailer.com/message/attachments for more information about
@@ -195,7 +195,7 @@ type SetAttachmentsFn<Event> = (event: Event) => EmailAttachment[] | Promise<Ema
 ```
 ## SetSubjectFn
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="514" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="523" packageName="@vendure/email-plugin" />
 
 A function used to define the subject to be sent with the email.
 
@@ -208,7 +208,7 @@ type SetSubjectFn<Event> = (
 ```
 ## OptionalAddressFields
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="528" packageName="@vendure/email-plugin" since="1.1.0" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="537" packageName="@vendure/email-plugin" since="1.1.0" />
 
 Optional address-related fields for sending the email.
 
@@ -242,7 +242,7 @@ An email address that will appear on the _Reply-To:_ field
 </div>
 ## SetOptionalAddressFieldsFn
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="554" packageName="@vendure/email-plugin" since="1.1.0" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="563" packageName="@vendure/email-plugin" since="1.1.0" />
 
 A function used to set the [OptionalAddressFields](/reference/core-plugins/email-plugin/email-plugin-types#optionaladdressfields).
 
@@ -253,7 +253,7 @@ type SetOptionalAddressFieldsFn<Event> = (
 ```
 ## SetMetadataFn
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="566" packageName="@vendure/email-plugin" since="3.1.0" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="575" packageName="@vendure/email-plugin" since="3.1.0" />
 
 A function used to set the [EmailMetadata](/reference/core-plugins/email-plugin/email-plugin-types#emailmetadata).
 
@@ -262,7 +262,7 @@ type SetMetadataFn<Event> = (event: Event) => EmailMetadata | Promise<EmailMetad
 ```
 ## EmailMetadata
 
-<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="576" packageName="@vendure/email-plugin" since="3.1.0" />
+<GenerationInfo sourceFile="packages/email-plugin/src/types.ts" sourceLine="585" packageName="@vendure/email-plugin" since="3.1.0" />
 
 Metadata that can be attached to an email via the [EmailEventHandler](/reference/core-plugins/email-plugin/email-event-handler#emaileventhandler)`.setMetadata()` method.
 

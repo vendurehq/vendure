@@ -2,20 +2,25 @@ import * as Stream from 'stream';
 import { PassThrough, Writable } from 'stream';
 
 class Appendee extends PassThrough {
-    constructor(private factory: any, private opts: any) {
+    constructor(
+        private factory: any,
+        private opts: any,
+    ) {
         super(opts);
     }
 
     _flush(end: any) {
         const stream = this.factory();
-        stream.pipe(new Appender(this, this.opts))
-            .on('finish', end);
+        stream.pipe(new Appender(this, this.opts)).on('finish', end);
         stream.resume();
     }
 }
 
 class Appender extends Writable {
-    constructor(private target: any, opts: any) {
+    constructor(
+        private target: any,
+        opts: any,
+    ) {
         super(opts);
     }
 

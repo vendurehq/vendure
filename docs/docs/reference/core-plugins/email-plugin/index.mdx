@@ -2,7 +2,7 @@
 title: "EmailPlugin"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/email-plugin/src/plugin.ts" sourceLine="311" packageName="@vendure/email-plugin" />
+<GenerationInfo sourceFile="packages/email-plugin/src/plugin.ts" sourceLine="310" packageName="@vendure/email-plugin" />
 
 The EmailPlugin creates and sends transactional emails based on Vendure events. By default, it uses an [MJML](https://mjml.io/)-based
 email generator to generate the email body and [Nodemailer](https://nodemailer.com/about/) to send the emails.
@@ -98,7 +98,7 @@ Dynamic data such as the recipient's name or order items are specified using [Ha
 
 `globalTemplateVars` is an object that can be passed to the configuration of the Email Plugin with static object variables.
 You can also pass an async function that will be called with the `RequestContext` and the `Injector` so you can access services
-and e.g. load channel specific theme configurations.
+and e.g. load Store-specific theme configurations.
 
 *Example*
 
@@ -116,8 +116,7 @@ EmailPlugin.init({
    globalTemplateVars: async (ctx, injector) => {
      const myAsyncService = injector.get(MyAsyncService);
      const asyncValue = await myAsyncService.get(ctx);
-     const channel = ctx.channel;
-     const { primaryColor } = channel.customFields.theme;
+     const primaryColor = ctx.store?.customFields?.theme?.primaryColor;
      const theme = {
         primaryColor,
         asyncValue,
@@ -196,7 +195,7 @@ For all available methods of extending a handler, see the [EmailEventHandler](/r
 ## Dynamic SMTP settings
 
 Instead of defining static transport settings, you can also provide a function that dynamically resolves
-channel aware transport settings.
+Store-aware transport settings.
 
 *Example*
 

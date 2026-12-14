@@ -9,10 +9,8 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
-import {
-    DeleteFacetsBulkAction,
-    DuplicateFacetsBulkAction,
-} from './components/facet-bulk-actions.js';
+
+import { DeleteFacetsBulkAction, DuplicateFacetsBulkAction } from './components/facet-bulk-actions.js';
 import { FacetValuesSheet } from './components/facet-values-sheet.js';
 import { facetListDocument } from './facets.graphql.js';
 
@@ -74,12 +72,16 @@ function FacetListPage() {
                 },
                 isPrivate: {
                     header: () => <Trans>Visibility</Trans>,
+                    meta: { contentInset: 'status-badge' },
                     cell: ({ row }) => {
                         const isPrivate = row.original.isPrivate;
-                        // Public is the default; private is the deliberate config
-                        // choice worth spotting — info, not warning (nothing is wrong).
+                        // Public is the default and shows only on row hover; private is the
+                        // deliberate config choice worth spotting — info, not warning.
                         return (
-                            <StatusBadge tone={isPrivate ? 'info' : 'neutral'}>
+                            <StatusBadge
+                                tone={isPrivate ? 'info' : 'neutral'}
+                                reveal={isPrivate ? 'always' : 'row'}
+                            >
                                 {isPrivate ? <Trans>private</Trans> : <Trans>public</Trans>}
                             </StatusBadge>
                         );

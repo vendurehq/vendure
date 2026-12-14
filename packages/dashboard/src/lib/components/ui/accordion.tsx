@@ -1,1 +1,6 @@
-export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@vendure-io/ui/components/atoms/accordion';
+export {
+    Accordion,
+    AccordionContent,
+    AccordionItem,
+    AccordionTrigger,
+} from '@vendure-io/ui/components/atoms/accordion';

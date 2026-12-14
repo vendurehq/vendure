@@ -1,4 +1,6 @@
-import { ObjectLiteral, QueryResult, QueryRunner, TableColumn } from 'typeorm';
+import { ObjectLiteral, QueryResult, QueryRunner, TableColumn, TableColumnOptions } from 'typeorm';
+
+import { isPostgresDatabase } from '../connection/timezone-utils';
 
 // SQL helpers shared by the migration helpers.
 
@@ -18,14 +20,13 @@ export const SELLER_ORDER_TYPE = 'Seller';
  *
  * @internal
  */
-export function qualifiedTableName(queryRunner: QueryRunner, table: string): string {
+export function qualifiedTableName(queryRunner: Pick<QueryRunner, 'connection'>, table: string): string {
     const options = queryRunner.connection.options;
     const prefixed = `${options.entityPrefix ?? ''}${table}`;
-    const schema =
-        (options.type === 'postgres' || options.type === 'cockroachdb') && options.schema
-            ? options.schema
-            : undefined;
-    return schema ? `${schema}.${prefixed}` : prefixed;
+    const { schema } = options as { schema?: string };
+    return (isPostgresDatabase(options.type) || options.type === 'cockroachdb') && schema
+        ? `${schema}.${prefixed}`
+        : prefixed;
 }
 
 /**
@@ -34,7 +35,7 @@ export function qualifiedTableName(queryRunner: QueryRunner, table: string): str
  *
  * @internal
  */
-export function escTable(queryRunner: QueryRunner, qualifiedName: string): string {
+export function escTable(queryRunner: Pick<QueryRunner, 'connection'>, qualifiedName: string): string {
     return qualifiedName
         .split('.')
         .map(part => queryRunner.connection.driver.escape(part))
@@ -85,6 +86,27 @@ export class MigrationSql {
     async exists(sql: string, parameters: ObjectLiteral = {}): Promise<boolean> {
         return (await this.rows(sql, parameters)).length > 0;
     }
+}
+
+/**
+ * Builds `TableColumnOptions` for a scratch/record table column whose type matches an existing
+ * id column (preserving `length`, e.g. `varchar(36)` on MySQL UUID schemas).
+ *
+ * @internal
+ */
+export function idColumnOptions(
+    name: string,
+    source: TableColumn | undefined,
+    extra: Partial<TableColumnOptions> = {},
+): TableColumnOptions {
+    const type = source?.type ?? 'integer';
+    const length = source?.length ? source.length : undefined;
+    return {
+        name,
+        type,
+        ...(length ? { length } : {}),
+        ...extra,
+    };
 }
 
 /**
@@ -139,5 +161,43 @@ function getUuidExpression(queryRunner: QueryRunner, tableName: string): string 
                 `The v4 migration helpers cannot generate uuid primary keys for the "${type}" driver. ` +
                     `Populate the ${tableName} table manually in your migration.`,
             );
+    }
+}
+
+/**
+ * Runs `fn` with the foreign keys of a SQLite database off, if they are on, and turns them on
+ * again afterwards. SQLite changes a column by rebuilding its table, and drops the old table:
+ * with the foreign keys on, that deletes the rows of the tables which refer to it with
+ * `ON DELETE CASCADE`, or fails. A migration which TypeORM runs has them off already. Other
+ * databases run `fn` as it is.
+ *
+ * @internal
+ */
+export async function withSqliteForeignKeysOff<T>(
+    queryRunner: QueryRunner,
+    fn: () => Promise<T>,
+): Promise<T> {
+    const type: string = queryRunner.connection.options.type;
+    if (!['sqlite', 'better-sqlite3', 'sqljs'].includes(type)) {
+        return fn();
+    }
+    const [{ foreign_keys: enabled }] = await queryRunner.query('PRAGMA foreign_keys');
+    if (!Number(enabled)) {
+        return fn();
+    }
+    await queryRunner.query('PRAGMA foreign_keys = OFF');
+    const [{ foreign_keys: stillEnabled }] = await queryRunner.query('PRAGMA foreign_keys');
+    if (Number(stillEnabled)) {
+        // SQLite ignores the PRAGMA inside a transaction, and rebuilding the table with foreign
+        // keys on would delete or fail on the rows which refer to it
+        throw new Error(
+            'Could not turn off the foreign keys of SQLite, which is not possible inside a transaction. ' +
+                'Run the migration with transaction: "none", or call this helper outside a transaction.',
+        );
+    }
+    try {
+        return await fn();
+    } finally {
+        await queryRunner.query('PRAGMA foreign_keys = ON');
     }
 }

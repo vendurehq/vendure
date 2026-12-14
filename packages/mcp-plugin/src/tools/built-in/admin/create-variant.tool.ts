@@ -60,12 +60,12 @@ export class CreateVariantTool implements McpToolHandler<CreateVariantToolInput>
         await this.customFieldInput.assertWritable(ctx, 'ProductVariant', input.input.customFields);
         const product = await this.productService.findOne(ctx, input.productId);
         if (!product) {
-            throw new UserInputError(`Product ${input.productId} is not available in the active channel.`);
+            throw new UserInputError(`Product ${input.productId} is not available in the active store.`);
         }
         const [variant] = await this.productVariantService.create(ctx, [
             { ...input.input, productId: input.productId },
         ]);
         const { stockOnHand } = await this.stockLevelService.getAvailableStock(ctx, variant.id);
-        return { variant: this.serializer.adminVariant(variant, stockOnHand) };
+        return { variant: this.serializer.adminVariant(ctx, variant, stockOnHand) };
     }
 }

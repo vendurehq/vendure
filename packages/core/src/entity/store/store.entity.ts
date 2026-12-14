@@ -10,6 +10,8 @@ import { EntityId } from '../entity-id.decorator';
 import { Market } from '../market/market.entity';
 import { SalesChannel } from '../sales-channel/sales-channel.entity';
 
+import { STORE_STOCK_DEFAULTS } from './store-stock-defaults';
+
 /**
  * @description
  * Which globally owned products and collections a {@link Store} sells.
@@ -21,10 +23,14 @@ import { SalesChannel } from '../sales-channel/sales-channel.entity';
  *
  * Either way, a Store sells the products and collections it owns, with or without a row.
  *
- * Variants are not listed this way. They are assigned to Channels with their prices, as before. So
- * an `ALL` Store lists a global product which was never assigned to it, but shows none of its
- * variants: it can't be bought there, and search doesn't find it, until its variants are assigned
- * to the Store with the Store's own prices.
+ * The variants of a product follow it, by the shop's {@link Listing} of each variant: an `ALL`
+ * Store lists the variants of a global product without a Listing, as if each had an `APPROVED`
+ * one, and a `SELECTED` Store lists a global variant only with a Listing.
+ *
+ * Changing an `ALL` Store to `SELECTED` keeps the rows written while it was `ALL`. A product,
+ * collection or variant with a row stays in the Store: one taken off sale (a row with
+ * `enabled: false`, or a `PAUSED` Listing) stays off sale, and one with a Store-scoped custom
+ * field value (whose first write inserts a row) stays on sale. The others leave the Store.
  *
  * @docsCategory entities
  * @since 4.0.0
@@ -39,10 +45,6 @@ export enum StoreGlobalCatalog {
  * A Store is a brand's or tenant's order book, team and merchandising. It sells into one or more
  * {@link Market}s, through one or more {@link SalesChannel}s, and its customers come from one
  * {@link CustomerPool}.
- *
- * Part of the v4 Channel redesign. While {@link Channel} still exists, the {@link ChannelService}
- * keeps one Store per Channel, with the Channel's primary key, so that a Store's id is its
- * Channel's id. The {@link StoreService} writes a Store through its Channel.
  *
  * @docsCategory entities
  * @since 4.0.0
@@ -90,7 +92,7 @@ export class Store extends VendureEntity implements HasCustomFields {
      * Whether inventory is tracked for the Store's ProductVariants and StockLevels whose
      * `trackInventory` is `INHERIT`.
      */
-    @Column({ default: true })
+    @Column({ default: STORE_STOCK_DEFAULTS.trackInventory })
     trackInventory: boolean;
 
     /**
@@ -98,14 +100,13 @@ export class Store extends VendureEntity implements HasCustomFields {
      * The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be
      * sold in the Store. A negative value allows backorders.
      */
-    @Column({ default: 0 })
+    @Column({ default: STORE_STOCK_DEFAULTS.outOfStockThreshold })
     outOfStockThreshold: number;
 
     /**
      * @description
      * The Market of requests which name none, when their SalesChannel has no default Market
-     * either. Every Store has one: while {@link Channel} still exists, it is the Market which
-     * mirrors the Store's Channel. It can't be deleted. The column is nullable only because a
+     * either. Every Store has one. It can't be deleted. The column is nullable only because a
      * Store is inserted before its first Market.
      *
      * @since 4.0.0
@@ -120,9 +121,7 @@ export class Store extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * The SalesChannel of admin requests in the Store, and of Shop API requests which send no
-     * token when the Store has only this one. While {@link Channel} still exists, it is the
-     * SalesChannel which mirrors the Store's Channel and carries the Channel's token. It can't be
-     * deleted. The column is nullable only because a Store is inserted before its first
+     * token when the Store has only this one. It can't be deleted. The column is nullable only because a Store is inserted before its first
      * SalesChannel.
      *
      * @since 4.0.0

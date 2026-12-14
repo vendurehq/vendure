@@ -11,14 +11,15 @@ input UpdateGlobalSettingsInput {
 }
 
 """
-Returned when the default LanguageCode of a Channel is no longer found in the `availableLanguages`
-of the GlobalSettings
+Returned when the default LanguageCode of a Store or a Market is no longer found in the
+`availableLanguages` of the GlobalSettings. Since 4.0.0
 """
-type ChannelDefaultLanguageError implements ErrorResult {
+type DefaultLanguageInUseError implements ErrorResult {
     errorCode: ErrorCode!
     message: String!
     language: String!
-    channelCode: String!
+    "The codes of the Stores and Markets whose default language it is"
+    codes: String!
 }
 
-union UpdateGlobalSettingsResult = GlobalSettings | ChannelDefaultLanguageError
+union UpdateGlobalSettingsResult = GlobalSettings | DefaultLanguageInUseError

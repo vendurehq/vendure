@@ -153,10 +153,7 @@ function skipCharacterClass(pattern: string, i: number): number {
  * can match two or more times (`*`, `+`, `{n,}`, `{n,m}` with max >= 2) and false for
  * bounded-to-one quantifiers (`?`, `{0,1}`, `{1}`). A trailing lazy `?` is consumed.
  */
-function readQuantifier(
-    pattern: string,
-    i: number,
-): { present: boolean; amplifying: boolean; next: number } {
+function readQuantifier(pattern: string, i: number): { present: boolean; amplifying: boolean; next: number } {
     const char = pattern[i];
     if (char === '*' || char === '+') {
         const next = pattern[i + 1] === '?' ? i + 2 : i + 1;

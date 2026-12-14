@@ -1,11 +1,11 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, ManyToMany, OneToMany } from 'typeorm';
-import type { CustomerPool } from '../customer-pool/customer-pool.entity';
 
 import { PoolScoped } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomCustomerGroupFields } from '../custom-entity-fields';
+import type { CustomerPool } from '../customer-pool/customer-pool.entity';
 import { Customer } from '../customer/customer.entity';
 import { PoolScopedColumn } from '../pool/pool-scoped-column.decorator';
 import { TaxRate } from '../tax-rate/tax-rate.entity';

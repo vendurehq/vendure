@@ -11,6 +11,7 @@ import {
     RoleAssignmentValue,
     toRoleAssignmentInputs,
 } from '../utils/role-assignment-scopes.js';
+
 import { EffectivePermissionsPanel } from './effective-permissions-panel.js';
 import { RoleAssignmentsEditor } from './role-assignments-editor.js';
 import { RoleAssignmentRow, RoleAssignmentsTable } from './role-assignments-table.js';

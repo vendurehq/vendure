@@ -6,6 +6,7 @@ import {
     RoleAssignmentValue,
     toRoleAssignmentInputs,
 } from '../utils/role-assignment-scopes.js';
+
 import { RoleAssignmentsTable } from './role-assignments-table.js';
 
 export interface RoleAssignmentsEditorProps {

@@ -1,6 +1,7 @@
 import { PaginatedListDataTable } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -8,8 +9,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { PreviewCollectionVariantsInput } from '@vendure/common/lib/generated-types';
-import { Eye, Loader2 } from 'lucide-react';
+import { Eye } from 'lucide-react';
 import { ReactNode, useState } from 'react';
+
 import { getCollectionFiltersQueryOptions } from '../collections.graphql.js';
 
 export const previewCollectionContentsDocument = graphql(`
@@ -83,8 +85,7 @@ export function CollectionContentsPreviewTable({
     return (
         <div>
             {applying ? (
-                <Alert className="mb-4">
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                <Alert className="mb-4" icon={<Spinner />}>
                     <AlertTitle>
                         <Trans>Applying filters…</Trans>
                     </AlertTitle>
@@ -93,8 +94,7 @@ export function CollectionContentsPreviewTable({
                     </AlertDescription>
                 </Alert>
             ) : hasFilters ? (
-                <Alert className="mb-4">
-                    <Eye className="h-4 w-4" />
+                <Alert className="mb-4" icon={<Eye />}>
                     <AlertTitle>
                         <Trans>Preview</Trans>
                     </AlertTitle>
@@ -107,8 +107,7 @@ export function CollectionContentsPreviewTable({
                     </AlertDescription>
                 </Alert>
             ) : (
-                <Alert className="mb-4">
-                    <Eye className="h-4 w-4" />
+                <Alert className="mb-4" icon={<Eye />}>
                     <AlertTitle>
                         <Trans>Preview</Trans>
                     </AlertTitle>

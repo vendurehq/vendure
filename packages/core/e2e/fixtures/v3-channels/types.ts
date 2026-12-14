@@ -1,5 +1,5 @@
 import { CurrencyCode, Permission } from '@vendure/common/lib/generated-types';
-import { VendureConfig } from '@vendure/core';
+import { TransactionalConnection, VendureConfig } from '@vendure/core';
 import { SimpleGraphQLClient, TestEnvironment } from '@vendure/testing';
 
 /** Stands for the default Channel wherever a fixture refers to a Channel by its code. */
@@ -61,6 +61,10 @@ export interface FixtureDefinition {
     customerGroups?: Array<{ name: string; members: Array<{ channel: string; emailAddress: string }> }>;
     collections?: Array<{ name: string; channels: string[] }>;
     promotions?: Array<{ name: string; channels: string[] }>;
+    /** Shared shipping methods created on the default Channel and assigned to each listed Channel. */
+    shippingMethods?: Array<{ code: string; channels: string[] }>;
+    /** Shared payment methods created on the default Channel and assigned to each listed Channel. */
+    paymentMethods?: Array<{ code: string; channels: string[] }>;
     /** Each order is placed and paid through the Shop API. */
     orders?: Array<{
         channel: string;
@@ -85,6 +89,7 @@ export interface FixtureDefinition {
 export interface FixtureClients {
     adminClient: SimpleGraphQLClient;
     shopClient: SimpleGraphQLClient;
+    connection: TransactionalConnection;
 }
 
 export type LoadedFixture = TestEnvironment & {

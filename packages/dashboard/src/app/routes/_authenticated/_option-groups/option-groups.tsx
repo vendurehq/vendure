@@ -7,6 +7,7 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
+
 import { DeleteOptionGroupsBulkAction } from './components/option-group-bulk-actions.js';
 import { optionGroupListDocument } from './option-groups.graphql.js';
 
@@ -37,8 +38,12 @@ function OptionGroupListPage() {
                 name: {
                     cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
                 },
+                code: {
+                    meta: { width: '16rem' },
+                },
                 options: {
                     header: () => <Trans>Options</Trans>,
+                    meta: { width: '20rem' },
                     cell: ({ row }) => {
                         const options = row.original.options ?? [];
                         const maxDisplay = 5;

@@ -9,8 +9,9 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
+import { Field, FieldGroup, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { Label } from '@/vdb/components/ui/label.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { PlusIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -74,13 +75,13 @@ export function NewListingDialog({
             <DialogTrigger
                 render={
                     <Button type="button">
-                        <PlusIcon className="mr-2 h-4 w-4" />
+                        <PlusIcon />
                         <Trans>New listing</Trans>
                     </Button>
                 }
             />
             <DialogContent>
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} className="flex flex-col gap-6">
                     <DialogHeader>
                         <DialogTitle>
                             <Trans>New listing</Trans>
@@ -92,47 +93,51 @@ export function NewListingDialog({
                             </Trans>
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-2">
-                        <Label>
-                            <Trans>Product variant</Trans>
-                        </Label>
-                        <RelationSelector<{ id: string; name: string; sku?: string }>
-                            config={{
-                                listQuery: catalogVariantOptionsDocument,
-                                idKey: 'id',
-                                labelKey: 'name',
-                                placeholder: t`Search variants...`,
-                                buildSearchFilter: term => ({ name: { contains: term } }),
-                                label: item => (item.sku ? `${item.name} (${item.sku})` : item.name),
-                            }}
-                            selectorLabel={<Trans>Select variant</Trans>}
-                            value={productVariantId || undefined}
-                            disabled={isCreating}
-                            onChange={id => {
-                                setProductVariantId(typeof id === 'string' ? id : '');
-                            }}
-                        />
-                    </div>
-                    {!defaultStoreId ? (
-                        <div className="space-y-2">
-                            <Label htmlFor="listing-store-id">
-                                <Trans>Store</Trans>
-                            </Label>
-                            {isLoadingStores ? (
-                                <div className="h-9 rounded-md bg-muted animate-pulse" />
-                            ) : hasCoveredStores ? (
-                                <StorePicker value={storeId || undefined} onChange={setStoreId} />
-                            ) : (
-                                <Input
-                                    id="listing-store-id"
-                                    placeholder={t`Enter store ID`}
-                                    value={storeId}
-                                    onChange={e => setStoreId(e.target.value)}
-                                    disabled={isCreating}
-                                />
-                            )}
-                        </div>
-                    ) : null}
+                    <FieldGroup>
+                        <Field>
+                            <FieldLabel>
+                                <Trans>Product variant</Trans>
+                            </FieldLabel>
+                            <RelationSelector<{ id: string; name: string; sku?: string }>
+                                config={{
+                                    listQuery: catalogVariantOptionsDocument,
+                                    idKey: 'id',
+                                    labelKey: 'name',
+                                    placeholder: t`Search variants...`,
+                                    buildSearchFilter: term => ({ name: { contains: term } }),
+                                    label: item => (item.sku ? `${item.name} (${item.sku})` : item.name),
+                                }}
+                                selectorLabel={<Trans>Select variant</Trans>}
+                                value={productVariantId || undefined}
+                                disabled={isCreating}
+                                onChange={id => {
+                                    setProductVariantId(typeof id === 'string' ? id : '');
+                                }}
+                            />
+                        </Field>
+                        {!defaultStoreId ? (
+                            <Field>
+                                <FieldLabel htmlFor="listing-store-id">
+                                    <Trans>Store</Trans>
+                                </FieldLabel>
+                                {isLoadingStores ? (
+                                    <Skeleton className="h-8.5 w-full" />
+                                ) : hasCoveredStores ? (
+                                    <div>
+                                        <StorePicker value={storeId || undefined} onChange={setStoreId} />
+                                    </div>
+                                ) : (
+                                    <Input
+                                        id="listing-store-id"
+                                        placeholder={t`Enter store ID`}
+                                        value={storeId}
+                                        onChange={e => setStoreId(e.target.value)}
+                                        disabled={isCreating}
+                                    />
+                                )}
+                            </Field>
+                        ) : null}
+                    </FieldGroup>
                     <DialogFooter>
                         <Button
                             type="button"

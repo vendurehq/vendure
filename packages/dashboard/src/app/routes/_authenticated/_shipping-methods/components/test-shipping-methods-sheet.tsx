@@ -10,6 +10,7 @@ import {
 import { Trans } from '@lingui/react/macro';
 import { FlaskConical } from 'lucide-react';
 import { useState } from 'react';
+
 import { TestShippingMethods } from './test-shipping-methods.js';
 
 export function TestShippingMethodsSheet() {
@@ -21,7 +22,7 @@ export function TestShippingMethodsSheet() {
                 <FlaskConical />
                 <Trans>Test</Trans>
             </SheetTrigger>
-            <SheetContent className="w-[800px] sm:max-w-[800px]">
+            <SheetContent size="xl">
                 <SheetHeader>
                     <SheetTitle>
                         <Trans>Test shipping methods</Trans>

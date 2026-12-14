@@ -19,7 +19,11 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { OwnerAccessChecker } from '../../../service/helpers/owner-access-checker/owner-access-checker';
-import { getStoreIdOfRead, isOwnedBySameOwnerOrGlobal } from '../../../service/helpers/utils/owner-scope';
+import { BasePriceService } from '../../../service/helpers/price-list/base-price.service';
+import {
+    getCatalogStoreIdOfRead,
+    isOwnedBySameOwnerOrGlobal,
+} from '../../../service/helpers/utils/owner-scope';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { ProductOptionService } from '../../../service/services/product-option.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -30,6 +34,7 @@ let channelAssignmentService: ChannelAssignmentService;
 let connection: TransactionalConnection;
 let productService: ProductService;
 let productVariantService: ProductVariantService;
+let basePriceService: BasePriceService;
 let productOptionGroupService: ProductOptionGroupService;
 let productOptionService: ProductOptionService;
 let ownerAccessChecker: OwnerAccessChecker;
@@ -96,17 +101,17 @@ export const productDuplicator = new EntityDuplicator({
         channelAssignmentService = injector.get(ChannelAssignmentService);
         productService = injector.get(ProductService);
         productVariantService = injector.get(ProductVariantService);
+        basePriceService = injector.get(BasePriceService);
         productOptionGroupService = injector.get(ProductOptionGroupService);
         productOptionService = injector.get(ProductOptionService);
         ownerAccessChecker = injector.get(OwnerAccessChecker);
     },
     async duplicate({ ctx, id, args }) {
         const product = await connection.getEntityOrThrow(ctx, Product, id, {
-            storeId: getStoreIdOfRead(ctx),
+            storeId: getCatalogStoreIdOfRead(ctx),
             relations: {
                 featuredAsset: true,
                 assets: true,
-                channels: true,
                 facetValues: {
                     facet: true,
                 },
@@ -232,12 +237,14 @@ export const productDuplicator = new EntityDuplicator({
                 duplicatedProduct,
                 productVariants.map(variant => variant.sku),
             );
-            // The base prices of the context, in every currency
-            const basePrices = await Promise.all(
-                productVariants.map(variant =>
-                    productVariantService.getProductVariantPrices(ctx, variant.id),
-                ),
+            // The base prices of the context, in every currency. In a Store, a global Product's
+            // variants fall back to the global default lists, as its catalog prices do.
+            const pricesById = await basePriceService.getPrices(
+                ctx,
+                productVariants.map(variant => variant.id),
+                { withGlobalDefaults: true },
             );
+            const basePrices = productVariants.map(variant => pricesById.get(String(variant.id)) ?? []);
             // Only the owner of a StockLocation sets its stock, so the copy gets no stock elsewhere.
             const editableStockLevels = await Promise.all(
                 productVariants.map(async variant => {

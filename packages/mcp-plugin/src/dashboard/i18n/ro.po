@@ -124,6 +124,7 @@ msgstr "Această destinație se află pe mașina locală. Orice aplicație care 
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Aceasta revocă imediat accesul clientului. Clientul va trebui să autorizeze din nou pentru a se reconecta."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Oră"
 

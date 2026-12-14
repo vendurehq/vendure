@@ -1,5 +1,6 @@
 import { AppLayout } from '@/vdb/components/layout/app-layout.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { Trans } from '@lingui/react/macro';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 
 // Must be a string literal to satisfy @tanstack/router-generator static analysis.
@@ -16,7 +17,7 @@ export const Route = createFileRoute('/_authenticated')({
         }
     },
     loader: () => ({
-        breadcrumb: 'Insights',
+        breadcrumb: () => <Trans>Home</Trans>,
     }),
     component: AuthLayout,
 });

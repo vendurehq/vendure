@@ -15,7 +15,7 @@ type ListShippingMethodsInput = z.infer<typeof listShippingMethodsInput>;
     name: 'list_shipping_methods',
     toolset: 'admin',
     description:
-        'List the shipping methods of the active channel, with their eligibility checker, calculator and fulfillment handler.',
+        'List the shipping methods of the active store, with their eligibility checker, calculator and fulfillment handler.',
     keywords: [
         'how do we ship orders',
         'show delivery options',

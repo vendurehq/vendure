@@ -1,7 +1,8 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { OrderTestingService } from '../../services/order-testing.service';
 import { ShippingMethodService } from '../../services/shipping-method.service';
@@ -10,18 +11,18 @@ import { sampleCountryCode } from './shipping-zones';
 import {
     adminToolName,
     adminToolPath,
-    ChannelReadinessInput,
-    inChannel,
+    inStore,
     StoreReadinessFinding,
+    StoreReadinessInput,
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
 import { findSampleVariant } from './variant-queries';
 
-export const noShippingMethod = defineError<{ channel: Channel }>({
-    code: 'store.channel.no-shipping-method',
+export const noShippingMethod = defineError<{ store: Store }>({
+    code: 'store.no-shipping-method',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel }) => `Channel "${channel.code}" has no shipping method, so no order can ship.`,
+    message: ({ store }) => `Store "${store.code}" has no shipping method, so no order can ship.`,
     fix: () => [
         {
             path: adminToolPath('list_shipping_options'),
@@ -33,19 +34,19 @@ export const noShippingMethod = defineError<{ channel: Channel }>({
     ],
 });
 
-export const noSellableVariant = defineError<{ channel: Channel }>({
-    code: 'store.channel.no-sellable-variant',
+export const noSellableVariant = defineError<{ store: Store; market: Market }>({
+    code: 'store.no-sellable-variant',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel }) =>
-        `Channel "${channel.code}" has no enabled product variant with a price in ${channel.defaultCurrencyCode}, ` +
+    message: ({ store, market }) =>
+        `Store "${store.code}" has no enabled product variant with a price in ${market.currencyCode}, ` +
         'so nothing can be ordered and shipping could not be checked.',
 });
 
-export const noEligibleShippingMethod = defineError<{ channel: Channel; zone: Zone; countryCode: string }>({
+export const noEligibleShippingMethod = defineError<{ store: Store; zone: Zone; countryCode: string }>({
     code: 'store.shipping.no-eligible-method',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, zone, countryCode }) =>
-        `No shipping method of channel "${channel.code}" is eligible for an order to ${countryCode} ` +
+    message: ({ store, zone, countryCode }) =>
+        `No shipping method of store "${store.code}" is eligible for an order to ${countryCode} ` +
         `(zone "${zone.name}").`,
     fix: () => [
         {
@@ -59,45 +60,46 @@ export const noEligibleShippingMethod = defineError<{ channel: Channel; zone: Zo
 });
 
 /**
- * The Channel has a shipping method, and for each Zone it ships to, one sample order to one country of
+ * The Store has a shipping method, and for each Zone it ships to, one sample order to one country of
  * the Zone has at least one eligible method. The sample orders are built in memory by
  * {@link OrderTestingService} and never saved.
  */
 export async function checkShipping(
-    input: ChannelReadinessInput,
+    input: StoreReadinessInput,
     services: {
         connection: TransactionalConnection;
         shippingMethodService: ShippingMethodService;
         orderTestingService: OrderTestingService;
     },
 ): Promise<StoreReadinessFinding[]> {
-    const { ctx, newContext, channel, shippingZones } = input;
-    const target = { channelId: channel.id, dashboardUrl: '/shipping-methods' };
-    const inThisChannel = (finding: StoreReadinessFinding) => ({
+    const { ctx, newContext, store, defaultMarket, shippingZones } = input;
+    if (!defaultMarket) {
+        return [];
+    }
+    const target = { storeId: store.id, dashboardUrl: '/shipping-methods' };
+    const inThisStore = (finding: StoreReadinessFinding) => ({
         ...finding,
-        fixes: inChannel(input, finding.fixes),
+        fixes: inStore(input, finding.fixes),
     });
     const { totalItems } = await services.shippingMethodService.findAll(ctx, { take: 1 });
     const variant = await findSampleVariant(
         ctx,
         services.connection,
-        channel.id,
-        channel.defaultCurrencyCode,
+        input.storeId,
+        defaultMarket.currencyCode,
     );
     // Both gaps are reported together, so fixing one does not reveal the other.
     const gaps: StoreReadinessFinding[] = [];
     if (totalItems === 0) {
-        gaps.push(
-            inThisChannel(toFinding(noShippingMethod, StoreReadinessSeverity.ERROR, { channel }, target)),
-        );
+        gaps.push(inThisStore(toFinding(noShippingMethod, StoreReadinessSeverity.ERROR, { store }, target)));
     }
     if (!variant) {
         gaps.push(
             toFinding(
                 noSellableVariant,
                 StoreReadinessSeverity.ERROR,
-                { channel },
-                { channelId: channel.id, dashboardUrl: '/products' },
+                { store, market: defaultMarket },
+                { storeId: store.id, dashboardUrl: '/products' },
             ),
         );
     }
@@ -116,11 +118,11 @@ export async function checkShipping(
         });
         if (quotes.length === 0) {
             findings.push(
-                inThisChannel(
+                inThisStore(
                     toFinding(
                         noEligibleShippingMethod,
                         StoreReadinessSeverity.ERROR,
-                        { channel, zone, countryCode },
+                        { store, zone, countryCode },
                         { ...target, zoneId: zone.id, countryCode },
                     ),
                 ),

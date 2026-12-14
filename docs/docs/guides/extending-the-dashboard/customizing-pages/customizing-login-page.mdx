@@ -43,6 +43,8 @@ This will result in a login page like this:
 
 ![Login page](./login-page.webp)
 
+Several extensions can each add a `beforeForm` or an `afterForm` component, for example one SSO button per plugin. The page renders all of them in the order the extensions are registered. The `logo` is a single override, so if more than one extension sets it, the last one registered wins.
+
 ## Fully custom login pages
 
 If you need even more control over the login page, you can also create an

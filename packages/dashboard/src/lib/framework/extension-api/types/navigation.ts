@@ -1,9 +1,9 @@
 import { AnyRoute, RouteOptions } from '@tanstack/react-router';
 import { LucideIcon } from 'lucide-react';
 import type React from 'react';
-import type { DashboardUserContext } from '../../user-context/dashboard-user-context.js';
 
 import { DashboardExtensionNavigationShortcut, NavMenuItem } from '../../nav-menu/nav-menu-extensions.js';
+import type { DashboardUserContext } from '../../user-context/dashboard-user-context.js';
 
 export type DashboardNavMenuItemDefinition = Omit<Partial<NavMenuItem>, 'shortcut'> & {
     sectionId: string;
@@ -25,6 +25,7 @@ export type DashboardNavMenuItemDefinition = Omit<Partial<NavMenuItem>, 'shortcu
  *
  * @docsCategory extensions-api
  * @docsPage Routes
+ * @docsWeight 0
  * @since 3.4.0
  */
 export interface DashboardRouteDefinition {
@@ -63,6 +64,13 @@ export interface DashboardRouteDefinition {
      * [validateSearch function](https://tanstack.com/router/latest/docs/framework/react/guide/search-params#search-param-validation)
      */
     validateSearch?: RouteOptions<any>['validateSearch'];
+
+    /**
+     * @description
+     * Data available before the route loader resolves. Set `pendingBreadcrumb` to
+     * show known links followed by placeholders for labels supplied by the loader.
+     */
+    staticData?: RouteOptions<any>['staticData'];
 
     /**
      * @description

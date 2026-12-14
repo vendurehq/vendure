@@ -13,7 +13,7 @@ type GetSettingInput = z.infer<typeof getSettingInput>;
     name: 'get_setting',
     toolset: 'admin',
     description:
-        'Read one settings-store value by its full key, "<namespace>.<field>". The value is scoped as its field defines, for example per channel or per user.',
+        'Read one settings-store value by its full key, "<namespace>.<field>". The value is scoped as its field defines, for example per store or per user.',
     keywords: [
         'read a plugin setting',
         'what is this setting set to',

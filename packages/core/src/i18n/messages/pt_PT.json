@@ -40,7 +40,6 @@
     "product-id-slug-mismatch": "O ID e slug fornecidos referem-se a produtos diferentes",
     "product-variant-option-ids-not-compatible": "A variante do produto deve incluir um optionId de cada um dos grupos: {groupNames}",
     "product-variant-options-combination-already-exists": "Já existe uma variante do produto com as opções seleccionadas: {variantName}",
-    "promotion-channels-can-only-be-changed-from-default-channel": "Os canais de promoções só podem ser alterados no canal padrão",
     "stockonhand-cannot-be-negative": "O estoque disponível não pode ser um valor negativo",
     "unauthorized": "As credenciais não coincidem. Por favor verifique e tente novamente"
   },
@@ -48,7 +47,6 @@
     "ALREADY_LOGGED_IN_ERROR": "Não é possível definir um cliente para a encomenda enquanto ele estiver conectado",
     "ALREADY_REFUNDED_ERROR": "Não é possível reembolsar um item que já foi reembolsado",
     "CANCEL_ACTIVE_ORDER_ERROR": "Não é possível cancelar um item no estado \"{orderState}\"",
-    "CHANNEL_DEFAULT_LANGUAGE_ERROR": "Não é possível indisponibilizar o idioma \"{ language }\". Está a ser utilizado como padrão para o canal \"{ channelCode }\"",
     "COUPON_CODE_EXPIRED_ERROR": "O cupom \"{ couponCode }\" expirou",
     "COUPON_CODE_INVALID_ERROR": "O cumpom \"{ couponCode }\" não é válido",
     "COUPON_CODE_LIMIT_ERROR": "O cupom não pode ser utilizado mais do que {limit, plural, one {uma vez} other {# vezes}} por cliente",
@@ -61,7 +59,6 @@
     "INSUFFICIENT_STOCK_ON_HAND_ERROR": "Não é possível criar o envio porque \"{productVariantName}\" tem estoque insuficiente ({stockOnHand})",
     "INVALID_CREDENTIALS_ERROR": "As credenciais fornecidas são inválidas",
     "ITEMS_ALREADY_FULFILLED_ERROR": "Um ou mais itens já fazem parte de um envio",
-    "LANGUAGE_NOT_AVAILABLE_ERROR": "O idioma \"{ languageCode }\" não está disponível. Primeiro habilite-o nas configurações globais e tente novamente",
     "MANUAL_PAYMENT_STATE_ERROR": "Um pagamento manual só pode ser adicionado quando a encomenda estiver no estado \"A configurar pagamento adicional\"",
     "MIME_TYPE_ERROR": "O tipo MIME \"{mimeType}\" não é permitido.",
     "MISSING_CONDITIONS_ERROR": "Uma promoção deve ter pelo menos uma condição ou um conjunto de cupoms",
@@ -110,8 +107,6 @@
     "facet-used": "A etiqueta seleccionada inclui valores ​​que estão atribuídos a {products, plural, =0 {} one {1 produto} other {# produtos}}{both, select, both {, } single {} other {}}{variants, plural, =0 {} one {1 variante} other {# variantes}}",
     "facet-value-force-deleted": "A etiqueta seleccionada foi excluída e removida de {products, plural, =0 {} one {1 produto} other {# produtos}}{both, select, both {, } single {} other {}}{variants, plural, =0 {} one {1 variante} other {# variantes}}",
     "facet-value-used": "A etiqueta seleccionada está atribuída a {products, plural, =0 {} one {1 produto} other {# produtos}}{both, select, both {, } single {} other {}}{variants, plural, =0 {} one {1 variante} other {# variantes}}",
-    "payment-method-used-in-channels": "O método de pagamento seleccionado está atribuído aos seguintes canais: { channelCodes }. Defina \"force: true\" para eliminar de todos os canais.",
-    "zone-used-in-channels": "A região seleccionada não pode ser eliminada porque é utilizada como padrão nos seguintes canais: {channelCodes}",
     "zone-used-in-tax-rates": "A região seleccionada não pode ser eliminada, porque é utilizada nos seguintes impostos: {taxRateNames}"
   },
   "configurableOperation": {

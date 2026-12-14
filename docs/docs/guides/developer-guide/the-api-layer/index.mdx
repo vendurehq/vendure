@@ -279,7 +279,7 @@ export class ShopProductsResolver {
 - The `@Resolver()` decorator marks this class as a resolver.
 - The `@Query()` decorator marks the `product()` method as a resolver function.
 - The `@Ctx()` decorator injects the [`RequestContext` object](/reference/typescript-api/request/request-context/), which contains information about the
-current request, such as the current user, the active channel, the active language, etc. The `RequestContext` is a key part
+current request, such as the current user, the active Store, the active language, etc. The `RequestContext` is a key part
 of the Vendure architecture, and is used throughout the application to provide context to the various services and plugins. In general, your
 resolver functions should always accept a `RequestContext` as the first argument, and pass it through to the services.
 - The `@Args()` decorator injects the arguments passed to the query, in this case the `id` that we provided in our query.
@@ -402,7 +402,7 @@ this object to the service layer, the services and thus database calls can acces
 
 The [`Ctx` decorator](/reference/typescript-api/request/ctx-decorator/) is exported by the `@vendure/core` package. It is used to inject the
 [`RequestContext` object](/reference/typescript-api/request/request-context/) into a resolver function. The `RequestContext` contains information about the
-current request, such as the current user, the active channel, the active language, etc. The `RequestContext` is a key part
+current request, such as the current user, the active Store, the active language, etc. The `RequestContext` is a key part
 of the Vendure architecture, and is used throughout the application to provide context to the various services and plugins.
 
 ```ts title="src/plugins/wishlist/api/wishlist.resolver.ts"

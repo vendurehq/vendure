@@ -493,7 +493,7 @@ export class RoleAssignmentService {
      *   see, so a User outside it is reported as not found too.
      * - The active user must hold `UpdateAdministrator` (for an Administrator) or
      *   `UpdateApiKey` (for an ApiKey) at the scope of every pair, not just on the active
-     *   Channel which the `@Allow()` decorator checks.
+     *   Store which the `@Allow()` decorator checks.
      *
      * {@link assign} and {@link remove} do not call this themselves: the services which create
      * Administrators and ApiKeys assign Roles to a User whose entity they are still writing.
@@ -525,7 +525,7 @@ export class RoleAssignmentService {
      * @description
      * Asserts that the active user holds the permission at every one of the given scopes,
      * typically the scopes of the `(roleId, scope)` pairs an actor-made write names. The
-     * `@Allow()` decorator checks a mutation's permission on the active Channel only, while a
+     * `@Allow()` decorator checks a mutation's permission on the active Store only, while a
      * pair may name any scope: without this check an actor holding `UpdateAdministrator` in
      * one Store and a Role's permissions in another could change that other Store's
      * assignments. A global scope needs the permission globally.
@@ -589,8 +589,9 @@ export class RoleAssignmentService {
     /**
      * @description
      * The pairs a deprecated input which names no scope makes for the given Roles: each Role in
-     * the request's Store, as in v3, except in a request to the default Channel, which assigns
-     * them globally, and the SuperAdmin Role always globally (see `getDeprecatedInputPair()`).
+     * the request's Store, or for the request's Seller in a Seller context, and globally in a
+     * global context. The SuperAdmin Role is always assigned globally (see
+     * `getDeprecatedInputPair()`).
      * The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an external
      * authentication strategy returns all resolve their pairs here.
      *
@@ -629,11 +630,10 @@ export class RoleAssignmentService {
      * @description
      * Implements the deprecated `roleIds` inputs of the administrator and API-key update
      * mutations, which replace the User's Roles at the scope {@link getDeprecatedInputPairs} assigns
-     * them at: the global assignments in a request to the default Channel, and those in the
-     * request's Store in a request to any other Channel, as in v3. The SuperAdmin Role is held
-     * globally: a request to the default Channel, where the v3 SuperAdmin Role was, replaces it
-     * with the other global assignments, and a request to any other Channel can add it but not
-     * remove it. Assignments at any other scope are left alone. The replacement is applied as deltas: pairs not yet held are granted through
+     * them at: the global assignments in a global context, and those in the
+     * request's Store in a request in a Store. The SuperAdmin Role is held
+     * globally: a global context replaces it with the other global assignments, and a request in
+     * a Store can add it but not remove it. Assignments at any other scope are left alone. The replacement is applied as deltas: pairs not yet held are granted through
      * {@link assign}, and pairs held but absent from `roleIds` are revoked through {@link remove}, so
      * every changed pair is authorized by {@link RoleService.canGrant}. A `roleIds` list which omits
      * a pair the active user may not revoke fails rather than being applied in part.
@@ -643,11 +643,46 @@ export class RoleAssignmentService {
      *
      * @since 4.0.0
      */
+    /**
+     * @description
+     * Validates upfront that the active user holds the subject's update permission
+     * (`UpdateAdministrator` or `UpdateApiKey`) at every scope that
+     * {@link replaceRolesFromRoleIds} would touch (both requested targets and existing assignments
+     * that would be removed). Callers that perform other writes before calling
+     * `replaceRolesFromRoleIds` can call this first so a denied scope leaves no partial changes
+     * behind even outside a transaction.
+     *
+     * @since 4.0.0
+     */
+    async assertCanReplaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
+        const { target, toRemove } = await this.planReplaceRolesFromRoleIds(ctx, userId, roleIds);
+        await this.assertPermissionForRoleReplacement(ctx, userId, [...target, ...toRemove]);
+    }
+
     async replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
+        const { target, toAdd, toRemove } = await this.planReplaceRolesFromRoleIds(ctx, userId, roleIds);
+        await this.assertPermissionForRoleReplacement(ctx, userId, [...target, ...toRemove]);
+        if (toAdd.length) {
+            await this.assign(ctx, userId, toAdd);
+        }
+        if (toRemove.length) {
+            await this.remove(ctx, userId, toRemove);
+        }
+    }
+
+    private async planReplaceRolesFromRoleIds(
+        ctx: RequestContext,
+        userId: ID,
+        roleIds: ID[],
+    ): Promise<{
+        target: RoleAssignmentPair[];
+        toAdd: RoleAssignmentPair[];
+        toRemove: RoleAssignmentPair[];
+    }> {
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
         const target = await this.getDeprecatedInputPairs(ctx, roleIds);
-        // The pairs the input replaces: the global ones in the default Channel, where the v3
-        // SuperAdmin Role was too, and those in the request's Store elsewhere, where `roleIds` can
+        // The pairs the input replaces: the global ones in a global context, and those in
+        // the request's Store elsewhere, where `roleIds` can
         // add SuperAdmin but never takes it away.
         const existing = (await this.getAssignmentsForUser(ctx, userId))
             .map(assignment => ({ roleId: assignment.roleId, scope: scopeOf(assignment) }))
@@ -663,14 +698,27 @@ export class RoleAssignmentService {
             pairs.some(
                 other => idsAreEqual(other.roleId, pair.roleId) && scopesAreEqual(other.scope, pair.scope),
             );
-        const toAdd = target.filter(pair => !isIn(existing, pair));
-        const toRemove = existing.filter(pair => !isIn(target, pair));
-        if (toAdd.length) {
-            await this.assign(ctx, userId, toAdd);
+        return {
+            target,
+            toAdd: target.filter(pair => !isIn(existing, pair)),
+            toRemove: existing.filter(pair => !isIn(target, pair)),
+        };
+    }
+
+    private async assertPermissionForRoleReplacement(
+        ctx: RequestContext,
+        userId: ID,
+        checkedPairs: RoleAssignmentPair[],
+    ): Promise<void> {
+        if (!checkedPairs.length) {
+            return;
         }
-        if (toRemove.length) {
-            await this.remove(ctx, userId, toRemove);
-        }
+        const updatePermission = await this.getSubjectUpdatePermission(ctx, userId);
+        this.assertActiveUserHasPermissionAtScopes(
+            ctx,
+            updatePermission,
+            checkedPairs.map(pair => pair.scope),
+        );
     }
 
     /**
@@ -829,7 +877,7 @@ export class RoleAssignmentService {
 
     /**
      * The pre-v4 Customer role exists until `removeLegacyRoleData()` deletes it. v4 derives
-     * Customer permissions from channel memberships, and an assignment of the role would make
+     * Customer permissions from store memberships, and an assignment of the role would make
      * `removeLegacyRoleData()` refuse to delete it.
      */
     private async assertNoLegacyCustomerRole(

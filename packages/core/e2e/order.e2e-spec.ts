@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     DeletionResult,
@@ -11,7 +14,6 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     EventBus,
     Order,
@@ -29,13 +31,11 @@ import {
     ErrorResultGuard,
     SimpleGraphQLClient,
     createErrorResultGuard,
+    createMarket,
     createTestEnvironment,
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     failsToCancelPaymentMethod,
@@ -77,7 +77,6 @@ import {
     settlePaymentDocument,
     settleRefundDocument,
     transitFulfillmentDocument,
-    updateChannelDocument,
     updateOrderNoteDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
@@ -99,7 +98,7 @@ import {
     transitionToStateDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-import { currencyMarketCode } from './utils/currency-market';
+import { currencyMarketCode, DEFAULT_STORE_CODE } from './utils/currency-market';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
 
 describe('Orders resolver', () => {
@@ -1954,9 +1953,10 @@ describe('Orders resolver', () => {
             expect(order.state).toBe('PaymentSettled');
             expect(order.payments?.length).toBe(2);
             expect(
-                omit(order.payments!.find(p => p.method === singleStageRefundablePaymentMethod.code)!, [
-                    'id',
-                ]),
+                omit(
+                    order.payments!.find(p => p.method === singleStageRefundablePaymentMethod.code)!,
+                    ['id'],
+                ),
             ).toEqual({
                 amount: orderTotalWithTax - PARTIAL_PAYMENT_AMOUNT,
                 metadata: {},
@@ -2598,7 +2598,7 @@ describe('Orders resolver', () => {
                         new Surcharge({
                             description: 'Loyalty discount',
                             listPrice: -500,
-                            listPriceIncludesTax: event.ctx.channel.pricesIncludeTax,
+                            listPriceIncludesTax: event.ctx.requireMarket().pricesIncludeTax,
                             taxLines: [],
                             sku: '',
                             order: event.order,
@@ -2645,7 +2645,7 @@ describe('Orders resolver', () => {
 
         it('returns the order unchanged if it is already in the Market', async () => {
             const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
-                marketCode: DEFAULT_CHANNEL_CODE,
+                marketCode: DEFAULT_STORE_CODE,
             });
             expect(
                 (setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>).currencyCode,
@@ -2653,12 +2653,12 @@ describe('Orders resolver', () => {
         });
 
         it('lists the lines which have no price in the new Market, and changes nothing', async () => {
-            // A GBP Market in the default Channel's Store
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: 'T_1',
-                    availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP],
-                },
+            // A GBP Market in the default Store
+            await createMarket(adminClient, {
+                code: gbpMarketCode,
+                currencyCode: CurrencyCode.GBP,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
             });
             await adminClient.query(updateProductVariantsDocument, {
                 input: [{ id: 'T_2', prices: [{ currencyCode: CurrencyCode.GBP, price: 2000 }] }],
@@ -2724,7 +2724,7 @@ describe('Orders resolver', () => {
 
         it('moves back, and prices the lines in the first Market again', async () => {
             const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
-                marketCode: DEFAULT_CHANNEL_CODE,
+                marketCode: DEFAULT_STORE_CODE,
             });
             const moved = setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>;
             expect(moved.currencyCode).toBe('USD');
@@ -2810,6 +2810,31 @@ describe('Orders resolver', () => {
             expect(addItemsToOrder.errorResults.length).toBe(1);
             expect(addItemsToOrder.errorResults[0].errorCode).toBe('ORDER_LIMIT_ERROR');
             expect(addItemsToOrder.errorResults[0].message).toBe('ORDER_LIMIT_ERROR');
+        });
+    });
+    describe('manual payment metadata', () => {
+        it.each([
+            { name: 'omitted', fields: {}, expected: {} },
+            { name: 'null', fields: { metadata: null }, expected: {} },
+            {
+                name: 'provided',
+                fields: { metadata: { reference: 'receipt-123' } },
+                expected: { reference: 'receipt-123' },
+            },
+        ])('persists $name metadata', async ({ name, fields, expected }) => {
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            await shopClient.query(setCustomerDocument, {
+                input: { firstName: 'Test', lastName: 'Buyer', emailAddress: `manual-${name}@example.com` },
+            });
+            const orderId = String(await proceedToArrangingPayment(shopClient));
+            const { addManualPaymentToOrder } = await adminClient.query(addManualPaymentDocument, {
+                input: { orderId, method: 'manual', ...fields },
+            });
+            expect(addManualPaymentToOrder).toMatchObject({ payments: [{ state: 'Settled' }] });
+
+            const { order } = await adminClient.query(getOrderWithPaymentsDocument, { id: orderId });
+            expect(order?.payments?.map(payment => payment.metadata)).toEqual([expected]);
         });
     });
 });

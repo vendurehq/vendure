@@ -54,7 +54,6 @@ const activeStore = {
     trackInventory: true,
     outOfStockThreshold: 0,
     defaultMarket: activeMarket,
-    defaultSalesChannel: { id: 'sc-2', token: 'store' },
 };
 
 let result: HookResult | undefined;

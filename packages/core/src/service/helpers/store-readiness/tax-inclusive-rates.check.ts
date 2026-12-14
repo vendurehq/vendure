@@ -4,32 +4,34 @@ import { In } from 'typeorm';
 import { idsAreEqual } from '../../../common/utils';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { Country } from '../../../entity/region/country.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { TaxRateService } from '../../services/tax-rate.service';
 
 import {
     adminToolPath,
-    ChannelReadinessInput,
     countryMembers,
     StoreReadinessFinding,
+    StoreReadinessInput,
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
 import { resolveTaxTargets } from './tax-rates.check';
-import { findChannelTaxCategoryIds } from './variant-queries';
+import { findStoreTaxCategoryIds } from './variant-queries';
 
 interface InclusiveRateUnknownDetails {
-    channel: Channel;
+    store: Store;
+    market: Market;
     zone: Zone;
     taxCategory: TaxCategory;
     /** The countries whose orders get the default tax zone and no rate either. */
     untaxedCountryCodes: string[];
     /** Whether an order with no address yet gets the default tax zone and no rate. */
     withoutAddress: boolean;
-    /** Whether an order to a country the Channel ships to gets another tax zone. */
+    /** Whether an order to a country the Store ships to gets another tax zone. */
     shipsOutsideZone: boolean;
     /** The only enabled country of the default tax zone with a country rate for the tax category, to suggest as tax country. */
     candidateTaxCountryCode?: string;
@@ -38,59 +40,60 @@ interface InclusiveRateUnknownDetails {
 export const inclusiveRateUnknown = defineError<InclusiveRateUnknownDetails>({
     code: 'store.tax.inclusive-rate-unknown',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, zone, taxCategory, untaxedCountryCodes, withoutAddress, shipsOutsideZone }) => {
+    message: ({
+        store,
+        market,
+        zone,
+        taxCategory,
+        untaxedCountryCodes,
+        withoutAddress,
+        shipsOutsideZone,
+        candidateTaxCountryCode,
+    }) => {
         const untaxed = [
             ...(withoutAddress ? ['orders with no address yet'] : []),
             ...(untaxedCountryCodes.length ? [`orders to ${untaxedCountryCodes.join(', ')}`] : []),
         ].join(' and ');
-        const taxCountry = channel.taxCountryCode
-            ? `its tax country ${channel.taxCountryCode} has no enabled country rate for it`
+        const taxCountry = market.taxCountryCode
+            ? `its tax country ${market.taxCountryCode} has no enabled country rate for it`
             : 'it has no tax country';
         return (
-            `Channel "${channel.code}" has prices that include tax, but core cannot tell which rate the ` +
+            `Market "${market.code}" of store "${store.code}" has prices that include tax, but core cannot tell which rate the ` +
             `entered prices include for tax category "${taxCategory.name}": ${taxCountry}, and its ` +
             `default tax zone "${zone.name}" has no enabled zone rate for it.` +
             (untaxed ? ` In "${zone.name}", ${untaxed} are taxed at 0%.` : '') +
             (shipsOutsideZone
                 ? ` Orders taxed in another zone pay that zone's tax on top of the full entered price.`
-                : '')
+                : '') +
+            (market.taxCountryCode
+                ? ''
+                : candidateTaxCountryCode
+                  ? ` Set the "taxCountryCode" of the market to ${candidateTaxCountryCode}, the only ` +
+                    `country of the zone "${zone.name}" with a rate for "${taxCategory.name}", with the ` +
+                    `updateMarket mutation, if the entered prices include its rate.`
+                  : ` Set the "taxCountryCode" of the market with the updateMarket mutation to the country ` +
+                    `whose rate the entered prices include, normally your own. It should be in the zone ` +
+                    `"${zone.name}" and have a country rate for "${taxCategory.name}".`)
         );
     },
-    fix: ({ channel, zone, taxCategory, candidateTaxCountryCode }) => [
-        ...(channel.taxCountryCode
+    fix: ({ market, zone, taxCategory }) => [
+        ...(market.taxCountryCode
             ? [
                   {
                       path: adminToolPath('create_tax_rate'),
                       input: {
                           input: {
-                              name: `${taxCategory.name} ${channel.taxCountryCode}`,
+                              name: `${taxCategory.name} ${market.taxCountryCode}`,
                               taxCategoryId: taxCategory.id,
-                              target: { countryCode: channel.taxCountryCode },
+                              target: { countryCode: market.taxCountryCode },
                           },
                       },
                       description:
-                          `Add a rate for the tax country ${channel.taxCountryCode}, with the percentage ` +
+                          `Add a rate for the tax country ${market.taxCountryCode}, with the percentage ` +
                           `that the entered prices include as "value".`,
                   },
               ]
-            : [
-                  {
-                      path: adminToolPath('update_channel'),
-                      // A country is only filled in when it is the one country of the zone with a
-                      // rate: otherwise the merchant chooses, as the rate splits every price.
-                      input: {
-                          id: channel.id,
-                          input: candidateTaxCountryCode ? { taxCountryCode: candidateTaxCountryCode } : {},
-                      },
-                      description: candidateTaxCountryCode
-                          ? `Set the tax country to ${candidateTaxCountryCode}, the only country of the zone ` +
-                            `"${zone.name}" with a rate for "${taxCategory.name}", if the entered prices ` +
-                            `include its rate.`
-                          : `Set "taxCountryCode" to the country whose rate the entered prices include, ` +
-                            `normally your own. It should be in the zone "${zone.name}" and have a country ` +
-                            `rate for "${taxCategory.name}".`,
-                  },
-              ]),
+            : []),
         {
             path: adminToolPath('create_tax_rate'),
             input: {
@@ -108,40 +111,44 @@ export const inclusiveRateUnknown = defineError<InclusiveRateUnknownDetails>({
 });
 
 /**
- * For a Channel whose prices include tax, every tax category its variants use has a rate that the
- * entered gross prices include, as {@link TaxRateService} `findIncludedTaxRate()` finds it: the
- * country rate of the Channel's tax country, or the zone rate of its default tax zone. Without it,
+ * For the default Market of a Store whose prices include tax, every tax category the Store's variants
+ * use has a rate that the entered gross prices include, as {@link TaxRateService}
+ * `findIncludedTaxRate()` finds it: the country rate of the Market's tax country, or the zone rate
+ * of its default tax zone. Without it,
  * core cannot take the tax out for orders taxed at another rate. The price calculation makes the
  * same lookup, so the check and the prices cannot disagree. The orders that get the default tax
  * zone, and their tax countries, come from the configured {@link TaxZoneStrategy}, as in
  * `checkTaxRates`.
  */
 export async function checkTaxInclusiveRates(
-    input: ChannelReadinessInput,
+    input: StoreReadinessInput,
     services: {
         connection: TransactionalConnection;
         taxRateService: TaxRateService;
         taxZoneStrategy: TaxZoneStrategy;
     },
 ): Promise<StoreReadinessFinding[]> {
-    const { ctx, channel, allZones } = input;
-    const defaultZoneId = channel.defaultTaxZone?.id;
-    // With no default tax zone, the default-zones check reports the channel.
-    if (!channel.pricesIncludeTax || defaultZoneId == null) {
+    const { ctx, store, defaultMarket, allZones } = input;
+    const defaultZoneId = defaultMarket?.defaultTaxZoneId;
+    // With no default tax zone, the default-zones check reports the Market.
+    if (!defaultMarket || !defaultMarket.pricesIncludeTax || defaultZoneId == null) {
         return [];
     }
-    // A tax country that is not the code of a country is reported by checkChannelTaxCountry, whose
+    // A tax country that is not the code of a country is reported by checkMarketTaxCountry, whose
     // fix clears it. A country rate for it could not be created, so this check waits for that fix.
     if (
-        channel.taxCountryCode &&
+        defaultMarket.taxCountryCode &&
         !(await services.connection
             .getRepository(ctx, Country)
-            .findOne({ where: { code: channel.taxCountryCode } }))
+            .findOne({ where: { code: defaultMarket.taxCountryCode } }))
     ) {
         return [];
     }
-    const zone = allZones.find(z => idsAreEqual(z.id, defaultZoneId)) ?? channel.defaultTaxZone;
-    const categoryIds = await findChannelTaxCategoryIds(ctx, services.connection, channel.id);
+    const zone = allZones.find(z => idsAreEqual(z.id, defaultZoneId)) ?? defaultMarket.defaultTaxZone;
+    if (!zone) {
+        return [];
+    }
+    const categoryIds = await findStoreTaxCategoryIds(ctx, services.connection, input.storeId);
     if (categoryIds.length === 0) {
         return [];
     }
@@ -180,7 +187,7 @@ export async function checkTaxInclusiveRates(
                 untaxedCountryCodes.push(countryCode);
             }
         }
-        const candidateTaxCountryCode = channel.taxCountryCode
+        const candidateTaxCountryCode = defaultMarket.taxCountryCode
             ? undefined
             : await findCandidateTaxCountry(input, services.taxRateService, zone, taxCategory);
         findings.push(
@@ -188,7 +195,8 @@ export async function checkTaxInclusiveRates(
                 inclusiveRateUnknown,
                 StoreReadinessSeverity.ERROR,
                 {
-                    channel,
+                    store,
+                    market: defaultMarket,
                     zone,
                     taxCategory,
                     untaxedCountryCodes,
@@ -197,7 +205,7 @@ export async function checkTaxInclusiveRates(
                     candidateTaxCountryCode,
                 },
                 {
-                    channelId: channel.id,
+                    storeId: store.id,
                     zoneId: zone.id,
                     taxCategoryId: taxCategory.id,
                     dashboardUrl: '/tax-rates',
@@ -214,7 +222,7 @@ export async function checkTaxInclusiveRates(
  * country rate.
  */
 async function findCandidateTaxCountry(
-    { ctx }: ChannelReadinessInput,
+    { ctx }: StoreReadinessInput,
     taxRateService: TaxRateService,
     zone: Zone,
     taxCategory: TaxCategory,

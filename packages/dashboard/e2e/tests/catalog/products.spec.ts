@@ -11,7 +11,7 @@ async function navigateToLaptopProduct(page: Page) {
     await page.getByRole('textbox', { name: 'Search products...' }).fill('Laptop');
     const laptopRow = page.locator('table tbody tr').filter({ hasText: 'Laptop' }).first();
     await expect(laptopRow).toBeVisible();
-    await laptopRow.getByRole('button').first().click();
+    await laptopRow.locator('[data-slot="data-table-row-link"]').first().click();
     await expect(page).toHaveURL(/\/products\/.+/);
 }
 
@@ -54,14 +54,16 @@ test.describe('Product detail features', () => {
             0,
         );
 
-        // Facet Values block
+        // Facet values block
         await expect(
-            page.locator('[data-slot="card-title"]').getByText('Facet Values', { exact: true }),
+            page.locator('[data-slot="card-title"]').getByText('Facet values', { exact: true }),
         ).toBeVisible();
 
-        // Assets block
+        // OSS-1710 — the assets are in the main card, under the description
         await expect(
-            page.locator('[data-slot="card-title"]').getByText('Assets', { exact: true }),
+            page
+                .locator('[data-column="main"] [data-slot="field-legend"]')
+                .getByText('Assets', { exact: true }),
         ).toBeVisible();
     });
 
@@ -135,17 +137,22 @@ test.describe('Product detail features', () => {
         await navigateToLaptopProduct(page);
 
         // The "Manage variants" button should be visible for the Laptop product
-        await expect(page.getByRole('button', { name: /Manage variants/i })).toBeVisible({ timeout: 10_000 });
+        await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible({ timeout: 10_000 });
     });
 
     test('should navigate to manage variants page', async ({ page }) => {
         await page.goto('/products');
         await expect(page.locator('table')).toBeVisible();
 
-        await page.locator('table tbody tr').first().getByRole('button').first().click();
+        await page
+            .locator('table tbody tr')
+            .first()
+            .locator('[data-slot="data-table-row-link"]')
+            .first()
+            .click();
         await expect(page).toHaveURL(/\/products\/.+/);
 
-        const manageButton = page.getByRole('button', { name: /Manage variants/i });
+        const manageButton = page.getByRole('link', { name: /Manage variants/i });
         // Only proceed if the product has variants
         if (await manageButton.isVisible({ timeout: 5_000 }).catch(() => false)) {
             await manageButton.click();
@@ -157,7 +164,12 @@ test.describe('Product detail features', () => {
         await page.goto('/products');
         await expect(page.locator('table')).toBeVisible();
 
-        await page.locator('table tbody tr').first().getByRole('button').first().click();
+        await page
+            .locator('table tbody tr')
+            .first()
+            .locator('[data-slot="data-table-row-link"]')
+            .first()
+            .click();
         await expect(page).toHaveURL(/\/products\/.+/);
 
         // The rich text editor renders a ProseMirror container with a toolbar
@@ -181,7 +193,7 @@ test.describe('Product detail features', () => {
         await navigateToLaptopProduct(page);
 
         // Wait for the embedded variants table to be present
-        await expect(page.getByRole('button', { name: /Manage variants/i })).toBeVisible({
+        await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible({
             timeout: 10_000,
         });
 
@@ -244,7 +256,12 @@ test.describe('Product detail features', () => {
         await page.goto('/products');
         await expect(page.locator('table')).toBeVisible();
 
-        await page.locator('table tbody tr').first().getByRole('button').first().click();
+        await page
+            .locator('table tbody tr')
+            .first()
+            .locator('[data-slot="data-table-row-link"]')
+            .first()
+            .click();
         await expect(page).toHaveURL(/\/products\/.+/);
 
         // Custom fields are configured in the test fixtures (SEO, Details, Struct tabs)
@@ -333,7 +350,15 @@ async function createVariantEditorVariant(
             createProductVariants(input: $input) { id }
         }`,
         {
-            input: [{ productId, translations: [{ languageCode: 'en', name }], sku, optionIds, price: 1000 }],
+            input: [
+                {
+                    productId,
+                    translations: [{ languageCode: 'en', name }],
+                    sku,
+                    optionIds,
+                    prices: [{ currencyCode: 'USD', price: 1000 }],
+                },
+            ],
         },
     );
     return (createProductVariants as Array<{ id: string }>)[0].id;
@@ -549,14 +574,14 @@ test.describe('Manage variants inline editing', () => {
                             translations: [{ languageCode: 'en', name: `${productName} Small` }],
                             sku: `e2e-gen-small-${unique}`,
                             optionIds: [smallOption.id],
-                            price: 1000,
+                            prices: [{ currencyCode: 'USD', price: 1000 }],
                         },
                         {
                             productId,
                             translations: [{ languageCode: 'en', name: `${productName} Large` }],
                             sku: `e2e-gen-large-${unique}`,
                             optionIds: [largeOption.id],
-                            price: 1000,
+                            prices: [{ currencyCode: 'USD', price: 1000 }],
                         },
                     ],
                 },
@@ -728,7 +753,7 @@ test.describe('Manage variants inline editing', () => {
             const optionInput = page.getByPlaceholder('Enter value and press Enter');
             await optionInput.fill('Small');
             await optionInput.press('Enter');
-            await expect(groupDialog.locator('[data-slot="badge"]', { hasText: 'Small' })).toBeVisible();
+            await expect(groupDialog.locator('[data-slot="chip"]', { hasText: 'Small' })).toBeVisible();
             await page.getByRole('button', { name: 'Save option group' }).click();
             await expect(groupDialog).toBeHidden({ timeout: 10_000 });
             await expect(page.getByRole('columnheader', { name: groupName })).toBeVisible({
@@ -1048,7 +1073,7 @@ for (const productCount of [0, 1, 2]) {
     });
 }
 
-// v4 Channel redesign: the Product "Stores" block lists Stores and lets admins list, pause and resume
+// v4 Stores redesign: the Product "Stores" block lists Stores and lets admins list, pause and resume
 test.describe('Stores block on the product detail page', () => {
     test('lists both seeded Stores in All Stores scope and supports list, pause, resume and unlist', async ({
         browser,
@@ -1072,7 +1097,7 @@ test.describe('Stores block on the product detail page', () => {
                 const block = page.getByTestId('product-stores-block');
                 await expect(block).toBeVisible();
 
-                const defaultRow = block.getByTestId('store-listing-row-__default_channel__');
+                const defaultRow = block.getByTestId('store-listing-row-default-store');
                 const secondRow = block.getByTestId(`store-listing-row-${storeCode}`);
                 await expect(defaultRow).toBeVisible();
                 await expect(secondRow).toBeVisible();
@@ -1104,7 +1129,7 @@ test.describe('Stores block on the product detail page', () => {
     });
 });
 
-// v4 Channel redesign: only the owner, or a global admin, edits the base data of a Product
+// v4 Stores redesign: only the owner, or a global admin, edits the base data of a Product
 test.describe('read-only base data of a product', () => {
     test('shows the base data of a global product read-only to a Store admin', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);

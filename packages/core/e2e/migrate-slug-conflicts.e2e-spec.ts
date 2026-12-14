@@ -1,14 +1,19 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ProductTranslation, Store, StoreGlobalCatalog, TransactionalConnection } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { findSlugConflicts, formatSlugConflicts } from '../src/migration-utils/v4_0_slug_conflicts';
 
+import {
+    withV3ChannelTables,
+    writeV3ChannelOfStore,
+    writeV3DefaultChannel,
+} from './fixtures/v3-channels/v3-channel-tables';
 import { graphql } from './graphql/graphql-admin';
 import {
     restoreCatalogAssignmentsFromV3Tables,
@@ -20,7 +25,7 @@ import {
 // pre-v4 schema to start from (the schema does not change), so the duplicates are written
 // directly to the join tables, the way a v3 assignProductsToChannel would have written them.
 describe('findSlugConflicts()', () => {
-    const { server, adminClient } = createTestEnvironment(testConfig());
+    const { server, adminClient } = createTestEnvironment(withV3ChannelTables(testConfig()));
     const B_TOKEN = 'mig-slug-b';
     const C_TOKEN = 'mig-slug-c';
     const channelIds: Record<string, string> = {};
@@ -48,13 +53,34 @@ describe('findSlugConflicts()', () => {
             }
         }
     `);
-    const assignProducts = graphql(`
-        mutation MigSlugAssign($input: AssignProductsToChannelInput!) {
-            assignProductsToChannel(input: $input) {
-                id
+    const listProducts = graphql(`
+        mutation MigSlugListProducts($input: SetProductsStoreListingInput!) {
+            setProductsStoreListing(input: $input) {
+                status
             }
         }
     `);
+    /** Lists the Products in Store B, as the v3 assign mutation did, from a global context. */
+    async function listInB(productIds: string[]) {
+        adminClient.setSalesChannelToken(null);
+        try {
+            return await adminClient.query(listProducts, {
+                input: { storeIds: [channelIds['mig-b']], productIds, status: 'LISTED' },
+            });
+        } finally {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        }
+    }
+    /** Creates a global Product, as the v3 default Channel did. */
+    async function createGlobalProduct(slug: string) {
+        adminClient.setSalesChannelToken(null);
+        try {
+            return (await adminClient.query(createProduct, { input: { translations: translations(slug) } }))
+                .createProduct;
+        } finally {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        }
+    }
 
     const raw = (id: string) => id.replace(/^T_/, '');
     const translations = (slug: string) => [
@@ -79,6 +105,8 @@ describe('findSlugConflicts()', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // The v3 Channels of the Stores, whose codes the conflicts name
+        await writeV3DefaultChannel(server);
         for (const [code, token] of [
             ['mig-b', B_TOKEN],
             ['mig-c', C_TOKEN],
@@ -93,6 +121,7 @@ describe('findSlugConflicts()', () => {
                 defaultTaxZoneId: 'T_1',
             });
             channelIds[code] = createdStore.storeId;
+            await writeV3ChannelOfStore(connection().manager, createdStore.storeId, { sellerId: 'T_1' });
         }
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -110,14 +139,14 @@ describe('findSlugConflicts()', () => {
     });
 
     it('finds per-channel and default-only conflicts written by pre-v4 code', async () => {
-        adminClient.setChannelToken(B_TOKEN);
+        adminClient.setSalesChannelToken(B_TOKEN);
         const { createProduct: inB } = await adminClient.query(createProduct, {
             input: { translations: translations('dup') },
         });
         await adminClient.query(createCollection, {
             input: { filters: [], translations: translations('col') },
         });
-        adminClient.setChannelToken(C_TOKEN);
+        adminClient.setSalesChannelToken(C_TOKEN);
         const { createProduct: inC } = await adminClient.query(createProduct, {
             input: { translations: translations('dup') },
         });
@@ -125,16 +154,12 @@ describe('findSlugConflicts()', () => {
             input: { filters: [], translations: translations('col') },
         });
         // A product in B may share a slug with a product that lives only in the default channel.
-        adminClient.setChannelToken(B_TOKEN);
+        adminClient.setSalesChannelToken(B_TOKEN);
         await adminClient.query(createProduct, { input: { translations: translations('solo') } });
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { createProduct: defaultOnly } = await adminClient.query(createProduct, {
-            input: { translations: translations('solo-tmp') },
-        });
-        await adminClient.query(createProduct, { input: { translations: translations('solo-default') } });
-        const { createProduct: another } = await adminClient.query(createProduct, {
-            input: { translations: translations('another') },
-        });
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const defaultOnly = await createGlobalProduct('solo-tmp');
+        await createGlobalProduct('solo-default');
+        const another = await createGlobalProduct('another');
 
         const ds = connection();
         // v3 assignProductsToChannel / assignCollectionsToChannel: no slug check.
@@ -167,7 +192,7 @@ describe('findSlugConflicts()', () => {
         expect(summary.sort()).toEqual(
             [
                 'Collection:mig-b:col:2',
-                `Product:${DEFAULT_CHANNEL_CODE}:solo-default:2`,
+                `Product:${V3_DEFAULT_CHANNEL_CODE}:solo-default:2`,
                 'Product:mig-b:dup:2',
             ].sort(),
         );
@@ -175,28 +200,24 @@ describe('findSlugConflicts()', () => {
 
         // "solo" (B product and default-only product) is not reported. The duplicates still
         // resolve deterministically: the oldest product wins in B.
-        adminClient.setChannelToken(B_TOKEN);
+        adminClient.setSalesChannelToken(B_TOKEN);
         expect((await adminClient.query(productBySlug, { slug: 'dup' })).product?.id).toBe(inB.id);
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         expect((await adminClient.query(productBySlug, { slug: 'solo-default' })).product?.id).toBe('T_1');
 
         expect((await adminClient.query(productBySlug, { slug: 'solo' })).product?.id).toBe(defaultOnly.id);
 
         // v4 refuses to add another duplicate to B.
         await setSlug(another.id, 'dup');
-        await expect(
-            adminClient.query(assignProducts, {
-                input: { channelId: channelIds['mig-b'], productIds: [another.id] },
-            }),
-        ).rejects.toThrow(/dup/);
+        await expect(listInB([another.id])).rejects.toThrow(/dup/);
     });
 
     // A Store with globalCatalog ALL holds every global entity, also without a row
     it('reports a clash between an owned entity and a global one which an ALL Store lists', async () => {
         const ds = connection();
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        await adminClient.query(createProduct, { input: { translations: translations('listed-in-all') } });
-        adminClient.setChannelToken(C_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        await createGlobalProduct('listed-in-all');
+        adminClient.setSalesChannelToken(C_TOKEN);
         const { createProduct: inC } = await adminClient.query(createProduct, {
             input: { translations: translations('listed-in-all-tmp') },
         });
@@ -246,16 +267,10 @@ describe('findSlugConflicts()', () => {
     // The #2843 pattern: a copy of a global product in another Channel has the original's slug.
     // The two never meet in one Channel, but global entities must be unique among themselves.
     it('reports global entities which share a slug across Channels', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { createProduct: original } = await adminClient.query(createProduct, {
-            input: { translations: translations('copied') },
-        });
-        const { createProduct: copy } = await adminClient.query(createProduct, {
-            input: { translations: translations('copied-tmp') },
-        });
-        await adminClient.query(assignProducts, {
-            input: { channelId: channelIds['mig-b'], productIds: [copy.id] },
-        });
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const original = await createGlobalProduct('copied');
+        const copy = await createGlobalProduct('copied-tmp');
+        await listInB([copy.id]);
         await setSlug(copy.id, 'copied');
 
         const queryRunner = connection().createQueryRunner();

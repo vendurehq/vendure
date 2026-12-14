@@ -2,7 +2,7 @@
 title: "SessionService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/session.service.ts" sourceLine="63" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/session.service.ts" sourceLine="65" packageName="@vendure/core" />
 
 Contains methods relating to [Session](/reference/typescript-api/entities/session#session) entities.
 
@@ -18,8 +18,9 @@ class SessionService implements EntitySubscriberInterface, OnModuleInit {
     serializeSession(session: AuthenticatedSession | AnonymousSession) => Promise<CachedSession>;
     setActiveOrder(ctx: RequestContext, serializedSession: T, order: Order) => Promise<CachedSession | T>;
     unsetActiveOrder(ctx: RequestContext, serializedSession: T) => Promise<CachedSession | T>;
-    setActiveChannel(serializedSession: CachedSession, channel: Channel) => Promise<CachedSession>;
+    setActiveScope(ctx: RequestContext, serializedSession: CachedSession) => Promise<CachedSession>;
     deleteSessionsByUser(ctx: RequestContext, user: User) => Promise<void>;
+    deleteLoginSessionsByUser(ctx: RequestContext, userId: ID, options: { exceptSessionToken?: string } = {}) => Promise<void>;
     clearSessionCacheForUser(userId: ID) => Promise<void>;
     deleteApiKeySession(ctx: RequestContext, apiKey: ApiKey) => Promise<void>;
     deleteSessionsByActiveOrderId(ctx: RequestContext, activeOrderId: ID) => Promise<void>;
@@ -104,16 +105,26 @@ no longer exists, in which case the input is returned as is.
 Clears the `activeOrder` on the given cached session object and updates the cache.
 
 Accepts the session of a deserialized [RequestContext](/reference/typescript-api/request/request-context#requestcontext) too, see `setActiveOrder`.
-### setActiveChannel
+### setActiveScope
 
-<MemberInfo kind="method" type={`(serializedSession: <a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>, channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>) => Promise<<a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, serializedSession: <a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>) => Promise<<a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>>`}  since="4.0.0"  />
 
-Sets the `activeChannel` on the given cached session object and updates the cache.
+Sets the active Store, Market and SalesChannel of the session to those of the given
+context, and updates the cache. A context without one of them clears it on the session. The
+AuthGuard calls it when a request's Store differs from the session's active Store.
 ### deleteSessionsByUser
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, user: <a href='/reference/typescript-api/entities/user#user'>User</a>) => Promise<void>`}   />
 
 Deletes all existing sessions for the given user.
+### deleteLoginSessionsByUser
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: { exceptSessionToken?: string } = {}) => Promise<void>`}  since="3.8.3"  />
+
+Deletes the sessions a User created by logging in, for use after their credentials change.
+Sessions belonging to the User's API keys are kept, because deleting them would make the keys
+unusable. If `exceptSessionToken` is given, that session is kept too, so that the User who
+changed their own password stays logged in.
 ### clearSessionCacheForUser
 
 <MemberInfo kind="method" type={`(userId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}  since="4.0.0"  />

@@ -153,29 +153,29 @@ from `tools/list` and cannot be called. Tool toggles are the primary lever for s
 | [`list_stock_reservations`](#list_stock_reservations-and-release_stock_reservation) | readonly | ReadProduct | List the active stock reservations of a variant |
 | [`release_stock_reservation`](#list_stock_reservations-and-release_stock_reservation) | **destructive** | UpdateProduct | Release a stock reservation |
 
-### Channels
+### Stores
 
 | Tool | Safety | Permission | Description |
 |---|---|---|---|
-| `list_channels` | readonly | ReadSettings or ReadChannel | List channels available to the administrator |
-| `get_channel` | readonly | ReadSettings or ReadChannel | Get a channel with its languages, currencies, tax-inclusive pricing and default zones |
-| `create_channel` | mutating | CreateChannel | Create a channel |
-| `update_channel` | mutating | UpdateChannel | Update a channel's languages, currencies, pricing or default zones |
-| `delete_channel` | **destructive** | DeleteChannel | Delete a channel and the roles it owns; not the default or the active channel |
-| `set_active_channel` | **destructive** | Authenticated | Set the active channel for this MCP grant. Under local trust it stores nothing and returns `channelToken` and `channelTokenHeader`, the header to send the token in |
+| `list_stores` | readonly | Authenticated | List stores available to the administrator |
+| `get_store` | readonly | Authenticated | Get a store with its inventory settings, default market (currency, languages, tax settings and zones) and default sales channel |
+| `create_store` | mutating | CreateStore | Create a store with its default market and sales channel |
+| `update_store` | mutating | UpdateStore | Update a store's code, default sales channel token, default language, customer pool, global catalog mode or inventory settings |
+| `delete_store` | **destructive** | DeleteStore | Delete a store, with its markets, sales channels and the roles it owns; not the active store |
+| `set_active_store` | **destructive** | Authenticated | Set the active store for this MCP grant, by store id or sales channel token. Under local trust it stores nothing and returns `salesChannelToken` and `salesChannelTokenHeader`, the header to send the token in |
 
 ### Store setup
 
 These tools let an agent configure a store without the Dashboard. Each one checks the same permissions as the
 matching Admin API operation. Each delete tool asks for consent first, with a preview that names its target, and
-a delete that core refuses, such as a zone that a channel still uses, is reported as a failed call.
+a delete that core refuses, such as a zone that a store still uses, is reported as a failed call.
 
 | Tool | Safety | Permission | Description |
 |---|---|---|---|
 | `list_zones` | readonly | ReadSettings or ReadZone | List zones with their member country codes |
 | `create_zone` | mutating | CreateSettings or CreateZone | Create a zone, with members given by country code |
 | `update_zone` | mutating | UpdateSettings or UpdateZone | Rename a zone or replace its member countries |
-| `delete_zone` | **destructive** | DeleteSettings or DeleteZone | Delete a zone that no channel or tax rate uses |
+| `delete_zone` | **destructive** | DeleteSettings or DeleteZone | Delete a zone that no store or tax rate uses |
 | `list_countries` | readonly | ReadSettings or ReadCountry | List countries, sorted by code, with whether each is enabled |
 | `enable_countries` | mutating | UpdateSettings or UpdateCountry | Enable countries by code. It never creates a country |
 | `list_tax_categories` | readonly | ReadSettings or ReadTaxCategory | List tax categories |
@@ -186,27 +186,27 @@ a delete that core refuses, such as a zone that a channel still uses, is reporte
 | [`create_tax_rate`](#create_tax_rate-and-update_tax_rate) | mutating | CreateSettings or CreateTaxRate | Create a tax rate for one country or a zone |
 | [`update_tax_rate`](#create_tax_rate-and-update_tax_rate) | mutating | UpdateSettings or UpdateTaxRate | Change a tax rate's value, category, target or enabled state |
 | `delete_tax_rate` | **destructive** | DeleteSettings or DeleteTaxRate | Delete a tax rate |
-| `list_shipping_methods` | readonly | ReadSettings or ReadShippingMethod | List the active channel's shipping methods |
+| `list_shipping_methods` | readonly | ReadSettings or ReadShippingMethod | List the active store's shipping methods |
 | [`create_shipping_method`](#configurable-operations) | mutating | CreateSettings or CreateShippingMethod | Create a shipping method with its checker, calculator and fulfillment handler |
 | [`update_shipping_method`](#configurable-operations) | mutating | UpdateSettings or UpdateShippingMethod | Update a shipping method |
-| `delete_shipping_method` | **destructive** | DeleteSettings or DeleteShippingMethod | Delete a shipping method; it is removed from every channel it is assigned to |
+| `delete_shipping_method` | **destructive** | DeleteSettings or DeleteShippingMethod | Delete a shipping method of the active store. Orders that used it keep their shipping lines |
 | `list_shipping_options` | readonly | ReadSettings or ReadShippingMethod | List the checkers, calculators and fulfillment handlers, with their arguments |
-| `list_payment_methods` | readonly | ReadSettings or ReadPaymentMethod | List the active channel's payment methods |
+| `list_payment_methods` | readonly | ReadSettings or ReadPaymentMethod | List the active store's payment methods |
 | [`create_payment_method`](#configurable-operations) | mutating | CreateSettings or CreatePaymentMethod | Create a payment method with its handler and optional checker |
 | [`update_payment_method`](#configurable-operations) | mutating | UpdateSettings or UpdatePaymentMethod | Update a payment method |
-| `delete_payment_method` | **destructive** | DeleteSettings or DeletePaymentMethod | In the default channel, delete a payment method (`force` when other channels use it); elsewhere, remove it from that channel |
+| `delete_payment_method` | **destructive** | DeleteSettings or DeletePaymentMethod | Delete a payment method of the active store |
 | `list_payment_options` | readonly | ReadSettings or ReadPaymentMethod | List the payment handlers and checkers, with their arguments |
-| `list_stock_locations` | readonly | ReadCatalog or ReadStockLocation | List the active channel's stock locations |
+| `list_stock_locations` | readonly | ReadCatalog or ReadStockLocation | List the active store's stock locations |
 | `create_stock_location` | mutating | CreateStockLocation | Create a stock location |
 | `update_stock_location` | mutating | UpdateStockLocation | Rename a stock location or change its description |
-| `delete_stock_location` | **destructive** | DeleteStockLocation | Delete a stock location, optionally moving its stock to another location first; it is removed from every channel |
+| `delete_stock_location` | **destructive** | DeleteStockLocation | Delete a stock location, optionally moving its stock to another location of the store first. The last stock location cannot be deleted |
 | `list_roles` | readonly | ReadAdministrator or ReadRole | List the roles the caller can see, with their permissions |
-| [`create_role`](#create_role-and-update_role) | mutating | CreateRole | Create a role in the active channel |
+| [`create_role`](#create_role-and-update_role) | mutating | CreateRole | Create a role in the active store |
 | [`update_role`](#create_role-and-update_role) | mutating | UpdateRole | Change a role's code, description or permissions |
 | `delete_role` | **destructive** | DeleteRole | Delete a role; not a system role |
 | `get_setting` | readonly | Authenticated | Read one settings-store value by its full key |
 | [`set_setting`](#set_setting) | mutating | Authenticated | Write one settings-store value by its full key |
-| [`check_store`](#check_store) | readonly | ReadSettings | Report the setup gaps that stop each channel from taking an order |
+| [`check_store`](#check_store) | readonly | ReadSettings | Report the setup gaps that stop each store from taking an order |
 
 ### Assets & media
 
@@ -257,8 +257,32 @@ Order and cart responses contain:
 A valid coupon does not always reduce the cart price. It may appear in `couponCodes` without changing the total
 or `discounts`, so compare these fields with the previous cart before reporting a discount.
 
-Cart tools use an existing cart's currency. A cart started through `add_to_cart` uses the channel's default
+Cart tools use an existing cart's currency. A cart started through `add_to_cart` uses the store's default
 currency.
+
+### Custom fields
+
+Products, variants, customers, orders and order lines carry a `customFields` object, as do the shipping and
+payment method quotes. It holds the custom fields the caller may read, by the same rules as the GraphQL API:
+
+- An `internal` field is never returned.
+- On the shop toolset, a field with `public: false` is not returned.
+- A field with `requiresPermission` is returned only to a caller who holds one of those permissions. On the shop
+  toolset, `public: true` makes it visible to everyone, as in the Shop API.
+- A `readonly` field is returned like any other. Only writing it is refused.
+- A localized field (`localeString` or `localeText`) holds the value in the language of the request.
+- A `datetime` field is an ISO 8601 string in UTC, like the other dates of a tool result.
+- A field that has no value is returned as `null`.
+
+Two rules differ from the GraphQL API, because the output is read by a language model:
+
+- A `secret` field is always redacted, even where a `secretAccessStrategy` would reveal it in the GraphQL API, so
+  its value never reaches the model. A field that is set holds the same placeholder as in the GraphQL API.
+- A relation field is returned as the ID it stores, under `<name>Id`, which is also the key a write tool takes.
+  A list relation is left out.
+
+An entity type without custom fields in your config has no `customFields` key. The product list items of
+`list_products` and `search_products` leave custom fields out, to stay compact; `get_product` returns them.
 
 ### Where IDs come from
 
@@ -275,7 +299,7 @@ dashboard or the Admin API.
 
 Every list tool takes `limit` (a whole number from 1 to 100, defaulting to 25) and `offset`. A value outside
 that range is refused with a validation error naming the field, so a call for 0 rows or 1000 rows is refused
-instead of returning every row in the channel.
+instead of returning every row in the store.
 
 The cap of 100 belongs to the MCP tools; it is deliberately stricter than the Admin API's `adminListQueryLimit`,
 which defaults to 1000, because a tool result has to fit in a model's context.
@@ -348,8 +372,8 @@ when none is. Vendure does either without reporting it, so the tool reports it i
 
 - A shipping quote carries no currency of its own, so the tool takes the currency from the cart the quote was
   calculated for.
-- Anything a shipping calculator attached to the quote under `metadata` or `customFields` is returned unchanged
-  alongside the price fields.
+- Anything a shipping calculator attached to the quote under `metadata` is returned unchanged alongside the
+  price fields. Its `customFields` follow the [custom field rules](#custom-fields).
 - Each method lists its `options`, cheapest first. A method whose calculator returns several options, such as
   carrier services, needs the chosen option's `code` passed to `set_shipping_method` as `optionCode`. Without it the
   cheapest option is used.
@@ -419,14 +443,14 @@ Refunds the selected payment.
 
 - Holds `UpdateCustomerGroup` rather than `ReadCustomer`, so it returns the customer id and the customer's
   groups, and nothing else about the customer.
-- Refuses a customer id that does not resolve in the active channel, instead of reporting a group the customer
+- Refuses a customer id that does not resolve in the active store, instead of reporting a group the customer
   was never added to.
 
 ### `get_stock_levels` and `adjust_stock`
 
 - Both answer with one entry per stock location, carrying `stockLocationId`, `stockLocationName`, `stockOnHand`
   and `stockAllocated`.
-- `adjust_stock` refuses a stock location that is not in the administrator's active channel.
+- `adjust_stock` refuses a stock location that is not in the administrator's active store.
 
 ### `list_stock_reservations` and `release_stock_reservation`
 
@@ -434,7 +458,7 @@ Refunds the selected payment.
   [Stock reservations](/guides/core-concepts/stock-control/#stock-reservations).
 - `list_stock_reservations` answers with the active reservations, soonest to expire first. Each one carries `id`,
   `quantity`, `expiresAt`, `sellerId`, and either `orderId` and `orderLineId` or a `holder`.
-- `release_stock_reservation` refuses a reservation whose variant is not in the administrator's active channel. The
+- `release_stock_reservation` refuses a reservation whose variant is not in the administrator's active store. The
   reservation of an active cart comes back when the cart changes next, if there is stock.
 
 ### `upload_asset`
@@ -477,7 +501,7 @@ Refunds the selected payment.
 ### `check_store`
 
 - Runs the same check as the Admin API `storeReadiness` query and returns the same report: `ready`, and a list of
-  findings. Each finding has a code such as `store.tax.no-rate`, a severity, the channel, zone, country or tax
+  findings. Each finding has a code such as `store.tax.no-rate`, a severity, the store, zone, country or tax
   category it is about, and fixes given as admin tool calls with their input.
 - `ready` is false when any finding has the severity `ERROR`. Warnings, such as the default superadmin password,
   do not stop an order.

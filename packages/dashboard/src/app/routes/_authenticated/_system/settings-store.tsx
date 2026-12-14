@@ -1,6 +1,6 @@
+import { IdentifierDisplay } from '@/vdb/components/data-display/identifier.js';
 import { JsonViewer } from '@/vdb/components/data-display/json-viewer.js';
 import { DataTable } from '@/vdb/components/data-table/data-table.js';
-import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -54,13 +54,23 @@ type FieldDefinition = ResultOf<
 
 const fieldDefinitionsQueryKey = ['settingsStoreFieldDefinitions'] as const;
 
-const scopeBadgeVariant: Record<string, 'default' | 'outline'> = {
-    GLOBAL: 'default',
-    USER: 'default',
-    CHANNEL: 'outline',
-    USER_AND_CHANNEL: 'default',
-    CUSTOM: 'outline',
-};
+// Every entry has a scope, so it reads as plain words, not a chip.
+function ScopeLabel({ scopeType }: Readonly<{ scopeType: string }>) {
+    switch (scopeType) {
+        case 'GLOBAL':
+            return <Trans>Global</Trans>;
+        case 'USER':
+            return <Trans>User</Trans>;
+        case 'STORE':
+            return <Trans>Store</Trans>;
+        case 'USER_AND_STORE':
+            return <Trans>User & Store</Trans>;
+        case 'CUSTOM':
+            return <Trans>Custom</Trans>;
+        default:
+            return <>{scopeType}</>;
+    }
+}
 
 function ValueCell({ field, onSave }: { field: FieldDefinition; onSave: (value: any) => void }) {
     const value = field.currentValue;
@@ -114,17 +124,13 @@ function JsonValueDialog({
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger
                 render={
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="max-w-[300px] justify-start gap-2 font-mono text-xs"
-                    />
+                    <Button variant="outline" size="sm" className="max-w-[300px] justify-start font-mono" />
                 }
             >
                 <Braces className="size-3.5 shrink-0" />
                 <span className="truncate">{truncated}</span>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent size="xl">
                 <DialogHeader>
                     <DialogTitle>
                         <code>{fieldKey}</code>
@@ -197,13 +203,15 @@ function InlineEditValue({ value, onSave }: { value: any; onSave: (value: any) =
 
     if (!editing) {
         return (
-            <button
+            <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={startEditing}
-                className="text-left hover:bg-muted rounded px-1 py-0.5 cursor-pointer w-full min-h-[1.5rem]"
+                className="w-full justify-start"
             >
-                {formatDisplayValue(value)}
-            </button>
+                <span className="truncate">{formatDisplayValue(value)}</span>
+            </Button>
         );
     }
 
@@ -287,30 +295,19 @@ export function createSettingsStoreColumns(
         columnHelper.accessor('key', {
             header: labels.key,
             meta: { fieldInfo: { type: 'String' } },
-            cell: ({ row }) => (
-                <CopyableText value={row.original.key}>
-                    <code className="text-xs">{row.original.key}</code>
-                </CopyableText>
-            ),
+            cell: ({ row }) => <IdentifierDisplay value={row.original.key} />,
         }),
         columnHelper.accessor('currentValue', {
             header: labels.value,
             enableColumnFilter: false,
             cell: ({ row }) => (
-                <ValueCell
-                    field={row.original}
-                    onSave={newValue => onSetValue(row.original, newValue)}
-                />
+                <ValueCell field={row.original} onSave={newValue => onSetValue(row.original, newValue)} />
             ),
         }),
         columnHelper.accessor('scopeType', {
             header: labels.scope,
             enableColumnFilter: false,
-            cell: ({ row }) => (
-                <Badge variant={scopeBadgeVariant[row.original.scopeType] ?? 'outline'}>
-                    {row.original.scopeType}
-                </Badge>
-            ),
+            cell: ({ row }) => <ScopeLabel scopeType={row.original.scopeType} />,
         }),
         columnHelper.accessor('readonly', {
             header: labels.readonly,
@@ -390,8 +387,8 @@ function SettingsStorePage() {
                                 options: [
                                     { label: 'Global', value: 'GLOBAL' },
                                     { label: 'User', value: 'USER' },
-                                    { label: 'Channel', value: 'CHANNEL' },
-                                    { label: 'User & Channel', value: 'USER_AND_CHANNEL' },
+                                    { label: 'Store', value: 'STORE' },
+                                    { label: 'User & Store', value: 'USER_AND_STORE' },
                                     { label: 'Custom', value: 'CUSTOM' },
                                 ],
                             },

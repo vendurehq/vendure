@@ -10,6 +10,7 @@ import {
 import { FullWidthPageBlock } from '@/vdb/framework/layout-engine/page-layout.js';
 import { Trans } from '@lingui/react/macro';
 import { PanelLeftOpen } from 'lucide-react';
+
 import { CollectionContentsTable } from './collection-contents-table.js';
 
 export interface CollectionContentsSheetProps {
@@ -29,7 +30,7 @@ export function CollectionContentsSheet({
                 {children}
                 <PanelLeftOpen className="w-4 h-4" />
             </SheetTrigger>
-            <SheetContent className="min-w-[90vw] lg:min-w-[800px]">
+            <SheetContent size="xl">
                 <SheetHeader>
                     <SheetTitle>
                         <Trans>Collection contents for {collectionName}</Trans>

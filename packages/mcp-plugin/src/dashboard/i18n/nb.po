@@ -124,6 +124,7 @@ msgstr "Dette målet er på den lokale maskinen. Alle programmer som kjører på
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Dette tilbakekaller klientens tilgang umiddelbart. Klienten må autorisere på nytt for å koble til igjen."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Tid"
 

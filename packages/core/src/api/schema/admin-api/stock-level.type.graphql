@@ -7,12 +7,12 @@ type StockLevel implements Node {
     stockAllocated: Int!
     """
     Whether inventory is tracked for this ProductVariant at this StockLocation. INHERIT defers to
-    the ProductVariant's `trackInventory`, and then to the Channel's.
+    the ProductVariant's `trackInventory`, and then to the Store's.
     """
     trackInventory: GlobalFlag!
     """
-    Whether inventory is tracked at this StockLevel in the active Channel, with INHERIT resolved
-    against the ProductVariant and the Channel.
+    Whether inventory is tracked at this StockLevel in the active Store, with INHERIT resolved
+    against the ProductVariant and the Store.
     """
     tracksInventory: Boolean!
     stockLocation: StockLocation!

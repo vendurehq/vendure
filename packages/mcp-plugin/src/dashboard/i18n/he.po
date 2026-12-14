@@ -124,6 +124,7 @@ msgstr "יעד זה נמצא במחשב המקומי. כל יישום שפועל
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "פעולה זו מבטלת מיד את גישת הלקוח. הלקוח יצטרך לאשר שוב כדי להתחבר מחדש."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "שעה"
 

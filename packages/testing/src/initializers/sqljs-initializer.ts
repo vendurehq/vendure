@@ -15,7 +15,10 @@ export class SqljsInitializer implements TestDbInitializer<DriverOptions<'sqljs'
      * step and before the server is shut down. Can resolve occasional race condition issues with
      * the job queue.
      */
-    constructor(private dataDir: string, private postPopulateTimeoutMs: number = 0) {}
+    constructor(
+        private dataDir: string,
+        private postPopulateTimeoutMs: number = 0,
+    ) {}
 
     async init(
         testFileName: string,

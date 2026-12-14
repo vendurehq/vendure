@@ -6,7 +6,6 @@ import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { VendureStartupError } from '../../common/error/vendure-startup-error';
 import { BuyerVisibilityStrategy } from '../../config/catalog/buyer-visibility-strategy';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
-import { Channel } from '../../entity/channel/channel.entity';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -109,9 +108,7 @@ function setUp(
             name: entity.name,
             tableName: entity.name.toLowerCase(),
             findColumnWithPropertyPath: (name: string) =>
-                entities.get(entity)?.includes(name)
-                    ? { propertyPath: name, databaseName: name }
-                    : undefined,
+                entities.get(entity)?.includes(name) ? { propertyPath: name, databaseName: name } : undefined,
         }),
     };
     const transactionSubscriber = { awaitRelease: vi.fn(async (queryRunner: unknown) => queryRunner) };
@@ -318,7 +315,6 @@ describe('BuyerVisibilityService', () => {
             const { service } = setUp([]);
             const shopCtx = new RequestContext({
                 apiType: 'shop',
-                channel: new Channel(),
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
             });
@@ -361,20 +357,24 @@ describe('BuyerVisibilityService', () => {
         const contextOf = (apiType: 'shop' | 'admin', token?: string) =>
             new RequestContext({
                 apiType,
-                channel: new Channel(),
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
                 session: token ? ({ token } as any) : undefined,
             });
 
-        it('caches a buyer without a Customer for each Shop API session', async () => {
-            const { service, cache } = setUp([catalogs()]);
+        it('shares one cache entry between the Shop API sessions of buyers without a Customer', async () => {
+            // A cache entry for each guest session would fill the cache with crawler sessions
+            const strategyA = catalogs();
+            const { service, cache } = setUp([strategyA]);
             await service.getVisibility(contextOf('shop', 'token-a'), { buyer: buyer() });
+            await service.getVisibility(contextOf('shop', 'token-b'), { buyer: buyer() });
+            expect(cache.set).toHaveBeenCalledTimes(1);
             expect(cache.set).toHaveBeenCalledWith(
-                expect.stringContaining(':session:'),
+                expect.stringContaining(':guest:'),
                 expect.anything(),
                 expect.anything(),
             );
+            expect(strategyA.getVisibility).toHaveBeenCalledTimes(1);
         });
 
         it('does not share the cache of a buyer without a Customer outside the Shop API', async () => {

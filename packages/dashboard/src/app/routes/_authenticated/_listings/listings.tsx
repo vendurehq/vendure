@@ -1,10 +1,10 @@
-import { Badge } from '@/vdb/components/ui/badge.js';
+import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
 import { ListingStatusActions } from './components/listing-status-actions.js';
@@ -84,37 +84,41 @@ function ListingsPage() {
             customizeColumns={{
                 productVariant: {
                     header: () => <Trans>Variant</Trans>,
-                    meta: { dependencies: ['productVariantId'] },
+                    // The column that names the row takes the width the others leave
+                    meta: { dependencies: ['productVariantId'], width: '100%', minWidth: '9.25rem' },
                     cell: ({ row }) => {
                         const variant = row.original.productVariant;
                         if (!variant) {
                             return <span>{row.original.productVariantId}</span>;
                         }
                         return (
-                            <div className="flex flex-col">
-                                <Link
-                                    to="/product-variants/$id"
-                                    params={{ id: variant.id }}
-                                    className="hover:underline font-medium"
-                                >
-                                    {variant.name}
-                                </Link>
-                                {variant.sku ? (
-                                    <span className="text-xs text-muted-foreground">{variant.sku}</span>
-                                ) : null}
-                            </div>
+                            <DetailPageButton
+                                href={`/product-variants/${variant.id}`}
+                                label={
+                                    <span className="flex flex-col">
+                                        <span>{variant.name}</span>
+                                        {variant.sku ? (
+                                            <span className="text-xs text-muted-foreground">
+                                                {variant.sku}
+                                            </span>
+                                        ) : null}
+                                    </span>
+                                }
+                            />
                         );
                     },
                 },
                 seller: {
                     header: () => <Trans>Seller</Trans>,
+                    meta: { width: '12rem' },
                     cell: ({ row }) => {
                         const seller = row.original.seller;
-                        return seller ? <Badge variant="outline">{seller.name}</Badge> : null;
+                        return seller ? seller.name : null;
                     },
                 },
                 storeId: {
                     header: () => <Trans>Store</Trans>,
+                    meta: { width: '10rem' },
                     cell: ({ row, table }) => {
                         const pageStoreIdsKey = Array.from(
                             new Set(
@@ -137,13 +141,14 @@ function ListingsPage() {
                 },
                 status: {
                     header: () => <Trans>Status</Trans>,
+                    meta: { width: '8rem', contentInset: 'status-badge' },
                     cell: ({ row }) => <ListingStatusBadge status={row.original.status} />,
                 },
             }}
             additionalColumns={{
                 actions: {
                     header: () => <Trans>Actions</Trans>,
-                    meta: { dependencies: ['status', 'storeId', 'sellerId'] },
+                    meta: { dependencies: ['status', 'storeId', 'sellerId'], width: '12rem' },
                     cell: ({ row }) => {
                         const listing = row.original;
                         const actions = getAllowedActions(listing);

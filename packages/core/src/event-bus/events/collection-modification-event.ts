@@ -16,7 +16,11 @@ import { VendureEvent } from '../vendure-event';
  * @docsPage Event Types
  */
 export class CollectionModificationEvent extends VendureEvent {
-    constructor(public ctx: RequestContext, public collection: Collection, public productVariantIds: ID[]) {
+    constructor(
+        public ctx: RequestContext,
+        public collection: Collection,
+        public productVariantIds: ID[],
+    ) {
         super();
     }
 }

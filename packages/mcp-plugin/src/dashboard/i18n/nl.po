@@ -124,6 +124,7 @@ msgstr "Deze bestemming bevindt zich op de lokale machine. Elke applicatie die o
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Hiermee wordt de toegang van de client onmiddellijk ingetrokken. De client moet opnieuw autoriseren om opnieuw verbinding te maken."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Tijd"
 

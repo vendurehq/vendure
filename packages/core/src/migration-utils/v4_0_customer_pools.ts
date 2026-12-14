@@ -3,10 +3,14 @@ import { DataSource, EntityMetadata, QueryRunner, Table, TableColumn } from 'typ
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
-import { Channel } from '../entity/channel/channel.entity';
+import { CustomerGroup } from '../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
+import { Customer } from '../entity/customer/customer.entity';
 import { getPoolScopedEntities } from '../entity/pool/pool-scoped-registry';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 
+import { escTable, qualifiedTableName } from './migration-sql';
+import { V3Channel } from './v3-channels';
 import {
     addTo,
     ChannelPools,
@@ -71,13 +75,16 @@ export interface CustomerPoolsMigrationOptions {
      * @description
      * Returns the code of the CustomerPool for the Store of the given Channel. Channels which
      * return the same code share one customer base. The pools are created if they do not exist,
-     * and each Store is moved to the pool of its Channel. The Channel is loaded with its Seller
-     * and its default zones.
+     * and each Store is moved to the pool of its Channel. The Channel is a row of the v3
+     * `channel` table, with its Seller and its default zones: see {@link V3Channel}.
+     *
+     * When running with `dryRun: true` before the v4 schema migration, the row has the v3 columns
+     * only, so the columns which the v4 migration adds, such as `trackInventory`, are missing.
      *
      * Without it, every Customer and CustomerGroup goes to the default pool, and the Stores stay
      * on the pools they are on, which is the default pool after migrateChannelsToStores().
      */
-    poolForChannel?: (channel: Channel) => string | Promise<string>;
+    poolForChannel?: (channel: V3Channel) => string | Promise<string>;
     /**
      * @description
      * Pre-v4 versions join every Customer to the default Channel, so that membership does not show
@@ -308,31 +315,34 @@ export async function runCustomerPoolsMigration(
     const dryRun = options.dryRun ?? false;
     const columns = await loadPoolColumns(queryRunner, dryRun);
     const sql = new Sql(queryRunner);
-    const pools = await loadChannelPools(
-        queryRunner,
-        options.poolForChannel,
-        options.defaultChannelIsStorefront ?? true,
-    );
-    const data = await loadCustomerData(
-        sql,
-        columns.every(c => c.oldColumn),
-    );
-    const plan = planMigration(data, pools);
-    const result = summarize(plan, data, pools, columns, options);
-    if (plan.splits.length) {
-        assertCanCopyRows(queryRunner);
-    }
-    const journal = new SplitJournal(sql);
-    if (await journal.exists()) {
-        await journal.assertSamePools(pools.byChannel);
-    }
-    if (!dryRun) {
-        const poolIds = new PoolIds(queryRunner);
-        if (options.poolForChannel) {
-            await moveStores(sql, pools, poolIds);
+    let result: CustomerPoolsMigrationResult;
+    if (!options.poolForChannel) {
+        result = await runDefaultPoolFastPath(queryRunner, sql, columns, dryRun);
+    } else {
+        const pools = await loadChannelPools(
+            queryRunner,
+            options.poolForChannel,
+            options.defaultChannelIsStorefront ?? true,
+        );
+        const data = await loadCustomerData(
+            sql,
+            columns.every(c => c.oldColumn),
+        );
+        const plan = planMigration(data, pools);
+        result = summarize(plan, data, pools, columns, options);
+        if (plan.splits.length) {
+            assertCanCopyRows(queryRunner);
         }
-        await applyPlan(sql, journal, plan, pools, poolIds, options, queryRunner, stopForTest);
-        await fillAndRequirePools(queryRunner, columns, await poolIds.get(pools.fallbackPool));
+        const journal = new SplitJournal(sql);
+        if (await journal.exists()) {
+            await journal.assertSamePools(pools.byChannel);
+        }
+        if (!dryRun) {
+            const poolIds = new PoolIds(queryRunner);
+            await moveStores(sql, pools, poolIds);
+            await applyPlan(sql, journal, plan, pools, poolIds, options, queryRunner, stopForTest);
+            await fillAndRequirePools(queryRunner, columns, await poolIds.get(pools.fallbackPool));
+        }
     }
     console.log(
         `Customer pools${dryRun ? ' (dry run)' : ''}: ${JSON.stringify(result.customersByPool)} Customers by ` +
@@ -342,6 +352,93 @@ export async function runCustomerPoolsMigration(
             `CustomerGroups spanning pools`,
     );
     return result;
+}
+
+/**
+ * SQL-only fast path when `poolForChannel` is omitted: every unpooled Customer, CustomerGroup and
+ * pool-scoped row goes to the default pool, so nothing is split and we never load Customers or
+ * Orders into Node memory.
+ */
+async function runDefaultPoolFastPath(
+    queryRunner: QueryRunner,
+    sql: Sql,
+    columns: PoolColumn[],
+    dryRun: boolean,
+): Promise<CustomerPoolsMigrationResult> {
+    const journal = new SplitJournal(sql);
+    if (await journal.exists()) {
+        const pools = await loadChannelPools(queryRunner, undefined, true);
+        await journal.assertSamePools(pools.byChannel);
+    }
+    const customerCol = columns.find(c => c.metadata.target === Customer);
+    const groupCol = columns.find(c => c.metadata.target === CustomerGroup);
+    const customerTable = sql.t('customer');
+    const unpooledCustomerWhere = customerCol?.oldColumn
+        ? `c.${sql.c(customerCol.column.databaseName)} IS NULL`
+        : '1 = 1';
+    const hasLegacyMembership = await queryRunner.hasTable(
+        qualifiedTableName(queryRunner, 'customer_channels_channel'),
+    );
+    const withoutChannel = hasLegacyMembership
+        ? Number(
+              (
+                  await sql.query(
+                      `SELECT COUNT(*) AS ${sql.c('count')} FROM ${customerTable} c
+                       WHERE ${unpooledCustomerWhere}
+                         AND NOT EXISTS (
+                             SELECT 1 FROM ${sql.t('customer_channels_channel')} m
+                             WHERE m.${sql.c('customerId')} = c.${sql.c('id')}
+                         )`,
+                  )
+              )[0].count,
+          )
+        : (customerCol?.count ?? 0);
+    const unpooledFilter = customerCol?.oldColumn
+        ? ` AND ${sql.c(customerCol.column.databaseName)} IS NULL`
+        : '';
+    const unpooledFilterC = customerCol?.oldColumn
+        ? ` AND c.${sql.c(customerCol.column.databaseName)} IS NULL`
+        : '';
+    const duplicateRows: Array<{ id: any; emailAddress: string }> = await sql.query(
+        `SELECT c.${sql.c('id')} AS ${sql.c('id')}, LOWER(c.${sql.c('emailAddress')}) AS ${sql.c('emailAddress')}
+         FROM ${customerTable} c
+         INNER JOIN (
+             SELECT LOWER(${sql.c('emailAddress')}) AS ${sql.c('email')}
+             FROM ${customerTable}
+             WHERE ${sql.c('deletedAt')} IS NULL${unpooledFilter}
+             GROUP BY LOWER(${sql.c('emailAddress')})
+             HAVING COUNT(*) > 1
+         ) d ON LOWER(c.${sql.c('emailAddress')}) = d.${sql.c('email')}
+         WHERE c.${sql.c('deletedAt')} IS NULL${unpooledFilterC}
+         ORDER BY c.${sql.c('id')}`,
+    );
+    const byEmail = new Map<string, string[]>();
+    for (const row of duplicateRows) {
+        addTo(byEmail, row.emailAddress, String(row.id));
+    }
+    if (!dryRun) {
+        const poolIds = new PoolIds(queryRunner);
+        const defaultPoolId = await poolIds.get(DEFAULT_CUSTOMER_POOL_CODE);
+        await fillAndRequirePools(queryRunner, columns, defaultPoolId);
+    }
+    const unpooledCustomers = customerCol?.count ?? 0;
+    const unpooledGroups = groupCol?.count ?? 0;
+    return {
+        dryRun,
+        assigned: Object.fromEntries(columns.map(c => [c.metadata.tableName, c.count])),
+        customersByPool: unpooledCustomers > 0 ? { [DEFAULT_CUSTOMER_POOL_CODE]: unpooledCustomers } : {},
+        customerGroupsByPool: unpooledGroups > 0 ? { [DEFAULT_CUSTOMER_POOL_CODE]: unpooledGroups } : {},
+        storesByPool: {},
+        withoutChannel,
+        split: 0,
+        copiesCreated: 0,
+        duplicateEmails: [...byEmail].map(([emailAddress, customerIds]) => ({
+            pool: DEFAULT_CUSTOMER_POOL_CODE,
+            emailAddress,
+            customerIds,
+        })),
+        customerGroupsSpanningPools: [],
+    };
 }
 
 type PoolColumn = {
@@ -367,7 +464,7 @@ async function loadPoolColumns(queryRunner: QueryRunner, dryRun: boolean): Promi
         }
         const where = oldColumn ? ` WHERE ${esc(column.databaseName)} IS NULL` : '';
         const [{ count }] = await queryRunner.query(
-            `SELECT COUNT(*) AS ${esc('count')} FROM ${esc(metadata.tablePath)}${where}`,
+            `SELECT COUNT(*) AS ${esc('count')} FROM ${escTable(queryRunner, metadata.tablePath)}${where}`,
         );
         result.push({ metadata, column, table, oldColumn, count: Number(count) });
     }
@@ -604,7 +701,7 @@ async function fillAndRequirePools(queryRunner: QueryRunner, columns: PoolColumn
         if (!table || !oldColumn) {
             continue;
         }
-        const tableName = esc(metadata.tablePath);
+        const tableName = escTable(queryRunner, metadata.tablePath);
         const poolId = esc(column.databaseName);
         const [{ count }] = await queryRunner.query(
             `SELECT COUNT(*) AS ${esc('count')} FROM ${tableName} WHERE ${poolId} IS NULL`,
@@ -648,7 +745,7 @@ export async function assertCustomerPoolsMigrated(queryRunner: QueryRunner): Pro
         }
         const esc = (name: string) => queryRunner.connection.driver.escape(name);
         const rows = await queryRunner.query(
-            `SELECT 1 AS ${esc('found')} FROM ${esc(metadata.tablePath)} WHERE ${esc(column.databaseName)} IS NULL LIMIT 1`,
+            `SELECT 1 AS ${esc('found')} FROM ${escTable(queryRunner, metadata.tablePath)} WHERE ${esc(column.databaseName)} IS NULL LIMIT 1`,
         );
         if (rows.length) {
             throw new Error(`Some rows of ${metadata.tablePath} have no CustomerPool. ${MIGRATION_HELP}`);
@@ -672,7 +769,7 @@ export async function assertNoCustomersWithoutPoolToSynchronize(queryRunner: Que
             continue;
         }
         const rows = await queryRunner.query(
-            `SELECT 1 AS ${esc('found')} FROM ${esc(metadata.tablePath)} LIMIT 1`,
+            `SELECT 1 AS ${esc('found')} FROM ${escTable(queryRunner, metadata.tablePath)} LIMIT 1`,
         );
         if (rows.length) {
             throw new Error(

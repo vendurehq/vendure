@@ -14,9 +14,10 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
-import { DEFAULT_CHANNEL_CODE, NEW_ENTITY_PATH } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE, NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -40,13 +41,14 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+
 import { CustomerAddressCard } from './components/customer-address-card.js';
 import { CustomerAddressForm } from './components/customer-address-form.js';
 import { CustomerHistoryContainer } from './components/customer-history/customer-history-container.js';
 import { customerHistoryQueryKey } from './components/customer-history/use-customer-history.js';
 import { CustomerOrderTable } from './components/customer-order-table.js';
-import { CustomerStatusBadge } from './components/customer-status-badge.js';
 import { CustomerPoolBadge } from './components/customer-pool-badge.js';
+import { CustomerStatusBadge } from './components/customer-status-badge.js';
 import {
     addCustomerToGroupDocument,
     createCustomerAddressDocument,
@@ -71,6 +73,25 @@ function errorResultDescription(result: { message: string; validationErrorMessag
 
 export const Route = createFileRoute('/_authenticated/_customers/customers_/$id')({
     component: CustomerDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 3 },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'Customer',
+                },
+                { column: 'main', blockId: 'addresses', content: 'list', rows: 7, title: true },
+                { column: 'main', blockId: 'orders', content: 'table' },
+                { column: 'main', blockId: 'history', content: 'list', rows: 4, title: true },
+                { column: 'side', blockId: 'status', content: 'list', rows: 1, title: true },
+                { column: 'side', blockId: 'groups', content: 'list', rows: 1, title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: () =>
@@ -94,7 +115,7 @@ function CustomerDetailPage() {
     // With several customer pools, a Customer belongs to the pool of the Store it is created in.
     // Creating one in the default Store is rarely what is meant.
     const creatingInDefaultCustomerBase =
-        creatingNewEntity && hasSeveralCustomerPools && store?.code === DEFAULT_CHANNEL_CODE;
+        creatingNewEntity && hasSeveralCustomerPools && store?.code === V3_DEFAULT_CHANNEL_CODE;
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [newAddressOpen, setNewAddressOpen] = useState(false);
@@ -224,8 +245,8 @@ function CustomerDetailPage() {
                         <Alert className="mb-4">
                             <AlertDescription>
                                 <Trans>
-                                    This customer will belong to the default channel's customer base. To
-                                    create a customer for another storefront, switch to that channel first.
+                                    This customer will belong to the default Store's customer pool. To create
+                                    a customer for another storefront, switch to that Store first.
                                 </Trans>
                             </AlertDescription>
                         </Alert>
@@ -234,7 +255,7 @@ function CustomerDetailPage() {
                         <FormFieldWrapper
                             control={form.control}
                             name="title"
-                            label={<Trans>Title</Trans>}
+                            label={<Trans context="customer">Title</Trans>}
                             render={({ field }) => <Input {...field} />}
                         />
                         <div></div>
@@ -436,10 +457,10 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
                         </Trans>
                     </DialogDescription>
                 </DialogHeader>
-                <div className="flex flex-col gap-2">
-                    <Label htmlFor="verify-password">
+                <Field data-invalid={!!error || undefined}>
+                    <FieldLabel htmlFor="verify-password">
                         <Trans>Password</Trans>
-                    </Label>
+                    </FieldLabel>
                     <Input
                         id="verify-password"
                         type="password"
@@ -451,18 +472,14 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
                             setError(undefined);
                         }}
                     />
-                    <p className="text-muted-foreground text-sm">
+                    <FieldDescription>
                         <Trans>
                             Needed only for a customer who has no password yet, since that account cannot be
                             logged into. Leave empty for a customer who already has one.
                         </Trans>
-                    </p>
-                    {error && (
-                        <p className="text-destructive text-sm" data-testid="verify-account-error">
-                            {error}
-                        </p>
-                    )}
-                </div>
+                    </FieldDescription>
+                    {error && <FieldError data-testid="verify-account-error">{error}</FieldError>}
+                </Field>
                 <DialogFooter>
                     <DialogClose render={<Button type="button" variant="secondary" />}>
                         <Trans>Cancel</Trans>

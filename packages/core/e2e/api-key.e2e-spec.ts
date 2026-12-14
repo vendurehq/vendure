@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     DeletionResult,
     HistoryEntryType,
@@ -7,9 +9,6 @@ import {
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
 import { createAdministratorDocument, setAdministratorEnabledDocument } from './graphql/shared-definitions';
@@ -145,7 +144,7 @@ describe('ApiKey resolver', () => {
         // (1/4): Successfully read
 
         const readOk01 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
-        expect(readOk01?.data?.activeScope?.store?.code).toBe('__default_channel__');
+        expect(readOk01?.data?.activeScope?.store?.code).toBe('default-store');
 
         // (2/4): Fail to read due to rotation of key
 
@@ -158,7 +157,7 @@ describe('ApiKey resolver', () => {
 
         fetchConfig.headers[String(config.authOptions.apiKeyHeaderKey)] = rotate.rotateApiKey.apiKey;
         const readOk02 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
-        expect(readOk02?.data?.activeScope?.store?.code).toBe('__default_channel__');
+        expect(readOk02?.data?.activeScope?.store?.code).toBe('default-store');
 
         // (4/4): Fail to read due to deletion
 

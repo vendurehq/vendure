@@ -35,11 +35,10 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
 
     onApplicationBootstrap() {
         // Placing an order in a Store links its Customer to the Store.
-        // TODO(v4-channels P5-2): provisional: a link is made on creation, order placement and sign-in (unless the strategy declines), and grants Authenticated.
+        // A link is made on creation, order placement and sign-in (unless the strategy declines), and grants Authenticated.
         this.eventBus.ofType(OrderPlacedEvent).subscribe(event => {
             const customerId = event.order.customerId ?? event.order.customer?.id;
-            // TODO(v4-channels P3-2): link to the order's Store (order.storeId) once orders record it; the context's Store is the order's Channel under the shim.
-            const storeId = event.ctx.store?.id;
+            const storeId = event.order.storeId ?? event.order.store?.id;
             if (customerId != null && storeId != null) {
                 this.linkToStore(event.ctx, customerId, storeId).catch((e: any) =>
                     Logger.error(
@@ -64,14 +63,14 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
      * @description
      * Links the Customer to the Store, by default the Store of the context. It does nothing when the
      * Customer is linked already, or when the context has no Store, as a global context in an
-     * installation with several Stores.
-     *
-     * The caller makes sure that the Store is in the Customer's pool.
+     * installation with several Stores. Throws a `UserInputError` when the Store is in another
+     * pool than the Customer.
      */
     async linkToStore(ctx: RequestContext, customerId: ID, storeId: ID | undefined = ctx.store?.id) {
         if (storeId == null || (await this.isLinked(ctx, customerId, storeId))) {
             return;
         }
+        await this.storeLinkService.assertSamePool(ctx, Customer, customerId, storeId);
         // A link inserted by a concurrent request since the check above is kept. Both requests then
         // publish the event, which subscribers must tolerate.
         await this.storeLinkService.insertLink(ctx, CustomerStore, customerId, storeId);
@@ -135,10 +134,9 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
      * @description
      * Links the Customer of the active User to the active Store when it signs in, or makes an
      * authenticated request, there, unless the {@link CustomerStoreLinkStrategy} declines. Called
-     * by the AuthGuard when a session's active Channel changes.
+     * by the AuthGuard when a session's active Store changes.
      *
-     * A global context serves the whole pool, so it links nothing. `disableAuth` links without
-     * asking the strategy.
+     * A global context serves the whole pool, so it links nothing.
      */
     async tryLinkToActiveStore(ctx: RequestContext): Promise<void> {
         const userId = ctx.activeUserId;
@@ -159,16 +157,14 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
      * Links the Customer to the active Store, unless the {@link CustomerStoreLinkStrategy}
      * declines. Used when a Customer signs in, and when a registered account is verified.
      *
-     * A global context serves the whole pool, so it links nothing. `disableAuth` links without
-     * asking the strategy.
+     * A global context serves the whole pool, so it links nothing.
      */
     async tryLinkCustomer(ctx: RequestContext, customer: Customer): Promise<void> {
         const storeId = ctx.store?.id;
         if (storeId == null) {
             return;
         }
-        const { disableAuth, customerStoreLinkStrategy } = this.configService.authOptions;
-        if (ctx.isGlobal && !disableAuth) {
+        if (ctx.isGlobal) {
             return;
         }
         // A Customer is never linked to a Store of another pool, whatever the strategy says. There
@@ -179,7 +175,8 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
         if (await this.isLinked(ctx, customer.id, storeId)) {
             return;
         }
-        if (disableAuth || (await customerStoreLinkStrategy.canLinkCustomerToStore(ctx, customer))) {
+        const { customerStoreLinkStrategy } = this.configService.authOptions;
+        if (await customerStoreLinkStrategy.canLinkCustomerToStore(ctx, customer)) {
             await this.linkToStore(ctx, customer.id, storeId);
         }
     }

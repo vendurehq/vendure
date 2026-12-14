@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     AdjustmentType,
     ErrorCode,
@@ -37,8 +40,6 @@ import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from 
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { manualFulfillmentHandler } from '../src/config/fulfillment/manual-fulfillment-handler';
 import { orderFixedDiscount } from '../src/config/promotion/actions/order-fixed-discount-action';
 
@@ -70,7 +71,6 @@ import {
     getProductVariantListDocument,
     getStockMovementDocument,
     modifyOrderDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
     updatePromotionDocument,
     updateTaxRateDocument,
@@ -82,6 +82,7 @@ import {
     testOrderWithPaymentsFragment,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
@@ -237,6 +238,17 @@ const modifyOrderForTestDocument = adminGraphql(`
             ... on ErrorResult {
                 errorCode
                 message
+            }
+        }
+    }
+`);
+
+const getOrderWithModificationQuantitiesDocument = adminGraphql(`
+    query GetOrderWithModificationQuantities($id: ID!) {
+        order(id: $id) {
+            lines { id quantity }
+            modifications {
+                lines { orderLineId quantity }
             }
         }
     }
@@ -1021,6 +1033,31 @@ describe('Order modification', () => {
     });
 
     describe('wet run', () => {
+        const updatedAtOf = async (id: string) =>
+            (await adminClient.query(getOrderDocument, { id })).order!.updatedAt;
+        // OSS-1836: a tool that reads the orders priced since a point in time relies on the
+        // order's updatedAt moving whenever its prices are recalculated.
+        it('moves updatedAt when the modification leaves the totals as they were', async () => {
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 1 },
+            ]);
+            const before = await updatedAtOf(order.id);
+            await new Promise(resolve => setTimeout(resolve, 1100));
+
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    surcharges: [{ price: 0, priceIncludesTax: false, description: 'Free gift wrap' }],
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+
+            const after = await updatedAtOf(order.id);
+            expect(new Date(after).getTime()).toBeGreaterThan(new Date(before).getTime());
+        });
+
         async function assertModifiedOrderIsPersisted(order: OrderWithModificationsFragment) {
             const { order: order2 } = await adminClient.query(getOrderDocument, {
                 id: order.id,
@@ -1062,6 +1099,33 @@ describe('Order modification', () => {
             ]);
 
             await assertModifiedOrderIsPersisted(modifyOrder);
+        });
+
+        // #6283 — adding to an existing line records the amount added.
+        it('records the quantity added to an existing OrderLine', async () => {
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 2 },
+            ]);
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    addItems: [{ productVariantId: 'T_1', quantity: 1 }],
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+            const { order: persistedOrder } = await adminClient.query(
+                getOrderWithModificationQuantitiesDocument,
+                {
+                    id: order.id,
+                },
+            );
+            const [line] = order.lines;
+            expect(persistedOrder!.lines).toHaveLength(1);
+            expect(persistedOrder!.lines[0]).toMatchObject({ id: line.id, quantity: 3 });
+            expect(persistedOrder!.modifications).toHaveLength(1);
+            expect(persistedOrder!.modifications[0].lines).toEqual([{ orderLineId: line.id, quantity: 1 }]);
         });
 
         it('adjustOrderLines up', async () => {
@@ -1822,12 +1886,7 @@ describe('Order modification', () => {
         }
 
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: 'T_1',
-                    pricesIncludeTax: true,
-                },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
         });
 
         it('without promotion', async () => {
@@ -3938,7 +3997,7 @@ describe('Order modification', () => {
                 ]);
                 try {
                     const order = await createDiscountedOrderInModifyingState(2);
-                    // The frozen Order carries one Promotion which is still active in the Channel
+                    // The frozen Order carries one Promotion which is still active in the Store
                     // and one which is not.
                     await disablePromotion(secondPromoId);
 
@@ -3964,7 +4023,7 @@ describe('Order modification', () => {
         // #890 — after a quantity drop, a percentage order discount is that percentage of what is left
         describe('a 10% order discount after a quantity drop', () => {
             // The football's price depends on the tests before this one, so the exact amounts are
-            // computed from the line's net price. The Channel's prices exclude tax, so the discount
+            // computed from the line's net price. The Market's prices exclude tax, so the discount
             // is net, and roundMoney() rounds each amount once.
             async function dropToOneUnit(
                 freezePromotions: boolean | undefined,

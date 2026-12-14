@@ -393,50 +393,6 @@ type BuyerVisibility {
 }`}
 </GraphQLDoc>
 
-<a name="channel"></a>
-
-## Channel
-
-<GraphQLDoc
-  type="type"
-  typeName="Channel"
-  typeLinks={{
-    ID: '/reference/graphql-api/shop/object-types#id',
-    DateTime: '/reference/graphql-api/shop/object-types#datetime',
-    String: '/reference/graphql-api/shop/object-types#string',
-    Zone: '/reference/graphql-api/shop/object-types#zone',
-    LanguageCode: '/reference/graphql-api/shop/enums#languagecode',
-    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
-    Boolean: '/reference/graphql-api/shop/object-types#boolean',
-    Int: '/reference/graphql-api/shop/object-types#int',
-    Seller: '/reference/graphql-api/shop/object-types#seller',
-    JSON: '/reference/graphql-api/shop/object-types#json',
-  }}
->
-{`type Channel {
-  id: ID!
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  code: String!
-  token: String!
-  defaultTaxZone: Zone
-  defaultShippingZone: Zone
-  defaultLanguageCode: LanguageCode!
-  availableLanguageCodes: [LanguageCode!]
-  defaultCurrencyCode: CurrencyCode!
-  availableCurrencyCodes: [CurrencyCode!]!
-  """Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose \`trackInventory\` is \`INHERIT\`. Since 4.0.0"""
-  trackInventory: Boolean
-  """The stock level below which a ProductVariant with \`useGlobalOutOfStockThreshold\` may not be sold in this Channel. Since 4.0.0"""
-  outOfStockThreshold: Int
-  pricesIncludeTax: Boolean!
-  """The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"""
-  taxCountryCode: String
-  seller: Seller
-  customFields: JSON
-}`}
-</GraphQLDoc>
-
 <a name="charge"></a>
 
 ## Charge
@@ -821,38 +777,14 @@ type CouponCodeLimitError {
   typeLinks={{
     ID: '/reference/graphql-api/shop/object-types#id',
     String: '/reference/graphql-api/shop/object-types#string',
-    CurrentUserChannel: '/reference/graphql-api/shop/object-types#currentuserchannel',
     CurrentUserScopes: '/reference/graphql-api/shop/object-types#currentuserscopes',
   }}
 >
 {`type CurrentUser {
   id: ID!
   identifier: String!
-  """Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion."""
-  channels: [CurrentUserChannel!]!
   """The permissions the user holds globally, per Store and per Seller."""
   scopes: CurrentUserScopes!
-}`}
-</GraphQLDoc>
-
-<a name="currentuserchannel"></a>
-
-## CurrentUserChannel
-
-<GraphQLDoc
-  type="type"
-  typeName="CurrentUserChannel"
-  typeLinks={{
-    ID: '/reference/graphql-api/shop/object-types#id',
-    String: '/reference/graphql-api/shop/object-types#string',
-    Permission: '/reference/graphql-api/shop/enums#permission',
-  }}
->
-{`type CurrentUserChannel {
-  id: ID!
-  token: String!
-  code: String!
-  permissions: [Permission!]!
 }`}
 </GraphQLDoc>
 
@@ -1754,7 +1686,7 @@ type InvalidCredentialsError {
 >
 {`"""
 Returned by \`startImpersonationSession\` when the code is unknown, has already been used, has expired,
-or was created for another Channel.
+or was created for another Store.
 """
 type InvalidImpersonationCodeError {
   errorCode: ErrorCode!
@@ -1860,6 +1792,53 @@ type InvalidImpersonationCodeError {
 {`type LocalizedString {
   languageCode: LanguageCode!
   value: String!
+}`}
+</GraphQLDoc>
+
+<a name="market"></a>
+
+## Market
+
+<GraphQLDoc
+  type="type"
+  typeName="Market"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    String: '/reference/graphql-api/shop/object-types#string',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
+    LanguageCode: '/reference/graphql-api/shop/enums#languagecode',
+    Zone: '/reference/graphql-api/shop/object-types#zone',
+    Country: '/reference/graphql-api/shop/object-types#country',
+    JSON: '/reference/graphql-api/shop/object-types#json',
+  }}
+>
+{`"""
+A region which a Store sells into, with exactly one currency. See the Market entity.
+
+@since 4.0.0
+"""
+type Market {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the Market within its Store, for example in the Market header of a request"""
+  code: String!
+  """True for the Store's default Market, the Market of requests which name none"""
+  isDefault: Boolean!
+  currencyCode: CurrencyCode!
+  defaultLanguageCode: LanguageCode!
+  availableLanguageCodes: [LanguageCode!]!
+  pricesIncludeTax: Boolean!
+  """The code of the country whose tax rate the Market's tax-inclusive prices include"""
+  taxCountryCode: String
+  defaultTaxZone: Zone
+  defaultShippingZone: Zone
+  """The countries the Market sells into. Empty means every country"""
+  countries: [Country!]!
+  customFields: JSON
 }`}
 </GraphQLDoc>
 
@@ -2400,7 +2379,7 @@ type OrderLineGroup {
   quantity: Int!
   """The Seller whose offer the kit is, or null for the shop's own offer"""
   sellerId: ID
-  """The price of one kit, excluding tax and discounts: the unit prices of the lines, each times its \`groupQuantity\`"""
+  """The price of one kit, excluding tax and discounts: the line price of each line for the units of one kit, rounded once. A fully cancelled line adds its unit price times its \`groupQuantity\`"""
   unitPrice: Money!
   """The price of one kit, including tax but excluding discounts"""
   unitPriceWithTax: Money!
@@ -3043,13 +3022,13 @@ type PriceRange {
     String: '/reference/graphql-api/shop/object-types#string',
     Asset: '/reference/graphql-api/shop/object-types#asset',
     Money: '/reference/graphql-api/shop/object-types#money',
-    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
     Offer: '/reference/graphql-api/shop/object-types#offer',
     TaxRate: '/reference/graphql-api/shop/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/shop/object-types#taxcategory',
     ProductOption: '/reference/graphql-api/shop/object-types#productoption',
     FacetValue: '/reference/graphql-api/shop/object-types#facetvalue',
     ProductVariantTranslation: '/reference/graphql-api/shop/object-types#productvarianttranslation',
+    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
     PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
     JSON: '/reference/graphql-api/shop/object-types#json',
   }}
@@ -3066,16 +3045,15 @@ type PriceRange {
   featuredAsset: Asset
   assets: [Asset!]!
   """
-  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
   
   It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
   ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: Money
-  currencyCode: CurrencyCode!
   """
-  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, with tax. It is null when the ProductVariant has no
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: Money
@@ -3098,8 +3076,10 @@ type PriceRange {
   options: [ProductOption!]!
   facetValues: [FacetValue!]!
   translations: [ProductVariantTranslation!]!
+  """The currency of \`price\` and \`priceWithTax\`: that of the active Market."""
+  currencyCode: CurrencyCode!
   """
-  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+  Whether the ProductVariant can be bought in the active Store and, if not, why. It is the
   status of the shop's own offer, as for \`price\`. Since 4.0.0
   """
   purchasable: PurchasableStatus!
@@ -3631,6 +3611,46 @@ type PurchasableStatus {
 }`}
 </GraphQLDoc>
 
+<a name="saleschannel"></a>
+
+## SalesChannel
+
+<GraphQLDoc
+  type="type"
+  typeName="SalesChannel"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    String: '/reference/graphql-api/shop/object-types#string',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+    Market: '/reference/graphql-api/shop/object-types#market',
+    JSON: '/reference/graphql-api/shop/object-types#json',
+  }}
+>
+{`"""
+Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
+
+@since 4.0.0
+"""
+type SalesChannel {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the SalesChannel within its Store"""
+  code: String!
+  """The token which Shop API requests send to name the SalesChannel"""
+  token: String!
+  """True for the Store's default SalesChannel"""
+  isDefault: Boolean!
+  """The Market of requests which name none. One of the allowed Markets"""
+  defaultMarket: Market
+  """The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"""
+  allowedMarkets: [Market!]!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
 <a name="searchreindexresponse"></a>
 
 ## SearchReindexResponse
@@ -4120,6 +4140,49 @@ type SinglePrice {
   }}
 >
 {`union StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError`}
+</GraphQLDoc>
+
+<a name="store"></a>
+
+## Store
+
+<GraphQLDoc
+  type="type"
+  typeName="Store"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    String: '/reference/graphql-api/shop/object-types#string',
+    LanguageCode: '/reference/graphql-api/shop/enums#languagecode',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+    Int: '/reference/graphql-api/shop/object-types#int',
+    Market: '/reference/graphql-api/shop/object-types#market',
+    JSON: '/reference/graphql-api/shop/object-types#json',
+  }}
+>
+{`"""
+A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+entity.
+
+@since 4.0.0
+"""
+type Store {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """A unique code which identifies the Store, for example in the Store header of a request"""
+  code: String!
+  """The language of the Store's admin contexts, which have no Market"""
+  defaultLanguageCode: LanguageCode!
+  """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
+  trackInventory: Boolean!
+  """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
+  outOfStockThreshold: Int!
+  """The Market of requests which name none"""
+  defaultMarket: Market!
+  customFields: JSON
+}`}
 </GraphQLDoc>
 
 <a name="string"></a>

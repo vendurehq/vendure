@@ -1,9 +1,8 @@
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import type { DashboardScope } from '@/vdb/utils/scope.js';
 
 const useScopeMock = vi.hoisted(() => vi.fn());
 const apiQueryMock = vi.hoisted(() => vi.fn());
@@ -15,7 +14,15 @@ import { useProductMultiSelector } from './use-product-multi-selector.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-function makeSearchItem(overrides: Partial<{ productId: string; productName: string; productVariantId: string; productVariantName: string; storeIds: string[] }> = {}) {
+function makeSearchItem(
+    overrides: Partial<{
+        productId: string;
+        productName: string;
+        productVariantId: string;
+        productVariantName: string;
+        storeIds: string[];
+    }> = {},
+) {
     return {
         enabled: true,
         productId: overrides.productId ?? 'p1',
@@ -112,9 +119,21 @@ describe('useProductMultiSelector()', () => {
     }
 
     it('searches products in Global, Store, and Seller scopes and reads storeIds', async () => {
-        const globalItem = makeSearchItem({ productId: 'p-global', productName: 'Global Laptop', storeIds: ['1', '2'] });
-        const storeItem = makeSearchItem({ productId: 'p-store', productName: 'Store Laptop', storeIds: ['2'] });
-        const sellerItem = makeSearchItem({ productId: 'p-seller', productName: 'Seller Jacket', storeIds: [] });
+        const globalItem = makeSearchItem({
+            productId: 'p-global',
+            productName: 'Global Laptop',
+            storeIds: ['1', '2'],
+        });
+        const storeItem = makeSearchItem({
+            productId: 'p-store',
+            productName: 'Store Laptop',
+            storeIds: ['2'],
+        });
+        const sellerItem = makeSearchItem({
+            productId: 'p-seller',
+            productName: 'Seller Jacket',
+            storeIds: [],
+        });
 
         apiQueryMock.mockResolvedValueOnce({ search: { totalItems: 1, items: [globalItem] } });
         await renderHook({ kind: 'GLOBAL' });

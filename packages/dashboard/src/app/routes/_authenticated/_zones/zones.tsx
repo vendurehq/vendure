@@ -5,6 +5,7 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
+
 import { DeleteZonesBulkAction } from './components/zone-bulk-actions.js';
 import { ZoneCountriesSheet } from './components/zone-countries-sheet.js';
 import { zoneListQuery } from './zones.graphql.js';
@@ -34,6 +35,8 @@ function ZoneListPage() {
             additionalColumns={{
                 regions: {
                     header: t`Regions`,
+                    // The inset of a small outline button, so the header lines up with its label.
+                    meta: { contentInset: 'calc(var(--spacing) * 2.5 + 1px)' },
                     cell: ({ row }) => (
                         <ZoneCountriesSheet zoneId={row.original.id} zoneName={row.original.name}>
                             <Trans>Edit members</Trans>

@@ -80,10 +80,7 @@ export const reactRuntimeDepNames: string[] = ['react', 'react-dom', 'react-dom/
 /**
  * The full external list for the dashboard bundle build.
  */
-export const dashboardBundleExternals: Array<string | RegExp> = [
-    ...runtimePeers,
-    ...singletonSharedDeps,
-];
+export const dashboardBundleExternals: Array<string | RegExp> = [...runtimePeers, ...singletonSharedDeps];
 
 /**
  * Returns `true` if `id` is matched by any entry in `externals` (string exact

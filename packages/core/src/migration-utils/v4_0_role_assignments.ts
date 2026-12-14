@@ -6,19 +6,17 @@
 // refuse to start on a database which still holds unmigrated grants.
 import {
     CUSTOMER_ROLE_CODE,
-    DEFAULT_CHANNEL_CODE,
     ROLE_EDITOR_ROLE_CODE,
     ROLE_EDITOR_ROLE_DESCRIPTION,
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
 import { QueryRunner, Table } from 'typeorm';
 
-import {
-    PURE_SELLER_KIND,
-    SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
+import { LEGACY_PERMISSIONS } from '../entity/role/role.entity';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
+import { PURE_SELLER_KIND, SELLER_CHANNEL_TABLE } from './seller-channel-record';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { narrowApiKeyRoleAssignments } from './v4_0_api_key_scope';
 
 // Imported from here by other helpers
@@ -326,6 +324,8 @@ export async function removeLegacyRoleData(queryRunner: QueryRunner): Promise<vo
     // 5. Delete the Customer role, which v4 does not use. With the legacy tables gone,
     // nothing cascades from it.
     await deleteLegacyCustomerRole(queryRunner);
+    // 6. Rename the Channel permissions, which v3 servers needed until now
+    await renameLegacyPermissions(queryRunner);
 
     console.log(
         `Removed the legacy tables ${t.userRoles} and ${t.roleChannels} and the Customer role. ` +
@@ -456,6 +456,32 @@ async function assignRoleOwners(
  * rows of it: its `roleId` foreign key cascades, so deleting the role would remove them
  * with no `RoleAssignmentEvent` and no session eviction.
  */
+/**
+ * Renames the v3 Channel permissions of every Role to the Store permissions which replace them
+ * (`CreateChannel` to `CreateStore`, and so on), dropping a duplicate. v4 servers read them so
+ * before (see `Role`), but v3 servers need the old names while they run.
+ */
+async function renameLegacyPermissions(queryRunner: QueryRunner): Promise<void> {
+    const t = getTableNames(queryRunner);
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const rows: Array<{ id: string | number; permissions: string | null }> = await queryRunner.query(
+        `SELECT ${esc('id')}, ${esc('permissions')} FROM ${escTable(queryRunner, t.role)}`,
+    );
+    for (const row of rows) {
+        const permissions = (row.permissions ?? '').split(',').filter(p => p !== '');
+        if (!permissions.some(permission => LEGACY_PERMISSIONS.has(permission))) {
+            continue;
+        }
+        const renamed = Array.from(
+            new Set(permissions.map(permission => LEGACY_PERMISSIONS.get(permission) ?? permission)),
+        );
+        await queryRunner.query(
+            `UPDATE ${escTable(queryRunner, t.role)} SET ${esc('permissions')} = '${renamed.join(',')}'
+             WHERE ${esc('id')} = ${toIdLiteral(row.id)}`,
+        );
+    }
+}
+
 async function deleteLegacyCustomerRole(queryRunner: QueryRunner): Promise<void> {
     const t = getTableNames(queryRunner);
     if (!(await queryRunner.hasTable(t.role))) {
@@ -597,7 +623,7 @@ async function loadMappingRules(
     const t = getTableNames(queryRunner);
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const channelRows: Array<{ id: string | number }> = await queryRunner.query(
-        `SELECT ${esc('id')} FROM ${escTable(queryRunner, t.channel)} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+        `SELECT ${esc('id')} FROM ${escTable(queryRunner, t.channel)} WHERE ${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'`,
     );
     // Role.permissions is a simple-array column: comma-joined permission names. A substring
     // match in SQL would also match a custom permission such as "SuperAdminLite".

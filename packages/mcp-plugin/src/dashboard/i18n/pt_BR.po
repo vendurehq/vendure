@@ -124,6 +124,7 @@ msgstr "Este destino está na máquina local. Qualquer aplicativo em execução 
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Isso revoga imediatamente o acesso do cliente. O cliente precisará autorizar novamente para se reconectar."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Hora"
 

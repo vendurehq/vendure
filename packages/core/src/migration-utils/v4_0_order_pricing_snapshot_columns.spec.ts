@@ -68,6 +68,8 @@ const columnsOutsideTheList: Record<OrderPricingSnapshotColumn['entity'], string
         'billingAddress',
         'currencyCode',
         'taxCountryCode',
+        // The tax target of each Seller's lines, as taxCountryCode is the shop's. Existing orders keep null.
+        'sellerTaxTargets',
         // Not a price: the customer's refusals of strategy-owned lines. Existing orders keep null.
         'refusedPricingKeys',
     ],

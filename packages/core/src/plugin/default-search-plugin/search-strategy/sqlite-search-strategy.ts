@@ -26,6 +26,7 @@ export class SqliteSearchStrategy extends SqlSearchStrategy {
             };
         },
         idArray: expression => `json_group_array(DISTINCT ${expression})`,
+        materializedCte: true,
         boolOr: expression => `MAX(${expression})`,
         jsonPairs: (id, count) => `json_group_array(json_array(${id}, ${count}))`,
         nameOrder: expression => `${expression} COLLATE NOCASE`,

@@ -113,16 +113,16 @@ fresh value.
 import { createSelfRefreshingCache } from '@vendure/core';
 
 @Injectable()
-export class PublicChannelService {
-  private publicChannel: SelfRefreshingCache<Channel, [RequestContext]>;
+export class PublicStoreService {
+  private publicStore: SelfRefreshingCache<Store, [RequestContext]>;
 
   async init() {
-    this.publicChannel = await createSelfRefreshingCache<Channel, [RequestContext]>({
-     name: 'PublicChannelService.publicChannel',
+    this.publicStore = await createSelfRefreshingCache<Store, [RequestContext]>({
+     name: 'PublicStoreService.publicStore',
      ttl: 1000 * 60 * 60, // 1 hour
      refresh: {
        fn: async (ctx: RequestContext) => {
-        return this.channelService.getPublicChannel(ctx);
+        return this.storeService.findOne(ctx, publicStoreId);
       },
      defaultArgs: [RequestContext.empty()],
     },

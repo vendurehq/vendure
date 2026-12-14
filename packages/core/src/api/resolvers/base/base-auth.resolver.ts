@@ -4,8 +4,10 @@ import {
 } from '@vendure/common/lib/generated-shop-types';
 import {
     AuthenticationResult as AdminAuthenticationResult,
+    CurrentUser,
     MutationAuthenticateArgs,
     MutationLoginArgs,
+    Permission,
     Success,
 } from '@vendure/common/lib/generated-types';
 import { Request, Response } from 'express';
@@ -19,6 +21,10 @@ import {
 import { NATIVE_AUTH_STRATEGY_NAME } from '../../../config/auth/native-authentication-strategy';
 import { ConfigService } from '../../../config/config.service';
 import { LogLevel } from '../../../config/logger/vendure-logger';
+import {
+    UserSellerPermissions,
+    UserStorePermissions,
+} from '../../../config/session-cache/session-cache-strategy';
 import { User } from '../../../entity/user/user.entity';
 import { RolePermissionResolver } from '../../../service/helpers/role-permission-resolver/role-permission-resolver';
 import { AdministratorService } from '../../../service/services/administrator.service';
@@ -29,7 +35,17 @@ import { extractSessionToken } from '../../common/extract-session-token';
 import { ApiType } from '../../common/get-api-type';
 import { RequestContext } from '../../common/request-context';
 import { setSessionToken } from '../../common/set-session-token';
-import { CurrentUserWithScopes } from '../entity/current-user-entity.resolver';
+
+/**
+ * The `CurrentUser` which `me` and the login mutations return.
+ */
+export type CurrentUserWithScopes = Pick<CurrentUser, 'id' | 'identifier'> & {
+    scopes: {
+        global: Permission[];
+        stores: UserStorePermissions[];
+        sellers: UserSellerPermissions[];
+    };
+};
 
 export class BaseAuthResolver {
     constructor(
@@ -163,11 +179,10 @@ export class BaseAuthResolver {
      * Exposes a subset of the User properties which we want to expose to the public API. The
      * permissions are read within the request's transaction, so that a Customer created by this
      * request (e.g. on a first login through an external authentication strategy) is listed in its
-     * Stores. The deprecated `channels` field is resolved by the `CurrentUserEntityResolver`.
+     * Stores.
      */
     protected async publiclyAccessibleUser(ctx: RequestContext, user: User): Promise<CurrentUserWithScopes> {
         const resolved = await this.rolePermissionResolver.resolvePermissions(user.id, ctx);
-        // Without `channels`, which its field resolver adds when a query selects it
         return {
             id: user.id,
             identifier: user.identifier,

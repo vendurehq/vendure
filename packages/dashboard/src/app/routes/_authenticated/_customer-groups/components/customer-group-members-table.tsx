@@ -13,7 +13,9 @@ import { Link } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+
 import { addCustomerToGroupDocument } from '../../_customers/customers.graphql.js';
+
 import { createRemoveFromGroupBulkAction } from './customer-group-members-bulk-actions.js';
 
 export const customerGroupMemberListDocument = graphql(`

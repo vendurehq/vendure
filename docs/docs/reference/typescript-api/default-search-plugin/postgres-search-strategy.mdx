@@ -2,15 +2,12 @@
 title: "PostgresSearchStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/postgres-search-strategy.ts" sourceLine="28" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/postgres-search-strategy.ts" sourceLine="23" packageName="@vendure/core" />
 
 A weighted fulltext search for PostgeSQL.
 
 The indexer writes the text of each row into a `tsvector` column, `tsv`. On init, the strategy
-creates a GIN index on the owner Store of the row and `tsv`, with the `btree_gin` extension, so
-that a Store which owns its catalogue searches only its own rows. Global rows have the owner key
-of 0 (or an empty string with UUID ids) in that index. If the extension can't be created, the
-index covers `tsv` alone.
+creates a GIN index on `tsv`.
 
 ```ts title="Signature"
 class PostgresSearchStrategy extends SqlSearchStrategy {
@@ -30,11 +27,10 @@ class PostgresSearchStrategy extends SqlSearchStrategy {
             };
         },
         idArray: expression => `json_agg(DISTINCT CAST(${expression} AS varchar))`,
+        materializedCte: true,
         boolOr: expression => `bool_or(${expression})`,
         jsonPairs: (id, count) => `json_agg(json_build_array(${id}, ${count}))`,
         nameOrder: expression => expression,
-        ownerCondition: (col, param, storeId: ID) =>
-            `COALESCE(${col('ownerStoreId')}, ${param(this.ownerSentinel)}) IN (${param(this.ownerSentinel)}, ${param(storeId)})`,
     };
     init(injector: Injector) => ;
 }
