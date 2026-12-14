@@ -1,4 +1,4 @@
-import { ThemeProviderContext } from '@/vdb/providers/theme-provider.js';
+import { getSystemTheme, type ResolvedTheme, ThemeProviderContext } from '@/vdb/providers/theme-provider.js';
 import { useContext } from 'react';
 
 export const useTheme = () => {
@@ -10,11 +10,9 @@ export const useTheme = () => {
 };
 
 /**
- * Returns the resolved theme ('dark' | 'light'), resolving 'system'
- * to the actual OS preference via matchMedia.
+ * Returns the theme on the page ('dark' | 'light'). While the user's theme is 'system', it
+ * changes with the OS preference.
  */
-export function useResolvedTheme(): 'dark' | 'light' {
-    const { theme } = useTheme();
-    if (theme !== 'system') return theme;
-    return globalThis.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+export function useResolvedTheme(): ResolvedTheme {
+    return useTheme().resolvedTheme ?? getSystemTheme();
 }
