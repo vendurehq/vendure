@@ -87,6 +87,9 @@ class ActiveQueue<Data extends JobData<Data> = object> {
     private activeJobs: Array<Job<Data>> = [];
     private claimingNext = false;
     private forceStopped = false;
+    private polling = false;
+    private pollAgain = false;
+    private pollNow: () => void = () => undefined;
 
     private errorNotifier$ = new Subject<[string, string]>();
     private queueStopped$ = new Subject<typeof STOP_SIGNAL>();
@@ -118,6 +121,13 @@ class ActiveQueue<Data extends JobData<Data> = object> {
         this.running = true;
         this.forceStopped = false;
         const runNextJobs = async () => {
+            clearTimeout(this.timer);
+            if (this.polling) {
+                this.pollAgain = true;
+                return;
+            }
+            this.polling = true;
+            this.pollAgain = false;
             try {
                 const runningJobsCount = this.activeJobs.length;
                 for (let i = runningJobsCount; i < this.concurrency; i++) {
@@ -213,11 +223,13 @@ class ActiveQueue<Data extends JobData<Data> = object> {
                     e.stack,
                 ]);
             }
+            this.polling = false;
             if (this.running) {
-                this.timer = setTimeout(runNextJobs, this.pollInterval);
+                this.timer = setTimeout(runNextJobs, this.pollAgain ? 0 : this.pollInterval);
             }
         };
 
+        this.pollNow = () => void runNextJobs();
         void runNextJobs();
     }
 
@@ -293,6 +305,9 @@ class ActiveQueue<Data extends JobData<Data> = object> {
             await this.jobQueueStrategy.update(job);
         } finally {
             this.removeJobFromActive(job);
+            if (this.running && job.state !== JobState.RETRYING) {
+                this.pollNow();
+            }
         }
     }
 
