@@ -6,6 +6,13 @@ import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.j
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
+const detailPage = (page: Page) =>
+    new BaseDetailPage(page, {
+        newPath: '/roles/new',
+        pathPrefix: '/roles/',
+        newTitle: 'New role',
+    });
+
 // Roles have a permissions grid that doesn't fit the standard CRUD factory.
 // System roles (SuperAdmin, RoleEditor) have disabled detail links and cannot
 // be edited.
@@ -18,13 +25,6 @@ test.describe('Roles', () => {
             path: '/roles',
             title: 'Roles',
             newButtonLabel: 'New Role',
-        });
-
-    const detailPage = (page: Page) =>
-        new BaseDetailPage(page, {
-            newPath: '/roles/new',
-            pathPrefix: '/roles/',
-            newTitle: 'New role',
         });
 
     test('should display the roles list page', async ({ page }) => {
@@ -153,12 +153,7 @@ test.describe('Role permission switches', () => {
         { width: 1440, view: 'grid' },
     ] as const;
 
-    const permissionsField = (page: Page) =>
-        new BaseDetailPage(page, {
-            newPath: '/roles/new',
-            pathPrefix: '/roles/',
-            newTitle: 'New role',
-        }).formItem('Permissions');
+    const permissionsField = (page: Page) => detailPage(page).formItem('Permissions');
 
     /** The number of visible switches, and the labels of those which run out of the card. */
     async function readSwitches(page: Page) {
@@ -449,6 +444,16 @@ test.describe('Role permission switches', () => {
             await asset.getByRole('switch', { name: 'CreateAsset' }).tap();
             await expect(tooltip).toHaveCount(0);
             await expect(checked).toHaveCount(granted + 1);
+
+            // This icon is no tab stop, as the switch has the same text
+            await field
+                .getByRole('group', { name: 'ApproveListing', exact: true })
+                .locator('svg.lucide-info')
+                .tap();
+            await expect(tooltip).toHaveText(
+                'Grants permission to approve the Listings of Sellers in a Store',
+            );
+            await expect(checked).toHaveCount(granted + 1);
         });
     });
 });
@@ -529,11 +534,7 @@ test.describe('Role owners and assignment scopes', () => {
     test('a global admin creates a Seller-owned role in the Dashboard', async ({ page }) => {
         await startInAllStores(page);
         const description = `E2E picked-owner role ${suffix}`;
-        const dp = new BaseDetailPage(page, {
-            newPath: '/roles/new',
-            pathPrefix: '/roles/',
-            newTitle: 'New role',
-        });
+        const dp = detailPage(page);
         await dp.gotoNew();
         await dp.expectNewPageLoaded();
         await dp.fillInput('Description', description);
