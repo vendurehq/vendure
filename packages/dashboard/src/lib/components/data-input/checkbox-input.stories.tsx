@@ -41,6 +41,8 @@ export const Playground: Story = {
 };
 
 export const MultipleCheckboxes: Story = {
+    // Each checkbox has its own value, so one control cannot set them
+    argTypes: { value: { table: { disable: true } } },
     render: () => {
         const { control } = useForm({
             defaultValues: { notifications: false, marketing: false, updates: false },

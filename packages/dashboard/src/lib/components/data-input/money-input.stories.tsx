@@ -45,6 +45,8 @@ export const Playground: Story = {
 };
 
 export const DifferentCurrencies: Story = {
+    // Each amount has a fixed currency. A change here would only reset the edited amounts
+    argTypes: { currency: { table: { disable: true } } },
     args: {
         value: 9999,
     },

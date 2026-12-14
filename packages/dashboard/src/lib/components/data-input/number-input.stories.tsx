@@ -60,16 +60,14 @@ export const Playground: Story = {
 };
 
 export const Float: Story = {
+    args: {
+        step: 0.01,
+    },
     render: (args, { id }) => {
         const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px] space-y-2">
-                <NumberInput
-                    {...args}
-                    {...field}
-                    step={0.01}
-                    fieldDef={{ type: 'float' } as ConfigurableFieldDef}
-                />
+                <NumberInput {...args} {...field} fieldDef={{ type: 'float' } as ConfigurableFieldDef} />
                 <div className="text-sm text-muted-foreground">
                     <div>Floating point with step 0.01</div>
                 </div>
@@ -79,6 +77,9 @@ export const Float: Story = {
 };
 
 export const WithPrefixAndSuffix: Story = {
+    args: {
+        step: 10,
+    },
     render: (args, { id }) => {
         const field = usePlaygroundValue(id, args);
         return (
@@ -87,7 +88,6 @@ export const WithPrefixAndSuffix: Story = {
                     {...args}
                     {...field}
                     fieldDef={{ ui: { prefix: '$', suffix: 'USD' } } as ConfigurableFieldDef}
-                    step={10}
                 />
                 <div className="text-sm text-muted-foreground">
                     Demonstrates fieldDef.ui.prefix and fieldDef.ui.suffix
