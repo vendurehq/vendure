@@ -497,6 +497,27 @@ describe('PageLayout', () => {
             }
         });
 
+        // The home page shows its setup checklist above the widgets when a query is done.
+        it.each([false, true])(
+            'keeps a full-width block when another one comes and goes before it (mobile: %s)',
+            async isMobile => {
+                const page = (visible: boolean) => (
+                    <PageLayout>
+                        {visible && block('conditional', 'full')}
+                        {block('full', 'full')}
+                    </PageLayout>
+                );
+                await renderAt(isMobile, page(false));
+                const expectFieldKept = editField('full');
+
+                for (const visible of [true, false, true]) {
+                    await renderAt(isMobile, page(visible));
+                    expect(fieldNames()).toEqual(visible ? ['conditional', 'full'] : ['full']);
+                    expectFieldKept();
+                }
+            },
+        );
+
         it('keeps the block order of a page with mixed columns at every width', async () => {
             registerExtension('main');
             showExtension = true;
