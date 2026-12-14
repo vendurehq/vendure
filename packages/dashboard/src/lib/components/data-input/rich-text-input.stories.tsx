@@ -47,7 +47,7 @@ function SyncedRichTextInput({
         }
     }, [value, setContent]);
     return (
-        <div ref={containerRef} className="w-[600px]">
+        <div ref={containerRef} className="grid grid-cols-[minmax(0,600px)]">
             <RichTextInput
                 {...field}
                 onChange={newValue => {
@@ -74,7 +74,7 @@ export const EmptyEditor: Story = {
         const { control } = useForm({ defaultValues: { empty: '' } });
         const { field } = useController({ control, name: 'empty' });
         return (
-            <div className="w-[600px]">
+            <div className="grid grid-cols-[minmax(0,600px)]">
                 <RichTextInput {...field} />
             </div>
         );
@@ -97,7 +97,7 @@ export const WithValidationError: Story = {
         const { field: care } = useController({ control, name: 'care' });
         const descriptionMissing = !description.value || description.value === '<p></p>';
         return (
-            <div className="grid w-[600px] gap-4">
+            <div className="grid grid-cols-[minmax(0,600px)] gap-4">
                 <Field data-invalid={descriptionMissing || undefined}>
                     <FieldLabel htmlFor="field-description">Description</FieldLabel>
                     <RichTextInput {...description} id="field-description" />
@@ -147,7 +147,7 @@ export const WithComplexContent: Story = {
         });
         const { field } = useController({ control, name: 'complex' });
         return (
-            <div className="w-[600px]">
+            <div className="grid grid-cols-[minmax(0,600px)]">
                 <RichTextInput {...field} />
             </div>
         );
@@ -159,7 +159,7 @@ export const ReadonlyMode: Story = {
         const { register } = useForm();
         const field = register('readonly');
         return (
-            <div className="w-[600px]">
+            <div className="grid grid-cols-[minmax(0,600px)]">
                 <RichTextInput
                     {...asField(field)}
                     value="<p>This content is <strong>readonly</strong> and cannot be edited.</p>"
