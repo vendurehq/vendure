@@ -22,7 +22,7 @@ const PLUGIN_KEY = 'selectionBubbleMenu';
 
 /**
  * The part of the window where the editor can be in view. A scroll container around the editor,
- * such as the page below its header or a dialog, cuts off what it scrolls out.
+ * such as the page or a dialog, cuts off what it scrolls out, and a sticky header covers it.
  */
 function getVisibleArea(editor: Editor) {
     const viewport = window.visualViewport ?? {
@@ -37,6 +37,7 @@ function getVisibleArea(editor: Editor) {
         right: viewport.offsetLeft + viewport.width,
         bottom: viewport.offsetTop + viewport.height,
     };
+    const content = editor.view.dom.getBoundingClientRect();
     let container = editor.view.dom.parentElement;
     while (container && container !== document.body) {
         // Not `hidden`: the editor's own frame has it, and the menu can open outside that frame
@@ -47,14 +48,26 @@ function getVisibleArea(editor: Editor) {
             area.right = Math.min(area.right, box.right);
             area.bottom = Math.min(area.bottom, box.bottom);
         }
+        // The page header can cover the top of the page's scroll container: the frame around both
+        // scrolls too when the browser brings a field into view
+        let bar = container.previousElementSibling;
+        while (bar) {
+            const { position, top } = getComputedStyle(bar);
+            if (position === 'sticky' && top !== 'auto') {
+                const box = bar.getBoundingClientRect();
+                if (box.left < content.right && box.right > content.left) {
+                    area.top = Math.max(area.top, box.bottom);
+                }
+            }
+            bar = bar.previousElementSibling;
+        }
         container = container.parentElement;
     }
     return area;
 }
 
 /** The part of the editor content that is in view. The content has a maximum height and scrolls. */
-function getVisibleContent(editor: Editor) {
-    const area = getVisibleArea(editor);
+function getVisibleContent(editor: Editor, area = getVisibleArea(editor)) {
     const content = editor.view.dom.getBoundingClientRect();
     return {
         left: Math.max(area.left, content.left),
@@ -70,13 +83,14 @@ function getVisibleContent(editor: Editor) {
  * be next to the editor, so the menu covers neither.
  */
 function getMenuBounds(editor: Editor) {
-    const { left, top, right } = getVisibleContent(editor);
+    const area = getVisibleArea(editor);
+    const { left, top, right } = getVisibleContent(editor, area);
     return {
         rootBoundary: {
             x: left,
             y: top,
             width: right - left,
-            height: getVisibleArea(editor).bottom - top,
+            height: area.bottom - top,
         },
         // Tiptap runs `flip` and `shift` before `offset` (checked in 3.20.4), so they do not
         // count the gap. The padding keeps room for it.
