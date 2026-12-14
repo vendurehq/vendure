@@ -1,4 +1,5 @@
 import { Button } from '@/vdb/components/ui/button.js';
+import { CardTable } from '@/vdb/components/ui/card.js';
 import { FieldLabel } from '@/vdb/components/ui/field.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { Table, TableBody, TableCell, TableRow } from '@/vdb/components/ui/table.js';
@@ -7,6 +8,7 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { useGroupedPermissions } from '@/vdb/hooks/use-grouped-permissions.js';
 import { ServerConfig } from '@/vdb/providers/server-config.js';
 import { Trans } from '@lingui/react/macro';
+import { ListRow } from '@vendure-io/ui/components/molecules/list-row';
 import { InfoIcon } from 'lucide-react';
 import { useMemo } from 'react';
 
@@ -78,13 +80,13 @@ export function PermissionsTableGrid({
 
     return (
         <div className="w-full">
-            {/* Desktop Table View */}
-            <div className="hidden md:block rounded-xl border">
+            {/* Desktop Table View. The page block is the card, so the rows run to its edges. */}
+            <CardTable className="hidden md:block my-0 -ms-(--card-ps) -me-(--card-px)">
                 <Table>
                     <TableBody>
                         {groupedPermissions.map((section, index) => (
                             <TableRow key={index} className="hover:bg-transparent">
-                                <TableCell className="p-3 align-top w-[150px] min-w-[150px]">
+                                <TableCell className="py-3 align-top w-[150px] min-w-[150px]">
                                     <div className="space-y-2">
                                         <div className="flex items-center gap-2">
                                             <span className="font-semibold text-sm">
@@ -166,20 +168,22 @@ export function PermissionsTableGrid({
                         ))}
                     </TableBody>
                 </Table>
-            </div>
+            </CardTable>
 
-            {/* Mobile Card View */}
-            <div className="md:hidden space-y-4">
+            {/* Mobile List View */}
+            <div role="list" className="md:hidden -ms-(--card-ps) -me-(--card-px)">
                 {groupedPermissions.map((section, index) => (
-                    <div key={index} className="border rounded-lg p-4 bg-card">
+                    <ListRow key={index} role="listitem" className="block py-4">
                         <div className="mb-3">
                             <div className="flex items-center gap-2 mb-2">
-                                <span className="font-semibold text-sm">
+                                <span className="font-semibold text-sm min-w-0 wrap-anywhere">
                                     {getTranslatedText(section.label)}
                                 </span>
                                 <Tooltip>
                                     <TooltipTrigger
-                                        render={<InfoIcon className="h-3 w-3 text-muted-foreground" />}
+                                        render={
+                                            <InfoIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                        }
                                     />
                                     <TooltipContent side="right" className="max-w-[250px]">
                                         <p className="text-xs">{getTranslatedText(section.description)}</p>
@@ -198,7 +202,10 @@ export function PermissionsTableGrid({
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                             {sortPermissions(section.permissions).map(permission => (
-                                <div key={permission.name} className="flex items-center space-x-3 p-2">
+                                <div
+                                    key={permission.name}
+                                    className="flex items-center space-x-3 p-2 only:col-span-full"
+                                >
                                     <Switch
                                         id={`mobile-${section.id}-${permission.name}`}
                                         checked={value.includes(permission.name)}
@@ -211,7 +218,7 @@ export function PermissionsTableGrid({
                                                 render={
                                                     <label
                                                         htmlFor={`mobile-${section.id}-${permission.name}`}
-                                                        className="text-xs cursor-pointer block truncate"
+                                                        className="text-xs cursor-pointer block wrap-anywhere"
                                                         aria-label={getTranslatedText(permission.name)}
                                                     />
                                                 }
@@ -233,7 +240,7 @@ export function PermissionsTableGrid({
                                 </div>
                             ))}
                         </div>
-                    </div>
+                    </ListRow>
                 ))}
             </div>
         </div>

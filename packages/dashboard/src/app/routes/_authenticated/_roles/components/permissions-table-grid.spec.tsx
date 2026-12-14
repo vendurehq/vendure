@@ -113,6 +113,32 @@ describe('PermissionsTableGrid', () => {
         expect(onChange).toHaveBeenCalledWith(['ReadProduct', 'UpdateProduct']);
     });
 
+    // OSS-1537 — the page block is already a card, so the grid draws no frame of its own
+    it('lists the sections in the shared table and list rows, without a frame', async () => {
+        await render(productionI18n({}));
+
+        const table = container.querySelector('[data-slot="card-table"] [data-slot="table"]');
+        expect(table?.querySelectorAll('[data-slot="table-row"]')).toHaveLength(2);
+
+        const list = container.querySelector('[role="list"]');
+        const items = list?.querySelectorAll('[data-slot="list-row"][role="listitem"]');
+        expect(items).toHaveLength(2);
+
+        for (const wrapper of [table?.closest('[data-slot="card-table"]'), list, ...(items ?? [])]) {
+            expect(wrapper?.className.split(' ')).not.toContain('border');
+        }
+    });
+
+    it('shows disabled switches and no "Toggle all" when read-only', async () => {
+        await render(productionI18n({}));
+
+        const switches = Array.from(container.querySelectorAll('[role="switch"]'));
+        // Four permissions, each in the table and in the list
+        expect(switches).toHaveLength(8);
+        expect(switches.every(el => el.getAttribute('aria-disabled') === 'true')).toBe(true);
+        expect(container.querySelector('button:not([role="switch"])')).toBeNull();
+    });
+
     function uncompiledWarnings() {
         return warn.mock.calls.filter(([message]) => String(message).includes('Uncompiled message detected'));
     }
