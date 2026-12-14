@@ -223,6 +223,62 @@ describe('PermissionsTableGrid', () => {
         expect(toggleAllButtons()).toHaveLength(0);
     });
 
+    // OSS-1936 — a screen reader gets the text which the tooltip of a switch shows
+    describe('switch description', () => {
+        const descriptions = () =>
+            Array.from(container.querySelectorAll('[role="switch"]'), element => {
+                const id = element.getAttribute('aria-describedby');
+                // The attribute is a list of ids, so an id with a space would point at nothing
+                return id === null ? null : document.getElementById(id)?.textContent;
+            });
+
+        it.each([{ readonly: false }, { readonly: true }])(
+            'is the translated text of the permission (readonly: $readonly)',
+            async ({ readonly }) => {
+                const permission = (name: string, description: string) => ({
+                    name,
+                    description,
+                    assignable: true,
+                });
+                moreSections.push(
+                    {
+                        id: 'section-sync-stock',
+                        label: 'Sync stock',
+                        description: 'Allows to sync the stock',
+                        permissions: [permission('Sync stock', 'Allows to sync the stock')],
+                    },
+                    {
+                        id: 'section-blank',
+                        label: 'Blank',
+                        description: ' ',
+                        permissions: [permission('Blank', ' ')],
+                    },
+                );
+                const i18n = productionI18n({
+                    'Grants permission to read Product': ['Produkte lesen'],
+                });
+                await act(async () => {
+                    root.render(
+                        <I18nProvider i18n={i18n}>
+                            <PermissionsTableGrid value={[]} onChange={() => undefined} readonly={readonly} />
+                        </I18nProvider>,
+                    );
+                });
+
+                expect(descriptions()).toEqual([
+                    'Grants permission to create Product',
+                    'Produkte lesen',
+                    'Grants permission to update Product',
+                    'SuperAdmin has unrestricted access to all operations',
+                    'Allows to sync the stock',
+                    null,
+                ]);
+                const ids = Array.from(container.querySelectorAll('[id]'), element => element.id);
+                expect(new Set(ids).size).toBe(ids.length);
+            },
+        );
+    });
+
     // OSS-1936 — the keyboard can open the description of a section, not only the pointer
     describe('section help', () => {
         const permission = (name: string, description: string) => ({ name, description, assignable: true });
@@ -282,6 +338,41 @@ describe('PermissionsTableGrid', () => {
             // A Store role is not offered CreateWarehouse, the switch with the same text
             await renderEditable(undefined, 'STORE');
             expect(helpOf('Warehouse')).not.toBeNull();
+        });
+
+        it('opens on a press and opens again after Escape, without a change of the permissions', async () => {
+            const onChange = vi.fn();
+            const onSubmit = vi.fn((event: Event) => event.preventDefault());
+            container.addEventListener('submit', onSubmit);
+            await act(async () => {
+                root.render(
+                    <I18nProvider i18n={productionI18n({})}>
+                        <form>
+                            <PermissionsTableGrid value={[]} onChange={onChange} />
+                        </form>
+                    </I18nProvider>,
+                );
+            });
+            const help = helpOf('Product');
+            const tooltips = () =>
+                Array.from(document.querySelectorAll('[data-slot="tooltip-content"]:not([data-closed])'));
+            const press = () => act(async () => help?.click());
+
+            await press();
+            expect(tooltips().map(tooltip => tooltip.textContent)).toEqual(['Grants permissions on Product']);
+            // A second press does not hide the text
+            await press();
+            expect(tooltips()).toHaveLength(1);
+
+            await act(async () => {
+                help?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            });
+            expect(tooltips()).toHaveLength(0);
+            await press();
+            expect(tooltips()).toHaveLength(1);
+
+            expect(onChange).not.toHaveBeenCalled();
+            expect(onSubmit).not.toHaveBeenCalled();
         });
 
         it('keeps the tab stop of a single permission with a text of its own', async () => {
