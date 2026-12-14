@@ -63,13 +63,14 @@ export const Float: Story = {
     args: {
         step: 0.01,
     },
-    render: (args, { id }) => {
+    render: (args: { step?: number; value?: unknown }, { id }) => {
         const field = usePlaygroundValue(id, args);
         return (
             <div className="w-[300px] space-y-2">
                 <NumberInput {...args} {...field} fieldDef={{ type: 'float' } as ConfigurableFieldDef} />
                 <div className="text-sm text-muted-foreground">
-                    <div>Floating point with step 0.01</div>
+                    {/* The input uses the same step when the control is empty */}
+                    <div>Floating point with step {args.step ?? 0.01}</div>
                 </div>
             </div>
         );
