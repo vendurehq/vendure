@@ -467,6 +467,62 @@ describe('PageLayout', () => {
             },
         );
 
+        const fullWidthPage = (conditional: React.ReactNode = null) => (
+            <PageLayout>
+                {block('first', 'full')}
+                {conditional}
+                <>{block('in-fragment', 'full')}</>
+                {block('last', 'full')}
+            </PageLayout>
+        );
+
+        it.each(['first', 'extension', 'in-fragment', 'last'])(
+            'keeps the %s field of a page with only full-width blocks across the mobile breakpoint',
+            async name => {
+                registerExtension('full', { blockId: 'first', order: 'before' });
+                showExtension = true;
+                await renderAt(true, fullWidthPage());
+                const expectFieldKept = editField(name);
+
+                for (const isMobile of [false, true, false, true]) {
+                    await renderAt(isMobile, fullWidthPage());
+                    expect(fieldNames()).toEqual(['extension', 'first', 'in-fragment', 'last']);
+                    // The empty main column stays a desktop element
+                    expect(host.querySelectorAll('[data-column="main"]')).toHaveLength(isMobile ? 0 : 1);
+                    expect(fieldNames('[data-column="main"]')).toEqual([]);
+                    expectFieldKept();
+                }
+            },
+        );
+
+        it.each([
+            { column: 'main', isMobile: true },
+            { column: 'side', isMobile: true },
+            { column: 'main', isMobile: false },
+            { column: 'side', isMobile: false },
+        ] as const)(
+            'keeps a full-width field when a $column block comes and goes after a resize (mobile: $isMobile)',
+            async ({ column, isMobile }) => {
+                await renderAt(!isMobile, fullWidthPage());
+                const expectFieldKept = editField('first');
+                await renderAt(isMobile, fullWidthPage());
+                expectFieldKept();
+
+                for (const visible of [true, false, true]) {
+                    await renderAt(isMobile, fullWidthPage(visible && block('conditional', column)));
+                    const full = ['first', 'in-fragment', 'last'];
+                    expect(fieldNames()).toEqual(
+                        !visible
+                            ? full
+                            : isMobile
+                              ? ['first', 'conditional', 'in-fragment', 'last']
+                              : [...full, 'conditional'],
+                    );
+                    expectFieldKept();
+                }
+            },
+        );
+
         it('keeps a side field on mobile when a main block comes and goes after it', async () => {
             const page = (visible: boolean) => (
                 <PageLayout>
