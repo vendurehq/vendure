@@ -1,0 +1,306 @@
+import { setupI18n } from '@lingui/core';
+import { I18nProvider } from '@lingui/react';
+import { composeStories } from '@storybook/react-vite';
+import { act, type ComponentType } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { STORY_ARGS_UPDATED, UPDATE_STORY_ARGS } from 'storybook/internal/core-events';
+import { addons } from 'storybook/preview-api';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import * as checkboxInputStories from './checkbox-input.stories.js';
+import * as dateTimeInputStories from './datetime-input.stories.js';
+import * as moneyInputStories from './money-input.stories.js';
+import * as numberInputStories from './number-input.stories.js';
+
+// Storybook adds a `CSS` object to jsdom that has no `supports`, which the Dashboard calls on import
+vi.hoisted(() => vi.stubGlobal('CSS', { supports: () => false }));
+
+vi.mock('@/vdb/hooks/use-server-config.js', () => ({
+    useServerConfig: () => ({ moneyStrategyPrecision: 2 }),
+}));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({}) }));
+vi.mock('@/vdb/hooks/use-display-locale.js', () => ({
+    useDisplayLocale: () => ({ bcp47Tag: 'en-US', isRTL: false }),
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const { Playground: CheckboxPlayground } = composeStories(checkboxInputStories);
+const { Playground: NumberPlayground } = composeStories(numberInputStories);
+const { Playground: MoneyPlayground } = composeStories(moneyInputStories);
+const { Playground: DateTimePlayground } = composeStories(dateTimeInputStories);
+
+type Args = Record<string, unknown>;
+type Playground = ComponentType<any> & { id: string; args: Args };
+
+const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+const channel = addons.getChannel();
+
+let container: HTMLDivElement;
+let root: Root;
+let rejections: string[];
+let Story: Playground;
+/** What Controls shows. Storybook updates it at once and renders the story later. */
+let controls: Args;
+
+// `register()` gives an async handler, so its error on a plain value arrives as a rejection
+const onRejection = (reason: unknown) => rejections.push(String(reason));
+const onArgsUpdate = ({ storyId, updatedArgs }: { storyId: string; updatedArgs: Args }) => {
+    if (storyId === Story.id) {
+        controls = { ...controls, ...updatedArgs };
+    }
+};
+
+beforeEach(() => {
+    rejections = [];
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            observe() {}
+            unobserve() {}
+            disconnect() {}
+        },
+    );
+    // Base UI sends a click on to its hidden checkbox as a PointerEvent, which jsdom does not have
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    process.on('unhandledRejection', onRejection);
+    channel.on(UPDATE_STORY_ARGS, onArgsUpdate);
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+});
+
+afterEach(async () => {
+    act(() => root.unmount());
+    container.remove();
+    channel.off(UPDATE_STORY_ARGS, onArgsUpdate);
+    vi.unstubAllGlobals();
+    await new Promise(resolve => setTimeout(resolve));
+    process.off('unhandledRejection', onRejection);
+    expect(rejections).toEqual([]);
+});
+
+async function renderArgs(args: Args) {
+    await act(async () =>
+        root.render(
+            <I18nProvider i18n={i18n}>
+                <Story key={Story.id} {...args} />
+            </I18nProvider>,
+        ),
+    );
+}
+
+async function open(playground: Playground) {
+    Story = playground;
+    controls = { ...playground.args };
+    await renderArgs(controls);
+}
+
+/** Storybook renders the story with its args, then reports the args it holds by then. */
+async function returnArgs(renderedArgs = controls) {
+    await renderArgs(renderedArgs);
+    await act(async () => channel.emit(STORY_ARGS_UPDATED, { storyId: Story.id, args: controls }));
+}
+
+async function setControls(args: Args) {
+    controls = { ...controls, ...args };
+    await returnArgs();
+}
+
+const reset = () => setControls(Story.args);
+
+const query = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector) as T;
+const input = () => query<HTMLInputElement>('input:not([type="checkbox"])');
+
+async function enter(text: string) {
+    await act(async () => {
+        // React ignores an input event when the value was set through its own setter
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input(), text);
+        input().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+}
+
+async function click(element: HTMLElement) {
+    await act(async () => element.click());
+}
+
+// OSS-1937: these examples passed form event handlers to inputs that report a value
+describe('CheckboxInput playground', () => {
+    const checkbox = () => query('[role="checkbox"]');
+    const checked = () => checkbox().getAttribute('aria-checked');
+
+    it('sends a click to Controls, and follows Controls and Reset', async () => {
+        await open(CheckboxPlayground);
+        expect(checked()).toBe('false');
+
+        await click(checkbox());
+        expect(checked()).toBe('true');
+        expect(controls).toEqual({ value: true });
+        await returnArgs();
+        expect(checked()).toBe('true');
+
+        await setControls({ value: false });
+        expect(checked()).toBe('false');
+
+        await click(checkbox());
+        await reset();
+        expect(checked()).toBe('false');
+
+        await click(checkbox());
+        expect(checked()).toBe('true');
+        expect(controls).toEqual({ value: true });
+    });
+
+    it('keeps the last of several quick clicks', async () => {
+        await open(CheckboxPlayground);
+        const rendered: Args[] = [];
+        for (let i = 0; i < 3; i++) {
+            await click(checkbox());
+            rendered.push(controls);
+        }
+        expect(rendered.map(({ value }) => value)).toEqual([true, false, true]);
+
+        for (const args of rendered) {
+            await returnArgs(args);
+            expect(checked()).toBe('true');
+        }
+    });
+});
+
+describe('NumberInput playground', () => {
+    it('sends typed numbers to Controls, with zero and an empty field', async () => {
+        await open(NumberPlayground);
+        for (const [text, value] of [
+            ['57', 57],
+            ['0', 0],
+            ['', null],
+            ['8', 8],
+        ] as const) {
+            await enter(text);
+            expect(input().value).toBe(text);
+            expect(controls.value).toBe(value);
+            await returnArgs();
+            expect(input().value).toBe(text);
+        }
+        expect(controls).toEqual({ ...NumberPlayground.args, value: 8 });
+    });
+
+    it('follows Controls and Reset after an edit', async () => {
+        await open(NumberPlayground);
+        await enter('57');
+        await returnArgs();
+
+        await setControls({ value: 73, max: 80, step: 5, disabled: true });
+        expect(input()).toMatchObject({ value: '73', max: '80', step: '5', disabled: true });
+
+        await reset();
+        expect(input()).toMatchObject({ value: '42', max: '100', step: '1', disabled: false });
+
+        await enter('58');
+        expect(input().value).toBe('58');
+        expect(controls.value).toBe(58);
+    });
+
+    it('keeps quick typing when Storybook renders older args', async () => {
+        await open(NumberPlayground);
+        const rendered: Args[] = [];
+        for (const text of ['1', '12', '123']) {
+            await enter(text);
+            rendered.push(controls);
+        }
+        for (const args of rendered) {
+            await returnArgs(args);
+            expect(input().value).toBe('123');
+        }
+        expect(controls.value).toBe(123);
+    });
+});
+
+describe('MoneyInput playground', () => {
+    it('sends minor units to Controls and rounds when the field loses focus', async () => {
+        await open(MoneyPlayground);
+        expect(input().value).toBe('99.99');
+
+        act(() => input().focus());
+        await enter('57');
+        expect(controls.value).toBe(5700);
+        await enter('57.126');
+        await returnArgs();
+        expect(input().value).toBe('57.126');
+        expect(controls.value).toBe(5713);
+
+        await act(async () => input().blur());
+        expect(input().value).toBe('57.13');
+        expect(controls).toEqual({ value: 5713, currency: 'USD' });
+    });
+
+    it('follows Controls and Reset after an edit', async () => {
+        await open(MoneyPlayground);
+        act(() => input().focus());
+        await enter('57');
+        await act(async () => input().blur());
+        await returnArgs();
+
+        await setControls({ value: 73, currency: 'EUR' });
+        expect(input().value).toBe('0.73');
+        expect(container.textContent).toContain('€');
+
+        await reset();
+        expect(input().value).toBe('99.99');
+
+        act(() => input().focus());
+        await enter('0');
+        await act(async () => input().blur());
+        expect(input().value).toBe('0.00');
+        expect(controls).toEqual({ value: 0, currency: 'USD' });
+    });
+});
+
+describe('DateTimeInput playground', () => {
+    const localIso = (day: number, hours: number, minutes: number) =>
+        new Date(2024, 5, day, hours, minutes).toISOString();
+    const dateButton = () => query('[data-slot="date-time-picker"] button');
+
+    async function pickDay(day: number) {
+        await click(dateButton());
+        const dayButton = Array.from(
+            document.querySelectorAll<HTMLElement>('[data-slot="popover-content"] td button'),
+        ).find(button => button.textContent === String(day));
+        await click(dayButton as HTMLElement);
+    }
+
+    it('keeps the local time when the date changes, and the date when the time changes', async () => {
+        await open(DateTimePlayground);
+        expect(input().value).toBe('14:30');
+
+        await pickDay(20);
+        expect(dateButton().textContent).toBe('Jun 20, 2024');
+        expect(input().value).toBe('14:30');
+        expect(controls).toEqual({ value: localIso(20, 14, 30) });
+        await returnArgs();
+
+        await enter('09:05');
+        expect(dateButton().textContent).toBe('Jun 20, 2024');
+        expect(input().value).toBe('09:05');
+        expect(controls).toEqual({ value: localIso(20, 9, 5) });
+    });
+
+    it('clears, and follows Controls and Reset', async () => {
+        await open(DateTimePlayground);
+        await click(query('[data-slot="date-time-picker"] > button:last-child'));
+        expect(input().value).toBe('');
+        expect(controls).toEqual({ value: null });
+        await returnArgs();
+
+        await setControls({ value: localIso(3, 8, 15) });
+        expect(dateButton().textContent).toBe('Jun 3, 2024');
+        expect(input().value).toBe('08:15');
+
+        await reset();
+        expect(dateButton().textContent).toBe('Jun 15, 2024');
+        expect(input().value).toBe('14:30');
+
+        await enter('16:45');
+        expect(controls).toEqual({ value: localIso(15, 16, 45) });
+    });
+});
