@@ -9,8 +9,14 @@ async function insertTable(page: Page) {
     const { products } = await client.gql(`query { products(options: { take: 1 }) { items { id } } }`);
     await page.goto(`/products/${products.items[0].id}`);
     const editor = page.getByTestId('rich-text-editor').first().locator('.ProseMirror');
+    // Out of the undo history, which otherwise joins the insert and the next quick edit into one step
     await editor.evaluate((element: any) =>
-        element.editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+        element.editor
+            .chain()
+            .focus()
+            .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+            .setMeta('addToHistory', false)
+            .run(),
     );
     return editor;
 }
@@ -86,4 +92,28 @@ test.describe('Rich text table controls', () => {
         await page.getByRole('button', { name: 'Delete table' }).click();
         await expect(editor.locator('table')).toHaveCount(0);
     });
+
+    // OSS-1533 — the focus colour of a plain menu item replaces a red text class
+    for (const { menu, label, selector } of [
+        { menu: 'Column options', label: 'Delete column', selector: 'tr:first-child > *' },
+        { menu: 'Row options', label: 'Delete row', selector: 'tr' },
+    ]) {
+        test(`${label} stays red on focus, deletes once and can be undone`, async ({ page }) => {
+            const editor = await insertTable(page);
+            await editor.locator('td').first().click();
+            await page.getByRole('button', { name: menu }).click();
+
+            const item = page.getByRole('menuitem', { name: label });
+            await expect(item).toHaveAttribute('data-variant', 'destructive');
+            const red = await item.evaluate(element => getComputedStyle(element).color);
+            await item.hover();
+            await expect(item).toBeFocused();
+            await expect(item).toHaveCSS('color', red);
+            await item.click();
+            await expect(editor.locator(selector)).toHaveCount(2);
+
+            await editor.press('ControlOrMeta+z');
+            await expect(editor.locator(selector)).toHaveCount(3);
+        });
+    }
 });
