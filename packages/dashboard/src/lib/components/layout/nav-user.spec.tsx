@@ -6,39 +6,23 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { NavUser } from './nav-user.js';
 
-// The menu content is in a closed popup. Rendering each menu part as its children (or as its
-// `render` element) puts the menu entries in the static markup.
-function Passthrough({ children, render }: { children?: React.ReactNode; render?: React.ReactElement }) {
-    return render ? React.cloneElement(render, undefined, children) : <>{children}</>;
-}
-
-vi.mock('@/vdb/components/ui/dropdown-menu.js', () => ({
-    DropdownMenu: Passthrough,
-    DropdownMenuContent: Passthrough,
-    DropdownMenuGroup: Passthrough,
-    DropdownMenuItem: Passthrough,
-    DropdownMenuLabel: Passthrough,
-    DropdownMenuRadioGroup: Passthrough,
-    DropdownMenuRadioItem: Passthrough,
-    DropdownMenuSeparator: Passthrough,
-    DropdownMenuSub: Passthrough,
-    DropdownMenuSubContent: Passthrough,
-    DropdownMenuSubTrigger: Passthrough,
-    DropdownMenuTrigger: Passthrough,
-}));
-
-vi.mock('@/vdb/components/ui/sidebar.js', () => ({
-    SidebarMenu: Passthrough,
-    SidebarMenuItem: Passthrough,
-    useSidebar: () => ({ isMobile: false, state: 'expanded' }),
-}));
-
+// The account menu renders inline, with the shared stand-ins
+vi.mock(
+    '@/vdb/components/ui/dropdown-menu.js',
+    async () => (await import('../../providers/nav-user-test-fixture.js')).dropdownMenu,
+);
+vi.mock(
+    '@/vdb/components/ui/sidebar.js',
+    async () => (await import('../../providers/nav-user-test-fixture.js')).sidebar,
+);
 vi.mock('@vendure-io/ui/components/atoms/sidebar', async importOriginal => ({
     ...(await importOriginal()),
-    SidebarIdentityButton: Passthrough,
+    SidebarIdentityButton: (await import('../../providers/nav-user-test-fixture.js')).Passthrough,
 }));
-
-vi.mock('@/vdb/components/ui/dialog.js', () => ({ Dialog: Passthrough, DialogTrigger: Passthrough }));
+vi.mock(
+    '@/vdb/components/ui/dialog.js',
+    async () => (await import('../../providers/nav-user-test-fixture.js')).dialog,
+);
 vi.mock('./language-dialog.js', () => ({ LanguageDialog: () => null }));
 vi.mock('@/vdb/components/shared/powered-by-vendure.js', () => ({ MenuBranding: () => null }));
 
