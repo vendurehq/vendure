@@ -147,6 +147,29 @@ describe('useSetupChecklist', () => {
         expect(state).toMatchObject({ isWaiting: false, visible: true, isLate: false });
     });
 
+    // The header of a card that checks is shorter than its report: the widgets would move down
+    it('waits for the first answer when the card is opened on purpose', async () => {
+        await render({ open: true });
+        expect(state).toMatchObject({ isWaiting: true, visible: true, isLate: false });
+
+        await settle(() => answer(withFindings));
+        expect(state).toMatchObject({ isWaiting: false, visible: true, isLate: false });
+    });
+
+    it('keeps a card opened on purpose above the widgets when its findings come after the wait', async () => {
+        await render({ open: true });
+        await pass(999);
+        expect(state.isWaiting).toBe(true);
+        await pass(1);
+        expect(state).toMatchObject({ isWaiting: false, visible: true, isLate: false });
+
+        await settle(() => answer(withFindings));
+        expect(state).toMatchObject({ isWaiting: false, visible: true, isLate: false });
+        // Still not late on the plain home page, where the card stays above the widgets
+        await render();
+        expect(state).toMatchObject({ visible: true, isLate: false });
+    });
+
     it('does not wait without the permission', async () => {
         mocks.canRead = false;
         await render();

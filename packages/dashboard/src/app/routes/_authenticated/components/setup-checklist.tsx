@@ -40,11 +40,12 @@ type Finding = Report['findings'][number];
 const READY_REPORT_STALE_MS = 10 * 60_000;
 
 /**
- * The longest time the first check may hold back widgets that are ready to show. A check that takes
- * longer, or never answers, no longer decides when the home page shows.
+ * The longest time the first check may hold back widgets that are ready to show. After it, the
+ * widgets show even if the check has not answered.
  */
 const MAX_WAIT_MS = 1000;
 
+/** How long the message about late findings stays on screen. */
 const LATE_FINDINGS_TOAST_MS = 10_000;
 
 export interface SetupChecklistState {
@@ -79,9 +80,9 @@ export interface SetupChecklistState {
  * `open`, as from the "Setup" item of the user menu, the card also shows without findings.
  *
  * The place of the card is decided once per Store, when the rest of the page is ready to show
- * (`contentReady`): above the widgets. Findings that arrive later do not move what is already on
- * screen: their card goes after the widgets, and {@link useLateFindingsToast} points to it. Opened
- * on purpose, the card always goes above the widgets.
+ * (`contentReady`). Findings known by then put the card above the widgets. Findings that arrive
+ * later put it after the widgets, so the widgets on screen stay where they are, and
+ * {@link useLateFindingsToast} points to it. A card opened on purpose is always above the widgets.
  *
  * A person without `ReadSettings`, which the query needs, gets no card. Neither does a server
  * without the `storeReadiness` query, unless the card is opened on purpose.
@@ -109,6 +110,8 @@ export function useSetupChecklist(open: boolean, contentReady: boolean): SetupCh
     const [placement, setPlacement] = useState<{ storeId: string | undefined; isAbove: boolean }>();
     // A disabled query is pending too, and so is one that is paused offline or waits for its retry.
     const isChecking = isPending && fetchStatus === 'fetching' && failureCount === 0;
+    // A card opened on purpose waits too. It is above the widgets in any case, but while it checks
+    // it is only a header, and the report that follows is taller: it would push the widgets down.
     const isWaiting = !placement && isChecking && !timedOut;
     useEffect(() => {
         if (!isWaiting || !contentReady) {
@@ -235,7 +238,8 @@ export function SetupChecklist({
         .sort((a, b) => Number(b.tone === 'critical') - Number(a.tone === 'critical'));
 
     const hasItems = items.length > 0;
-    // The rows of the first report take their place at once. A finding that arrives later enters.
+    // The list mounts with `revealed` false, so the rows of the first report take their place
+    // without motion. `ActionNeeded` lets a row enter only when it arrives after `revealed` is true.
     const [revealed, setRevealed] = useState(false);
     useEffect(() => setRevealed(hasItems), [hasItems]);
 
@@ -311,7 +315,15 @@ function goToChecklist(card: HTMLElement | null, messageAction: HTMLElement) {
     card.scrollIntoView({ block: 'start' });
 }
 
-/** Marks the late message, to find it on the page. */
+/**
+ * Marks the late message, to find it on the page.
+ *
+ * The lift and the focus handling of the late message read markup of the Sonner toaster that is
+ * not part of its typed API: the `data-sonner-toast`, `data-mounted` and `data-removed` attributes
+ * of a message, its `--offset`, `--gap` and `--lift` variables, and the list of messages as its
+ * `offsetParent`. The browser tests in `e2e/tests/dashboard/setup-checklist-widgets.spec.ts` check
+ * the lift, the give-way on focus and the exit with the real toaster.
+ */
 const LATE_NOTICE_CLASS = 'setup-checklist-late-notice';
 
 /**
@@ -366,14 +378,23 @@ function liftOverFocus(content: HTMLElement | null) {
         control.top < top + notice.offsetHeight &&
         top < control.bottom;
     // The space between messages, from the toaster
-    const gap = parseFloat(getComputedStyle(notice).getPropertyValue('--gap')) || 0;
+    const gap = Number.parseFloat(getComputedStyle(notice).getPropertyValue('--gap')) || 0;
     const lift = top + notice.offsetHeight - control.top + gap;
     // Not above the top of the screen: there it would be out of sight
     if (isOver && top - lift >= 0) {
         notice.style.setProperty('--late-notice-lift', `${lift}px`);
-        // The message starts in its lifted place: read the style now, before the lift can move
-        void getComputedStyle(notice).translate;
+        // Reading the computed style applies the lift before the toaster turns on the transitions of
+        // the message (`data-mounted`): it starts in its lifted place instead of moving there
+        getComputedStyle(notice).getPropertyValue('translate');
     }
+}
+
+/** The kind of message that late findings get, or none when the card is not late. */
+function lateSeverity({ isLate, report }: SetupChecklistState) {
+    if (!isLate) {
+        return undefined;
+    }
+    return report?.ready === false ? 'error' : 'warning';
 }
 
 /**
@@ -387,12 +408,15 @@ function liftOverFocus(content: HTMLElement | null) {
  * replaces the card, there is nothing to go to and the message has no button.
  *
  * The message lies over the page. When it would come over the control that has the focus, it comes
- * above that control instead, while no older message is on screen. It goes away when the focus moves to something under it, and
- * when the sidebar opens over the page on a small screen: its menu at the bottom would be under the
- * message. Findings that arrive while that sidebar is open are told when it closes. A message is
- * not told again after it was on screen.
+ * above that control instead, while no older message is on screen.
+ *
+ * The message goes away when the focus moves to something under it. It also goes away when the
+ * sidebar opens over the page on a small screen, because the menu at the bottom of the sidebar
+ * would be under it. Findings that arrive while that sidebar is open are told when it closes. A
+ * message is not told again after it was on screen.
  */
-export function useLateFindingsToast({ isLate, report, storeId }: SetupChecklistState) {
+export function useLateFindingsToast(state: SetupChecklistState) {
+    const { storeId } = state;
     const { t } = useLingui();
     const { isMobile, openMobile } = useSidebar();
     // `openMobile` can stay true after the screen grew: only the small-screen sidebar counts
@@ -402,7 +426,7 @@ export function useLateFindingsToast({ isLate, report, storeId }: SetupChecklist
     // then it is shown again, unless the sidebar opened over it in the meantime (React runs
     // effects twice in StrictMode)
     const toldRef = useRef<{ key: string; isCleanedUp: boolean }>(undefined);
-    const severity = !isLate ? undefined : report?.ready === false ? 'error' : 'warning';
+    const severity = lateSeverity(state);
 
     useEffect(() => {
         if (!severity) {

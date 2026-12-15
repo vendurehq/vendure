@@ -53,7 +53,7 @@ import { cn } from '@/vdb/lib/utils.js';
 import { z } from '@/vdb/lib/zod.js';
 import { useLingui as useLinguiRuntime } from '@lingui/react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { endOfDay, startOfMonth } from 'date-fns';
 import { PlusIcon, Sparkles, SquarePen, XIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -90,13 +90,15 @@ const applyGridLayouts = (
             : instance;
     });
 
-/** The pending view of the page, after the same short moment the router waits before it shows one. */
+/** The pending view of the page, after the same delay the router waits before it shows one. */
 function DelayedPending() {
+    // The router fills in its own default when the app sets none
+    const delay = useRouter().options.defaultPendingMs ?? 0;
     const [isShown, setIsShown] = useState(false);
     useEffect(() => {
-        const timer = setTimeout(() => setIsShown(true), 200);
+        const timer = setTimeout(() => setIsShown(true), delay);
         return () => clearTimeout(timer);
-    }, []);
+    }, [delay]);
     return isShown ? (
         <div className="absolute inset-x-0 top-0">
             <RoutePending />
