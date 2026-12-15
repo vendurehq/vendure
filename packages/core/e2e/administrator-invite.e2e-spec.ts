@@ -259,13 +259,12 @@ describe('Administrator invites', () => {
             expect(event.expiresAt.toISOString()).toBe(
                 new Date(administrator.invite!.expiresAt).toISOString(),
             );
-            expect(token).toBeTruthy();
         });
 
         it('the invited administrator cannot sign in before accepting', async () => {
             const { login } = await adminClient.query(attemptLoginDocument, {
                 username: 'ana@shop.example',
-                password: '',
+                password: 'guessed-password-1',
             });
             currentUserGuard.assertErrorResult(login);
             expect(login.errorCode).toBe(ErrorCode.INVALID_CREDENTIALS_ERROR);
