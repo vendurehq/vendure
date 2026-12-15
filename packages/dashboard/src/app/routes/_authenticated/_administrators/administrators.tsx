@@ -16,7 +16,6 @@ import {
     AdministratorInviteActions,
     AdministratorInviteValue,
     AdministratorStatusBadge,
-    useAdministratorSignInOptions,
 } from './components/administrator-invite.js';
 
 export const Route = createFileRoute('/_authenticated/_administrators/administrators')({
@@ -54,7 +53,6 @@ const InviteActionsCell: DataTableCellComponent<AdministratorInviteRow> = ({ row
 
 function AdministratorListPage() {
     const { t } = useLingui();
-    const { canCreate } = useAdministratorSignInOptions();
     return (
         <ListPage
             pageId="administrator-list"
@@ -134,14 +132,12 @@ function AdministratorListPage() {
                 },
             ]}
         >
-            {canCreate && (
-                <ActionBarItem itemId="create-button" requiresPermission={['CreateAdministrator']}>
-                    <Button render={<Link to="./new" />}>
-                        <PlusIcon />
-                        <Trans>New Administrator</Trans>
-                    </Button>
-                </ActionBarItem>
-            )}
+            <ActionBarItem itemId="create-button" requiresPermission={['CreateAdministrator']}>
+                <Button render={<Link to="./new" />}>
+                    <PlusIcon />
+                    <Trans>New Administrator</Trans>
+                </Button>
+            </ActionBarItem>
         </ListPage>
     );
 }

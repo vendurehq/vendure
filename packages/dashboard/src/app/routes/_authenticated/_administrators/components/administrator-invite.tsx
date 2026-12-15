@@ -238,12 +238,12 @@ export function useAdministratorSignInOptions() {
     const serverConfig = useServerConfig();
     const strategies = serverConfig?.adminAuthenticationStrategies;
     if (!strategies) {
-        return { canInvite: false, canSetPassword: true, canCreate: true };
+        return { canInvite: false, canSetPassword: true };
     }
     const canInvite = strategies.some(strategy => strategy.canInviteAdministrators);
-    const canSetPassword = strategies.some(strategy => strategy.name === 'native');
-    // An external strategy creates its administrators on their first sign-in. An administrator
-    // created here in advance would not be linked to that sign-in, so creating one is pointless
-    // unless they can get a password or an invite.
-    return { canInvite, canSetPassword, canCreate: canInvite || canSetPassword };
+    // Without a strategy which can invite, the form falls back to "Set a password now", as before
+    // invites existed. Setups whose only strategy is a custom one can still create Administrators
+    // in advance, for example to match them by email address on their first sign-in.
+    const canSetPassword = !canInvite || strategies.some(strategy => strategy.name === 'native');
+    return { canInvite, canSetPassword };
 }
