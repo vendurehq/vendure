@@ -40,11 +40,13 @@ function QuantityInput({
     quantity,
     onAdjust,
     onRemove,
+    quantityLabel,
     removeLabel,
 }: Readonly<{
     quantity: number;
     onAdjust: (quantity: number) => void;
     onRemove: () => void;
+    quantityLabel: string;
     removeLabel: string;
 }>) {
     const [localValue, setLocalValue] = useState<string>(String(quantity));
@@ -75,6 +77,8 @@ function QuantityInput({
                 value={localValue}
                 min={0}
                 placeholder="0"
+                className="min-w-20"
+                aria-label={quantityLabel}
                 data-testid="order-line-quantity"
                 onChange={e => setLocalValue(e.target.value)}
                 onKeyDown={e => {
@@ -113,6 +117,7 @@ function QuantityCell({
                     quantity={kitGroup.quantity}
                     onAdjust={quantity => onAdjustLineGroup({ groupId: kitGroup.id, quantity })}
                     onRemove={() => onAdjustLineGroup({ groupId: kitGroup.id, quantity: 0 })}
+                    quantityLabel={`${t`Quantity`} (${kitGroup.name})`}
                     removeLabel={t`Remove ${kitGroup.name}`}
                 />
             </div>
@@ -129,6 +134,7 @@ function QuantityCell({
                     onAdjustLine({ lineId: line.id, quantity, customFields: line.customFields })
                 }
                 onRemove={() => onRemoveLine({ lineId: line.id })}
+                quantityLabel={`${t`Quantity`} (${line.productVariant.name})`}
                 removeLabel={t`Remove ${line.productVariant.name}`}
             />
             {line.customFields && (
