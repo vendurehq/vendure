@@ -1,6 +1,7 @@
 import { type Messages, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { fireEvent, getAllByRole, getByRole } from '@testing-library/dom';
+import { FormatProvider } from '@vendure-io/ui/components/molecules/format-provider';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -26,6 +27,7 @@ vi.mock('./shipping-method-selector.js', () => ({ ShippingMethodSelector: () => 
 const catalogs = import.meta.glob<{ messages: Messages }>('/src/i18n/locales/{en,ja}.po', { eager: true });
 
 const pendingText = { en: 'Pending preview', ja: 'プレビュー待ち' };
+const taxLabels = { en: { gross: 'Inc. Tax', net: 'Ex. Tax' }, ja: { gross: '税込', net: '税抜' } };
 
 const variant = (id: string, name: string) => ({ id, name, sku: id.toUpperCase() });
 const line = (
@@ -138,7 +140,9 @@ function renderModify(locale: 'en' | 'ja', { withSavedOrder = true } = {}) {
         act(() => {
             root.render(
                 <I18nProvider i18n={i18n}>
-                    <ModifyHarness saved={saved} withSavedOrder={withSavedOrder} />
+                    <FormatProvider locale="en-US">
+                        <ModifyHarness saved={saved} withSavedOrder={withSavedOrder} />
+                    </FormatProvider>
                 </I18nProvider>,
             );
         });
@@ -150,9 +154,24 @@ function renderModify(locale: 'en' | 'ja', { withSavedOrder = true } = {}) {
 }
 
 /** The Total cell of each row, by row. A line added during the modification comes after them. */
-function totals(container: HTMLElement, ids = rowIds) {
+function totalCells(container: HTMLElement, ids = rowIds) {
     const rows = Array.from(container.querySelectorAll('tbody tr')).slice(0, ids.length);
-    return Object.fromEntries(rows.map((row, i) => [ids[i], row.lastElementChild?.textContent ?? '']));
+    return Object.fromEntries(rows.map((row, i) => [ids[i], row.lastElementChild as HTMLElement]));
+}
+
+function totals(container: HTMLElement, ids = rowIds) {
+    return Object.fromEntries(
+        Object.entries(totalCells(container, ids)).map(([id, cell]) => [id, cell?.textContent ?? '']),
+    );
+}
+
+/**
+ * Expects the Total cell of a row to be named by exactly these gross and net amounts. The Unit price
+ * cell of the same row can have the same name, so the match must be the Total cell itself.
+ */
+function expectTotal(cell: HTMLElement, locale: 'en' | 'ja', gross: string, net: string) {
+    const name = `${taxLabels[locale].gross} ${gross} ${taxLabels[locale].net} ${net}`;
+    expect(getAllByRole(cell.parentElement as HTMLElement, 'cell', { name })).toContain(cell);
 }
 
 function enterQuantity(input: HTMLInputElement, value: string) {
@@ -246,7 +265,8 @@ describe.each(['en', 'ja'] as const)('EditOrderTable pending totals (%s)', local
         // A refetch which returns the order with the new quantity of shirt-b
         render(savedOrder({ 'shirt-b': 12 }));
 
-        expect(totals(container)['shirt-b']).not.toBe(pending);
+        // The total of the refreshed saved quantity, 12 x $10.00, not the total of the old quantity 1
+        expectTotal(totalCells(container)['shirt-b'], locale, '$144.00', '$120.00');
         expect(Object.values(totals(container))).not.toContain(pending);
         // The same inputs, so no row was mounted again
         expect(getAllByRole(container, 'spinbutton')).toEqual([
@@ -272,9 +292,9 @@ describe.each(['en', 'ja'] as const)('EditOrderTable pending totals (%s)', local
             }),
         );
 
-        const withAdded = totals(container, [...rowIds, 'added-v-cap']);
-        expect(withAdded['added-v-cap']).not.toBe('');
-        expect(Object.values(withAdded)).not.toContain(pending);
+        const ids = [...rowIds, 'added-v-cap'];
+        expectTotal(totalCells(container, ids)['added-v-cap'], locale, '$9.60', '$8.00');
+        expect(Object.values(totals(container, ids))).not.toContain(pending);
     });
 
     it('shows the stored totals without a saved order, as on a draft order', () => {
