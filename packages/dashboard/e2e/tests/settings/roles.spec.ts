@@ -6,6 +6,13 @@ import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.j
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
+const detailPage = (page: Page) =>
+    new BaseDetailPage(page, {
+        newPath: '/roles/new',
+        pathPrefix: '/roles/',
+        newTitle: 'New role',
+    });
+
 // Roles have a permissions grid that doesn't fit the standard CRUD factory.
 // System roles (SuperAdmin, RoleEditor) have disabled detail links and cannot
 // be edited.
@@ -18,13 +25,6 @@ test.describe('Roles', () => {
             path: '/roles',
             title: 'Roles',
             newButtonLabel: 'New Role',
-        });
-
-    const detailPage = (page: Page) =>
-        new BaseDetailPage(page, {
-            newPath: '/roles/new',
-            pathPrefix: '/roles/',
-            newTitle: 'New role',
         });
 
     test('should display the roles list page', async ({ page }) => {
@@ -153,12 +153,7 @@ test.describe('Role permission switches', () => {
         { width: 1440, view: 'grid' },
     ] as const;
 
-    const permissionsField = (page: Page) =>
-        new BaseDetailPage(page, {
-            newPath: '/roles/new',
-            pathPrefix: '/roles/',
-            newTitle: 'New role',
-        }).formItem('Permissions');
+    const permissionsField = (page: Page) => detailPage(page).formItem('Permissions');
 
     /** The number of visible switches, and the labels of those which run out of the card. */
     async function readSwitches(page: Page) {
@@ -353,6 +348,114 @@ test.describe('Role permission switches', () => {
             });
         }
     });
+
+    // OSS-1936 — the keyboard can open the description of a section, not only the pointer
+    test('show the section help on keyboard focus in both layouts', async ({ page }) => {
+        const mutations: string[] = [];
+        page.on('request', request => {
+            if (request.postData()?.includes('mutation')) {
+                mutations.push(request.url());
+            }
+        });
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto('/roles/new');
+        const field = permissionsField(page);
+        const asset = field.getByRole('group', { name: 'Asset', exact: true });
+        const help = asset.getByRole('button', { name: 'Asset', exact: true });
+        const toggleAll = asset.getByRole('button', { name: 'Toggle all' });
+        const tooltip = page
+            .locator('[data-slot="tooltip-content"]')
+            .filter({ hasText: 'Grants permissions on Asset' });
+        const checked = field.getByRole('switch', { checked: true });
+        const granted = await checked.count();
+
+        for (const { width, view } of widths.slice(2)) {
+            await test.step(view, async () => {
+                await page.setViewportSize({ width, height: 900 });
+                await expectLayout(page, view);
+                await toggleAll.focus();
+                await page.keyboard.press('Shift+Tab');
+                await expect(help).toBeFocused();
+                await expect(help).toHaveAccessibleDescription('Grants permissions on Asset');
+                await expect(help).toHaveCSS('outline-style', 'solid');
+                await expect(tooltip).toBeInViewport({ ratio: 1 });
+
+                // A press shows the text, also after Escape, and does nothing else
+                for (const key of ['Enter', 'Space']) {
+                    await page.keyboard.press(key);
+                    await expect(tooltip).toBeVisible();
+                    await page.keyboard.press('Escape');
+                    await expect(tooltip).toHaveCount(0);
+                    await page.keyboard.press(key);
+                    await expect(tooltip).toHaveCount(1);
+                    await expect(tooltip).toBeVisible();
+                    await expect(help).toBeFocused();
+                }
+
+                await page.keyboard.press('Tab');
+                await expect(toggleAll).toBeFocused();
+                await page.keyboard.press('Shift+Tab');
+                await expect(tooltip).toBeVisible();
+                await page.keyboard.press('Tab');
+                await expect(tooltip).toHaveCount(0);
+
+                await help.hover();
+                await expect(tooltip).toBeVisible();
+                await page.mouse.move(0, 0);
+                await expect(tooltip).toHaveCount(0);
+
+                // A click which opens the help before the hover does not keep it open
+                await help.click();
+                await expect(tooltip).toBeVisible();
+                await page.mouse.move(0, 0);
+                await expect(tooltip).toHaveCount(0);
+
+                // The switch has the text of its tooltip as its description, open or closed
+                const create = asset.getByRole('switch', { name: 'CreateAsset' });
+                await create.focus();
+                await expect(create).toHaveAccessibleDescription('Grants permission to create Asset');
+                await page.keyboard.press('Escape');
+                await expect(create).toHaveAccessibleDescription('Grants permission to create Asset');
+            });
+        }
+        await expect(checked).toHaveCount(granted);
+        await expect(page).toHaveURL(/\/roles\/new$/);
+        expect(mutations).toEqual([]);
+    });
+
+    // OSS-1936 — a touch screen has no hover, so a tap opens the description of a section
+    test.describe('on a touch screen', () => {
+        test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+        test('open the section help with a tap and close with a tap elsewhere', async ({ page }) => {
+            await page.goto('/roles/new');
+            const field = permissionsField(page);
+            const asset = field.getByRole('group', { name: 'Asset', exact: true });
+            const help = asset.getByRole('button', { name: 'Asset', exact: true });
+            const tooltip = page.locator('[data-slot="tooltip-content"]');
+            const checked = field.getByRole('switch', { checked: true });
+            const granted = await checked.count();
+
+            await help.tap();
+            await expect(tooltip).toHaveText('Grants permissions on Asset');
+            await expect(tooltip).toBeInViewport({ ratio: 1 });
+            await expect(checked).toHaveCount(granted);
+
+            await asset.getByRole('switch', { name: 'CreateAsset' }).tap();
+            await expect(tooltip).toHaveCount(0);
+            await expect(checked).toHaveCount(granted + 1);
+
+            // This icon is no tab stop, as the switch has the same text
+            await field
+                .getByRole('group', { name: 'ApproveListing', exact: true })
+                .locator('svg.lucide-info')
+                .tap();
+            await expect(tooltip).toHaveText(
+                'Grants permission to approve the Listings of Sellers in a Store',
+            );
+            await expect(checked).toHaveCount(granted + 1);
+        });
+    });
 });
 
 // A Role owned by a Store or a Seller can only be assigned there
@@ -431,11 +534,7 @@ test.describe('Role owners and assignment scopes', () => {
     test('a global admin creates a Seller-owned role in the Dashboard', async ({ page }) => {
         await startInAllStores(page);
         const description = `E2E picked-owner role ${suffix}`;
-        const dp = new BaseDetailPage(page, {
-            newPath: '/roles/new',
-            pathPrefix: '/roles/',
-            newTitle: 'New role',
-        });
+        const dp = detailPage(page);
         await dp.gotoNew();
         await dp.expectNewPageLoaded();
         await dp.fillInput('Description', description);
