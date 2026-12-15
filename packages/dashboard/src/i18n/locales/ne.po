@@ -6074,6 +6074,13 @@ msgstr "थप पृष्ठहरू"
 msgid "No checkers found"
 msgstr "कुनै जाँचकर्ताहरू फेला परेनन्"
 
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "{0} को मात्रा"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
 msgstr "भुक्तानी सम्पन्न गर्नुहोस्"

@@ -6074,6 +6074,13 @@ msgstr "Więcej stron"
 msgid "No checkers found"
 msgstr "Nie znaleziono modułów sprawdzających"
 
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "Ilość ({0})"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
 msgstr "Rozlicz płatność"

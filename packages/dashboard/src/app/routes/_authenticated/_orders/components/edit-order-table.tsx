@@ -117,7 +117,7 @@ function QuantityCell({
                     quantity={kitGroup.quantity}
                     onAdjust={quantity => onAdjustLineGroup({ groupId: kitGroup.id, quantity })}
                     onRemove={() => onAdjustLineGroup({ groupId: kitGroup.id, quantity: 0 })}
-                    quantityLabel={`${t`Quantity`} (${kitGroup.name})`}
+                    quantityLabel={t`Quantity (${kitGroup.name})`}
                     removeLabel={t`Remove ${kitGroup.name}`}
                 />
             </div>
@@ -134,7 +134,7 @@ function QuantityCell({
                     onAdjustLine({ lineId: line.id, quantity, customFields: line.customFields })
                 }
                 onRemove={() => onRemoveLine({ lineId: line.id })}
-                quantityLabel={`${t`Quantity`} (${line.productVariant.name})`}
+                quantityLabel={t`Quantity (${line.productVariant.name})`}
                 removeLabel={t`Remove ${line.productVariant.name}`}
             />
             {line.customFields && (

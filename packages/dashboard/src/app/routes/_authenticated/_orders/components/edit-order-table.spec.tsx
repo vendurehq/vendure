@@ -1,4 +1,4 @@
-import { setupI18n } from '@lingui/core';
+import { type Messages, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { fireEvent, getAllByRole, getByRole } from '@testing-library/dom';
 import { act } from 'react';
@@ -14,7 +14,8 @@ vi.mock('@/vdb/components/shared/product-variant-selector.js', () => ({
 vi.mock('./order-line-custom-fields-form.js', () => ({ OrderLineCustomFieldsForm: () => null }));
 vi.mock('./shipping-method-selector.js', () => ({ ShippingMethodSelector: () => null }));
 
-const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+const catalogs = import.meta.glob<{ messages: Messages }>('/src/i18n/locales/{en,ja}.po', { eager: true });
+
 const order = {
     currencyCode: 'USD',
     lines: [
@@ -35,7 +36,9 @@ const order = {
     lineGroups: [{ id: 'kit', name: 'Camera kit', sku: 'KIT', quantity: 12, productVariant: { id: '3' } }],
 } as unknown as OrderTableProps['order'];
 
-function renderTable() {
+function renderTable(locale: 'en' | 'ja' = 'en') {
+    const { messages } = catalogs[`/src/i18n/locales/${locale}.po`];
+    const i18n = setupI18n({ locale, messages: { [locale]: messages } });
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     const container = document.body.appendChild(document.createElement('div'));
     const root = createRoot(container);
@@ -82,12 +85,10 @@ function pressEnter(input: HTMLInputElement) {
     });
 }
 
-// OSS-1965
 describe('EditOrderTable quantities', () => {
-    it('reserves space for the digits beside the remove button on both editable rows', () => {
+    it('applies min-w-20 to both editable quantity inputs', () => {
         const { inputs } = renderTable();
         expect(inputs.map(input => input.value)).toEqual(['1', '12']);
-        // jsdom has no layout. Guard the minimum width on the real inputs in the flex row.
         for (const input of inputs) {
             expect(input.classList).toContain('min-w-20');
         }
@@ -100,6 +101,12 @@ describe('EditOrderTable quantities', () => {
             inputs[0],
         );
         expect(getByRole(container, 'spinbutton', { name: 'Quantity (Camera kit)' })).toBe(inputs[1]);
+    });
+
+    it('puts the product and kit names first in Japanese quantity labels', () => {
+        const { container, inputs } = renderTable('ja');
+        expect(getByRole(container, 'spinbutton', { name: 'Running shoe size 44の数量' })).toBe(inputs[0]);
+        expect(getByRole(container, 'spinbutton', { name: 'Camera kitの数量' })).toBe(inputs[1]);
     });
 
     it('commits a multi-digit line quantity with its custom fields on Enter', () => {
@@ -141,7 +148,7 @@ describe('EditOrderTable quantities', () => {
         expect(onAdjustLine).not.toHaveBeenCalled();
     });
 
-    it('keeps both remove buttons available', () => {
+    it('activates the product and kit remove buttons by accessible name', () => {
         const { container, onRemoveLine, onAdjustLineGroup } = renderTable();
         act(() => getByRole(container, 'button', { name: 'Remove Running shoe size 44' }).click());
         act(() => getByRole(container, 'button', { name: 'Remove Camera kit' }).click());
