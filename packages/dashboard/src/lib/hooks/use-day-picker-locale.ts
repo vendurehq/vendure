@@ -8,7 +8,10 @@ function loadCalendarLocales() {
     calendarLocales ??= import('react-day-picker/locale')
         .then(({ enUSJalali, faIRJalali, ...locales }) => {
             // These pickers use the Gregorian calendar. The Jalali variants share its locale codes.
-            return new Map(Object.values(locales).map(locale => [locale.code.toLowerCase(), locale]));
+            const entries = Object.values(locales)
+                .filter(locale => locale && typeof locale.code === 'string')
+                .map(locale => [locale.code.toLowerCase(), locale] as const);
+            return new Map(entries);
         })
         .catch(error => {
             calendarLocales = undefined;
@@ -30,7 +33,16 @@ export async function resolveDayPickerLocale(locale: string | undefined): Promis
         return undefined;
     }
 
-    const { baseName, language, script, region } = new Intl.Locale(locale);
+    let parsed: Intl.Locale;
+    try {
+        parsed = new Intl.Locale(locale);
+    } catch (error) {
+        if (error instanceof RangeError) {
+            return undefined;
+        }
+        throw error;
+    }
+    const { baseName, language, script, region } = parsed;
     if (baseName === 'en' || baseName === 'en-US') {
         return undefined;
     }

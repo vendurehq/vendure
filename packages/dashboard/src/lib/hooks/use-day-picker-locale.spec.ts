@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { resolveDayPickerLocale } from './use-day-picker-locale.js';
+
+vi.mock('react-day-picker/locale', async importOriginal => ({
+    ...(await importOriginal<typeof import('react-day-picker/locale')>()),
+    helper: () => undefined,
+}));
 
 describe('resolveDayPickerLocale', () => {
     it.each([
@@ -16,7 +21,7 @@ describe('resolveDayPickerLocale', () => {
         expect((await resolveDayPickerLocale(input))?.code).toBe(expected);
     });
 
-    it.each([undefined, 'en', 'en-US', 'zz-ZZ'])('uses the default for %s', async locale => {
+    it.each([undefined, 'en', 'en-US', 'zz-ZZ', 'en_US'])('uses the default for %s', async locale => {
         expect(await resolveDayPickerLocale(locale)).toBeUndefined();
     });
 });
