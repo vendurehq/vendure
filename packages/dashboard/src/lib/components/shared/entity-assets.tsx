@@ -6,6 +6,7 @@ import {
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
 import { AssetFragment } from '@/vdb/graphql/fragments.js';
+import { cn } from '@/vdb/lib/utils.js';
 import {
     closestCenter,
     DndContext,
@@ -26,7 +27,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { EllipsisIcon, ImageIcon, PaperclipIcon, PlusIcon } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { AssetPickerDialog } from './asset/asset-picker-dialog.js';
 import { AssetPreviewDialog } from './asset/asset-preview-dialog.js';
@@ -50,6 +51,31 @@ interface EntityAssetsProps {
     onChange?: (change: EntityAssetValue) => void;
 }
 
+// The featured image, as a button that opens its preview
+function FeaturedImageButton({
+    asset,
+    className,
+    imageClassName,
+    ...props
+}: Omit<ComponentProps<typeof Button>, 'className'> & {
+    asset: Asset;
+    className: string;
+    imageClassName: string;
+}) {
+    const { t } = useLingui();
+    return (
+        <Button
+            variant="link"
+            // eslint-disable-next-line vendure/button-repaint-syntax -- OSS-1775: the design system has no pressable image tile
+            className={cn('p-0 active:scale-none', className)}
+            aria-label={t`Preview of ${asset.name}`}
+            {...props}
+        >
+            <VendureImage asset={asset} mode="crop" preset="small" className={imageClassName} />
+        </Button>
+    );
+}
+
 // FeaturedAsset component
 interface FeaturedAssetProps {
     featuredAsset?: Asset | null;
@@ -70,12 +96,11 @@ function FeaturedAsset({
             className={`flex items-center justify-center ${compact ? 'h-40' : 'h-64'} border border-dashed rounded-md`}
         >
             {featuredAsset ? (
-                <VendureImage
+                <FeaturedImageButton
                     asset={featuredAsset}
-                    mode="crop"
-                    preset="small"
                     onClick={() => onPreviewAsset(featuredAsset)}
-                    className="max-w-full max-h-full object-contain cursor-pointer"
+                    className="h-full max-w-full rounded-sm border-0"
+                    imageClassName="max-w-full max-h-full object-contain"
                 />
             ) : (
                 <div
@@ -119,6 +144,8 @@ function SortableAsset({
         id: asset.id,
         disabled: !updatePermissions,
     });
+    // True until the menu has closed, so the trigger stays visible until focus returns to it.
+    const [isMenuVisible, setIsMenuVisible] = useState(false);
 
     const style = {
         transform: CSS.Transform.toString(transform),
@@ -126,16 +153,14 @@ function SortableAsset({
     };
 
     return (
-        <div
-            ref={setNodeRef}
-            style={style}
-            className="relative group"
-            {...attributes}
-            aria-label={t`Reorder ${asset.name}`}
-        >
-            {/* Draggable Image Area */}
+        // Above the next thumbnail, which would cover part of the focus ring of the menu trigger.
+        <div ref={setNodeRef} style={style} className="relative group has-focus-visible:z-1">
+            {/* Draggable Image Area. The attributes make it the tab stop, so they stay with the
+                listeners: a key press does not reach the listeners from a parent element. */}
             <div
+                {...attributes}
                 {...listeners}
+                aria-label={t`Reorder ${asset.name}`}
                 className={`
                     flex items-center justify-center
                     ${compact ? 'w-12 h-12' : 'w-16 h-16'}
@@ -154,17 +179,27 @@ function SortableAsset({
                 />
             </div>
 
-            {/* Menu Trigger */}
+            {/* Menu Trigger. It lies on a photo, so it takes the variant with an opaque fill. */}
             {updatePermissions && (
-                <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <DropdownMenu>
+                <div
+                    className={cn(
+                        'absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100 transition-opacity has-focus-visible:transition-none',
+                        isMenuVisible && 'opacity-100',
+                    )}
+                >
+                    <DropdownMenu
+                        onOpenChange={open => open && setIsMenuVisible(true)}
+                        onOpenChangeComplete={open => !open && setIsMenuVisible(false)}
+                    >
                         <DropdownMenuTrigger
                             render={
                                 <Button
-                                    variant="secondary"
+                                    variant="outline"
                                     size="icon-xs"
                                     data-hit-area="visual"
-                                    className="rounded-full"
+                                    // The focus ring sits inside the button, as in Tabs, on its
+                                    // opaque fill. So the photo below cannot lower its contrast.
+                                    className="rounded-full focus-visible:-outline-offset-2"
                                     aria-label={t`Actions for ${asset.name}`}
                                 />
                             }
@@ -281,19 +316,17 @@ export function EntityAssets({
     const handleDragEnd = useCallback(
         (event: DragEndEvent) => {
             const { active, over } = event;
+            const oldIndex = assets.findIndex(item => item.id === active.id);
+            const newIndex = assets.findIndex(item => item.id === over?.id);
 
-            if (over && active.id !== over.id) {
-                setAssets(items => {
-                    const oldIndex = items.findIndex(item => item.id === active.id);
-                    const newIndex = items.findIndex(item => item.id === over.id);
-
-                    const newAssets = arrayMove(items, oldIndex, newIndex);
-                    emitChange(newAssets, featuredAsset);
-                    return newAssets;
-                });
+            if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) {
+                return;
             }
+            const newAssets = arrayMove(assets, oldIndex, newIndex);
+            setAssets(newAssets);
+            emitChange(newAssets, featuredAsset);
         },
-        [emitChange, featuredAsset],
+        [assets, featuredAsset, emitChange],
     );
 
     const isFeatured = useCallback(
@@ -360,18 +393,13 @@ export function EntityAssets({
                 <div data-asset-count={many ? 'many' : 'few'} className="flex items-start gap-2">
                     {featuredAsset && (
                         // Two thumbnail rows and the gap between them.
-                        <div
+                        <FeaturedImageButton
                             data-testid="entity-assets-featured"
-                            className="size-34 shrink-0 overflow-hidden rounded-md border bg-muted"
-                        >
-                            <VendureImage
-                                asset={featuredAsset}
-                                mode="crop"
-                                preset="small"
-                                onClick={() => setPreviewAsset(featuredAsset)}
-                                className="size-full object-cover cursor-zoom-in"
-                            />
-                        </div>
+                            asset={featuredAsset}
+                            onClick={() => setPreviewAsset(featuredAsset)}
+                            className="size-34 cursor-zoom-in overflow-hidden rounded-md border-border bg-muted bg-clip-border"
+                            imageClassName="size-full object-cover"
+                        />
                     )}
                     <AssetList
                         assets={assets}
@@ -483,7 +511,9 @@ function AssetList({
                 strategy={compact ? horizontalListSortingStrategy : rectSortingStrategy}
             >
                 {compact ? (
-                    <div className="max-h-32 overflow-auto p-1">
+                    // The padding keeps the focus ring of the menu trigger inside the scroll area.
+                    // The negative margin takes it back, so the thumbnails line up with the block.
+                    <div className="-m-2 max-h-36 overflow-auto p-3">
                         <div className="flex flex-wrap gap-2">{items}</div>
                     </div>
                 ) : (
