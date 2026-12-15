@@ -1,4 +1,5 @@
 import { DataTableProvider } from '@/vdb/components/data-table/data-table-context.js';
+import { sizeListColumns } from '@/vdb/components/data-table/list-column-sizing.js';
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import {
@@ -8,10 +9,12 @@ import {
     createRouter,
     RouterContextProvider,
 } from '@tanstack/react-router';
+import { type ColumnDef, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { getByRole } from '@testing-library/dom';
-import type { ComponentType } from 'react';
+import userEvent from '@testing-library/user-event';
+import { Fragment } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 
 import { ProductVariantsTable } from './product-variants-table.js';
 
@@ -22,16 +25,22 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: () => ({})
 
 const variants = [
     ...[40, 42, 44, 46].map(size => ({ id: `shoe-${size}`, name: `RunX Running Shoe Size ${size}` })),
-    { id: 'laptop', name: 'Laptop 13 inch 8GB' },
+    { id: 'laptop-8gb', name: 'Laptop 13 inch 8GB' },
+    { id: 'laptop-16gb', name: 'Laptop 13 inch 16GB' },
     { id: 'custom', name: 'Midnight edition UltraLongCustomFinishWithoutSpaces' },
 ];
 
-type NameCell = ComponentType<{ row: { original: (typeof variants)[number] } }>;
+type Variant = (typeof variants)[number];
 
-// Render the table's own name cell and row link without fetching the other columns.
+// Keep the list's fitted cell and row link without fetching the other columns.
 vi.mock('@/vdb/components/shared/paginated-list-data-table.js', () => ({
-    PaginatedListDataTable: ({ customizeColumns }: { customizeColumns: { name: { cell: NameCell } } }) => {
-        const Cell = customizeColumns.name.cell;
+    PaginatedListDataTable: ({ customizeColumns }: { customizeColumns: { name: ColumnDef<Variant> } }) => {
+        const table = useReactTable({
+            data: variants,
+            columns: sizeListColumns([{ ...customizeColumns.name, id: 'name' }], {}),
+            getCoreRowModel: getCoreRowModel(),
+        });
+        const cells = table.getRowModel().rows.flatMap(row => row.getVisibleCells());
         return (
             <DataTableProvider
                 columnFilters={[]}
@@ -41,8 +50,10 @@ vi.mock('@/vdb/components/shared/paginated-list-data-table.js', () => ({
                 sorting={[]}
                 setSorting={vi.fn()}
             >
-                {variants.map(original => (
-                    <Cell key={original.id} row={{ original }} />
+                {cells.map(cell => (
+                    <Fragment key={cell.id}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </Fragment>
                 ))}
             </DataTableProvider>
         );
@@ -50,7 +61,7 @@ vi.mock('@/vdb/components/shared/paginated-list-data-table.js', () => ({
 }));
 
 // Single-line cells hid the distinguishing size at the end of each variant name.
-it('lets full variant names wrap on their keyboard-accessible detail links', async () => {
+it('overrides single-line truncation on each tabbable variant name link in a fitted cell', async () => {
     const root = createRootRoute();
     const product = createRoute({ getParentRoute: () => root, path: 'products/$id' });
     const router = createRouter({
@@ -58,7 +69,9 @@ it('lets full variant names wrap on their keyboard-accessible detail links', asy
         history: createMemoryHistory({ initialEntries: ['/products/33'] }),
     });
     await router.load();
-    const container = document.createElement('div');
+    const user = userEvent.setup();
+    const container = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => container.remove());
     container.innerHTML = renderToStaticMarkup(
         <RouterContextProvider router={router}>
             <I18nProvider i18n={setupI18n({ locale: 'en', messages: { en: {} } })}>
@@ -71,9 +84,10 @@ it('lets full variant names wrap on their keyboard-accessible detail links', asy
         const link = getByRole(container, 'link', { name });
         expect(link.textContent).toBe(name);
         expect(link.getAttribute('href')).toBe(`/product-variants/${id}`);
-        expect(link.tabIndex).toBe(0);
-        // jsdom has no layout. The link needs to override the cell's inherited nowrap.
-        expect(link.classList).toContain('whitespace-normal');
-        expect(link.classList).toContain('wrap-anywhere');
+        await user.tab();
+        expect(document.activeElement).toBe(link);
+        expect(link.closest('[data-slot="fit-to-column"]')?.classList).toContain('truncate');
+        expect.soft(link.classList, name).toContain('whitespace-normal');
+        expect.soft(link.classList, name).toContain('wrap-anywhere');
     }
 });
