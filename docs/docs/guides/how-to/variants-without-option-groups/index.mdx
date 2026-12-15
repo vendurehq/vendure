@@ -1,0 +1,193 @@
+---
+title: "Variants Without Option Groups"
+metaTitle: "Variants Without Option Groups in Vendure"
+metaDescription: "Model products whose variants differ by measurements such as length, width or weight. Skip option groups, store the values in ProductVariant custom fields, and filter on them in the Shop API."
+---
+
+Most products get their variants from [option groups](/core-concepts/products/): a hoodie comes in sizes S, M and L, and each size is an option the customer picks from a list.
+
+Some catalogs do not fit that model. A folding box is sold in dozens of sizes, and each size differs by a length, width and height in millimetres. Creating one option for every millimetre value fills your option lists with values that no customer ever picks from a dropdown.
+
+A product does not have to use option groups. It can hold any number of variants with no options at all, and you can store the measurements in [custom fields](/developer-guide/custom-fields/) on the [ProductVariant](/reference/typescript-api/entities/product-variant/) entity. This guide walks through that setup, using a box catalog as the example.
+
+:::info
+Support for several variants on a product without option groups was added in Vendure v3.9.
+:::
+
+## When to use this pattern
+
+Use it when both of these are true:
+
+- The variants differ by numeric or open-ended values such as dimensions, weight or pack quantity.
+- Your storefront lists the variants in a table, or finds one from numbers the customer types in. It does not show an option selector.
+
+If the same product also needs a regular option group such as colour, read the [limitations](#limitations) first.
+
+## Defining the custom fields
+
+Add one custom field per measurement. A custom field has a type but no unit, so put the unit in the field name and in the label:
+
+```ts title="src/vendure-config.ts"
+import { LanguageCode, VendureConfig } from '@vendure/core';
+
+export const config: VendureConfig = {
+    // ...
+    customFields: {
+        ProductVariant: [
+            {
+                name: 'lengthMm',
+                type: 'int',
+                label: [{ languageCode: LanguageCode.en, value: 'Length (mm)' }],
+            },
+            {
+                name: 'widthMm',
+                type: 'int',
+                label: [{ languageCode: LanguageCode.en, value: 'Width (mm)' }],
+            },
+            {
+                name: 'heightMm',
+                type: 'int',
+                label: [{ languageCode: LanguageCode.en, value: 'Height (mm)' }],
+            },
+            {
+                name: 'packQty',
+                type: 'int',
+                label: [{ languageCode: LanguageCode.en, value: 'Pack quantity' }],
+            },
+        ],
+    },
+};
+```
+
+## Creating the variants
+
+Create the product without adding any option groups to it. Then create its variants with an empty `optionIds` list and the measurements in `customFields`:
+
+```graphql title="Admin API"
+mutation {
+    createProductVariants(
+        input: [
+            {
+                productId: "42"
+                sku: "OFF-DE-0140-A"
+                price: 2490
+                optionIds: [] # [!code highlight]
+                translations: [{ languageCode: en, name: "Folding box 400 x 300 x 200" }]
+                customFields: { lengthMm: 400, widthMm: 300, heightMm: 200, packQty: 25 } # [!code highlight]
+            }
+            {
+                productId: "42"
+                sku: "OFF-DE-0140-B"
+                price: 2590
+                optionIds: []
+                translations: [{ languageCode: en, name: "Folding box 410 x 305 x 205" }]
+                customFields: { lengthMm: 410, widthMm: 305, heightMm: 205, packQty: 25 }
+            }
+        ]
+    ) {
+        id
+        sku
+        customFields {
+            lengthMm
+            widthMm
+            heightMm
+            packQty
+        }
+    }
+}
+```
+
+Adding another size later is one more call to `createProductVariants`. It creates no `ProductOption` rows.
+
+:::note
+With no options to tell the variants apart, the name and the SKU are what an administrator sees in the variant list. Give each variant a distinct name and SKU.
+:::
+
+## Listing the variants in the storefront
+
+The custom fields appear on the `ProductVariant` type in the Shop API. To build a table of sizes, query the product's `variantList` and sort it by one of the fields:
+
+```graphql title="Shop API"
+query {
+    product(slug: "folding-box-400-500") {
+        variantList(options: { sort: { lengthMm: ASC } }) {
+            totalItems
+            items {
+                id
+                sku
+                price
+                customFields {
+                    lengthMm
+                    widthMm
+                    heightMm
+                    packQty
+                }
+            }
+        }
+    }
+}
+```
+
+When the customer picks a row, pass that variant's `id` to the [addItemToOrder mutation](/reference/graphql-api/shop/mutations/#additemtoorder) as you would for any other variant.
+
+## Filtering by a range
+
+Custom fields also extend the filter options of `variantList`. Number fields accept `eq`, `lt`, `lte`, `gt`, `gte` and `between`:
+
+```graphql title="Shop API"
+query {
+    product(slug: "folding-box-400-500") {
+        variantList(
+            options: {
+                filter: {
+                    lengthMm: { between: { start: 400, end: 430 } } # [!code highlight]
+                    widthMm: { lte: 305 } # [!code highlight]
+                }
+                sort: { lengthMm: ASC }
+            }
+        ) {
+            items {
+                id
+                sku
+            }
+        }
+    }
+}
+```
+
+The same filters work on the `productVariants` query in the Admin API.
+
+## Finding the smallest variant that fits
+
+A configurator can let the customer type in the size they need, then look up a matching variant. To find the smallest box that holds an item of 420 x 300 x 200 mm, filter for variants that are at least that large, sort them, and take the first one:
+
+```graphql title="Shop API"
+query {
+    product(slug: "folding-box-400-500") {
+        variantList(
+            options: {
+                filter: {
+                    lengthMm: { gte: 420 }
+                    widthMm: { gte: 300 }
+                    heightMm: { gte: 200 }
+                }
+                sort: { lengthMm: ASC }
+                take: 1 # [!code highlight]
+            }
+        ) {
+            items {
+                id
+                sku
+            }
+        }
+    }
+}
+```
+
+This returns the shortest variant that fits. If you need the closest match in any direction, fetch the candidates and compare them in your storefront code.
+
+## Limitations
+
+- **No duplicate check.** Vendure does not compare custom field values between variants, so it accepts two variants with the same dimensions. It does not enforce unique SKUs either. If duplicates matter to you, check for them in your import script or in a plugin.
+- **Mixing with option groups.** As soon as a product has an option group, each of its variants needs a combination of options that no other variant has. Two "Brown" variants with different dimensions are rejected, because both have the same single option.
+- **Search.** The `DefaultSearchPlugin` does not index custom fields. The queries in this guide use `variantList`, not the `search` query. The [`@vendure-community/elasticsearch-plugin`](https://github.com/vendurehq/community-plugins) can add custom fields to its index through its `customProductVariantMappings` option.
