@@ -10,6 +10,21 @@ const userSettings = vi.hoisted(() => ({
     current: {} as Record<string, any>,
 }));
 
+const setupChecklist = vi.hoisted(() => ({
+    current: { visible: false, isWaiting: false, isLate: false },
+}));
+
+const router = vi.hoisted(() => ({ options: { defaultPendingMs: 200 } }));
+
+vi.mock('@tanstack/react-router', async importOriginal => ({
+    ...(await importOriginal<object>()),
+    useRouter: () => router,
+}));
+
+vi.mock('@/vdb/components/layout/route-pending.js', () => ({
+    RoutePending: () => <div data-testid="route-pending" />,
+}));
+
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
     useUserSettings: () => userSettings.current,
 }));
@@ -25,7 +40,8 @@ vi.mock('@/vdb/hooks/use-insights-refresh.js', () => ({
 
 vi.mock('../../../app/routes/_authenticated/components/setup-checklist.js', () => ({
     SetupChecklist: () => null,
-    useSetupChecklist: () => ({ isVisible: false }),
+    useLateFindingsToast: () => undefined,
+    useSetupChecklist: () => setupChecklist.current,
 }));
 
 vi.mock('@/vdb/framework/dashboard-widget/widget-extensions.js', () => {
@@ -77,6 +93,30 @@ vi.mock('@/vdb/components/ui/grid-layout.js', async importOriginal => ({
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
+// Loading the page module compiles its whole import tree, which takes several seconds
+async function loadDashboardPage() {
+    Object.defineProperty(window, 'matchMedia', {
+        writable: true,
+        value: vi.fn().mockImplementation((query: string) => ({
+            matches: false,
+            media: query,
+            onchange: null,
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
+            addListener: vi.fn(),
+            removeListener: vi.fn(),
+            dispatchEvent: vi.fn(),
+        })),
+    });
+    const { Route } = await import('../../../app/routes/_authenticated/index.js');
+    vi.spyOn(Route, 'useSearch').mockReturnValue({} as any);
+    vi.spyOn(Route, 'useNavigate').mockReturnValue(vi.fn() as any);
+    const DashboardPage = Route.options.component as React.ComponentType;
+    // The router plugin splits route components into lazily loaded chunks
+    await (DashboardPage as { preload?: () => Promise<void> }).preload?.();
+    return DashboardPage;
+}
+
 // #5646 — the Insights page must rebuild its layout draft from the stored value when the user
 // settings are initialized again, e.g. by a successful read that follows a failed one
 describe('Insights page draft after the user settings are initialized again', () => {
@@ -121,27 +161,8 @@ describe('Insights page draft after the user settings are initialized again', ()
         await act(async () => button!.click());
     }
 
-    // Loading the page module compiles its whole import tree, which takes several seconds
     beforeAll(async () => {
-        Object.defineProperty(window, 'matchMedia', {
-            writable: true,
-            value: vi.fn().mockImplementation((query: string) => ({
-                matches: false,
-                media: query,
-                onchange: null,
-                addEventListener: vi.fn(),
-                removeEventListener: vi.fn(),
-                addListener: vi.fn(),
-                removeListener: vi.fn(),
-                dispatchEvent: vi.fn(),
-            })),
-        });
-        const { Route } = await import('../../../app/routes/_authenticated/index.js');
-        vi.spyOn(Route, 'useSearch').mockReturnValue({} as any);
-        vi.spyOn(Route, 'useNavigate').mockReturnValue(vi.fn() as any);
-        DashboardPage = Route.options.component as React.ComponentType;
-        // The router plugin splits route components into lazily loaded chunks
-        await (DashboardPage as { preload?: () => Promise<void> }).preload?.();
+        DashboardPage = await loadDashboardPage();
     }, 60_000);
 
     beforeEach(() => {
@@ -188,5 +209,72 @@ describe('Insights page draft after the user settings are initialized again', ()
 
         expect(saveWidgetInstanceLayouts).toHaveBeenCalledTimes(1);
         expect(setHiddenWidgets).toHaveBeenCalledWith([]);
+    });
+});
+
+// OSS-1947 — while the first setup check holds the page back, its pending view shows after the
+// router's own pending delay, and not at all when the check answers first
+describe('Insights page pending view while the setup check runs', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+    let DashboardPage: React.ComponentType;
+
+    const render = async (isWaiting: boolean) => {
+        setupChecklist.current = { visible: false, isWaiting, isLate: false };
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={setupI18n({ locale: 'en', messages: { en: {} } })}>
+                    <DashboardPage />
+                </I18nProvider>,
+            );
+        });
+    };
+    const pass = async (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    const isPendingShown = () => !!container.querySelector('[data-testid="route-pending"]');
+
+    beforeAll(async () => {
+        DashboardPage = await loadDashboardPage();
+    }, 60_000);
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        router.options.defaultPendingMs = 500;
+        userSettings.current = {
+            settings: { hiddenWidgets: [] },
+            settingsReady: true,
+            settingsInitializedAt: 1,
+            saveWidgetInstanceLayouts: vi.fn(),
+            setHiddenWidgets: vi.fn(),
+            updateWidgetInstanceConfig: vi.fn(),
+        };
+        container = document.createElement('div');
+        root = createRoot(container);
+    });
+
+    afterEach(async () => {
+        await act(async () => root.unmount());
+        setupChecklist.current = { visible: false, isWaiting: false, isLate: false };
+        router.options.defaultPendingMs = 200;
+        vi.useRealTimers();
+    });
+
+    it('shows the pending view after the pending delay of the router', async () => {
+        await render(true);
+        await pass(499);
+        expect(isPendingShown()).toBe(false);
+        await pass(1);
+        expect(isPendingShown()).toBe(true);
+
+        await render(false);
+        expect(isPendingShown()).toBe(false);
+    });
+
+    it('shows no pending view when the check answers within the delay', async () => {
+        await render(true);
+        await pass(300);
+        expect(isPendingShown()).toBe(false);
+        await render(false);
+        await pass(1000);
+        expect(isPendingShown()).toBe(false);
     });
 });
