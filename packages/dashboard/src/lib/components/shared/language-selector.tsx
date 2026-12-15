@@ -20,6 +20,14 @@ export interface LanguageSelectorProps<T extends boolean> {
     onChange: (value: T extends true ? string[] : string) => void;
     multiple?: T;
     availableLanguageCodes?: string[];
+    /**
+     * The id of the control, so that a `<Label htmlFor>` names it.
+     */
+    id?: string;
+    /**
+     * Locks the field: it shows its value, but cannot be focused or changed.
+     */
+    disabled?: boolean;
 }
 
 export function LanguageSelector<T extends boolean>(props: LanguageSelectorProps<T>) {
@@ -27,7 +35,7 @@ export function LanguageSelector<T extends boolean>(props: LanguageSelectorProps
         queryKey: ['availableGlobalLanguages'],
         queryFn: () => api.query(availableGlobalLanguages),
     });
-    const { value, onChange, multiple, availableLanguageCodes } = props;
+    const { value, onChange, multiple, availableLanguageCodes, id, disabled } = props;
     const { t } = useLingui();
 
     const sortedLanguages = useSortedLanguages(
@@ -45,6 +53,8 @@ export function LanguageSelector<T extends boolean>(props: LanguageSelectorProps
 
     return (
         <MultiSelect
+            id={id}
+            disabled={disabled}
             value={value}
             onChange={onChange}
             multiple={multiple}

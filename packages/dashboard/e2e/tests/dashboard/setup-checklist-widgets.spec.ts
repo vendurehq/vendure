@@ -511,13 +511,10 @@ async function saveLanguage(page: Page) {
     await page.getByRole('button', { name: /^Content:/ }).click();
     await page.getByRole('menuitem', { name: 'Manage Languages' }).click();
     const dialog = page.getByRole('dialog', { name: 'Manage Languages' });
-    // The section under the Global Languages heading. Its field comes only once the global
-    // settings load, and the Market Languages field can come first.
-    const globalLanguages = dialog
-        .locator('div')
-        .filter({ has: page.getByRole('heading', { name: 'Global Languages' }) })
-        .filter({ hasNot: page.getByRole('heading', { name: /^Market Languages/ }) });
-    await globalLanguages.getByRole('combobox').fill('Germ');
+    // The Global Languages field, by its label. It comes only once the global settings load, and
+    // the Market Languages field can come first.
+    const globalLanguages = dialog.getByRole('combobox', { name: 'Select Available Languages', exact: true });
+    await globalLanguages.fill('Germ');
     await page.getByRole('option', { name: 'German', exact: true }).click();
     await expect(dialog.getByRole('button', { name: 'Remove German' })).toBeVisible();
     // Closes the list of languages, then the dialog while the save waits
