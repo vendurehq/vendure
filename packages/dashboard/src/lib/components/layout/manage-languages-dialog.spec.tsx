@@ -1,4 +1,4 @@
-import { setupI18n } from '@lingui/core';
+import { type I18n, type Messages, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
@@ -8,22 +8,71 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ManageLanguagesDialog } from './manage-languages-dialog.js';
 
 const query = vi.hoisted(() => vi.fn());
-vi.mock('@/vdb/graphql/api.js', () => ({ api: { query, mutate: vi.fn() } }));
-vi.mock('@/vdb/hooks/use-permissions.js', () => ({ usePermissions: () => ({ hasPermissions: () => true }) }));
+const mutate = vi.hoisted(() => vi.fn());
+/**
+ * The loading tests leave out the language fields. The label tests render the real fields, in a
+ * Market or in the global scope.
+ */
+const mocks = vi.hoisted(() => {
+    const names: Record<string, string> = { de: 'German', en: 'English', fr: 'French' };
+    // One array for each list of codes, as useMemo would keep it
+    const sorted = new Map<string, Array<{ code: string; label: string }>>();
+    return {
+        realFields: false,
+        global: false,
+        /** Permissions the administrator lacks */
+        missing: new Set<string>(),
+        sortLanguages(codes?: string[] | null) {
+            const key = (codes ?? []).join();
+            if (!sorted.has(key)) {
+                const languages = (codes ?? []).map(code => ({ code, label: names[code] ?? code }));
+                sorted.set(
+                    key,
+                    languages.sort((a, b) => a.label.localeCompare(b.label)),
+                );
+            }
+            return sorted.get(key)!;
+        },
+    };
+});
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { query, mutate } }));
+vi.mock('@/vdb/hooks/use-permissions.js', () => ({
+    usePermissions: () => ({
+        hasPermissions: (permissions: string[]) => !permissions.some(p => mocks.missing.has(p)),
+    }),
+}));
 vi.mock('@/vdb/hooks/use-scope.js', () => {
     const market = {
         id: '1',
         code: 'default',
-        availableLanguageCodes: ['en'],
-        defaultLanguageCode: 'en',
+        availableLanguageCodes: ['en', 'de'],
+        defaultLanguageCode: 'de',
     };
-    return { useScope: () => ({ scope: { kind: 'STORE', storeId: '1' }, market, refresh: () => {} }) };
+    const inMarket = { scope: { kind: 'STORE', storeId: '1' }, market, refresh: () => {} };
+    const inGlobal = { scope: { kind: 'GLOBAL' }, market: undefined, refresh: () => {} };
+    return { useScope: () => (mocks.global ? inGlobal : inMarket) };
 });
-vi.mock('@/vdb/hooks/use-sorted-languages.js', () => ({ useSortedLanguages: () => [] }));
+vi.mock('@/vdb/hooks/use-sorted-languages.js', () => ({
+    useSortedLanguages: (codes?: string[] | null) => (mocks.realFields ? mocks.sortLanguages(codes) : []),
+}));
 vi.mock('@/vdb/components/shared/store-code-label.js', () => ({ StoreCodeLabel: () => null }));
-vi.mock('@/vdb/components/shared/language-selector.js', () => ({ LanguageSelector: () => null }));
+vi.mock('@/vdb/components/shared/language-selector.js', async importOriginal => {
+    const actual = await importOriginal<typeof import('@/vdb/components/shared/language-selector.js')>();
+    return {
+        LanguageSelector: (props: any) => (mocks.realFields ? <actual.LanguageSelector {...props} /> : null),
+    };
+});
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+// jsdom has neither; Base UI uses both when it opens a list.
+if (!(window as any).PointerEvent) {
+    (window as any).PointerEvent = class extends MouseEvent {};
+}
+Element.prototype.scrollIntoView ??= () => {};
+
+// The real catalog, so the test reads the translations that users see
+const catalogs = import.meta.glob<{ messages: Messages }>('/src/i18n/locales/de.po', { eager: true });
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 const noLanguages = 'No global languages configured';
@@ -105,5 +154,180 @@ describe('ManageLanguagesDialog global settings', () => {
         await open();
 
         await waitForText(noLanguages);
+    });
+});
+
+// OSS-2013
+describe('ManageLanguagesDialog field labels', () => {
+    let root: Root;
+
+    beforeEach(() => {
+        query.mockReset();
+        // Both documents ask for the global languages
+        query.mockResolvedValue({ globalSettings: { id: '1', availableLanguages: ['de', 'en', 'fr'] } });
+        mocks.realFields = true;
+        root = createRoot(document.body.appendChild(document.createElement('div')));
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        document.body.innerHTML = '';
+        mocks.realFields = false;
+        mocks.global = false;
+        mocks.missing.clear();
+        mutate.mockReset();
+    });
+
+    async function open(i18nToUse: I18n = i18n) {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        act(() =>
+            root.render(
+                <QueryClientProvider client={client}>
+                    <I18nProvider i18n={i18nToUse}>
+                        <ManageLanguagesDialog open onClose={vi.fn()} />
+                    </I18nProvider>
+                </QueryClientProvider>,
+            ),
+        );
+        await settle();
+    }
+
+    /** The control that the label with exactly this text names. */
+    function controlOf(name: string) {
+        const labels = Array.from(document.querySelectorAll('label')).filter(
+            label => label.textContent === name,
+        );
+        expect(labels).toHaveLength(1);
+        const [label] = labels;
+        expect(label.htmlFor).not.toBe('');
+        const control = document.getElementById(label.htmlFor);
+        expect(control).not.toBeNull();
+        expect(Array.from((control as HTMLInputElement).labels ?? [])).toEqual([label]);
+        return control as HTMLElement;
+    }
+
+    const elementsWithId = (id: string) =>
+        Array.from(document.querySelectorAll('[id]')).filter(element => element.id === id);
+
+    /** Opens the list of a search field by typing in it. A click alone does not open it. */
+    async function openList(input: HTMLInputElement) {
+        const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+        await act(async () => input.focus());
+        await act(async () => {
+            setValue.call(input, 'e');
+            input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+        });
+        await settle();
+    }
+
+    /** The texts of the elements that aria-labelledby points at. */
+    const labelledByTexts = (control: HTMLElement) =>
+        (control.getAttribute('aria-labelledby') ?? '')
+            .split(' ')
+            .filter(Boolean)
+            .map(id => document.getElementById(id)?.textContent);
+
+    it('names each field of a Market by its own label', async () => {
+        await open();
+        await waitForText('Default Language');
+
+        const globalField = controlOf('Select Available Languages');
+        const market = controlOf('Available Languages');
+        const defaultLanguage = controlOf('Default Language');
+
+        expect(globalField.tagName).toBe('INPUT');
+        expect(market.tagName).toBe('INPUT');
+        expect(globalField).not.toBe(market);
+        expect(defaultLanguage.tagName).toBe('BUTTON');
+        expect(defaultLanguage.getAttribute('role')).toBe('combobox');
+        // The trigger keeps the selected language
+        expect(defaultLanguage.textContent).toContain('German (DE)');
+
+        const ids = [globalField.id, market.id, defaultLanguage.id];
+        expect(new Set(ids).size).toBe(3);
+        for (const id of ids) {
+            expect(elementsWithId(id)).toHaveLength(1);
+        }
+    });
+
+    it('keeps the names of the search fields while their lists are open', async () => {
+        await open();
+        await waitForText('Default Language');
+
+        for (const name of ['Select Available Languages', 'Available Languages']) {
+            const input = controlOf(name) as HTMLInputElement;
+            await openList(input);
+            expect(input.getAttribute('aria-expanded')).toBe('true');
+            expect(labelledByTexts(input)).toEqual([name]);
+            await act(async () => {
+                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            });
+            await settle();
+        }
+    });
+
+    it('names the Global Languages field when there is no Market', async () => {
+        mocks.global = true;
+        await open();
+        await waitForText('Select Available Languages');
+
+        expect(controlOf('Select Available Languages').tagName).toBe('INPUT');
+        expect(text()).not.toContain('Market Languages');
+        expect(text()).not.toContain('Default Language');
+    });
+
+    it('names the fields by their translated labels', async () => {
+        const german = setupI18n({
+            locale: 'de',
+            messages: { de: catalogs['/src/i18n/locales/de.po'].messages },
+        });
+        await open(german);
+        await waitForText('Standardsprache');
+
+        expect(controlOf('Verfügbare Sprachen auswählen').tagName).toBe('INPUT');
+        expect(controlOf('Verfügbare Sprachen').tagName).toBe('INPUT');
+        expect(controlOf('Standardsprache').tagName).toBe('BUTTON');
+    });
+    // A label click must not open, focus or change a field the administrator cannot update
+    it.each([
+        ['global languages', 'UpdateGlobalSettings', ['Select Available Languages']],
+        ['market languages', 'UpdateMarket', ['Available Languages', 'Default Language']],
+    ])('keeps the %s locked when their label is clicked', async (_fields, permission, locked) => {
+        mocks.missing.add(permission);
+        await open();
+        await waitForText('Default Language');
+
+        const names = ['Select Available Languages', 'Available Languages', 'Default Language'];
+        const values = () =>
+            names.map(
+                name => controlOf(name).textContent + '|' + (controlOf(name) as HTMLInputElement).value,
+            );
+        const before = values();
+        const save = Array.from(document.querySelectorAll('button')).find(
+            button => button.textContent === 'Save Changes',
+        );
+
+        for (const name of names) {
+            const control = controlOf(name) as HTMLInputElement | HTMLButtonElement;
+            expect(control.disabled).toBe(locked.includes(name));
+        }
+
+        for (const name of locked) {
+            const control = controlOf(name);
+            const label = Array.from(document.querySelectorAll('label')).find(l => l.textContent === name)!;
+            const focusedBefore = document.activeElement;
+            await act(async () => label.click());
+            await settle();
+            // The click moves focus nowhere, so typing cannot reach the locked field
+            expect(document.activeElement).toBe(focusedBefore);
+            expect(document.activeElement).not.toBe(control);
+            expect(control.getAttribute('aria-expanded')).not.toBe('true');
+            expect(document.querySelector('[role="listbox"]')).toBeNull();
+        }
+
+        expect(values()).toEqual(before);
+        expect(document.querySelector('[role="listbox"]')).toBeNull();
+        expect(save?.disabled).toBe(true);
+        expect(mutate).not.toHaveBeenCalled();
     });
 });

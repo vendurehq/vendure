@@ -23,7 +23,7 @@ import { useSortedLanguages } from '@/vdb/hooks/use-sorted-languages.js';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Lock } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 const globalSettingsLanguagesDocument = graphql(`
     query GlobalSettingsLanguages {
@@ -83,6 +83,11 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
     const queryClient = useQueryClient();
 
     const displayMarket = scope?.kind === 'GLOBAL' ? undefined : market;
+
+    // Each label names its own control
+    const globalLanguagesId = useId();
+    const marketLanguagesId = useId();
+    const defaultLanguageId = useId();
 
     // Permission checks
     // The global languages are part of GlobalSettings, which any administrator may read. Updating
@@ -281,21 +286,17 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                             />
                         ) : (
                             <div className="space-y-2">
-                                <Label>
+                                <Label htmlFor={globalLanguagesId}>
                                     <Trans>Select Available Languages</Trans>
                                 </Label>
-                                <div
-                                    className={
-                                        !canUpdateGlobalSettings ? 'pointer-events-none opacity-50' : ''
-                                    }
-                                >
-                                    <LanguageSelector
-                                        value={globalLanguages}
-                                        onChange={handleGlobalLanguagesChange}
-                                        multiple={true}
-                                        availableLanguageCodes={globalLanguageCodes}
-                                    />
-                                </div>
+                                <LanguageSelector
+                                    id={globalLanguagesId}
+                                    value={globalLanguages}
+                                    onChange={handleGlobalLanguagesChange}
+                                    multiple={true}
+                                    availableLanguageCodes={globalLanguageCodes}
+                                    disabled={!canUpdateGlobalSettings}
+                                />
                                 <p className="text-xs text-muted-foreground">
                                     <Trans>These languages will be available for all Stores to use</Trans>
                                 </p>
@@ -327,21 +328,20 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                 ) : (
                                     <div className="space-y-4">
                                         <div className="space-y-2">
-                                            <Label className="text-sm font-medium">
+                                            <Label
+                                                htmlFor={marketLanguagesId}
+                                                className="text-sm font-medium"
+                                            >
                                                 <Trans>Available Languages</Trans>
                                             </Label>
-                                            <div
-                                                className={
-                                                    !canUpdateMarket ? 'pointer-events-none opacity-50' : ''
-                                                }
-                                            >
-                                                <LanguageSelector
-                                                    value={marketLanguages}
-                                                    onChange={handleMarketLanguagesChange}
-                                                    multiple={true}
-                                                    availableLanguageCodes={globalLanguages}
-                                                />
-                                            </div>
+                                            <LanguageSelector
+                                                id={marketLanguagesId}
+                                                value={marketLanguages}
+                                                onChange={handleMarketLanguagesChange}
+                                                multiple={true}
+                                                availableLanguageCodes={globalLanguages}
+                                                disabled={!canUpdateMarket}
+                                            />
                                             {!globalSettingsData ? null : globalLanguages.length === 0 ? (
                                                 <p className="text-xs text-muted-foreground">
                                                     <Trans>No global languages configured</Trans>
@@ -358,7 +358,10 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
 
                                         {sortedMarketLanguages.length > 0 && (
                                             <div>
-                                                <Label className="text-sm font-medium mb-2 block">
+                                                <Label
+                                                    htmlFor={defaultLanguageId}
+                                                    className="text-sm font-medium mb-2 block"
+                                                >
                                                     <Trans>Default Language</Trans>
                                                 </Label>
                                                 <Select
@@ -374,7 +377,10 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                                     }}
                                                     disabled={!canUpdateMarket}
                                                 >
-                                                    <SelectTrigger className="w-[200px]">
+                                                    <SelectTrigger
+                                                        id={defaultLanguageId}
+                                                        className="w-[200px]"
+                                                    >
                                                         <SelectValue placeholder="Select default language" />
                                                     </SelectTrigger>
                                                     <SelectContent>
