@@ -7,10 +7,11 @@ export type AdministratorSignInMethod = 'invite' | 'password';
 export interface AdministratorSignInOptions {
     /** At least one admin authentication strategy can invite administrators by email. */
     canInvite: boolean;
-    /** The native strategy is configured, so a password can be set. */
+    /**
+     * A password can be set: the native strategy is configured, or no strategy can invite, in
+     * which case the form works as it did before invites existed.
+     */
     canSetPassword: boolean;
-    /** Administrators can be created at all with the configured strategies. */
-    canCreate: boolean;
 }
 
 /**
@@ -22,8 +23,8 @@ export function getAdministratorSignInOptions(
 ): AdministratorSignInOptions {
     const strategies = serverConfigService.getAdminAuthenticationStrategies();
     const canInvite = strategies.some(strategy => strategy.canInviteAdministrators);
-    const canSetPassword = strategies.some(strategy => strategy.name === 'native');
-    return { canInvite, canSetPassword, canCreate: canInvite || canSetPassword };
+    const canSetPassword = !canInvite || strategies.some(strategy => strategy.name === 'native');
+    return { canInvite, canSetPassword };
 }
 
 /**

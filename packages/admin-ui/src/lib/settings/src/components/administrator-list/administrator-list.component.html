@@ -3,16 +3,14 @@
         <vdr-ab-left> </vdr-ab-left>
         <vdr-ab-right>
             <vdr-action-bar-items locationId="administrator-list" />
-            <ng-container *ngIf="canCreate">
-                <a
-                    class="btn btn-primary"
-                    *vdrIfPermissions="['CreateAdministrator']"
-                    [routerLink]="['./', 'create']"
-                >
-                    <clr-icon shape="plus"></clr-icon>
-                    {{ 'admin.create-new-administrator' | translate }}
-                </a>
-            </ng-container>
+            <a
+                class="btn btn-primary"
+                *vdrIfPermissions="['CreateAdministrator']"
+                [routerLink]="['./', 'create']"
+            >
+                <clr-icon shape="plus"></clr-icon>
+                {{ 'admin.create-new-administrator' | translate }}
+            </a>
             <vdr-action-bar-dropdown-menu locationId="administrator-list" />
         </vdr-ab-right>
     </vdr-action-bar>

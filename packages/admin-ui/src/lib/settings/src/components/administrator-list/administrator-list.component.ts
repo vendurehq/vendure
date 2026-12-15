@@ -1,15 +1,12 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker';
 import {
     ADMINISTRATOR_FRAGMENT,
     GetAdministratorListDocument,
     LogicalOperator,
-    ServerConfigService,
     TypedBaseListComponent,
 } from '@vendure/admin-ui/core';
 import { gql } from 'apollo-angular';
-
-import { getAdministratorSignInOptions } from '../administrator-invite/administrator-invite-utils';
 
 export const GET_ADMINISTRATOR_LIST = gql`
     query GetAdministratorList($options: AdministratorListOptions) {
@@ -58,7 +55,6 @@ export class AdministratorListComponent extends TypedBaseListComponent<
 > {
     dataTableListId = 'administrator-list';
     readonly customFields = this.getCustomFieldConfig('Administrator');
-    readonly canCreate = getAdministratorSignInOptions(inject(ServerConfigService)).canCreate;
     readonly filters = this.createFilterCollection()
         .addIdFilter()
         .addDateFilters()
