@@ -181,7 +181,7 @@ describe('EntityAssets', () => {
         const scrollOnMove = async (area: HTMLElement, top: number) => {
             Object.assign(area.style, { overflow: 'auto', padding: '12px' });
             // Own functions on the area: a spy on it would change the shared one of all elements.
-            const scrollBy = vi.fn();
+            const scrollBy = vi.fn<(options: ScrollToOptions) => void>();
             Object.defineProperties(area, {
                 getBoundingClientRect: { value: () => new DOMRect(0, top, 300, 100), configurable: true },
                 scrollBy: { value: scrollBy, configurable: true },
@@ -191,7 +191,7 @@ describe('EntityAssets', () => {
             await pressKey(reorder, 'Space');
             await pressKey(reorder, 'ArrowRight');
             await pressKey(reorder, 'Escape');
-            return scrollBy.mock.calls.map(([options]: [ScrollToOptions]) => options.top);
+            return scrollBy.mock.calls.map(([options]) => options.top);
         };
 
         describe('in the compact list', () => {
