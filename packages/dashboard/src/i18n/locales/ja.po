@@ -5283,6 +5283,10 @@ msgstr "返金が正常に処理されました"
 msgid "Select value"
 msgstr "値を選択"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "アセットを外す"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5640,6 +5644,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "処理中..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "注目アセットに設定"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} 件の{0}が見つかりました"
