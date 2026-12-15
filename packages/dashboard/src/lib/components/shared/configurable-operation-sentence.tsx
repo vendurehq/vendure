@@ -94,7 +94,9 @@ export function OperationSentence({
                 <Fragment key={segment.arg.name}>
                     {(referenced.length > 0 || i > 0) && ' · '}
                     <span className="inline-flex max-w-full items-baseline gap-1">
-                        <bdi className="text-muted-foreground">{segment.arg.label || segment.arg.name}:</bdi>
+                        <span className="text-muted-foreground">
+                            <bdi>{segment.arg.label || segment.arg.name}</bdi>:
+                        </span>
                         {renderChip(segment.arg)}
                     </span>
                 </Fragment>
