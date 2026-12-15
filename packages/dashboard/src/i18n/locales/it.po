@@ -3945,6 +3945,10 @@ msgstr "Gestisci viste globali"
 msgid "Processing..."
 msgstr "Elaborazione in corso..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} trovati"
@@ -6362,6 +6366,10 @@ msgstr "Digita e premi Invio o virgola per aggiungere..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Modifica nota"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Nessuna risorsa trovata. Prova a modificare i filtri."

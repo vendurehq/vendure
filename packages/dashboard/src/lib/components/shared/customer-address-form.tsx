@@ -90,7 +90,9 @@ export function CustomerAddressForm<T>({
                         control={form.control}
                         name="fullName"
                         label={<Trans>Full Name</Trans>}
-                        render={({ field }) => <Input placeholder="John Doe" {...field} value={field.value || ''} />}
+                        render={({ field }) => (
+                            <Input placeholder={t`John Doe`} {...field} value={field.value || ''} />
+                        )}
                     />
 
                     {/* Company */}
@@ -109,7 +111,13 @@ export function CustomerAddressForm<T>({
                         name="streetLine1"
                         label={<Trans>Street Address</Trans>}
                         render={({ field }) => (
-                            <Input dir="auto" className="rtl:text-right" placeholder="123 Main St" {...field} value={field.value || ''} />
+                            <Input
+                                dir="auto"
+                                className="rtl:text-right"
+                                placeholder={t`123 Main St`}
+                                {...field}
+                                value={field.value || ''}
+                            />
                         )}
                     />
 
@@ -119,7 +127,13 @@ export function CustomerAddressForm<T>({
                         name="streetLine2"
                         label={<Trans>Apartment, suite, etc.</Trans>}
                         render={({ field }) => (
-                            <Input placeholder={t`Apt 4B (optional)`} {...field} value={field.value || ''} />
+                            <Input
+                                dir="auto"
+                                className="rtl:text-right"
+                                placeholder={t`Apt 4B (optional)`}
+                                {...field}
+                                value={field.value || ''}
+                            />
                         )}
                     />
 
@@ -151,7 +165,13 @@ export function CustomerAddressForm<T>({
                         name="postalCode"
                         label={<Trans>Postal Code</Trans>}
                         render={({ field }) => (
-                            <Input placeholder={t`Postal Code (optional)`} {...field} value={field.value || ''} />
+                            <Input
+                                dir={field.value ? 'ltr' : undefined}
+                                className="text-left rtl:text-right"
+                                placeholder={t`Postal Code (optional)`}
+                                {...field}
+                                value={field.value || ''}
+                            />
                         )}
                     />
 

@@ -3945,6 +3945,10 @@ msgstr "Spravovat globální pohledy"
 msgid "Processing..."
 msgstr "Zpracování..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "Nalezeno {totalItems} {0}"
@@ -6362,6 +6366,10 @@ msgstr "Zadejte a stiskněte Enter nebo čárku pro přidání..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Upravit poznámku"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Nebyly nalezeny žádné soubory. Zkuste upravit filtry."

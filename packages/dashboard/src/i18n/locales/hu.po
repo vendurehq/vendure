@@ -3935,6 +3935,10 @@ msgstr "Globális nézetek kezelése"
 msgid "Processing..."
 msgstr "Feldolgozás..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} találat"
@@ -6349,6 +6353,10 @@ msgstr "Írjon, majd nyomjon Entert vagy vesszőt a hozzáadáshoz..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Megjegyzés szerkesztése"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Nem találhatók eszközök. Próbálja módosítani a szűrőket."

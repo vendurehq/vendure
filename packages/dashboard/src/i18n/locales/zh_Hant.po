@@ -3945,6 +3945,10 @@ msgstr "管理全域檢視"
 msgid "Processing..."
 msgstr "處理中..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "找到 {totalItems} 個{0}"
@@ -6362,6 +6366,10 @@ msgstr "輸入後按 Enter 或逗號新增..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "編輯備註"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "找不到資源。請嘗試調整篩選條件。"

@@ -3945,6 +3945,10 @@ msgstr "إدارة العروض العامة"
 msgid "Processing..."
 msgstr "جاري المعالجة..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "تم العثور على {totalItems} {0}"
@@ -6362,6 +6366,10 @@ msgstr "اكتب ثم اضغط Enter أو الفاصلة للإضافة."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "تحرير الملاحظة"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "لم يتم العثور على ملفات. حاول تعديل عوامل التصفية."

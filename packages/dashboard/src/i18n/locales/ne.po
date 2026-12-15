@@ -3945,6 +3945,10 @@ msgstr "ग्लोबल दृश्यहरू व्यवस्थाप�
 msgid "Processing..."
 msgstr "प्रशोधन गर्दै..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} भेटियो"
@@ -6362,6 +6366,10 @@ msgstr "टाइप गर्नुहोस् र थप्न Enter वा �
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "टिप्पणी सम्पादन गर्नुहोस्"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "कुनै एसेट भेटिएन। कृपया फिल्टरहरू समायोजन गर्नुहोस्।"

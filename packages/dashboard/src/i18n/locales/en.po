@@ -3945,6 +3945,10 @@ msgstr "Manage Global Views"
 msgid "Processing..."
 msgstr "Processing..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr "123 Main St"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} found"
@@ -6362,6 +6366,10 @@ msgstr "Type and press Enter or comma to add..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Edit Note"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr "John Doe"
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "No assets found. Try adjusting your filters."

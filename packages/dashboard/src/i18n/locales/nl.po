@@ -3939,6 +3939,10 @@ msgstr "Globale weergaven beheren"
 msgid "Processing..."
 msgstr "Bezig met verwerken..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} gevonden"
@@ -6357,6 +6361,10 @@ msgstr "Typ en druk op Enter of komma om toe te voegen..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Notitie bewerken"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Geen bestanden gevonden. Probeer uw filters aan te passen."

@@ -3923,6 +3923,10 @@ msgstr "전역 뷰 관리"
 msgid "Processing..."
 msgstr "처리 중..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems}개의 {0}을(를) 찾았습니다"
@@ -6297,6 +6301,10 @@ msgstr "입력한 후 Enter 또는 쉼표를 눌러 추가..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "메모 편집"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "No assets found. Try adjusting your filters."

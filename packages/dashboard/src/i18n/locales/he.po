@@ -3945,6 +3945,10 @@ msgstr "נהל תצוגות גלובליות"
 msgid "Processing..."
 msgstr "מעבד..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr "רחוב הרצל 123"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "נמצאו {totalItems} {0}"
@@ -6362,6 +6366,10 @@ msgstr "הקלד ולחץ Enter או פסיק להוספה..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "ערוך הערה"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr "ישראל ישראלי"
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "לא נמצאו קבצים. נסה לשנות את המסננים שלך."

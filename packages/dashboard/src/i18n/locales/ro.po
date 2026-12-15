@@ -3853,6 +3853,10 @@ msgstr "Gestionează Vizualizări Globale"
 msgid "Processing..."
 msgstr "Se procesează..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} găsite"
@@ -6186,6 +6190,10 @@ msgstr "Tastează și apasă Enter sau virgulă pentru a adăuga..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Editează nota"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Nu s-au găsit resurse. Încearcă să ajustezi filtrele."

@@ -3945,6 +3945,10 @@ msgstr "Genel Görünümleri Yönet"
 msgid "Processing..."
 msgstr "İşleniyor..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} bulundu"
@@ -6362,6 +6366,10 @@ msgstr "Yazın ve eklemek için Enter veya virgül tuşuna basın..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Notu Düzenle"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Varlık bulunamadı. Filtrelerinizi ayarlamayı deneyin."

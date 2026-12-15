@@ -3945,6 +3945,10 @@ msgstr "Upravljaj globalnim prikazima"
 msgid "Processing..."
 msgstr "Obrada..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "Pronađeno {totalItems} {0}"
@@ -6362,6 +6366,10 @@ msgstr "Unesite i pritisnite Enter ili zarez za dodavanje..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Uredi bilješku"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Nisu pronađene datoteke. Pokušajte prilagoditi filtere."
