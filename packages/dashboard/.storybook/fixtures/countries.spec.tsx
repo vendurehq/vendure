@@ -83,10 +83,12 @@ describe('Countries sample data', () => {
     let container: HTMLDivElement;
     let root: Root;
     let apiIsDown: boolean;
+    let responseOverrides: Record<string, object>;
     let requests: string[];
 
     beforeEach(async () => {
         apiIsDown = false;
+        responseOverrides = {};
         vi.stubEnv('VITE_ADMIN_API_HOST', undefined);
         vi.stubEnv('VITE_ADMIN_API_PORT', undefined);
         // Stands in for the API: records the name of each operation, and sends nothing
@@ -98,7 +100,7 @@ describe('Countries sample data', () => {
                 if (apiIsDown) {
                     throw new Error('The API is down');
                 }
-                return Response.json({ data: apiResponses[operation] ?? {} });
+                return Response.json({ data: responseOverrides[operation] ?? apiResponses[operation] ?? {} });
             }),
         );
         container = document.createElement('div');
@@ -227,7 +229,19 @@ describe('Countries sample data', () => {
             expect(container.querySelector('thead')?.textContent).toContain('Actions');
         });
 
-        it('ends without countries when the API fails', async () => {
+        it('shows No results without Retry when the API has no countries', async () => {
+            responseOverrides = { CountriesList: { countries: { items: [], totalItems: 0 } } };
+            await render(<stories.Complete />);
+
+            await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('No results')]), {
+                timeout: 4000,
+            });
+            expect(requests).toContain('CountriesList');
+            expect(container.textContent).not.toContain("We couldn't load this list");
+            expect(button('Retry')).toBeUndefined();
+        });
+
+        it('shows the list error when the API fails, and the countries after Retry', async () => {
             apiIsDown = true;
             vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
             await render(<stories.WithDisabledColumns />);
@@ -235,8 +249,20 @@ describe('Countries sample data', () => {
             // The list query is retried three times
             await act(() => vi.advanceTimersByTimeAsync(10_000));
 
-            expect(requests.filter(operation => operation === 'CountriesList').length).toBeGreaterThan(3);
-            expect(rows()).toEqual([expect.stringContaining('No results')]);
+            expect(requests.filter(operation => operation === 'CountriesList')).toHaveLength(4);
+            expect(rows()).toEqual([expect.stringContaining("We couldn't load this list")]);
+            expect(container.textContent).not.toContain('No results');
+            expect(container.textContent).not.toContain('Argentina');
+            const retry = button('Retry');
+            expect(retry?.disabled).toBe(false);
+
+            apiIsDown = false;
+            requests = [];
+            await act(async () => retry?.click());
+
+            await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('Served Country')]));
+            expect(requests.filter(operation => operation === 'CountriesList')).toHaveLength(1);
+            expect(button('Retry')).toBeUndefined();
         });
     });
 
