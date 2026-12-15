@@ -12,11 +12,17 @@ export interface DataTableIdFilterProps {
 
 export const ID_OPERATORS = ['eq', 'notEq', 'in', 'notIn', 'isNull'] as const;
 
+/** The ID field's text for a saved filter value: the IDs of a list, one ID, or the `true` of "isNull". */
+function toInputText(value: unknown) {
+    if (Array.isArray(value)) return value.join(', ');
+    return value == null || typeof value === 'boolean' ? '' : String(value);
+}
+
 export function DataTableIdFilter({ value: incomingValue, onChange }: Readonly<DataTableIdFilterProps>) {
     const initialOperator = incomingValue ? Object.keys(incomingValue)[0] : 'eq';
-    const initialValue = incomingValue ? Object.values(incomingValue)[0] : '';
+    const initialValue = incomingValue ? Object.values(incomingValue)[0] : undefined;
     const [operator, setOperator] = useState<string>(initialOperator ?? 'eq');
-    const [value, setValue] = useState<string>(initialValue ?? '');
+    const [value, setValue] = useState(() => toInputText(initialValue));
 
     useEffect(() => {
         if (operator === 'isNull') {
