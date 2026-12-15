@@ -14,7 +14,15 @@ import { globalRegistry } from '../registry/global-registry.js';
 import { ActionBarItem } from './action-bar-item-wrapper.js';
 import { registerDashboardActionBarItem, registerDashboardPageBlock } from './layout-extensions.js';
 import { PageActionsSlotContext } from './page-actions-slot-context.js';
-import { Page, PageActionBar, PageBlock, PageLayout, PageTitle } from './page-layout.js';
+import {
+    CustomFieldsPageBlock,
+    FullWidthPageBlock,
+    Page,
+    PageActionBar,
+    PageBlock,
+    PageLayout,
+    PageTitle,
+} from './page-layout.js';
 import { PageContext } from './page-provider.js';
 
 const useIsMobileMock = vi.hoisted(() => vi.fn(() => false));
@@ -587,6 +595,250 @@ describe('PageLayout', () => {
         expect(loading).not.toContain('action-bar-dropdown-trigger');
         expect(holdsPlace(loadingWithoutItems)).toBe(false);
         expect(holdsPlace(denied)).toBe(false);
+    });
+});
+
+// OSS-1956 — a FullWidthPageBlock renders without a blockId, and a block without an ID is never
+// the target of an extension block.
+describe('PageLayout blocks without an ID', () => {
+    beforeEach(() => {
+        useIsMobileMock.mockReset();
+        hasPermissionsMock.mockReset();
+        hasPermissionsMock.mockReturnValue(true);
+        globalRegistry.get('dashboardPageBlockRegistry').clear();
+        globalRegistry.get('dashboardActionBarItemRegistry').clear();
+    });
+
+    // On desktop: the column of each `page-block-*` element. Full-width blocks are outside both columns.
+    function getBlockColumns(markup: string) {
+        const container = document.createElement('div');
+        container.innerHTML = markup;
+        return Object.fromEntries(
+            Array.from(container.querySelectorAll('[data-testid^="page-block-"]'), element => [
+                element.getAttribute('data-testid'),
+                element.closest('[data-column]')?.getAttribute('data-column') ?? 'full',
+            ]),
+        );
+    }
+
+    function registerExtensionBlock(
+        id: string,
+        position: { blockId: string; order: 'before' | 'after' | 'replace' },
+    ) {
+        registerDashboardPageBlock({
+            id,
+            location: { pageId: 'customer-list', column: 'main', position },
+            component: () => <div data-testid={`page-block-${id}`}>{id}</div>,
+        });
+    }
+
+    it.each([
+        [
+            'without a blockId prop',
+            <FullWidthPageBlock>
+                <p data-testid="page-block-full">Full</p>
+            </FullWidthPageBlock>,
+        ],
+        [
+            'with only a React key',
+            <FullWidthPageBlock key="full">
+                <p data-testid="page-block-full">Full</p>
+            </FullWidthPageBlock>,
+        ],
+    ])('renders a FullWidthPageBlock %s as a direct child', (_, block) => {
+        const desktop = renderPageLayout(block, { isDesktop: true });
+        expect(getRenderedBlockIds(desktop)).toEqual(['page-block-full']);
+        expect(getBlockColumns(desktop)).toEqual({ 'page-block-full': 'full' });
+
+        expect(getRenderedBlockIds(renderPageLayout(block, { isDesktop: false }))).toEqual([
+            'page-block-full',
+        ]);
+    });
+
+    it('renders FullWidthPageBlocks with and without an ID in a fragment of a mixed page', () => {
+        const page = (
+            <>
+                <PageBlock column="main" blockId="above">
+                    <p data-testid="page-block-above">Above</p>
+                </PageBlock>
+                <FullWidthPageBlock>
+                    <p data-testid="page-block-no-id">No ID</p>
+                </FullWidthPageBlock>
+                <FullWidthPageBlock key="keyed">
+                    <p data-testid="page-block-key-only">Key only</p>
+                </FullWidthPageBlock>
+                <FullWidthPageBlock blockId="explicit">
+                    <p data-testid="page-block-explicit">Explicit</p>
+                </FullWidthPageBlock>
+                <FullWidthPageBlock blockId={undefined}>
+                    <p data-testid="page-block-undefined-id">Undefined ID</p>
+                </FullWidthPageBlock>
+                <PageBlock column="side" blockId="side">
+                    <p data-testid="page-block-side">Side</p>
+                </PageBlock>
+            </>
+        );
+        const fullWidth = [
+            'page-block-no-id',
+            'page-block-key-only',
+            'page-block-explicit',
+            'page-block-undefined-id',
+        ];
+
+        const desktop = renderPageLayout(page, { isDesktop: true });
+        expect(getRenderedBlockIds(desktop)).toEqual([...fullWidth, 'page-block-above', 'page-block-side']);
+        expect(getBlockColumns(desktop)).toEqual({
+            ...Object.fromEntries(fullWidth.map(id => [id, 'full'])),
+            'page-block-above': 'main',
+            'page-block-side': 'side',
+        });
+
+        expect(getRenderedBlockIds(renderPageLayout(page, { isDesktop: false }))).toEqual([
+            'page-block-above',
+            ...fullWidth,
+            'page-block-side',
+        ]);
+    });
+
+    it('does not render a same-named unrelated component or a plain element', () => {
+        const unrelated = {
+            FullWidthPageBlock: ({ children }: { children?: React.ReactNode }) => (
+                <section>{children}</section>
+            ),
+        };
+        expect(unrelated.FullWidthPageBlock.name).toBe(FullWidthPageBlock.name);
+
+        for (const isDesktop of [true, false]) {
+            const markup = renderPageLayout(
+                <>
+                    <unrelated.FullWidthPageBlock>
+                        <p data-testid="page-block-same-name">Same name</p>
+                    </unrelated.FullWidthPageBlock>
+                    <p data-testid="page-block-plain-tag">Plain tag</p>
+                    <FullWidthPageBlock blockId="explicit">
+                        <p data-testid="page-block-explicit">Explicit</p>
+                    </FullWidthPageBlock>
+                </>,
+                { isDesktop },
+            );
+            expect(getRenderedBlockIds(markup)).toEqual(['page-block-explicit']);
+        }
+    });
+
+    it('positions extension blocks only at blocks with an ID', async () => {
+        registerBlock('before', 'before');
+        registerBlock('after', 'after');
+        registerExtensionBlock('replacement', { blockId: 'replaced', order: 'replace' });
+        registerExtensionBlock('empty-id-after', { blockId: '', order: 'after' });
+        registerExtensionBlock('custom-fields-before', { blockId: 'custom-fields', order: 'before' });
+        for (const order of ['before', 'replace', 'after'] as const) {
+            registerDashboardPageBlock({
+                id: `untargeted-${order}`,
+                location: {
+                    pageId: 'customer-list',
+                    column: 'main',
+                    // @ts-expect-error an untyped extension can leave out the block it targets
+                    position: { order },
+                },
+                component: () => <div data-testid={`page-block-untargeted-${order}`}>{order}</div>,
+            });
+        }
+        const { createFormControl } = await import('react-hook-form');
+        const { control } = createFormControl({});
+
+        const markup = renderPageLayout(
+            <>
+                <PageBlock column="main">
+                    <p data-testid="page-block-unnamed-main">Unnamed main</p>
+                </PageBlock>
+                <PageBlock column="side">
+                    <p data-testid="page-block-unnamed-side">Unnamed side</p>
+                </PageBlock>
+                <FullWidthPageBlock>
+                    <p data-testid="page-block-no-id">No ID</p>
+                </FullWidthPageBlock>
+                <PageBlock column="main" blockId="list-table">
+                    <div data-testid="page-block-original">original</div>
+                </PageBlock>
+                <PageBlock column="main" blockId="replaced">
+                    <p data-testid="page-block-replaced">Replaced</p>
+                </PageBlock>
+                <PageBlock column="main" blockId="">
+                    <p data-testid="page-block-empty-id">Empty ID</p>
+                </PageBlock>
+                <CustomFieldsPageBlock column="main" entityType="Customer" control={control} />
+            </>,
+            { isDesktop: false },
+        );
+
+        expect(getRenderedBlockIds(markup)).toEqual([
+            'page-block-unnamed-main',
+            'page-block-unnamed-side',
+            'page-block-no-id',
+            'page-block-before',
+            'page-block-original',
+            'page-block-after',
+            'page-block-replacement',
+            'page-block-empty-id',
+            'page-block-empty-id-after',
+            'page-block-custom-fields-before',
+        ]);
+    });
+
+    it('finds a FullWidthPageBlock from another copy of the module by its marker, not its name', async () => {
+        // A second instance of this one module. Its imports, the contexts among them, stay shared.
+        const loaders = import.meta.glob<typeof import('./page-layout.js')>('./page-layout.tsx', {
+            query: '?full-width-copy',
+        });
+        const copy = await loaders['./page-layout.tsx']();
+        expect(copy.FullWidthPageBlock).not.toBe(FullWidthPageBlock);
+
+        registerExtensionBlock('custom-fields-replacement', { blockId: 'custom-fields', order: 'replace' });
+        const { createFormControl } = await import('react-hook-form');
+        const { control } = createFormControl({});
+        const nameDescriptor = Object.getOwnPropertyDescriptor(copy.FullWidthPageBlock, 'name');
+        try {
+            // A minified build can give the copy any name, also the name of CustomFieldsPageBlock here.
+            for (const name of ['e', CustomFieldsPageBlock.name]) {
+                Object.defineProperty(copy.FullWidthPageBlock, 'name', { value: name });
+                const page = (
+                    <>
+                        <copy.FullWidthPageBlock>
+                            <p data-testid="page-block-copy-no-id">Copy without ID</p>
+                        </copy.FullWidthPageBlock>
+                        <copy.FullWidthPageBlock blockId="copy-explicit">
+                            <p data-testid="page-block-copy-explicit">Copy with ID</p>
+                        </copy.FullWidthPageBlock>
+                        <PageBlock column="main" blockId="custom-fields">
+                            <p data-testid="page-block-custom-fields-target">Replaced</p>
+                        </PageBlock>
+                        <CustomFieldsPageBlock column="main" entityType="Customer" control={control} />
+                        <copy.CustomFieldsPageBlock column="main" entityType="Customer" control={control} />
+                    </>
+                );
+                // The explicit target and both CustomFieldsPageBlocks are replaced.
+                const expected = [
+                    'page-block-copy-no-id',
+                    'page-block-copy-explicit',
+                    ...Array(3).fill('page-block-custom-fields-replacement'),
+                ];
+
+                const desktop = renderPageLayout(page, { isDesktop: true });
+                expect(getRenderedBlockIds(desktop)).toEqual(expected);
+                expect(getBlockColumns(desktop)).toEqual({
+                    'page-block-copy-no-id': 'full',
+                    'page-block-copy-explicit': 'full',
+                    'page-block-custom-fields-replacement': 'main',
+                });
+                expect(getRenderedBlockIds(renderPageLayout(page, { isDesktop: false }))).toEqual(expected);
+            }
+        } finally {
+            if (nameDescriptor) {
+                Object.defineProperty(copy.FullWidthPageBlock, 'name', nameDescriptor);
+            }
+        }
+        expect(copy.FullWidthPageBlock.name).toBe('FullWidthPageBlock');
+        expect(FullWidthPageBlock.name).toBe('FullWidthPageBlock');
     });
 });
 
