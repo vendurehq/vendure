@@ -226,6 +226,7 @@ export function GenerateVariantsPanel({
                                             name={`variants.${variant.id}.enabled`}
                                             render={({ field }) => (
                                                 <Checkbox
+                                                    aria-label={variant.optionNames.join(' / ')}
                                                     checked={field.value}
                                                     onCheckedChange={field.onChange}
                                                 />
@@ -243,6 +244,7 @@ export function GenerateVariantsPanel({
                                 <VariantGenerationFieldCells
                                     control={form.control}
                                     variantId={variant.id}
+                                    variantName={variant.optionNames.join(' / ')}
                                     currency={currencyCode}
                                     stockDisabled={!pricing.sendsStock}
                                 />

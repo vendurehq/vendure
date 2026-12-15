@@ -183,7 +183,11 @@ function GenerateMissingVariantsForm({
                     <Table>
                         <TableHeader className="sticky top-0 z-10 bg-background">
                             <TableRow>
-                                <TableHead className="w-12" />
+                                <TableHead className="w-12">
+                                    <span className="sr-only">
+                                        <Trans>Select product variants</Trans>
+                                    </span>
+                                </TableHead>
                                 <TableHead className="w-[28%]">
                                     <Trans>Variant</Trans>
                                 </TableHead>
@@ -225,6 +229,7 @@ function GenerateMissingVariantsForm({
                                             name={`variants.${variant.id}.enabled`}
                                             render={({ field }) => (
                                                 <Checkbox
+                                                    aria-label={variant.optionNames.join(' / ')}
                                                     checked={field.value}
                                                     onCheckedChange={field.onChange}
                                                 />
@@ -237,6 +242,7 @@ function GenerateMissingVariantsForm({
                                     <VariantGenerationFieldCells
                                         control={form.control}
                                         variantId={variant.id}
+                                        variantName={variant.optionNames.join(' / ')}
                                         currency={currencyCode}
                                         stockDisabled={!pricing.sendsStock}
                                     />

@@ -225,16 +225,20 @@ export function buildCreateVariantInput(
 export function VariantGenerationFieldCells({
     control,
     variantId,
+    variantName,
     currency,
     stockDisabled,
 }: Readonly<{
     control: Control<VariantGenerationFormValues>;
     variantId: string;
+    variantName: string;
     currency?: string;
     /** In a scope without a default StockLocation, where no stock is sent */
     stockDisabled?: boolean;
 }>) {
     const { t } = useLingui();
+    const fieldLabel = (heading: string) => (variantName ? `${heading} (${variantName})` : heading);
+
     return (
         <>
             <TableCell>
@@ -243,7 +247,12 @@ export function VariantGenerationFieldCells({
                     name={`variants.${variantId}.sku`}
                     render={({ field, fieldState }) => (
                         <Field data-invalid={fieldState.invalid || undefined}>
-                            <Input {...field} placeholder={t`SKU`} data-testid="variant-sku-input" />
+                            <Input
+                                {...field}
+                                aria-label={fieldLabel(t`SKU`)}
+                                placeholder={t`SKU`}
+                                data-testid="variant-sku-input"
+                            />
                             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                         </Field>
                     )}
@@ -258,6 +267,7 @@ export function VariantGenerationFieldCells({
                         <Field data-invalid={fieldState.invalid || undefined}>
                             <MoneyInput
                                 {...field}
+                                aria-label={fieldLabel(t`Price`)}
                                 value={Number(field.value) || 0}
                                 onChange={value => field.onChange(value.toString())}
                                 currency={currency}
@@ -276,6 +286,7 @@ export function VariantGenerationFieldCells({
                         <Field data-invalid={fieldState.invalid || undefined}>
                             <Input
                                 {...field}
+                                aria-label={fieldLabel(t`Stock on Hand`)}
                                 type="number"
                                 min="0"
                                 step="1"
