@@ -801,6 +801,84 @@ test.describe('product variants list parent product column', () => {
     });
 });
 
+// OSS-1993 — while a row is selected, the variant name link draws its focus ring around the
+// name; the cell that cuts long names off used to cut the ring off too, leaving only one edge.
+test.describe('product variants list selected row focus ring', () => {
+    test('shows the whole focus ring on a variant name in a selected row', async ({ page }) => {
+        await page.goto('/product-variants');
+        await expect(page.getByRole('heading', { name: 'Product Variants' })).toBeVisible({
+            timeout: 10_000,
+        });
+
+        // A seed Laptop variant row: its name links to the variant, its Product cell to "Laptop".
+        const variantName = /^Laptop /;
+        const row = page
+            .getByRole('row')
+            .filter({ has: page.getByRole('link', { name: variantName }) })
+            .first();
+        const link = row.getByRole('link', { name: variantName });
+        await expect(link).toHaveAttribute('href', /\/product-variants\/[^/]+$/);
+        const checkbox = row.getByRole('checkbox');
+
+        await checkbox.focus();
+        await page.keyboard.press('Space');
+        await expect(checkbox).toBeChecked();
+        await page.keyboard.press('Tab');
+        await expect(link).toBeFocused();
+
+        // Read while the link holds focus.
+        const ring = await link.evaluate(element => {
+            const style = getComputedStyle(element);
+            const extent = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+            const box = element.getBoundingClientRect();
+            // The area that ancestors clipping their overflow leave visible, per clipping axis.
+            const clip = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+            for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+                const parentStyle = getComputedStyle(parent);
+                const parentBox = parent.getBoundingClientRect();
+                if (parentStyle.overflowX !== 'visible') {
+                    clip.left = Math.max(clip.left, parentBox.left + parseFloat(parentStyle.borderLeftWidth));
+                    clip.right = Math.min(
+                        clip.right,
+                        parentBox.right - parseFloat(parentStyle.borderRightWidth),
+                    );
+                }
+                if (parentStyle.overflowY !== 'visible') {
+                    clip.top = Math.max(clip.top, parentBox.top + parseFloat(parentStyle.borderTopWidth));
+                    clip.bottom = Math.min(
+                        clip.bottom,
+                        parentBox.bottom - parseFloat(parentStyle.borderBottomWidth),
+                    );
+                }
+            }
+            // Layout positions are whole multiples of 1/64px: round off floating-point noise only.
+            const layoutUnits = (value: number) => Math.round(value * 64) / 64;
+            return {
+                focusVisible: element.matches(':focus-visible'),
+                style: style.outlineStyle,
+                width: parseFloat(style.outlineWidth),
+                color: style.outlineColor,
+                // How far each side of the ring reaches past the visible area.
+                cut: {
+                    left: layoutUnits(clip.left - (box.left - extent)),
+                    top: layoutUnits(clip.top - (box.top - extent)),
+                    right: layoutUnits(box.right + extent - clip.right),
+                    bottom: layoutUnits(box.bottom + extent - clip.bottom),
+                },
+            };
+        });
+
+        expect(ring.focusVisible).toBe(true);
+        expect(ring.style).not.toBe('none');
+        expect(ring.width).toBeGreaterThan(0);
+        // Not fully transparent: `transparent`, `rgba(…, 0)` or a `/ 0` alpha.
+        expect(ring.color).not.toMatch(/^transparent$|^rgba\(.*,\s*0(\.0+)?\)$|\/\s*0(\.0+)?\)$/);
+        for (const [side, overflow] of Object.entries(ring.cut)) {
+            expect.soft(overflow, `focus ring cut off on the ${side}`).toBeLessThanOrEqual(0);
+        }
+    });
+});
+
 // product-variants-option-groups-ux PRD (Nigel review) — the new-variant breadcrumb has no
 // parent entity yet, so it must fall back to the variants list rather than linking a broken
 // /products/undefined.

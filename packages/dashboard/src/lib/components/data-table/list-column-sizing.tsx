@@ -76,10 +76,20 @@ const renderValue = (context: CellContext<any, any>) => context.renderValue()?.t
  * no wider than the column (with the start padding it pulls back into), so
  * its own text ends in an ellipsis.
  * `CutCellTooltip` shows the full text of a cut cell.
+ *
+ * While rows are selected, a click on a row selects it and only the name is
+ * the row link. Its focus ring then goes around the name, outside the name's
+ * box: 2px wide at a 2px offset. The box clips at its padding edge, so a box
+ * that holds a named row link takes those 4px of room on the top, bottom and
+ * end (`--fit-ring`), and pulls back by the same amount: the text, the
+ * ellipsis and the row height do not move. A link without a visible name
+ * draws its ring around the row-end chevron slot, outside this box.
  */
 const FIT_TO_COLUMN_CLASS =
     '[--fit-gutter:calc(var(--spacing)*2+var(--column-indent,0px))] -ms-(--fit-gutter) ps-(--fit-gutter) ' +
-    'min-w-[calc(100%+var(--fit-gutter))] max-w-0 truncate *:max-w-[calc(100%+var(--content-inset,0px))] *:flex-nowrap';
+    '[--fit-ring:0px] in-data-click-selects:has-[[data-slot=data-table-row-link]:not([data-nameless])]:[--fit-ring:4px] ' +
+    '-my-(--fit-ring) py-(--fit-ring) -me-(--fit-ring) pe-(--fit-ring) ' +
+    'min-w-[calc(100%+var(--fit-gutter)+var(--fit-ring))] max-w-0 truncate *:max-w-[calc(100%+var(--content-inset,0px))] *:flex-nowrap';
 
 type CellRenderer = NonNullable<ColumnDef<any, any>['cell']>;
 
