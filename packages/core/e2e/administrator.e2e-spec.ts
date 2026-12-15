@@ -2,7 +2,7 @@ import { OnModuleInit } from '@nestjs/common';
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DeletionResult, ErrorCode, Permission } from '@vendure/common/lib/generated-types';
-import { SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
+import { SUPER_ADMIN_ROLE_CODE, SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
 import {
     AdministratorPasswordResetEvent,
     AdministratorService,
@@ -17,7 +17,7 @@ import {
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'path';
-import { IsNull } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { administratorFragment, currentUserFragment } from './graphql/fragments-admin';
@@ -305,8 +305,10 @@ describe('Administrator resolver', () => {
     describe('enabling and disabling', () => {
         const managerEmail = 'admin-manager@test.com';
         const targetEmail = 'disable-target@test.com';
+        const secondSuperAdminEmail = 'second-superadmin@test.com';
         let superAdminId: string;
-        let secondSuperAdminId: string;
+        // Every SuperAdmin except the built-in superadmin, including any left by earlier tests
+        let otherSuperAdmins: Array<{ id: string; emailAddress: string }>;
         let targetId: string;
 
         beforeAll(async () => {
@@ -320,8 +322,24 @@ describe('Administrator resolver', () => {
                 return match.id;
             };
             superAdminId = idOf(SUPER_ADMIN_USER_IDENTIFIER);
-            // Recreated above with the SuperAdmin Role
-            secondSuperAdminId = idOf('newest-email');
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: secondSuperAdminEmail,
+                    firstName: 'Second',
+                    lastName: 'SuperAdmin',
+                    password: 'test',
+                    // The SuperAdmin Role
+                    roleIds: ['1'],
+                },
+            });
+            const { administrators: withSecond } = await adminClient.query(getAdministratorsDocument);
+            otherSuperAdmins = withSecond.items
+                .filter(
+                    a =>
+                        a.id !== superAdminId &&
+                        a.user.roles.some(role => role.code === SUPER_ADMIN_ROLE_CODE),
+                )
+                .map(({ id, emailAddress }) => ({ id, emailAddress }));
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
                     code: 'administrator-manager',
@@ -434,18 +452,16 @@ describe('Administrator resolver', () => {
         describe('while the other SuperAdmin is disabled', () => {
             beforeAll(async () => {
                 await adminClient.asSuperAdmin();
-                await adminClient.query(setAdministratorEnabledDocument, {
-                    id: secondSuperAdminId,
-                    enabled: false,
-                });
+                for (const { id } of otherSuperAdmins) {
+                    await adminClient.query(setAdministratorEnabledDocument, { id, enabled: false });
+                }
             });
 
             afterAll(async () => {
                 await adminClient.asSuperAdmin();
-                await adminClient.query(setAdministratorEnabledDocument, {
-                    id: secondSuperAdminId,
-                    enabled: true,
-                });
+                for (const { id } of otherSuperAdmins) {
+                    await adminClient.query(setAdministratorEnabledDocument, { id, enabled: true });
+                }
             });
 
             // OSS-1878 — the last enabled SuperAdmin cannot be disabled
@@ -558,7 +574,7 @@ describe('Administrator resolver', () => {
         // OSS-1878 — the built-in superadmin can be disabled once another Administrator is a
         // SuperAdmin, and the bootstrap check which restores a deleted superadmin leaves it disabled
         it('the built-in superadmin stays disabled across initAdministrators', async () => {
-            await adminClient.asUserWithCredentials('newest-email', 'recreated-password');
+            await adminClient.asUserWithCredentials(secondSuperAdminEmail, 'test');
             const { updateAdministrator } = await adminClient.query(setAdministratorEnabledDocument, {
                 id: superAdminId,
                 enabled: false,
@@ -584,7 +600,7 @@ describe('Administrator resolver', () => {
                     ErrorCode.INVALID_CREDENTIALS_ERROR,
                 );
             } finally {
-                await adminClient.asUserWithCredentials('newest-email', 'recreated-password');
+                await adminClient.asUserWithCredentials(secondSuperAdminEmail, 'test');
                 await adminClient.query(setAdministratorEnabledDocument, {
                     id: superAdminId,
                     enabled: true,
@@ -599,12 +615,15 @@ describe('Administrator resolver', () => {
             const superAdminUser = await userRepository.findOneOrFail({
                 where: { identifier: SUPER_ADMIN_USER_IDENTIFIER },
             });
-            // An earlier test deleted an Administrator with this identifier
-            const secondSuperAdminUser = await userRepository.findOneOrFail({
-                where: { identifier: 'newest-email', deletedAt: IsNull() },
+            const otherSuperAdminUsers = await userRepository.find({
+                where: {
+                    identifier: In(otherSuperAdmins.map(a => a.emailAddress)),
+                    deletedAt: IsNull(),
+                },
             });
+            const otherSuperAdminUserIds = otherSuperAdminUsers.map(u => u.id);
             await userRepository.update({ id: superAdminUser.id }, { enabled: false });
-            await userRepository.update({ id: secondSuperAdminUser.id }, { enabled: false });
+            await userRepository.update({ id: In(otherSuperAdminUserIds) }, { enabled: false });
 
             try {
                 await server.app.get(AdministratorService).initAdministrators();
@@ -615,13 +634,14 @@ describe('Administrator resolver', () => {
                     password: 'superadmin',
                 });
                 expect(login).toEqual(expect.objectContaining({ identifier: SUPER_ADMIN_USER_IDENTIFIER }));
-                const secondSuperAdmin = await userRepository.findOneByOrFail({
-                    id: secondSuperAdminUser.id,
+                const stillDisabled = await userRepository.countBy({
+                    id: In(otherSuperAdminUserIds),
+                    enabled: false,
                 });
-                expect(secondSuperAdmin.enabled).toBe(false);
+                expect(stillDisabled).toBe(otherSuperAdminUserIds.length);
             } finally {
                 await userRepository.update({ id: superAdminUser.id }, { enabled: true });
-                await userRepository.update({ id: secondSuperAdminUser.id }, { enabled: true });
+                await userRepository.update({ id: In(otherSuperAdminUserIds) }, { enabled: true });
                 await adminClient.asSuperAdmin();
             }
         });
