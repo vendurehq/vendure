@@ -197,7 +197,9 @@ function SortableAsset({
                                     variant="outline"
                                     size="icon-xs"
                                     data-hit-area="visual"
-                                    className="rounded-full"
+                                    // The focus ring sits inside the button, as in Tabs, on its
+                                    // opaque fill. So the photo below cannot lower its contrast.
+                                    className="rounded-full focus-visible:-outline-offset-2"
                                     aria-label={t`Actions for ${asset.name}`}
                                 />
                             }
