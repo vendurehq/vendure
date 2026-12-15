@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { expectNoOverlap, serveSettingsStore } from '../../utils/saved-views.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
@@ -452,24 +453,10 @@ test.describe('Product List', () => {
             await lp.expectRowCount(initialCount);
         });
 
-        // OSS-1955 — with the sidebar open at 768px, the search input covered the "Save" button
+        // OSS-1955. At 768px with the sidebar open, the views and the search need two lines.
         test('should keep the unsaved view actions clear of the search input at 768px', async ({ page }) => {
             await page.setViewportSize({ width: 768, height: 900 });
-            // The e2e server has no Dashboard settings store, and the saved views need one.
-            await page.route('**/admin-api**', async route => {
-                const request = route.request();
-                const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
-                if (body?.query?.includes('GetSettingsStoreValue')) {
-                    return route.fulfill({ json: { data: { getSettingsStoreValue: null } } });
-                }
-                if (body?.query?.includes('SetSettingsStoreValue')) {
-                    const { key } = body.variables.input;
-                    return route.fulfill({
-                        json: { data: { setSettingsStoreValue: { key, result: true, error: null } } },
-                    });
-                }
-                return route.fallback();
-            });
+            await serveSettingsStore(page);
             const lp = listPage(page);
             await lp.goto();
             await lp.expectLoaded();
@@ -481,15 +468,8 @@ test.describe('Product List', () => {
             const viewOptions = views.getByRole('button', { name: 'View options' });
             await expect(save).toBeVisible();
 
-            const searchBox = (await lp.searchInput.boundingBox())!;
             for (const control of [views.getByText('Unsaved view'), save, viewOptions]) {
-                const box = (await control.boundingBox())!;
-                const overlaps =
-                    box.x < searchBox.x + searchBox.width &&
-                    searchBox.x < box.x + box.width &&
-                    box.y < searchBox.y + searchBox.height &&
-                    searchBox.y < box.y + box.height;
-                expect(overlaps, `${await control.innerText()} overlaps the search input`).toBe(false);
+                await expectNoOverlap(control, lp.searchInput);
             }
 
             // The tab order follows the toolbar: Save, View options, Search.
