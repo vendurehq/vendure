@@ -6555,7 +6555,7 @@
                   "title": "DataTable",
                   "slug": "data-table",
                   "file": "docs/reference/dashboard/list-views/data-table.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-15T16:26:36Z"
                 },
                 {
                   "title": "DataTableCellComponent",
@@ -6591,7 +6591,7 @@
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
                   "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-15T16:26:36Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6611,19 +6611,19 @@
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
                   "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
-                  "lastModified": "2026-12-15T16:23:22Z"
+                  "lastModified": "2026-12-15T16:26:36Z"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-12-15T16:23:22Z"
+                  "lastModified": "2026-12-15T16:26:36Z"
                 },
                 {
                   "title": "PageTitle",
                   "slug": "page-title",
                   "file": "docs/reference/dashboard/page-layout/page-title.mdx",
-                  "lastModified": "2026-12-15T16:23:22Z"
+                  "lastModified": "2026-12-15T16:26:36Z"
                 },
                 {
                   "title": "UsePageBlock",
@@ -6632,7 +6632,7 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 }
               ],
-              "lastModified": "2026-12-15T16:23:22Z"
+              "lastModified": "2026-12-15T16:26:36Z"
             },
             {
               "title": "Providers",
