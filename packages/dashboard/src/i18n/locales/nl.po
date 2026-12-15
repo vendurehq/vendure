@@ -6081,6 +6081,13 @@ msgstr "Meer pagina's"
 msgid "No checkers found"
 msgstr "Geen controles gevonden"
 
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "Aantal ({0})"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
 msgstr "Betaling afhandelen"

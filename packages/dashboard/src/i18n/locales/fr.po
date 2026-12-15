@@ -6088,6 +6088,13 @@ msgstr "Plus de pages"
 msgid "No checkers found"
 msgstr "Aucun vérificateur trouvé"
 
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "Quantité ({0})"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
 msgstr "Régler le paiement"

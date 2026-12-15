@@ -6088,6 +6088,13 @@ msgstr "Daha fazla sayfa"
 msgid "No checkers found"
 msgstr "Denetleyici bulunamadı"
 
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "{0} miktarı"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
 msgstr "Ödemeyi tamamla"
