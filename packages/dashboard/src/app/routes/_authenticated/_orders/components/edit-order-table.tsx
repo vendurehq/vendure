@@ -205,6 +205,8 @@ export function EditOrderTable({
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const { t } = useLingui();
     const currencyCode = order.currencyCode;
+    // The columns are created once, so that a cell keeps its state (such as an edited quantity).
+    // A header translates when it renders, so it follows a language change.
     const columns: Array<ColumnDef<OrderTableRowData & { customFields?: Record<string, any> }>> = useMemo(
         () => [
             {
@@ -225,7 +227,7 @@ export function EditOrderTable({
                 },
             },
             {
-                header: t`Product`,
+                header: () => t`Product`,
                 accessorKey: 'productVariant.name',
                 cell: ({ row }) => {
                     const kitCell = renderKitProductCell(row.original, { link: false, showSku: false });
@@ -238,7 +240,7 @@ export function EditOrderTable({
                 },
             },
             {
-                header: t`SKU`,
+                header: () => t`SKU`,
                 accessorKey: 'productVariant.sku',
             },
             {
@@ -259,7 +261,7 @@ export function EditOrderTable({
                 },
             },
             {
-                header: t`Quantity`,
+                header: () => t`Quantity`,
                 accessorKey: 'quantity',
                 cell: ({ row }) => (
                     <QuantityCell
