@@ -233,6 +233,10 @@ describe('PaginatedListDataTable', () => {
             expect(localStorage.getItem(key)).toBe('14');
             expect(pagination()).toBeNull();
 
+            retry();
+            await expectText("We couldn't load this list");
+            expect(query.mock.calls.map(([, variables]) => variables.options.skip)).toEqual([10, 10]);
+
             await search('Cactus');
             await expectText('Could not load search results');
             expect(query.mock.lastCall![1].options.skip).toBe(0);

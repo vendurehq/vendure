@@ -292,6 +292,8 @@ interface DataTableProps<TData> {
      * scenario illustration such as `NoProductsIllustration` when one matches.
      */
     emptyStateIllustration?: React.ReactNode;
+    /** Replaces the empty state when the request for this page failed. */
+    errorState?: React.ReactNode;
     /**
      * @description
      * An optional title rendered in the table's header band. Intended for tables
@@ -379,6 +381,7 @@ export function DataTable<TData>({
     disableDragAndDrop = false,
     emptyStateAction,
     emptyStateIllustration,
+    errorState,
     title,
     actions,
     frame = 'card',
@@ -408,6 +411,7 @@ export function DataTable<TData>({
         defaultColumnVisibility ?? {},
     );
     const items: TData[] = data ?? NO_ITEMS;
+    const hidePagination = onPageChange != null && errorState != null && !items.length && totalItems == null;
     // The list's total from the last visit sets the skeleton rows of the first load.
     const expectedTotal = useRememberedListTotal(rowCountKey, isLoading ? null : totalItems);
     const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
@@ -642,6 +646,8 @@ export function DataTable<TData>({
         let merged: TableOptions<TData> = {
             ...options,
             ...SORTING_TABLE_OPTIONS,
+            // Without the footer, TanStack would reset the failed page to page one before Retry.
+            ...(hidePagination && { manualPagination: true }),
             onSortingChange: setSorting,
             onColumnVisibilityChange: setColumnVisibility,
             state: {
@@ -868,7 +874,7 @@ export function DataTable<TData>({
                         rowLinks={rowLinks}
                         frame={frame}
                         pagination={
-                            onPageChange
+                            onPageChange && !hidePagination
                                 ? {
                                       page: pagination.pageIndex + 1,
                                       pageSize: pagination.pageSize,
@@ -933,7 +939,7 @@ export function DataTable<TData>({
                                   )
                                 : undefined
                         }
-                        emptyState={emptyState}
+                        emptyState={errorState ?? emptyState}
                         renderRow={(
                             row,
                             { table, columnCount, defaultRow, ripple, cellProps, selectProps },
