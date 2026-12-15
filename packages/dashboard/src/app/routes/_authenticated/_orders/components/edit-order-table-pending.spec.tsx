@@ -345,27 +345,41 @@ describe.each([
         input: 'shirtB',
         refreshed: { 'shirt-b': 5 },
         refreshedValue: '5',
-        change: {
-            adjustOrderLines: [{ orderLineId: 'shirt-b', quantity: 1, customFields: undefined }],
-            adjustOrderLineGroups: [],
-        },
         pendingRows: ['shirt-b'],
-        // 5 x $10.00
+        // The stored total of the refreshed quantity: 5 x $12.00 and 5 x $10.00
         refreshedTotal: { row: 'shirt-b', gross: '$60.00', net: '$50.00' },
+        changeTo: (quantity: number) => ({
+            adjustOrderLines: [{ orderLineId: 'shirt-b', quantity, customFields: undefined }],
+            adjustOrderLineGroups: [],
+        }),
     },
     {
         target: 'kit',
         input: 'kit',
         refreshed: { G1: 2 },
         refreshedValue: '2',
-        change: { adjustOrderLines: [], adjustOrderLineGroups: [{ orderLineGroupId: 'G1', quantity: 1 }] },
         pendingRows: ['kit G1', 'lens', 'strap'],
-        refreshedTotal: undefined,
+        // The stored total of the refreshed kit: 2 x $51.60 and 2 x $43.00
+        refreshedTotal: { row: 'kit G1', gross: '$103.20', net: '$86.00' },
+        changeTo: (quantity: number) => ({
+            adjustOrderLines: [],
+            adjustOrderLineGroups: [{ orderLineGroupId: 'G1', quantity }],
+        }),
     },
 ] as const)('EditOrderTable $target quantity after a refresh of the saved order', target => {
     const pending = pendingText.en;
     const none = { adjustOrderLines: [], adjustOrderLineGroups: [], hasModifications: false };
     const mugChange = { orderLineId: 'mug', quantity: 7, customFields: undefined };
+
+    /** The changes with the target at this quantity, and the mug at 7 when it was changed */
+    function changesAt(quantity: number, changeMug: boolean) {
+        const change = target.changeTo(quantity);
+        return {
+            adjustOrderLines: [...(changeMug ? [mugChange] : []), ...change.adjustOrderLines],
+            adjustOrderLineGroups: change.adjustOrderLineGroups,
+            hasModifications: true,
+        };
+    }
 
     /**
      * Renders the saved quantity 1, optionally changes the mug to 7, and refreshes the order with the
@@ -384,7 +398,7 @@ describe.each([
         expect(view.changes()).toEqual(mugOnly);
         const input = view.inputs[target.input];
         expect(input.value).toBe(target.refreshedValue);
-        return { ...view, input, mugOnly };
+        return { ...view, input, mugOnly, refreshedTotals: totals(view.container) };
     }
 
     /** The same input nodes, so no row or cell was mounted again, and the mug keeps its value */
@@ -405,6 +419,20 @@ describe.each([
             .map(([id]) => id);
     }
 
+    function expectPendingTarget(container: HTMLElement, changeMug: boolean) {
+        const expected = new Set<string>([...target.pendingRows, ...(changeMug ? ['mug'] : [])]);
+        expect(pendingRowsOf(container)).toEqual(rowIds.filter(id => expected.has(id)));
+    }
+
+    /** The totals of the refreshed order again, with the stored total of the target */
+    function expectRefreshedTotals(view: ReturnType<typeof renderRefreshed>, changeMug: boolean) {
+        const { container, refreshedTotals } = view;
+        expect(totals(container)).toEqual(refreshedTotals);
+        expect(pendingRowsOf(container)).toEqual(changeMug ? ['mug'] : []);
+        const { row, gross, net } = target.refreshedTotal;
+        expectTotal(totalCells(container)[row], 'en', gross, net);
+    }
+
     it.each([false, true])(
         'keeps the change back to the quantity saved before (mug changed: %s)',
         changeMug => {
@@ -413,15 +441,10 @@ describe.each([
 
             enterQuantity(input, '1');
 
-            expect(changes()).toEqual({
-                adjustOrderLines: [...(changeMug ? [mugChange] : []), ...target.change.adjustOrderLines],
-                adjustOrderLineGroups: target.change.adjustOrderLineGroups,
-                hasModifications: true,
-            });
+            expect(changes()).toEqual(changesAt(1, changeMug));
             expect(input.value).toBe('1');
             expect(document.activeElement).toBe(input);
-            const expectedPending = new Set<string>([...target.pendingRows, ...(changeMug ? ['mug'] : [])]);
-            expect(pendingRowsOf(container)).toEqual(rowIds.filter(id => expectedPending.has(id)));
+            expectPendingTarget(container, changeMug);
             expectSameCells(view, changeMug);
         },
     );
@@ -429,20 +452,34 @@ describe.each([
     it.each([false, true])('drops a change back to the refreshed quantity (mug changed: %s)', changeMug => {
         const view = renderRefreshed(changeMug);
         const { container, input, changes, mugOnly } = view;
-        const refreshedTotals = totals(container);
 
         enterQuantity(input, '3');
-        expect(changes()).not.toEqual(mugOnly);
+        expect(changes()).toEqual(changesAt(3, changeMug));
+        expectPendingTarget(container, changeMug);
         enterQuantity(input, target.refreshedValue);
 
         expect(changes()).toEqual(mugOnly);
         expect(input.value).toBe(target.refreshedValue);
-        expect(totals(container)).toEqual(refreshedTotals);
-        expect(pendingRowsOf(container)).toEqual(changeMug ? ['mug'] : []);
-        if (target.refreshedTotal) {
-            const { row, gross, net } = target.refreshedTotal;
-            expectTotal(totalCells(container)[row], 'en', gross, net);
-        }
+        expectRefreshedTotals(view, changeMug);
+        expectSameCells(view, changeMug);
+    });
+
+    it.each([false, true])('removes and restores at the refreshed quantity (mug changed: %s)', changeMug => {
+        const view = renderRefreshed(changeMug);
+        const { container, input, changes, mugOnly } = view;
+
+        // The remove button next to the quantity input
+        act(() => fireEvent.click(getByRole(input.parentElement as HTMLElement, 'button')));
+
+        expect(changes()).toEqual(changesAt(0, changeMug));
+        expect(input.value).toBe('0');
+        expectPendingTarget(container, changeMug);
+
+        enterQuantity(input, target.refreshedValue);
+
+        expect(changes()).toEqual(mugOnly);
+        expect(input.value).toBe(target.refreshedValue);
+        expectRefreshedTotals(view, changeMug);
         expectSameCells(view, changeMug);
     });
 
@@ -463,7 +500,7 @@ describe.each([
         expect(changes()).toEqual(none);
 
         enterQuantity(input, '3');
-        expect(changes().hasModifications).toBe(true);
+        expect(changes()).toEqual(changesAt(3, false));
         enterQuantity(input, '1');
         expect(changes()).toEqual(none);
     });

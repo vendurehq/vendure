@@ -279,6 +279,7 @@ export function EditOrderTable({
             {
                 header: () => t`Quantity`,
                 accessorKey: 'quantity',
+                // The meta is written below, where `satisfies QuantityCallbacks` checks it
                 cell: ({ row, table }) => (
                     <QuantityCell line={row.original} {...(table.options.meta as QuantityCallbacks)} />
                 ),
