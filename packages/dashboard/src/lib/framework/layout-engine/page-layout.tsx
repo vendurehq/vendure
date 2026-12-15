@@ -323,6 +323,23 @@ function getBlockColumn(child: React.ReactElement<PageBlockProps>): 'main' | 'si
 }
 
 /**
+ * React matches siblings without a key by position, so it would give the state of a block to the
+ * block that replaces it. Such a block gets the key of its position and its ID. A block with its own
+ * key keeps it, so it keeps its state when another block is inserted before it.
+ */
+function keyByBlockId(blocks: React.ReactElement<PageBlockProps>[]) {
+    // Children.map adds the position to the key, so blocks with the same ID do not clash. The other
+    // keys that it makes start with a dot, so the prefix keeps them apart from these.
+    return React.Children.map(blocks, block =>
+        block.key === null && block.props.blockId ? (
+            <React.Fragment key={`id:${block.props.blockId}`}>{block}</React.Fragment>
+        ) : (
+            block
+        ),
+    );
+}
+
+/**
  * @description *
  * This component governs the layout of the contents of a {@link Page} component.
  * It should contain all the {@link PageBlock} components that are to be displayed on the page.
@@ -466,44 +483,54 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
 
     // A page whose blocks are all in the main column, or all full-width, keeps the element around
     // them across the mobile breakpoint, so React keeps the DOM, focus and state of the blocks.
-    // This is decided when the breakpoint is crossed: a block that comes or goes later does not
-    // move the other blocks to another parent.
+    // The two desktop columns have their own keys, and the mobile element has the key of the column
+    // that all its blocks are in. These keys change only where no block can stay in its element.
     const onlyColumn = (['main', 'full'] as const).find(column =>
         finalChildArray.every(child => getBlockColumn(child) === column),
     );
-    const [layout, setLayout] = useState({ isMobile, onlyColumn });
+    const [layout, setLayout] = useState({ isMobile, onlyColumn, keys: { main: 0, full: 1 } });
+    const { keys } = layout;
+    const wrapperColumn = layout.onlyColumn;
     if (layout.isMobile !== isMobile) {
-        setLayout({ isMobile, onlyColumn });
+        // Blocks without a key are matched by position. New keys stop a block of a mixed page from
+        // taking over the state of another block.
+        const newKeys = { main: keys.main + 2, full: keys.full + 2 };
+        setLayout({ isMobile, onlyColumn, keys: onlyColumn ? keys : newKeys });
+    } else if (isMobile && onlyColumn && layout.onlyColumn && layout.onlyColumn !== onlyColumn) {
+        // The blocks changed column on mobile: their element keeps its key, so the columns swap.
+        setLayout({ isMobile, onlyColumn, keys: { main: keys.full, full: keys.main } });
+    } else if (isMobile && !layout.onlyColumn && finalChildArray.length === 0) {
+        setLayout({ ...layout, onlyColumn });
     }
-    const mainColumnKey = layout.onlyColumn === 'main' ? 'only-main' : 'mixed-main';
-    const fullWidthKey = layout.onlyColumn === 'full' ? 'only-full' : 'mixed-full';
 
     return (
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
-            {isMobile && !layout.onlyColumn ? (
-                <div className="space-y-4">{finalChildArray}</div>
-            ) : isMobile ? (
-                // Stands in for the desktop grid, so the blocks keep the same parent elements.
+            {isMobile && wrapperColumn ? (
+                // React keeps an element only when its type, its position and its key stay the same.
+                // So this div stands in for the desktop grid, and the div in it has the key of the
+                // desktop column.
                 <div>
-                    <div key={`only-${layout.onlyColumn}`} className="space-y-4">
-                        {finalChildArray}
+                    <div key={keys[wrapperColumn]} className="space-y-4">
+                        {keyByBlockId(finalChildArray)}
                     </div>
                 </div>
+            ) : isMobile ? (
+                <div className="space-y-4">{keyByBlockId(finalChildArray)}</div>
             ) : sideBlocks.length === 0 ? (
                 // No side column: the main blocks form one centred column as wide as the
                 // main column of the 5:2 grid below. Full-width blocks keep the full width.
                 <div className="grid grid-cols-1 gap-4">
                     {fullWidthBlocks.length > 0 && (
-                        <div key={fullWidthKey} className="space-y-4">
-                            {fullWidthBlocks}
+                        <div key={keys.full} className="space-y-4">
+                            {keyByBlockId(fullWidthBlocks)}
                         </div>
                     )}
                     <div
-                        key={mainColumnKey}
+                        key={keys.main}
                         className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]"
                         data-column="main"
                     >
-                        {mainBlocks}
+                        {keyByBlockId(mainBlocks)}
                     </div>
                 </div>
             ) : (
@@ -511,15 +538,15 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                 // and the main column about 830px.
                 <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
                     {fullWidthBlocks.length > 0 && (
-                        <div key={fullWidthKey} className="col-span-full space-y-4">
-                            {fullWidthBlocks}
+                        <div key={keys.full} className="col-span-full space-y-4">
+                            {keyByBlockId(fullWidthBlocks)}
                         </div>
                     )}
-                    <div key={mainColumnKey} className="min-w-0 space-y-4" data-column="main">
-                        {mainBlocks}
+                    <div key={keys.main} className="min-w-0 space-y-4" data-column="main">
+                        {keyByBlockId(mainBlocks)}
                     </div>
                     <div className="min-w-0 space-y-4" data-column="side">
-                        {sideBlocks}
+                        {keyByBlockId(sideBlocks)}
                     </div>
                 </div>
             )}
@@ -954,6 +981,10 @@ export type PageBlockProps = {
     /**
      * @description
      * The ID of the block, e.g. "gift-cards" or "related-products".
+     *
+     * When a condition shows different blocks at the same position, give each block a distinct stable
+     * ID. If you set React keys, make those distinct too. Otherwise the new block can inherit unsaved
+     * input.
      */
     blockId?: string;
     /**
