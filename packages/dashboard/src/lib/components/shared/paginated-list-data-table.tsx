@@ -793,7 +793,7 @@ export function PaginatedListDataTable<
             ) : (
                 <CutCellTooltip>
                     {failed && hasRows && (
-                        <Alert tone="critical" className="mb-4">
+                        <Alert tone="warning" className="mb-4">
                             <AlertTitle>
                                 <Trans>We couldn't refresh this list. Showing the previous results.</Trans>
                             </AlertTitle>

@@ -270,6 +270,7 @@ describe('PaginatedListDataTable', () => {
         const input = container.querySelector('input[placeholder]');
         await act(async () => queryClient.refetchQueries());
         await expectText('Showing the previous results');
+        expect(container.querySelector('[role="alert"]')?.getAttribute('data-tone')).toBe('warning');
         expect(container.textContent).toContain('Spiky Cactus');
         expect(container.querySelector('input[placeholder]')).toBe(input);
         expect(pagination()).not.toBeNull();

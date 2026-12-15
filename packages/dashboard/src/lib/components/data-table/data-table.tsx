@@ -292,7 +292,12 @@ interface DataTableProps<TData> {
      * scenario illustration such as `NoProductsIllustration` when one matches.
      */
     emptyStateIllustration?: React.ReactNode;
-    /** Replaces the empty state when the request for this page failed. */
+    /**
+     * @description
+     * Replaces the empty state when a page fails to load. With no rows and a null
+     * total, the table hides pagination to avoid showing a loading range and keeps
+     * the current page for Retry. A known total keeps pagination visible.
+     */
     errorState?: React.ReactNode;
     /**
      * @description
