@@ -207,7 +207,7 @@ function GenerateMissingVariantsForm({
                             {existing.map(variant => (
                                 <TableRow
                                     key={variant.id}
-                                    className="text-muted-foreground opacity-60"
+                                    className="text-muted-foreground"
                                     data-testid="existing-variant-row"
                                 >
                                     {/* No checkbox: existing combinations are not selectable or editable. */}
