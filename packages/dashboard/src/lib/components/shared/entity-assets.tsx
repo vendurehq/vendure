@@ -415,12 +415,14 @@ export function EntityAssets({
     multiSelect = true,
     onChange,
 }: EntityAssetsProps) {
+    const previewButtonRef = useRef<HTMLButtonElement>(null);
+    const focusedControlRef = useRef<HTMLElement | null>(null);
     const [assets, setAssets] = useState<Asset[]>([...initialAssets]);
     const [featuredAsset, setFeaturedAsset] = useState<Asset | undefined | null>(initialFeaturedAsset);
     const [isPickerOpen, setIsPickerOpen] = useState(false);
     const [previewAsset, setPreviewAsset] = useState<Asset | null>(null);
-    const previewButtonRef = useRef<HTMLButtonElement>(null);
-    const focusedControlRef = useRef<HTMLElement | null>(null);
+
+    // Setup sensors for drag and drop
     // True from the loss of the update permission to the next drag. A drop can arrive after the
     // permission is back, so the current permission is not enough to accept it.
     const isDragRevokedRef = useRef(false);
@@ -429,8 +431,6 @@ export function EntityAssets({
     // The pointer of the last pointer drag, until its release click arrives or a new press starts.
     const dragPointerRef = useRef<number | null>(null);
     const compactListRef = useRef<HTMLDivElement>(null);
-
-    // Setup sensors for drag and drop
     const sensorOptions = useMemo<CancellableSensorOptions>(
         () => ({ cancelDragRef, dragPointerRef, compactListRef }),
         [],
