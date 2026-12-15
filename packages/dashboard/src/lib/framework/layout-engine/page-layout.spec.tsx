@@ -729,6 +729,7 @@ describe('PageLayout blocks without an ID', () => {
         registerBlock('before', 'before');
         registerBlock('after', 'after');
         registerExtensionBlock('replacement', { blockId: 'replaced', order: 'replace' });
+        // An empty string is an explicit ID. Only a missing ID prevents a match.
         registerExtensionBlock('empty-id-after', { blockId: '', order: 'after' });
         registerExtensionBlock('custom-fields-before', { blockId: 'custom-fields', order: 'before' });
         for (const order of ['before', 'replace', 'after'] as const) {

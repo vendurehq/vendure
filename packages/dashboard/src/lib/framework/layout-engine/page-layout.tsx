@@ -329,7 +329,8 @@ function isFullWidthPageBlock(child: React.ReactElement): boolean {
 // identified by type since it doesn't declare a `column` prop; everything else is keyed
 // off the `column` prop. Keep all bucketing in `PageLayout` going through this.
 function getBlockColumn(child: React.ReactElement<PageBlockProps>): 'main' | 'side' | 'full' {
-    // The name check keeps the column of blocks that only match by name, as before the marker.
+    // A full-width block from an older bundle can have a blockId prop but no marker.
+    // Recognize it by name.
     if (isFullWidthPageBlock(child) || isOfType(child, FullWidthPageBlock)) {
         return 'full';
     }
