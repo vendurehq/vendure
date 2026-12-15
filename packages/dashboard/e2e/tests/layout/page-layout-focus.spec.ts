@@ -63,3 +63,51 @@ for (const [from, to] of [
         }
     });
 }
+
+// OSS-1944 — a list is one full-width block. Its search field must stay the same element too.
+for (const { path, placeholder } of [
+    { path: '/products', placeholder: 'Search products...' },
+    { path: '/orders', placeholder: 'Search orders...' },
+]) {
+    for (const [from, to] of [
+        [767, 768],
+        [768, 767],
+    ]) {
+        test(`keeps the focus in the search field of ${path} from ${from}px to ${to}px`, async ({ page }) => {
+            await page.setViewportSize({ width: from, height: 900 });
+            await page.goto(path);
+
+            const search = page.getByPlaceholder(placeholder, { exact: true });
+            const next = page.getByRole('button', { name: 'Filter', exact: true });
+            // Focus the field with the keyboard
+            await next.focus();
+            await page.keyboard.press('Shift+Tab');
+            await expect(search).toBeFocused();
+            await page.keyboard.type('abc');
+            await page.keyboard.press('ArrowLeft');
+            const element = await search.elementHandle();
+
+            const mainColumn = page.locator('[data-column="main"]');
+            for (const width of [to, from, to]) {
+                await page.setViewportSize({ width, height: 900 });
+                await expect(mainColumn).toHaveCount(width >= 768 ? 1 : 0);
+                await expect(search).toBeFocused();
+                await expect(search).toHaveValue('abc');
+                expect(
+                    await search.evaluate(
+                        (current, before) => [
+                            current === before,
+                            (current as HTMLInputElement).selectionStart,
+                        ],
+                        element,
+                    ),
+                ).toEqual([true, 2]);
+            }
+
+            await page.keyboard.press('Tab');
+            await expect(next).toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(search).toBeFocused();
+        });
+    }
+}
