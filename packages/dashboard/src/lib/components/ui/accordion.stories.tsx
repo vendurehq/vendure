@@ -16,19 +16,21 @@ type Story = StoryObj<typeof meta>;
 
 export const Playground: Story = {
     render: () => (
-        <Accordion className="w-[400px]">
-            <AccordionItem value="item-1">
-                <AccordionTrigger>Item 1</AccordionTrigger>
-                <AccordionContent>Content for item 1</AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="item-2">
-                <AccordionTrigger>Item 2</AccordionTrigger>
-                <AccordionContent>Content for item 2</AccordionContent>
-            </AccordionItem>
-            <AccordionItem value="item-3">
-                <AccordionTrigger>Item 3</AccordionTrigger>
-                <AccordionContent>Content for item 3</AccordionContent>
-            </AccordionItem>
-        </Accordion>
+        <div className="grid grid-cols-[minmax(0,400px)]">
+            <Accordion>
+                <AccordionItem value="item-1">
+                    <AccordionTrigger>Item 1</AccordionTrigger>
+                    <AccordionContent>Content for item 1</AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="item-2">
+                    <AccordionTrigger>Item 2</AccordionTrigger>
+                    <AccordionContent>Content for item 2</AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="item-3">
+                    <AccordionTrigger>Item 3</AccordionTrigger>
+                    <AccordionContent>Content for item 3</AccordionContent>
+                </AccordionItem>
+            </Accordion>
+        </div>
     ),
 };
