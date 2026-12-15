@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "Metaadatok"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Próbálja újra"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5514,6 +5516,10 @@ msgstr "Adókategória létrehozása sikertelen"
 msgid "Country"
 msgstr "Ország"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Nem sikerült frissíteni a listát. A korábbi eredmények láthatók."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Egyszerű termék"
@@ -8986,6 +8992,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "{0} előnézete"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Nem sikerült betölteni a listát"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Eladó sikeresen frissítve"
@@ -9625,8 +9635,9 @@ msgstr ""
 #~ msgstr "Ismeretlen hiba történt"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Nem sikerült betölteni a keresési eredményeket"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

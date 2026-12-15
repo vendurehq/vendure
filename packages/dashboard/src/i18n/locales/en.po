@@ -1325,6 +1325,8 @@ msgid "Metadata"
 msgstr "Metadata"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
 msgstr "Retry"
 
@@ -5524,6 +5526,10 @@ msgstr "Failed to create tax category"
 msgid "Country"
 msgstr "Country"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "We couldn't refresh this list. Showing the previous results."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Simple product"
@@ -8996,6 +9002,10 @@ msgstr "Failed to assign role"
 msgid "Preview of {0}"
 msgstr "Preview of {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "We couldn't load this list"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Successfully updated seller"
@@ -9635,6 +9645,7 @@ msgstr "Remove hotspot"
 #~ msgstr "An unknown error occurred"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
 msgstr "Could not load search results"
 

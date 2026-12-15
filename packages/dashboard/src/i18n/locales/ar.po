@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "البيانات الوصفية"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "حاول مرة أخرى"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5524,6 +5526,10 @@ msgstr "فشل إنشاء الفئة الضريبية"
 msgid "Country"
 msgstr "البلد"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "تعذّر علينا تحديث هذه القائمة. تظهر النتائج السابقة حاليًا."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "منتج بسيط"
@@ -8996,6 +9002,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "معاينة {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "تعذّر علينا تحميل هذه القائمة"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "تم تحديث البائع بنجاح"
@@ -9635,8 +9645,9 @@ msgstr ""
 #~ msgstr "حدث خطأ غير معروف"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "تعذّر تحميل نتائج البحث"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

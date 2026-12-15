@@ -294,6 +294,13 @@ interface DataTableProps<TData> {
     emptyStateIllustration?: React.ReactNode;
     /**
      * @description
+     * Replaces the empty state when a page fails to load. With no rows and a null
+     * total, the table hides pagination to avoid showing a loading range and keeps
+     * the current page for Retry. A known total keeps pagination visible.
+     */
+    errorState?: React.ReactNode;
+    /**
+     * @description
      * An optional title rendered in the table's header band. Intended for tables
      * embedded in detail pages (e.g. "Product variants"), where the surrounding
      * page block no longer provides a card title of its own.
@@ -379,6 +386,7 @@ export function DataTable<TData>({
     disableDragAndDrop = false,
     emptyStateAction,
     emptyStateIllustration,
+    errorState,
     title,
     actions,
     frame = 'card',
@@ -408,6 +416,7 @@ export function DataTable<TData>({
         defaultColumnVisibility ?? {},
     );
     const items: TData[] = data ?? NO_ITEMS;
+    const hidePagination = onPageChange != null && errorState != null && !items.length && totalItems == null;
     // The list's total from the last visit sets the skeleton rows of the first load.
     const expectedTotal = useRememberedListTotal(rowCountKey, isLoading ? null : totalItems);
     const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
@@ -642,6 +651,8 @@ export function DataTable<TData>({
         let merged: TableOptions<TData> = {
             ...options,
             ...SORTING_TABLE_OPTIONS,
+            // Without the footer, TanStack would reset the failed page to page one before Retry.
+            ...(hidePagination && { manualPagination: true }),
             onSortingChange: setSorting,
             onColumnVisibilityChange: setColumnVisibility,
             state: {
@@ -871,7 +882,7 @@ export function DataTable<TData>({
                         rowLinks={rowLinks}
                         frame={frame}
                         pagination={
-                            onPageChange
+                            onPageChange && !hidePagination
                                 ? {
                                       page: pagination.pageIndex + 1,
                                       pageSize: pagination.pageSize,
@@ -936,7 +947,7 @@ export function DataTable<TData>({
                                   )
                                 : undefined
                         }
-                        emptyState={emptyState}
+                        emptyState={errorState ?? emptyState}
                         renderRow={(
                             row,
                             { table, columnCount, defaultRow, ripple, cellProps, selectProps },

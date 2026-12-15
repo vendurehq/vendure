@@ -1307,8 +1307,10 @@ msgid "Metadata"
 msgstr "Metadate"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Încearcă din nou"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5456,6 +5458,10 @@ msgstr "Nu s-a putut crea categoria de taxă"
 msgid "Country"
 msgstr "Țară"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Nu s-a putut reîmprospăta această listă. Se afișează rezultatele anterioare."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Produs simplu"
@@ -8868,6 +8874,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "Previzualizare a {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Nu s-a putut încărca această listă"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Vânzătorul a fost actualizat cu succes"
@@ -9498,8 +9508,9 @@ msgid "Remove hotspot"
 msgstr ""
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Nu s-au putut încărca rezultatele căutării"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "Metadata"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Zkusit znovu"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5524,6 +5526,10 @@ msgstr "Nepodařilo se vytvořit daňovou kategorii"
 msgid "Country"
 msgstr "Země"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Nepodařilo se obnovit tento seznam. Zobrazují se předchozí výsledky."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Jednoduchý produkt"
@@ -8996,6 +9002,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "Náhled {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Nepodařilo se načíst tento seznam"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Prodejce úspěšně aktualizován"
@@ -9635,8 +9645,9 @@ msgstr ""
 #~ msgstr "Došlo k neznámé chybě"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Nepodařilo se načíst výsledky vyhledávání"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

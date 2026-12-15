@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "Metadados"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Tentar novamente"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5524,6 +5526,10 @@ msgstr "Falha ao criar categoria fiscal"
 msgid "Country"
 msgstr "País"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Não foi possível atualizar esta lista. Continuam a ser apresentados os resultados anteriores."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Produto simples"
@@ -8996,6 +9002,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "Pré-visualização de {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Não foi possível carregar esta lista"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Vendedor atualizado com sucesso"
@@ -9635,8 +9645,9 @@ msgstr ""
 #~ msgstr "Ocorreu um erro desconhecido"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Não foi possível carregar os resultados da pesquisa"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
