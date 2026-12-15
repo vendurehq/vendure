@@ -598,6 +598,95 @@ describe('PageLayout', () => {
             },
         );
 
+        describe('when extensions swap a main replacement and a full-width replacement', () => {
+            let shown: 'main' | 'full';
+
+            beforeEach(() => {
+                shown = 'main';
+                for (const column of ['main', 'full'] as const) {
+                    registerDashboardPageBlock({
+                        id: `replace-${column}`,
+                        location: {
+                            pageId: 'role-detail',
+                            column,
+                            position: { blockId: 'list-table', order: 'replace' },
+                        },
+                        component: () => <input name={`replace-${column}`} />,
+                        shouldRender: () => shown === column,
+                    });
+                }
+            });
+
+            const page = (
+                <PageLayout>
+                    <FullWidthPageBlock blockId="list-table">
+                        <input name="list" />
+                    </FullWidthPageBlock>
+                </PageLayout>
+            );
+            // The element that holds the blocks inside the element of the layout
+            const columnElements = () => Array.from(host.querySelectorAll(':scope > div > div > div'));
+
+            it.each([
+                { from: 'main', to: 'full' },
+                { from: 'full', to: 'main' },
+            ] as const)(
+                'does not keep the mobile element of the $from block after the $to block on desktop',
+                async ({ from, to }) => {
+                    shown = from;
+                    await renderAt(true, page);
+                    const [mobileElement] = columnElements();
+                    editField(`replace-${from}`);
+
+                    shown = to;
+                    await renderAt(false, page);
+                    expect(fieldNames()).toEqual([`replace-${to}`]);
+                    // Kept, it would be the empty main column after the new block, and the Tab key
+                    // would leave the page.
+                    expect(mobileElement.isConnected).toBe(false);
+                    expect(host.querySelector<HTMLInputElement>('input')?.value).toBe('');
+                },
+            );
+
+            it.each([
+                { from: 'main', to: 'full' },
+                { from: 'full', to: 'main' },
+            ] as const)(
+                'keeps a field when the $from block becomes the $to block on mobile before the resize',
+                async ({ from, to }) => {
+                    shown = from;
+                    await renderAt(true, page);
+                    shown = to;
+                    await renderAt(true, page);
+                    const expectFieldKept = editField(`replace-${to}`);
+
+                    for (const isMobile of [false, true, false]) {
+                        await renderAt(isMobile, page);
+                        expectFieldKept();
+                    }
+                },
+            );
+
+            it.each([
+                { from: 'main', to: 'full' },
+                { from: 'full', to: 'main' },
+            ] as const)(
+                'keeps a field when the $from block becomes the $to block on desktop before the resize',
+                async ({ from, to }) => {
+                    shown = from;
+                    await renderAt(false, page);
+                    shown = to;
+                    await renderAt(false, page);
+                    const expectFieldKept = editField(`replace-${to}`);
+
+                    for (const isMobile of [true, false, true]) {
+                        await renderAt(isMobile, page);
+                        expectFieldKept();
+                    }
+                },
+            );
+        });
+
         // This component keeps state outside PageBlock.
         const StatefulBlock = ({
             column,

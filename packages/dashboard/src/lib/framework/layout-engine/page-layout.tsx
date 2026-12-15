@@ -495,7 +495,10 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
         // Blocks without a key are matched by position. New keys stop a block of a mixed page from
         // taking over the state of another block.
         const newKeys = { main: keys.main + 2, full: keys.full + 2 };
-        setLayout({ isMobile, onlyColumn, keys: onlyColumn ? keys : newKeys });
+        // A mobile element of main blocks would stay as the empty main column after new
+        // full-width blocks, and the Tab key would start from the end of the page.
+        const leavesEmptyMain = !isMobile && layout.onlyColumn === 'main' && onlyColumn === 'full';
+        setLayout({ isMobile, onlyColumn, keys: onlyColumn && !leavesEmptyMain ? keys : newKeys });
     } else if (isMobile && onlyColumn && layout.onlyColumn && layout.onlyColumn !== onlyColumn) {
         // The blocks changed column on mobile: their element keeps its key, so the columns swap.
         setLayout({ isMobile, onlyColumn, keys: { main: keys.full, full: keys.main } });
