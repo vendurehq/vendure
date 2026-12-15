@@ -88,7 +88,7 @@ const preview: Preview = {
         },
     },
     decorators: [
-        Story => {
+        (Story, { parameters }) => {
             useEffect(() => {
                 // With this method we dynamically load the catalogs
                 void dynamicActivate(defaultLocale);
@@ -96,7 +96,7 @@ const preview: Preview = {
             }, []);
 
             return (
-                <CommonProviders>
+                <CommonProviders sampleData={parameters.sampleData}>
                     <Story />
                 </CommonProviders>
             );
