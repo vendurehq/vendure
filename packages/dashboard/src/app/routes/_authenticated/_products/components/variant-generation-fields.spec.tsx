@@ -35,7 +35,7 @@ const optionGroups = [
     { id: '2', code: 'size', name: 'Size', options: [{ id: '20', code: 'm', name: 'M' }] },
 ];
 
-// OSS-1963 — the table headings alone do not name the inputs when tabbing through a row.
+// Table headings do not name the inputs when a user tabs through a row.
 describe('variant generation field names', () => {
     let container: HTMLDivElement;
     let root: Root;

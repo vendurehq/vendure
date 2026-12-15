@@ -217,6 +217,10 @@ export function buildCreateVariantInput(
     };
 }
 
+export function formatVariantOptionNames(variant: GeneratedVariant) {
+    return variant.optionNames.join(' / ');
+}
+
 /**
  * The SKU / Price / Stock table cells for a single generated-variant row, shared by
  * the full generation panel and the missing-combinations dialog so both edit the
