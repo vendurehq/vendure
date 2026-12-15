@@ -98,10 +98,26 @@ export class RestartableProcess {
         this.restartDebounceMs = restartDebounceMs;
     }
 
+    /**
+     * The replacement starts on `close` of the old child, never on `exit`. `portless run` exits as
+     * soon as it has signalled its app, while the app (`vendure dev`, which holds the project
+     * state file) is still shutting down. The app inherits the child's pipes, so `close` comes
+     * only after it has exited.
+     */
     start({ restartToken } = {}) {
-        this.child = this.spawnProcess((code, signal) => {
-            if (this.restarting) {
-                this.restarting = false;
+        const current = { child: undefined, closed: false, replacing: false, signalled: false };
+        this.current = current;
+        current.child = this.spawnProcess((code, signal) => {
+            // Each child closes once. A second callback (spawn `error`, then `close`) and the close
+            // of a child that is no longer current must not start or report anything.
+            if (current.closed) {
+                return;
+            }
+            current.closed = true;
+            if (this.current !== current) {
+                return;
+            }
+            if (current.replacing) {
                 this.start({ restartToken: this.restartToken });
             } else {
                 this.onUnexpectedExit(this.label, code, signal);
@@ -119,24 +135,49 @@ export class RestartableProcess {
             if (!this.shouldRestart()) {
                 return;
             }
+            const current = this.current;
+            const open = current && !current.closed;
+            if (open && !current.replacing && hasExited(current.child)) {
+                // The child exited on its own. Its close reports the unexpected exit.
+                return;
+            }
             const restartToken = this.onRestarting(this.label);
             this.restartToken = restartToken;
-            if (!this.child || this.child.exitCode !== null || this.child.signalCode !== null) {
+            if (!open) {
                 this.start({ restartToken });
                 return;
             }
-            this.restarting = true;
-            this.child.kill('SIGTERM');
+            // A restart that is already waiting for this child's close only takes the newer token.
+            current.replacing = true;
+            signalOnce(current, 'SIGTERM');
         }, this.restartDebounceMs);
     }
 
     stop(signal = 'SIGTERM') {
         clearTimeout(this.restartTimer);
-        this.restarting = false;
-        if (this.child && this.child.exitCode === null && this.child.signalCode === null) {
-            this.child.kill(signal);
+        const current = this.current;
+        if (!current || current.closed) {
+            return;
         }
+        current.replacing = false;
+        signalOnce(current, signal);
     }
+}
+
+/**
+ * Signals a child at most once. `vendure dev` handles only its first SIGINT or SIGTERM, so a second
+ * signal ends it without its graceful shutdown.
+ */
+function signalOnce(current, signal) {
+    if (current.signalled || hasExited(current.child)) {
+        return;
+    }
+    current.signalled = true;
+    current.child.kill(signal);
+}
+
+function hasExited(child) {
+    return child.exitCode !== null || child.signalCode !== null;
 }
 
 export function createWatcherBuildDetector({ onInitialBuild, onSuccessfulRebuild }) {

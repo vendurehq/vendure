@@ -77,6 +77,167 @@ test('restartable process reports restarting before replacing its child', async 
     assert.deepEqual(events, ['starting', 'kill:SIGTERM', 'ready:42']);
 });
 
+/**
+ * Children whose `exit` and `close` are separate steps, as in Node: `exitCode` is set on exit, and
+ * `close` follows once every process holding the child's stdout and stderr has gone.
+ */
+function createRestartableHarness(t) {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const children = [];
+    const events = [];
+    let token = 0;
+    let shouldRestart = true;
+    const restartable = new RestartableProcess({
+        label: 'server',
+        restartDebounceMs: 200,
+        spawnProcess(onClose) {
+            const child = {
+                exitCode: null,
+                signalCode: null,
+                kills: [],
+                kill(signal) {
+                    this.kills.push(signal);
+                    return true;
+                },
+                exit(code, signal = null) {
+                    this.exitCode = signal ? null : code;
+                    this.signalCode = signal;
+                },
+                close: (code, signal = null) => onClose(code, signal),
+            };
+            children.push(child);
+            return child;
+        },
+        onUnexpectedExit: (_label, code, signal) => events.push(`unexpected-exit:${code}:${signal}`),
+        shouldRestart: () => shouldRestart,
+        onRestarting: () => {
+            events.push(`restarting:${++token}`);
+            return token;
+        },
+        onRestarted: (_label, restartToken) => events.push(`restarted:${restartToken}`),
+    });
+    return {
+        children,
+        events,
+        restartable,
+        async requestRestart() {
+            restartable.restart();
+            t.mock.timers.tick(200);
+            await Promise.resolve();
+        },
+        shutDown(signal) {
+            shouldRestart = false;
+            restartable.stop(signal);
+        },
+    };
+}
+
+// OSS-2008 — `portless run` exits as soon as it has signalled its app, so the child's `exit` comes
+// well before its `close`. A rebuild in between must not start a replacement next to the old app,
+// which still holds its Portless route and the CLI's project state file.
+test('a restart between exit and close of the old child starts one replacement after close', async t => {
+    const harness = createRestartableHarness(t);
+    harness.restartable.start();
+    await harness.requestRestart();
+    const [first] = harness.children;
+    first.exit(null, 'SIGTERM');
+
+    await harness.requestRestart();
+    assert.equal(harness.children.length, 1, 'no replacement may start before the old child closes');
+
+    first.close(null, 'SIGTERM');
+    await Promise.resolve();
+    assert.equal(harness.children.length, 2);
+    assert.deepEqual(first.kills, ['SIGTERM']);
+    assert.deepEqual(harness.events, ['restarting:1', 'restarting:2', 'restarted:2']);
+
+    // A replacement that fails, for example because another checkout owns the route, is reported.
+    const [, replacement] = harness.children;
+    replacement.exit(1);
+    replacement.close(1);
+    assert.equal(harness.children.length, 2);
+    assert.equal(harness.events.at(-1), 'unexpected-exit:1:null');
+});
+
+test('repeated restarts signal the old child once and the latest token wins', async t => {
+    const harness = createRestartableHarness(t);
+    harness.restartable.start();
+    for (let i = 0; i < 3; i++) {
+        await harness.requestRestart();
+    }
+    const [first] = harness.children;
+    // One signal only: `vendure dev` handles SIGTERM once, and a second one ends it ungracefully.
+    assert.deepEqual(first.kills, ['SIGTERM']);
+
+    first.exit(null, 'SIGTERM');
+    first.close(null, 'SIGTERM');
+    await Promise.resolve();
+    assert.equal(harness.children.length, 2);
+    assert.deepEqual(harness.events, ['restarting:1', 'restarting:2', 'restarting:3', 'restarted:3']);
+});
+
+test('each child is handled on its first close only, and only while it is current', async t => {
+    const harness = createRestartableHarness(t);
+    harness.restartable.start();
+    await harness.requestRestart();
+    const [first] = harness.children;
+    first.exit(null, 'SIGTERM');
+    first.close(null, 'SIGTERM');
+    // A second callback for the same child, as `spawnPrefixed` gives on a spawn `error` and `close`.
+    first.close(1);
+    await Promise.resolve();
+    assert.equal(harness.children.length, 2);
+
+    const [, replacement] = harness.children;
+    replacement.close(1);
+    replacement.close(-2);
+    assert.deepEqual(harness.events, ['restarting:1', 'restarted:1', 'unexpected-exit:1:null']);
+});
+
+test('a child that exits on its own is reported even when a restart arrives before its close', async t => {
+    const harness = createRestartableHarness(t);
+    harness.restartable.start();
+    const [first] = harness.children;
+    first.exit(1);
+    await harness.requestRestart();
+    first.close(1);
+
+    assert.equal(harness.children.length, 1);
+    assert.deepEqual(first.kills, []);
+    assert.deepEqual(harness.events, ['unexpected-exit:1:null']);
+});
+
+test('stopping before a pending restart fires uses the stop signal and starts nothing', async t => {
+    const harness = createRestartableHarness(t);
+    harness.restartable.start();
+    harness.restartable.restart();
+    harness.shutDown('SIGINT');
+    t.mock.timers.tick(200);
+    const [first] = harness.children;
+    first.exit(null, 'SIGINT');
+    first.close(null, 'SIGINT');
+
+    assert.deepEqual(first.kills, ['SIGINT']);
+    assert.equal(harness.children.length, 1);
+    assert.deepEqual(harness.events, ['unexpected-exit:null:SIGINT']);
+});
+
+test('stopping while a restart waits for the old child sends no second signal and starts nothing', async t => {
+    const harness = createRestartableHarness(t);
+    harness.restartable.start();
+    await harness.requestRestart();
+    const [first] = harness.children;
+    harness.shutDown('SIGTERM');
+    first.exit(null, 'SIGTERM');
+    harness.shutDown('SIGTERM');
+    first.close(null, 'SIGTERM');
+    await Promise.resolve();
+
+    assert.deepEqual(first.kills, ['SIGTERM']);
+    assert.equal(harness.children.length, 1);
+    assert.deepEqual(harness.events, ['restarting:1', 'unexpected-exit:null:SIGTERM']);
+});
+
 test('watcher build detector separates initial readiness from rebuilds', () => {
     const events = [];
     const handleLine = createWatcherBuildDetector({
