@@ -791,15 +791,14 @@ export function DataTable<TData>({
 
     const renderToolbar = (table: TableType<TData>) => {
         return (
-            // The zero width (with the full width as the minimum) keeps long view names from
-            // making the card wider than the page.
+            // Without w-0, this column takes the max-content width of its widest child, the
+            // unwrapped view tabs, and makes the card wider than the page. min-w-full keeps it
+            // as wide as the card.
             <div className="flex w-0 min-w-full flex-col gap-2">
-                {/* One band: view tabs anchor the left, search/filter/settings group
-                    on the right — mirroring the tabs-left, tools-right layout of
-                    index tables elsewhere, and avoiding a dead middle. */}
+                {/* View tabs on the left, search, filter and settings on the right, as in
+                    other index tables. The views wrap with their content width, so the tools
+                    move to the next line when both do not fit. */}
                 {!toolsInHeader && (
-                    // The views take part in the line break with their full width, so the tools move
-                    // to the next line when both do not fit, instead of covering the views.
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         {/* As tall as the view tabs, also before the saved views load
                             and when the server has none, so the toolbar keeps its height. */}

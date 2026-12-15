@@ -154,7 +154,6 @@ export const DataTableViewsTabs: React.FC = () => {
 
     return (
         <div className="flex flex-wrap items-center gap-1" data-testid="dt-views-tabs">
-            {/* Tabs wider than the toolbar scroll sideways. */}
             <Tabs
                 value={activeTabValue}
                 onValueChange={handleTabChange}
