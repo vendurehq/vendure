@@ -250,6 +250,7 @@ function ModifyOrder() {
                 <PageBlock column="main" blockId="order-lines" title={<Trans>Order lines</Trans>}>
                     <EditOrderTable
                         order={pendingOrder}
+                        savedOrder={entity}
                         eligibleShippingMethods={
                             eligibleShippingMethods?.eligibleShippingMethodsForDraftOrder ?? []
                         }

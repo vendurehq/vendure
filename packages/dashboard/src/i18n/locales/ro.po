@@ -2881,6 +2881,10 @@ msgstr "Partajează proiectul"
 msgid "Address updated successfully"
 msgstr "Adresă actualizată cu succes"
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Pending preview"
+msgstr "În așteptarea previzualizării"
+
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx

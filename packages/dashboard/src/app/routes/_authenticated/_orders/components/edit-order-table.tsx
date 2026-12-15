@@ -32,6 +32,12 @@ import { ShippingMethodSelector } from './shipping-method-selector.js';
 
 type OrderFragment = NonNullable<ResultOf<typeof orderDetailDocument>['order']>;
 
+type EditOrderTableRow = OrderTableRowData & {
+    customFields?: Record<string, any>;
+    /** The quantity differs from the saved order, so the stored total is out of date */
+    isTotalPending?: boolean;
+};
+
 /**
  * The quantity input and remove button of a row. A quantity of 0 removes the row on Enter, and is
  * reverted on blur.
@@ -102,7 +108,7 @@ function QuantityCell({
     onRemoveLine,
     onAdjustLineGroup,
 }: {
-    line: OrderTableRowData & { customFields?: Record<string, any> };
+    line: EditOrderTableRow;
     onAdjustLine: OrderTableProps['onAdjustLine'];
     onRemoveLine: OrderTableProps['onRemoveLine'];
     onAdjustLineGroup: OrderTableProps['onAdjustLineGroup'];
@@ -185,6 +191,11 @@ export interface OrderTableProps {
     onApplyCouponCode: (event: { couponCode: string }) => void;
     onRemoveCouponCode: (event: { couponCode: string }) => void;
     displayTotals?: boolean;
+    /**
+     * The saved order, when `order` holds unsaved quantities. The total of a saved line or kit
+     * whose quantity differs from it waits for the preview, since only the server can price it.
+     */
+    savedOrder?: Pick<OrderFragment, 'lines' | 'lineGroups'>;
 }
 
 export function EditOrderTable({
@@ -201,13 +212,14 @@ export function EditOrderTable({
     onApplyCouponCode,
     onRemoveCouponCode,
     displayTotals = true,
+    savedOrder,
 }: Readonly<OrderTableProps>) {
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const { t } = useLingui();
     const currencyCode = order.currencyCode;
     // The columns are created once, so that a cell keeps its state (such as an edited quantity).
     // A header translates when it renders, so it follows a language change.
-    const columns: Array<ColumnDef<OrderTableRowData & { customFields?: Record<string, any> }>> = useMemo(
+    const columns: Array<ColumnDef<EditOrderTableRow>> = useMemo(
         () => [
             {
                 header: '',
@@ -276,6 +288,9 @@ export function EditOrderTable({
                 header: () => <div className="text-end">{t`Total`}</div>,
                 accessorKey: 'linePriceWithTax',
                 cell: ({ row }) => {
+                    if (row.original.isTotalPending) {
+                        return <div className="text-end text-muted-foreground">{t`Pending preview`}</div>;
+                    }
                     const value = row.original.linePriceWithTax;
                     const netValue = row.original.linePrice;
                     return (
@@ -294,7 +309,22 @@ export function EditOrderTable({
         [],
     );
 
-    const data = useMemo(() => getOrderTableRowData(order.lines, order.lineGroups), [order]);
+    const data = useMemo((): EditOrderTableRow[] => {
+        const rows = getOrderTableRowData(order.lines, order.lineGroups);
+        if (!savedOrder) {
+            return rows;
+        }
+        const savedLineQuantities = new Map(savedOrder.lines.map(line => [line.id, line.quantity]));
+        const savedGroupQuantities = new Map(savedOrder.lineGroups?.map(group => [group.id, group.quantity]));
+        return rows.map(row => {
+            // A kit header has the ID of its group. A line which is not saved yet has no saved total.
+            const savedQuantity = row.kitGroup
+                ? savedGroupQuantities.get(row.kitGroup.id)
+                : savedLineQuantities.get(row.id);
+            const isTotalPending = savedQuantity != null && savedQuantity !== row.quantity;
+            return isTotalPending ? { ...row, isTotalPending } : row;
+        });
+    }, [order, savedOrder]);
 
     const table = useReactTable({
         data,

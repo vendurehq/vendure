@@ -2917,6 +2917,10 @@ msgstr "שתף פרויקט"
 msgid "Address updated successfully"
 msgstr "הכתובת עודכנה בהצלחה"
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Pending preview"
+msgstr "ממתין לתצוגה מקדימה"
+
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx

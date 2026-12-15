@@ -2917,6 +2917,10 @@ msgstr "Projekt teilen"
 msgid "Address updated successfully"
 msgstr "Adresse erfolgreich aktualisiert"
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Pending preview"
+msgstr "Vorschau ausstehend"
+
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
