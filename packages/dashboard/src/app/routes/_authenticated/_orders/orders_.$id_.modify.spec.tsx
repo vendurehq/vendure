@@ -152,6 +152,18 @@ describe('ModifyOrderPage', () => {
         expect(mocks.orderTableProps.isLoadingShippingMethods).toBe(true);
     });
 
+    // OSS-1989
+    it('gives the table the saved order of the page, to tell which totals are pending', async () => {
+        mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
+
+        await renderOrder('A');
+        expect(mocks.orderTableProps.savedOrder).toMatchObject({ id: 'A' });
+        expect(mocks.orderTableProps.displayTotals).toBe(false);
+
+        await renderOrder('B');
+        expect(mocks.orderTableProps.savedOrder).toMatchObject({ id: 'B' });
+    });
+
     // OSS-1801
     it('keeps pending changes for the same order only', async () => {
         mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
