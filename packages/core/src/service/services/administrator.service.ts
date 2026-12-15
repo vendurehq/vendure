@@ -408,6 +408,13 @@ export class AdministratorService {
             await this.checkForDuplicateEmailAddress(ctx, normalizedEmail, input.id);
             input.emailAddress = normalizedEmail;
         }
+        // A pending invite went to the old address. Resending it replaces the token, so the old link
+        // stops working, and emails the new address. Setting a password completes the invite instead.
+        const resendInviteToNewAddress =
+            administrator.invitedAt != null &&
+            !input.password &&
+            input.emailAddress != null &&
+            input.emailAddress !== administrator.emailAddress;
         let updatedAdministrator = patchEntity(administrator, input);
         await this.connection.getRepository(ctx, Administrator).save(administrator, { reload: false });
 
@@ -448,6 +455,9 @@ export class AdministratorService {
             input,
             updatedAdministrator,
         );
+        if (resendInviteToNewAddress) {
+            updatedAdministrator = await this.resendInvite(ctx, administrator.id);
+        }
         await this.eventBus.publish(new AdministratorEvent(ctx, updatedAdministrator, 'updated', input));
         return updatedAdministrator;
     }

@@ -483,6 +483,37 @@ describe('Administrator invites', () => {
         });
     });
 
+    describe('changing the email address of an invited administrator', () => {
+        it('sends a new invite to the new address and the old link stops working', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator, token: oldToken } = await invite('typo@shop.exmaple');
+
+            const eventPromise = nextEvent(AdministratorInvitedEvent);
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, emailAddress: 'fixed@shop.example' },
+            });
+            const event = await eventPromise;
+            const newToken = inviteToken(event);
+            expect(event.administrator.emailAddress).toBe('fixed@shop.example');
+            expect(newToken).not.toBe(oldToken);
+
+            await adminClient.asAnonymousUser();
+            const { acceptAdministratorInvite: withOld } = await adminClient.query(acceptInviteDocument, {
+                token: oldToken,
+                password: 'typo-password-1',
+            });
+            currentUserGuard.assertErrorResult(withOld);
+            expect(withOld.errorCode).toBe(ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR);
+
+            const { acceptAdministratorInvite: withNew } = await adminClient.query(acceptInviteDocument, {
+                token: newToken,
+                password: 'fixed-password-1',
+            });
+            currentUserGuard.assertSuccess(withNew);
+            expect(withNew.identifier).toBe('fixed@shop.example');
+        });
+    });
+
     describe('other ways of completing an invite', () => {
         it('setting the password with updateAdministrator activates the administrator', async () => {
             await adminClient.asSuperAdmin();
