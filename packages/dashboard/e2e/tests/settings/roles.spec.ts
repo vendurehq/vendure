@@ -143,6 +143,218 @@ test.describe('Roles', () => {
     });
 });
 
+// OSS-1923 — the sidebar leaves the permissions card narrower than the window, so the card's own
+// width decides between the grid and the list
+test.describe('Role permission switches', () => {
+    const widths = [
+        { width: 767, view: 'list' },
+        { width: 768, view: 'list' },
+        { width: 1280, view: 'list' },
+        { width: 1440, view: 'grid' },
+    ] as const;
+
+    const permissionsField = (page: Page) =>
+        new BaseDetailPage(page, {
+            newPath: '/roles/new',
+            pathPrefix: '/roles/',
+            newTitle: 'New role',
+        }).formItem('Permissions');
+
+    /** The number of visible switches, and the labels of those which run out of the card. */
+    async function readSwitches(page: Page) {
+        return permissionsField(page).evaluate(field => {
+            const card = field.closest('[data-slot="card"]')!.getBoundingClientRect();
+            const isOutside = ({ left, right }: DOMRect) => left < card.left || right > card.right;
+            const switches = Array.from(field.querySelectorAll('[role="switch"]'))
+                .filter(element => element.getClientRects().length > 0)
+                .map(element => {
+                    const label = element.parentElement!.querySelector('label')!;
+                    // The text itself, which can be wider than the label element
+                    const text = document.createRange();
+                    text.selectNodeContents(label);
+                    return {
+                        name: label.textContent,
+                        outside:
+                            isOutside(element.getBoundingClientRect()) ||
+                            isOutside(text.getBoundingClientRect()),
+                    };
+                });
+            return {
+                count: switches.length,
+                outside: switches.filter(({ outside }) => outside).map(({ name }) => name),
+            };
+        });
+    }
+
+    /** The grid has the four switches of a group on one line, the list has them on two. */
+    async function expectLayout(page: Page, view: 'grid' | 'list') {
+        const labels = permissionsField(page).getByText(/^(Create|Read|Update|Delete)$/);
+        await expect
+            .poll(() =>
+                labels.evaluateAll(
+                    elements =>
+                        new Set(
+                            elements
+                                .filter(element => element.getClientRects().length > 0)
+                                .slice(0, 4)
+                                .map(element => Math.round(element.getBoundingClientRect().top)),
+                        ).size,
+                ),
+            )
+            .toBe(view === 'grid' ? 1 : 2);
+    }
+
+    async function expectSwitchesInCard(page: Page) {
+        const { count } = await readSwitches(page);
+        expect(count).toBeGreaterThan(0);
+        await expect.poll(async () => (await readSwitches(page)).outside).toEqual([]);
+        return count;
+    }
+
+    test('stay inside the card at every window width', async ({ page }) => {
+        await page.goto('/roles/new');
+        const counts = new Set<number>();
+        for (const { width, view } of widths) {
+            await test.step(`${width}px shows the ${view}`, async () => {
+                await page.setViewportSize({ width, height: 900 });
+                await expectLayout(page, view);
+                counts.add(await expectSwitchesInCard(page));
+            });
+        }
+        // Each width shows each permission once
+        expect(counts.size).toBe(1);
+    });
+
+    test('stay inside the card next to a long permission name', async ({ page }) => {
+        const name = 'ApproveInternationalWarehouseReplenishmentRequestsAboveBudget';
+        const group = 'InternationalWarehouseReplenishment';
+        await page.route('**/admin-api**', async route => {
+            if (!route.request().postData()?.includes('GetServerConfig')) {
+                return route.fallback();
+            }
+            const response = await route.fetch();
+            const json = await response.json();
+            json.data.globalSettings.serverConfig.permissions.push(
+                ...[name, `Create${group}`, `Read${group}`, `Update${group}`, `Delete${group}`].map(
+                    permission => ({
+                        name: permission,
+                        description: permission,
+                        assignable: true,
+                        scopes: ['GLOBAL', 'SELLER', 'STORE'],
+                    }),
+                ),
+            );
+            await route.fulfill({ response, json });
+        });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/roles/new');
+
+        const field = permissionsField(page);
+        await expect(field.getByRole('switch', { name })).toBeVisible();
+        await expectLayout(page, 'grid');
+        await expectSwitchesInCard(page);
+
+        await page.setViewportSize({ width: 768, height: 900 });
+        await expectLayout(page, 'list');
+        await expectSwitchesInCard(page);
+    });
+
+    const layoutChanges = {
+        // At 1280 the card is wide enough for the grid when the sidebar is closed
+        'the sidebar shortcut': (page: Page) => page.keyboard.press('Control+b'),
+        'a window resize': (page: Page, to: 'grid' | 'list') =>
+            page.setViewportSize({ width: to === 'grid' ? 1440 : 1280, height: 900 }),
+    };
+    for (const [name, change] of Object.entries(layoutChanges)) {
+        for (const [from, to] of [
+            ['list', 'grid'],
+            ['grid', 'list'],
+        ] as const) {
+            test(`keep the focus when ${name} turns the ${from} into the ${to}`, async ({ page }) => {
+                await page.setViewportSize({ width: 1280, height: 900 });
+                await page.goto('/roles/new');
+                const field = permissionsField(page);
+                await expectLayout(page, 'list');
+                if (from === 'grid') {
+                    await change(page, from);
+                    await expectLayout(page, from);
+                }
+
+                const checked = field.getByRole('switch', { checked: true });
+                const granted = await checked.count();
+                // Near the top, in the middle and at the end of the page. The rows above change height by
+                // more than the window.
+                for (const permission of ['DeleteCatalog', 'UpdateOrder', 'UpdateZone']) {
+                    await test.step(permission, async () => {
+                        const target = field.getByRole('switch', { name: permission, exact: true });
+                        await target.focus();
+                        await expect(target).toBeInViewport({ ratio: 1 });
+
+                        await change(page, to);
+                        await expectLayout(page, to);
+                        await expect(target).toBeFocused();
+                        await expect(target).toBeInViewport({ ratio: 1 });
+                        await expect(checked).toHaveCount(granted);
+
+                        await page.keyboard.press('Shift+Tab');
+                        await expect(target).not.toBeFocused();
+                        await page.keyboard.press('Tab');
+                        await expect(target).toBeFocused();
+
+                        await page.keyboard.press('Space');
+                        await expect(target).toBeChecked();
+                        await expect(checked).toHaveCount(granted + 1);
+                        await page.keyboard.press('Space');
+                        await expect(target).not.toBeChecked();
+                        await expect(checked).toHaveCount(granted);
+
+                        await change(page, from);
+                        await expectLayout(page, from);
+                    });
+                }
+            });
+        }
+    }
+
+    test('do not move the page to a focused switch which was scrolled away', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/roles/new');
+        await expectLayout(page, 'grid');
+        const target = permissionsField(page).getByRole('switch', { name: 'DeleteCatalog', exact: true });
+        await target.focus();
+        await page.getByRole('main').hover();
+        await page.mouse.wheel(0, 5000);
+        await expect(target).not.toBeInViewport();
+
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await expectLayout(page, 'list');
+        await expect(target).toBeFocused();
+        await expect(target).not.toBeInViewport();
+    });
+
+    test('show the permission tooltip on keyboard focus in both layouts', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto('/roles/new');
+        const readAsset = permissionsField(page).getByRole('switch', { name: 'ReadAsset', exact: true });
+        // The tooltip of ReadAsset can still be closing
+        const tooltip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: 'UpdateAsset' });
+        for (const { width, view } of widths.slice(2)) {
+            await test.step(view, async () => {
+                await page.setViewportSize({ width, height: 900 });
+                await expectLayout(page, view);
+                await readAsset.focus();
+                await page.keyboard.press('Tab');
+                await expect(tooltip).toContainText('Grants permission to');
+                // OSS-1933 — a page colour is too faint on the inverted tooltip background
+                const color = await tooltip.evaluate(element => getComputedStyle(element).color);
+                await expect(tooltip.getByText('Grants permission to')).toHaveCSS('color', color);
+                await page.keyboard.press('Escape');
+                await expect(tooltip).toHaveCount(0);
+            });
+        }
+    });
+});
+
 // A Role owned by a Store or a Seller can only be assigned there
 test.describe('Role owners and assignment scopes', () => {
     test.describe.configure({ mode: 'serial' });
@@ -232,14 +444,13 @@ test.describe('Role owners and assignment scopes', () => {
         await expect(page.getByTestId('role-owner-note')).toContainText('This role will be shared');
 
         // A global-only permission ticked for a shared role is dropped for a Seller-owned one
-        await page
-            .getByRole('row')
-            .filter({ hasText: /Global ?settings/i })
-            .getByRole('switch')
-            .last()
-            .click();
+        const globalSettings = dp
+            .formItem('Permissions')
+            .getByRole('listitem')
+            .filter({ hasText: /Global ?settings/i });
+        await globalSettings.getByRole('switch').last().click();
         await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
-        await expect(page.getByRole('row').filter({ hasText: /Global ?settings/i })).toHaveCount(0);
+        await expect(globalSettings).toHaveCount(0);
         // Every Store can own a role, the default one too
         await page.getByRole('combobox', { name: 'Owner' }).selectOption('STORE');
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
