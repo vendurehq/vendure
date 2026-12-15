@@ -330,7 +330,7 @@ export function EntityAssets({
         ));
 
     // From 6 assets the block takes the full width of the card, and the thumbnails wrap.
-    // Below that, they fill two rows of three beside the featured asset.
+    // Below that, they wrap beside the featured asset in rows of up to three.
     const many = assets.length >= 6;
 
     return (
@@ -491,7 +491,7 @@ function AssetList({
                         className={
                             wrap
                                 ? 'flex min-w-0 flex-1 flex-wrap gap-2'
-                                : 'grid grid-cols-[repeat(3,auto)] justify-start gap-2'
+                                : 'flex min-w-0 max-w-52 flex-wrap gap-2'
                         }
                     >
                         {items}
