@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "Metadata"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Tekrar deneyin"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5520,6 +5522,10 @@ msgstr "Vergi kategorisi oluşturulamadı"
 msgid "Country"
 msgstr "Ülke"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Bu liste yenilenemedi. Önceki sonuçlar gösteriliyor."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Basit ürün"
@@ -8988,6 +8994,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "{0} önizlemesi"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Bu liste yüklenemedi"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Satıcı başarıyla güncellendi"
@@ -9627,8 +9637,9 @@ msgstr ""
 #~ msgstr "Bilinmeyen bir hata oluştu"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Arama sonuçları yüklenemedi"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

@@ -1316,8 +1316,10 @@ msgid "Metadata"
 msgstr "메타데이터"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "다시 시도"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5504,6 +5506,10 @@ msgstr "세금 카테고리 생성 실패"
 msgid "Country"
 msgstr "국가"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "이 목록을 새로고침하지 못했습니다. 이전 결과를 표시합니다."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "단순 상품"
@@ -8939,6 +8945,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "{0} 미리보기"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "이 목록을 불러오지 못했습니다"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "판매자가 업데이트되었습니다"
@@ -9572,8 +9582,9 @@ msgid "Remove hotspot"
 msgstr ""
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "검색 결과를 불러오지 못했습니다"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

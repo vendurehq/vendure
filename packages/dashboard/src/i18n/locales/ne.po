@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "मेटाडेटा"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "फेरि प्रयास गर्नुहोस्"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5520,6 +5522,10 @@ msgstr "कर वर्ग सिर्जना गर्न असफल"
 msgid "Country"
 msgstr "देश"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "हामीले यो सूची रिफ्रेस गर्न सकेनौं। अघिल्ला परिणामहरू देखाइएका छन्।"
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "साधारण उत्पादन"
@@ -8988,6 +8994,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "{0} को पूर्वावलोकन"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "हामीले यो सूची लोड गर्न सकेनौं"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "विक्रेता सफलतापूर्वक अपडेट गरियो"
@@ -9627,8 +9637,9 @@ msgstr ""
 #~ msgstr "अज्ञात त्रुटि भयो"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "खोजका परिणामहरू लोड गर्न सकिएन"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

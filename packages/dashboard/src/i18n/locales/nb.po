@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "Metadata"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Prøv igjen"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5520,6 +5522,10 @@ msgstr "Kunne ikke opprette skattekategori"
 msgid "Country"
 msgstr "Land"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Vi kunne ikke oppdatere denne listen. De forrige resultatene vises fortsatt."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Enkelt produkt"
@@ -8988,6 +8994,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "Forhåndsvisning av {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Vi kunne ikke laste inn denne listen"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Selger oppdatert"
@@ -9627,8 +9637,9 @@ msgstr ""
 #~ msgstr "En ukjent feil oppstod"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Kunne ikke laste inn søkeresultatene"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
