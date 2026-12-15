@@ -35,6 +35,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Separator } from '../../ui/separator.js';
 
 import { ImageDialog } from './image-dialog.js';
+import { selectionFocusOptions } from './selection-visibility.js';
 import { TableGridPicker } from './table-grid-picker.js';
 import { ToolbarAction, ToolbarButton, formatShortcut } from './toolbar-button.js';
 
@@ -154,7 +155,7 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
                 icon: BoldIcon,
                 isActive: editorState.isBold,
                 isToggle: true,
-                action: () => editor.chain().focus().toggleBold().run(),
+                action: () => editor.chain().focus(null, selectionFocusOptions(editor)).toggleBold().run(),
             },
             {
                 id: 'italic',
@@ -164,7 +165,7 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
                 icon: ItalicIcon,
                 isActive: editorState.isItalic,
                 isToggle: true,
-                action: () => editor.chain().focus().toggleItalic().run(),
+                action: () => editor.chain().focus(null, selectionFocusOptions(editor)).toggleItalic().run(),
             },
             {
                 id: 'underline',
@@ -174,7 +175,8 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
                 icon: UnderlineIcon,
                 isActive: editorState.isUnderline,
                 isToggle: true,
-                action: () => editor.chain().focus().toggleUnderline().run(),
+                action: () =>
+                    editor.chain().focus(null, selectionFocusOptions(editor)).toggleUnderline().run(),
             },
             {
                 id: 'strike',
@@ -184,7 +186,7 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
                 icon: StrikethroughIcon,
                 isActive: editorState.isStrike,
                 isToggle: true,
-                action: () => editor.chain().focus().toggleStrike().run(),
+                action: () => editor.chain().focus(null, selectionFocusOptions(editor)).toggleStrike().run(),
             },
             {
                 id: 'code',
@@ -194,7 +196,7 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
                 icon: CodeIcon,
                 isActive: editorState.isCode,
                 isToggle: true,
-                action: () => editor.chain().focus().toggleCode().run(),
+                action: () => editor.chain().focus(null, selectionFocusOptions(editor)).toggleCode().run(),
             },
             {
                 id: 'bulletList',
