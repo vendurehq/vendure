@@ -5283,6 +5283,10 @@ msgstr "Refusjon behandlet vellykket"
 msgid "Select value"
 msgstr "Velg verdi"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Fjern ressurs"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5640,6 +5644,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Behandler..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Angi som fremhevet ressurs"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} funnet"

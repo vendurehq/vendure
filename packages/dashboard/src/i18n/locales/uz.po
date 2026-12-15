@@ -5215,6 +5215,10 @@ msgstr "Pul qaytarish amalga oshirildi"
 msgid "Select value"
 msgstr "Qiymatni tanlang"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Assetni olib tashlash"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5572,6 +5576,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Qayta ishlanmoqda..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Asosiy asset sifatida belgilash"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} topildi"

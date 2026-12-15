@@ -5301,6 +5301,10 @@ msgstr "Възстановяването е обработено успешно"
 msgid "Select value"
 msgstr "Избери стойност"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Премахване на ресурса"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5658,6 +5662,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Обработка..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Задаване като основен ресурс"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "Намерени {totalItems} {0}"

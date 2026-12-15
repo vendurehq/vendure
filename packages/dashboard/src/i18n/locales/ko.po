@@ -5267,6 +5267,10 @@ msgstr "환불이 처리되었습니다"
 msgid "Select value"
 msgstr "값 선택"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "에셋 제거"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5621,6 +5625,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "처리 중..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "주요 에셋으로 설정"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems}개의 {0}을(를) 찾았습니다"

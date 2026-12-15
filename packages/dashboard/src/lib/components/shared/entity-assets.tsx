@@ -401,10 +401,10 @@ function SortableAsset({
                                 <Trans>Preview</Trans>
                             </DropdownMenuItem>
                             <DropdownMenuItem disabled={isFeatured} onClick={() => onSetAsFeatured(asset)}>
-                                Set as featured asset
+                                <Trans>Set as featured asset</Trans>
                             </DropdownMenuItem>
                             <DropdownMenuItem className="text-destructive" onClick={() => onRemove(asset)}>
-                                Remove asset
+                                <Trans>Remove asset</Trans>
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>

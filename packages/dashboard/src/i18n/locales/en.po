@@ -5283,6 +5283,10 @@ msgstr "Refund processed successfully"
 msgid "Select value"
 msgstr "Select value"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Remove asset"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr "Inherit from Store"
@@ -5640,6 +5644,10 @@ msgstr "Select one or more Stores to unlist {count, plural, one {# selected vari
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Processing..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Set as featured asset"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} found"
