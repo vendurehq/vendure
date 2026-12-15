@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { api } from '@/vdb/graphql/api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
 import { ChevronLeft, Save, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -44,6 +44,7 @@ export function GenerateVariantsPanel({
     };
 }>) {
     const { t } = useLingui();
+    const queryClient = useQueryClient();
     const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults();
 
     const variants = useMemo(() => generateVariantCombinations(optionGroups), [optionGroups]);
@@ -87,6 +88,7 @@ export function GenerateVariantsPanel({
 
         try {
             await createVariantsMutation.mutateAsync({ input: variantsToCreate });
+            void queryClient.invalidateQueries({ queryKey: ['productStoreListings', productId] });
             toast.success(t`Successfully created variants`);
             onSuccess?.();
         } catch (error) {
