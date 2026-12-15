@@ -115,7 +115,7 @@ function DashboardPage() {
     const [editMode, setEditMode] = useState(false);
     const [isInitialized, setIsInitialized] = useState(false);
     const setupChecklist = useSetupChecklist(search.setup === true, isInitialized);
-    useLateFindingsToast(setupChecklist);
+    const lateChecklistRef = useLateFindingsToast(setupChecklist);
     const prevEditModeRef = useRef(editMode);
     // The `settingsInitializedAt` value the draft was last built from. If the settings are
     // initialized again while editing, the draft predates the stored value and is not saved.
@@ -509,7 +509,7 @@ function DashboardPage() {
                 >
                     <PageLayout>
                         {/* The keys keep the widgets mounted when the checklist appears or goes away. */}
-                        {setupChecklist.visible && (
+                        {setupChecklist.visible && !setupChecklist.isLate && (
                             <FullWidthPageBlock key="home-setup-checklist" blockId="setup-checklist">
                                 <SetupChecklist state={setupChecklist} />
                             </FullWidthPageBlock>
@@ -556,6 +556,12 @@ function DashboardPage() {
                                 )}
                             </div>
                         </FullWidthPageBlock>
+                        {/* A key of its own: with the key of the card above, React would move the widgets. */}
+                        {setupChecklist.isLate && (
+                            <FullWidthPageBlock key="home-late-setup-checklist" blockId="setup-checklist">
+                                <SetupChecklist state={setupChecklist} ref={lateChecklistRef} />
+                            </FullWidthPageBlock>
+                        )}
                     </PageLayout>
                 </div>
             </div>

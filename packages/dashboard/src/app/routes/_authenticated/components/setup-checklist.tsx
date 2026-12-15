@@ -1,5 +1,6 @@
 import { Button } from '@/vdb/components/ui/button.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/vdb/components/ui/card.js';
+import { useSidebar } from '@/vdb/components/ui/sidebar.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
@@ -10,10 +11,10 @@ import type { MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { ActionNeeded, type ActionNeededItem } from '@vendure-io/ui/components/molecules/action-needed';
-import { CircleCheck, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CircleCheck } from 'lucide-react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 
 export const storeReadinessDocument = graphql(`
     query StoreReadinessForSetupChecklist($storeIds: [ID!]) {
@@ -44,8 +45,7 @@ const READY_REPORT_STALE_MS = 10 * 60_000;
  */
 const MAX_WAIT_MS = 1000;
 
-/** Warnings go away on their own. Errors stop the Store from taking orders, so they stay until closed. */
-const LATE_WARNINGS_TOAST_MS = 10_000;
+const LATE_FINDINGS_TOAST_MS = 10_000;
 
 export interface SetupChecklistState {
     /** Whether the home page shows the card. */
@@ -56,8 +56,8 @@ export interface SetupChecklistState {
      */
     isWaiting: boolean;
     /**
-     * The check found something after the widgets were on screen. The card does not push them down:
-     * it shows when the person opens it, or on the next visit.
+     * The check found something after the widgets were on screen. The card shows after them, so it
+     * does not push them down.
      */
     isLate: boolean;
     report: Report | undefined;
@@ -74,14 +74,14 @@ export interface SetupChecklistState {
  * The state of the store setup checklist for the active Store, from the Admin API
  * `storeReadiness` query.
  *
- * The card shows on its own when the first check finds something in time. Folding its list is then
- * the only way to put it away: the fold is remembered per Store, and a new finding opens the list
- * again. With `open`, as from the "Setup" item of the user menu, the card also shows without
- * findings.
+ * The card shows on its own while the report has findings. Folding its list is the only way to
+ * put it away: the fold is remembered per Store, and a new finding opens the list again. With
+ * `open`, as from the "Setup" item of the user menu, the card also shows without findings.
  *
  * The place of the card is decided once per Store, when the rest of the page is ready to show
- * (`contentReady`). Findings that arrive later do not move what is already on screen: they are
- * late, and {@link useLateFindingsToast} tells the person about them.
+ * (`contentReady`): above the widgets. Findings that arrive later do not move what is already on
+ * screen: their card goes after the widgets, and {@link useLateFindingsToast} points to it. Opened
+ * on purpose, the card always goes above the widgets.
  *
  * A person without `ReadSettings`, which the query needs, gets no card. Neither does a server
  * without the `storeReadiness` query, unless the card is opened on purpose.
@@ -106,7 +106,7 @@ export function useSetupChecklist(open: boolean, contentReady: boolean): SetupCh
     const hasFindings = !!report && report.findings.length > 0;
 
     const [timedOut, setTimedOut] = useState(false);
-    const [placement, setPlacement] = useState<{ storeId: string | undefined; hasCard: boolean }>();
+    const [placement, setPlacement] = useState<{ storeId: string | undefined; isAbove: boolean }>();
     // A disabled query is pending too, and so is one that is paused offline or waits for its retry.
     const isChecking = isPending && fetchStatus === 'fetching' && failureCount === 0;
     const isWaiting = !placement && isChecking && !timedOut;
@@ -119,13 +119,13 @@ export function useSetupChecklist(open: boolean, contentReady: boolean): SetupCh
     }, [isWaiting, contentReady]);
 
     const isPlaced = !!placement && placement.storeId === storeId;
-    const hasCard = hasFindings && (open || !isPlaced || placement.hasCard);
-    if (contentReady && !isWaiting && (!isPlaced || (hasCard && !placement.hasCard))) {
-        setPlacement({ storeId, hasCard });
+    const isAbove = hasFindings && (open || !isPlaced || placement.isAbove);
+    if (contentReady && !isWaiting && (!isPlaced || (isAbove && !placement.isAbove))) {
+        setPlacement({ storeId, isAbove });
     }
     const canShow = canRead && !!storeId;
-    const visible = canShow && (open || hasCard);
-    const isLate = canShow && hasFindings && !visible;
+    const visible = canShow && (open || hasFindings);
+    const isLate = visible && !open && !isAbove;
 
     return { visible, isWaiting, isLate, report, isPending, isError, storeId, storeCode: store?.code };
 }
@@ -206,7 +206,10 @@ function findingKeys(findings: readonly Finding[]): string[] {
  * each finding. The fixes of a finding are MCP admin tool calls, written for an agent, so the card
  * leaves them out. The home page renders it when {@link useSetupChecklist} says that it is visible.
  */
-export function SetupChecklist({ state }: Readonly<{ state: SetupChecklistState }>) {
+export function SetupChecklist({
+    state,
+    ref,
+}: Readonly<{ state: SetupChecklistState; ref?: Ref<HTMLDivElement> }>) {
     const { report, isPending, isError, storeId, storeCode } = state;
     const { i18n } = useLingui();
     const findings = report?.findings ?? [];
@@ -252,7 +255,7 @@ export function SetupChecklist({ state }: Readonly<{ state: SetupChecklistState 
     // With findings, the card header is the fold row of the list.
     if (hasItems) {
         return (
-            <Card data-testid="setup-checklist">
+            <Card ref={ref} data-testid="setup-checklist">
                 <ActionNeeded
                     revealed={revealed}
                     title={title}
@@ -291,48 +294,179 @@ export function SetupChecklist({ state }: Readonly<{ state: SetupChecklistState 
 }
 
 /**
+ * Scrolls to the card and moves the focus to its first control, the header that folds the list.
+ * Without the card on the page, the focus stays where it is.
+ */
+function goToChecklist(card: HTMLElement | null, messageAction: HTMLElement) {
+    const header = card?.querySelector('button');
+    if (!card?.isConnected || !header) {
+        return;
+    }
+    // When the focus leaves its message, Sonner gives it back to where it was. Let it do that first.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && messageAction.closest('[data-sonner-toast]')?.contains(focused)) {
+        focused.blur();
+    }
+    header.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'start' });
+}
+
+/** Marks the late message, to find it on the page. */
+const LATE_NOTICE_CLASS = 'setup-checklist-late-notice';
+
+/**
+ * Lifts the late message with a translate of its own, while no older message is on screen. The
+ * toaster's transform, its entry, exit and swipe, stays as it is on top of it. Newer messages
+ * already move it up by their stack offset (`--offset`), so it rises only by what that leaves
+ * missing. The toaster keeps the offset when the message starts to leave, so it leaves in place.
+ * Once the message has entered, a change of the lift moves with the toaster's first transition, in
+ * step with the stack; with reduced motion it does not move.
+ */
+const LATE_NOTICE_LIFT =
+    'last:[translate:0_calc(var(--lift)*max(0px,var(--late-notice-lift,0px)_-_max(0px,var(--offset,0px))))] motion-safe:data-[mounted=true]:data-[removed=false]:[transition-property:transform,opacity,height,translate]!';
+
+/** Whether the element and the late message on screen overlap. */
+function isUnderLateNotice(element: Element) {
+    const notice = document.querySelector(`.${LATE_NOTICE_CLASS}[data-removed="false"]`);
+    // The message itself, and Sonner's list around it, take the focus to reach it from the keyboard
+    if (!notice || notice.contains(element) || element.contains(notice)) {
+        return false;
+    }
+    const a = element.getBoundingClientRect();
+    const b = notice.getBoundingClientRect();
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/**
+ * Measures, once as the late message enters, how far it must rise to clear the control that has
+ * the focus, and keeps that on the message. Its place is measured without the transform of its
+ * entry. {@link LATE_NOTICE_LIFT} applies it while no older message is on screen, less the space
+ * that newer messages already take below it.
+ */
+function liftOverFocus(content: HTMLElement | null) {
+    const notice = content?.closest<HTMLElement>(`.${LATE_NOTICE_CLASS}`);
+    const list = notice?.offsetParent;
+    const focused = document.activeElement;
+    if (
+        !notice ||
+        !list ||
+        !(focused instanceof HTMLElement) ||
+        focused === document.body ||
+        notice.contains(focused)
+    ) {
+        return;
+    }
+    const listBox = list.getBoundingClientRect();
+    const top = listBox.top + notice.offsetTop;
+    const left = listBox.left + notice.offsetLeft;
+    const control = focused.getBoundingClientRect();
+    const isOver =
+        control.left < left + notice.offsetWidth &&
+        left < control.right &&
+        control.top < top + notice.offsetHeight &&
+        top < control.bottom;
+    // The space between messages, from the toaster
+    const gap = parseFloat(getComputedStyle(notice).getPropertyValue('--gap')) || 0;
+    const lift = top + notice.offsetHeight - control.top + gap;
+    // Not above the top of the screen: there it would be out of sight
+    if (isOver && top - lift >= 0) {
+        notice.style.setProperty('--late-notice-lift', `${lift}px`);
+        // The message starts in its lifted place: read the style now, before the lift can move
+        void getComputedStyle(notice).translate;
+    }
+}
+
+/**
  * @description
- * Tells the person about findings that arrived after the widgets were on screen, with a button that
- * opens the checklist. Each Store gets one message, and another one when its findings start or stop
- * to block orders. The message goes away with its reason: when the findings are fixed, the card
- * opens, the Store changes or the person leaves the page.
+ * Tells the person about findings that arrived after the widgets were on screen. Their card is
+ * after the widgets, where it can be out of view, so the message has a button that goes to it.
+ * Returns the ref for that card.
+ *
+ * Each Store gets one message, and another one when its findings start or stop to block orders.
+ * The message goes away after a while, or with its reason. The card stays. When an extension
+ * replaces the card, there is nothing to go to and the message has no button.
+ *
+ * The message lies over the page. When it would come over the control that has the focus, it comes
+ * above that control instead, while no older message is on screen. It goes away when the focus moves to something under it, and
+ * when the sidebar opens over the page on a small screen: its menu at the bottom would be under the
+ * message. Findings that arrive while that sidebar is open are told when it closes. A message is
+ * not told again after it was on screen.
  */
 export function useLateFindingsToast({ isLate, report, storeId }: SetupChecklistState) {
     const { t } = useLingui();
-    const navigate = useNavigate();
+    const { isMobile, openMobile } = useSidebar();
+    // `openMobile` can stay true after the screen grew: only the small-screen sidebar counts
+    const isSidebarOverPage = isMobile && openMobile;
+    const cardRef = useRef<HTMLDivElement>(null);
+    // The message last put on screen, and whether it was only taken away by the effect cleanup:
+    // then it is shown again, unless the sidebar opened over it in the meantime (React runs
+    // effects twice in StrictMode)
+    const toldRef = useRef<{ key: string; isCleanedUp: boolean }>(undefined);
     const severity = !isLate ? undefined : report?.ready === false ? 'error' : 'warning';
 
     useEffect(() => {
         if (!severity) {
+            toldRef.current = undefined;
             return;
         }
-        const action = {
-            label: t`View details`,
-            onClick: () => void navigate({ to: '/', search: { setup: true } }),
+        const key = `${storeId}:${severity}`;
+        const earlier = toldRef.current?.key === key ? toldRef.current : undefined;
+        if (isSidebarOverPage) {
+            // An earlier message stays away; a new one waits for the sidebar to close
+            if (earlier) {
+                earlier.isCleanedUp = false;
+            }
+            return;
+        }
+        if (earlier && !earlier.isCleanedUp) {
+            return;
+        }
+        // A message that goes away can still be clicked for a moment: then its button does nothing.
+        // Sonner calls `onDismiss` or `onAutoClose` when the message goes, except after its button.
+        let isCurrent = true;
+        function close() {
+            isCurrent = false;
+            document.removeEventListener('focusin', onFocusIn);
+        }
+        function onFocusIn(event: FocusEvent) {
+            if (event.target instanceof Element && isUnderLateNotice(event.target)) {
+                close();
+                toast.dismiss(id);
+            }
+        }
+        const id = toast[severity](t`Store setup`, {
+            description: (
+                <span ref={liftOverFocus}>
+                    {severity === 'error'
+                        ? t`Fix these before this channel can take orders.`
+                        : t`This channel can take orders. These items are worth a look.`}
+                </span>
+            ),
+            duration: LATE_FINDINGS_TOAST_MS,
+            // A message on its way out stays on screen for a moment: clicks go through it
+            className: `${LATE_NOTICE_CLASS} data-[removed=true]:pointer-events-none ${LATE_NOTICE_LIFT}`,
+            onDismiss: close,
+            onAutoClose: close,
+            action: cardRef.current && {
+                label: t`View details`,
+                onClick: event => {
+                    if (isCurrent) {
+                        close();
+                        goToChecklist(cardRef.current, event.currentTarget);
+                    }
+                },
+            },
+        });
+        const told = { key, isCleanedUp: false };
+        toldRef.current = told;
+        document.addEventListener('focusin', onFocusIn);
+        return () => {
+            told.isCleanedUp = true;
+            close();
+            toast.dismiss(id);
         };
-        const id =
-            severity === 'error'
-                ? toast.error(t`Store setup`, {
-                      description: t`Fix these before this channel can take orders.`,
-                      duration: Infinity,
-                      // An icon: a word takes the room that longer translations of the text need.
-                      cancel: {
-                          label: (
-                              <>
-                                  <X aria-hidden className="size-4" />
-                                  <span className="sr-only">{t`Close`}</span>
-                              </>
-                          ),
-                          onClick: () => undefined,
-                      },
-                      action,
-                  })
-                : toast.warning(t`Store setup`, {
-                      description: t`This channel can take orders. These items are worth a look.`,
-                      duration: LATE_WARNINGS_TOAST_MS,
-                      action,
-                  });
-        return () => void toast.dismiss(id);
         // A report that says the same, or a new language, does not repeat the message.
-    }, [severity, storeId]);
+    }, [severity, storeId, isSidebarOverPage]);
+
+    return cardRef;
 }

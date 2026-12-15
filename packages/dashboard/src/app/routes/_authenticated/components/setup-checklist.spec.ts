@@ -1,7 +1,7 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, createElement } from 'react';
+import { act, createElement, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,16 +16,13 @@ const mocks = vi.hoisted(() => ({
     query: vi.fn(),
     canRead: true,
     scope: { scope: { kind: 'STORE' }, store: { id: '1', code: 'one' } } as Record<string, any>,
-    navigate: vi.fn(),
     toast: { warning: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
+    sidebar: { isMobile: false, openMobile: false },
 }));
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: mocks.query } }));
 vi.mock('@/vdb/components/ui/sonner.js', () => ({ toast: mocks.toast }));
-vi.mock('@tanstack/react-router', async importOriginal => ({
-    ...(await importOriginal<object>()),
-    useNavigate: () => mocks.navigate,
-}));
+vi.mock('@/vdb/components/ui/sidebar.js', () => ({ useSidebar: () => mocks.sidebar }));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => mocks.scope }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({ hasPermissions: () => mocks.canRead }),
@@ -122,7 +119,7 @@ describe('useSetupChecklist', () => {
         expect(state).toMatchObject({ isWaiting: false, visible: true, isLate: false });
     });
 
-    it('stops waiting after a second and keeps late findings out of the page until they are opened', async () => {
+    it('stops waiting after a second and puts late findings after the widgets until they are opened', async () => {
         await render();
         await pass(999);
         expect(state.isWaiting).toBe(true);
@@ -130,7 +127,7 @@ describe('useSetupChecklist', () => {
         expect(state).toMatchObject({ isWaiting: false, visible: false });
 
         await settle(() => answer(withFindings));
-        expect(state).toMatchObject({ isWaiting: false, visible: false, isLate: true });
+        expect(state).toMatchObject({ isWaiting: false, visible: true, isLate: true });
 
         await render({ open: true });
         expect(state).toMatchObject({ visible: true, isLate: false });
@@ -202,7 +199,7 @@ describe('useSetupChecklist', () => {
         await settle(() => void queryClient.invalidateQueries());
         expect(state.isWaiting).toBe(false);
         await settle(() => answer(withFindings));
-        expect(state).toMatchObject({ isWaiting: false, visible: false, isLate: true });
+        expect(state).toMatchObject({ isWaiting: false, visible: true, isLate: true });
     });
 
     it('drops late findings when the person may no longer read them', async () => {
@@ -234,12 +231,11 @@ describe('useSetupChecklist', () => {
         await render();
         expect(state).toMatchObject({ isWaiting: false, visible: false, report: undefined });
         await settle(() => answer(withFindings));
-        expect(state).toMatchObject({ visible: false, isLate: true, storeId: '2' });
+        expect(state).toMatchObject({ visible: true, isLate: true, storeId: '2' });
     });
 });
 
-// OSS-1947: findings that come too late for the card are announced once, and the ones that stop the
-// Store from taking orders stay until the person deals with them
+// OSS-1947: the card of late findings can be out of view, so a message points to it
 describe('useLateFindingsToast', () => {
     const warning = { code: 'a', severity: 'WARNING', message: 'A', dashboardUrl: null };
     const error = { code: 'b', severity: 'ERROR', message: 'B', dashboardUrl: null };
@@ -254,12 +250,21 @@ describe('useLateFindingsToast', () => {
     let root: Root;
     let shown: Set<string>;
 
+    let container: HTMLElement;
+    let previous: HTMLElement;
+    let messageAction: HTMLElement;
+    let hasCard: boolean;
+    const scrollIntoView = vi.fn();
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+
     function Notice({ state }: { state: SetupChecklistState }) {
-        useLateFindingsToast(state);
-        return null;
+        const ref = useLateFindingsToast(state);
+        return state.isLate && hasCard
+            ? createElement('div', { ref }, createElement('button', null, 'Fold'))
+            : null;
     }
 
-    const render = async (state: Partial<SetupChecklistState>) => {
+    const render = async (state: Partial<SetupChecklistState>, strict = false) => {
         const full: SetupChecklistState = {
             visible: false,
             isWaiting: false,
@@ -271,9 +276,12 @@ describe('useLateFindingsToast', () => {
             storeCode: 'one',
             ...state,
         };
-        await act(async () =>
-            root.render(createElement(I18nProvider, { i18n }, createElement(Notice, { state: full }))),
-        );
+        const page = createElement(I18nProvider, { i18n }, createElement(Notice, { state: full }));
+        await act(async () => root.render(strict ? createElement(StrictMode, null, page) : page));
+    };
+    const sidebar = async (state: typeof mocks.sidebar, page: Partial<SetupChecklistState>) => {
+        mocks.sidebar = state;
+        await render(page);
     };
 
     beforeEach(() => {
@@ -287,36 +295,255 @@ describe('useLateFindingsToast', () => {
             });
         }
         mocks.toast.dismiss.mockReset().mockImplementation(id => shown.delete(id));
-        mocks.navigate.mockReset();
-        root = createRoot(document.createElement('div'));
+        hasCard = true;
+        mocks.sidebar = { isMobile: false, openMobile: false };
+        // The focus goes back to `previous` when it leaves the message, as Sonner does
+        document.body.innerHTML =
+            '<input><ol data-sonner-toaster><li data-sonner-toast><button>View details</button></li></ol><div></div>';
+        previous = document.querySelector('input')!;
+        messageAction = document.querySelector('button')!;
+        messageAction.addEventListener('blur', () => previous.focus(), { once: true });
+        container = document.querySelector('div')!;
+        Element.prototype.scrollIntoView = scrollIntoView;
+        scrollIntoView.mockReset();
+        root = createRoot(container);
     });
 
-    afterEach(() => act(async () => root.unmount()));
+    afterEach(async () => {
+        await act(async () => root.unmount());
+        document.body.innerHTML = '';
+        Element.prototype.scrollIntoView = originalScrollIntoView;
+    });
 
-    it('says nothing while the findings are in their card or there are none', async () => {
+    const viewDetails = () =>
+        mocks.toast.error.mock.calls[0][1].action.onClick({ currentTarget: messageAction });
+
+    it('says nothing while the card is above the widgets or there are no findings', async () => {
         await render({});
         await render({ ...late(error), isLate: false, visible: true });
         expect(mocks.toast.warning).not.toHaveBeenCalled();
         expect(mocks.toast.error).not.toHaveBeenCalled();
     });
 
-    it('shows warnings for a while, without a close button', async () => {
-        await render(late(warning));
-        expect([...shown]).toEqual(['warning-1']);
-        const options = mocks.toast.warning.mock.calls[0][1];
-        expect(options.duration).toBe(10_000);
-        expect(options.cancel).toBeUndefined();
+    it.each([
+        ['warning', warning],
+        ['error', error],
+    ] as const)(
+        'points to the card for a while, with the tone of the findings: %s',
+        async (tone, finding) => {
+            await render(late(finding));
+            expect([...shown]).toEqual([`${tone}-1`]);
+            expect(mocks.toast[tone].mock.calls[0][1]).toMatchObject({ duration: 10_000 });
+        },
+    );
+
+    it('takes no focus until the person goes to the card', async () => {
+        previous.focus();
+        await render(late(error));
+        expect(document.activeElement).toBe(previous);
+
+        messageAction.focus();
+        viewDetails();
+        expect(document.activeElement).toBe(container.querySelector('button'));
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps errors until they are closed, and opens the checklist only on request', async () => {
+    it.each([
+        ['another Store', () => render(late(error, '2'))],
+        ['no card', () => render({})],
+    ])('leaves the focus alone when an old message is clicked with %s on the page', async (_, next) => {
+        await render(late(error));
+        await next();
+        previous.focus();
+        viewDetails();
+        expect(document.activeElement).toBe(previous);
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('has no button when an extension replaces the card', async () => {
+        hasCard = false;
         await render(late(error));
         expect([...shown]).toEqual(['error-1']);
-        const { duration, cancel, action } = mocks.toast.error.mock.calls[0][1];
-        expect(duration).toBe(Infinity);
-        cancel.onClick();
-        expect(mocks.navigate).not.toHaveBeenCalled();
-        action.onClick();
-        expect(mocks.navigate).toHaveBeenCalledWith({ to: '/', search: { setup: true } });
+        expect(mocks.toast.error.mock.calls[0][1].action).toBeFalsy();
+    });
+
+    it('leaves the focus alone when an extension replaces the card later', async () => {
+        await render(late(error));
+        hasCard = false;
+        await render(late(error));
+        messageAction.focus();
+        viewDetails();
+        expect(document.activeElement).toBe(messageAction);
+        expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('keeps one live message in StrictMode', async () => {
+        // StrictMode runs the effect twice: the first message is taken away again
+        await render(late(error), true);
+        expect(shown.size).toBe(1);
+    });
+
+    // The menu at the bottom of the small-screen sidebar would be under the message
+    it('takes the message away when the small-screen sidebar opens, and does not repeat it', async () => {
+        await render(late(error));
+        await sidebar({ isMobile: true, openMobile: true }, late(error));
+        expect(shown.size).toBe(0);
+        previous.focus();
+        viewDetails();
+        expect(document.activeElement).toBe(previous);
+        expect(container.querySelector('button')).not.toBeNull();
+
+        await sidebar({ isMobile: true, openMobile: false }, late(error));
+        await sidebar({ isMobile: true, openMobile: true }, late(error));
+        await sidebar({ isMobile: true, openMobile: false }, late(error));
+        expect(mocks.toast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not repeat a message that went away on its own when the sidebar opens and closes', async () => {
+        await render(late(error));
+        shown.clear();
+        await sidebar({ isMobile: true, openMobile: true }, late(error));
+        await sidebar({ isMobile: true, openMobile: false }, late(error));
+        expect(mocks.toast.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells findings that arrive while the small-screen sidebar is open when it closes', async () => {
+        await sidebar({ isMobile: true, openMobile: true }, {});
+        await render(late(warning));
+        await render(late(error));
+        expect(mocks.toast.warning).not.toHaveBeenCalled();
+        expect(mocks.toast.error).not.toHaveBeenCalled();
+
+        await sidebar({ isMobile: true, openMobile: false }, late(error));
+        expect([...shown]).toEqual(['error-1']);
+        expect(mocks.toast.warning).not.toHaveBeenCalled();
+    });
+
+    it('tells nothing when the findings went away while the small-screen sidebar was open', async () => {
+        await sidebar({ isMobile: true, openMobile: true }, late(error));
+        await render({});
+        await sidebar({ isMobile: true, openMobile: false }, {});
+        expect(mocks.toast.error).not.toHaveBeenCalled();
+    });
+
+    it('does not hold a message back on a large screen with the small-screen sidebar left open', async () => {
+        await sidebar({ isMobile: false, openMobile: true }, late(error));
+        expect([...shown]).toEqual(['error-1']);
+    });
+
+    describe('a control under the message', () => {
+        const rect = (top: number) => () => ({ top, bottom: top + 50, left: 0, right: 300 }) as DOMRect;
+        const options = () => mocks.toast.error.mock.calls[0][1];
+        /** Moves the focus to `previous`, under the message or not. */
+        const focusPrevious = (isUnder: boolean) => {
+            previous.blur();
+            previous.getBoundingClientRect = rect(isUnder ? 520 : 100);
+            previous.focus();
+        };
+
+        beforeEach(() => {
+            const message = document.querySelector('li')!;
+            message.className = 'setup-checklist-late-notice';
+            message.dataset.removed = 'false';
+            message.getBoundingClientRect = rect(500);
+        });
+
+        it('takes the message away when it gets the focus', async () => {
+            await render(late(error));
+            // Sonner's list takes the focus to reach the message from the keyboard
+            const list = document.querySelector('ol')!;
+            list.tabIndex = -1;
+            list.getBoundingClientRect = rect(500);
+            list.focus();
+            focusPrevious(false);
+            expect(shown.size).toBe(1);
+
+            focusPrevious(true);
+            expect(shown.size).toBe(0);
+            messageAction.focus();
+            viewDetails();
+            expect(document.activeElement).toBe(messageAction);
+        });
+
+        it.each([
+            ['goes after its time', 'onAutoClose'],
+            ['is closed', 'onDismiss'],
+            ['was used', 'action'],
+        ] as const)('is left alone after the message %s', async (_, exit) => {
+            await render(late(error));
+            if (exit === 'action') {
+                messageAction.focus();
+                viewDetails();
+                previous.focus();
+            } else {
+                options()[exit]();
+            }
+            focusPrevious(true);
+            expect(mocks.toast.dismiss).not.toHaveBeenCalled();
+            // The button of a message on its way out does nothing
+            previous.focus();
+            viewDetails();
+            expect(document.activeElement).toBe(previous);
+        });
+    });
+
+    // The message comes at the bottom of the screen, over whatever is there
+    describe('a control with the focus where the message comes', () => {
+        let message: HTMLElement;
+        const box = (top: number, left: number, height: number) =>
+            ({ top, bottom: top + height, left, right: left + 300 }) as DOMRect;
+        /** How far the message rises while it is the only one on screen. */
+        const lift = () => message.style.getPropertyValue('--late-notice-lift');
+
+        /** Puts a 100px high, 300px wide message 20px above the bottom of the screen, 680px from the left. */
+        const enter = async () => {
+            await render(late(error));
+            const list = document.querySelector('ol')!;
+            list.getBoundingClientRect = () => box(window.innerHeight - 20, 680, 0);
+            message = document.querySelector('li')!;
+            message.className = 'setup-checklist-late-notice';
+            message.style.setProperty('--gap', '8px');
+            for (const [name, value] of Object.entries({
+                offsetParent: list,
+                offsetTop: -100,
+                offsetLeft: 0,
+                offsetHeight: 100,
+                offsetWidth: 300,
+            })) {
+                Object.defineProperty(message, name, { value, configurable: true });
+            }
+            const content = document.createElement('div');
+            message.append(content);
+            const description = mocks.toast.error.mock.calls[0][1].description;
+            const contentRoot = createRoot(content);
+            await act(async () => contentRoot.render(description));
+            await act(async () => contentRoot.unmount());
+        };
+
+        it('comes above the control that it would cover', async () => {
+            // The message spans 120px to 20px above the bottom of the screen; the control 68px to 28px
+            previous.getBoundingClientRect = () => box(window.innerHeight - 68, 700, 40);
+            previous.focus();
+            await enter();
+            // Its bottom rises from 20px to 8px above the control
+            expect(lift()).toBe(`${68 - 20 + 8}px`);
+            expect(document.activeElement).toBe(previous);
+        });
+
+        it.each([
+            ['beside it', () => box(window.innerHeight - 68, 100, 40)],
+            ['too high to go above', () => box(50, 700, window.innerHeight)],
+        ])('keeps its place for a control %s', async (_, place) => {
+            previous.getBoundingClientRect = place;
+            previous.focus();
+            await enter();
+            expect(lift()).toBe('');
+        });
+
+        it('keeps its place without a focused control', async () => {
+            await enter();
+            expect(lift()).toBe('');
+        });
     });
 
     it('does not repeat a message for a report that says the same', async () => {
@@ -338,8 +565,8 @@ describe('useLateFindingsToast', () => {
 
     it.each([
         ['the findings are fixed', { report: { ready: true, findings: [] } }],
-        ['the card opens', { ...late(error), isLate: false, visible: true }],
-        ['the person may no longer read the settings', { ...late(error), isLate: false }],
+        ['the card opens above the widgets', { ...late(error), isLate: false, visible: true }],
+        ['the person may no longer read the settings', { ...late(error), isLate: false, visible: false }],
         ['the scope has no Store', { storeId: undefined }],
     ])('takes the message away when %s', async (_, next) => {
         await render(late(error));
