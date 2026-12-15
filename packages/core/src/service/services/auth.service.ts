@@ -96,7 +96,9 @@ export class AuthService {
         apiType?: ApiType,
     ): Promise<AuthenticatedSession | InvalidCredentialsError | NotVerifiedError> {
         if (user.enabled == null) {
-            // As for the auth methods below: a User passed in without the column must not skip the check
+            // Built-in strategies pass the full User row. A plugin may pass a User loaded with a
+            // partial select, which lacks the column, and the check must not be skipped for it. A
+            // User whose row cannot be found gets no session.
             const stored = await this.connection
                 .getRepository(ctx, User)
                 .findOne({ where: { id: user.id }, select: { id: true, enabled: true } });
