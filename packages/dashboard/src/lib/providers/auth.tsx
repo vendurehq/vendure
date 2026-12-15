@@ -325,6 +325,13 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
             if (data?.logout.success) {
                 // Clear all cached queries to prevent stale data
                 queryClient.clear();
+                // No administrator is signed in now. Without this answer the current user query,
+                // which is still mounted, would fetch again, and meanwhile show the previous
+                // administrator as placeholder data.
+                queryClient.setQueryData<ResultOf<typeof CurrentUserQuery>>(['currentUser'], {
+                    me: null,
+                    activeAdministrator: null,
+                });
                 resetServerSettings();
                 try {
                     // localStorage can throw (quota exceeded, Safari private
