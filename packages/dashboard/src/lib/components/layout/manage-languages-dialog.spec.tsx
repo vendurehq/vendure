@@ -1,6 +1,7 @@
 import { type I18n, type Messages, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { screen } from '@testing-library/dom';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,8 @@ const mocks = vi.hoisted(() => {
     return {
         realFields: false,
         global: false,
+        /** Replaces the Market scope of a test when set */
+        scope: undefined as unknown,
         /** Permissions the administrator lacks */
         missing: new Set<string>(),
         sortLanguages(codes?: string[] | null) {
@@ -50,7 +53,7 @@ vi.mock('@/vdb/hooks/use-scope.js', () => {
     };
     const inMarket = { scope: { kind: 'STORE', storeId: '1' }, market, refresh: () => {} };
     const inGlobal = { scope: { kind: 'GLOBAL' }, market: undefined, refresh: () => {} };
-    return { useScope: () => (mocks.global ? inGlobal : inMarket) };
+    return { useScope: () => (mocks.global ? inGlobal : (mocks.scope ?? inMarket)) };
 });
 vi.mock('@/vdb/hooks/use-sorted-languages.js', () => ({
     useSortedLanguages: (codes?: string[] | null) => (mocks.realFields ? mocks.sortLanguages(codes) : []),
@@ -329,5 +332,219 @@ describe('ManageLanguagesDialog field labels', () => {
         expect(document.querySelector('[role="listbox"]')).toBeNull();
         expect(save?.disabled).toBe(true);
         expect(mutate).not.toHaveBeenCalled();
+    });
+
+    // OSS-2014 — an unsaved Market default language must survive the arrival of the global languages
+    describe('Market default language while the global languages load', () => {
+        const inStore = (market: Record<string, unknown>) => ({
+            scope: { kind: 'STORE', storeId: '1' },
+            market,
+            refresh: () => {},
+        });
+        const firstMarket = {
+            id: '1',
+            code: 'default',
+            availableLanguageCodes: ['en', 'de'],
+            defaultLanguageCode: 'en',
+        };
+        const isGlobalSettingsQuery = (document: unknown) =>
+            JSON.stringify(document).includes('GlobalSettingsLanguages');
+        const onClose = vi.fn();
+        let client: QueryClient;
+        let release: () => void;
+
+        beforeEach(() => {
+            const held = new Promise<void>(resolve => (release = resolve));
+            // Holds only GlobalSettingsLanguages; the language list of the selectors answers at once
+            query.mockImplementation(async (document: unknown) => {
+                if (isGlobalSettingsQuery(document)) {
+                    await held;
+                }
+                return { globalSettings: { id: '1', availableLanguages: ['de', 'en', 'fr'] } };
+            });
+            mutate.mockImplementation(async (_document: unknown, { input }: { input: object }) => ({
+                updateMarket: { code: 'default', ...input },
+            }));
+            // One object for the whole test, as the scope provider keeps it
+            mocks.scope = inStore(firstMarket);
+            client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+            onClose.mockReset();
+            // The test DOM has no CSS.escape, which the open Select uses
+            if (!globalThis.CSS?.escape) {
+                vi.stubGlobal('CSS', { escape: (value: string) => value });
+            }
+        });
+
+        afterEach(() => {
+            mocks.scope = undefined;
+            vi.unstubAllGlobals();
+        });
+
+        function show(isOpen: boolean) {
+            act(() =>
+                root.render(
+                    <QueryClientProvider client={client}>
+                        <I18nProvider i18n={i18n}>
+                            <ManageLanguagesDialog open={isOpen} onClose={onClose} />
+                        </I18nProvider>
+                    </QueryClientProvider>,
+                ),
+            );
+        }
+
+        const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+        const defaultLanguage = () => controlOf('Default Language') as HTMLButtonElement;
+
+        async function choose(language: string) {
+            await act(async () => defaultLanguage().click());
+            const option = await screen.findByRole('option', { name: language });
+            // A Select takes an option only after the pointer moved onto it and went down there
+            await act(async () => {
+                for (const type of [
+                    'pointerover',
+                    'mousemove',
+                    'pointerdown',
+                    'mousedown',
+                    'pointerup',
+                    'mouseup',
+                ]) {
+                    option.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+                }
+                option.click();
+            });
+            await settle();
+            expect(screen.queryByRole('listbox')).toBeNull();
+        }
+
+        /** Answers the held request and waits until the dialog has applied its answer. */
+        async function releaseGlobalLanguages() {
+            await act(async () => release());
+            // Shown only once the answer is in the form: the global field and its languages
+            await waitForText('Select from globally available languages for this market');
+            expect(text()).not.toContain('Loading global settings...');
+        }
+
+        function expectGerman() {
+            expect(defaultLanguage().textContent).toContain('German (DE)');
+            expect(button('Save Changes').disabled).toBe(false);
+        }
+
+        async function saveAndExpectMarketUpdate(input: object) {
+            await act(async () => button('Save Changes').click());
+            await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+            expect(mutate).toHaveBeenCalledTimes(1);
+            const [document, variables] = mutate.mock.calls[0];
+            expect(JSON.stringify(document)).toContain('UpdateMarketLanguages');
+            expect(JSON.stringify(document)).not.toContain('UpdateGlobalSettingsLanguages');
+            expect(variables).toEqual({ input });
+        }
+
+        it('keeps a default chosen while the global languages load', async () => {
+            show(true);
+            await waitForText('Loading global settings...');
+            // The real request is out and unanswered
+            expect(query.mock.calls.filter(([document]) => isGlobalSettingsQuery(document))).toHaveLength(1);
+            expect(defaultLanguage().textContent).toContain('English (EN)');
+            expect(button('Save Changes').disabled).toBe(true);
+
+            await choose('German (DE)');
+            expect(text()).toContain('Loading global settings...');
+            expectGerman();
+
+            await releaseGlobalLanguages();
+            expectGerman();
+            expect(mutate).not.toHaveBeenCalled();
+
+            await saveAndExpectMarketUpdate({
+                id: '1',
+                availableLanguageCodes: ['en', 'de'],
+                defaultLanguageCode: 'de',
+            });
+        });
+
+        it('keeps a default chosen after the global languages loaded', async () => {
+            show(true);
+            await releaseGlobalLanguages();
+
+            await choose('German (DE)');
+            expectGerman();
+            expect(mutate).not.toHaveBeenCalled();
+        });
+
+        it('shows the saved default again when the dialog opens after Cancel', async () => {
+            show(true);
+            await releaseGlobalLanguages();
+            await choose('German (DE)');
+            expectGerman();
+
+            await act(async () => button('Cancel').click());
+            expect(onClose).toHaveBeenCalled();
+            show(false);
+            await settle();
+            show(true);
+            await waitForText('Default Language');
+
+            expect(defaultLanguage().textContent).toContain('English (EN)');
+            expect(button('Save Changes').disabled).toBe(true);
+            expect(mutate).not.toHaveBeenCalled();
+        });
+
+        it('shows the saved values of another Market when the Market changes', async () => {
+            show(true);
+            await releaseGlobalLanguages();
+            await choose('German (DE)');
+            expectGerman();
+
+            mocks.scope = inStore({
+                id: '2',
+                code: 'second',
+                availableLanguageCodes: ['en', 'fr'],
+                defaultLanguageCode: 'fr',
+            });
+            show(true);
+            await waitForText('French (FR)');
+
+            expect(defaultLanguage().textContent).toContain('French (FR)');
+            expect(button('Save Changes').disabled).toBe(true);
+
+            await choose('English (EN)');
+            await saveAndExpectMarketUpdate({
+                id: '2',
+                availableLanguageCodes: ['en', 'fr'],
+                defaultLanguageCode: 'en',
+            });
+        });
+
+        it('does not carry an unsaved global edit to another Market', async () => {
+            show(true);
+            await releaseGlobalLanguages();
+
+            // German is the first chip of the global field, which also drops it from the Market
+            await act(async () => button('Remove German').click());
+            await settle();
+            expect(screen.queryByRole('button', { name: 'Remove German' })).toBeNull();
+            expect(button('Save Changes').disabled).toBe(false);
+
+            mocks.scope = inStore({
+                id: '2',
+                code: 'second',
+                availableLanguageCodes: ['en', 'fr'],
+                defaultLanguageCode: 'fr',
+            });
+            show(true);
+            await waitForText('French (FR)');
+
+            // The global field starts over from the saved languages, German included
+            expect(screen.getAllByRole('button', { name: 'Remove German' })).toHaveLength(1);
+            expect(defaultLanguage().textContent).toContain('French (FR)');
+            expect(button('Save Changes').disabled).toBe(true);
+
+            await choose('English (EN)');
+            await saveAndExpectMarketUpdate({
+                id: '2',
+                availableLanguageCodes: ['en', 'fr'],
+                defaultLanguageCode: 'en',
+            });
+        });
     });
 });

@@ -146,16 +146,23 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
         },
     });
 
-    // Initialize state when dialog opens
+    // Initialize the global languages when the dialog opens or they arrive. displayMarket is a
+    // deliberate dependency: a Market change starts them over too, so that an unsaved global edit
+    // is not saved from the context of another Market.
     useEffect(() => {
         if (open && globalSettingsData) {
             setGlobalLanguages(globalSettingsData.globalSettings.availableLanguages || []);
         }
+    }, [open, globalSettingsData, displayMarket]);
+
+    // Initialize the Market languages when the dialog opens or the Market changes, and not when the
+    // global languages arrive: that would reset a Market edit made while they loaded.
+    useEffect(() => {
         if (open && displayMarket) {
             setMarketLanguages(displayMarket.availableLanguageCodes || []);
             setMarketDefaultLanguage(displayMarket.defaultLanguageCode || '');
         }
-    }, [open, globalSettingsData, displayMarket]);
+    }, [open, displayMarket]);
 
     const handleGlobalLanguagesChange = (newLanguages: string[]) => {
         setGlobalLanguages(newLanguages);
