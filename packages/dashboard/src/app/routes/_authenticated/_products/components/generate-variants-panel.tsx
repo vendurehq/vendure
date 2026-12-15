@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { api } from '@/vdb/graphql/api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
 import { ChevronLeft, Save, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -20,6 +20,7 @@ import { generateVariantCombinations, OptionGroup } from '../utils/variant-combi
 
 import {
     buildCreateVariantInput,
+    formatVariantOptionNames,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
     VariantPriceCurrencyPicker,
@@ -44,6 +45,7 @@ export function GenerateVariantsPanel({
     };
 }>) {
     const { t } = useLingui();
+    const queryClient = useQueryClient();
     const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults();
 
     const variants = useMemo(() => generateVariantCombinations(optionGroups), [optionGroups]);
@@ -87,6 +89,7 @@ export function GenerateVariantsPanel({
 
         try {
             await createVariantsMutation.mutateAsync({ input: variantsToCreate });
+            void queryClient.invalidateQueries({ queryKey: ['productStoreListings', productId] });
             toast.success(t`Successfully created variants`);
             onSuccess?.();
         } catch (error) {
@@ -103,8 +106,7 @@ export function GenerateVariantsPanel({
     const debouncedFilter = useDebounce(filter, 300);
     const filteredVariants = useMemo(() => {
         if (!debouncedFilter) return variants;
-        // Rows render `optionNames.join(' / ')`, so accept that exact shape
-        // ("Red / M") as well as the space-joined source name.
+        // Match both the displayed options ("Red / M") and the space-joined source name.
         const normalize = (s: string) =>
             s
                 .toLowerCase()
@@ -217,37 +219,40 @@ export function GenerateVariantsPanel({
                                 </TableCell>
                             </TableRow>
                         )}
-                        {filteredVariants.map(variant => (
-                            <TableRow key={variant.id}>
-                                {showVariantTools && (
-                                    <TableCell>
-                                        <Controller
-                                            control={form.control}
-                                            name={`variants.${variant.id}.enabled`}
-                                            render={({ field }) => (
-                                                <Checkbox
-                                                    checked={field.value}
-                                                    onCheckedChange={field.onChange}
-                                                />
-                                            )}
-                                        />
-                                    </TableCell>
-                                )}
+                        {filteredVariants.map(variant => {
+                            const variantName = formatVariantOptionNames(variant);
+                            return (
+                                <TableRow key={variant.id}>
+                                    {showVariantTools && (
+                                        <TableCell>
+                                            <Controller
+                                                control={form.control}
+                                                name={`variants.${variant.id}.enabled`}
+                                                render={({ field }) => (
+                                                    <Checkbox
+                                                        aria-label={variantName}
+                                                        checked={field.value}
+                                                        onCheckedChange={field.onChange}
+                                                    />
+                                                )}
+                                            />
+                                        </TableCell>
+                                    )}
 
-                                {showVariantTools && (
-                                    <TableCell className="font-medium">
-                                        {variant.optionNames.join(' / ')}
-                                    </TableCell>
-                                )}
+                                    {showVariantTools && (
+                                        <TableCell className="font-medium">{variantName}</TableCell>
+                                    )}
 
-                                <VariantGenerationFieldCells
-                                    control={form.control}
-                                    variantId={variant.id}
-                                    currency={currencyCode}
-                                    stockDisabled={!pricing.sendsStock}
-                                />
-                            </TableRow>
-                        ))}
+                                    <VariantGenerationFieldCells
+                                        control={form.control}
+                                        variantId={variant.id}
+                                        variantName={variantName}
+                                        currency={currencyCode}
+                                        stockDisabled={!pricing.sendsStock}
+                                    />
+                                </TableRow>
+                            );
+                        })}
                     </TableBody>
                 </Table>
 

@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "中繼資料"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "重試"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5283,6 +5285,10 @@ msgstr "退款處理成功"
 msgid "Select value"
 msgstr "選擇值"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "移除資源"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5520,6 +5526,10 @@ msgstr "建立稅務類別失敗"
 msgid "Country"
 msgstr "國家"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "無法重新整理此清單。目前顯示的是上次的結果。"
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "簡單產品"
@@ -5640,6 +5650,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "處理中..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "設為精選資源"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "找到 {totalItems} 個{0}"
@@ -6073,6 +6087,13 @@ msgstr "更多頁面"
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "找不到檢查器"
+
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "{0} 的數量"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
@@ -8988,6 +9009,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "{0} 的預覽"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "無法載入此清單"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "已成功更新賣家"
@@ -9627,8 +9652,9 @@ msgstr ""
 #~ msgstr "發生未知錯誤"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "無法載入搜尋結果"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

@@ -294,6 +294,13 @@ interface DataTableProps<TData> {
     emptyStateIllustration?: React.ReactNode;
     /**
      * @description
+     * Replaces the empty state when a page fails to load. With no rows and a null
+     * total, the table hides pagination to avoid showing a loading range and keeps
+     * the current page for Retry. A known total keeps pagination visible.
+     */
+    errorState?: React.ReactNode;
+    /**
+     * @description
      * An optional title rendered in the table's header band. Intended for tables
      * embedded in detail pages (e.g. "Product variants"), where the surrounding
      * page block no longer provides a card title of its own.
@@ -379,6 +386,7 @@ export function DataTable<TData>({
     disableDragAndDrop = false,
     emptyStateAction,
     emptyStateIllustration,
+    errorState,
     title,
     actions,
     frame = 'card',
@@ -408,6 +416,7 @@ export function DataTable<TData>({
         defaultColumnVisibility ?? {},
     );
     const items: TData[] = data ?? NO_ITEMS;
+    const hidePagination = onPageChange != null && errorState != null && !items.length && totalItems == null;
     // The list's total from the last visit sets the skeleton rows of the first load.
     const expectedTotal = useRememberedListTotal(rowCountKey, isLoading ? null : totalItems);
     const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
@@ -642,6 +651,8 @@ export function DataTable<TData>({
         let merged: TableOptions<TData> = {
             ...options,
             ...SORTING_TABLE_OPTIONS,
+            // Without the footer, TanStack would reset the failed page to page one before Retry.
+            ...(hidePagination && { manualPagination: true }),
             onSortingChange: setSorting,
             onColumnVisibilityChange: setColumnVisibility,
             state: {
@@ -739,11 +750,11 @@ export function DataTable<TData>({
         };
     });
 
-    const renderTools = (table: TableType<TData> | undefined) => {
+    const renderTools = (table: TableType<TData> | undefined, className?: string) => {
         const showFilterMenu = !!table && (onFilterChange != null || hasFacetedFilters);
         const showSettings = !!table && hasHeaderControls;
         return (
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className={cn('flex flex-wrap items-center justify-end gap-2', className)}>
                 {onSearchTermChange && (
                     <Input
                         placeholder={searchPlaceholder ?? t`Search...`}
@@ -791,18 +802,21 @@ export function DataTable<TData>({
 
     const renderToolbar = (table: TableType<TData>) => {
         return (
-            <div className="flex flex-col gap-2 w-full">
-                {/* One band: view tabs anchor the left, search/filter/settings group
-                    on the right — mirroring the tabs-left, tools-right layout of
-                    index tables elsewhere, and avoiding a dead middle. */}
+            // Without w-0, this column takes the max-content width of its widest child, the
+            // unwrapped view tabs, and makes the card wider than the page. min-w-full keeps it
+            // as wide as the card.
+            <div className="flex w-0 min-w-full flex-col gap-2">
+                {/* View tabs on the left, search, filter and settings on the right, as in
+                    other index tables. The views wrap with their content width, so the tools
+                    move to the next line when both do not fit. */}
                 {!toolsInHeader && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         {/* As tall as the view tabs, also before the saved views load
                             and when the server has none, so the toolbar keeps its height. */}
-                        <div className={cn('min-w-0 flex-1', showViewsControls && 'min-h-9')}>
+                        <div className={cn('min-w-0 flex-auto', showViewsControls && 'min-h-9')}>
                             {showViewsControls && <DataTableViewsTabs />}
                         </div>
-                        {renderTools(table)}
+                        {renderTools(table, 'ms-auto')}
                     </div>
                 )}
             </div>
@@ -868,7 +882,7 @@ export function DataTable<TData>({
                         rowLinks={rowLinks}
                         frame={frame}
                         pagination={
-                            onPageChange
+                            onPageChange && !hidePagination
                                 ? {
                                       page: pagination.pageIndex + 1,
                                       pageSize: pagination.pageSize,
@@ -933,7 +947,7 @@ export function DataTable<TData>({
                                   )
                                 : undefined
                         }
-                        emptyState={emptyState}
+                        emptyState={errorState ?? emptyState}
                         renderRow={(
                             row,
                             { table, columnCount, defaultRow, ripple, cellProps, selectProps },

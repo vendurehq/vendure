@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 
-import { asField } from '../../../../.storybook/as-field.js';
+import { usePlaygroundValue } from '../../../../.storybook/use-playground-value.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
 import { CheckboxInput } from './checkbox-input.js';
@@ -29,12 +29,11 @@ export const Playground: Story = {
     args: {
         value: false,
     },
-    render: args => {
-        const { register } = useForm();
-        const field = register('playground');
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
         return (
             <div className="flex items-center gap-2">
-                <CheckboxInput {...asField(field)} {...args} />
+                <CheckboxInput {...args} {...field} />
                 <label className="text-sm font-medium">Accept terms and conditions</label>
             </div>
         );
@@ -42,20 +41,36 @@ export const Playground: Story = {
 };
 
 export const MultipleCheckboxes: Story = {
+    // Each checkbox has its own value, so one control cannot set them
+    argTypes: { value: { table: { disable: true } } },
     render: () => {
-        const { register } = useForm();
+        const { control } = useForm({
+            defaultValues: { notifications: false, marketing: false, updates: false },
+        });
         return (
             <div className="space-y-3">
                 <div className="flex items-center gap-2">
-                    <CheckboxInput {...asField(register('notifications'))} />
+                    <Controller
+                        control={control}
+                        name="notifications"
+                        render={({ field }) => <CheckboxInput {...field} />}
+                    />
                     <label className="text-sm font-medium">Email notifications</label>
                 </div>
                 <div className="flex items-center gap-2">
-                    <CheckboxInput {...asField(register('marketing'))} />
+                    <Controller
+                        control={control}
+                        name="marketing"
+                        render={({ field }) => <CheckboxInput {...field} />}
+                    />
                     <label className="text-sm font-medium">Marketing emails</label>
                 </div>
                 <div className="flex items-center gap-2">
-                    <CheckboxInput {...asField(register('updates'))} />
+                    <Controller
+                        control={control}
+                        name="updates"
+                        render={({ field }) => <CheckboxInput {...field} />}
+                    />
                     <label className="text-sm font-medium">Product updates</label>
                 </div>
             </div>

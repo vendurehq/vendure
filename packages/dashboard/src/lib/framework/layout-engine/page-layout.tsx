@@ -40,7 +40,7 @@ import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { MoreHorizontalIcon } from 'lucide-react';
-import React, { ComponentProps, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { ComponentProps, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Control, UseFormReturn } from 'react-hook-form';
 
@@ -306,20 +306,52 @@ function isPageBlock(child: unknown): child is React.ReactElement<PageBlockProps
     if (!React.isValidElement(child)) {
         return false;
     }
+    // A `FullWidthPageBlock` has no `column` prop, and its `blockId` is optional.
+    if (isFullWidthPageBlock(child)) {
+        return true;
+    }
     const props = (child as React.ReactElement<PageBlockProps>).props;
     const hasColumn = 'column' in props;
     const hasBlockId = 'blockId' in props;
     return hasColumn || hasBlockId;
 }
 
+/**
+ * Whether the element is a `FullWidthPageBlock`, also one from another copy of this module.
+ * It checks the marker on the component, not its name: a build can rename the component,
+ * and an unrelated component can have the same name.
+ */
+function isFullWidthPageBlock(child: React.ReactElement): boolean {
+    return typeof child.type === 'function' && fullWidthPageBlockMarker in child.type;
+}
+
 // Single source of truth for which column a block belongs to. `FullWidthPageBlock` is
 // identified by type since it doesn't declare a `column` prop; everything else is keyed
 // off the `column` prop. Keep all bucketing in `PageLayout` going through this.
 function getBlockColumn(child: React.ReactElement<PageBlockProps>): 'main' | 'side' | 'full' {
-    if (isOfType(child, FullWidthPageBlock)) {
+    // A full-width block from an older bundle can have a blockId prop but no marker.
+    // Recognize it by name.
+    if (isFullWidthPageBlock(child) || isOfType(child, FullWidthPageBlock)) {
         return 'full';
     }
     return child.props.column;
+}
+
+/**
+ * React matches siblings without a key by position, so it would give the state of a block to the
+ * block that replaces it. Such a block gets the key of its position and its ID. A block with its own
+ * key keeps it, so it keeps its state when another block is inserted before it.
+ */
+function keyByBlockId(blocks: React.ReactElement<PageBlockProps>[]) {
+    // Children.map adds the position to the key, so blocks with the same ID do not clash. The other
+    // keys that it makes start with a dot, so the prefix keeps them apart from these.
+    return React.Children.map(blocks, block =>
+        block.key === null && block.props.blockId ? (
+            <React.Fragment key={`id:${block.props.blockId}`}>{block}</React.Fragment>
+        ) : (
+            block
+        ),
+    );
 }
 
 /**
@@ -360,14 +392,20 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
     const finalChildArray: React.ReactElement<PageBlockProps>[] = [];
     for (const childBlock of childArray) {
         if (childBlock) {
+            // The name check finds a CustomFieldsPageBlock from another copy of this module. A build
+            // can give a full-width block the same name, so a marked full-width block is excluded.
             const blockId =
                 childBlock.props.blockId ??
-                (isOfType(childBlock, CustomFieldsPageBlock) ? 'custom-fields' : undefined);
+                (!isFullWidthPageBlock(childBlock) && isOfType(childBlock, CustomFieldsPageBlock)
+                    ? 'custom-fields'
+                    : undefined);
 
-            // Get all extension blocks with the same position blockId
-            const matchingExtensionBlocks = extensionBlocks.filter(
-                block => block.location.position.blockId === blockId,
-            );
+            // Get all extension blocks with the same position blockId. A block without an ID
+            // matches none: an extension whose position has no blockId must not target it.
+            const matchingExtensionBlocks =
+                blockId === undefined
+                    ? []
+                    : extensionBlocks.filter(block => block.location.position.blockId === blockId);
 
             // sort the blocks to make sure we have the correct order
             const arrangedExtensionBlocks = matchingExtensionBlocks.sort((a, b) => {
@@ -464,20 +502,59 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
         child => isPageBlock(child) && getBlockColumn(child) === 'side',
     );
 
+    // A page whose blocks are all in the main column, or all full-width, keeps the element around
+    // them across the mobile breakpoint, so React keeps the DOM, focus and state of the blocks.
+    // The two desktop columns have their own keys, and the mobile element has the key of the column
+    // that all its blocks are in. These keys change only where no block can stay in its element.
+    const onlyColumn = (['main', 'full'] as const).find(column =>
+        finalChildArray.every(child => getBlockColumn(child) === column),
+    );
+    const [layout, setLayout] = useState({ isMobile, onlyColumn, keys: { main: 0, full: 1 } });
+    const { keys } = layout;
+    const wrapperColumn = layout.onlyColumn;
+    if (layout.isMobile !== isMobile) {
+        // Blocks without a key are matched by position. New keys stop a block of a mixed page from
+        // taking over the state of another block.
+        const newKeys = { main: keys.main + 2, full: keys.full + 2 };
+        // A mobile element of main blocks would stay as the empty main column after new
+        // full-width blocks, and the Tab key would start from the end of the page.
+        const leavesEmptyMain = !isMobile && layout.onlyColumn === 'main' && onlyColumn === 'full';
+        setLayout({ isMobile, onlyColumn, keys: onlyColumn && !leavesEmptyMain ? keys : newKeys });
+    } else if (isMobile && onlyColumn && layout.onlyColumn && layout.onlyColumn !== onlyColumn) {
+        // The blocks changed column on mobile: their element keeps its key, so the columns swap.
+        setLayout({ isMobile, onlyColumn, keys: { main: keys.full, full: keys.main } });
+    } else if (isMobile && !layout.onlyColumn && finalChildArray.length === 0) {
+        setLayout({ ...layout, onlyColumn });
+    }
+
     return (
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
-            {isMobile ? (
-                <div className="space-y-4">{finalChildArray}</div>
+            {isMobile && wrapperColumn ? (
+                // React keeps an element only when its type, its position and its key stay the same.
+                // So this div stands in for the desktop grid, and the div in it has the key of the
+                // desktop column.
+                <div>
+                    <div key={keys[wrapperColumn]} className="space-y-4">
+                        {keyByBlockId(finalChildArray)}
+                    </div>
+                </div>
+            ) : isMobile ? (
+                <div className="space-y-4">{keyByBlockId(finalChildArray)}</div>
             ) : sideBlocks.length === 0 ? (
                 // No side column: the main blocks form one centred column as wide as the
                 // main column of the 5:2 grid below. Full-width blocks keep the full width.
                 <div className="grid grid-cols-1 gap-4">
-                    {fullWidthBlocks.length > 0 && <div className="space-y-4">{fullWidthBlocks}</div>}
+                    {fullWidthBlocks.length > 0 && (
+                        <div key={keys.full} className="space-y-4">
+                            {keyByBlockId(fullWidthBlocks)}
+                        </div>
+                    )}
                     <div
+                        key={keys.main}
                         className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]"
                         data-column="main"
                     >
-                        {mainBlocks}
+                        {keyByBlockId(mainBlocks)}
                     </div>
                 </div>
             ) : (
@@ -485,13 +562,15 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                 // and the main column about 830px.
                 <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
                     {fullWidthBlocks.length > 0 && (
-                        <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
+                        <div key={keys.full} className="col-span-full space-y-4">
+                            {keyByBlockId(fullWidthBlocks)}
+                        </div>
                     )}
-                    <div className="min-w-0 space-y-4" data-column="main">
-                        {mainBlocks}
+                    <div key={keys.main} className="min-w-0 space-y-4" data-column="main">
+                        {keyByBlockId(mainBlocks)}
                     </div>
                     <div className="min-w-0 space-y-4" data-column="side">
-                        {sideBlocks}
+                        {keyByBlockId(sideBlocks)}
                     </div>
                 </div>
             )}
@@ -926,6 +1005,10 @@ export type PageBlockProps = {
     /**
      * @description
      * The ID of the block, e.g. "gift-cards" or "related-products".
+     *
+     * When a condition shows different blocks at the same position, give each block a distinct stable
+     * ID. If you set React keys, make those distinct too. Otherwise the new block can inherit unsaved
+     * input.
      */
     blockId?: string;
     /**
@@ -1053,6 +1136,11 @@ export function FullWidthPageBlock({
         </PageBlockContext.Provider>
     );
 }
+
+// `PageLayout` finds a `FullWidthPageBlock` by this marker. `Symbol.for` gives every copy of this
+// module the same symbol, so a block that an extension imports from another copy is found too.
+const fullWidthPageBlockMarker = Symbol.for('@vendure/dashboard/FullWidthPageBlock');
+Object.defineProperty(FullWidthPageBlock, fullWidthPageBlockMarker, { value: true });
 
 /**
  * @description *

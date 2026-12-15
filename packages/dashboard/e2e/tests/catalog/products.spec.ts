@@ -1,4 +1,5 @@
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
+import path from 'path';
 
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
@@ -138,6 +139,106 @@ test.describe('Product detail features', () => {
 
         // The "Manage variants" button should be visible for the Laptop product
         await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible({ timeout: 10_000 });
+    });
+
+    // OSS-1953 — after going back from one product straight to another, the variants table shows only
+    // the variants of the current product, with no selection
+    test.describe('variants table after going back directly to another product', () => {
+        const monitorVariants = ['Curvy Monitor 24 inch', 'Curvy Monitor 27 inch'];
+
+        async function openProductFromList(page: Page, name: string) {
+            await page
+                .locator('[data-slot="sidebar"]')
+                .getByRole('link', { name: 'Products', exact: true })
+                .click();
+            await expect(page).toHaveURL(/\/products(\?|$)/);
+            await page.getByRole('textbox', { name: 'Search products...' }).fill(name);
+            await page.locator('table').getByRole('link', { name, exact: true }).click();
+            await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+        }
+
+        const variantLinks = (page: Page) => page.locator('table a[href*="/product-variants/"]');
+        const variantHrefs = (page: Page) =>
+            variantLinks(page).evaluateAll(links => links.map(link => link.getAttribute('href')));
+        const historyLength = (page: Page) => page.evaluate(() => window.history.length);
+
+        /** Opens Curvy Monitor and then Laptop, each from the Products list. */
+        async function openMonitorThenLaptop(page: Page) {
+            await page.goto('/products');
+            await openProductFromList(page, 'Curvy Monitor');
+            await expect(variantLinks(page)).toHaveText(monitorVariants);
+            const monitor = {
+                pathname: new URL(page.url()).pathname,
+                hrefs: await variantHrefs(page),
+            };
+            const lengthAtMonitor = await historyLength(page);
+            await openProductFromList(page, 'Laptop');
+            await expect(variantLinks(page)).toHaveCount(4);
+            // Only the Products list is between the two products
+            expect((await historyLength(page)) - lengthAtMonitor).toBe(2);
+            return monitor;
+        }
+
+        async function selectFirstVariant(page: Page) {
+            await page
+                .locator('table tbody tr')
+                .filter({ has: page.locator('a[href*="/product-variants/"]') })
+                .first()
+                .getByRole('checkbox')
+                .click();
+            await expect(page.getByText('1 selected')).toBeVisible();
+        }
+
+        /** Goes back over the Products list in one step, so the list does not render. */
+        async function goBackToMonitor(page: Page, pathname: string) {
+            await page.evaluate(() => window.history.go(-2));
+            await expect(page).toHaveURL(url => url.pathname === pathname);
+            await expect(
+                page.getByRole('heading', { level: 1, name: 'Curvy Monitor', exact: true }),
+            ).toBeVisible({ timeout: 15_000 });
+        }
+
+        test('shows the variants of the current product and no selection', async ({ page }) => {
+            const monitor = await openMonitorThenLaptop(page);
+            await selectFirstVariant(page);
+
+            await goBackToMonitor(page, monitor.pathname);
+
+            await expect(variantLinks(page)).toHaveText(monitorVariants);
+            expect(await variantHrefs(page)).toEqual(monitor.hrefs);
+            await expect(page.getByText('1 selected')).toBeHidden();
+        });
+
+        test('shows no variants of the other product while its own are loading', async ({ page }) => {
+            const monitor = await openMonitorThenLaptop(page);
+            // The reload empties the query cache, so the variants of Curvy Monitor load again
+            await page.reload();
+            await expect(variantLinks(page)).toHaveCount(4, { timeout: 15_000 });
+            await selectFirstVariant(page);
+
+            let heldRequests = 0;
+            let release = () => {};
+            const released = new Promise<void>(resolve => (release = resolve));
+            await page.route('**/admin-api**', async route => {
+                if (/query ProductVariantList\b/.test(route.request().postData() ?? '')) {
+                    heldRequests++;
+                    await released;
+                }
+                await route.continue();
+            });
+            try {
+                await goBackToMonitor(page, monitor.pathname);
+
+                await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible();
+                await expect(variantLinks(page)).toHaveCount(0);
+                await expect(page.getByText('1 selected')).toBeHidden();
+                await expect.poll(() => heldRequests).toBeGreaterThan(0);
+            } finally {
+                release();
+            }
+            await expect(variantLinks(page)).toHaveText(monitorVariants);
+            expect(await variantHrefs(page)).toEqual(monitor.hrefs);
+        });
     });
 
     test('should navigate to manage variants page', async ({ page }) => {
@@ -380,6 +481,194 @@ async function cleanupVariantEditorProduct(
 // value auto-saves immediately and survives a reload. These tests provision a throwaway
 // product via the admin API so the cached seed DB is never mutated, and clean up
 // unconditionally in `finally`.
+// OSS-1775 — the featured image had no tab stop, the Actions button of a thumbnail stayed invisible
+// with keyboard focus, and the keys of the Reorder control did nothing.
+test.describe('Product assets with the keyboard', () => {
+    const imageNames = ['alexandru-acea-686569-unsplash.jpg', 'derick-david-409858-unsplash.jpg'];
+    let productId: string;
+    /** The two assets of the product. The first one is the featured asset. */
+    let assetIds: string[];
+    let names: string[];
+
+    /** Presses Tab until `target` has focus. The read is immediate, so a slow page cannot pass it. */
+    async function tabTo(page: Page, target: Locator) {
+        for (let presses = 0; presses < 5; presses++) {
+            await page.keyboard.press('Tab');
+            if (await target.evaluate(element => element === document.activeElement)) {
+                return;
+            }
+        }
+        await expect(target).toBeFocused();
+    }
+
+    test.beforeEach(async ({ page }) => {
+        // The seeded products have one asset each, and other tests read them in parallel.
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const { assets } = await client.gql(
+            `query ($options: AssetListOptions) { assets(options: $options) { items { id name } } }`,
+            { options: { filter: { name: { in: imageNames } }, sort: { name: 'ASC' } } },
+        );
+        expect(assets.items).toHaveLength(2);
+        assetIds = assets.items.map((asset: { id: string }) => asset.id);
+        names = assets.items.map((asset: { name: string }) => asset.name);
+        const { createProduct } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    enabled: true,
+                    assetIds,
+                    featuredAssetId: assetIds[0],
+                    translations: [
+                        {
+                            languageCode: 'en',
+                            name: 'E2E Keyboard Assets Product',
+                            slug: `e2e-keyboard-assets-${Date.now()}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        productId = createProduct.id;
+
+        // The seeded asset URLs do not resolve. Serve a real image instead.
+        await page.route('http://test-asset.local/**', route =>
+            route.fulfill({
+                contentType: 'image/jpeg',
+                path: path.resolve('../core/e2e/fixtures/assets/derick-david-409858-unsplash.jpg'),
+            }),
+        );
+        await page.goto(`/products/${productId}`);
+        await expect(page.getByRole('button', { name: `Reorder ${names[1]}` })).toBeVisible();
+        // The description is the last field before the assets.
+        await page.getByRole('textbox', { name: 'Description' }).click();
+    });
+
+    test.afterEach(async ({ page }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id: productId });
+    });
+
+    test('opens the featured asset preview and returns focus to the image', async ({ page }) => {
+        const preview = page.getByRole('button', { name: `Preview of ${names[0]}` });
+        const dialog = page.getByRole('dialog', { name: 'Asset' });
+
+        await page.keyboard.press('Tab');
+        await expect(preview).toBeFocused();
+
+        for (const key of ['Enter', 'Space']) {
+            await page.keyboard.press(key);
+            await expect(dialog).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(dialog).toBeHidden();
+            await expect(preview).toBeFocused();
+        }
+    });
+
+    test('shows the Actions button of a thumbnail while it has focus or its menu is open', async ({
+        page,
+    }) => {
+        const actions = page.getByRole('button', { name: `Actions for ${names[0]}` });
+        const revealed = actions.locator('..');
+        await expect(revealed).toHaveCSS('opacity', '0');
+        // The opacity as focus arrives, before a fade could finish
+        const opacityOnFocus = actions.evaluate(
+            button =>
+                new Promise(resolve =>
+                    button.addEventListener(
+                        'focus',
+                        () => resolve(getComputedStyle(button.parentElement!).opacity),
+                        { once: true },
+                    ),
+                ),
+        );
+
+        await tabTo(page, actions);
+        expect(await opacityOnFocus).toBe('1');
+        await expect(revealed).toHaveCSS('opacity', '1');
+        // The button lies on a photo. A color with an alpha value lets the photo show through.
+        await expect(actions).not.toHaveCSS('background-color', /\/|rgba|transparent/);
+
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menuitem', { name: 'Preview' })).toBeFocused();
+        await expect(revealed).toHaveCSS('opacity', '1');
+
+        // The button does not fade while the menu closes and focus is on its way back
+        const lowestOpacity = actions.evaluate(
+            button =>
+                new Promise(resolve => {
+                    let lowest = 1;
+                    const readFrame = () => {
+                        lowest = Math.min(lowest, Number(getComputedStyle(button.parentElement!).opacity));
+                        if (document.activeElement === button) {
+                            resolve(lowest);
+                        } else {
+                            requestAnimationFrame(readFrame);
+                        }
+                    };
+                    readFrame();
+                }),
+        );
+        await page.keyboard.press('Escape');
+        await expect(actions).toBeFocused();
+        expect(await lowestOpacity).toBeGreaterThan(0.9);
+
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('menuitem', { name: 'Preview' })).toBeFocused();
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog', { name: 'Asset' });
+        await expect(dialog).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeHidden();
+        await expect(actions).toBeFocused();
+        await expect(revealed).toHaveCSS('opacity', '1');
+
+        await page.keyboard.press('Tab');
+        await expect(revealed).toHaveCSS('opacity', '0');
+    });
+
+    test('reorders the thumbnails and keeps focus on the moved one', async ({ page }) => {
+        const reorderNames = () =>
+            page
+                .getByRole('button', { name: /^Reorder / })
+                .evaluateAll(elements => elements.map(element => element.getAttribute('aria-label')));
+        const movedOver = (id: string) =>
+            page.getByText(`Draggable item ${assetIds[0]} was moved over droppable area ${id}.`);
+        const pickUpAndMoveRight = async () => {
+            await page.keyboard.press('Space');
+            await expect(movedOver(assetIds[0])).toBeAttached();
+            // dnd-kit listens for the arrow keys a moment after the pick-up, so a key that follows at
+            // once is lost. A second press does nothing: there is no thumbnail further right.
+            await expect(async () => {
+                await page.keyboard.press('ArrowRight');
+                await expect(movedOver(assetIds[1])).toBeAttached({ timeout: 500 });
+            }).toPass({ timeout: 5_000 });
+        };
+        const first = page.getByRole('button', { name: `Reorder ${names[0]}` });
+        const initialOrder = [`Reorder ${names[0]}`, `Reorder ${names[1]}`];
+        expect(await reorderNames()).toEqual(initialOrder);
+
+        await tabTo(page, first);
+
+        // Escape cancels the move
+        await pickUpAndMoveRight();
+        await page.keyboard.press('Escape');
+        await expect(page.getByText(/^Dragging was cancelled/)).toBeAttached();
+        expect(await reorderNames()).toEqual(initialOrder);
+        await expect(first).toBeFocused();
+        await expect(page.getByRole('button', { name: 'Update' })).toBeDisabled();
+
+        // Space drops the thumbnail. The test does not save the new order.
+        await pickUpAndMoveRight();
+        await page.keyboard.press('Space');
+        await expect.poll(reorderNames).toEqual([...initialOrder].reverse());
+        await expect(first).toBeFocused();
+        await expect(page.getByRole('button', { name: 'Update' })).toBeEnabled();
+    });
+});
+
 test.describe('Manage variants inline editing', () => {
     test('option cells are editable selects that auto-save on change', async ({ page }) => {
         const client = new VendureAdminClient(page);

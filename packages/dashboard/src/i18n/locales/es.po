@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "Metadatos"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Intentar de nuevo"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5283,6 +5285,10 @@ msgstr "Reembolso procesado correctamente"
 msgid "Select value"
 msgstr "Seleccionar valor"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Quitar recurso"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5520,6 +5526,10 @@ msgstr "Error al crear categoría de impuesto"
 msgid "Country"
 msgstr "País"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "No pudimos actualizar esta lista. Se muestran los resultados anteriores."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Producto simple"
@@ -5640,6 +5650,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Procesando..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Establecer como recurso destacado"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} encontrado(s)"
@@ -6073,6 +6087,13 @@ msgstr "Más páginas"
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "No se encontraron verificadores"
+
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "Cantidad ({0})"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
@@ -8988,6 +9009,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "Vista previa de {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "No pudimos cargar esta lista"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Vendedor actualizado exitosamente"
@@ -9627,8 +9652,9 @@ msgstr ""
 #~ msgstr "Se produjo un error desconocido"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "No se pudieron cargar los resultados de la búsqueda"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

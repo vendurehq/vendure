@@ -1331,8 +1331,10 @@ msgid "Metadata"
 msgstr "Метаданни"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Опитай отново"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5301,6 +5303,10 @@ msgstr "Възстановяването е обработено успешно"
 msgid "Select value"
 msgstr "Избери стойност"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Премахване на ресурса"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5538,6 +5544,10 @@ msgstr "Неуспешно създаване на данъчна категор
 msgid "Country"
 msgstr "Държава"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Не успяхме да опресним този списък. Показани са предишните резултати."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Прост продукт"
@@ -5658,6 +5668,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Обработка..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Задаване като основен ресурс"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "Намерени {totalItems} {0}"
@@ -6091,6 +6105,13 @@ msgstr "Още страници"
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "Няма намерени проверки"
+
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "Количество ({0})"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
@@ -9015,6 +9036,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "Преглед на {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Не успяхме да заредим този списък"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Успешно актуализиран продавач"
@@ -9657,8 +9682,9 @@ msgstr ""
 #~ msgstr "Възникна неизвестна грешка"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Не успяхме да заредим резултатите от търсенето"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

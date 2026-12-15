@@ -1307,8 +1307,10 @@ msgid "Metadata"
 msgstr "Metadate"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Încearcă din nou"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5215,6 +5217,10 @@ msgstr "Rambursarea a fost procesată cu succes"
 msgid "Select value"
 msgstr "Selectează valoarea"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Elimină resursa"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5452,6 +5458,10 @@ msgstr "Nu s-a putut crea categoria de taxă"
 msgid "Country"
 msgstr "Țară"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Nu s-a putut reîmprospăta această listă. Se afișează rezultatele anterioare."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Produs simplu"
@@ -5572,6 +5582,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Se procesează..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Setează ca resursă principală"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} găsite"
@@ -6002,6 +6016,13 @@ msgstr "Mai multe pagini"
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "Niciun verificator găsit"
+
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "Cantitate ({0})"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
@@ -8860,6 +8881,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "Previzualizare a {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Nu s-a putut încărca această listă"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Vânzătorul a fost actualizat cu succes"
@@ -9490,8 +9515,9 @@ msgid "Remove hotspot"
 msgstr ""
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Nu s-au putut încărca rezultatele căutării"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

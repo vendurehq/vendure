@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "Метаданные"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Попробовать снова"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5283,6 +5285,10 @@ msgstr "Возврат успешно обработан"
 msgid "Select value"
 msgstr "Выберите значение"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Открепить ресурс"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5520,6 +5526,10 @@ msgstr "Не удалось создать налоговую категорию
 msgid "Country"
 msgstr "Страна"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Не удалось обновить этот список. Показаны предыдущие результаты."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Простой товар"
@@ -5640,6 +5650,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Обработка..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Сделать избранным ресурсом"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} найдено"
@@ -6073,6 +6087,13 @@ msgstr "Другие страницы"
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "Проверки не найдены"
+
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "Количество ({0})"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
@@ -8988,6 +9009,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "Предварительный просмотр {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Не удалось загрузить этот список"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Продавец успешно обновлён"
@@ -9627,8 +9652,9 @@ msgstr ""
 #~ msgstr "Произошла неизвестная ошибка"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Не удалось загрузить результаты поиска"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

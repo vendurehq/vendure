@@ -1325,8 +1325,10 @@ msgid "Metadata"
 msgstr "Metapodaci"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "Pokušaj ponovno"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5283,6 +5285,10 @@ msgstr "Povrat uspješno obrađen"
 msgid "Select value"
 msgstr "Odaberite vrijednost"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Ukloni datoteku"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5520,6 +5526,10 @@ msgstr "Stvaranje porezne kategorije nije uspjelo"
 msgid "Country"
 msgstr "Država"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "Nismo mogli osvježiti ovaj popis. Prikazuju se prethodni rezultati."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Jednostavan proizvod"
@@ -5640,6 +5650,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Obrada..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Postavi kao istaknutu datoteku"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "Pronađeno {totalItems} {0}"
@@ -6073,6 +6087,13 @@ msgstr "Više stranica"
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "Nisu pronađene provjere"
+
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "Količina ({0})"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
@@ -8988,6 +9009,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "Pregled {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "Nismo mogli učitati ovaj popis"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Prodavač uspješno ažuriran"
@@ -9627,8 +9652,9 @@ msgstr ""
 #~ msgstr "Došlo je do nepoznate pogreške"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "Nije moguće učitati rezultate pretraživanja"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

@@ -4,7 +4,7 @@ generated: true
 ---
 ## DataTable
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table.tsx" sourceLine="348" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table.tsx" sourceLine="355" packageName="@vendure/dashboard" since="3.4.0" />
 
 A data table which includes sorting, filtering, pagination, bulk actions, column controls etc.
 
@@ -60,6 +60,7 @@ interface DataTableProps<TData> {
     disableDragAndDrop?: boolean;
     emptyStateAction?: React.ReactNode;
     emptyStateIllustration?: React.ReactNode;
+    errorState?: React.ReactNode;
     title?: React.ReactNode;
     actions?: React.ReactNode;
     frame?: 'card' | 'plain';
@@ -254,6 +255,13 @@ active filters). Typically a "create your first X" CTA. Not shown in the
 An optional illustration rendered in the first-run empty state (no data and no
 active filters). Defaults to the generic empty-collection illustration. Pass a
 scenario illustration such as `NoProductsIllustration` when one matches.
+### errorState
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+Replaces the empty state when a page fails to load. With no rows and a null
+total, the table hides pagination to avoid showing a loading range and keeps
+the current page for Retry. A known total keeps pagination visible.
 ### title
 
 <MemberInfo kind="property" type={`React.ReactNode`}  since="3.8.0"  />

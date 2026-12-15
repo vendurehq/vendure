@@ -1316,8 +1316,10 @@ msgid "Metadata"
 msgstr "메타데이터"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
-msgstr ""
+msgstr "다시 시도"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -5267,6 +5269,10 @@ msgstr "환불이 처리되었습니다"
 msgid "Select value"
 msgstr "값 선택"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "에셋 제거"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5504,6 +5510,10 @@ msgstr "세금 카테고리 생성 실패"
 msgid "Country"
 msgstr "국가"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "이 목록을 새로고침하지 못했습니다. 이전 결과를 표시합니다."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "단순 상품"
@@ -5621,6 +5631,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "처리 중..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "주요 에셋으로 설정"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems}개의 {0}을(를) 찾았습니다"
@@ -6054,6 +6068,13 @@ msgstr "더 많은 페이지"
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "확인 도구를 찾을 수 없습니다"
+
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "{0} 수량"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
@@ -8939,6 +8960,10 @@ msgstr ""
 msgid "Preview of {0}"
 msgstr "{0} 미리보기"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "이 목록을 불러오지 못했습니다"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "판매자가 업데이트되었습니다"
@@ -9572,8 +9597,9 @@ msgid "Remove hotspot"
 msgstr ""
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
-msgstr ""
+msgstr "검색 결과를 불러오지 못했습니다"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx

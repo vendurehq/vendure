@@ -21,28 +21,35 @@ export const STRING_OPERATORS = [
     'isNull',
 ] as const;
 
+/** The field's text for a saved filter value: the values of a list, one value, or the `true` of "isNull". */
+function toInputText(value: unknown) {
+    if (Array.isArray(value)) return value.join(', ');
+    return value == null || typeof value === 'boolean' ? '' : String(value);
+}
+
 export function DataTableStringFilter({
     value: incomingValue,
     onChange,
 }: Readonly<DataTableStringFilterProps>) {
     const initialOperator = incomingValue ? Object.keys(incomingValue)[0] : 'contains';
-    const initialValue = incomingValue ? Object.values(incomingValue)[0] : '';
     const [operator, setOperator] = useState<string>(initialOperator ?? 'contains');
-    const [value, setValue] = useState((initialValue as string) ?? '');
+    const [savedValue] = useState<unknown>(() => Object.values(incomingValue ?? {})[0]);
+    const [value, setValue] = useState(() => toInputText(savedValue));
 
     useEffect(() => {
         if (operator === 'isNull') {
             onChange({ [operator]: true });
         } else if (operator === 'in' || operator === 'notIn') {
-            // Split by comma and trim whitespace
-            if (typeof value === 'string') {
+            if (Array.isArray(savedValue) && value === toInputText(savedValue)) {
+                // A saved value can contain a comma or outer spaces, so unedited text is not split.
+                onChange({ [operator]: savedValue });
+            } else {
+                // Split by comma and trim whitespace
                 const values = value
                     .split(',')
                     .map(v => v.trim())
                     .filter(v => v);
                 onChange({ [operator]: values });
-            } else {
-                onChange({ [operator]: [] });
             }
         } else {
             onChange({ [operator]: value });

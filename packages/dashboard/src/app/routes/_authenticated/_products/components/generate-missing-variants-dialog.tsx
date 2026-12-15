@@ -26,6 +26,7 @@ import { OptionGroup, partitionVariantCombinations } from '../utils/variant-comb
 
 import {
     buildCreateVariantInput,
+    formatVariantOptionNames,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
     VariantPriceCurrencyPicker,
@@ -183,7 +184,11 @@ function GenerateMissingVariantsForm({
                     <Table>
                         <TableHeader className="sticky top-0 z-10 bg-background">
                             <TableRow>
-                                <TableHead className="w-12" />
+                                <TableHead className="w-12">
+                                    <span className="sr-only">
+                                        <Trans>Select product variants</Trans>
+                                    </span>
+                                </TableHead>
                                 <TableHead className="w-[28%]">
                                     <Trans>Variant</Trans>
                                 </TableHead>
@@ -208,7 +213,7 @@ function GenerateMissingVariantsForm({
                                     {/* No checkbox: existing combinations are not selectable or editable. */}
                                     <TableCell />
                                     <TableCell className="font-medium">
-                                        {variant.optionNames.join(' / ')}
+                                        {formatVariantOptionNames(variant)}
                                     </TableCell>
                                     <TableCell colSpan={3}>
                                         <Badge variant="outline" data-testid="variant-exists-label">
@@ -217,31 +222,34 @@ function GenerateMissingVariantsForm({
                                     </TableCell>
                                 </TableRow>
                             ))}
-                            {missing.map(variant => (
-                                <TableRow key={variant.id} data-testid="missing-variant-row">
-                                    <TableCell>
-                                        <Controller
+                            {missing.map(variant => {
+                                const variantName = formatVariantOptionNames(variant);
+                                return (
+                                    <TableRow key={variant.id} data-testid="missing-variant-row">
+                                        <TableCell>
+                                            <Controller
+                                                control={form.control}
+                                                name={`variants.${variant.id}.enabled`}
+                                                render={({ field }) => (
+                                                    <Checkbox
+                                                        aria-label={variantName}
+                                                        checked={field.value}
+                                                        onCheckedChange={field.onChange}
+                                                    />
+                                                )}
+                                            />
+                                        </TableCell>
+                                        <TableCell className="font-medium">{variantName}</TableCell>
+                                        <VariantGenerationFieldCells
                                             control={form.control}
-                                            name={`variants.${variant.id}.enabled`}
-                                            render={({ field }) => (
-                                                <Checkbox
-                                                    checked={field.value}
-                                                    onCheckedChange={field.onChange}
-                                                />
-                                            )}
+                                            variantId={variant.id}
+                                            variantName={variantName}
+                                            currency={currencyCode}
+                                            stockDisabled={!pricing.sendsStock}
                                         />
-                                    </TableCell>
-                                    <TableCell className="font-medium">
-                                        {variant.optionNames.join(' / ')}
-                                    </TableCell>
-                                    <VariantGenerationFieldCells
-                                        control={form.control}
-                                        variantId={variant.id}
-                                        currency={currencyCode}
-                                        stockDisabled={!pricing.sendsStock}
-                                    />
-                                </TableRow>
-                            ))}
+                                    </TableRow>
+                                );
+                            })}
                         </TableBody>
                     </Table>
                 </div>

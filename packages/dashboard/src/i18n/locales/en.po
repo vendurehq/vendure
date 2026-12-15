@@ -1325,6 +1325,8 @@ msgid "Metadata"
 msgstr "Metadata"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
 msgstr "Retry"
 
@@ -5283,6 +5285,10 @@ msgstr "Refund processed successfully"
 msgid "Select value"
 msgstr "Select value"
 
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Remove asset"
+msgstr "Remove asset"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr "Inherit from Store"
@@ -5520,6 +5526,10 @@ msgstr "Failed to create tax category"
 msgid "Country"
 msgstr "Country"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't refresh this list. Showing the previous results."
+msgstr "We couldn't refresh this list. Showing the previous results."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Simple product"
 msgstr "Simple product"
@@ -5640,6 +5650,10 @@ msgstr "Select one or more Stores to unlist {count, plural, one {# selected vari
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Processing..."
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Set as featured asset"
+msgstr "Set as featured asset"
 
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "{totalItems} {0} found"
@@ -6073,6 +6087,13 @@ msgstr "More pages"
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "No checkers found"
+
+#. placeholder {0}: kitGroup.name
+#. placeholder {0}: line.productVariant.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+msgid "Quantity ({0})"
+msgstr "Quantity ({0})"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
@@ -8988,6 +9009,10 @@ msgstr "Failed to assign role"
 msgid "Preview of {0}"
 msgstr "Preview of {0}"
 
+#: src/lib/components/shared/paginated-list-data-table.tsx
+msgid "We couldn't load this list"
+msgstr "We couldn't load this list"
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully updated seller"
 msgstr "Successfully updated seller"
@@ -9627,6 +9652,7 @@ msgstr "Remove hotspot"
 #~ msgstr "An unknown error occurred"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Could not load search results"
 msgstr "Could not load search results"
 
