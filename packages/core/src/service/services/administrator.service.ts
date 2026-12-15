@@ -659,6 +659,8 @@ export class AdministratorService {
      * @description
      * Returns the status and expiry of the Administrator's invite, or `undefined` if they have no
      * pending invite. The expiry is `invitedAt` plus the `verificationTokenDuration` auth option.
+     * A custom {@link VerificationTokenStrategy} which uses a different lifetime makes this status
+     * disagree with whether the token still works.
      *
      * @since 3.9.0
      */
