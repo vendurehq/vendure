@@ -30,13 +30,28 @@ async function openAssets(page: Page, productId: string, count: number) {
     return { featured, field, tiles, add, card };
 }
 
+type Assets = Awaited<ReturnType<typeof openAssets>>;
+
+/**
+ * The assets field against its own grid: the full grid, or its first column, which is half of the
+ * grid without the gap between the columns.
+ */
+async function expectFieldSpan(field: Locator, span: 'full' | 'first half') {
+    const fieldBox = await box(field);
+    const grid = field.locator('xpath=..');
+    const gridBox = await box(grid);
+    const columnGap = await grid.evaluate(el => parseFloat(getComputedStyle(el).columnGap));
+    const width = span === 'full' ? gridBox.width : (gridBox.width - columnGap) / 2;
+    expect(fieldBox.x, 'assets field: start').toBeCloseTo(gridBox.x, 0);
+    expect(fieldBox.width, `assets field: ${span} of its grid`).toBeCloseTo(width, 0);
+}
+
 /**
  * The featured asset, every thumbnail and Add asset inside the assets field, and the Actions
  * button furthest to the right inside the card: it sits on the corner of its thumbnail, over the
  * card padding.
  */
-async function expectAssetsInsideField(page: Page, productId: string, count: number) {
-    const { featured, field, tiles, add, card } = await openAssets(page, productId, count);
+async function expectAssetsInsideField({ featured, field, tiles, add, card }: Assets, count: number) {
     const fieldBox = await box(field);
     expectInside(await box(featured), fieldBox, 'featured asset');
     for (let i = 0; i < count; i++) {
@@ -111,35 +126,46 @@ test.describe('Product assets row', () => {
     for (const count of [2, 4]) {
         test(`fits ${count} assets and Add asset inside the field at 390px`, async ({ page }) => {
             await page.setViewportSize({ width: 390, height: 844 });
-            await expectAssetsInsideField(page, await createProduct(count), count);
+            const assets = await openAssets(page, await createProduct(count), count);
+            await expectAssetsInsideField(assets, count);
         });
     }
 
     // OSS-1957 — at 500px the card was just wide enough to split the form in two, and the assets
-    // field was a 204px half column.
+    // field was a 204px half column. It now takes the full width of its grid.
     test('fits 4 assets inside the field at 500px', async ({ page }) => {
         await page.setViewportSize({ width: 500, height: 900 });
-        await expectAssetsInsideField(page, await createProduct(4), 4);
+        const assets = await openAssets(page, await createProduct(4), 4);
+        await expectFieldSpan(assets.field, 'full');
+        await expectAssetsInsideField(assets, 4);
     });
 
-    // OSS-1957 — with room for them, the thumbnails stay in rows of three beside the featured asset.
+    // OSS-1957 — with room for them, the assets field takes the first column of its grid, and the
+    // thumbnails stay in rows of three beside the featured asset.
     test('keeps rows of three thumbnails beside the featured asset at 1440px', async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
-        const { featured, tiles, add } = await openAssets(page, await createProduct(4), 4);
+        const { featured, field, tiles, add } = await openAssets(page, await createProduct(4), 4);
+        await expectFieldSpan(field, 'first half');
         const featuredBox = await box(featured);
         const boxes = await Promise.all([0, 1, 2, 3].map(i => box(tiles.nth(i))));
         const addBox = await box(add);
+        const tile = boxes[0];
+        const step = boxes[1].x - tile.x;
+        const gap = step - tile.width;
 
-        expect(featuredBox.width).toBeCloseTo(136, 0);
-        expect(boxes[0].width).toBeCloseTo(64, 0);
-        expect(boxes[0].x).toBeCloseTo(featuredBox.x + featuredBox.width + 8, 0);
-        expect(boxes[0].y).toBeCloseTo(featuredBox.y, 0);
-        for (const tile of boxes.slice(1, 3)) {
-            expect(tile.y).toBeCloseTo(boxes[0].y, 0);
+        // The tiles keep their size: nothing in the row shrinks them to fit.
+        expect(featuredBox.width, 'featured asset width').toBeCloseTo(136, 0);
+        expect(tile.width, 'thumbnail width').toBeCloseTo(64, 0);
+        expect(gap, 'gap between thumbnails').toBeCloseTo(8, 0);
+
+        expect(tile.x).toBeCloseTo(featuredBox.x + featuredBox.width + gap, 0);
+        expect(tile.y).toBeCloseTo(featuredBox.y, 0);
+        for (const next of boxes.slice(1, 3)) {
+            expect(next.y).toBeCloseTo(tile.y, 0);
         }
-        expect(boxes[2].x).toBeCloseTo(boxes[0].x + 2 * (64 + 8), 0);
-        expect(boxes[3].x).toBeCloseTo(boxes[0].x, 0);
-        expect(boxes[3].y).toBeCloseTo(boxes[0].y + 64 + 8, 0);
+        expect(boxes[2].x).toBeCloseTo(tile.x + 2 * step, 0);
+        expect(boxes[3].x).toBeCloseTo(tile.x, 0);
+        expect(boxes[3].y).toBeCloseTo(tile.y + tile.height + gap, 0);
         expect(addBox.x).toBeCloseTo(boxes[1].x, 0);
         expect(addBox.y).toBeCloseTo(boxes[3].y, 0);
     });

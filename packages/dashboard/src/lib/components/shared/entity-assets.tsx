@@ -330,7 +330,8 @@ export function EntityAssets({
         ));
 
     // From 6 assets the block takes the full width of the card, and the thumbnails wrap.
-    // Below that, they wrap beside the featured asset in rows of up to three.
+    // Below that, they wrap beside the featured asset in rows of up to three. The `max-w-52` cap
+    // (208px) sets the three: three `w-16` (64px) thumbnails and two `gap-2` (8px) gaps.
     const many = assets.length >= 6;
 
     return (
