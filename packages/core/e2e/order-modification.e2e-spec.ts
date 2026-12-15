@@ -10,6 +10,7 @@ import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
 import { summate } from '@vendure/common/lib/shared-utils';
 import {
+    defaultOrderProcess,
     defaultShippingCalculator,
     defaultShippingEligibilityChecker,
     freeShipping,
@@ -18,12 +19,16 @@ import {
     Order,
     OrderItemPriceCalculationStrategy,
     orderPercentageDiscount,
+    OrderProcess,
+    OrderService,
     PriceCalculationResult,
     productsPercentageDiscount,
     ProductVariant,
     RequestContext,
+    RequestContextService,
     ShippingCalculator,
     StockLevelService,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
@@ -36,6 +41,7 @@ import { orderFixedDiscount } from '../src/config/promotion/actions/order-fixed-
 
 import {
     failsToSettlePaymentMethod,
+    partialPaymentMethod,
     testFailingPaymentMethod,
     testSuccessfulPaymentMethod,
 } from './fixtures/test-payment-methods';
@@ -329,6 +335,15 @@ const testCalculator = new ShippingCalculator({
     },
 });
 
+let refuseAdditionalPaymentTransition = false;
+const refusingOrderProcess: OrderProcess<never> = {
+    onTransitionStart(fromState) {
+        if (refuseAdditionalPaymentTransition && fromState === 'ArrangingAdditionalPayment') {
+            return 'transition refused';
+        }
+    },
+};
+
 describe('Order modification', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -337,9 +352,11 @@ describe('Order modification', () => {
                     testSuccessfulPaymentMethod,
                     failsToSettlePaymentMethod,
                     testFailingPaymentMethod,
+                    partialPaymentMethod,
                 ],
             },
             orderOptions: {
+                process: [defaultOrderProcess, refusingOrderProcess],
                 orderItemPriceCalculationStrategy: new TestOrderItemPriceCalculationStrategy(),
             },
             shippingOptions: {
@@ -394,6 +411,10 @@ describe('Order modification', () => {
                     {
                         name: testFailingPaymentMethod.code,
                         handler: { code: testFailingPaymentMethod.code, arguments: [] },
+                    },
+                    {
+                        name: partialPaymentMethod.code,
+                        handler: { code: partialPaymentMethod.code, arguments: [] },
                     },
                 ],
             },
@@ -1483,6 +1504,94 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(transitionOrderToState);
 
             expect(transitionOrderToState.state).toBe('PaymentSettled');
+        });
+    });
+
+    // https://github.com/vendurehq/vendure/issues/3235
+    describe('addPaymentToOrder in ArrangingAdditionalPayment state', () => {
+        async function createOrderArrangingAdditionalPayment() {
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 1 },
+            ]);
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    surcharges: [
+                        {
+                            description: 'extra fee',
+                            sku: '3235',
+                            price: 300,
+                            priceIncludesTax: true,
+                            taxRate: 20,
+                            taxDescription: 'VAT',
+                        },
+                    ],
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            const result = await adminTransitionOrderToState(order.id, 'ArrangingAdditionalPayment');
+            orderGuard.assertSuccess(result);
+            expect(result.state).toBe('ArrangingAdditionalPayment');
+            return order.id;
+        }
+
+        // The Order is no longer active, so the Shop API mutation cannot be used to add the Payment
+        async function addPayment(id: string, metadata: { amount: number; authorizeOnly?: boolean }) {
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'shop' });
+            const result = await server.app.get(TransactionalConnection).withTransaction(ctx, txCtx =>
+                server.app.get(OrderService).addPaymentToOrder(txCtx, id.replace('T_', ''), {
+                    method: partialPaymentMethod.code,
+                    metadata,
+                }),
+            );
+            const { order } = await adminClient.query(getOrderWithModificationsDocument, { id });
+            return { result, order: order! };
+        }
+
+        it('transitions to PaymentSettled when the total is covered by settled Payments', async () => {
+            const id = await createOrderArrangingAdditionalPayment();
+            const { order } = await addPayment(id, { amount: 300 });
+
+            expect(order.state).toBe('PaymentSettled');
+            expect(getOrderPaymentsTotalWithRefunds(order)).toBe(order.totalWithTax);
+            expect(order.modifications[0].isSettled).toBe(true);
+            expect(order.modifications[0].payment?.id).toBe(order.payments!.find(p => p.amount === 300)!.id);
+        });
+
+        it('transitions to PaymentAuthorized when the additional Payment is authorized', async () => {
+            const id = await createOrderArrangingAdditionalPayment();
+            const { order } = await addPayment(id, { amount: 300, authorizeOnly: true });
+
+            expect(order.state).toBe('PaymentAuthorized');
+            expect(order.modifications[0].isSettled).toBe(true);
+        });
+
+        it('does not transition or settle the modification until the total is covered', async () => {
+            const id = await createOrderArrangingAdditionalPayment();
+
+            const { order: partiallyPaid } = await addPayment(id, { amount: 100 });
+            expect(partiallyPaid.state).toBe('ArrangingAdditionalPayment');
+            expect(partiallyPaid.modifications[0].isSettled).toBe(false);
+
+            const { order: fullyPaid } = await addPayment(id, { amount: 200 });
+            expect(fullyPaid.state).toBe('PaymentSettled');
+            expect(fullyPaid.modifications[0].isSettled).toBe(true);
+        });
+
+        it('returns an OrderStateTransitionError when the transition is refused', async () => {
+            const id = await createOrderArrangingAdditionalPayment();
+            refuseAdditionalPaymentTransition = true;
+            const { result, order } = await addPayment(id, { amount: 300 }).finally(() => {
+                refuseAdditionalPaymentTransition = false;
+            });
+
+            expect(result).toMatchObject({
+                errorCode: ErrorCode.ORDER_STATE_TRANSITION_ERROR,
+                transitionError: 'transition refused',
+            });
+            expect(order.state).toBe('ArrangingAdditionalPayment');
+            expect(getOrderPaymentsTotalWithRefunds(order)).toBe(order.totalWithTax);
         });
     });
 

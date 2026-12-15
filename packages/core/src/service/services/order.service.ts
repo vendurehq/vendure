@@ -132,6 +132,7 @@ import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
 import {
     assertOrderIsInChannel,
     getOrdersFromLines,
+    orderTotalIsCovered,
     totalCoveredByPayments,
 } from '../helpers/utils/order-utils';
 import { patchEntity } from '../helpers/utils/patch-entity';
@@ -1544,7 +1545,46 @@ export class OrderService implements OnApplicationBootstrap {
             return new PaymentDeclinedError({ paymentErrorMessage: payment.errorMessage || '' });
         }
 
+        if (freshOrder.state === 'ArrangingAdditionalPayment') {
+            const transitionError = await this.completeAdditionalPayment(ctx, freshOrder.id, payment);
+            if (transitionError) {
+                return transitionError;
+            }
+        }
+
         return assertFound(this.findOne(ctx, freshOrder.id));
+    }
+
+    /**
+     * The default PaymentProcess leaves an Order in `ArrangingAdditionalPayment` so that the administrator
+     * can pick the next state after adding a manual Payment. With `addPaymentToOrder()` nobody makes that
+     * choice, so the Order is transitioned here as soon as the Payments cover its total.
+     */
+    private async completeAdditionalPayment(
+        ctx: RequestContext,
+        orderId: ID,
+        payment: Payment,
+    ): Promise<OrderStateTransitionError | undefined> {
+        const order = await this.getOrderOrThrow(ctx, orderId);
+        order.payments = await this.getOrderPayments(ctx, orderId);
+        if (!orderTotalIsCovered(order, ['Authorized', 'Settled'])) {
+            return;
+        }
+        const modifications = await this.getOrderModifications(ctx, orderId);
+        for (const modification of modifications.filter(m => !m.isSettled)) {
+            modification.payment = payment;
+            await this.connection.getRepository(ctx, OrderModification).save(modification);
+        }
+        // A custom PaymentProcess may have already transitioned the Order
+        if (order.state !== 'ArrangingAdditionalPayment') {
+            return;
+        }
+        const result = await this.transitionToState(
+            ctx,
+            orderId,
+            orderTotalIsCovered(order, 'Settled') ? 'PaymentSettled' : 'PaymentAuthorized',
+        );
+        return isGraphQlErrorResult(result) ? result : undefined;
     }
 
     /**
