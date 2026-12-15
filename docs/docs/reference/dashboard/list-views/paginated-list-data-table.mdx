@@ -4,7 +4,7 @@ generated: true
 ---
 ## PaginatedListDataTable
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="562" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="567" packageName="@vendure/dashboard" since="3.4.0" />
 
 A wrapper around the [DataTable](/reference/dashboard/list-views/data-table#datatable) component, which automatically configures functionality common to
 list queries that implement the `PaginatedList` interface, which is the common way of representing lists
@@ -118,7 +118,7 @@ Parameters
 
 ## PaginatedListDataTableProps
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="218" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="222" packageName="@vendure/dashboard" since="3.4.0" />
 
 Props to configure the [PaginatedListDataTable](/reference/dashboard/list-views/paginated-list-data-table#paginatedlistdatatable) component.
 
@@ -400,7 +400,8 @@ scenario illustration such as `NoProductsIllustration` when one matches.
 Render prop invoked when the underlying list query fails. Receives the
 error and a `retry` callback (re-runs the query) and should return the
 content to display in place of the table — typically an `ErrorState`.
-When omitted, a failed query renders as an empty table.
+By default the table offers a retry in place of the empty state, or
+above the last successful rows if a refresh failed.
 ### title
 
 <MemberInfo kind="property" type={`React.ReactNode`}  since="3.8.0"  />
