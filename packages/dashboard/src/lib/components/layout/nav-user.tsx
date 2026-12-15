@@ -20,7 +20,7 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Theme } from '@/vdb/providers/theme-provider.js';
 import { Trans } from '@lingui/react/macro';
-import { Link, useNavigate, useRouter } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { SidebarIdentityButton } from '@vendure-io/ui/components/atoms/sidebar';
 import { ListChecks, LogOut, Monitor, Moon, Sun } from 'lucide-react';
 
@@ -31,19 +31,15 @@ import { NavUserIdentity } from './nav-user-identity.js';
 
 export function NavUser() {
     const { isMobile } = useSidebar();
-    const router = useRouter();
-    const navigate = useNavigate();
     const { humanReadableLanguage } = useDisplayLocale();
     const { user, ...auth } = useAuth();
     const { settings, setTheme, setDevMode } = useUserSettings();
     const { hasPermissions } = usePermissions();
 
+    // AuthLayout goes to the login page once the session has ended. A refused or failed logout
+    // leaves the administrator where they are.
     const handleLogout = () => {
-        auth.logout().then(() => {
-            router.invalidate().finally(() => {
-                navigate({ to: '/login' });
-            });
-        });
+        void auth.logout();
     };
 
     if (!user) {
