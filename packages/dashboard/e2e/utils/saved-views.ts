@@ -12,7 +12,7 @@ export async function serveSettingsStore(
     store: SettingsStore = {},
     options: { rejectWrite?: (key: string) => boolean } = {},
 ): Promise<SettingsStore> {
-    await page.route('**/admin-api**', async route => {
+    await page.route('**/admin-api**', route => {
         const request = route.request();
         const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
         const query: string = body?.query ?? '';
