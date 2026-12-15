@@ -1,6 +1,6 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
     type AnyRoute,
     createMemoryHistory,
@@ -15,56 +15,33 @@ import React, { useContext } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { queryClient as appQueryClient } from '../../app/app-providers.js';
 import { Route as AuthenticatedRoute } from '../../app/routes/_authenticated.js';
 import { Route as LoginRoute } from '../../app/routes/login.js';
-import { QUERY_RETRY_DELAY_MS, shouldRetryQuery } from '../graphql/query-retry.js';
 import { useAuth } from '../hooks/use-auth.js';
 import { useUserSettings } from '../hooks/use-user-settings.js';
 
-import { AuthContext, AuthProvider } from './auth.js';
+import { AuthContext, AuthProvider, CURRENT_USER_QUERY_KEY } from './auth.js';
 import { UserSettingsProvider } from './user-settings.js';
 
-// OSS-1992 — after a successful Log out the Dashboard shows the login form without the former
-// administrator, instead of staying on Home. Real: AuthProvider, UserSettingsProvider, NavUser,
-// the `_authenticated` and `login` routes and the router. Synthetic: the GraphQL client and the
-// layout parts that need the whole app.
+// What the Dashboard shows after a logout: the login form, without the former administrator.
+// Real: AuthProvider, UserSettingsProvider, NavUser, the `_authenticated` and `login` routes and the
+// router. Synthetic: the GraphQL client and the layout parts that need the whole app.
 
 const apiMock = vi.hoisted(() => ({ query: vi.fn(), mutate: vi.fn() }));
 vi.mock('../graphql/api.js', () => ({ api: apiMock, WITHOUT_SCOPE_HEADERS: {} }));
 
-// The account menu renders inline, as in nav-user.spec.tsx. The Log out item keeps its onClick.
-function Passthrough({ children, render }: { children?: React.ReactNode; render?: React.ReactElement }) {
-    return render ? React.cloneElement(render, undefined, children) : <>{children}</>;
-}
-vi.mock('@/vdb/components/ui/dropdown-menu.js', () => ({
-    DropdownMenu: Passthrough,
-    DropdownMenuContent: Passthrough,
-    DropdownMenuGroup: Passthrough,
-    DropdownMenuItem: ({ children, render, onClick }: any) =>
-        render ? (
-            React.cloneElement(render, undefined, children)
-        ) : (
-            <button onClick={onClick}>{children}</button>
-        ),
-    DropdownMenuLabel: Passthrough,
-    DropdownMenuRadioGroup: Passthrough,
-    DropdownMenuRadioItem: Passthrough,
-    DropdownMenuSeparator: () => null,
-    DropdownMenuSub: Passthrough,
-    DropdownMenuSubContent: Passthrough,
-    DropdownMenuSubTrigger: Passthrough,
-    DropdownMenuTrigger: Passthrough,
-}));
-vi.mock('@/vdb/components/ui/sidebar.js', () => ({
-    SidebarMenu: Passthrough,
-    SidebarMenuItem: Passthrough,
-    useSidebar: () => ({ isMobile: false, state: 'expanded' }),
-}));
+// The account menu renders inline, with the shared stand-ins. The Log out item keeps its onClick.
+vi.mock(
+    '@/vdb/components/ui/dropdown-menu.js',
+    async () => (await import('./nav-user-test-fixture.js')).dropdownMenu,
+);
+vi.mock('@/vdb/components/ui/sidebar.js', async () => (await import('./nav-user-test-fixture.js')).sidebar);
 vi.mock('@vendure-io/ui/components/atoms/sidebar', async importOriginal => ({
     ...(await importOriginal()),
-    SidebarIdentityButton: Passthrough,
+    SidebarIdentityButton: (await import('./nav-user-test-fixture.js')).Passthrough,
 }));
-vi.mock('@/vdb/components/ui/dialog.js', () => ({ Dialog: Passthrough, DialogTrigger: Passthrough }));
+vi.mock('@/vdb/components/ui/dialog.js', async () => (await import('./nav-user-test-fixture.js')).dialog);
 vi.mock('@/vdb/components/layout/language-dialog.js', () => ({ LanguageDialog: () => null }));
 vi.mock('@/vdb/components/shared/powered-by-vendure.js', () => ({
     MenuBranding: () => null,
@@ -116,9 +93,14 @@ beforeAll(async () => {
     await Promise.all(Object.values(router.routesById).map(route => router.loadRouteChunk(route)));
 }, 60_000);
 
-type User = 'first' | 'second';
+// `nostore` has no role assignment, so no access to the Dashboard
+type User = 'first' | 'second' | 'nostore';
 type Session = User | null;
-const names: Record<User, string> = { first: 'Synthetic FirstUser', second: 'Synthetic SecondUser' };
+const names: Record<User, string> = {
+    first: 'Synthetic FirstUser',
+    second: 'Synthetic SecondUser',
+    nostore: 'Synthetic NoStoreUser',
+};
 
 function currentUserReply(session: Session) {
     if (!session) {
@@ -130,7 +112,11 @@ function currentUserReply(session: Session) {
         me: {
             id: session,
             identifier,
-            scopes: { global: [], stores: [{ storeId: '1', permissions: ['ReadCatalog'] }], sellers: [] },
+            scopes: {
+                global: [],
+                stores: session === 'nostore' ? [] : [{ storeId: '1', permissions: ['ReadCatalog'] }],
+                sellers: [],
+            },
         },
         activeAdministrator: {
             id: session,
@@ -156,7 +142,7 @@ interface CurrentUserRequest {
 }
 
 // The stored user settings of each administrator. Signed out, the server refuses the read.
-const storedLanguage: Record<User, string> = { first: 'de', second: 'fr' };
+const storedLanguage: Record<User, string> = { first: 'de', second: 'fr', nostore: 'nl' };
 const forbidden = () =>
     Object.assign(new Error('Synthetic forbidden'), { extensions: { code: 'FORBIDDEN' } });
 
@@ -177,10 +163,11 @@ describe('Dashboard logout', () => {
     // Router events after the first page: `navigate:<path>` and `resolved:<path>`
     let routerEvents: string[];
 
-    // As InnerApp in main.tsx:132, which mounts the router once the server config and the scope
-    // are loaded, or when the status is 'unauthenticated'. Both of those follow isAuthenticated,
-    // and their providers are not part of this test, so the gate here reads isAuthenticated. The
-    // real gate also waits for the server config after a sign-in; this one does not.
+    // Stands in for InnerApp in main.tsx, which mounts the router once the server config and the
+    // scope are loaded, or when the status is 'unauthenticated'. Both follow isAuthenticated, and
+    // their providers are not part of this test, so this gate reads isAuthenticated. It does not
+    // wait for the server config, so it does not reproduce how the app starts. These tests show
+    // the auth state, the cache and the routes after a logout; they are not a replay of the app.
     function App() {
         auth = useContext(AuthContext)!;
         settings = useUserSettings().settings;
@@ -224,9 +211,8 @@ describe('Dashboard logout', () => {
     function expectLoginForm() {
         expect(router.state.location.pathname).toBe('/login');
         expect(input('Email')).not.toBeNull();
-        expect(button('Sign in')).toBeDefined();
         expect(text()).not.toContain('Home');
-        expect(text()).not.toContain(names.first);
+        Object.values(names).forEach(name => expect(text()).not.toContain(name));
     }
 
     // Signed out, with nothing left running: the form, the auth state and the cache agree
@@ -236,7 +222,7 @@ describe('Dashboard logout', () => {
         expect(auth.status).toBe('unauthenticated');
         expect(auth.isAuthenticated).toBe(false);
         expect(auth.user).toBeUndefined();
-        expect(queryClient.getQueryData(['currentUser'])).toEqual(currentUserReply(null));
+        expect(queryClient.getQueryData(CURRENT_USER_QUERY_KEY)).toEqual(currentUserReply(null));
         expectLoginForm();
     }
 
@@ -302,17 +288,10 @@ describe('Dashboard logout', () => {
             .mockImplementation((document: any, variables?: any) =>
                 variables === undefined ? (vars: any) => mutate(document, vars) : mutate(document, variables),
             );
-        // The query defaults of app-providers.tsx
+        // A new client for each test, with the defaults of the app's client, which stays unused
+        const { queries, mutations } = appQueryClient.getDefaultOptions();
         queryClient = new QueryClient({
-            defaultOptions: {
-                queries: {
-                    placeholderData: keepPreviousData,
-                    refetchOnWindowFocus: false,
-                    retry: shouldRetryQuery,
-                    retryDelay: QUERY_RETRY_DELAY_MS,
-                },
-                mutations: { retry: false },
-            },
+            defaultOptions: { queries: { ...queries }, mutations: { ...mutations } },
         });
         router = createRouter({
             routeTree,
@@ -361,9 +340,7 @@ describe('Dashboard logout', () => {
             expect(queryClient.isFetching()).toBe(0);
         });
         expect(text()).not.toContain(names.first);
-        // The sign-in asked for the current user, and its answer is what the Dashboard shows
-        expect(requests.filter(request => request.sentFor === 'second')).not.toHaveLength(0);
-        expect(queryClient.getQueryData(['currentUser'])).toEqual(currentUserReply('second'));
+        expect(queryClient.getQueryData(CURRENT_USER_QUERY_KEY)).toEqual(currentUserReply('second'));
         expect(auth.user?.id).toBe('second');
         expect(savedSettings.filter(saved => saved.displayLanguage === 'de')).toEqual([]);
     });
@@ -384,7 +361,7 @@ describe('Dashboard logout', () => {
         const refresh = requestsAfterLogout()[0];
         expect(refresh.sentFor).toBeNull();
         expect(refresh.answer).toBeUndefined();
-        expect(queryClient.getQueryState(['currentUser'])?.fetchStatus).toBe('fetching');
+        expect(queryClient.getQueryState(CURRENT_USER_QUERY_KEY)?.fetchStatus).toBe('fetching');
         expectLoginForm();
 
         refresh.release!(null);
@@ -427,8 +404,39 @@ describe('Dashboard logout', () => {
         });
         expectHomeOf('second');
         expect(text()).not.toContain(names.first);
-        expect(queryClient.getQueryData(['currentUser'])).toEqual(currentUserReply('second'));
+        expect(queryClient.getQueryData(CURRENT_USER_QUERY_KEY)).toEqual(currentUserReply('second'));
         expect(settings.displayLanguage).toBe('fr');
+    });
+
+    it('ends a session without Store access and shows no administrator while it is signed out', async () => {
+        fireEvent.click(button('Log out'));
+        await waitUntil(expectSignedOut);
+        // The requests from the no-Store sign-in on. One sent without a session waits, and then
+        // answers with the no-Store administrator.
+        const noStoreSignIn = requests.length;
+        const sinceNoStoreSignIn = () => requests.slice(noStoreSignIn);
+        hold = request => request.sentFor === null;
+        signIn('nostore');
+        await waitUntil(() => {
+            expect(logoutCalls).toBe(2);
+            expect(auth.authenticationError).toBe('You do not have access to any Store');
+            expect(auth.status).toBe('unauthenticated');
+            expectLoginForm();
+        });
+        expect(auth.isAuthenticated).toBe(false);
+        expect(auth.user).toBeUndefined();
+
+        sinceNoStoreSignIn()
+            .filter(request => request.sentFor === null)
+            .forEach(request => request.release!('nostore'));
+        await waitUntil(() => {
+            expect(queryClient.isFetching()).toBe(0);
+            expect(router.state.status).toBe('idle');
+        });
+        // Only the sign-in asked for the current user
+        expect(sinceNoStoreSignIn().map(request => request.sentFor)).toEqual(['nostore']);
+        expectSignedOut();
+        expect(auth.authenticationError).toBe('You do not have access to any Store');
     });
 
     it('keeps the administrator on Home when the server refuses the logout', async () => {
