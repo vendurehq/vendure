@@ -10,6 +10,7 @@ import {
     EventBusModule,
     mergeConfig,
     PasswordResetEvent,
+    RoleAssignment,
     TransactionalConnection,
     User,
     VendurePlugin,
@@ -307,6 +308,7 @@ describe('Administrator resolver', () => {
         const targetEmail = 'disable-target@test.com';
         const secondSuperAdminEmail = 'second-superadmin@test.com';
         let superAdminId: string;
+        let secondSuperAdminId: string;
         // Every SuperAdmin except the built-in superadmin, including any left by earlier tests
         let otherSuperAdmins: Array<{ id: string; emailAddress: string }>;
         let targetId: string;
@@ -322,16 +324,20 @@ describe('Administrator resolver', () => {
                 return match.id;
             };
             superAdminId = idOf(SUPER_ADMIN_USER_IDENTIFIER);
-            await adminClient.query(createAdministratorDocument, {
-                input: {
-                    emailAddress: secondSuperAdminEmail,
-                    firstName: 'Second',
-                    lastName: 'SuperAdmin',
-                    password: 'test',
-                    // The SuperAdmin Role
-                    roleIds: ['1'],
+            const { createAdministrator: secondSuperAdmin } = await adminClient.query(
+                createAdministratorDocument,
+                {
+                    input: {
+                        emailAddress: secondSuperAdminEmail,
+                        firstName: 'Second',
+                        lastName: 'SuperAdmin',
+                        password: 'test',
+                        // The SuperAdmin Role
+                        roleIds: ['1'],
+                    },
                 },
-            });
+            );
+            secondSuperAdminId = secondSuperAdmin.id;
             const { administrators: withSecond } = await adminClient.query(getAdministratorsDocument);
             otherSuperAdmins = withSecond.items
                 .filter(
@@ -624,6 +630,11 @@ describe('Administrator resolver', () => {
             const otherSuperAdminUserIds = otherSuperAdminUsers.map(u => u.id);
             await userRepository.update({ id: superAdminUser.id }, { enabled: false });
             await userRepository.update({ id: In(otherSuperAdminUserIds) }, { enabled: false });
+            // The superadmin's SuperAdmin Role was revoked before it was disabled
+            const assignmentRepository = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(RoleAssignment);
+            await assignmentRepository.delete({ userId: superAdminUser.id });
 
             try {
                 await server.app.get(AdministratorService).initAdministrators();
@@ -634,6 +645,11 @@ describe('Administrator resolver', () => {
                     password: 'superadmin',
                 });
                 expect(login).toEqual(expect.objectContaining({ identifier: SUPER_ADMIN_USER_IDENTIFIER }));
+                const { updateAdministrator } = await adminClient.query(setAdministratorEnabledDocument, {
+                    id: secondSuperAdminId,
+                    enabled: false,
+                });
+                expect(updateAdministrator.user.enabled).toBe(false);
                 const stillDisabled = await userRepository.countBy({
                     id: In(otherSuperAdminUserIds),
                     enabled: false,

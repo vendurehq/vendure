@@ -665,11 +665,13 @@ export class AdministratorService {
 
             // A disabled superadmin stays disabled while another enabled SuperAdmin exists. The
             // guard in update() keeps one, but UserService.setEnabled or a direct database change
-            // can still leave none, and then nobody could log in to fix it.
+            // can still leave none, and then nobody could log in to fix it. The superadmin also gets
+            // the SuperAdmin Role back, since it may have been revoked before it was disabled.
             if (!superAdminUser.enabled && !(await this.roleAssignmentService.hasEnabledSuperAdmin(ctx))) {
                 await this.connection.rawConnection
                     .getRepository(User)
                     .update({ id: superAdminUser.id }, { enabled: true });
+                await this.roleAssignmentService.createAssignments(ctx, superAdminUser.id, [superAdminPair]);
             }
         }
     }

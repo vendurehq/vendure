@@ -49,6 +49,11 @@ a SuperAdmin can disable another SuperAdmin. A disabled SuperAdmin does not coun
 that one SuperAdmin remains, so the last enabled SuperAdmin can neither be deleted nor lose the
 SuperAdmin role.
 
+The built-in superadmin, set by `authOptions.superadminCredentials`, stays disabled across restarts
+while another enabled SuperAdmin exists. If none is left, for example after a change made directly in
+the database, Vendure enables the built-in superadmin again on startup and gives it back the
+SuperAdmin role, so that someone can log in.
+
 ## Customers
 
 A Customer represents someone who shops in the storefront. A registered customer relates to a User
