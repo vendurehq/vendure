@@ -8,6 +8,7 @@ import { useCallback, useMemo, useRef } from 'react';
 
 import { Separator } from '../../ui/separator.js';
 
+import { getVisibleArea, getVisibleContent, selectionFocusOptions } from './selection-visibility.js';
 import { ToolbarButton } from './toolbar-button.js';
 
 export interface SelectionBubbleMenuProps {
@@ -19,63 +20,6 @@ export interface SelectionBubbleMenuProps {
 const MENU_OFFSET = 6;
 
 const PLUGIN_KEY = 'selectionBubbleMenu';
-
-/**
- * The part of the window where the editor can be in view. A scroll container around the editor,
- * such as the page or a dialog, cuts off what it scrolls out, and a sticky header covers it.
- */
-function getVisibleArea(editor: Editor) {
-    const viewport = window.visualViewport ?? {
-        offsetLeft: 0,
-        offsetTop: 0,
-        width: window.innerWidth,
-        height: window.innerHeight,
-    };
-    const area = {
-        left: viewport.offsetLeft,
-        top: viewport.offsetTop,
-        right: viewport.offsetLeft + viewport.width,
-        bottom: viewport.offsetTop + viewport.height,
-    };
-    const content = editor.view.dom.getBoundingClientRect();
-    let container = editor.view.dom.parentElement;
-    while (container && container !== document.body) {
-        // Not `hidden`: the editor's own frame has it, and the menu can open outside that frame
-        if (/auto|scroll/.test(getComputedStyle(container).overflowY)) {
-            const box = container.getBoundingClientRect();
-            area.left = Math.max(area.left, box.left);
-            area.top = Math.max(area.top, box.top);
-            area.right = Math.min(area.right, box.right);
-            area.bottom = Math.min(area.bottom, box.bottom);
-        }
-        // The page header can cover the top of the page's scroll container: the frame around both
-        // scrolls too when the browser brings a field into view
-        let bar = container.previousElementSibling;
-        while (bar) {
-            const { position, top } = getComputedStyle(bar);
-            if (position === 'sticky' && top !== 'auto') {
-                const box = bar.getBoundingClientRect();
-                if (box.left < content.right && box.right > content.left) {
-                    area.top = Math.max(area.top, box.bottom);
-                }
-            }
-            bar = bar.previousElementSibling;
-        }
-        container = container.parentElement;
-    }
-    return area;
-}
-
-/** The part of the editor content that is in view. The content has a maximum height and scrolls. */
-function getVisibleContent(editor: Editor, area = getVisibleArea(editor)) {
-    const content = editor.view.dom.getBoundingClientRect();
-    return {
-        left: Math.max(area.left, content.left),
-        top: Math.max(area.top, content.top),
-        right: Math.min(area.right, content.right),
-        bottom: Math.min(area.bottom, content.bottom),
-    };
-}
 
 /**
  * The room the menu may use: as wide as the editor content, and from its top edge to the
@@ -263,7 +207,7 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
                 label={t`Bold`}
                 shortcut="mod+B"
                 isActive={editorState.isBold}
-                onClick={() => editor.chain().focus().toggleBold().run()}
+                onClick={() => editor.chain().focus(null, selectionFocusOptions(editor)).toggleBold().run()}
             >
                 <BoldIcon className="h-4 w-4" />
             </ToolbarButton>
@@ -271,7 +215,7 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
                 label={t`Italic`}
                 shortcut="mod+I"
                 isActive={editorState.isItalic}
-                onClick={() => editor.chain().focus().toggleItalic().run()}
+                onClick={() => editor.chain().focus(null, selectionFocusOptions(editor)).toggleItalic().run()}
             >
                 <ItalicIcon className="h-4 w-4" />
             </ToolbarButton>
@@ -279,7 +223,9 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
                 label={t`Underline`}
                 shortcut="mod+U"
                 isActive={editorState.isUnderline}
-                onClick={() => editor.chain().focus().toggleUnderline().run()}
+                onClick={() =>
+                    editor.chain().focus(null, selectionFocusOptions(editor)).toggleUnderline().run()
+                }
             >
                 <UnderlineIcon className="h-4 w-4" />
             </ToolbarButton>
@@ -287,7 +233,7 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
                 label={t`Strikethrough`}
                 shortcut="mod+shift+S"
                 isActive={editorState.isStrike}
-                onClick={() => editor.chain().focus().toggleStrike().run()}
+                onClick={() => editor.chain().focus(null, selectionFocusOptions(editor)).toggleStrike().run()}
             >
                 <StrikethroughIcon className="h-4 w-4" />
             </ToolbarButton>
@@ -295,7 +241,7 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
                 label={t`Inline code`}
                 shortcut="mod+E"
                 isActive={editorState.isCode}
-                onClick={() => editor.chain().focus().toggleCode().run()}
+                onClick={() => editor.chain().focus(null, selectionFocusOptions(editor)).toggleCode().run()}
             >
                 <CodeIcon className="h-4 w-4" />
             </ToolbarButton>
