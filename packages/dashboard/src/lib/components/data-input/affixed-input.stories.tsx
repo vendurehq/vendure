@@ -3,6 +3,7 @@ import { Mail } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 
 import { asField } from '../../../../.storybook/as-field.js';
+import { usePlaygroundValue } from '../../../../.storybook/use-playground-value.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
 import { AffixedInput } from './affixed-input.js';
@@ -56,10 +57,10 @@ export const Playground: Story = {
         placeholder: 'Enter amount',
         disabled: false,
     },
-    render: args => {
-        const { register } = useForm();
-        const field = register('amount');
-        return <AffixedInput {...asField(field)} {...args} />;
+    render: (args, { id }) => {
+        const field = usePlaygroundValue(id, args);
+        // The input reports a native event, and Controls needs the text
+        return <AffixedInput {...args} {...field} onChange={e => field.onChange(e.target.value)} />;
     },
 };
 
