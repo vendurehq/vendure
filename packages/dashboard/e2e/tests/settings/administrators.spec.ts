@@ -142,6 +142,23 @@ test.describe('Administrators', () => {
             await expect(page).toHaveURL(/\/administrators(\?|$)/);
         }
 
+        /**
+         * Invites an administrator through the Admin API, so that a test does not depend on an
+         * invitee which another test created.
+         */
+        async function inviteAdministratorThroughApi(page: Page, emailAddress: string, lastName: string) {
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const { roles } = await client.gql(
+                `query { roles(options: { filter: { code: { eq: "__super_admin_role__" } } }) { items { id } } }`,
+            );
+            await client.gql(
+                `mutation ($input: CreateAdministratorInput!) { createAdministrator(input: $input) { id } }`,
+                { input: { firstName: 'Ana', lastName, emailAddress, roleIds: [roles.items[0].id] } },
+            );
+            return client;
+        }
+
         test('creating an administrator sends an invite by default', async ({ page }) => {
             await inviteAdministrator(page, inviteeEmail, 'Novak');
 
@@ -154,10 +171,12 @@ test.describe('Administrators', () => {
         });
 
         test('an invited administrator shows the invite card and no password field', async ({ page }) => {
+            const cardInviteeEmail = 'card-admin@example.com';
+            await inviteAdministratorThroughApi(page, cardInviteeEmail, 'Card');
             const lp = listPage(page);
             await lp.goto();
             await lp.expectLoaded();
-            await lp.clickEntity('Ana Novak');
+            await lp.clickEntity('Ana Card');
 
             await expect(page.getByText("hasn't accepted the invite yet")).toBeVisible();
             await expect(page.locator('input[type="password"]')).toHaveCount(0);
@@ -165,7 +184,7 @@ test.describe('Administrators', () => {
             await expect(page.getByRole('button', { name: 'Revoke invite' })).toBeVisible();
 
             await page.getByRole('button', { name: 'Resend invite' }).click();
-            await detailPage(page).expectSuccessToast(`Invite sent to ${inviteeEmail}`);
+            await detailPage(page).expectSuccessToast(`Invite sent to ${cardInviteeEmail}`);
         });
 
         test('revoking an invite deletes the administrator', async ({ page }) => {
@@ -183,17 +202,24 @@ test.describe('Administrators', () => {
             test.use({ storageState: { cookies: [], origins: [] } });
 
             test('the invitee sets a password through the invite link and is signed in', async ({ page }) => {
-                const client = new VendureAdminClient(page);
-                await client.login();
-                const { e2eAdministratorInviteToken: token } = await client.gql(
-                    `query ($emailAddress: String!) { e2eAdministratorInviteToken(emailAddress: $emailAddress) }`,
-                    { emailAddress: inviteeEmail },
-                );
-                expect(token).toBeTruthy();
+                const acceptingInviteeEmail = 'accepting-admin@example.com';
+                const client = await inviteAdministratorThroughApi(page, acceptingInviteeEmail, 'Accepting');
+                // The mailbox plugin stores the token when the event arrives, after the mutation returns
+                let token = '';
+                await expect
+                    .poll(async () => {
+                        const data = await client.gql(
+                            `query ($emailAddress: String!) { e2eAdministratorInviteToken(emailAddress: $emailAddress) }`,
+                            { emailAddress: acceptingInviteeEmail },
+                        );
+                        token = data.e2eAdministratorInviteToken ?? '';
+                        return token;
+                    })
+                    .not.toBe('');
 
                 await page.goto(`/accept-invite?token=${encodeURIComponent(token)}`);
                 await expect(page.getByText('Set up your account')).toBeVisible();
-                await expect(page.getByLabel('Email address')).toHaveValue(inviteeEmail);
+                await expect(page.getByLabel('Email address')).toHaveValue(acceptingInviteeEmail);
 
                 await page.getByLabel('Password', { exact: true }).fill('invitee-password-1');
                 await page.getByLabel('Confirm password').fill('invitee-password-1');
