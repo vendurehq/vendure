@@ -249,7 +249,7 @@ describe('Countries sample data', () => {
             // The list query is retried three times
             await act(() => vi.advanceTimersByTimeAsync(10_000));
 
-            expect(requests.filter(operation => operation === 'CountriesList').length).toBeGreaterThan(3);
+            expect(requests.filter(operation => operation === 'CountriesList')).toHaveLength(4);
             expect(rows()).toEqual([expect.stringContaining("We couldn't load this list")]);
             expect(container.textContent).not.toContain('No results');
             expect(container.textContent).not.toContain('Argentina');
@@ -261,7 +261,7 @@ describe('Countries sample data', () => {
             await act(async () => retry?.click());
 
             await vi.waitFor(() => expect(rows()).toEqual([expect.stringContaining('Served Country')]));
-            expect(requests).toContain('CountriesList');
+            expect(requests.filter(operation => operation === 'CountriesList')).toHaveLength(1);
             expect(button('Retry')).toBeUndefined();
         });
     });
