@@ -2,13 +2,13 @@ import { type Messages, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { fireEvent, getAllByRole, getByRole } from '@testing-library/dom';
 import { FormatProvider } from '@vendure-io/ui/components/molecules/format-provider';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { Order } from '../utils/order-types.js';
 import { computePendingOrder } from '../utils/order-utils.js';
-import { useModifyOrder } from '../utils/use-modify-order.js';
+import { type UseModifyOrderReturn, useModifyOrder } from '../utils/use-modify-order.js';
 
 import { EditOrderTable } from './edit-order-table.js';
 
@@ -55,7 +55,7 @@ const shirt = variant('v-shirt', 'Shirt');
 const kitGroup = { id: 'G1' };
 
 /** A saved order: the same variant on two lines, an unaffected line and a kit of two lines */
-function savedOrder(quantities: Record<string, number> = {}): Order {
+function savedOrder(quantities: Readonly<Partial<Record<string, number>>> = {}): Order {
     const q = (id: string, quantity: number) => quantities[id] ?? quantity;
     return {
         id: 'order-1',
@@ -100,8 +100,13 @@ function savedOrder(quantities: Record<string, number> = {}): Order {
 const rowIds = ['shirt-a', 'shirt-b', 'mug', 'kit G1', 'lens', 'strap'];
 
 /** The modify page: the real pending order calculation, from the real modification state */
-function ModifyHarness({ saved, withSavedOrder }: Readonly<{ saved: Order; withSavedOrder: boolean }>) {
+function ModifyHarness({
+    saved,
+    withSavedOrder,
+    onCommit,
+}: Readonly<{ saved: Order; withSavedOrder: boolean; onCommit: (modify: UseModifyOrderReturn) => void }>) {
     const modify = useModifyOrder(saved);
+    useEffect(() => onCommit(modify));
     const pendingOrder = computePendingOrder(saved, modify.modifyOrderInput, modify.addedVariants);
     return (
         <EditOrderTable
@@ -136,12 +141,24 @@ function renderModify(locale: 'en' | 'ja', { withSavedOrder = true } = {}) {
         container.remove();
         vi.unstubAllGlobals();
     });
+    // The modification state of the last committed render, as the modify page submits it
+    let committed: UseModifyOrderReturn | undefined;
+    const onCommit = (modify: UseModifyOrderReturn) => {
+        committed = modify;
+    };
+    const changes = () => {
+        if (!committed) {
+            throw new Error('The modify harness has not rendered');
+        }
+        const { adjustOrderLines, adjustOrderLineGroups } = committed.modifyOrderInput;
+        return { adjustOrderLines, adjustOrderLineGroups, hasModifications: committed.hasModifications };
+    };
     const render = (saved: Order) =>
         act(() => {
             root.render(
                 <I18nProvider i18n={i18n}>
                     <FormatProvider locale="en-US">
-                        <ModifyHarness saved={saved} withSavedOrder={withSavedOrder} />
+                        <ModifyHarness saved={saved} withSavedOrder={withSavedOrder} onCommit={onCommit} />
                     </FormatProvider>
                 </I18nProvider>,
             );
@@ -150,7 +167,7 @@ function renderModify(locale: 'en' | 'ja', { withSavedOrder = true } = {}) {
     // The quantity inputs: shirt-a, shirt-b, mug and the kit. A line of a kit has none.
     const [shirtA, shirtB, mug, kit] = getAllByRole<HTMLInputElement>(container, 'spinbutton');
     const switchTo = (next: 'en' | 'ja') => act(() => i18n.activate(next));
-    return { container, render, switchTo, inputs: { shirtA, shirtB, mug, kit } };
+    return { container, render, switchTo, changes, inputs: { shirtA, shirtB, mug, kit } };
 }
 
 /** The Total cell of each row, by row. A line added during the modification comes after them. */
@@ -319,4 +336,135 @@ it('keeps a pending total and its quantity when the language changes', () => {
     expect(totals(container)['shirt-b']).toBe(pendingText.ja);
     expect(getAllByRole(container, 'spinbutton')[1]).toBe(inputs.shirtB);
     expect(inputs.shirtB.value).toBe('12');
+});
+
+// OSS-2017 — after a refresh of the same order, a quantity was compared with the quantity saved before
+describe.each([
+    {
+        target: 'line',
+        input: 'shirtB',
+        refreshed: { 'shirt-b': 5 },
+        refreshedValue: '5',
+        change: {
+            adjustOrderLines: [{ orderLineId: 'shirt-b', quantity: 1, customFields: undefined }],
+            adjustOrderLineGroups: [],
+        },
+        pendingRows: ['shirt-b'],
+        // 5 x $10.00
+        refreshedTotal: { row: 'shirt-b', gross: '$60.00', net: '$50.00' },
+    },
+    {
+        target: 'kit',
+        input: 'kit',
+        refreshed: { G1: 2 },
+        refreshedValue: '2',
+        change: { adjustOrderLines: [], adjustOrderLineGroups: [{ orderLineGroupId: 'G1', quantity: 1 }] },
+        pendingRows: ['kit G1', 'lens', 'strap'],
+        refreshedTotal: undefined,
+    },
+] as const)('EditOrderTable $target quantity after a refresh of the saved order', target => {
+    const pending = pendingText.en;
+    const none = { adjustOrderLines: [], adjustOrderLineGroups: [], hasModifications: false };
+    const mugChange = { orderLineId: 'mug', quantity: 7, customFields: undefined };
+
+    /**
+     * Renders the saved quantity 1, optionally changes the mug to 7, and refreshes the order with the
+     * new saved quantity, as a refetch of the same order does.
+     */
+    function renderRefreshed(changeMug: boolean) {
+        const view = renderModify('en');
+        if (changeMug) {
+            enterQuantity(view.inputs.mug, '7');
+        }
+        const mugOnly = changeMug
+            ? { adjustOrderLines: [mugChange], adjustOrderLineGroups: [], hasModifications: true }
+            : none;
+        expect(view.changes()).toEqual(mugOnly);
+        view.render(savedOrder(target.refreshed));
+        expect(view.changes()).toEqual(mugOnly);
+        const input = view.inputs[target.input];
+        expect(input.value).toBe(target.refreshedValue);
+        return { ...view, input, mugOnly };
+    }
+
+    /** The same input nodes, so no row or cell was mounted again, and the mug keeps its value */
+    function expectSameCells({ container, inputs }: ReturnType<typeof renderModify>, changeMug: boolean) {
+        const current = getAllByRole<HTMLInputElement>(container, 'spinbutton');
+        expect(current).toHaveLength(4);
+        expect(current[0]).toBe(inputs.shirtA);
+        expect(current[1]).toBe(inputs.shirtB);
+        expect(current[2]).toBe(inputs.mug);
+        expect(current[3]).toBe(inputs.kit);
+        expect(inputs.mug.value).toBe(changeMug ? '7' : '2');
+    }
+
+    /** The rows whose total is pending, in table order */
+    function pendingRowsOf(container: HTMLElement) {
+        return Object.entries(totals(container))
+            .filter(([, text]) => text === pending)
+            .map(([id]) => id);
+    }
+
+    it.each([false, true])(
+        'keeps the change back to the quantity saved before (mug changed: %s)',
+        changeMug => {
+            const view = renderRefreshed(changeMug);
+            const { container, input, changes } = view;
+
+            enterQuantity(input, '1');
+
+            expect(changes()).toEqual({
+                adjustOrderLines: [...(changeMug ? [mugChange] : []), ...target.change.adjustOrderLines],
+                adjustOrderLineGroups: target.change.adjustOrderLineGroups,
+                hasModifications: true,
+            });
+            expect(input.value).toBe('1');
+            expect(document.activeElement).toBe(input);
+            const expectedPending = new Set<string>([...target.pendingRows, ...(changeMug ? ['mug'] : [])]);
+            expect(pendingRowsOf(container)).toEqual(rowIds.filter(id => expectedPending.has(id)));
+            expectSameCells(view, changeMug);
+        },
+    );
+
+    it.each([false, true])('drops a change back to the refreshed quantity (mug changed: %s)', changeMug => {
+        const view = renderRefreshed(changeMug);
+        const { container, input, changes, mugOnly } = view;
+        const refreshedTotals = totals(container);
+
+        enterQuantity(input, '3');
+        expect(changes()).not.toEqual(mugOnly);
+        enterQuantity(input, target.refreshedValue);
+
+        expect(changes()).toEqual(mugOnly);
+        expect(input.value).toBe(target.refreshedValue);
+        expect(totals(container)).toEqual(refreshedTotals);
+        expect(pendingRowsOf(container)).toEqual(changeMug ? ['mug'] : []);
+        if (target.refreshedTotal) {
+            const { row, gross, net } = target.refreshedTotal;
+            expectTotal(totalCells(container)[row], 'en', gross, net);
+        }
+        expectSameCells(view, changeMug);
+    });
+
+    it('records no change for the refreshed quantity entered directly', () => {
+        const { input, changes } = renderRefreshed(false);
+
+        enterQuantity(input, target.refreshedValue);
+
+        expect(changes()).toEqual(none);
+    });
+
+    it('records changes without a refresh: none, the saved quantity, and a change undone', () => {
+        const { inputs, changes } = renderModify('en');
+        const input = inputs[target.input];
+        expect(changes()).toEqual(none);
+
+        enterQuantity(input, '1');
+        expect(changes()).toEqual(none);
+
+        enterQuantity(input, '3');
+        expect(changes().hasModifications).toBe(true);
+        enterQuantity(input, '1');
+        expect(changes()).toEqual(none);
+    });
 });
