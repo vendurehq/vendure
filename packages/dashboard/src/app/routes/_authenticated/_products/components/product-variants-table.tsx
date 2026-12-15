@@ -114,10 +114,12 @@ function VariantsOfProductTable({
             customizeColumns={{
                 name: {
                     header: t`Variant name`,
+                    // Truncation can hide the size or other distinguishing option at the end of the name.
                     cell: ({ row: { original } }) => (
                         <DetailPageButton
                             href={`../../product-variants/${original.id}`}
                             label={original.name}
+                            className="inline-block text-balance wrap-anywhere whitespace-normal"
                         />
                     ),
                 },
