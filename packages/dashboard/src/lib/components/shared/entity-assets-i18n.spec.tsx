@@ -35,30 +35,24 @@ function makeAsset(id: string, name: string) {
 const chair = makeAsset('1', 'chair.jpg');
 const table = makeAsset('2', 'table.jpg');
 
-// jsdom gaps, filled only while this suite runs.
-const globals = globalThis as {
-    IS_REACT_ACT_ENVIRONMENT?: boolean;
-    CSS?: typeof CSS;
-    PointerEvent?: typeof PointerEvent;
-};
-const saved = { ...globals, escape: globals.CSS?.escape };
+// jsdom gaps, stubbed only while this suite runs. unstubAllGlobals restores each original property.
+const escape = (value: string) => value.replace(/[^\w-]/g, char => `\\${char}`);
 
 beforeAll(() => {
-    globals.IS_REACT_ACT_ENVIRONMENT = true;
-    // The design system's popup alignment uses CSS.escape.
-    globals.CSS ??= {} as typeof CSS;
-    globals.CSS.escape ??= (value: string) => value.replace(/[^\w-]/g, char => `\\${char}`);
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    // The design system's popup alignment uses CSS.escape. An existing CSS object is left as it is:
+    // the stub inherits from it and adds only escape.
+    if (typeof globalThis.CSS?.escape !== 'function') {
+        vi.stubGlobal('CSS', Object.assign(Object.create(globalThis.CSS ?? null), { escape }));
+    }
     // Base UI creates a PointerEvent for keyboard presses on menu items.
-    globals.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
+    if (typeof globalThis.PointerEvent !== 'function') {
+        vi.stubGlobal('PointerEvent', class extends MouseEvent {});
+    }
 });
 
 afterAll(() => {
-    globals.IS_REACT_ACT_ENVIRONMENT = saved.IS_REACT_ACT_ENVIRONMENT;
-    globals.PointerEvent = saved.PointerEvent;
-    if (saved.CSS) {
-        saved.CSS.escape = saved.escape as typeof CSS.escape;
-    }
-    globals.CSS = saved.CSS;
+    vi.unstubAllGlobals();
 });
 
 let container: HTMLDivElement;
