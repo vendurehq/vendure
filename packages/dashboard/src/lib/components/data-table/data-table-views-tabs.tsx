@@ -31,6 +31,17 @@ import { UserViewsSheet } from './user-views-sheet.js';
 const INLINE_TAB_LIMIT = 5;
 
 /**
+ * Scrolls a tab into view when the keyboard moves the focus to it. The browser does not do this for
+ * a tab that is partly visible. The focus of a mouse press is left out: a scroll between the press
+ * and the release would move the tab away from the pointer, and the click would be lost.
+ */
+const showFocusedTab = (event: React.FocusEvent<HTMLElement>) => {
+    if (event.target.matches(':focus-visible')) {
+        event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+};
+
+/**
  * @description
  * Renders the table's saved views as a row of tabs: an "All" tab (no filters),
  * global views, then the user's own views. When the current filter state does
@@ -94,6 +105,8 @@ export const DataTableViewsTabs: React.FC = () => {
         (canManageGlobalViews || !globalViews.includes(appliedView)) &&
         hasSavedViewChanges(appliedView, columnFilters, searchTerm, currentColumnConfig);
 
+    const showViewActions = isUnsaved || canUpdateAppliedView;
+
     const applyView = (view: SavedView) => {
         handleApplyView(view.filters, view.columnConfig, view.searchTerm ?? '', view.id);
     };
@@ -141,7 +154,12 @@ export const DataTableViewsTabs: React.FC = () => {
 
     return (
         <div className="flex flex-wrap items-center gap-1" data-testid="dt-views-tabs">
-            <Tabs value={activeTabValue} onValueChange={handleTabChange}>
+            <Tabs
+                value={activeTabValue}
+                onValueChange={handleTabChange}
+                className="max-w-full overflow-x-auto"
+                onFocus={showFocusedTab}
+            >
                 <TabsList variant="line">
                     {/* The tab does not report a click while it is selected, for example after the
                         user cleared the filters of a view. The click still clears the applied view. */}
@@ -183,8 +201,8 @@ export const DataTableViewsTabs: React.FC = () => {
                     </DropdownMenuContent>
                 </DropdownMenu>
             )}
-            {(isUnsaved || canUpdateAppliedView) && (
-                <div className="flex items-center gap-1">
+            {showViewActions && (
+                <div className="flex flex-wrap items-center gap-1">
                     <Chip variant="outline">
                         {canUpdateAppliedView ? <Trans>Unsaved changes</Trans> : <Trans>Unsaved view</Trans>}
                     </Chip>
@@ -200,7 +218,15 @@ export const DataTableViewsTabs: React.FC = () => {
             )}
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={<Button variant="ghost" size="icon-sm" aria-label={t`View options`} />}
+                    render={
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t`View options`}
+                            // Its larger click area would cover the edge of the "Save" button.
+                            data-hit-area={showViewActions ? 'visual' : undefined}
+                        />
+                    }
                 >
                     <MoreHorizontal />
                 </DropdownMenuTrigger>

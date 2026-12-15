@@ -5,6 +5,7 @@ import { E2E_KIT } from '../../fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
+import { expectNoOverlap, serveSettingsStore, type SettingsStore } from '../../utils/saved-views.js';
 import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -1516,6 +1517,60 @@ test.describe('Orders', () => {
                 name: 'Personal view',
                 searchTerm: 'saved-view-b',
             });
+        });
+
+        // OSS-1955. At 768px with the sidebar open, the views and the search need two lines.
+        test('should keep "Update view" and "Save" clear of the search input at 768px', async ({ page }) => {
+            await page.setViewportSize({ width: 768, height: 900 });
+            const store = await mockSettingsStore(page, {
+                userViews: [seededView('narrow-view', 'Narrow view', {})],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+            await expect(page.locator('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'expanded');
+
+            await viewsTabs(page).getByRole('tab', { name: 'Narrow view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('saved-view-b');
+            const update = viewsTabs(page).getByRole('button', { name: 'Update view' });
+            const save = viewsTabs(page).getByRole('button', { name: 'Save', exact: true });
+            await expect(update).toBeVisible();
+
+            for (const control of [viewsTabs(page).getByRole('tab', { name: 'Narrow view' }), update, save]) {
+                await expectNoOverlap(control, lp.searchInput);
+            }
+
+            await save.click({ trial: true });
+            await update.click();
+            await lp.expectSuccessToast('View "Narrow view" updated');
+            expect(savedViews(store, 'user')[0]).toMatchObject({ searchTerm: 'saved-view-b' });
+        });
+
+        // OSS-1955. At 390px, four views make the tabs wider than the toolbar.
+        test('should show the focused view tab when the tabs are wider than the toolbar', async ({
+            page,
+        }) => {
+            await page.setViewportSize({ width: 390, height: 900 });
+            await mockSettingsStore(page, {
+                userViews: ['Wholesale', 'Subscriptions', 'Marketplace', 'Click and collect'].map(
+                    (name, index) => seededView(`view-${index}`, name, {}, { searchTerm: `term-${index}` }),
+                ),
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            const lastTab = viewsTabs(page).getByRole('tab', { name: 'Click and collect' });
+            await expect(lastTab).not.toBeInViewport({ ratio: 0.5 });
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).focus();
+            for (let i = 0; i < 4; i++) {
+                await page.keyboard.press('ArrowRight');
+            }
+            await expect(lastTab).toBeFocused();
+            await expect(lastTab).toBeInViewport({ ratio: 0.95 });
+            await lp.searchInput.click();
+            await expect(lp.searchInput).toBeFocused();
         });
 
         test('should save a column change to an applied view', async ({ page }) => {
@@ -3529,8 +3584,6 @@ async function openRefundDialog(page: Page) {
         .click();
 }
 
-type SettingsStore = Record<string, unknown>;
-
 const SAVED_VIEWS_KEYS = {
     user: 'vendure.dashboard.userSavedViews',
     global: 'vendure.dashboard.globalSavedViews',
@@ -3557,28 +3610,17 @@ async function mockSettingsStore(
     if (options.globalViews) {
         store[SAVED_VIEWS_KEYS.global] = { 'order-list': { 'list-table': options.globalViews } };
     }
+    await serveSettingsStore(page, store, {
+        rejectWrite: key => !!options.failSavedViewWrites && Object.values(SAVED_VIEWS_KEYS).includes(key),
+    });
+    if (!options.canManageGlobalViews) {
+        return store;
+    }
     await page.route('**/admin-api**', async route => {
         const request = route.request();
         const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
         const query: string = body?.query ?? '';
-        if (query.includes('GetSettingsStoreValue')) {
-            return route.fulfill({
-                json: { data: { getSettingsStoreValue: store[body.variables.key] ?? null } },
-            });
-        }
-        if (query.includes('SetSettingsStoreValue')) {
-            const { key, value } = body.variables.input;
-            if (options.failSavedViewWrites && Object.values(SAVED_VIEWS_KEYS).includes(key)) {
-                return route.fulfill({
-                    json: { data: { setSettingsStoreValue: { key, result: false, error: 'Write failed' } } },
-                });
-            }
-            store[key] = value;
-            return route.fulfill({
-                json: { data: { setSettingsStoreValue: { key, result: true, error: null } } },
-            });
-        }
-        if (options.canManageGlobalViews && query.includes('CurrentUserInformation')) {
+        if (query.includes('CurrentUserInformation')) {
             const response = await route.fetch();
             const json = await response.json();
             const scopes = json.data?.me?.scopes;

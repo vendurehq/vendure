@@ -739,11 +739,11 @@ export function DataTable<TData>({
         };
     });
 
-    const renderTools = (table: TableType<TData> | undefined) => {
+    const renderTools = (table: TableType<TData> | undefined, className?: string) => {
         const showFilterMenu = !!table && (onFilterChange != null || hasFacetedFilters);
         const showSettings = !!table && hasHeaderControls;
         return (
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className={cn('flex flex-wrap items-center justify-end gap-2', className)}>
                 {onSearchTermChange && (
                     <Input
                         placeholder={searchPlaceholder ?? t`Search...`}
@@ -791,18 +791,21 @@ export function DataTable<TData>({
 
     const renderToolbar = (table: TableType<TData>) => {
         return (
-            <div className="flex flex-col gap-2 w-full">
-                {/* One band: view tabs anchor the left, search/filter/settings group
-                    on the right — mirroring the tabs-left, tools-right layout of
-                    index tables elsewhere, and avoiding a dead middle. */}
+            // Without w-0, this column takes the max-content width of its widest child, the
+            // unwrapped view tabs, and makes the card wider than the page. min-w-full keeps it
+            // as wide as the card.
+            <div className="flex w-0 min-w-full flex-col gap-2">
+                {/* View tabs on the left, search, filter and settings on the right, as in
+                    other index tables. The views wrap with their content width, so the tools
+                    move to the next line when both do not fit. */}
                 {!toolsInHeader && (
                     <div className="flex flex-wrap items-center justify-between gap-2">
                         {/* As tall as the view tabs, also before the saved views load
                             and when the server has none, so the toolbar keeps its height. */}
-                        <div className={cn('min-w-0 flex-1', showViewsControls && 'min-h-9')}>
+                        <div className={cn('min-w-0 flex-auto', showViewsControls && 'min-h-9')}>
                             {showViewsControls && <DataTableViewsTabs />}
                         </div>
-                        {renderTools(table)}
+                        {renderTools(table, 'ms-auto')}
                     </div>
                 )}
             </div>

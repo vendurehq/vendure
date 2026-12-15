@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { expectNoOverlap, serveSettingsStore } from '../../utils/saved-views.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
@@ -450,6 +451,46 @@ test.describe('Product List', () => {
             await page.getByRole('button', { name: 'Clear filters' }).click();
             await clearResponse;
             await lp.expectRowCount(initialCount);
+        });
+
+        // OSS-1955. At 768px with the sidebar open, the views and the search need two lines.
+        test('should keep the unsaved view actions clear of the search input at 768px', async ({ page }) => {
+            await page.setViewportSize({ width: 768, height: 900 });
+            await serveSettingsStore(page);
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+            await expect(page.locator('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'expanded');
+
+            await lp.search('Camera');
+            const views = page.getByTestId('dt-views-tabs');
+            const save = views.getByRole('button', { name: 'Save', exact: true });
+            const viewOptions = views.getByRole('button', { name: 'View options' });
+            await expect(save).toBeVisible();
+
+            for (const control of [views.getByText('Unsaved view'), save, viewOptions]) {
+                await expectNoOverlap(control, lp.searchInput);
+            }
+
+            // The tab order follows the toolbar: Save, View options, Search.
+            await expect(lp.searchInput).toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(viewOptions).toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(save).toBeFocused();
+
+            // "View options" has a larger click area, which must not cover the edge of "Save".
+            const hitTarget = await save.evaluate(button => {
+                const { right, top, height } = button.getBoundingClientRect();
+                const target = document.elementFromPoint(right - 1, top + height / 2);
+                return target?.getAttribute('aria-label') ?? target?.textContent;
+            });
+            expect(hitTarget).toBe('Save');
+
+            await save.click();
+            await expect(page.getByRole('dialog').getByLabel('View Name')).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(lp.searchInput).toHaveValue('Camera');
         });
 
         test('should clear an applied filter via the clear all button', async ({ page }) => {
