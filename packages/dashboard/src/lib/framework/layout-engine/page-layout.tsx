@@ -40,7 +40,7 @@ import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { MoreHorizontalIcon } from 'lucide-react';
-import React, { ComponentProps, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { ComponentProps, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Control, UseFormReturn } from 'react-hook-form';
 
@@ -464,16 +464,34 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
         child => isPageBlock(child) && getBlockColumn(child) === 'side',
     );
 
+    // A page with only main blocks keeps its main column element across the mobile breakpoint, so
+    // React keeps the DOM, focus and state of the blocks. This is decided when the breakpoint is
+    // crossed: a block that comes or goes later does not move the other blocks to another parent.
+    const hasOnlyMainBlocks = mainBlocks.length === finalChildArray.length;
+    const [layout, setLayout] = useState({ isMobile, hasOnlyMainBlocks });
+    if (layout.isMobile !== isMobile) {
+        setLayout({ isMobile, hasOnlyMainBlocks });
+    }
+    const mainColumnKey = layout.hasOnlyMainBlocks ? 'only-main' : 'mixed';
+
     return (
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
-            {isMobile ? (
+            {isMobile && !layout.hasOnlyMainBlocks ? (
                 <div className="space-y-4">{finalChildArray}</div>
+            ) : isMobile ? (
+                // Stands in for the desktop grid, so the main column keeps the same parent element.
+                <div>
+                    <div key={mainColumnKey} className="space-y-4">
+                        {finalChildArray}
+                    </div>
+                </div>
             ) : sideBlocks.length === 0 ? (
                 // No side column: the main blocks form one centred column as wide as the
                 // main column of the 5:2 grid below. Full-width blocks keep the full width.
                 <div className="grid grid-cols-1 gap-4">
                     {fullWidthBlocks.length > 0 && <div className="space-y-4">{fullWidthBlocks}</div>}
                     <div
+                        key={mainColumnKey}
                         className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]"
                         data-column="main"
                     >
@@ -487,7 +505,7 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                     {fullWidthBlocks.length > 0 && (
                         <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
                     )}
-                    <div className="min-w-0 space-y-4" data-column="main">
+                    <div key={mainColumnKey} className="min-w-0 space-y-4" data-column="main">
                         {mainBlocks}
                     </div>
                     <div className="min-w-0 space-y-4" data-column="side">
