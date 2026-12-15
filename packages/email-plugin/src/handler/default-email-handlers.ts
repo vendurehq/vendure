@@ -126,7 +126,10 @@ function describeLinkLifetime(invitedAt: Date | null, expiresAt: Date): string {
 export const adminInviteHandler = new EmailEventListener('admin-invite')
     .on(AdministratorInvitedEvent)
     .loadData(({ injector }) => {
-        // Without this variable, the invite link would render as a dead relative URL.
+        // Without this variable, the invite link would render as a dead relative URL. The check runs
+        // here and not at plugin init, so that it warns only in projects which use this handler and
+        // send invites, and it repeats with each invite whose email has a broken link. It adds no
+        // template data.
         const { globalTemplateVars } = injector.get<EmailPluginOptions>(EMAIL_PLUGIN_OPTIONS);
         if (typeof globalTemplateVars !== 'function' && globalTemplateVars?.adminInviteUrl == null) {
             Logger.warn(
