@@ -306,17 +306,32 @@ function isPageBlock(child: unknown): child is React.ReactElement<PageBlockProps
     if (!React.isValidElement(child)) {
         return false;
     }
+    // A `FullWidthPageBlock` has no `column` prop, and its `blockId` is optional.
+    if (isFullWidthPageBlock(child)) {
+        return true;
+    }
     const props = (child as React.ReactElement<PageBlockProps>).props;
     const hasColumn = 'column' in props;
     const hasBlockId = 'blockId' in props;
     return hasColumn || hasBlockId;
 }
 
+/**
+ * Whether the element is a `FullWidthPageBlock`, also one from another copy of this module.
+ * It checks the marker on the component, not its name: a build can rename the component,
+ * and an unrelated component can have the same name.
+ */
+function isFullWidthPageBlock(child: React.ReactElement): boolean {
+    return typeof child.type === 'function' && fullWidthPageBlockMarker in child.type;
+}
+
 // Single source of truth for which column a block belongs to. `FullWidthPageBlock` is
 // identified by type since it doesn't declare a `column` prop; everything else is keyed
 // off the `column` prop. Keep all bucketing in `PageLayout` going through this.
 function getBlockColumn(child: React.ReactElement<PageBlockProps>): 'main' | 'side' | 'full' {
-    if (isOfType(child, FullWidthPageBlock)) {
+    // A full-width block from an older bundle can have a blockId prop but no marker.
+    // Recognize it by name.
+    if (isFullWidthPageBlock(child) || isOfType(child, FullWidthPageBlock)) {
         return 'full';
     }
     return child.props.column;
@@ -377,14 +392,20 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
     const finalChildArray: React.ReactElement<PageBlockProps>[] = [];
     for (const childBlock of childArray) {
         if (childBlock) {
+            // The name check finds a CustomFieldsPageBlock from another copy of this module. A build
+            // can give a full-width block the same name, so a marked full-width block is excluded.
             const blockId =
                 childBlock.props.blockId ??
-                (isOfType(childBlock, CustomFieldsPageBlock) ? 'custom-fields' : undefined);
+                (!isFullWidthPageBlock(childBlock) && isOfType(childBlock, CustomFieldsPageBlock)
+                    ? 'custom-fields'
+                    : undefined);
 
-            // Get all extension blocks with the same position blockId
-            const matchingExtensionBlocks = extensionBlocks.filter(
-                block => block.location.position.blockId === blockId,
-            );
+            // Get all extension blocks with the same position blockId. A block without an ID
+            // matches none: an extension whose position has no blockId must not target it.
+            const matchingExtensionBlocks =
+                blockId === undefined
+                    ? []
+                    : extensionBlocks.filter(block => block.location.position.blockId === blockId);
 
             // sort the blocks to make sure we have the correct order
             const arrangedExtensionBlocks = matchingExtensionBlocks.sort((a, b) => {
@@ -1115,6 +1136,11 @@ export function FullWidthPageBlock({
         </PageBlockContext.Provider>
     );
 }
+
+// `PageLayout` finds a `FullWidthPageBlock` by this marker. `Symbol.for` gives every copy of this
+// module the same symbol, so a block that an extension imports from another copy is found too.
+const fullWidthPageBlockMarker = Symbol.for('@vendure/dashboard/FullWidthPageBlock');
+Object.defineProperty(FullWidthPageBlock, fullWidthPageBlockMarker, { value: true });
 
 /**
  * @description *
