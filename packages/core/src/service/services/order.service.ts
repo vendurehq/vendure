@@ -1579,12 +1579,23 @@ export class OrderService implements OnApplicationBootstrap {
         if (order.state !== 'ArrangingAdditionalPayment') {
             return;
         }
-        const result = await this.transitionToState(
-            ctx,
-            orderId,
-            orderTotalIsCovered(order, 'Settled') ? 'PaymentSettled' : 'PaymentAuthorized',
-        );
-        return isGraphQlErrorResult(result) ? result : undefined;
+        const fromState = order.state;
+        const toState = orderTotalIsCovered(order, 'Settled') ? 'PaymentSettled' : 'PaymentAuthorized';
+        const result = await this.transitionToState(ctx, orderId, toState);
+        if (isGraphQlErrorResult(result)) {
+            return result;
+        }
+        // An OrderProcess which refuses by returning `false` leaves the state unchanged without an error
+        if (result.state === fromState) {
+            return new OrderStateTransitionError({
+                transitionError: ctx.translate('message.cannot-transition-order-from-to', {
+                    fromState,
+                    toState,
+                }),
+                fromState,
+                toState,
+            });
+        }
     }
 
     /**

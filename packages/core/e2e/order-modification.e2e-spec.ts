@@ -335,11 +335,11 @@ const testCalculator = new ShippingCalculator({
     },
 });
 
-let refuseAdditionalPaymentTransition = false;
+let additionalPaymentRefusal: string | false | undefined;
 const refusingOrderProcess: OrderProcess<never> = {
     onTransitionStart(fromState) {
-        if (refuseAdditionalPaymentTransition && fromState === 'ArrangingAdditionalPayment') {
-            return 'transition refused';
+        if (fromState === 'ArrangingAdditionalPayment') {
+            return additionalPaymentRefusal;
         }
     },
 };
@@ -1579,16 +1579,22 @@ describe('Order modification', () => {
             expect(fullyPaid.modifications[0].isSettled).toBe(true);
         });
 
-        it('returns an OrderStateTransitionError when the transition is refused', async () => {
+        it.each([
+            { refusal: 'transition refused', transitionError: 'transition refused' },
+            // The RequestContext is created outside of a request, so the message key is not translated
+            { refusal: false as const, transitionError: 'message.cannot-transition-order-from-to' },
+        ])('returns an OrderStateTransitionError when refused with $refusal', async testCase => {
             const id = await createOrderArrangingAdditionalPayment();
-            refuseAdditionalPaymentTransition = true;
+            additionalPaymentRefusal = testCase.refusal;
             const { result, order } = await addPayment(id, { amount: 300 }).finally(() => {
-                refuseAdditionalPaymentTransition = false;
+                additionalPaymentRefusal = undefined;
             });
 
             expect(result).toMatchObject({
                 errorCode: ErrorCode.ORDER_STATE_TRANSITION_ERROR,
-                transitionError: 'transition refused',
+                transitionError: testCase.transitionError,
+                fromState: 'ArrangingAdditionalPayment',
+                toState: 'PaymentSettled',
             });
             expect(order.state).toBe('ArrangingAdditionalPayment');
             expect(getOrderPaymentsTotalWithRefunds(order)).toBe(order.totalWithTax);
