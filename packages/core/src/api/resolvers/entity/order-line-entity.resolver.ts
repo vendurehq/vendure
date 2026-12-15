@@ -8,6 +8,7 @@ import {
     ProductVariantService,
     StockReservationService,
 } from '../../../service';
+import { getDryRunLineGroup } from '../../../service/helpers/order-modifier/dry-run-line-groups';
 import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
 import { RequestContext } from '../../common/request-context';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
@@ -63,6 +64,10 @@ export class OrderLineEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() orderLine: OrderLine,
     ): Promise<OrderLineGroup | undefined> {
+        const dryRunGroup = getDryRunLineGroup(orderLine);
+        if (dryRunGroup !== undefined) {
+            return dryRunGroup ?? undefined;
+        }
         if (orderLine.group) {
             return orderLine.group;
         }

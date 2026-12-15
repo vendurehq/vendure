@@ -3,6 +3,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
+import { summate } from '@vendure/common/lib/shared-utils';
 import {
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
@@ -315,6 +316,75 @@ const modifyOrderDocument = graphqlAdmin(
         }
     `,
     [adminOrderFragment],
+);
+
+const previewOrderFragment = graphqlAdmin(`
+    fragment KitPreviewOrder on Order {
+        id
+        state
+        subTotal
+        subTotalWithTax
+        modifications {
+            id
+        }
+        lineGroups {
+            id
+            quantity
+            unitPrice
+            linePrice
+            linePriceWithTax
+            discountedLinePrice
+            lines {
+                id
+                quantity
+                group {
+                    id
+                    quantity
+                }
+            }
+        }
+        lines {
+            id
+            quantity
+            linePrice
+            linePriceWithTax
+            groupQuantity
+            group {
+                id
+                quantity
+            }
+            productVariant {
+                id
+            }
+        }
+    }
+`);
+
+const previewModifyOrderDocument = graphqlAdmin(
+    `
+        mutation KitPreviewModifyOrder($input: ModifyOrderInput!) {
+            modifyOrder(input: $input) {
+                __typename
+                ...KitPreviewOrder
+                ... on ErrorResult {
+                    errorCode
+                    message
+                }
+            }
+        }
+    `,
+    [previewOrderFragment],
+);
+
+const previewOrderDocument = graphqlAdmin(
+    `
+        query KitPreviewOrderQuery($id: ID!) {
+            order(id: $id) {
+                ...KitPreviewOrder
+            }
+        }
+    `,
+    [previewOrderFragment],
 );
 
 const CUSTOMER_A = 'hayden.zieme12@hotmail.com';
@@ -850,6 +920,132 @@ describe('Kits as order line groups', () => {
             });
             await settleModification(order.id);
         });
+
+        // OSS-2018 — the preview showed 1 kit while its component lines were for 3
+        it('previews more units of a kit with a modifyOrder dry run, and keeps the saved Order', async () => {
+            const { id: orderId } = await placeOrder([[KIT, 1]]);
+            const placed = await savedOrder(orderId);
+            expect(placed.lineGroups).toHaveLength(1);
+            const [placedGroup] = placed.lineGroups;
+            const { transitionOrderToState: modifying } = await adminClient.query(
+                adminTransitionToStateDocument,
+                { id: orderId, state: 'Modifying' },
+            );
+            expect(modifying).toMatchObject({ state: 'Modifying' });
+            const before = await snapshot();
+
+            /** The saved Order and stock, compared with the placed Order and not with the preview. */
+            async function expectSavedOrderUnchanged() {
+                const saved = await savedOrder(orderId);
+                expect.soft(saved.state, 'saved state').toBe('Modifying');
+                expect.soft(saved.modifications, 'saved modifications').toEqual(placed.modifications);
+                expect.soft(quantities(saved), 'saved line quantities').toEqual({ [A]: 1, [B]: 2, [C]: 1 });
+                expect.soft(saved.lineGroups, 'saved groups').toEqual([
+                    expect.objectContaining({
+                        id: placedGroup.id,
+                        quantity: 1,
+                        linePrice: 10000,
+                        linePriceWithTax: 11500,
+                    }),
+                ]);
+                expect.soft(saved.subTotal, 'saved subTotal').toBe(placed.subTotal);
+                expect.soft(saved.subTotalWithTax, 'saved subTotalWithTax').toBe(placed.subTotalWithTax);
+                expect.soft(await changesSince(before), 'stock on hand and allocated').toEqual({});
+            }
+
+            /** The dry run, with the saved Order checked afterwards, also when the request fails. */
+            async function dryRunThreeKits() {
+                try {
+                    const { modifyOrder } = await adminClient.query(previewModifyOrderDocument, {
+                        input: {
+                            dryRun: true,
+                            orderId,
+                            adjustOrderLineGroups: [{ orderLineGroupId: placedGroup.id, quantity: 3 }],
+                        },
+                    });
+                    return modifyOrder;
+                } finally {
+                    await expectSavedOrderUnchanged();
+                }
+            }
+
+            try {
+                const preview = await dryRunThreeKits();
+                if (preview.__typename !== 'Order') {
+                    throw new Error(JSON.stringify(preview));
+                }
+
+                // The component lines, B 2 units for each kit
+                expect.soft(quantities(preview), 'line quantities').toEqual({ [A]: 3, [B]: 6, [C]: 3 });
+                expect.soft(lineOf(preview, B).groupQuantity, 'units of B for each kit').toBe(2);
+                // The subtotal counts each component line once, and not the group as well
+                expect.soft(preview.subTotal, 'subTotal').toBe(30000);
+                expect
+                    .soft(preview.subTotal, 'subTotal of the lines')
+                    .toBe(summate(preview.lines, 'linePrice'));
+                expect.soft(preview.subTotalWithTax, 'subTotalWithTax').toBe(34500);
+                expect
+                    .soft(preview.subTotalWithTax, 'subTotalWithTax of the lines')
+                    .toBe(summate(preview.lines, 'linePriceWithTax'));
+
+                // The same group, for 3 kits
+                expect
+                    .soft(
+                        preview.lineGroups.map(g => g.id),
+                        'group identity',
+                    )
+                    .toEqual([placedGroup.id]);
+                const group = preview.lineGroups.find(g => g.id === placedGroup.id);
+                expect.soft(group?.quantity, 'group quantity').toBe(3);
+                expect
+                    .soft(
+                        {
+                            unitPrice: group?.unitPrice,
+                            linePrice: group?.linePrice,
+                            linePriceWithTax: group?.linePriceWithTax,
+                            discountedLinePrice: group?.discountedLinePrice,
+                        },
+                        'group prices',
+                    )
+                    // A 3 × 30.00, B 3 × 55.00 and C 3 × 30.00 with tax
+                    .toEqual({
+                        unitPrice: 10000,
+                        linePrice: 30000,
+                        linePriceWithTax: 34500,
+                        discountedLinePrice: 30000,
+                    });
+                const quantityById = (lines: Array<{ id: string; quantity: number }>) =>
+                    Object.fromEntries(lines.map(l => [l.id, l.quantity]));
+                expect
+                    .soft(quantityById(group?.lines ?? []), 'group lines')
+                    .toEqual(quantityById(preview.lines));
+                // The group on each component line
+                for (const line of preview.lines) {
+                    expect
+                        .soft(line.group, `group of the line of ${line.productVariant.id}`)
+                        .toEqual({ id: placedGroup.id, quantity: 3 });
+                }
+                for (const line of group?.lines ?? []) {
+                    expect
+                        .soft(line.group, `group of the line ${line.id} of the group`)
+                        .toEqual({ id: placedGroup.id, quantity: 3 });
+                }
+            } finally {
+                const { transitionOrderToState: settled } = await adminClient.query(
+                    adminTransitionToStateDocument,
+                    { id: orderId, state: 'PaymentSettled' },
+                );
+                expect.soft(settled, 'restored state').toMatchObject({ state: 'PaymentSettled' });
+            }
+        });
+
+        async function savedOrder(orderId: string) {
+            const { order } = await adminClient.query(previewOrderDocument, { id: orderId });
+            if (!order) {
+                throw new Error(`Order ${orderId} not found`);
+            }
+            return order;
+        }
     });
 
     describe('draft Orders', () => {
