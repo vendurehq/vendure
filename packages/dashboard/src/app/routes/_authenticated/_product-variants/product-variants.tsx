@@ -139,8 +139,13 @@ function ProductListPage() {
             customizeColumns={{
                 ...owner.customizeColumns,
                 name: {
+                    // Truncation can hide the size or other distinguishing option at the end of the name.
                     cell: ({ row: { original } }) => (
-                        <DetailPageButton id={original.id} label={original.name} />
+                        <DetailPageButton
+                            id={original.id}
+                            label={original.name}
+                            className="inline-block text-balance wrap-anywhere whitespace-normal"
+                        />
                     ),
                 },
                 product: {
