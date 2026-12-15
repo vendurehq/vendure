@@ -110,6 +110,7 @@ export function ProductVariantsTable({
                         <DetailPageButton
                             href={`../../product-variants/${original.id}`}
                             label={original.name}
+                            className="inline-block text-pretty wrap-anywhere whitespace-normal"
                         />
                     ),
                 },
