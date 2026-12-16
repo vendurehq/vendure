@@ -49,9 +49,16 @@ const MAX_CHANGES = 50;
 const readLists = [Permission.ReadCatalog, Permission.ReadPriceList];
 const updateLists = [Permission.UpdateCatalog, Permission.UpdatePriceList];
 
-function checkLimit(count: number, limit: number) {
+const limitMessages = {
+    selections: 'error.buyer-price-preview-too-many-selections',
+    contexts: 'error.buyer-price-preview-too-many-contexts',
+    quantities: 'error.buyer-price-preview-too-many-quantities',
+    changes: 'error.buyer-price-preview-too-many-changes',
+};
+
+function checkLimit(count: number, limit: number, kind: keyof typeof limitMessages) {
     if (count > limit) {
-        throw new UserInputError('error.list-query-limit-exceeded', { limit });
+        throw new UserInputError(limitMessages[kind], { limit });
     }
 }
 
@@ -73,14 +80,15 @@ function entryKey(change: EntryChange) {
 
 /** @internal */
 export function groupSelections(input: BuyerPricePreviewInput) {
-    checkLimit(input.selections.length, MAX_SELECTIONS);
+    if (!input.selections.length) {
+        throw new UserInputError('error.buyer-price-preview-no-selections');
+    }
+    checkLimit(input.selections.length, MAX_SELECTIONS, 'selections');
     checkLimit(
         (input.upserts?.length ?? 0) + (input.removals?.length ?? 0) + (input.newMarketPrices?.length ?? 0),
         MAX_CHANGES,
+        'changes',
     );
-    if (!input.selections.length) {
-        throw new ForbiddenError();
-    }
     const groups = new Map<string, BuyerPricePreviewSelectionInput[]>();
     const quantities = new Set<number>();
     for (const selection of input.selections) {
@@ -94,8 +102,8 @@ export function groupSelections(input: BuyerPricePreviewInput) {
         group.push(selection);
         groups.set(key, group);
     }
-    checkLimit(groups.size, MAX_CONTEXTS);
-    checkLimit(quantities.size, PRICE_LIST_RESOLUTION_QUANTITIES);
+    checkLimit(groups.size, MAX_CONTEXTS, 'contexts');
+    checkLimit(quantities.size, PRICE_LIST_RESOLUTION_QUANTITIES, 'quantities');
     return groups;
 }
 
