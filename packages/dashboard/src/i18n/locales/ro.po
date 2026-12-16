@@ -4728,6 +4728,10 @@ msgstr "Administratorul a fost creat cu succes"
 #~ msgid "variants"
 #~ msgstr "variante"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "There is not enough stock for the requested quantity."
+msgstr "Nu există suficient stoc pentru cantitatea solicitată."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -5488,6 +5492,7 @@ msgstr ""
 #~ msgstr "Confirmă ștergerea"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Nu s-a putut modifica comanda"
 

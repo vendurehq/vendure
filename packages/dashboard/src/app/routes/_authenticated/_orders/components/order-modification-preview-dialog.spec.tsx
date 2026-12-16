@@ -19,6 +19,8 @@ const server = vi.hoisted(() => ({
 const clicks = vi.hoisted(() => [] as unknown[]);
 // Each commit which shows a preview: the request it answers, and whether Confirm is enabled
 const shown = vi.hoisted(() => [] as Array<{ request: number; confirm: boolean }>);
+// Each commit which shows an error alert: its test id
+const alerts = vi.hoisted(() => [] as Array<string | null>);
 
 vi.mock('@/vdb/graphql/api.js', () => ({
     api: {
@@ -44,13 +46,30 @@ vi.mock('@/vdb/components/ui/dialog.js', () => {
         DialogDescription: Part,
         DialogFooter: Part,
         DialogHeader: Part,
-        DialogTitle: Part,
+        DialogTitle: (props: ComponentProps<'h2'>) => <h2 {...props} />,
     };
 });
+// As the Base UI button: disabled with focusableWhenDisabled, it keeps the focus and ignores clicks
 vi.mock('@/vdb/components/ui/button.js', () => ({
-    Button: ({ onClick, variant: _variant, ...props }: ComponentProps<'button'> & { variant?: string }) => (
-        <button {...props} onClick={event => clicks.push(onClick?.(event))} />
-    ),
+    Button: ({
+        onClick,
+        variant: _variant,
+        disabled,
+        focusableWhenDisabled,
+        ...props
+    }: ComponentProps<'button'> & { variant?: string; focusableWhenDisabled?: boolean }) => {
+        const inert = !!disabled && !!focusableWhenDisabled;
+        return (
+            <button
+                {...props}
+                disabled={!!disabled && !focusableWhenDisabled}
+                aria-disabled={inert || undefined}
+                onClick={event => {
+                    if (!inert) clicks.push(onClick?.(event));
+                }}
+            />
+        );
+    },
 }));
 vi.mock('@/vdb/components/ui/card.js', () => {
     const Part = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
@@ -80,13 +99,35 @@ vi.mock('./order-table.js', async () => {
                 const confirm = Array.from(document.querySelectorAll('button')).find(
                     b => b.textContent === 'Confirm',
                 );
-                shown.push({ request: order.request, confirm: confirm?.disabled === false });
+                shown.push({
+                    request: order.request,
+                    confirm: confirm?.disabled === false && !confirm.hasAttribute('aria-disabled'),
+                });
             });
             return <div data-testid="preview">{`${order.totalWithTax} from request ${order.request}`}</div>;
         },
     };
 });
-vi.mock('./order-pricing-status.js', () => ({ PricingProblemList: () => null }));
+// The problems, by their messages. Each error alert renders it, so it records the commits of each alert.
+vi.mock('./order-pricing-status.js', async () => {
+    const { useLayoutEffect, useRef } = await import('react');
+    return {
+        PricingProblemList: ({ problems }: { problems: Array<{ message: string }> }) => {
+            const probe = useRef<HTMLSpanElement>(null);
+            useLayoutEffect(() => {
+                alerts.push(probe.current?.closest('[data-testid]')?.getAttribute('data-testid') ?? null);
+            });
+            return (
+                <>
+                    <span ref={probe} hidden />
+                    {problems.map(problem => (
+                        <p key={problem.message}>{problem.message}</p>
+                    ))}
+                </>
+            );
+        },
+    };
+});
 vi.mock('./promotion-freeze-choice.js', () => ({
     PromotionFreezeChoice: ({ onChange }: { onChange: (value: 'keep' | 'reapply') => void }) => (
         <button type="button" onClick={() => onChange('keep')}>
@@ -130,6 +171,7 @@ function renderPreview(saved: Order, { divergent = false } = {}) {
     const onResolve = vi.fn();
     let modify: UseModifyOrderReturn | undefined;
     shown.length = 0;
+    alerts.length = 0;
     clicks.length = 0;
     const confirmButton = () =>
         Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Confirm');
@@ -230,7 +272,20 @@ function renderPreview(saved: Order, { divergent = false } = {}) {
         shownSince: (start: number) => shown.slice(start).map(s => s.request),
         shownCount: () => shown.length,
         onResolve,
-        confirmEnabled: () => confirmButton()?.disabled === false,
+        confirmEnabled: () =>
+            confirmButton()?.disabled === false && !confirmButton()?.hasAttribute('aria-disabled'),
+        confirmButton,
+        /** The error result of the confirmation shown in the dialog */
+        rejection: () =>
+            container.querySelector('[data-testid=order-modification-confirm-error]')?.textContent ?? null,
+        /** The error alerts shown by the commits since the last call */
+        alertsSince: (start: number) => alerts.slice(start),
+        alertCount: () => alerts.length,
+        /** The error of the preview shown in the dialog */
+        previewError: () =>
+            container.querySelector('[data-testid=order-modification-error]')?.textContent ?? null,
+        /** The input of each request sent */
+        inputs: () => server.requests.map(r => r.input),
         /** Clicks Confirm, and returns what its click handler returned, when it was called */
         confirm: () => {
             const before = clicks.length;
@@ -258,6 +313,34 @@ function savedQuantities(order: Order): Quantities {
     const quantity = (id: string) => order.lines.find(l => l.id === id)?.quantity ?? 0;
     return { shirt: quantity('shirt'), mug: quantity('mug') };
 }
+
+// The message the server sends with it, although it saved nothing
+const insufficientStock = {
+    modifyOrder: {
+        __typename: 'InsufficientStockError',
+        errorCode: 'INSUFFICIENT_STOCK_ERROR',
+        message: 'Only 2 items were added to the order due to insufficient stock',
+    },
+};
+const notEnoughStock = 'There is not enough stock for the requested quantity.';
+const orderLimit = {
+    modifyOrder: {
+        __typename: 'OrderLimitError',
+        errorCode: 'ORDER_LIMIT_ERROR',
+        message: 'Cannot add items. An order may consist of a maximum of 10 items',
+    },
+};
+const pricingEstimate = {
+    modifyOrder: {
+        __typename: 'OrderPricingEstimateError',
+        errorCode: 'ORDER_PRICING_ESTIMATE_ERROR',
+        message: 'The order could not be priced',
+        problems: [
+            { code: 'NO_PRICE', message: 'No price for the mug', orderLineId: 'mug', shippingLineId: null },
+        ],
+    },
+};
+const payment = { id: 'p1', method: 'card', transactionId: 't1', amount: 100000 };
 
 /** Changes the shirt to 12 and the mug to 7, and shows the preview of both changes */
 async function previewOfBoth() {
@@ -474,20 +557,16 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
         expect(await view.requests()).toHaveLength(3);
 
-        // onResolve is a mock: it does not move the order on, so the dialog stays open
-        await view.settle(2, {
-            result: {
-                modifyOrder: {
-                    __typename: 'InsufficientStockError',
-                    errorCode: 'INSUFFICIENT_STOCK_ERROR',
-                    message: 'Only 2 items were added to the order due to insufficient stock',
-                },
-            },
-        });
+        await view.settle(2, { result: insufficientStock });
 
+        // OSS-2027 — the error result answers the changes before the refetch: it does not move the
+        // order on, and is not shown with the preview of the remaining change
+        expect(view.onResolve).not.toHaveBeenCalled();
         expect((await view.requests()).slice(3)).toEqual(['preview mug=7', 'preview mug=7']);
         await view.release(3, 4);
         expect(view.preview()).toBe('15500 from request 3');
+        expect(view.rejection()).toBeNull();
+        expect(view.confirmEnabled()).toBe(true);
     });
 
     it('keeps the preview when the confirmation fails without a refetch', async () => {
@@ -520,6 +599,415 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         await view.release(3, 4);
         expect(view.preview()).toMatch(/from request 3$/);
         expect(view.confirmEnabled()).toBe(true);
+    });
+
+    // OSS-2027 — an error result of the confirmation was treated as a modified order
+    describe('a confirmation which returns an error result', () => {
+        it('does not move the order on, shows the error and keeps the preview to confirm again', async () => {
+            const view = await previewOfBoth();
+            const confirmed = view.confirm();
+
+            await view.settle(2, { result: insufficientStock });
+            await confirmed;
+
+            expect(view.onResolve).not.toHaveBeenCalled();
+            expect(view.rejection()).toContain('Failed to modify order');
+            expect(view.rejection()).toContain(notEnoughStock);
+            // The server message says that items were added, but the server saved nothing
+            expect(view.rejection()).not.toContain('added');
+            expect(view.preview()).toBe('15500 from request 0');
+            expect(view.confirmEnabled()).toBe(true);
+            // No new preview: nothing was saved
+            expect(await view.requests()).toHaveLength(3);
+        });
+
+        it('shows the server message of another error result', async () => {
+            const view = await previewOfBoth();
+            view.confirm();
+
+            await view.settle(2, { result: orderLimit });
+
+            expect(view.onResolve).not.toHaveBeenCalled();
+            expect(view.rejection()).toContain('Failed to modify order');
+            expect(view.rejection()).toContain(orderLimit.modifyOrder.message);
+            expect(view.confirmEnabled()).toBe(true);
+        });
+
+        it('shows the problems of a pricing estimate error', async () => {
+            const view = await previewOfBoth();
+            view.confirm();
+
+            await view.settle(2, { result: pricingEstimate });
+
+            expect(view.onResolve).not.toHaveBeenCalled();
+            expect(view.rejection()).toContain(pricingEstimate.modifyOrder.message);
+            expect(view.rejection()).toContain('No price for the mug');
+        });
+
+        it('sends the same modification again, and moves the order on once when it is saved', async () => {
+            const view = await previewOfBoth();
+            const rejected = view.confirm();
+            await view.settle(2, { result: insufficientStock });
+            await rejected;
+            expect(view.rejection()).toContain(notEnoughStock);
+
+            const saved = view.confirm();
+            expect(await view.requests()).toHaveLength(4);
+            // Not while the same modification is sent again
+            expect(view.rejection()).toBeNull();
+            expect(view.inputs()[3]).toEqual(view.inputs()[2]);
+            await view.release(3);
+            await saved;
+
+            expect(view.onResolve).toHaveBeenCalledTimes(1);
+            expect(view.onResolve).toHaveBeenCalledWith(15500 - 2000);
+            expect(view.rejection()).toBeNull();
+        });
+
+        it('keeps the discount choice and sends it again', async () => {
+            const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }), { divergent: true });
+            view.edit('shirt', 12);
+            view.edit('mug', 7);
+            view.render({ open: true });
+            await view.release(0, 1);
+            act(() => fireEvent.click(getByText(view.container, 'Keep the discounts')));
+            view.confirm();
+
+            await view.settle(2, { result: insufficientStock });
+
+            expect(view.onResolve).not.toHaveBeenCalled();
+            expect(view.rejection()).toContain(notEnoughStock);
+            expect(view.preview()).toBe('15400 from request 1');
+            expect(view.confirmEnabled()).toBe(true);
+            view.confirm();
+            expect(await view.requests()).toHaveLength(4);
+            expect(view.inputs()[3].options.freezePromotions).toBe(true);
+            expect(view.inputs()[3]).toEqual(view.inputs()[2]);
+        });
+
+        it('keeps the refunds and sends them again', async () => {
+            const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
+            view.edit('shirt', 1);
+            view.edit('mug', 1);
+            view.render({ open: true });
+            await view.release(0, 1);
+            const refund = getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
+            act(() => fireEvent.change(refund, { target: { value: '4500' } }));
+            view.confirm();
+
+            await view.settle(2, { result: insufficientStock });
+
+            expect(view.onResolve).not.toHaveBeenCalled();
+            expect(view.rejection()).toContain(notEnoughStock);
+            expect(getByLabelText<HTMLInputElement>(view.container, 'Refund amount').value).toBe('4500');
+            expect(view.confirmEnabled()).toBe(true);
+            view.confirm();
+            expect(await view.requests()).toHaveLength(4);
+            expect(view.inputs()[3].refunds).toEqual([{ paymentId: 'p1', amount: 4500, reason: '' }]);
+            expect(view.inputs()[3]).toEqual(view.inputs()[2]);
+        });
+
+        it('shows no error or refunds of the changes before a refetch', async () => {
+            const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
+            view.edit('shirt', 1);
+            view.edit('mug', 1);
+            view.render({ open: true });
+            await view.release(0, 1);
+            const refund = getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
+            act(() => fireEvent.change(refund, { target: { value: '4500' } }));
+            view.confirm();
+            await view.settle(2, { result: insufficientStock });
+            expect(view.rejection()).toContain(notEnoughStock);
+
+            // The refetch saved the shirt change: the error answers both changes
+            const before = view.alertCount();
+            view.render({ order: savedOrder({ shirt: 1, mug: 2 }, { payments: [payment] }) });
+            // Not even in the commit before the previews are sent again
+            expect(view.alertsSince(before)).not.toContain('order-modification-confirm-error');
+            expect(view.rejection()).toBeNull();
+            expect(view.confirmEnabled()).toBe(false);
+            expect((await view.requests()).slice(3)).toEqual(['preview mug=1', 'preview mug=1']);
+            await view.release(3, 4);
+
+            expect(view.preview()).toBe('1500 from request 3');
+            expect(view.rejection()).toBeNull();
+            expect(getByLabelText<HTMLInputElement>(view.container, 'Refund amount').value).toBe('0');
+            expect(view.confirmEnabled()).toBe(false);
+        });
+
+        it('scrolls the dialog to each error result', async () => {
+            const view = await previewOfBoth();
+            const region = view.container.querySelector('[data-testid=preview]')?.parentElement;
+            expect(region).toBeDefined();
+            // The region starts 100px down the viewport and is scrolled 500px down, to Confirm. The error
+            // is at the start of its content, so above the visible area.
+            let scrollTop = 500;
+            Object.defineProperty(region, 'scrollTop', {
+                configurable: true,
+                get: () => scrollTop,
+                set: (value: number) => (scrollTop = value),
+            });
+            const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+                this: Element,
+            ) {
+                const top =
+                    this === region
+                        ? 100
+                        : this.querySelector('[data-testid=order-modification-confirm-error]')
+                          ? 100 - scrollTop
+                          : 0;
+                return { top } as DOMRect;
+            });
+            onTestFinished(() => rects.mockRestore());
+
+            view.confirm();
+            await view.settle(2, { result: insufficientStock });
+            expect(scrollTop).toBe(0);
+
+            scrollTop = 500;
+            view.confirm();
+            await view.settle(3, { result: orderLimit });
+            expect(view.rejection()).toContain(orderLimit.modifyOrder.message);
+            expect(scrollTop).toBe(0);
+        });
+
+        it('keeps the focus on Confirm while the modification is sent, and confirms again from it', async () => {
+            const view = await previewOfBoth();
+            const confirm = view.confirmButton()!;
+            act(() => confirm.focus());
+
+            view.confirm();
+            expect(await view.requests()).toHaveLength(3);
+            // Focusable but inert: a second Enter or click sends nothing
+            expect(confirm.disabled).toBe(false);
+            expect(confirm.getAttribute('aria-disabled')).toBe('true');
+            expect(document.activeElement).toBe(confirm);
+            expect(view.confirm()).toBeUndefined();
+            expect(await view.requests()).toHaveLength(3);
+
+            await view.settle(2, { result: insufficientStock });
+            expect(view.rejection()).toContain(notEnoughStock);
+            expect(document.activeElement).toBe(confirm);
+            expect(view.confirmEnabled()).toBe(true);
+            view.confirm();
+            expect(await view.requests()).toHaveLength(4);
+        });
+
+        it('takes Confirm out of the tab order when it is disabled for another reason', async () => {
+            const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
+            view.edit('shirt', 1);
+            view.render({ open: true });
+            // While the previews load
+            expect(view.confirmButton()?.disabled).toBe(true);
+            expect(view.confirmButton()?.hasAttribute('aria-disabled')).toBe(false);
+            await view.release(0, 1);
+            // Until the refund is entered
+            expect(view.confirmButton()?.disabled).toBe(true);
+            expect(view.confirmButton()?.hasAttribute('aria-disabled')).toBe(false);
+        });
+
+        // OSS-2027 — Confirm lost the focus to the page when a refetch replaced the preview while
+        // the modification was sent
+        describe('when a refetch replaces the preview while the modification is sent', () => {
+            const title = (view: { container: HTMLElement }) =>
+                getByRole(view.container, 'heading', { name: 'Preview order modifications' });
+
+            async function confirmFromKeyboard() {
+                const view = await previewOfBoth();
+                act(() => view.confirmButton()!.focus());
+                view.confirm();
+                expect(await view.requests()).toHaveLength(3);
+                return view;
+            }
+
+            it('moves the focus once to the title, and never to the new Confirm', async () => {
+                const view = await confirmFromKeyboard();
+                const heading = title(view);
+                const focusins: Element[] = [];
+                const record = (event: FocusEvent) => focusins.push(event.target as Element);
+                document.addEventListener('focusin', record);
+                onTestFinished(() => document.removeEventListener('focusin', record));
+
+                view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+                expect(document.activeElement).toBe(heading);
+                // Out of the tab order, and Enter on it sends nothing
+                expect(heading.tabIndex).toBe(-1);
+                act(() => fireEvent.keyDown(heading, { key: 'Enter' }));
+                expect(await view.requests()).toHaveLength(3);
+
+                await view.settle(2, { result: insufficientStock });
+                expect(document.activeElement).toBe(heading);
+                expect(view.rejection()).toBeNull();
+                expect((await view.requests()).slice(3)).toEqual(['preview mug=7', 'preview mug=7']);
+                expect(document.activeElement).toBe(heading);
+
+                await view.release(3, 4);
+                expect(view.preview()).toBe('15500 from request 3');
+                expect(view.confirmEnabled()).toBe(true);
+                expect(document.activeElement).toBe(heading);
+                expect(focusins).toEqual([heading]);
+                expect(view.onResolve).not.toHaveBeenCalled();
+            });
+
+            it('keeps the focus on the title when the new preview needs the refunds again', async () => {
+                const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
+                view.edit('shirt', 1);
+                view.edit('mug', 1);
+                view.render({ open: true });
+                await view.release(0, 1);
+                const refund = getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
+                act(() => fireEvent.change(refund, { target: { value: '4500' } }));
+                act(() => view.confirmButton()!.focus());
+                view.confirm();
+                expect(await view.requests()).toHaveLength(3);
+
+                view.render({ order: savedOrder({ shirt: 1, mug: 2 }, { payments: [payment] }) });
+                expect(document.activeElement).toBe(title(view));
+                await view.settle(2, { result: insufficientStock });
+                await view.release(3, 4);
+
+                expect(view.preview()).toBe('1500 from request 3');
+                expect(getByLabelText<HTMLInputElement>(view.container, 'Refund amount').value).toBe('0');
+                expect(view.confirmButton()?.disabled).toBe(true);
+                expect(document.activeElement).toBe(title(view));
+            });
+
+            it('keeps the focus on the title when the modification is saved', async () => {
+                const view = await confirmFromKeyboard();
+                view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+                expect(document.activeElement).toBe(title(view));
+
+                await view.settle(2, {
+                    result: { modifyOrder: { ...savedOrder({ shirt: 12, mug: 7 }), __typename: 'Order' } },
+                });
+
+                expect(view.onResolve).toHaveBeenCalledTimes(1);
+                expect(document.activeElement).toBe(title(view));
+                // No preview for the refetch after the confirmation
+                expect(await view.requests()).toHaveLength(3);
+            });
+
+            it('leaves the focus where the administrator moved it', async () => {
+                const view = await confirmFromKeyboard();
+                const cancel = getByText(view.container, 'Cancel');
+                act(() => cancel.focus());
+
+                view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+                await view.settle(2, { result: insufficientStock });
+                await view.release(3, 4);
+
+                expect(document.activeElement).toBe(cancel);
+            });
+
+            it('moves no focus when the dialog closed before the refetch', async () => {
+                const view = await confirmFromKeyboard();
+                view.render({ open: false });
+                view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+                expect(document.activeElement).toBe(document.body);
+
+                await view.settle(2, { result: insufficientStock });
+                view.render({ open: true });
+                await view.release(3, 4);
+                expect(document.activeElement).toBe(document.body);
+                expect(view.rejection()).toBeNull();
+            });
+
+            it('moves no focus for a refetch when no modification is sent', async () => {
+                const view = await previewOfBoth();
+                const confirm = view.confirmButton()!;
+                act(() => confirm.focus());
+
+                view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+                await view.release(2, 3);
+
+                expect(view.preview()).toBe('15500 from request 2');
+                expect(document.activeElement).not.toBe(title(view));
+            });
+
+            it('keeps the focus on Confirm for a refetch which returns the same order', async () => {
+                const view = await confirmFromKeyboard();
+                const confirm = view.confirmButton()!;
+                view.render({ order: savedOrder({ shirt: 1, mug: 2 }) });
+                expect(document.activeElement).toBe(confirm);
+
+                await view.settle(2, { result: insufficientStock });
+                expect(view.rejection()).toContain(notEnoughStock);
+                expect(document.activeElement).toBe(confirm);
+            });
+        });
+
+        it('shows no error when the preview opens again', async () => {
+            const view = await previewOfBoth();
+            view.confirm();
+            await view.settle(2, { result: insufficientStock });
+            expect(view.rejection()).toContain(notEnoughStock);
+
+            view.render({ open: false });
+            view.render({ open: true });
+
+            expect(view.rejection()).toBeNull();
+            expect(view.preview()).toBe('15500 from request 0');
+            expect(view.confirmEnabled()).toBe(true);
+        });
+
+        it('shows no error with the preview of a later change', async () => {
+            const view = await previewOfBoth();
+            view.confirm();
+            await view.settle(2, { result: insufficientStock });
+            expect(view.rejection()).toContain(notEnoughStock);
+
+            view.render({ open: false });
+            view.edit('mug', 9);
+            view.render({ open: true });
+            expect(view.rejection()).toBeNull();
+            await view.release(3, 4);
+
+            expect(view.preview()).toMatch(/from request 3$/);
+            expect(view.rejection()).toBeNull();
+            expect(view.confirmEnabled()).toBe(true);
+        });
+    });
+
+    describe('a preview which fails', () => {
+        it('shows the stock error of a preview, and cannot be confirmed', async () => {
+            const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }));
+            view.edit('shirt', 12);
+            view.render({ open: true });
+
+            await view.settle(0, { result: insufficientStock });
+            await view.release(1);
+
+            expect(view.previewError()).toContain(notEnoughStock);
+            expect(view.previewError()).not.toContain('added');
+            expect(view.rejection()).toBeNull();
+            expect(view.preview()).toBeNull();
+            expect(view.confirmEnabled()).toBe(false);
+        });
+
+        it('shows the problems of a pricing estimate error of a preview', async () => {
+            const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }));
+            view.edit('shirt', 12);
+            view.render({ open: true });
+
+            await view.settle(0, { result: pricingEstimate });
+            await view.release(1);
+
+            expect(view.previewError()).toContain(pricingEstimate.modifyOrder.message);
+            expect(view.previewError()).toContain('No price for the mug');
+            expect(view.confirmEnabled()).toBe(false);
+        });
+
+        it('shows the message of a preview request which fails', async () => {
+            const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }));
+            view.edit('shirt', 12);
+            view.render({ open: true });
+
+            await view.settle(0, { error: new Error('Network error') });
+            await view.release(1);
+
+            expect(view.previewError()).toContain('Network error');
+            expect(view.confirmEnabled()).toBe(false);
+        });
     });
 
     // OSS-2023 — removing the last coupon code here also removed a code which a refetch had added
@@ -602,4 +1090,43 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             );
         },
     );
+});
+
+// The dialog relies on this: the design-system button, disabled with focusableWhenDisabled, keeps the
+// focus and ignores clicks and keys.
+describe('Button disabled with focusableWhenDisabled', () => {
+    it('keeps the focus and does nothing on a click, Enter or Space', async () => {
+        const { Button } = await vi.importActual<typeof import('@/vdb/components/ui/button.js')>(
+            '@/vdb/components/ui/button.js',
+        );
+        vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+        const container = document.body.appendChild(document.createElement('div'));
+        const root = createRoot(container);
+        onTestFinished(() => {
+            act(() => root.unmount());
+            container.remove();
+            vi.unstubAllGlobals();
+        });
+        const onClick = vi.fn();
+        act(() =>
+            root.render(
+                <Button type="button" onClick={onClick} disabled focusableWhenDisabled>
+                    Confirm
+                </Button>,
+            ),
+        );
+        const button = getByRole(container, 'button');
+        act(() => button.focus());
+
+        act(() => {
+            fireEvent.click(button);
+            fireEvent.keyDown(button, { key: 'Enter' });
+            fireEvent.keyUp(button, { key: ' ' });
+        });
+
+        expect(onClick).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(button);
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(button.tabIndex).toBe(0);
+    });
 });

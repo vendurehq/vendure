@@ -4790,6 +4790,10 @@ msgstr "प्रशासक सफलतापूर्वक सिर्ज�
 #~ msgid "variants"
 #~ msgstr "भेरियन्टहरू"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "There is not enough stock for the requested quantity."
+msgstr "अनुरोध गरिएको मात्राका लागि पर्याप्त स्टक छैन।"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -5556,6 +5560,7 @@ msgstr ""
 #~ msgstr "मेटाउने पुष्टि गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "अर्डर परिमार्जन गर्न असफल"
 

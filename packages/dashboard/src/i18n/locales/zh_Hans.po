@@ -4790,6 +4790,10 @@ msgstr "成功创建管理员"
 #~ msgid "variants"
 #~ msgstr "变体"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "There is not enough stock for the requested quantity."
+msgstr "库存不足，无法满足所需数量。"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -5556,6 +5560,7 @@ msgstr ""
 #~ msgstr "确认删除"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "修改订单失败"
 

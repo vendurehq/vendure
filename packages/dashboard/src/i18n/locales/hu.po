@@ -4780,6 +4780,10 @@ msgstr "A rendszergazda sikeresen létrehozva"
 #~ msgid "variants"
 #~ msgstr "variáns"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "There is not enough stock for the requested quantity."
+msgstr "Nincs elegendő készlet a kért mennyiséghez."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -5546,6 +5550,7 @@ msgstr ""
 #~ msgstr "Törlés megerősítése"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Megrendelés módosítása sikertelen"
 
