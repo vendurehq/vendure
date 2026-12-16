@@ -1,4 +1,4 @@
-import { HistoryEntryType } from '@vendure/common/lib/generated-types';
+import { HistoryEntryType, OrderType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
@@ -448,26 +448,29 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         );
                     }
                     // A variant can be on several lines, for example a paid line and a free gift
-                    // of the same variant, so the stock is checked against their total.
-                    const quantityByVariant = new Map<
+                    // of the same variant, so the stock is checked against their total per offer
+                    // (variant + Seller, or null for the Store's own offer).
+                    const quantityByOffer = new Map<
                         string,
-                        { variant: ProductVariant; quantity: number }
+                        { variant: ProductVariant; sellerId: ID | null; quantity: number }
                     >();
                     for (const line of order.lines) {
-                        const key = String(line.productVariantId);
-                        const entry = quantityByVariant.get(key);
-                        quantityByVariant.set(key, {
+                        const sellerId = line.sellerId ?? null;
+                        const key = `${String(line.productVariantId)}:${sellerId == null ? '' : String(sellerId)}`;
+                        const entry = quantityByOffer.get(key);
+                        quantityByOffer.set(key, {
                             variant: line.productVariant,
+                            sellerId,
                             quantity: (entry?.quantity ?? 0) + line.quantity,
                         });
                     }
                     const variantsWithInsufficientSaleableStock: ProductVariant[] = [];
-                    for (const { variant, quantity } of quantityByVariant.values()) {
+                    for (const { variant, sellerId, quantity } of quantityByOffer.values()) {
                         const availableStock = await productVariantService.getSaleableStockLevel(
                             stockCtx,
                             variant,
                             // The Order's own stock reservations do not compete with it
-                            { lockStockLevels, orderId: order.id },
+                            { lockStockLevels, orderId: order.id, sellerId: sellerId ?? undefined },
                         );
                         if (quantity > availableStock) {
                             variantsWithInsufficientSaleableStock.push(variant);
@@ -477,9 +480,9 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         return ctx.translate(
                             'message.cannot-transition-to-payment-due-to-insufficient-stock',
                             {
-                                productVariantNames: variantsWithInsufficientSaleableStock
-                                    .map(v => v.name)
-                                    .join(', '),
+                                productVariantNames: unique(
+                                    variantsWithInsufficientSaleableStock.map(v => v.name),
+                                ).join(', '),
                             },
                         );
                     }
@@ -513,7 +516,9 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     }
                 }
             }
-            if (options.checkFulfillmentStates !== false) {
+            // Aggregate Orders have no direct Fulfillments (Fulfillments live on the SellerOrders),
+            // so direct fulfillment-line checks do not apply to them.
+            if (options.checkFulfillmentStates !== false && order.type !== OrderType.Aggregate) {
                 if (toState === 'PartiallyShipped') {
                     const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
                     if (!orderItemsArePartiallyShipped(orderWithFulfillments)) {

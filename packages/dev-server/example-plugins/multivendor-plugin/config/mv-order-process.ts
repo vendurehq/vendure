@@ -3,6 +3,8 @@ import { ID } from '@vendure/common/lib/shared-types';
 import {
     idsAreEqual,
     InternalServerError,
+    isGraphQlErrorResult,
+    Logger,
     Order,
     orderItemsAreDelivered,
     orderItemsArePartiallyDelivered,
@@ -10,6 +12,7 @@ import {
     orderItemsAreShipped,
     OrderProcess,
     OrderService,
+    OrderState,
     RequestContext,
     RequestContextService,
     TransactionalConnection,
@@ -68,32 +71,55 @@ export const multivendorOrderProcess: OrderProcess<any> = {
     },
     async onTransitionEnd(fromState, toState, data) {
         const { ctx, order } = data;
-        if (order.type === OrderType.Seller) {
-            const aggregateOrder = await orderService.getAggregateOrder(ctx, order);
+        if (order.type === OrderType.Seller && order.aggregateOrderId != null) {
+            if (order.storeId == null) {
+                throw new InternalServerError(`Order ${String(order.id)} has no Store`);
+            }
+            // A context of the seller Order's Store, which also holds the aggregate Order. The
+            // current context may be that of the Seller's admin, which can't read or update the
+            // aggregate Order.
+            const storeCtx = await requestContextService.create({
+                apiType: 'admin',
+                store: order.storeId,
+                ctx,
+                req: ctx.req,
+                languageCode: ctx.languageCode,
+                session: ctx.session,
+            });
+            const aggregateOrder = await orderService.getAggregateOrder(storeCtx, order);
             if (aggregateOrder) {
-                // A context of the aggregate Order's Store, which also holds the seller Orders. The
-                // current context may be that of the Seller's admin, which can't update the
-                // aggregate Order.
-                if (aggregateOrder.storeId == null) {
-                    throw new InternalServerError(`Order ${String(aggregateOrder.id)} has no Store`);
-                }
-                const storeCtx = await requestContextService.forStore(ctx, aggregateOrder.storeId);
-
                 // This part is responsible for automatically updating the state of the aggregate Order
                 // based on the fulfillment state of all the associated seller Orders.
-                const otherSellerOrders = (await orderService.getSellerOrders(ctx, aggregateOrder)).filter(
-                    so => !idsAreEqual(so.id, order.id),
-                );
+                const otherSellerOrders = (
+                    await orderService.getSellerOrders(storeCtx, aggregateOrder)
+                ).filter(so => !idsAreEqual(so.id, order.id));
 
                 const sellerOrderStates = [...otherSellerOrders.map(so => so.state), toState];
+                let targetState: OrderState | undefined;
                 if (sellerOrderStates.every(state => state === 'Shipped')) {
-                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'Shipped');
+                    targetState = 'Shipped';
                 } else if (sellerOrderStates.every(state => state === 'Delivered')) {
-                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'Delivered');
+                    targetState = 'Delivered';
                 } else if (sellerOrderStates.some(state => state === 'Delivered')) {
-                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'PartiallyDelivered');
+                    targetState = 'PartiallyDelivered';
                 } else if (sellerOrderStates.some(state => state === 'Shipped')) {
-                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'PartiallyShipped');
+                    targetState = 'PartiallyShipped';
+                }
+                if (targetState && targetState !== aggregateOrder.state) {
+                    const result = await orderService.transitionToState(
+                        storeCtx,
+                        aggregateOrder.id,
+                        targetState,
+                    );
+                    if (isGraphQlErrorResult(result)) {
+                        Logger.error(
+                            `Failed to transition aggregate Order ${String(aggregateOrder.id)} from "${aggregateOrder.state}" to "${targetState}": ${result.message}`,
+                            'MultivendorOrderProcess',
+                        );
+                        throw new InternalServerError(
+                            `Failed to transition aggregate Order ${String(aggregateOrder.id)} to "${targetState}": ${result.message}`,
+                        );
+                    }
                 }
             }
         }
