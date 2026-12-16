@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TAX_RATES_QUERY_KEY, VariantPriceDetail } from './variant-price-detail.js';
 
 const scopeState = vi.hoisted(() => ({
-    market: { defaultTaxZone: { id: 'zone-1' } } as { defaultTaxZone: { id: string } } | undefined,
+    market: { defaultTaxZone: { id: 'zone-1' }, currencyCode: 'USD' },
     store: undefined,
     isLoading: false,
 }));
@@ -44,14 +44,14 @@ vi.mock('@lingui/react', () => ({
 }));
 
 const rates = [
-    { value: 20, zone: { id: 'zone-1' }, category: { id: 'standard' } },
-    { value: 5, zone: { id: 'zone-2' }, category: { id: 'standard' } },
+    { enabled: true, value: 20, zone: { id: 'zone-1' }, category: { id: 'standard' } },
+    { enabled: true, value: 5, zone: { id: 'zone-2' }, category: { id: 'standard' } },
 ];
 
 function render(taxRates?: typeof rates, priceIncludesTax = false) {
     const queryClient = new QueryClient();
     if (taxRates) {
-        queryClient.setQueryData(TAX_RATES_QUERY_KEY, { taxRates: { items: taxRates } });
+        queryClient.setQueryData([...TAX_RATES_QUERY_KEY, undefined], { taxRates: { items: taxRates } });
     }
     return renderToStaticMarkup(
         <QueryClientProvider client={queryClient}>
@@ -89,6 +89,14 @@ describe('VariantPriceDetail', () => {
         expect(markup).toContain('money:1200');
         expect(markup).toContain('including 20% tax');
         expect(markup).not.toContain('skeleton');
+    });
+
+    it('distinguishes a missing, disabled or ambiguous rate from an actual zero rate', () => {
+        for (const data of [[], [{ ...rates[0], enabled: false }], [rates[0], rates[0]]]) {
+            expect(render(data)).toContain('Tax estimate unavailable');
+            expect(render(data)).not.toContain('0% tax');
+        }
+        expect(render([{ ...rates[0], value: 0 }])).toContain('including 0% tax');
     });
 
     it('shows the price as the gross price when prices include tax', () => {
