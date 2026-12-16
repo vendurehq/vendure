@@ -1,14 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import {
-    BuyerPricePreviewMarketPriceInput,
-    CreatePriceListEntryInput,
-    CurrencyCode,
-    PriceListEntryType,
-} from '@vendure/common/lib/generated-types';
+import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { DataSource, EntityMetadata } from 'typeorm';
 
-import { RequestContext, RequestContextScope } from '../../../api/common/request-context';
+import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
 import { escapeTablePath } from '../../../connection/escape-table-path';
@@ -19,7 +14,7 @@ import { PriceListTarget } from '../../../entity/price-list/price-list-target.en
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
-import type { Zone } from '../../../entity/zone/zone.entity';
+import { PricePreviewContext } from '../price-preview/preview-context';
 
 import {
     buildMultiSellerCatalogPriceListResolutionSql,
@@ -28,48 +23,6 @@ import {
     PriceListResolverNames,
     PriceListResolverTable,
 } from './price-list-resolver-sql';
-
-/** @internal */
-export interface EntryChange {
-    priceListId: ID;
-    productVariantId: ID;
-    minQuantity: number;
-    entry?: CreatePriceListEntryInput;
-    list?: PriceList;
-}
-
-interface PreviewInput {
-    now: Date;
-    sellerId?: ID | null;
-    listings: Map<string, ID>;
-    destinationCountryCode?: string | null;
-    changes: EntryChange[];
-    marketPrices: BuyerPricePreviewMarketPriceInput[];
-}
-
-interface ResolvedSource {
-    price: number;
-    pricesIncludeTax: boolean | null;
-    priceListId: ID | null;
-    minQuantity: number | null;
-}
-
-/**
- * One isolated buyer, offer and destination. The proposed calculation never shares a
- * variant or a request cache with the current calculation. No Order or Session is needed.
- * @internal
- */
-export class PricePreviewContext extends RequestContext {
-    readonly preview: PreviewInput & {
-        sources: Map<string, ResolvedSource>;
-        taxes: Map<string, { zone: Zone; countryCode?: string }>;
-    };
-
-    constructor(scope: RequestContextScope, input: PreviewInput) {
-        super({ ...scope, apiType: 'shop', isAuthorized: false, authorizedAsOwnerOnly: false });
-        this.preview = { ...input, sources: new Map(), taxes: new Map() };
-    }
-}
 
 /**
  * @description

@@ -160,7 +160,11 @@ input BuyerPricePreviewSelectionInput {
     salesChannelId: ID!
     "Omit for the shop's own offer."
     sellerId: ID
-    "Omit for a buyer without a Customer."
+    """
+    Omit for a buyer without a Customer. Provide companyId only when a configured company
+    buyer target can independently list that Customer's memberships in a sessionless Shop
+    context without the claimed Company. An unverified Company rejects the whole request.
+    """
     buyer: PurchasableBuyerInput
     quantity: Int! = 1
     "Shipping country for tax estimation. Omit to use the Market defaults."

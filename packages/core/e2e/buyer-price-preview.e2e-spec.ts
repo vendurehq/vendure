@@ -11,9 +11,12 @@ import {
 } from '@vendure/common/lib/generated-types';
 import {
     AddressBasedTaxZoneStrategy,
+    Buyer,
     ConfigService,
+    defaultBuyerTargetStrategies,
     mergeConfig,
     PriceListEntry,
+    RequestContext,
     TransactionalConnection,
 } from '@vendure/core';
 import {
@@ -90,6 +93,16 @@ const amount = (productVariantId: string, price: number, minQuantity = 1) => ({
 });
 
 describe('Admin buyer price preview', () => {
+    let customerId: string;
+    let otherCustomerId: string;
+    const companyTargets = vi.fn(async (ctx: RequestContext, buyer: Buyer) => {
+        // A probe that carries the administrator or trusts the claimed Company would
+        // accidentally grant both Customers access to these negotiated prices.
+        if (ctx.activeUserId != null || (await buyer.getCompany())) {
+            return [71, 72];
+        }
+        return String(await buyer.getCustomerId()) === customerId?.slice(2) ? [71] : [];
+    });
     const queries: string[] = [];
     const logger: TypeOrmLogger = {
         logQuery: sql => queries.push(sql),
@@ -101,6 +114,12 @@ describe('Admin buyer price preview', () => {
     };
     const config = mergeConfig(testConfig(), {
         plugins: [TestBuyerVisibilityPlugin],
+        catalogOptions: {
+            buyerTargetStrategies: [
+                ...defaultBuyerTargetStrategies,
+                { type: 'company', entityIds: true, getTargetIds: companyTargets, hasTarget: () => true },
+            ],
+        },
         taxOptions: { taxZoneStrategy: new AddressBasedTaxZoneStrategy() },
     });
     const { server, adminClient, shopClient } = createTestEnvironment({
@@ -109,7 +128,6 @@ describe('Admin buyer price preview', () => {
     });
     let storeId: string;
     let salesChannelId: string;
-    let customerId: string;
     let baseId: string;
     let de: string;
     let at: string;
@@ -155,8 +173,9 @@ describe('Admin buyer price preview', () => {
         `);
         storeId = activeScope.store.id;
         salesChannelId = activeScope.salesChannel.id;
-        const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 1 } });
+        const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 2 } });
         customerId = customers.items[0].id;
+        otherCustomerId = customers.items[1].id;
         const { countries } = await adminClient.query(getCountryListDocument, {});
         const country = Object.fromEntries(countries.items.map(c => [c.code, c.id]));
         const { zones } = await adminClient.query(getZonesDocument, {});
@@ -449,6 +468,42 @@ describe('Admin buyer price preview', () => {
             expect(JSON.stringify(custom)).not.toContain('secret');
         } finally {
             options.productVariantBuyerPriceStrategy = strategy;
+        }
+    });
+
+    it('verifies Company membership for the Customer alone in the selected sessionless Shop context', async () => {
+        const companyId = 'T_71';
+        const list = await storeList('company', 5, {
+            marketIds: [at],
+            targets: [{ type: 'company', targetId: companyId }],
+        });
+        await adminClient.query(upsertEntriesDocument, {
+            priceListId: list,
+            entries: [amount('T_2', 5050)],
+        });
+        const item = selection(at, 'T_2');
+        companyTargets.mockClear();
+        const [member] = await preview([{ ...item, buyer: { customerId, companyId } }]);
+        const [probe, identity] = companyTargets.mock.calls[0];
+        expect(probe.apiType).toBe('shop');
+        expect(probe.session).toBeUndefined();
+        expect(probe.activeUserId).toBeUndefined();
+        expect([probe.storeId, probe.marketId, probe.salesChannelId].map(id => `T_${id}`)).toEqual([
+            storeId, at, salesChannelId,
+        ]);
+        expect(`T_${await identity.getCustomerId()}`).toBe(customerId);
+        expect(await identity.getCompany()).toBeUndefined();
+        expect(member.current).toMatchObject({ amount: 5050, priceListId: list });
+        expect(companyTargets.mock.calls.length).toBeGreaterThan(1);
+        expect(String((await companyTargets.mock.calls[1][1].getCompany())?.id)).toBe('71');
+
+        for (const buyer of [{ customerId: otherCustomerId, companyId }, { customerId, companyId: 'T_72' }]) {
+            companyTargets.mockClear();
+            await expect(preview([{ ...item, buyer }])).rejects.toThrow();
+            expect(companyTargets).toHaveBeenCalledTimes(1);
+            const [context, customer] = companyTargets.mock.calls[0];
+            expect(context.activeUserId).toBeUndefined();
+            expect(await customer.getCompany()).toBeUndefined();
         }
     });
 

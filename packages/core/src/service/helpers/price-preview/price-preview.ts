@@ -35,11 +35,13 @@ import { BuyerIdentityService } from '../../services/buyer-identity.service';
 import { BuyerTargetService } from '../../services/buyer-target.service';
 import { ProductVariantService } from '../../services/product-variant.service';
 import { TaxRateService } from '../../services/tax-rate.service';
-import { EntryChange, PRICE_LIST_RESOLUTION_QUANTITIES, PricePreviewContext } from '../price-list-resolver/price-list-resolver';
+import { PRICE_LIST_RESOLUTION_QUANTITIES } from '../price-list-resolver/price-list-resolver';
 import { assertPriceListEntryRules } from '../price-list/price-list-rules';
 import { findInCatalogOfRead } from '../utils/owner-assignment';
 import { isReadableOwned, isVisibleInStore } from '../utils/owner-scope';
 import { canAccessStore } from '../utils/store-of-input';
+
+import { EntryChange, PricePreviewContext } from './preview-context';
 
 const MAX_SELECTIONS = 100;
 const MAX_CONTEXTS = 10;
@@ -213,8 +215,20 @@ export class PricePreview {
             if (buyer.companyId != null) {
                 // Core has no Company. Only accept a membership independently supplied by a
                 // configured target strategy for this Customer, without the claimed Company.
-                const targets = await this.buyerTargetService.getTargetKeys(scoped, identity);
-                requireAccess(targets.some(t => t.type === 'company' && idsAreEqual(t.targetId, buyer.companyId)));
+                const probe = new RequestContext({
+                    apiType: 'shop',
+                    store,
+                    market,
+                    salesChannel,
+                    isAuthorized: false,
+                    authorizedAsOwnerOnly: false,
+                });
+                const customerOnly = this.buyerIdentityService.forCustomer(probe, customer.id);
+                requireAccess(await customerOnly.getCustomer());
+                const targets = await this.buyerTargetService.getTargetKeys(probe, customerOnly);
+                requireAccess(
+                    targets.some(t => t.type === 'company' && idsAreEqual(t.targetId, buyer.companyId)),
+                );
             }
         }
         const ids = [...new Set(selections.map(s => s.productVariantId))];
@@ -278,6 +292,7 @@ export class PricePreview {
         }
         requireAccess(ctx.userHasPermissions(updateLists));
         const lists = await this.loadLists(ctx, groups, changes.map(c => c.priceListId));
+        const validated = [];
         for (const change of changes) {
             const { priceListId, productVariantId, minQuantity, entry } = change;
             addKey(entryKey(change), productVariantId, minQuantity);
@@ -305,6 +320,7 @@ export class PricePreview {
             } else if (minQuantity < 1) {
                 throw new UserInputError('error.price-list-entry-min-quantity');
             }
+            validated.push({ ...change, list });
         }
         if (input.removals?.length) {
             const count = await this.connection.getRepository(ctx, PriceListEntry).count({
@@ -316,7 +332,7 @@ export class PricePreview {
                 throw new UserInputError('error.price-list-entries-not-found');
             }
         }
-        return changes.map(change => ({ ...change, list: lists.get(String(change.priceListId)) }));
+        return validated;
     }
 
     /** Fetch only the requested owners and IDs. Never enumerate a Store's contracts. */
@@ -368,7 +384,7 @@ export class PricePreview {
     private async evaluate(
         group: PreviewGroup,
         now: Date,
-        changes: EntryChange[],
+        changes: PricePreviewContext['preview']['changes'],
         marketPrices: NonNullable<BuyerPricePreviewInput['newMarketPrices']>,
     ) {
         const { store, market, salesChannel, listings, selections } = group;
@@ -378,7 +394,7 @@ export class PricePreview {
             sellerId,
             listings,
             destinationCountryCode,
-            changes: changes.filter(change => change.list && inScope(group, change.list)),
+            changes: changes.filter(change => inScope(group, change.list)),
             marketPrices: marketPrices.filter(price => sellerId == null && idsAreEqual(price.storeId, store.id)),
         });
         const items = [...new Map(selections.map(s => [itemKey(s), s])).values()];
