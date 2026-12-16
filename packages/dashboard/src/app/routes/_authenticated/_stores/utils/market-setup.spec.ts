@@ -21,8 +21,9 @@ describe('Market setup', () => {
 
     it('falls back to the Store default only if allowed and never guesses the server order', () => {
         expect(channelDefault({ allowedMarkets: [], defaultMarket: null }, germany)).toEqual(germany);
+        expect(channelDefault({ allowedMarkets: [austria], defaultMarket: null }, germany)).toEqual(austria);
         expect(
-            channelDefault({ allowedMarkets: [austria, { id: '3' }], defaultMarket: null }, germany),
+            channelDefault({ allowedMarkets: [austria, { id: '3', code: 'CH' }], defaultMarket: null }, germany),
         ).toBeUndefined();
     });
 

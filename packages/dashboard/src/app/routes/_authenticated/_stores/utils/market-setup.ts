@@ -10,9 +10,10 @@ export function validateSetupSearch(search: Record<string, unknown>): { storeId?
     };
 }
 
+type Market = { id: string; code: string };
 type Channel = {
-    allowedMarkets: { id: string }[];
-    defaultMarket?: { id: string; code: string } | null;
+    allowedMarkets: Market[];
+    defaultMarket?: Market | null;
 };
 
 export function allowsMarket(channel: Channel, marketId: string) {
@@ -20,10 +21,13 @@ export function allowsMarket(channel: Channel, marketId: string) {
 }
 
 // The order of the allowedMarkets relation is not the Market resolution order.
-// When neither default is allowed we can explain the fallback, but can't name it.
-export function channelDefault(channel: Channel, storeDefault: { id: string; code: string }) {
+// Only name the first allowed Market when there's a single choice.
+export function channelDefault(channel: Channel, storeDefault: Market) {
     if (channel.defaultMarket && allowsMarket(channel, channel.defaultMarket.id)) {
         return channel.defaultMarket;
     }
-    return allowsMarket(channel, storeDefault.id) ? storeDefault : undefined;
+    if (allowsMarket(channel, storeDefault.id)) {
+        return storeDefault;
+    }
+    return channel.allowedMarkets.length === 1 ? channel.allowedMarkets[0] : undefined;
 }

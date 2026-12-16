@@ -76,8 +76,9 @@ export function StoreSalesChannelsTable({
                 <>
                     <p className="text-foreground-secondary">
                         <Trans>
-                            By default, the storefront must select an allowed Market by code. Without a code,
-                            the channel's default applies, regardless of the buyer's country.
+                            By default, the buyer's country does not select a Market. Without a Market code,
+                            Vendure tries the channel default, then the Store default. If neither is allowed,
+                            it uses the first allowed Market.
                         </Trans>
                     </p>
                     <div className="flex flex-wrap items-center gap-3">

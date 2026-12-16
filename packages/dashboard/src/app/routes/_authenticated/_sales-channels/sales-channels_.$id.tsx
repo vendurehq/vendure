@@ -159,8 +159,8 @@ function SalesChannelDetailPage() {
                             label={<Trans>Default market</Trans>}
                             description={
                                 <Trans>
-                                    When the storefront sends no Market code, this channel uses its default
-                                    even if the buyer chooses a different country.
+                                    Choose an allowed Market for visits without a Market code. Leave blank
+                                    to use the Store default if allowed, or the first allowed Market.
                                 </Trans>
                             }
                             render={({ field }) => (
