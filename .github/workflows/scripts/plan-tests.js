@@ -143,19 +143,27 @@ const DASHBOARD_AREAS = {
 /** A file in a Dashboard route folder, from the package folder. The group captures the area. */
 const DASHBOARD_AREA_PATH = /^src\/app\/routes\/_authenticated\/_([\w-]+)\//;
 
+/** The local actions in `.github/actions` that the focused test jobs run. */
+const TEST_ACTIONS = ['setup', 'restore-nx-cache'];
 /**
- * Files that change no product code and no test: CI files, documentation, and the Markdown files
- * at the root. The focused plan gives them no jobs, and does not give them to Nx: Nx counts a
- * change to a workflow as a change to every project with an e2e target.
+ * Files that change no product code and no test: the files in `.github` except `TEST_ACTIONS`,
+ * documentation, and the Markdown files at the root. The focused plan gives them no jobs, and
+ * does not give them to Nx: Nx counts a change to a workflow as a change to every project with an
+ * e2e target. The `detect changes` job tests the workflow scripts. The fixtures and the Verdaccio
+ * config are for Publish & Install, which runs on the push to major.
  */
-const INERT = /^(?:\.github\/|docs\/|[^/]+\.md$)/;
+const INERT = new RegExp(
+    String.raw`^(?:\.github/(?!actions/(?:${TEST_ACTIONS.join('|')})/)|docs/|[^/]+\.md$)`,
+);
 /**
  * A unit test file, outside the `e2e` folder of a package. Its own package runs it, so it changes
  * no other package and no e2e test.
  */
 const UNIT_SPEC = /(?<!\.e2e)\.spec(?:-d)?\.[cm]?[jt]sx?$|\/__snapshots__\//;
 /** The files that both the core and the Dashboard smoke tests depend on. */
-const ROOT_INPUTS = /^(?:bun\.lock|package\.json|bunfig\.toml|tsconfig\.json)$/;
+const ROOT_INPUTS = new RegExp(
+    String.raw`^(?:bun\.lock|package\.json|bunfig\.toml|tsconfig\.json|\.github/actions/(?:${TEST_ACTIONS.join('|')})/.+)$`,
+);
 /** The packages that core builds on. A change to them runs the core smoke test. */
 const CORE_INPUTS = /^(?:packages\/(?:common|testing)\/|tools\/e2e\/)/;
 /** A Dashboard Playwright spec, from the package folder. */
@@ -217,21 +225,21 @@ function existingSpecs(packageDir, specs) {
 /**
  * @param {string} key
  * @param {string} inPackage A changed spec, from the package folder.
- * @param {boolean} deleted
+ * @param {string} status The git status of the spec. A deleted spec (`D`) runs nothing.
  * @returns {E2eRule}
  */
-function specRule(key, inPackage, deleted) {
-    return deleted ? { unmapped: true } : { key, specs: [checkPath(inPackage)] };
+function specRule(key, inPackage, status) {
+    return status === 'D' ? { unmapped: true } : { key, specs: [checkPath(inPackage)] };
 }
 
 /**
  * @param {string} inPackage A changed file in packages/dashboard.
- * @param {boolean} deleted
+ * @param {string} status
  * @returns {E2eRule}
  */
-function dashboardRule(inPackage, deleted) {
+function dashboardRule(inPackage, status) {
     if (PLAYWRIGHT_SPEC.test(inPackage)) {
-        return specRule(PLAYWRIGHT, inPackage, deleted);
+        return specRule(PLAYWRIGHT, inPackage, status);
     }
     if (inPackage.startsWith('plugin/')) {
         return { key: DASHBOARD, all: true };
@@ -242,12 +250,12 @@ function dashboardRule(inPackage, deleted) {
 /**
  * @param {string} name A project with an e2e target, except the Dashboard.
  * @param {string} inPackage A changed file of the project.
- * @param {boolean} deleted
+ * @param {string} status
  * @returns {E2eRule}
  */
-function packageRule(name, inPackage, deleted) {
+function packageRule(name, inPackage, status) {
     if (inPackage.endsWith('.e2e-spec.ts')) {
-        return specRule(name, inPackage, deleted);
+        return specRule(name, inPackage, status);
     }
     if (name === CORE) {
         return { key: CORE, specs: existingSpecs('packages/core', coreAreaSpecs(inPackage)) };
@@ -262,7 +270,6 @@ function packageRule(name, inPackage, deleted) {
  * @returns {E2eRule[]}
  */
 function e2eRules({ status, file }, { name, inPackage }, e2eProjects) {
-    const deleted = status === 'D';
     if (ROOT_INPUTS.test(file)) {
         return [{ key: CORE }, { key: PLAYWRIGHT }];
     }
@@ -270,10 +277,10 @@ function e2eRules({ status, file }, { name, inPackage }, e2eProjects) {
         return [{ key: CORE }];
     }
     if (name === DASHBOARD) {
-        return [dashboardRule(inPackage, deleted)];
+        return [dashboardRule(inPackage, status)];
     }
     if (e2eProjects.includes(name)) {
-        return [packageRule(name, inPackage, deleted)];
+        return [packageRule(name, inPackage, status)];
     }
     return [{ unmapped: true }];
 }
@@ -499,15 +506,31 @@ function describeFocused(plan) {
 function listProjects(nxCommand, target, files) {
     // Runs the Nx CLI with the current Node binary, so that the command does not depend on PATH.
     const args = [require.resolve('nx/bin/nx.js'), 'show', 'projects', '--withTarget', target, '--json'];
+    let input;
     if (nxCommand === 'affected') {
         args.push('--affected');
         if (files) {
-            args.push(`--files=${files.join(',')}`);
+            args.push('--stdin');
+            input = stdinFileList(files);
         }
     } else if (nxCommand !== 'run-many') {
         throw new Error(`Unknown Nx command "${nxCommand}". Use "affected" or "run-many".`);
     }
-    return JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8' }));
+    return JSON.parse(execFileSync(process.execPath, args, { encoding: 'utf8', input }));
+}
+
+/**
+ * Nx reads the changed files of `--stdin` one on each line. Standard input has no size limit,
+ * unlike one argument, and keeps the commas and spaces that `--files` reads as separators.
+ * @param {string[]} files
+ * @returns {string}
+ */
+function stdinFileList(files) {
+    const broken = files.find(file => file.includes('\n'));
+    if (broken !== undefined) {
+        throw new Error(`Nx cannot read the changed file ${JSON.stringify(broken)}: it has a line break.`);
+    }
+    return files.map(file => `${file}\n`).join('');
 }
 
 /** @param {string} packageDir */
@@ -614,8 +637,10 @@ module.exports = {
     planFocused,
     planTests,
     planUnit,
+    listProjects,
     CORE_AREAS,
     CORE_SHARDS,
     DASHBOARD_AREAS,
     SMOKE,
+    TEST_ACTIONS,
 };

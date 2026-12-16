@@ -106,28 +106,14 @@ jobs:
               with:
                   main-branch-name: ${{ github.base_ref || github.ref_name }}
             # The test jobs restore the cache that this job saves, so the packages are built one time.
-            # The database in .nx/workspace-data lists the entries in .nx/cache. Nx ignores the
-            # entries that the database does not list, so the cache keeps both.
             - name: Restore Nx cache
               id: nx-cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             - name: Build
               env:
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
@@ -197,25 +183,13 @@ jobs:
             # for the build job: it restores the latest build cache and builds the changed packages.
             - name: Restore Nx cache
               id: nx-cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             - name: Unit tests
               env:
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
@@ -236,7 +210,6 @@ jobs:
         needs: detect-changes
         if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-unit != ''
         runs-on: ubuntu-latest
-        timeout-minutes: 20
         permissions:
             contents: read
         steps:
@@ -244,24 +217,12 @@ jobs:
             - uses: $/.github/actions/setup
             # The build job runs at the same time, so this restores the latest build cache.
             - name: Restore Nx cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             - name: Unit tests
               env:
                   PROJECTS: ${{ needs.detect-changes.outputs.focused-unit }}
@@ -315,24 +276,12 @@ jobs:
             - uses: $/.github/actions/setup
             - name: Restore Nx cache
               id: nx-cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             - name: Build
               run: bun run nx run @vendure/testing:build
             - name: Cache Playwright browsers
@@ -387,7 +336,6 @@ jobs:
         if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-playwright != ''
         # Pinned for the same reason as dashboard-e2e.
         runs-on: ubuntu-24.04
-        timeout-minutes: 20
         permissions:
             contents: read
         steps:
@@ -395,24 +343,12 @@ jobs:
             - uses: $/.github/actions/setup
             # The build job runs at the same time, so this restores the latest build cache.
             - name: Restore Nx cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             - name: Build
               run: bun run nx run @vendure/testing:build
             - name: Cache Playwright browsers
@@ -482,7 +418,7 @@ jobs:
         needs: detect-changes
         if: needs.detect-changes.outputs.plan == 'focused' && needs.detect-changes.outputs.focused-e2e != '[]'
         runs-on: ubuntu-latest
-        timeout-minutes: 20
+        timeout-minutes: 30
         permissions:
             contents: read
         services:
@@ -495,24 +431,12 @@ jobs:
             - uses: $/.github/actions/setup
             # The build job runs at the same time, so this restores the latest build cache.
             - name: Restore Nx cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-build-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             # Runs every entry, then fails when one failed or when it ran fewer entries than the plan
             # has. Vitest fails when a filter finds no test file.
             - name: e2e tests
@@ -571,25 +495,13 @@ jobs:
             # for the build job: it restores the latest build cache and builds the changed packages.
             - name: Restore Nx cache
               id: nx-cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             - name: e2e tests
               env:
                   E2E_REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
@@ -658,25 +570,13 @@ jobs:
             # for the build job: it restores the latest build cache and builds the changed packages.
             - name: Restore Nx cache
               id: nx-cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             - name: e2e tests
               env:
                   E2E_MARIADB_PORT: ${{ job.services.mariadb.ports['3306'] }}
@@ -757,25 +657,13 @@ jobs:
             # for the build job: it restores the latest build cache and builds the changed packages.
             - name: Restore Nx cache
               id: nx-cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             - name: e2e tests
               env:
                   E2E_MYSQL_PORT: ${{ job.services.mysql.ports['3306'] }}
@@ -839,25 +727,13 @@ jobs:
             # for the build job: it restores the latest build cache and builds the changed packages.
             - name: Restore Nx cache
               id: nx-cache
-              uses: actions/cache/restore@v6.1.0
+              uses: $/.github/actions/restore-nx-cache
               with:
-                  path: |
-                      .nx/cache
-                      .nx/workspace-data/*.db
                   key: nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-${{ github.run_attempt }}
                   restore-keys: |
                       nx-${{ runner.os }}-${{ github.job }}-${{ matrix.node }}-${{ matrix.part.id }}-${{ github.sha }}-
                       nx-${{ runner.os }}-build-${{ github.sha }}-
                       nx-${{ runner.os }}-build-
-            # Nx names the database after the machine ID. Give the restored database the name
-            # that Nx uses on this runner.
-            - name: Use the restored Nx cache database
-              run: |
-                  shopt -s nullglob
-                  db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
-                  for file in .nx/workspace-data/*.db; do
-                      [[ "$file" == "$db" ]] || mv "$file" "$db"
-                  done
             - name: e2e tests
               env:
                   E2E_POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}

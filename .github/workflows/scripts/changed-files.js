@@ -46,7 +46,7 @@ function git(args, input) {
  */
 function resolveCommit(ref) {
     // git reads one revision from each line of standard input.
-    if (typeof ref !== 'string' || !ref || /[\s]/.test(ref)) {
+    if (typeof ref !== 'string' || !ref || /\s/.test(ref)) {
         throw new Error(`"${ref}" is not a ref name that the script accepts.`);
     }
     const [id, type] = git(['cat-file', '--batch-check=%(objectname) %(objecttype)'], `${ref}^{commit}\n`)

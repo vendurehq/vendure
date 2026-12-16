@@ -6,17 +6,19 @@ const path = require('node:path');
 const test = require('node:test');
 
 const { checkPlan, planDashboardE2e } = require('./dashboard-e2e-plan');
-const { commitId, listChanges, parseNameStatus, resolveCommit } = require('./changed-files');
+const { commitId, parseNameStatus, resolveCommit } = require('./changed-files');
 const {
     CORE_AREAS,
     CORE_SHARDS,
     DASHBOARD_AREAS,
     describeFocused,
+    listProjects,
     planE2e,
     planFocused,
     planTests,
     planUnit,
     SMOKE,
+    TEST_ACTIONS,
 } = require('./plan-tests');
 
 const root = path.join(__dirname, '../../..');
@@ -215,14 +217,18 @@ const changed = (...files) => files.map(file => (typeof file === 'string' ? { st
 const none = { build: [], unit: [], e2e: [], playwright: [], deferred: [], unmapped: [] };
 const dashboardDeferred = ['@vendure/dashboard:e2e', '@vendure/dashboard Playwright'];
 
-test('a change to workflows, workflow scripts or documents gets no jobs and is not given to Nx', () => {
+test('a change to workflows, workflow scripts, other actions, fixtures or documents gets no jobs and is not given to Nx', () => {
     nxCalls.length = 0;
     assert.deepEqual(
         planFocused(
             changed(
                 '.github/workflows/build_and_test.yml',
                 '.github/workflows/scripts/plan-tests.js',
-                '.github/actions/setup/action.yml',
+                '.github/workflows/fixtures/self-hosted-app/src/index.ts',
+                '.github/workflows/verdaccio/config.yaml',
+                '.github/actions/deploy-vercel/action.yml',
+                '.github/actions/setup-other/action.yml',
+                '.github/ISSUE_TEMPLATE/bug_report.md',
                 'CONTRIBUTING.md',
                 'docs/docs/guides/getting-started.mdx',
             ),
@@ -487,6 +493,51 @@ test('the smoke spec runs only when the change selects no other spec of the proj
     assert.deepEqual(dashboard.e2e, [{ project: '@vendure/core', files: SMOKE.core }]);
     assert.deepEqual(dashboard.playwright, ['e2e/tests/settings/zones.spec.ts']);
     assert.deepEqual(dashboard.deferred.at(-1), '@vendure/dashboard Playwright');
+});
+
+test('a change to a local action that the test jobs run runs both smoke specs', () => {
+    for (const action of TEST_ACTIONS) {
+        const plan = planFocused(changed(`.github/actions/${action}/action.yml`), nx);
+        assert.deepEqual(
+            plan,
+            {
+                ...none,
+                e2e: [{ project: '@vendure/core', files: SMOKE.core }],
+                playwright: [SMOKE.playwright],
+                deferred: ['@vendure/dashboard Playwright'],
+            },
+            action,
+        );
+    }
+});
+
+// The focused plan treats the other files in .github as inert. A new local action in a job of a
+// pull request to major must be added to TEST_ACTIONS.
+test('TEST_ACTIONS lists the local actions of the jobs that a pull request to major runs', () => {
+    const workflow = fs.readFileSync(path.join(root, '.github/workflows/build_and_test.yml'), 'utf8');
+    const jobs = workflow.split(/^ {4}(?=[\w-]+:$)/m);
+    const used = new Set();
+    for (const job of jobs.filter(text => /^(?:build|focused-[\w-]+):$/m.test(text.split('\n')[0]))) {
+        for (const [, action] of job.matchAll(/uses: \$\/\.github\/actions\/([\w-]+)/g)) {
+            used.add(action);
+        }
+    }
+    assert.deepEqual([...used].sort(), [...TEST_ACTIONS].sort());
+});
+
+// Nx reads the changed files from standard input. One argument would fail for a large diff (the
+// limit for one argument on Linux is 128 KiB), and --files splits paths at commas and spaces.
+test('listProjects gives Nx a large list of changed files, with commas and spaces in paths', () => {
+    const padding = Array.from(
+        { length: 2000 },
+        (_, i) => `packages/harden-plugin/src/generated/${'x'.repeat(100)}-${i}.ts`,
+    );
+    const files = [...padding, 'packages/email-plugin/src/a b,c.ts'];
+    assert.ok(files.join(',').length > 128 * 1024);
+    const projects = listProjects('affected', 'build', files);
+    assert.ok(projects.includes('@vendure/harden-plugin'), projects.join());
+    assert.ok(projects.includes('@vendure/email-plugin'), projects.join());
+    assert.throws(() => listProjects('affected', 'build', ['packages/core/src/a\nb.ts']), /line break/);
 });
 
 test('every area maps to existing paths and specs', () => {
@@ -896,14 +947,53 @@ test('the changed files come from NUL separated output, also for paths with tabs
     for (const invalid of ['M\0a.ts', 'M\0a.ts\0D\0', 'R100\0a.ts\0b.ts\0', 'M\0\0', 'M\ta.ts\n']) {
         assert.throws(() => parseNameStatus(invalid), /git diff gave/, JSON.stringify(invalid));
     }
-    const base = execFileSync('git', ['rev-parse', 'HEAD~1'], { encoding: 'utf8' }).trim();
-    const expected = execFileSync('git', ['diff', '--name-only', '--no-renames', base, 'HEAD'], {
-        encoding: 'utf8',
-    })
-        .split('\n')
-        .filter(Boolean);
+});
+
+// listChanges runs git in the repository of its own file. A copy in a temporary repository lists
+// the changes of fixed commits, not of the pull request that runs the test.
+test('listChanges lists each changed file once, with its exact path, and a rename as deleted and added', () => {
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-changed-files-'));
+    const run = args =>
+        execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.invalid', ...args], {
+            cwd: repo,
+            encoding: 'utf8',
+        });
+    const write = (file, content) => {
+        fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+        fs.writeFileSync(path.join(repo, file), content);
+    };
+    const scripts = path.join(repo, '.github/workflows/scripts');
+    fs.mkdirSync(scripts, { recursive: true });
+    fs.copyFileSync(path.join(__dirname, 'changed-files.js'), path.join(scripts, 'changed-files.js'));
+    run(['init', '--quiet']);
+    write('kept.ts', 'a');
+    write('gone.ts', 'a');
+    write('old name.ts', 'a\n'.repeat(20));
+    run(['add', '--all']);
+    run(['commit', '--quiet', '-m', 'base']);
+    const base = run(['rev-parse', 'HEAD']).trim();
+    write('kept.ts', 'b');
+    fs.rmSync(path.join(repo, 'gone.ts'));
+    fs.renameSync(path.join(repo, 'old name.ts'), path.join(repo, 'new name.ts'));
+    for (const file of ['über/naïve.ts', 'tab\there.ts', 'com,ma.ts', 'new\nline.ts', 'café/日本.ts']) {
+        write(file, 'a');
+    }
+    run(['add', '--all']);
+    run(['commit', '--quiet', '-m', 'head']);
+    const { listChanges: listFixtureChanges } = require(path.join(scripts, 'changed-files.js'));
+    const byFile = (a, b) => a.file.localeCompare(b.file);
     assert.deepEqual(
-        listChanges(base).map(change => change.file),
-        expected,
+        listFixtureChanges(base).sort(byFile),
+        [
+            { status: 'D', file: 'gone.ts' },
+            { status: 'M', file: 'kept.ts' },
+            { status: 'A', file: 'new name.ts' },
+            { status: 'D', file: 'old name.ts' },
+            { status: 'A', file: 'über/naïve.ts' },
+            { status: 'A', file: 'tab\there.ts' },
+            { status: 'A', file: 'com,ma.ts' },
+            { status: 'A', file: 'new\nline.ts' },
+            { status: 'A', file: 'café/日本.ts' },
+        ].sort(byFile),
     );
 });
