@@ -1,13 +1,16 @@
-import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
+import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
 import { act, type ComponentType, Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { Route } from './orders_.$id_.modify.js';
 
 const mocks = vi.hoisted(() => ({
     orderId: 'A',
     query: vi.fn(),
+    // The order query of the order routes
+    orderQuery: vi.fn(),
     orderTableProps: undefined as any,
     surchargeFormProps: undefined as any,
     summaryProps: undefined as any,
@@ -39,7 +42,10 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
 vi.mock('@lingui/react', () => ({ Trans: () => null, useLingui: () => ({ _: () => '' }) }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: mocks.query } }));
 vi.mock('@/vdb/framework/page/use-detail-page.js', () => ({
-    getDetailQueryOptions: () => ({ queryKey: ['order'] }),
+    getDetailQueryOptions: (_document: unknown, variables: { id: string }) => ({
+        queryKey: ['order'],
+        queryFn: () => mocks.orderQuery(variables.id),
+    }),
     useDetailPage: ({ params }: { params: { id: string } }) => ({
         form: {},
         submitHandler: vi.fn(),
@@ -135,9 +141,8 @@ describe('ModifyOrderPage', () => {
      */
     const savedAs = (
         input: object,
-        { priceDifference = 100, couponCodes = [] as string[], settled = false, order = {} as object } = {},
+        { couponCodes = [] as string[], settled = false, order = {} as object } = {},
     ) => ({
-        priceDifference,
         input,
         order: { id: 'A', couponCodes, modifications: [{ id: 'm1', isSettled: settled }], ...order },
     });
@@ -415,8 +420,9 @@ describe('ModifyOrderPage', () => {
             const input = mocks.previewDialogProps.modifyOrderInput;
             const renders = mocks.previewDialogRenders.length;
             mocks.transition.transitionToState.mockResolvedValue(undefined);
-            // The refetch returns the saved modification, no longer in the Modifying state
-            vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(async () => {
+            // The order, which holds the saved modification and moved on, is refetched while the page
+            // leaves for it
+            mocks.navigate.mockImplementationOnce(async () => {
                 mocks.entities.A = orderA(12, ['SAVE'], 'ArrangingAdditionalPayment');
                 root.render(page());
             });
@@ -428,23 +434,6 @@ describe('ModifyOrderPage', () => {
             // The page leaves for the order, with the preview still open and nothing to change
             expect(mocks.navigate).toHaveBeenCalledTimes(1);
             expect(after.at(-1)?.open).toBe(true);
-        });
-
-        // OSS-2028 — the locked preview stayed open for good when leaving for the order failed
-        it('leaves for the order while the order is still refetched', async () => {
-            await refetch(orderA(1));
-            adjustShirt(12);
-            openPreview();
-            const input = mocks.previewDialogProps.modifyOrderInput;
-            mocks.transition.transitionToState.mockResolvedValue(undefined);
-            vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(new Promise(() => {}));
-
-            act(() => {
-                void mocks.previewDialogProps.onResolve(savedAs(input));
-            });
-            await act(async () => {});
-
-            expect(mocks.navigate).toHaveBeenCalledWith({ to: '/orders/$id', params: { id: 'A' } });
         });
 
         it('closes the spent preview when leaving for the order fails', async () => {
@@ -465,7 +454,108 @@ describe('ModifyOrderPage', () => {
             expect(mocks.transition.selectNextState).not.toHaveBeenCalled();
         });
 
-        // OSS-2028 — after a failed transition, the preview could send the saved changes again
+        describe('leaving for the order through the order routes', () => {
+            /**
+             * The order routes with their loaders, on the modify page of order A. After the save, the
+             * server returns the order from `serverOrder`. Each route load is recorded.
+             */
+            async function orderRoutes(serverOrder: () => Promise<object>) {
+                const { loadModifyingOrder, loadRegularOrder } = await vi.importActual<
+                    typeof import('./utils/order-detail-loaders.js')
+                >('./utils/order-detail-loaders.js');
+                const context = { queryClient };
+                // Each route load, and whether it loaded the page or redirected
+                const loads: string[] = [];
+                const recorded =
+                    (
+                        path: (id: string) => string,
+                        load: (ctx: typeof context, params: { id: string }) => Promise<unknown>,
+                    ) =>
+                    async ({ params }: { params: { id: string } }) => {
+                        try {
+                            const result = await load(context, params);
+                            loads.push(`${path(params.id)} loaded`);
+                            return result;
+                        } catch (error: any) {
+                            loads.push(`${path(params.id)} redirected to ${error?.options?.to ?? error}`);
+                            throw error;
+                        }
+                    };
+                const rootRoute = createRootRoute();
+                const orderRoute = createRoute({
+                    getParentRoute: () => rootRoute,
+                    path: '/orders/$id',
+                    loader: recorded(id => `/orders/${id}`, loadRegularOrder),
+                });
+                const modifyRoute = createRoute({
+                    getParentRoute: () => rootRoute,
+                    path: '/orders/$id/modify',
+                    loader: recorded(id => `/orders/${id}/modify`, loadModifyingOrder),
+                });
+                const router = createRouter({
+                    routeTree: rootRoute.addChildren([orderRoute, modifyRoute]),
+                    history: createMemoryHistory({ initialEntries: ['/orders/A/modify'] }),
+                });
+                mocks.orderQuery.mockResolvedValueOnce({ order: orderA(1) });
+                await router.load();
+                // The modify page observes the order, as useDetailPage does
+                const observer = new QueryObserver(queryClient, {
+                    queryKey: ['order'],
+                    queryFn: () => mocks.orderQuery('A'),
+                    staleTime: Infinity,
+                });
+                onTestFinished(observer.subscribe(() => {}));
+                mocks.orderQuery.mockImplementation(serverOrder);
+                mocks.navigate.mockImplementation(options => router.navigate(options));
+                onTestFinished(() => {
+                    mocks.navigate.mockReset();
+                    mocks.orderQuery.mockReset();
+                });
+                return { router, loads };
+            }
+            /** Saves a change to the shirt, which the transition moves on */
+            async function saveShirtChange() {
+                await refetch(orderA(1));
+                adjustShirt(12);
+                openPreview();
+                const input = mocks.previewDialogProps.modifyOrderInput;
+                mocks.transition.transitionToState.mockResolvedValue(undefined);
+                act(() => {
+                    void mocks.previewDialogProps.onResolve(savedAs(input));
+                });
+            }
+
+            it('loads the order page once, with the order the server returns after the save', async () => {
+                const { loads } = await orderRoutes(
+                    () =>
+                        new Promise(resolve =>
+                            setTimeout(
+                                () => resolve({ order: orderA(12, [], 'ArrangingAdditionalPayment') }),
+                                20,
+                            ),
+                        ),
+                );
+
+                await saveShirtChange();
+                await act(() =>
+                    vi.waitFor(() => expect(loads.length).toBeGreaterThan(1), { timeout: 3_000 }),
+                );
+
+                // The order page takes the order from the server, which is no longer being modified
+                expect(loads).toEqual(['/orders/A/modify loaded', '/orders/A loaded']);
+            });
+
+            it('leaves for the order while the order does not load', async () => {
+                await orderRoutes(() => new Promise(() => {}));
+
+                await saveShirtChange();
+                await act(async () => {});
+
+                expect(mocks.navigate).toHaveBeenCalledWith({ to: '/orders/$id', params: { id: 'A' } });
+            });
+        });
+
+        // A saved modification leaves the pending changes, also when the order cannot move on
         describe('a saved modification', () => {
             const surcharge = { description: 'Fee', sku: '', price: 1200, priceIncludesTax: false };
             const variant = {
@@ -514,20 +604,18 @@ describe('ModifyOrderPage', () => {
             }
 
             it.each([
-                { priceDifference: 100, transition: () => mocks.transition.transitionToState },
-                { priceDifference: -100, transition: () => mocks.transition.transitionToPreModifyingState },
+                { settled: false, transition: () => mocks.transition.transitionToState },
+                { settled: true, transition: () => mocks.transition.transitionToPreModifyingState },
             ])(
-                'drops the saved changes and closes the preview when the order cannot move on ($priceDifference)',
-                async ({ priceDifference, transition }) => {
+                'drops the saved changes and closes the preview when the order cannot move on (settled: $settled)',
+                async ({ settled, transition }) => {
                     const sent = await previewSurchargeAndItem();
                     transition().mockResolvedValue('Failed to fetch');
                     // The refetch never returns
                     const refetchOrder = heldRefetch();
 
                     await act(async () => {
-                        void mocks.previewDialogProps.onResolve(
-                            savedAs(sent, { settled: priceDifference < 0 }),
-                        );
+                        void mocks.previewDialogProps.onResolve(savedAs(sent, { settled }));
                         await vi.waitFor(() => expect(refetchOrder.invalidate).toHaveBeenCalled(), {
                             timeout: 5_000,
                         });
@@ -565,13 +653,12 @@ describe('ModifyOrderPage', () => {
             it('keeps the saved modification in the preview while the order moves on, until the page leaves', async () => {
                 const sent = await previewSurchargeAndItem();
                 const settleTransition = heldTransition(mocks.transition.transitionToState);
-                const refetchOrder = heldRefetch();
                 const renders = mocks.previewDialogRenders.length;
 
                 act(() => {
                     void mocks.previewDialogProps.onResolve(savedAs(sent));
                 });
-                // The dialog keeps the preview it confirmed. The saved changes left the pending ones.
+                // The dialog keeps the preview it confirmed. The saved changes are no longer pending.
                 expect(mocks.previewDialogProps.open).toBe(true);
                 expect(
                     mocks.previewDialogRenders.slice(renders).every(r => r.modifyOrderInput === sent),
@@ -584,16 +671,18 @@ describe('ModifyOrderPage', () => {
                 expect(mocks.previewDialogProps.open).toBe(true);
                 expect(previewButton().disabled).toBe(true);
 
-                await settleTransition(undefined);
-                await vi.waitFor(() => expect(refetchOrder.invalidate).toHaveBeenCalled(), {
-                    timeout: 5_000,
+                // The order, which moved on, is refetched while the page leaves for it
+                mocks.navigate.mockImplementationOnce(async () => {
+                    mocks.entities.A = { ...orderWithShirt(), state: 'ArrangingAdditionalPayment' };
+                    root.render(page());
                 });
+                await settleTransition(undefined);
+
+                expect(mocks.navigate).toHaveBeenCalledWith({ to: '/orders/$id', params: { id: 'A' } });
                 expect(
                     mocks.previewDialogRenders.slice(renders).every(r => r.modifyOrderInput === sent),
                 ).toBe(true);
-                await refetchOrder.finish({ ...orderWithShirt(), state: 'ArrangingAdditionalPayment' });
-                // The page leaves for the order. Until then, nothing can be changed and lost.
-                expect(mocks.navigate).toHaveBeenCalledWith({ to: '/orders/$id', params: { id: 'A' } });
+                // Until the page leaves, nothing can be changed and lost
                 expect(mocks.previewDialogProps.open).toBe(true);
                 expect(mocks.previewDialogProps.modifyOrderInput).toBe(sent);
                 expect(previewButton().disabled).toBe(true);
@@ -641,7 +730,7 @@ describe('ModifyOrderPage', () => {
                 expect(mocks.previewDialogProps.open).toBe(true);
                 expect(previewButton().disabled).toBe(true);
 
-                // Rejected: the preview stays, and closes as before
+                // Rejected: the preview stays open, and Escape closes it
                 act(() => mocks.previewDialogProps.onConfirmingChange(false));
                 expect(mocks.previewDialogProps.open).toBe(true);
                 expect(previewButton().disabled).toBe(false);
@@ -706,7 +795,6 @@ describe('ModifyOrderPage', () => {
                     const settleTransition = heldTransition(transition());
                     const refetchOrder = heldRefetch();
                     const saved = savedAs(sent, {
-                        priceDifference: after - before,
                         settled,
                         order: { totalWithTax: after, lines },
                     });
@@ -766,9 +854,7 @@ describe('ModifyOrderPage', () => {
                 vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
 
                 await act(() =>
-                    mocks.previewDialogProps.onResolve(
-                        savedAs(sent, { priceDifference: 1200, order: { totalWithTax: 2200 } }),
-                    ),
+                    mocks.previewDialogProps.onResolve(savedAs(sent, { order: { totalWithTax: 2200 } })),
                 );
 
                 expect(mocks.orderTableProps.savedOrder).toBe(newer);
@@ -781,7 +867,6 @@ describe('ModifyOrderPage', () => {
                 mocks.transition.transitionToPreModifyingState.mockResolvedValue(undefined);
                 vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
                 const saved = savedAs(sent, {
-                    priceDifference: -500,
                     order: {
                         modifications: [
                             { id: 'm0', isSettled: false },
