@@ -72,6 +72,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 vi.mock('@lingui/react', () => ({
+    Trans: ({ message }: { message: string }) => message,
     useLingui: () => ({ i18n: { t: (value: string) => value } }),
 }));
 
