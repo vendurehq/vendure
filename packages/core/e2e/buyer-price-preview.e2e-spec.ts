@@ -12,6 +12,7 @@ import {
 import {
     AddressBasedTaxZoneStrategy,
     Buyer,
+    CacheService,
     ConfigService,
     defaultBuyerTargetStrategies,
     mergeConfig,
@@ -591,6 +592,57 @@ describe('Admin buyer price preview', () => {
         }
     });
 
+    it('resolves visibility independently of the shared Shop cache in every Market and channel', async () => {
+        const channel = await createSalesChannel(adminClient, { storeId, code: 'counter' });
+        await adminClient.query(gql`
+            mutation ($input: SetTestBuyerCatalogInput!) { setTestBuyerCatalog(input: $input) { id } }
+        `, { input: {
+            name: 'Restricted buyer', productVariantIds: ['T_2'],
+            targets: [{ type: 'customer', targetId: otherCustomerId.slice(2) }],
+        } });
+        const cache = server.app.get(CacheService);
+        const read = vi.spyOn(cache, 'get');
+        const write = vi.spyOn(cache, 'set');
+        const [strategy] = server.app.get(ConfigService).catalogOptions.buyerVisibilityStrategies;
+        const visibility = vi.spyOn(strategy, 'getVisibility');
+        try {
+            const buyer = { customerId: otherCustomerId };
+            const selections = [
+                selection(de),
+                selection(at),
+                { ...selection(de), buyer },
+                { ...selection(at), buyer },
+                { ...selection(de), buyer, salesChannelId: channel.id },
+            ];
+            const edits = { upserts: [{ priceListId: baseId, entry: amount('T_1', 14000) }] };
+            const first = await preview(selections, edits);
+            const reverse = await preview([...selections].reverse(), edits);
+            expect(reverse).toEqual([...first].reverse());
+            for (const i of [2, 3, 4]) {
+                for (const result of [first[i].current, first[i].proposed]) {
+                    expect(result).toMatchObject({
+                        reason: 'NOT_VISIBLE_TO_BUYER', isPurchasable: false, priceListId: null, amount: null,
+                    });
+                }
+            }
+            for (const i of [0, 1]) {
+                expect(first[i].current.isPurchasable).toBe(true);
+                expect(first[i].proposed.amount).toBe(14000);
+            }
+            expect(visibility).toHaveBeenCalled();
+            for (const [ctx, input] of visibility.mock.calls) {
+                expect(ctx.session).toBeUndefined();
+                expect(input.sellerId).toBeUndefined();
+            }
+            expect(read.mock.calls.some(([key]) => key.startsWith('buyer-visibility:'))).toBe(false);
+            expect(write.mock.calls.some(([key]) => key.startsWith('buyer-visibility:'))).toBe(false);
+        } finally {
+            visibility.mockRestore();
+            read.mockRestore();
+            write.mockRestore();
+        }
+    });
+
     it('checks Market, channel and buyer visibility before returning any price or negotiation details', async () => {
         const pos = await createSalesChannel(adminClient, { storeId, code: 'limited', assortment: 'ONLY' });
         await adminClient.query(gql`
@@ -618,10 +670,16 @@ describe('Admin buyer price preview', () => {
     });
 
     it('keeps two Store roles scoped and requires both list and buyer access', async () => {
-        const other = await createStore(adminClient, { code: 'unrelated', globalCatalog: 'ALL' });
+        const { createCustomerPool } = await adminClient.query(gql`
+            mutation { createCustomerPool(input: { code: "separate" }) { id } }
+        `);
+        const other = await createStore(adminClient, {
+            code: 'unrelated', globalCatalog: 'ALL', poolId: createCustomerPool.id,
+        });
         const channel = await createSalesChannel(adminClient, { storeId: other.storeId, code: 'unrelated-web' });
         const outside = { ...selection(other.defaultMarketId), storeId: other.storeId, salesChannelId: channel.id };
         expect((await preview([outside]))[0].storeId).toBe(other.storeId);
+        await expect(preview([{ ...outside, buyer: { customerId } }])).rejects.toThrow();
         const password = randomUUID();
         const emailAddress = `${randomUUID()}@example.com`;
         const { createRole } = await adminClient.query(createRoleDocument, {

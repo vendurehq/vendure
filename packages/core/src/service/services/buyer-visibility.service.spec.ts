@@ -7,6 +7,7 @@ import { VendureStartupError } from '../../common/error/vendure-startup-error';
 import { BuyerVisibilityStrategy } from '../../config/catalog/buyer-visibility-strategy';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
+import { PricePreviewContext } from '../helpers/price-preview/preview-context';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
 
@@ -361,6 +362,57 @@ describe('BuyerVisibilityService', () => {
                 authorizedAsOwnerOnly: false,
                 session: token ? ({ token } as any) : undefined,
             });
+
+        const preview = () =>
+            new PricePreviewContext(
+                {},
+                { now: new Date(), listings: new Map(), changes: [], marketPrices: [] },
+            );
+
+        it.each([undefined, 1])('keeps preview visibility request-local for Customer %s', async customerId => {
+            const strategyA = catalogs();
+            const { service, cache } = setUp([strategyA]);
+            const input = { buyer: buyer(customerId) };
+            const shop = () => contextOf('shop');
+            const original = await service.getVisibility(shop(), input);
+            expect(cache.set).toHaveBeenCalledTimes(1);
+            cache.get.mockClear();
+            cache.set.mockClear();
+            strategyA.getVisibility.mockClear();
+            // Simulate a change in membership while an earlier Shop result is still cached.
+            strategyA.getVisibility.mockResolvedValue({ unrestricted: false, keys: [] });
+            const current = preview();
+            const proposed = preview();
+            const results = await Promise.all([
+                service.isVisible(current, [1], input),
+                service.isVisible(current, [2], input),
+                service.isVisible(proposed, [1], { ...input, fresh: true }),
+                service.isVisible(proposed, [2], input),
+            ]);
+            expect(results).toEqual([[], [], [], []]);
+            expect(strategyA.getVisibility).toHaveBeenCalledTimes(2);
+            expect(cache.get).not.toHaveBeenCalled();
+            expect(cache.set).not.toHaveBeenCalled();
+
+            expect(await service.getVisibility(shop(), input)).toEqual(original);
+            expect(strategyA.getVisibility).toHaveBeenCalledTimes(2);
+            const refreshed = await service.getVisibility(shop(), { ...input, fresh: true });
+            expect(refreshed).not.toEqual(original);
+            expect(cache.set).toHaveBeenCalledTimes(1);
+            expect(await service.getVisibility(shop(), input)).toEqual(refreshed);
+            expect(strategyA.getVisibility).toHaveBeenCalledTimes(3);
+        });
+
+        it('does not seed shared visibility on a cold preview', async () => {
+            const strategyA = catalogs();
+            const { service, cache } = setUp([strategyA]);
+            await service.getVisibility(preview(), { buyer: buyer(1) });
+            expect(cache.get).not.toHaveBeenCalled();
+            expect(cache.set).not.toHaveBeenCalled();
+            await service.getVisibility(contextOf('shop'), { buyer: buyer(1) });
+            expect(strategyA.getVisibility).toHaveBeenCalledTimes(2);
+            expect(cache.set).toHaveBeenCalledTimes(1);
+        });
 
         it('shares one cache entry between the Shop API sessions of buyers without a Customer', async () => {
             // A cache entry for each guest session would fill the cache with crawler sessions
