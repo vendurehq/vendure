@@ -135,10 +135,12 @@ export class PricePreview {
         const now = new Date();
         const results = new Map<BuyerPricePreviewSelectionInput, BuyerPricePreview>();
         for (const group of groups) {
-            const current = await this.evaluate(group, now, [], []);
-            const proposed = changes.length || marketPrices.length
-                ? await this.evaluate(group, now, changes, marketPrices)
-                : undefined;
+            const [current, proposed] = await Promise.all([
+                this.evaluate(group, now, [], []),
+                changes.length || marketPrices.length
+                    ? this.evaluate(group, now, changes, marketPrices)
+                    : undefined,
+            ]);
             for (const selection of group.selections) {
                 const key = itemKey(selection);
                 results.set(selection, {
@@ -454,8 +456,8 @@ export class PricePreview {
                     : source.minQuantity == null
                       ? BuyerPricePreviewSource.PRICE_LIST_ADJUSTMENT
                       : BuyerPricePreviewSource.PRICE_LIST_ENTRY;
-                result.priceListId = source.priceListId;
-                result.minQuantity = source.minQuantity;
+                result.priceListId = source.priceListId ?? undefined;
+                result.minQuantity = source.minQuantity ?? undefined;
                 result.amount = source.price;
                 result.pricesIncludeTax = source.pricesIncludeTax ?? market.pricesIncludeTax;
             }
