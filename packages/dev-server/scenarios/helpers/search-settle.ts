@@ -1,12 +1,6 @@
 import { INestApplicationContext } from '@nestjs/common';
 import { JobState } from '@vendure/common/lib/generated-types';
-import {
-    ConfigService,
-    isInspectableJobQueueStrategy,
-    JobQueueService,
-    RequestContext,
-    SearchService,
-} from '@vendure/core';
+import { ConfigService, isInspectableJobQueueStrategy, JobQueueService, SearchService } from '@vendure/core';
 
 import { ScenarioContext } from '../types';
 
@@ -15,17 +9,17 @@ const DEFAULT_SETTLE_TIMEOUT_MS = 180_000;
 const DEFAULT_SETTLE_CONFIRM_MS = 250;
 const DEFAULT_SETTLE_POLL_MS = 100;
 
+const settledJobCountByApp = new WeakMap<INestApplicationContext, number>();
+
 /**
  * Flushes job buffers and waits until all jobs in the specified queues have settled
  * across a quiet confirmation window (exceeding DefaultSearchPlugin's 50ms scope buffer).
  */
-export async function waitForQueuesToSettle(
+async function waitForQueuesToSettle(
     app: INestApplicationContext,
     options?: {
         queueNames?: readonly string[];
         timeoutMs?: number;
-        confirmMs?: number;
-        pollMs?: number;
     },
 ): Promise<void> {
     const configService = app.get(ConfigService);
@@ -39,8 +33,6 @@ export async function waitForQueuesToSettle(
     const baseQueueNames = options?.queueNames ?? DEFAULT_SETTLE_QUEUES;
     const queueNames = baseQueueNames.map(name => `${prefix}${name}`);
     const timeoutMs = options?.timeoutMs ?? DEFAULT_SETTLE_TIMEOUT_MS;
-    const confirmMs = options?.confirmMs ?? DEFAULT_SETTLE_CONFIRM_MS;
-    const pollMs = options?.pollMs ?? DEFAULT_SETTLE_POLL_MS;
 
     await jobQueueService.flush();
 
@@ -65,7 +57,7 @@ export async function waitForQueuesToSettle(
         const now = Date.now();
         if (totalItems > 0) {
             lastActivity = now;
-        } else if (now - lastActivity >= confirmMs) {
+        } else if (now - lastActivity >= DEFAULT_SETTLE_CONFIRM_MS) {
             break;
         }
 
@@ -77,7 +69,7 @@ export async function waitForQueuesToSettle(
             );
         }
 
-        await new Promise(resolve => setTimeout(resolve, pollMs));
+        await new Promise(resolve => setTimeout(resolve, DEFAULT_SETTLE_POLL_MS));
     }
 
     const { totalItems: failedCount, items: failedJobs } = await jobQueueStrategy.findMany({
@@ -96,13 +88,13 @@ export async function waitForQueuesToSettle(
 }
 
 /**
- * Waits for collection filter jobs to commit, triggers a search reindex (globally by default),
- * and waits for all collection-filter and search-index jobs to settle cleanly before shutdown.
+ * Waits for collection filter jobs to commit, triggers a global search reindex (unless already
+ * settled on this app with no new collection/search jobs since), and waits for all
+ * collection-filter and search-index jobs to settle cleanly before shutdown.
  */
 export async function reindexAndSettleSearch(
     scenario: ScenarioContext,
     options?: {
-        requestCtx?: RequestContext;
         timeoutMs?: number;
     },
 ): Promise<void> {
@@ -116,14 +108,34 @@ export async function reindexAndSettleSearch(
         return remaining;
     };
 
-    await waitForQueuesToSettle(scenario.app, {
-        queueNames: ['apply-collection-filters'],
-        timeoutMs: remainingTimeout(),
-    });
+    const { jobQueueStrategy, prefix = '' } = scenario.app.get(ConfigService).jobQueueOptions;
+    if (!isInspectableJobQueueStrategy(jobQueueStrategy)) {
+        throw new Error('Cannot verify job queue settlement: configured JobQueueStrategy is not inspectable');
+    }
+    const prefixedSettleQueues = DEFAULT_SETTLE_QUEUES.map(name => `${prefix}${name}`);
+
+    const prevSettledCount = settledJobCountByApp.get(scenario.app);
+    if (prevSettledCount !== undefined) {
+        await waitForQueuesToSettle(scenario.app, {
+            queueNames: DEFAULT_SETTLE_QUEUES,
+            timeoutMs: remainingTimeout(),
+        });
+        const { totalItems } = await jobQueueStrategy.findMany({
+            filter: { queueName: { in: prefixedSettleQueues } },
+            take: 1,
+        });
+        if (totalItems === prevSettledCount) {
+            return;
+        }
+    } else {
+        await waitForQueuesToSettle(scenario.app, {
+            queueNames: ['apply-collection-filters'],
+            timeoutMs: remainingTimeout(),
+        });
+    }
 
     const searchService = scenario.app.get(SearchService);
-    const reindexCtx = options?.requestCtx ?? scenario.globalCtx;
-    const reindexJob = await searchService.reindex(reindexCtx);
+    const reindexJob = await searchService.reindex(scenario.globalCtx);
     if (reindexJob.state === JobState.FAILED || reindexJob.state === JobState.CANCELLED) {
         throw new Error(
             `Search reindex failed immediately (job=${String(reindexJob.id)}, state=${reindexJob.state}): ` +
@@ -136,12 +148,7 @@ export async function reindexAndSettleSearch(
         timeoutMs: remainingTimeout(),
     });
 
-    const { jobQueueStrategy } = scenario.app.get(ConfigService).jobQueueOptions;
-    if (
-        reindexJob.id != null &&
-        reindexJob.id !== 'buffered' &&
-        isInspectableJobQueueStrategy(jobQueueStrategy)
-    ) {
+    if (reindexJob.id != null && reindexJob.id !== 'buffered') {
         const settledReindex = await jobQueueStrategy.findOne(reindexJob.id);
         if (!settledReindex || settledReindex.state !== JobState.COMPLETED) {
             throw new Error(
@@ -150,4 +157,10 @@ export async function reindexAndSettleSearch(
             );
         }
     }
+
+    const { totalItems: settledCount } = await jobQueueStrategy.findMany({
+        filter: { queueName: { in: prefixedSettleQueues } },
+        take: 1,
+    });
+    settledJobCountByApp.set(scenario.app, settledCount);
 }
