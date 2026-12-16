@@ -614,6 +614,11 @@ export class RequestContext {
      * context every assignment, a global one too, counts only with the permissions which apply to a
      * Seller: the kind of context decides.
      *
+     * On the Admin API, when no explicit `target` is passed and the context is unscoped (not global,
+     * with no Store and no Seller — such as a headerless request from a multi-Store or multi-Seller
+     * administrator), `Permission.Authenticated` is satisfied if the user holds it in any scope.
+     * Explicit targets (e.g. `'global'`) and scoped contexts always check only that target.
+     *
      * This method uses OR logic - it checks if the user has ANY of the given permissions,
      * not ALL of them. For AND logic, use {@link userHasAllPermissions}.
      *
@@ -638,17 +643,8 @@ export class RequestContext {
         if (!user) {
             return false;
         }
-        // On the Admin API, an administrator with Store-scoped or Seller-scoped roles (and no
-        // global role) may issue headerless requests (e.g. `stores`, `activeScope`,
-        // `globalSettings`) before picking a scope. Without an explicit target, `Authenticated`
-        // means the administrator holds a role assignment in at least one scope.
-        // Shop API requests keep Store-scoped `Authenticated` checks so CustomerStoreLinkStrategy
-        // can deny access to unlinked Stores, and explicit targets (e.g. `'global'` for writing
-        // global SettingsStore fields) still check only that target.
         if (
-            target == null &&
-            this._apiType === 'admin' &&
-            permissions.includes(Permission.Authenticated) &&
+            this.isUnscopedAdminAuthenticatedCheck(permissions, target) &&
             holdsPermissionInAnyScope(user, Permission.Authenticated)
         ) {
             return true;
@@ -666,8 +662,9 @@ export class RequestContext {
      * @description
      * Returns `true` if there is an active Session & User associated with this request,
      * and that User has **all** of the specified permissions for the given target. The target and
-     * the rules are those of {@link userHasPermissions}. Each permission may be held through a
-     * different role assignment which covers the target.
+     * the rules are those of {@link userHasPermissions}, including the unscoped Admin API handling
+     * of `Permission.Authenticated` when no explicit `target` is passed. Each permission may be
+     * held through a different role assignment which covers the target.
      *
      * This method uses AND logic - it checks if the user has EVERY one of the given permissions.
      * For OR logic (any permission), use {@link userHasPermissions}.
@@ -692,7 +689,7 @@ export class RequestContext {
         if (!user) {
             return false;
         }
-        if (target == null && this._apiType === 'admin' && permissions.includes(Permission.Authenticated)) {
+        if (this.isUnscopedAdminAuthenticatedCheck(permissions, target)) {
             if (!holdsPermissionInAnyScope(user, Permission.Authenticated)) {
                 return false;
             }
@@ -703,7 +700,7 @@ export class RequestContext {
             return holdsAllPermissions(
                 user,
                 remaining,
-                this.toPermissionTarget(target),
+                this.permissionTarget,
                 getCustomPermissions(),
                 this.permissionScopeOfContext,
             );
@@ -746,6 +743,17 @@ export class RequestContext {
      */
     private get permissionScopeOfContext(): 'seller' | undefined {
         return this.isSellerContext ? 'seller' : undefined;
+    }
+
+    private isUnscopedAdminAuthenticatedCheck(permissions: Permission[], target: unknown): boolean {
+        return (
+            target == null &&
+            this._apiType === 'admin' &&
+            !this._isGlobal &&
+            this._store == null &&
+            !this.isSellerContext &&
+            permissions.includes(Permission.Authenticated)
+        );
     }
 
     private toPermissionTarget(target: PermissionTarget | ID | undefined): PermissionTarget {

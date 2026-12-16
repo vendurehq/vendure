@@ -6,7 +6,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../api/common/request-context';
 import { EntityNotFoundError, ForbiddenError } from '../../common/error/errors';
 import { ConfigService } from '../../config/config.service';
-import { Logger } from '../../config/logger/vendure-logger';
+import { Logger, LogLevel } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { Store } from '../../entity/store/store.entity';
@@ -99,6 +99,33 @@ export class StoreReadinessService {
      * check does not hide the others.
      */
     async check(ctx: RequestContext, options: { storeIds?: ID[] } = {}): Promise<StoreReadinessReport> {
+        if (ctx.isSellerContext) {
+            throw new ForbiddenError(LogLevel.Verbose);
+        }
+        // When a Store header targets a specific Store, require ReadSettings on that Store even
+        // if the user holds ReadSettings elsewhere.
+        if (
+            ctx.activeUserId != null &&
+            ctx.store != null &&
+            !ctx.isGlobal &&
+            !(await this.roleService.userHasPermissionOn(
+                ctx,
+                { storeId: ctx.store.id },
+                Permission.ReadSettings,
+            ))
+        ) {
+            throw new ForbiddenError(LogLevel.Verbose);
+        }
+        const storesToCheck = await this.findStoresToCheck(ctx, options.storeIds);
+        if (ctx.activeUserId != null && !ctx.userHasPermissions([Permission.ReadSettings])) {
+            const hasReadableStore =
+                storesToCheck.length > 0 ||
+                (options.storeIds != null && (await this.findReadableStores(ctx)).length > 0);
+            if (!hasReadableStore) {
+                throw new ForbiddenError(LogLevel.Verbose);
+            }
+        }
+
         const findings: StoreReadinessFinding[] = [];
         const run = async (check: string, fn: () => Promise<StoreReadinessFinding[]>, store?: Store) => {
             try {
@@ -123,13 +150,22 @@ export class StoreReadinessService {
         const { taxZoneStrategy } = this.configService.taxOptions;
         let allZones: StoreReadinessInput['allZones'] = [];
         let shippingZones: StoreReadinessInput['shippingZones'] = [];
-        await run('shipping-zones', async () => {
-            allZones = await this.zoneService.getAllWithMembers(ctx);
-            shippingZones = findShippingZones(allZones).shippingZones;
-            // Store-owned Zones are reported with their Store, below
-            return findShippingZones(allZones.filter(zone => zone.ownerStoreId == null)).findings;
-        });
-        await run('tax-rate-overlaps', () => checkTaxRateOverlaps(ctx, this.taxRateService, taxZoneStrategy));
+        // Only run unscoped/global Zone and Tax checks when the caller holds ReadSettings in the
+        // active context (or has no active user, e.g. server-side/CLI), so a Store-only admin
+        // calling headerless does not receive global findings without a storeId.
+        const canReadContextScope =
+            ctx.activeUserId == null || ctx.userHasPermissions([Permission.ReadSettings]);
+        if (canReadContextScope) {
+            await run('shipping-zones', async () => {
+                allZones = await this.zoneService.getAllWithMembers(ctx);
+                shippingZones = findShippingZones(allZones).shippingZones;
+                // Store-owned Zones are reported with their Store, below
+                return findShippingZones(allZones.filter(zone => zone.ownerStoreId == null)).findings;
+            });
+            await run('tax-rate-overlaps', () =>
+                checkTaxRateOverlaps(ctx, this.taxRateService, taxZoneStrategy),
+            );
+        }
         // Whether the superadmin can be signed in to with the default password is only for a
         // superadmin to know, not for an administrator of one store.
         if (ctx.userHasPermissions([Permission.SuperAdmin])) {
@@ -142,7 +178,7 @@ export class StoreReadinessService {
             );
         }
 
-        for (const store of await this.findStoresToCheck(ctx, options.storeIds)) {
+        for (const store of storesToCheck) {
             let markets: Market[] | undefined;
             await run(
                 'markets',

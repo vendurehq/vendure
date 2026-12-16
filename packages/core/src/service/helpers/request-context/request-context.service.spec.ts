@@ -1394,7 +1394,29 @@ describe('RequestContextService', () => {
                 multiSeller,
             );
             expect(authWithout.isSellerContext).toBe(false);
+            expect(authWithout.store).toBeUndefined();
             expect(authWithout.serialize()._isAuthorized).toBe(true);
+            // Also in a single-Store installation: a multi-Seller admin without Store/global roles
+            // does not inherit the single Store, so Authenticated succeeds headerless while
+            // domain permissions remain denied.
+            const { service: singleStoreService } = createService(fullMirror(), 1);
+            const singleStoreMultiSeller = await singleStoreService.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.Authenticated],
+                multiSeller,
+            );
+            expect(singleStoreMultiSeller.isSellerContext).toBe(false);
+            expect(singleStoreMultiSeller.isGlobal).toBe(false);
+            expect(singleStoreMultiSeller.store).toBeUndefined();
+            expect(singleStoreMultiSeller.serialize()._isAuthorized).toBe(true);
+            const singleStoreMultiSellerDenied = await singleStoreService.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.ReadCatalog],
+                multiSeller,
+            );
+            expect(singleStoreMultiSellerDenied.serialize()._isAuthorized).toBe(false);
             const ctx = await service.fromRequest(
                 request({ vsl: '8' }),
                 adminInfo,

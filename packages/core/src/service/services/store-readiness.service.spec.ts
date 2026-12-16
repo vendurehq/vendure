@@ -173,4 +173,51 @@ describe('StoreReadinessService', () => {
         // One context per store; the sample orders get their own only when there are zones to sample.
         expect(deps.requestContextService.create).toHaveBeenCalledTimes(150);
     });
+
+    it('refuses a Seller context, a Store context without ReadSettings, and an active user with zero readable Stores', async () => {
+        const { service } = build();
+        await expect(
+            service.check({ isSellerContext: true, activeUserId: 1, userHasPermissions: () => true } as any),
+        ).rejects.toThrow(ForbiddenError);
+
+        const deniedStore = build({ roleService: { userHasPermissionOn: () => Promise.resolve(false) } });
+        await expect(
+            deniedStore.service.check({
+                activeUserId: 1,
+                store: { id: 1 },
+                isGlobal: false,
+                userHasPermissions: () => false,
+            } as any),
+        ).rejects.toThrow(ForbiddenError);
+
+        await expect(
+            deniedStore.service.check({
+                activeUserId: 1,
+                isGlobal: false,
+                userHasPermissions: () => false,
+            } as any),
+        ).rejects.toThrow(ForbiddenError);
+    });
+
+    it('skips unscoped global Zone and Tax checks when an active user lacks ReadSettings on the caller context', async () => {
+        const getAllWithMembers = vi.fn(() => Promise.resolve([]));
+        const findOverlappingZoneRates = vi.fn(() => Promise.resolve([]));
+        const { service } = build({
+            zoneService: { getAllWithMembers },
+            taxRateService: { findOverlappingZoneRates },
+            roleService: { userHasPermissionOn: () => Promise.resolve(true) },
+        });
+        const headerlessMultiStoreAdmin = {
+            activeUserId: 1,
+            isGlobal: false,
+            store: undefined,
+            userHasPermissions: () => false,
+        } as any;
+        await service.check(headerlessMultiStoreAdmin);
+        // Called once for storeCtx inside the per-Store loop, NOT for the unscoped caller ctx
+        expect(getAllWithMembers).toHaveBeenCalledTimes(1);
+        expect(getAllWithMembers).toHaveBeenCalledWith({ storeId: 1 });
+        expect(findOverlappingZoneRates).toHaveBeenCalledTimes(1);
+        expect(findOverlappingZoneRates).toHaveBeenCalledWith({ storeId: 1 }, 1);
+    });
 });

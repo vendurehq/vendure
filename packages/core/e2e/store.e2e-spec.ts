@@ -1107,6 +1107,7 @@ describe('Store Admin API', () => {
         `;
 
         it('allows a multi-Store admin (no global role) to query Authenticated endpoints headerless while denying domain queries', async () => {
+            const { globalSettings: expectedGlobalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
                     code: 'multi-store-ops',
@@ -1136,7 +1137,7 @@ describe('Store Admin API', () => {
             expect(activeScope).toEqual({ isGlobal: false, store: null, seller: null });
 
             const { globalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
-            expect(globalSettings.id).toBeDefined();
+            expect(globalSettings.id).toBe(expectedGlobalSettings.id);
 
             const { getSettingsStoreValues } = await adminClient.query(GET_SETTINGS_STORE_VALUES);
             expect(getSettingsStoreValues).toEqual({});
@@ -1148,6 +1149,7 @@ describe('Store Admin API', () => {
         });
 
         it('allows a multi-Seller admin (no global or Store role) to query Authenticated endpoints headerless while denying domain queries', async () => {
+            const { globalSettings: expectedGlobalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
             const { createSeller } = await adminClient.query(gql`
                 mutation {
                     createSeller(input: { name: "Second Seller" }) {
@@ -1179,7 +1181,7 @@ describe('Store Admin API', () => {
             expect(activeScope).toEqual({ isGlobal: false, store: null, seller: null });
 
             const { globalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
-            expect(globalSettings.id).toBeDefined();
+            expect(globalSettings.id).toBe(expectedGlobalSettings.id);
 
             await expect(adminClient.query(ORDERS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
             await expect(adminClient.query(PRODUCTS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);

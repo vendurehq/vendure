@@ -789,22 +789,94 @@ describe('RequestContext', () => {
             expect(ctx.userHasAllPermissions([Permission.Authenticated], 'global')).toBe(false);
             expect(ctx.userHasPermissions([Permission.Authenticated], { storeId: 'uncovered' })).toBe(false);
             expect(ctx.userHasPermissions([Permission.Authenticated], { storeId: STORE_ID })).toBe(true);
+            expect(
+                ctx.userHasAllPermissions([Permission.Authenticated, Permission.ReadOrder], {
+                    storeId: STORE_ID,
+                }),
+            ).toBe(true);
+            expect(
+                ctx.userHasAllPermissions([Permission.Authenticated, Permission.ReadOrder], {
+                    storeId: OTHER_CHANNEL_ID,
+                }),
+            ).toBe(false);
         });
 
-        it('grants Authenticated on Admin API to multi-Seller admin without Seller header (both without Store and in single-Store install)', () => {
+        it('grants Authenticated on unscoped Admin API context to multi-Seller admin, while keeping strict scope isolation when a Store, Seller, or global flag is set', () => {
             const multiSellerUser = {
                 sellerPermissions: [
                     { sellerId: '7', permissions: [Permission.Authenticated, Permission.ReadCatalog] },
                     { sellerId: '8', permissions: [Permission.Authenticated, Permission.ReadCatalog] },
                 ],
             };
-            for (const withStore of [false, true]) {
-                const ctx = unscopedAdminCtx(multiSellerUser, withStore);
-                expect(ctx.userHasPermissions([Permission.Authenticated])).toBe(true);
-                expect(ctx.userHasAllPermissions([Permission.Authenticated])).toBe(true);
-                expect(ctx.userHasPermissions([Permission.ReadCatalog])).toBe(false);
-                expect(ctx.userHasPermissions([Permission.Authenticated], 'global')).toBe(false);
-            }
+            const unscoped = unscopedAdminCtx(multiSellerUser, false);
+            expect(unscoped.userHasPermissions([Permission.Authenticated])).toBe(true);
+            expect(unscoped.userHasAllPermissions([Permission.Authenticated])).toBe(true);
+            expect(unscoped.userHasPermissions([Permission.ReadCatalog])).toBe(false);
+            expect(unscoped.userHasPermissions([Permission.Authenticated], 'global')).toBe(false);
+
+            // Context WITH a Store must keep strict Store isolation (e.g. ctx.copy() into another Store)
+            const withStore = unscopedAdminCtx(multiSellerUser, true);
+            expect(withStore.userHasPermissions([Permission.Authenticated])).toBe(false);
+            expect(withStore.userHasAllPermissions([Permission.Authenticated])).toBe(false);
+
+            const store1AdminInStore2 = new RequestContext({
+                apiType: 'admin',
+                isGlobal: false,
+                store: new Store({
+                    id: OTHER_CHANNEL_ID,
+                    code: 'other',
+                    defaultLanguageCode: LanguageCode.en,
+                }),
+                session: unscopedAdminCtx({
+                    storePermissions: [
+                        { storeId: STORE_ID, permissions: [Permission.Authenticated, Permission.ReadOrder] },
+                    ],
+                }).session,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            expect(store1AdminInStore2.userHasPermissions([Permission.Authenticated])).toBe(false);
+            expect(store1AdminInStore2.userHasAllPermissions([Permission.Authenticated])).toBe(false);
+
+            // Context WITH a Seller must keep strict Seller isolation
+            const wrongSellerCtx = new RequestContext({
+                apiType: 'admin',
+                isGlobal: false,
+                seller: new Seller({ id: '99', name: 'Other Seller' }),
+                session: unscoped.session,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            expect(wrongSellerCtx.userHasPermissions([Permission.Authenticated])).toBe(false);
+            expect(wrongSellerCtx.userHasAllPermissions([Permission.Authenticated])).toBe(false);
+
+            // Context WITH isGlobal: true must check globalPermissions only
+            const globalCtxWithStoreOnlyUser = new RequestContext({
+                apiType: 'admin',
+                isGlobal: true,
+                session: store1AdminInStore2.session,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            expect(globalCtxWithStoreOnlyUser.userHasPermissions([Permission.Authenticated])).toBe(false);
+            expect(globalCtxWithStoreOnlyUser.userHasAllPermissions([Permission.Authenticated])).toBe(false);
+        });
+
+        it('evaluates remaining permissions in userHasAllPermissions when Store scope is covered', () => {
+            const store1Ctx = unscopedAdminCtx(
+                {
+                    storePermissions: [
+                        { storeId: STORE_ID, permissions: [Permission.Authenticated, Permission.ReadOrder] },
+                    ],
+                },
+                true,
+            );
+            expect(store1Ctx.userHasAllPermissions([Permission.Authenticated, Permission.ReadOrder])).toBe(
+                true,
+            );
+            expect(store1Ctx.userHasAllPermissions([Permission.Authenticated, Permission.ReadProduct])).toBe(
+                false,
+            );
         });
 
         it('denies Authenticated when user has no session or no permissions in any scope', () => {
