@@ -1,5 +1,5 @@
 import { VariablesOf } from 'gql.tada';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { modifyOrderDocument } from '../orders.graphql.js';
 
@@ -44,8 +44,15 @@ export interface UseModifyOrderReturn {
     setNote: (note: string) => void;
     setRecalculateShipping: (recalculate: boolean) => void;
     setRecalculateTax: (recalculate: boolean) => void;
+    /**
+     * Drops the changes of a modification which the server saved, and keeps the changes made since it
+     * was sent. Each change is dropped only when it is still the one that was sent.
+     */
+    discardSavedChanges: (sent: ModifyOrderInput, saved: { couponCodes: string[] }) => void;
     hasModifications: boolean;
 }
+
+const defaultOptions: ModifyOrderInput['options'] = { recalculateShipping: true };
 
 /**
  * Custom hook to manage order modification state and operations
@@ -59,13 +66,16 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
         surcharges: [],
         note: '',
         couponCodes: [],
-        options: {
-            recalculateShipping: true,
-        },
+        options: defaultOptions,
         dryRun: true,
     });
 
     const [addedVariants, setAddedVariants] = useState<Map<string, ProductVariantInfo>>(new Map());
+    // The input of the last render, for a modification saved after it
+    const inputRef = useRef(modifyOrderInput);
+    useEffect(() => {
+        inputRef.current = modifyOrderInput;
+    });
 
     // Sync orderId and couponCodes when order changes
     useEffect(() => {
@@ -79,10 +89,14 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
     // The changes belong to the first order the hook is given, so they are never compared with another
     // order. Its coupon codes start as no change, also when the order loads after the first render.
     const [changesOrderId, setChangesOrderId] = useState<string>();
+    // The coupon codes which are no change, and the codes of the order as last rendered. They differ
+    // after a saved modification, until the order is refetched.
     const [savedCouponCodes, setSavedCouponCodes] = useState<string[]>([]);
+    const [orderCouponCodesSeen, setOrderCouponCodesSeen] = useState<string[]>([]);
     if (order && changesOrderId === undefined) {
         setChangesOrderId(order.id);
         setSavedCouponCodes(order.couponCodes ?? []);
+        setOrderCouponCodesSeen(order.couponCodes ?? []);
         setModifyOrderInput(prev => ({ ...prev, orderId: order.id, couponCodes: order.couponCodes ?? [] }));
     }
     // A refetch of the same order can save a change already. Each line or kit change which the
@@ -95,8 +109,9 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
     // while the preview is still open. Its input must not change then, or the preview runs again.
     if (order && order.id === changesOrderId && order.state === 'Modifying') {
         const orderCouponCodes = order.couponCodes ?? [];
-        const couponCodesSaved = couponCodesChanged(savedCouponCodes, orderCouponCodes);
+        const couponCodesSaved = couponCodesChanged(orderCouponCodesSeen, orderCouponCodes);
         if (couponCodesSaved) {
+            setOrderCouponCodesSeen(orderCouponCodes);
             setSavedCouponCodes(orderCouponCodes);
         }
         const withoutSaved = withoutSavedChanges(modifyOrderInput, order);
@@ -424,19 +439,52 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
         }));
     }, []);
 
+    const discardSavedChanges = useCallback((sent: ModifyOrderInput, saved: { couponCodes: string[] }) => {
+        const unsent = <T>(changes: T[] | null | undefined, sentChanges: T[] | null | undefined) =>
+            (changes ?? []).filter(change => !sentChanges?.includes(change));
+        const ifUnsent = <T>(change: T, sentChange: T) => (change === sentChange ? undefined : change);
+        setModifyOrderInput(prev => ({
+            ...prev,
+            addItems: unsent(prev.addItems, sent.addItems),
+            adjustOrderLines: unsent(prev.adjustOrderLines, sent.adjustOrderLines),
+            adjustOrderLineGroups: unsent(prev.adjustOrderLineGroups, sent.adjustOrderLineGroups),
+            surcharges: unsent(prev.surcharges, sent.surcharges),
+            shippingMethods: ifUnsent(prev.shippingMethods, sent.shippingMethods),
+            updateShippingAddress: ifUnsent(prev.updateShippingAddress, sent.updateShippingAddress),
+            updateBillingAddress: ifUnsent(prev.updateBillingAddress, sent.updateBillingAddress),
+            note: ifUnsent(prev.note, sent.note) ?? '',
+            options: ifUnsent(prev.options, sent.options) ?? defaultOptions,
+            // The saved codes, unless they changed since. A later change starts from the sent codes.
+            couponCodes: prev.couponCodes === sent.couponCodes ? saved.couponCodes : prev.couponCodes,
+        }));
+        // The variants of the items sent, unless an item added since needs them
+        const addedSince = unsent(inputRef.current.addItems, sent.addItems);
+        setAddedVariants(variants => {
+            const kept = new Map(variants);
+            for (const item of sent.addItems ?? []) {
+                if (!addedSince.some(added => added.productVariantId === item.productVariantId)) {
+                    kept.delete(item.productVariantId);
+                }
+            }
+            return kept;
+        });
+        // The saved codes are no change, also before the order is refetched
+        setSavedCouponCodes(saved.couponCodes);
+    }, []);
+
     // Check if there are modifications
     const hasModifications = useMemo(() => {
         return (
             (modifyOrderInput.addItems?.length ?? 0) > 0 ||
             (modifyOrderInput.adjustOrderLines?.length ?? 0) > 0 ||
             (modifyOrderInput.adjustOrderLineGroups?.length ?? 0) > 0 ||
-            couponCodesChanged(order?.couponCodes ?? [], modifyOrderInput.couponCodes) ||
+            couponCodesChanged(savedCouponCodes, modifyOrderInput.couponCodes) ||
             (modifyOrderInput.shippingMethods?.length ?? 0) > 0 ||
             (modifyOrderInput.surcharges?.length ?? 0) > 0 ||
             !!modifyOrderInput.updateShippingAddress ||
             !!modifyOrderInput.updateBillingAddress
         );
-    }, [modifyOrderInput, order?.couponCodes]);
+    }, [modifyOrderInput, savedCouponCodes]);
 
     return {
         modifyOrderInput,
@@ -456,6 +504,7 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
         setNote,
         setRecalculateShipping,
         setRecalculateTax,
+        discardSavedChanges,
         hasModifications,
     };
 }
