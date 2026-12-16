@@ -16,6 +16,8 @@ import { ActionNeeded, type ActionNeededItem } from '@vendure-io/ui/components/m
 import { CircleCheck } from 'lucide-react';
 import { type Ref, useEffect, useRef, useState } from 'react';
 
+import { missingPricesLink } from '../_markets/utils/missing-prices.js';
+
 export const storeReadinessDocument = graphql(`
     query StoreReadinessForSetupChecklist($storeIds: [ID!]) {
         storeReadiness(storeIds: $storeIds) {
@@ -25,6 +27,9 @@ export const storeReadinessDocument = graphql(`
                 severity
                 message
                 dashboardUrl
+                missingPrices {
+                    marketId
+                }
             }
         }
     }
@@ -227,7 +232,16 @@ export function SetupChecklist({
                 tone: finding.severity === 'ERROR' ? 'critical' : 'warning',
                 title: i18n._(copy.title),
                 description: readableFindingMessage(finding.message, storeCode),
-                action: finding.dashboardUrl ? (
+                // A price gap opens the exact variants that miss the Market's price
+                action: finding.missingPrices ? (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        render={<Link {...missingPricesLink(finding.missingPrices.marketId, 'setup')} />}
+                    >
+                        {i18n._(copy.action)}
+                    </Button>
+                ) : finding.dashboardUrl ? (
                     <Button variant="outline" size="sm" render={<Link to={finding.dashboardUrl} />}>
                         {i18n._(copy.action)}
                     </Button>

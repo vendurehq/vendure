@@ -1,12 +1,19 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+    createMemoryHistory,
+    createRootRoute,
+    createRouter,
+    RouterContextProvider,
+} from '@tanstack/react-router';
 import { act, createElement, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     readableFindingMessage,
+    SetupChecklist,
     type SetupChecklistState,
     useLateFindingsToast,
     useSetupChecklist,
@@ -259,6 +266,57 @@ describe('useSetupChecklist', () => {
 });
 
 // OSS-1947: the card of late findings can be out of view, so a message points to it
+// OSS-2002 — a price gap opens the exact variants that miss the Market's price, and leads back to setup
+describe('SetupChecklist', () => {
+    it("links a Market's price gap to its variants, and other findings to their page", async () => {
+        const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+        const gap = {
+            code: 'store.market.missing-prices',
+            severity: 'WARNING',
+            message: '2 variants in the CH Market have no CHF price.',
+            dashboardUrl: '/products',
+            missingPrices: { marketId: '5' },
+        };
+        const noMarket = {
+            code: 'store.no-market',
+            severity: 'ERROR',
+            message: 'Store one has no Market.',
+            dashboardUrl: '/markets',
+            missingPrices: null,
+        };
+        const state: SetupChecklistState = {
+            visible: true,
+            isWaiting: false,
+            isLate: false,
+            report: { ready: false, findings: [gap, noMarket] },
+            isPending: false,
+            isError: false,
+            storeId: '1',
+            storeCode: 'one',
+        };
+        const router = createRouter({
+            routeTree: createRootRoute(),
+            history: createMemoryHistory({ initialEntries: ['/'] }),
+        });
+        await router.load();
+        const container = document.body.appendChild(document.createElement('div'));
+        const root = createRoot(container);
+        await act(async () =>
+            root.render(
+                createElement(
+                    RouterContextProvider,
+                    { router },
+                    createElement(I18nProvider, { i18n }, createElement(SetupChecklist, { state })),
+                ),
+            ),
+        );
+        const hrefs = Array.from(container.querySelectorAll('a')).map(link => link.getAttribute('href'));
+        expect(hrefs).toEqual(['/markets', '/markets/5/missing-prices?from=setup']);
+        await act(async () => root.unmount());
+        container.remove();
+    });
+});
+
 describe('useLateFindingsToast', () => {
     const warning = { code: 'a', severity: 'WARNING', message: 'A', dashboardUrl: null };
     const error = { code: 'b', severity: 'ERROR', message: 'B', dashboardUrl: null };
