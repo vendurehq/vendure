@@ -157,6 +157,9 @@ export interface DefaultOrderProcessOptions {
      * there are corresponding Fulfillments in the correct states to allow this. E.g. `Shipped` only if all items in
      * the Order are part of a Fulfillment which itself is in the `Shipped` state.
      *
+     * `OrderType.Aggregate` Orders always skip these direct fulfillment-line checks because Fulfillments belong
+     * to their `SellerOrder`s rather than the aggregate Order itself.
+     *
      * @default true
      */
     checkFulfillmentStates?: boolean;
@@ -470,7 +473,7 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                             stockCtx,
                             variant,
                             // The Order's own stock reservations do not compete with it
-                            { lockStockLevels, orderId: order.id, sellerId: sellerId ?? undefined },
+                            { lockStockLevels, orderId: order.id, sellerId },
                         );
                         if (quantity > availableStock) {
                             variantsWithInsufficientSaleableStock.push(variant);

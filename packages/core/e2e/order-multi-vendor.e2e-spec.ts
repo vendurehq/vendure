@@ -41,6 +41,7 @@ import {
     addPaymentDocument,
     getEligibleShippingMethodsDocument,
     registerSellerDocument,
+    removeAllOrderLinesDocument,
     setShippingAddressDocument,
     setShippingMethodDocument,
     testOrderFragment,
@@ -147,6 +148,8 @@ describe('Multi-vendor orders', () => {
         }),
     );
 
+    const toNumericId = (id: string) => Number(id.replace('T_', ''));
+
     let bobsParts: { sellerId: string; variantIds: string[] };
     let alicesWares: { sellerId: string; variantIds: string[] };
     let orderId: string;
@@ -197,7 +200,7 @@ describe('Multi-vendor orders', () => {
         expect([bob.name, alice.name]).toEqual(["Bob's Parts", "Alice's Wares"]);
 
         const connection = server.app.get(TransactionalConnection).rawConnection;
-        const sellerId = Number(bob.id.replace('T_', ''));
+        const sellerId = toNumericId(bob.id);
         const owned = async (entity: typeof StockLocation | typeof PriceList | typeof ShippingMethod) =>
             (await connection.getRepository(entity).find({ where: { ownerSellerId: sellerId } })).length;
         expect(await owned(StockLocation)).toBe(1);
@@ -380,13 +383,24 @@ describe('Multi-vendor orders', () => {
             id: orderId,
         });
         expect(order?.state).toBe('PaymentSettled');
-        const [firstSellerOrder, secondSellerOrder] = order!.sellerOrders!;
+        const bobSellerOrder = order!.sellerOrders!.find(so => so.sellerId === bobsParts.sellerId)!;
+        const aliceSellerOrder = order!.sellerOrders!.find(so => so.sellerId === alicesWares.sellerId)!;
 
         const fulfillmentGuard: ErrorResultGuard<{ id: string; state: string }> = createErrorResultGuard(
             input => !!input.id,
         );
 
-        async function fulfillAndShip(sellerOrder: NonNullable<typeof firstSellerOrder>) {
+        async function asSellerAdmin(emailAddress: string, sellerId: string) {
+            await adminClient.asUserWithCredentials(emailAddress, 'test');
+            adminClient.setSellerHeader(sellerId);
+        }
+
+        async function asSuperAdmin() {
+            adminClient.setSellerHeader(undefined);
+            await adminClient.asSuperAdmin();
+        }
+
+        async function fulfillAndShip(sellerOrder: typeof bobSellerOrder) {
             const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
                 input: {
                     lines: sellerOrder.lines.map(l => ({ orderLineId: l.id, quantity: 1 })),
@@ -410,35 +424,55 @@ describe('Multi-vendor orders', () => {
             return fulfillmentId;
         }
 
-        const firstFulfillmentId = await fulfillAndShip(firstSellerOrder);
-        const { order: afterFirstShip } = await adminClient.query(getOrderWithSellerOrdersDocument, {
-            id: orderId,
-        });
-        expect(afterFirstShip?.state).toBe('PartiallyShipped');
+        try {
+            // Bob fulfills and ships his SellerOrder as a Seller-scoped admin
+            await asSellerAdmin('bob@example.com', bobsParts.sellerId);
+            const firstFulfillmentId = await fulfillAndShip(bobSellerOrder);
 
-        const secondFulfillmentId = await fulfillAndShip(secondSellerOrder);
-        const { order: afterAllShip } = await adminClient.query(getOrderWithSellerOrdersDocument, {
-            id: orderId,
-        });
-        expect(afterAllShip?.state).toBe('Shipped');
+            await asSuperAdmin();
+            const { order: afterFirstShip } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+                id: orderId,
+            });
+            expect(afterFirstShip?.state).toBe('PartiallyShipped');
 
-        await adminClient.query(transitFulfillmentDocument, {
-            id: firstFulfillmentId,
-            state: 'Delivered',
-        });
-        const { order: afterFirstDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
-            id: orderId,
-        });
-        expect(afterFirstDeliver?.state).toBe('PartiallyDelivered');
+            // Alice fulfills and ships her SellerOrder as a Seller-scoped admin
+            await asSellerAdmin('alice@example.com', alicesWares.sellerId);
+            const secondFulfillmentId = await fulfillAndShip(aliceSellerOrder);
 
-        await adminClient.query(transitFulfillmentDocument, {
-            id: secondFulfillmentId,
-            state: 'Delivered',
-        });
-        const { order: afterAllDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
-            id: orderId,
-        });
-        expect(afterAllDeliver?.state).toBe('Delivered');
+            await asSuperAdmin();
+            const { order: afterAllShip } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+                id: orderId,
+            });
+            expect(afterAllShip?.state).toBe('Shipped');
+
+            // Bob marks his Fulfillment Delivered as Seller admin
+            await asSellerAdmin('bob@example.com', bobsParts.sellerId);
+            await adminClient.query(transitFulfillmentDocument, {
+                id: firstFulfillmentId,
+                state: 'Delivered',
+            });
+
+            await asSuperAdmin();
+            const { order: afterFirstDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+                id: orderId,
+            });
+            expect(afterFirstDeliver?.state).toBe('PartiallyDelivered');
+
+            // Alice marks her Fulfillment Delivered as Seller admin
+            await asSellerAdmin('alice@example.com', alicesWares.sellerId);
+            await adminClient.query(transitFulfillmentDocument, {
+                id: secondFulfillmentId,
+                state: 'Delivered',
+            });
+
+            await asSuperAdmin();
+            const { order: afterAllDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+                id: orderId,
+            });
+            expect(afterAllDeliver?.state).toBe('Delivered');
+        } finally {
+            await asSuperAdmin();
+        }
     });
 
     it('isolates Shop and Seller stock on ArrangingPayment for Seller-exclusive and mixed Shop/Seller orders', async () => {
@@ -448,87 +482,157 @@ describe('Multi-vendor orders', () => {
         const stockLevelService = server.app.get(StockLevelService);
         const stockLocationService = server.app.get(StockLocationService);
         const storeLocation = await stockLocationService.defaultStockLocation(ctx);
-        const bobSellerId = Number(bobsParts.sellerId.replace('T_', ''));
+        const bobSellerId = toNumericId(bobsParts.sellerId);
         const [bobLocationId] = await stockLocationService.getSellerStockLocationIds(ctx, bobSellerId);
 
-        // (a) Seller-exclusive stock: Store has 0 stock of T_4, Bob has 5
-        await stockLevelService.updateStockOnHandForLocation(ctx, 4, storeLocation.id, 0);
-        await stockLevelService.updateStockOnHandForLocation(ctx, 4, bobLocationId, 5);
+        const sellerOnlyVariantId = bobsParts.variantIds[3];
+        const mixedVariantId = bobsParts.variantIds[1];
+        const sellerOnlyVariantNumericId = toNumericId(sellerOnlyVariantId);
+        const mixedVariantNumericId = toNumericId(mixedVariantId);
 
-        await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
-        const { addItemToOrder: addedSellerOnly } = await shopClient.query(addItemToOrderDocument, {
-            productVariantId: 'T_4',
-            quantity: 2,
-            sellerId: bobsParts.sellerId,
-        });
-        orderResultGuard.assertSuccess(addedSellerOnly);
+        const originalStock = {
+            sellerOnlyStore: (
+                await stockLevelService.getStockLevel(ctx, sellerOnlyVariantNumericId, storeLocation.id)
+            ).stockOnHand,
+            sellerOnlyBob: (
+                await stockLevelService.getStockLevel(ctx, sellerOnlyVariantNumericId, bobLocationId)
+            ).stockOnHand,
+            mixedStore: (await stockLevelService.getStockLevel(ctx, mixedVariantNumericId, storeLocation.id))
+                .stockOnHand,
+            mixedBob: (await stockLevelService.getStockLevel(ctx, mixedVariantNumericId, bobLocationId))
+                .stockOnHand,
+        };
 
-        await shopClient.query(setShippingAddressDocument, {
-            input: {
-                streetLine1: '12 the street',
-                postalCode: '123456',
-                countryCode: 'US',
-            },
-        });
-        const { eligibleShippingMethods: sellerOnlyMethods } = await shopClient.query(
-            getEligibleShippingMethodsDocument,
-        );
-        const { setOrderShippingMethod: setSellerOnlyShipping } = await shopClient.query(
-            setShippingMethodDocument,
-            {
-                id: [sellerOnlyMethods.find(m => m.code === 'bobs-parts-shipping')!.id],
-            },
-        );
-        orderResultGuard.assertSuccess(setSellerOnlyShipping);
+        try {
+            // (a) Seller-exclusive stock: Store has 0 stock, Bob has 5
+            await stockLevelService.updateStockOnHandForLocation(
+                ctx,
+                sellerOnlyVariantNumericId,
+                storeLocation.id,
+                0,
+            );
+            await stockLevelService.updateStockOnHandForLocation(
+                ctx,
+                sellerOnlyVariantNumericId,
+                bobLocationId,
+                5,
+            );
 
-        const { transitionOrderToState: sellerOnlyPayment } = await shopClient.query(
-            transitionToStateDocument,
-            { state: 'ArrangingPayment' },
-        );
-        orderResultGuard.assertSuccess(sellerOnlyPayment!);
-        expect(sellerOnlyPayment.state).toBe('ArrangingPayment');
+            await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
+            const { addItemToOrder: addedSellerOnly } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: sellerOnlyVariantId,
+                quantity: 2,
+                sellerId: bobsParts.sellerId,
+            });
+            orderResultGuard.assertSuccess(addedSellerOnly);
 
-        // Transition back to AddingItems to test (b) mixed Shop + Seller lines of the same variant (T_2)
-        const { transitionOrderToState: backToCart } = await shopClient.query(transitionToStateDocument, {
-            state: 'AddingItems',
-        });
-        orderResultGuard.assertSuccess(backToCart!);
+            await shopClient.query(setShippingAddressDocument, {
+                input: {
+                    streetLine1: '12 the street',
+                    postalCode: '123456',
+                    countryCode: 'US',
+                },
+            });
+            const { eligibleShippingMethods: sellerOnlyMethods } = await shopClient.query(
+                getEligibleShippingMethodsDocument,
+            );
+            const { setOrderShippingMethod: setSellerOnlyShipping } = await shopClient.query(
+                setShippingMethodDocument,
+                {
+                    id: [sellerOnlyMethods.find(m => m.code === 'bobs-parts-shipping')!.id],
+                },
+            );
+            orderResultGuard.assertSuccess(setSellerOnlyShipping);
 
-        // Store has 3 stock of T_2, Bob has 4 stock of T_2 (total 7 > either pool individually)
-        await stockLevelService.updateStockOnHandForLocation(ctx, 2, storeLocation.id, 3);
-        await stockLevelService.updateStockOnHandForLocation(ctx, 2, bobLocationId, 4);
+            const { transitionOrderToState: sellerOnlyPayment } = await shopClient.query(
+                transitionToStateDocument,
+                { state: 'ArrangingPayment' },
+            );
+            orderResultGuard.assertSuccess(sellerOnlyPayment!);
+            expect(sellerOnlyPayment.state).toBe('ArrangingPayment');
 
-        const { addItemToOrder: addedShopLine } = await shopClient.query(addItemToOrderDocument, {
-            productVariantId: 'T_2',
-            quantity: 3,
-        });
-        orderResultGuard.assertSuccess(addedShopLine);
+            // Transition back to AddingItems to test (b) mixed Shop + Seller lines of the same variant
+            const { transitionOrderToState: backToCart } = await shopClient.query(transitionToStateDocument, {
+                state: 'AddingItems',
+            });
+            orderResultGuard.assertSuccess(backToCart!);
 
-        const { addItemToOrder: addedBobLine } = await shopClient.query(addItemToOrderDocument, {
-            productVariantId: 'T_2',
-            quantity: 4,
-            sellerId: bobsParts.sellerId,
-        });
-        orderResultGuard.assertSuccess(addedBobLine);
+            // Store has 3 stock, Bob has 4 stock (total 7 > either pool individually)
+            await stockLevelService.updateStockOnHandForLocation(
+                ctx,
+                mixedVariantNumericId,
+                storeLocation.id,
+                3,
+            );
+            await stockLevelService.updateStockOnHandForLocation(
+                ctx,
+                mixedVariantNumericId,
+                bobLocationId,
+                4,
+            );
 
-        const { eligibleShippingMethods: mixedMethods } = await shopClient.query(
-            getEligibleShippingMethodsDocument,
-        );
-        const shopMethod = mixedMethods.find(m => m.code === 'standard-shipping')!;
-        const bobMethod = mixedMethods.find(m => m.code === 'bobs-parts-shipping')!;
-        const { setOrderShippingMethod: setMixedShipping } = await shopClient.query(
-            setShippingMethodDocument,
-            {
-                id: [shopMethod.id, bobMethod.id],
-            },
-        );
-        orderResultGuard.assertSuccess(setMixedShipping);
+            const { addItemToOrder: addedShopLine } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: mixedVariantId,
+                quantity: 3,
+            });
+            orderResultGuard.assertSuccess(addedShopLine);
 
-        const { transitionOrderToState: mixedPayment } = await shopClient.query(transitionToStateDocument, {
-            state: 'ArrangingPayment',
-        });
-        orderResultGuard.assertSuccess(mixedPayment!);
-        expect(mixedPayment.state).toBe('ArrangingPayment');
+            const { addItemToOrder: addedBobLine } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: mixedVariantId,
+                quantity: 4,
+                sellerId: bobsParts.sellerId,
+            });
+            orderResultGuard.assertSuccess(addedBobLine);
+
+            const { eligibleShippingMethods: mixedMethods } = await shopClient.query(
+                getEligibleShippingMethodsDocument,
+            );
+            const shopMethod = mixedMethods.find(m => m.code === 'standard-shipping')!;
+            const bobMethod = mixedMethods.find(m => m.code === 'bobs-parts-shipping')!;
+            const { setOrderShippingMethod: setMixedShipping } = await shopClient.query(
+                setShippingMethodDocument,
+                {
+                    id: [shopMethod.id, bobMethod.id],
+                },
+            );
+            orderResultGuard.assertSuccess(setMixedShipping);
+
+            const { transitionOrderToState: mixedPayment } = await shopClient.query(
+                transitionToStateDocument,
+                {
+                    state: 'ArrangingPayment',
+                },
+            );
+            orderResultGuard.assertSuccess(mixedPayment!);
+            expect(mixedPayment.state).toBe('ArrangingPayment');
+        } finally {
+            await shopClient.query(transitionToStateDocument, { state: 'AddingItems' });
+            await shopClient.query(removeAllOrderLinesDocument);
+            await stockLevelService.updateStockOnHandForLocation(
+                ctx,
+                sellerOnlyVariantNumericId,
+                storeLocation.id,
+                originalStock.sellerOnlyStore,
+            );
+            await stockLevelService.updateStockOnHandForLocation(
+                ctx,
+                sellerOnlyVariantNumericId,
+                bobLocationId,
+                originalStock.sellerOnlyBob,
+            );
+            await stockLevelService.updateStockOnHandForLocation(
+                ctx,
+                mixedVariantNumericId,
+                storeLocation.id,
+                originalStock.mixedStore,
+            );
+            await stockLevelService.updateStockOnHandForLocation(
+                ctx,
+                mixedVariantNumericId,
+                bobLocationId,
+                originalStock.mixedBob,
+            );
+        }
     });
 
     // A Seller registers its offers as PENDING Listings, which an admin of the Store approves. The

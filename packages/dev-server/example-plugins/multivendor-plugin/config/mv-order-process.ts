@@ -1,70 +1,29 @@
 import { OrderType } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
 import {
     idsAreEqual,
     InternalServerError,
     isGraphQlErrorResult,
     Logger,
-    Order,
-    orderItemsAreDelivered,
-    orderItemsArePartiallyDelivered,
-    orderItemsArePartiallyShipped,
-    orderItemsAreShipped,
     OrderProcess,
     OrderService,
     OrderState,
-    RequestContext,
     RequestContextService,
-    TransactionalConnection,
 } from '@vendure/core';
 
-let connection: TransactionalConnection;
 let orderService: OrderService;
 let requestContextService: RequestContextService;
 
 export const multivendorOrderProcess: OrderProcess<any> = {
     init(injector) {
-        connection = injector.get(TransactionalConnection);
         orderService = injector.get(OrderService);
         requestContextService = injector.get(RequestContextService);
     },
 
-    async onTransitionStart(fromState, toState, data) {
-        const { ctx, order } = data;
+    onTransitionStart(fromState, toState, data) {
         if (fromState === 'AddingItems' && toState === 'ArrangingPayment') {
             for (const line of data.order.lines) {
                 if (!line.shippingLineId) {
                     return 'not all lines have shipping';
-                }
-            }
-        }
-
-        // Aggregate orders are allowed to transition to these states without validating
-        // fulfillments, since aggregate orders do not have fulfillments, but will get
-        // transitioned based on the status of the sellerOrders' fulfillments.
-        if (order.type !== OrderType.Aggregate) {
-            if (toState === 'PartiallyShipped') {
-                const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
-                if (!orderItemsArePartiallyShipped(orderWithFulfillments)) {
-                    return `message.cannot-transition-unless-some-order-items-shipped`;
-                }
-            }
-            if (toState === 'Shipped') {
-                const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
-                if (!orderItemsAreShipped(orderWithFulfillments)) {
-                    return `message.cannot-transition-unless-all-order-items-shipped`;
-                }
-            }
-            if (toState === 'PartiallyDelivered') {
-                const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
-                if (!orderItemsArePartiallyDelivered(orderWithFulfillments)) {
-                    return `message.cannot-transition-unless-some-order-items-delivered`;
-                }
-            }
-            if (toState === 'Delivered') {
-                const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
-                if (!orderItemsAreDelivered(orderWithFulfillments)) {
-                    return `message.cannot-transition-unless-all-order-items-delivered`;
                 }
             }
         }
@@ -112,12 +71,12 @@ export const multivendorOrderProcess: OrderProcess<any> = {
                         targetState,
                     );
                     if (isGraphQlErrorResult(result)) {
+                        // Log rather than throw: throwing here would roll back the Seller Order's
+                        // own fulfillment/state transition if the aggregate Order is in a state
+                        // without a valid path (e.g. Cancelled or Delivered).
                         Logger.error(
                             `Failed to transition aggregate Order ${String(aggregateOrder.id)} from "${aggregateOrder.state}" to "${targetState}": ${result.message}`,
                             'MultivendorOrderProcess',
-                        );
-                        throw new InternalServerError(
-                            `Failed to transition aggregate Order ${String(aggregateOrder.id)} to "${targetState}": ${result.message}`,
                         );
                     }
                 }
@@ -125,9 +84,3 @@ export const multivendorOrderProcess: OrderProcess<any> = {
         }
     },
 };
-
-async function findOrderWithFulfillments(ctx: RequestContext, id: ID): Promise<Order> {
-    return await connection.getEntityOrThrow(ctx, Order, id, {
-        relations: ['lines', 'fulfillments', 'fulfillments.lines', 'fulfillments.lines.fulfillment'],
-    });
-}

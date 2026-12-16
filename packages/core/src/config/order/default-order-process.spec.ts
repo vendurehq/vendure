@@ -202,7 +202,7 @@ describe('DefaultOrderProcess seller stock check', () => {
         expect(getSaleableStockLevel).toHaveBeenCalledWith(stockCtx, widget, {
             lockStockLevels: false,
             orderId: order.id,
-            sellerId: undefined,
+            sellerId: null,
         });
         expect(getSaleableStockLevel).toHaveBeenCalledWith(stockCtx, widget, {
             lockStockLevels: false,
