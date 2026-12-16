@@ -31,6 +31,10 @@ msgstr "Elementlarni tanlang"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -131,7 +135,6 @@ msgstr "Test buyurtma uchun mahsulot qo'shing"
 msgid "Failed to create address"
 msgstr "Manzil yaratib bo'lmadi"
 
-#: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
 #: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
 msgid "Toggle all"
 msgstr "Hammasini almashtirish"
@@ -693,6 +696,7 @@ msgstr "Pul qaytarish jami manfiy bo'lishi mumkin emas"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "View details"
 msgstr "Tafsilotlarni ko'rish"
 
@@ -921,6 +925,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "Shahar"
 
@@ -976,6 +981,10 @@ msgstr "Havolani olib tashlash"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "Bu maydon faqat o'qish uchun"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -1504,6 +1513,7 @@ msgid "Are you sure you want to delete this draft order?"
 msgstr "Ushbu qoralama buyurtma o'chirilsinmi?"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup"
 msgstr "Do‘konni sozlash"
 
@@ -2014,6 +2024,7 @@ msgstr "To'plam yaratildi"
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
 msgstr "Narx"
@@ -2361,6 +2372,10 @@ msgstr "Yangi buyurtmani simulyatsiya qilib yetkazib berish usullarini sinab ko'
 msgid "No items selected"
 msgstr "Hech qanday element tanlanmagan"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store (Do not track)"
 msgstr ""
@@ -2386,6 +2401,10 @@ msgstr ""
 msgid "No countries found"
 msgstr "Mamlakatlar topilmadi"
 
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
 msgstr "Yon panelni ko'rsatish/yashirish"
@@ -3122,6 +3141,7 @@ msgstr "Ushbu usuldan pul qaytarish"
 msgid "Postal Code"
 msgstr "Pochta indeksi"
 
+#: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Inc. Tax"
 msgstr "Soliq bilan"
@@ -4407,6 +4427,7 @@ msgstr "Narx qo‘shish uchun narxlar ro‘yxatiga kirish huquqi kerak."
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Stock on Hand"
 msgstr "Mavjud zaxira"
 
@@ -4926,6 +4947,7 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select product variants"
 msgstr "Mahsulot variantlarini tanlang"
@@ -5315,6 +5337,10 @@ msgstr "Oʻzgarishlarni saqlash"
 msgid "Search products..."
 msgstr "Mahsulotlarni qidirish..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "Noma'lum mahsulot"
@@ -5607,6 +5633,10 @@ msgstr "Vazifalar navbati"
 msgid "More actions for {name}"
 msgstr "{name} uchun boshqa amallar"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "Please confirm you have saved the API key before closing."
 #~ msgstr "Yopishdan oldin API kalitini saqlaganingizni tasdiqlang."
@@ -5720,6 +5750,10 @@ msgstr ""
 msgid "Processing..."
 msgstr "Qayta ishlanmoqda..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Set as featured asset"
 msgstr "Asosiy asset sifatida belgilash"
@@ -5811,6 +5845,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -6759,6 +6794,7 @@ msgid "Address created"
 msgstr "Manzil yaratildi"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel can take orders. These items are worth a look."
 msgstr "Bu kanal buyurtma qabul qila oladi. Ushbu bandlarni ko‘rib chiqishga arziydi."
 
@@ -6852,6 +6888,10 @@ msgstr "Joriy filtrlarga mos elementlar yo'q. Ko'proq ko'rish uchun ularni tozal
 msgid "Filter variants..."
 msgstr "Variantlarni filtrlash..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Boshqa valyutada narx qo'shish"
@@ -6881,6 +6921,10 @@ msgstr "Sarlavha 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "Zaxira joylashuvini yangilab bo'lmadi"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -7366,6 +7410,7 @@ msgstr ""
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix these before this channel can take orders."
 msgstr "Bu kanal buyurtma qabul qilishi uchun avval ularni tuzating."
@@ -7879,6 +7924,7 @@ msgstr "Kupon kodlari olib tashlandi"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -9071,6 +9117,10 @@ msgstr ""
 msgid "{0} per kit"
 msgstr ""
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select a locale"
 msgstr "Mintaqaviy sozlamani tanlang"
@@ -9094,6 +9144,7 @@ msgstr ""
 
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
+#: src/lib/components/shared/entity-assets.tsx
 msgid "Preview of {0}"
 msgstr "{0} oldindan ko'rinishi"
 
@@ -9175,6 +9226,10 @@ msgstr "Yozing va qo'shish uchun Enter yoki vergul bosing..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Eslatmani tahrirlash"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Asset topilmadi. Filtrlarni o'zgartirib ko'ring."
@@ -10114,6 +10169,10 @@ msgstr "To'plam tarkibini ko'rish uchun filtrlar qo'shing."
 msgid "Subtotal"
 msgstr "Oraliq jami"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "dan kichik"
@@ -10321,6 +10380,7 @@ msgstr "Soliq toifalarini qidirish..."
 msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ex. Tax"
 msgstr "Soliqsiz"
@@ -10448,6 +10508,7 @@ msgstr ""
 
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
 msgstr "Asset qo'shish"
@@ -10509,6 +10570,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "SKU"
@@ -10746,6 +10808,7 @@ msgstr "Tagiga chizilgan"
 msgid "Close"
 msgstr "Yopish"
 
+#: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Link"

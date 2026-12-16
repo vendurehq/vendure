@@ -39,6 +39,8 @@ const EXCLUDED_PATHS = [
     'hooks/use-page-actions-slot.ts',
     'graphql/copy-for-agent.ts',
     'hooks/use-store-list-headers.ts',
+    'components/data-table/filters/filter-input-values.ts',
+    'components/data-table/filters/use-text-filter-state.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');

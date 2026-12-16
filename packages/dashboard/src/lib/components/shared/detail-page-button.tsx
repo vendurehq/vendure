@@ -89,7 +89,7 @@ export function DetailPageButton({
             className={className}
         >
             {label}
-            {!disabled && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
+            {!disabled && <ChevronRight className="h-3 w-3 text-muted-foreground rtl:rotate-180" />}
         </Button>
     );
 }

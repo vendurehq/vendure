@@ -1081,6 +1081,12 @@ export type CreateProductOptionInput = {
 
 export type CreateProductVariantInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /**
+   * By default, listing the new variant in the Stores of its Product also copies prices to
+   * their base lists. Set this to `false` to write only the supplied `price` or `prices` and
+   * keep the same Store listings. Omitting it or passing `null` keeps the default behaviour.
+   */
+  copyPricesToListedStores?: InputMaybe<Scalars['Boolean']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
   /** Sets whether it is enabled in the active Store. Defaults to `true`. */

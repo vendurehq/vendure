@@ -1,7 +1,7 @@
 {
   "id": "core",
   "name": "Vendure Framework Documentation",
-  "version": "3.8.2",
+  "version": "3.8.3",
   "vendureVersion": "v3",
   "navigation": [
     {
@@ -6009,7 +6009,7 @@
                   "title": "ConfigurableOperationSentence",
                   "slug": "configurable-operation-sentence",
                   "file": "docs/reference/dashboard/components/configurable-operation-sentence.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-16T12:18:35Z"
                 },
                 {
                   "title": "ContentLanguageMenu",
