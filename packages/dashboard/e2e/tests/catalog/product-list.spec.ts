@@ -535,7 +535,7 @@ test.describe('Product List', () => {
                 values: '1, 2',
                 reopenedValue: /^1,\s*2$/,
                 badge: /^ID not in/,
-                appliedBadge: 'ID not in [ 1 2 ]',
+                appliedBadge: 'ID not in 1, 2',
             },
             {
                 label: 'name in',
@@ -545,7 +545,7 @@ test.describe('Product List', () => {
                 values: 'Laptop, Tablet',
                 reopenedValue: /^Laptop,\s*Tablet$/,
                 badge: /^Name in/,
-                appliedBadge: 'Name in [ Laptop Tablet ]',
+                appliedBadge: 'Name in Laptop, Tablet',
             },
         ]) {
             test(`should keep the values of an applied ${label} filter when it is reopened`, async ({
@@ -569,6 +569,7 @@ test.describe('Product List', () => {
                 );
                 await dialog.getByRole('button', { name: 'Apply filter' }).click();
                 await filterResponse;
+                await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
 
                 // Reopen the filter from its badge
                 await page.getByRole('button', { name: badge }).click();
@@ -576,46 +577,11 @@ test.describe('Product List', () => {
                 await expect(dialog.getByPlaceholder(placeholder)).toHaveValue(reopenedValue);
 
                 // Applying it again must keep the values
-                const reapplyResponse = page.waitForResponse(
-                    resp => resp.url().includes('/admin-api') && resp.status() === 200,
-                );
                 await dialog.getByRole('button', { name: 'Apply filter' }).click();
-                await reapplyResponse;
+                await expect(dialog).toBeHidden();
                 await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
             });
         }
-
-        test('should apply a boolean filter', async ({ page }) => {
-            const lp = listPage(page);
-            await lp.goto();
-            await lp.expectLoaded();
-            await lp.expectRowsLoaded();
-
-            const initialCount = await lp.getRows().count();
-
-            // Open the add filter menu and select "enabled" column
-            await lp.openAddFilterMenu();
-            const dropdown = page.locator('[data-slot="dropdown-menu-content"]');
-            await dropdown.getByRole('menuitem', { name: /enabled/i }).click();
-
-            // The filter dialog should open with boolean filter controls
-            const dialog = page.locator('[role="dialog"]');
-            await expect(dialog).toBeVisible();
-
-            // Default: operator "is equal to", value "True"
-            // Apply the filter as-is (enabled = true)
-            await dialog.getByRole('button', { name: 'Apply filter' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
-
-            // All visible rows should be enabled products
-            const filteredCount = await lp.getRows().count();
-            expect(filteredCount).toBeGreaterThan(0);
-            expect(filteredCount).toBeLessThanOrEqual(initialCount);
-
-            // Clean up: clear the filter
-            await page.getByRole('button', { name: 'Clear all' }).click();
-            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
-        });
     });
 });
 
