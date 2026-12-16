@@ -14,6 +14,7 @@ import {
     MutationUpdateProductVariantArgs,
     MutationUpdateProductVariantsArgs,
     Permission,
+    QueryPreviewBuyerPricesArgs,
     QueryProductArgs,
     QueryProductsArgs,
     QueryProductVariantArgs,
@@ -27,6 +28,7 @@ import { UserInputError } from '../../../common/error/errors';
 import { Translated } from '../../../common/types/locale-types';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { PricePreview } from '../../../service/helpers/price-preview/price-preview';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { ProductService } from '../../../service/services/product.service';
@@ -42,7 +44,14 @@ export class ProductResolver {
         private productService: ProductService,
         private productVariantService: ProductVariantService,
         private facetValueService: FacetValueService,
+        private pricePreview: PricePreview,
     ) {}
+
+    @Query()
+    @Allow(Permission.ReadCatalog, Permission.ReadProduct)
+    previewBuyerPrices(@Ctx() ctx: RequestContext, @Args() args: QueryPreviewBuyerPricesArgs) {
+        return this.pricePreview.preview(ctx, args.input);
+    }
 
     @Query()
     @Allow(Permission.ReadCatalog, Permission.ReadProduct)

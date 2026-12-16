@@ -7,6 +7,7 @@ import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { sellerPriceListCondition, storePriceListCondition } from '../price-list/store-price-lists';
+import { previewOverlayOf } from '../price-preview/preview-context';
 
 // A ProductVariant is on sale in a Store only with an entry in a PriceList that can price it there:
 // an enabled list of the Store, or a global list (which prices only global variants), in any
@@ -97,8 +98,12 @@ export async function getIdsPricedInStore(
         .select('entry.productVariantId', 'variantId')
         .distinct(true)
         .where('entry.productVariantId IN (:...variantIds)', { variantIds: [...variantIds] });
-    const rows = await qb
-        .andWhere(storePriceListCondition(qb, 'list', storeId))
-        .getRawMany<{ variantId: ID }>();
-    return new Set(rows.map(row => String(row.variantId)));
+    const load = async () => {
+        const rows = await qb
+            .andWhere(storePriceListCondition(qb, 'list', storeId))
+            .getRawMany<{ variantId: ID }>();
+        return new Set(rows.map(row => String(row.variantId)));
+    };
+    const overlay = previewOverlayOf(ctx);
+    return overlay ? overlay.existsInStore(qb, 'entry', variantIds, load) : load();
 }

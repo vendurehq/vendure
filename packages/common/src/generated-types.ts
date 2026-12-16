@@ -462,6 +462,119 @@ export type BuyerPrice = {
   productVariantId: Scalars['ID']['output'];
 };
 
+export type BuyerPricePreview = {
+  __typename?: 'BuyerPricePreview';
+  currencyCode: CurrencyCode;
+  current: BuyerPricePreviewResult;
+  destinationCountryCode?: Maybe<Scalars['String']['output']>;
+  marketId: Scalars['ID']['output'];
+  productVariantId: Scalars['ID']['output'];
+  /** Null when the request contains no changes. */
+  proposed?: Maybe<BuyerPricePreviewResult>;
+  quantity: Scalars['Int']['output'];
+  salesChannelId: Scalars['ID']['output'];
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  storeId: Scalars['ID']['output'];
+};
+
+/**
+ * One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
+ * distinct quantities. Up to 50 changes apply together. Each entry can change only once.
+ * All selections and changes must be accessible to the administrator.
+ */
+export type BuyerPricePreviewInput = {
+  newMarketPrices?: InputMaybe<Array<BuyerPricePreviewMarketPriceInput>>;
+  removals?: InputMaybe<Array<BuyerPricePreviewRemovalInput>>;
+  selections: Array<BuyerPricePreviewSelectionInput>;
+  upserts?: InputMaybe<Array<BuyerPricePreviewUpsertInput>>;
+};
+
+/**
+ * A fixed price at quantity one on a new enabled, public Store list for just this Market and
+ * its currency. The list has priority 1 and no validity dates. No list is created.
+ */
+export type BuyerPricePreviewMarketPriceInput = {
+  marketId: Scalars['ID']['input'];
+  price: Scalars['Money']['input'];
+  pricesIncludeTax: Scalars['Boolean']['input'];
+  productVariantId: Scalars['ID']['input'];
+  storeId: Scalars['ID']['input'];
+};
+
+export type BuyerPricePreviewRemovalInput = {
+  minQuantity?: Scalars['Int']['input'];
+  priceListId: Scalars['ID']['input'];
+  productVariantId: Scalars['ID']['input'];
+};
+
+export type BuyerPricePreviewResult = {
+  __typename?: 'BuyerPricePreviewResult';
+  /** The resolved unit amount before the configured tax calculation. */
+  amount?: Maybe<Scalars['Money']['output']>;
+  applicableTaxRate?: Maybe<Scalars['Float']['output']>;
+  estimatedPriceWithTax?: Maybe<Scalars['Money']['output']>;
+  includedTaxRate?: Maybe<Scalars['Float']['output']>;
+  /** Null when availability could not be established. */
+  isPurchasable?: Maybe<Scalars['Boolean']['output']>;
+  /** The winning entry's tier, or null for a list-wide adjustment or unknown source. */
+  minQuantity?: Maybe<Scalars['Int']['output']>;
+  /** Net buyer unit price, when known. */
+  price?: Maybe<Scalars['Money']['output']>;
+  priceListId?: Maybe<Scalars['ID']['output']>;
+  /** Whether the resolved amount includes tax, taking the Market default into account. */
+  pricesIncludeTax?: Maybe<Scalars['Boolean']['output']>;
+  reason?: Maybe<NotPurchasableReason>;
+  source: BuyerPricePreviewSource;
+  status: BuyerPricePreviewStatus;
+  /** The country used to look up the applicable tax rate, if any. */
+  taxCountryCode?: Maybe<Scalars['String']['output']>;
+  taxStatus: BuyerPricePreviewTaxStatus;
+  taxZoneId?: Maybe<Scalars['ID']['output']>;
+};
+
+export type BuyerPricePreviewSelectionInput = {
+  /**
+   * Omit for a buyer without a Customer. Provide companyId only when a configured company
+   * buyer target can independently list that Customer's memberships in a sessionless Shop
+   * context without the claimed Company. An unverified Company rejects the whole request.
+   */
+  buyer?: InputMaybe<PurchasableBuyerInput>;
+  /** Shipping country for tax estimation. Omit to use the Market defaults. */
+  destinationCountryCode?: InputMaybe<Scalars['String']['input']>;
+  marketId: Scalars['ID']['input'];
+  productVariantId: Scalars['ID']['input'];
+  quantity?: Scalars['Int']['input'];
+  salesChannelId: Scalars['ID']['input'];
+  /** Omit for the shop's own offer. */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
+  storeId: Scalars['ID']['input'];
+};
+
+export enum BuyerPricePreviewSource {
+  NEW_MARKET_PRICE = 'NEW_MARKET_PRICE',
+  PRICE_LIST_ADJUSTMENT = 'PRICE_LIST_ADJUSTMENT',
+  PRICE_LIST_ENTRY = 'PRICE_LIST_ENTRY',
+  UNKNOWN = 'UNKNOWN'
+}
+
+export enum BuyerPricePreviewStatus {
+  MISSING = 'MISSING',
+  PRICED = 'PRICED',
+  UNAVAILABLE = 'UNAVAILABLE',
+  /** The configured calculation could not be simulated reliably. */
+  UNKNOWN = 'UNKNOWN'
+}
+
+export enum BuyerPricePreviewTaxStatus {
+  ESTIMATED = 'ESTIMATED',
+  UNKNOWN = 'UNKNOWN'
+}
+
+export type BuyerPricePreviewUpsertInput = {
+  entry: CreatePriceListEntryInput;
+  priceListId: Scalars['ID']['input'];
+};
+
 /** Returned if an attempting to cancel lines from an Order which is still active */
 export type CancelActiveOrderError = ErrorResult & {
   __typename?: 'CancelActiveOrderError';
@@ -7176,6 +7289,11 @@ export type Query = {
   paymentMethodHandlers: Array<ConfigurableOperationDefinition>;
   paymentMethods: PaymentMethodList;
   pendingSearchIndexUpdates: Scalars['Int']['output'];
+  /**
+   * Compares buyer unit prices in explicitly selected contexts, in input order. This does not
+   * verify storefront routing or quote an order, delivery or promotions. Since 4.0.0
+   */
+  previewBuyerPrices: Array<BuyerPricePreview>;
   /** Used for real-time previews of the contents of a Collection */
   previewCollectionVariants: ProductVariantList;
   /**
@@ -7461,6 +7579,11 @@ export type QueryPaymentMethodArgs = {
 
 export type QueryPaymentMethodsArgs = {
   options?: InputMaybe<PaymentMethodListOptions>;
+};
+
+
+export type QueryPreviewBuyerPricesArgs = {
+  input: BuyerPricePreviewInput;
 };
 
 
