@@ -753,6 +753,7 @@ export class ProductVariantService {
             ...input,
         };
         delete inputWithoutPrice.price;
+        delete inputWithoutPrice.copyPricesToListedStores;
         const createdVariant = await this.translatableSaver.create({
             ctx,
             input: inputWithoutPrice,
@@ -850,11 +851,10 @@ export class ProductVariantService {
 
         // The variant is listed wherever its Product is. A Store which lists the Product without a row
         // (its owner Store, or an ALL Store for a global Product) lists the variant without a Listing
-        // too. Any other Store with a row for the Product gets a Listing, with the price of the
-        // context in its base list, and the Product's options. The owner check above has allowed the
-        // variant, so the user needs no permission in those Stores.
-        // The owner Store also gets the price in its base list, and stock levels, so that it can
-        // sell a variant which a global admin added: global lists don't price a Store's Product.
+        // too. Any other Store with a row for the Product gets a Listing and the Product's options.
+        // The owner check above has allowed the variant, so the user needs no permission in those
+        // Stores. Even without copies, writeBasePrices has priced a Store's Product in its owner
+        // Store when a global admin added the variant without a Store.
         const { ownerStoreId } = productOwner;
         const productStoreIds = unique([
             ...(await this.channelAssignmentService.getScopeIdsOfRows(ctx, Product, input.productId)),
@@ -867,7 +867,7 @@ export class ProductVariantService {
                     [createdVariant.id],
                     await this.connection.getEntityOrThrow(ctx, Store, storeId),
                     {},
-                    { created: true },
+                    { created: true, skipPriceCopy: input.copyPricesToListedStores === false },
                 );
             }
         }
@@ -1759,7 +1759,7 @@ export class ProductVariantService {
         store: Store,
         input: { priceFactor?: number | null; enabledInChannel?: boolean | null },
         // The variants are being created: their ListingEvents have `variantCreated` and no status before
-        options: { created?: boolean } = {},
+        options: { created?: boolean; skipPriceCopy?: boolean } = {},
     ): Promise<Array<Translated<ProductVariant>>> {
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const variants = await findInCatalogOfRead(ctx, this.connection, ProductVariant, productVariantIds, {
@@ -1775,29 +1775,26 @@ export class ProductVariantService {
         );
         const assignedVariantIds: ID[] = [];
         const statusChanges = await this.trackListingStatus(ctx, variants, store);
-        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
         const targetStoreId = store.id;
-        // The target Store sells in the currencies of its Markets, each with its tax basis
-        const targetMarkets = await this.marketPerCurrency(ctx, store);
-        // A Store's product has no price in a global context, so its owner's base price is copied
-        const basePrices = await this.basePriceService.getPrices(
-            ctx,
-            variants.map(v => v.id),
-        );
-        // A global context has no Market, so no tax rate: the variants are priced in the target Store
-        const priceCtx =
-            ctx.isGlobal && !ctx.market ? await this.requestContextService.forStore(ctx, targetStoreId) : ctx;
+        const pricing = options.skipPriceCopy ? undefined : await this.preparePriceCopy(ctx, store, variants);
         for (const variant of variants) {
             if (variant.deletedAt) {
                 continue;
             }
-            await this.applyChannelPriceAndTax(variant, priceCtx);
+            if (pricing) {
+                await this.applyChannelPriceAndTax(variant, pricing.priceCtx);
+            }
             await this.channelAssignmentService.assignToStores(ctx, Product, variant.productId, [
                 targetStoreId,
             ]);
             await this.channelAssignmentService.assignToStores(ctx, ProductVariant, variant.id, [
                 targetStoreId,
             ]);
+            assignedVariantIds.push(variant.id);
+            if (!pricing) {
+                continue;
+            }
+            const { basePrices, targetMarkets, priceCtx } = pricing;
             const prices = basePrices.get(String(variant.id)) ?? [];
             for (const [index, market] of targetMarkets.entries()) {
                 // The default Market (first) takes the variant's price in the context, or its first
@@ -1817,7 +1814,6 @@ export class ProductVariantService {
                     );
                 }
             }
-            assignedVariantIds.push(variant.id);
         }
         // Assigning a variant which was removed from a Store that lists it without a row puts it back
         // on sale there (see ChannelAssignmentService.relistInStore). Then one update for all
@@ -1835,13 +1831,31 @@ export class ProductVariantService {
         // usable immediately; otherwise the Store-filtered `stockLevels` field resolves to `[]` in
         // the Store until stock is first adjusted there.
         await this.ensureStockLevelsForStore(ctx, assignedVariantIds, targetStoreId);
-        const result = await this.findByIds(
-            ctx,
-            variants.map(v => v.id),
-        );
+        // Avoid pricing the variant again for a skipped copy. create() loads the batch after all listings.
+        const result = options.skipPriceCopy
+            ? []
+            : await this.findByIds(
+                  ctx,
+                  variants.map(v => v.id),
+              );
         const statusOf = await statusChanges();
         await this.publishListingEvents(ctx, store, variants, statusOf, !!options.created);
         return result;
+    }
+
+    private async preparePriceCopy(ctx: RequestContext, store: Store, variants: ProductVariant[]) {
+        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
+        // The target Store sells in the currencies of its Markets, each with its tax basis
+        const targetMarkets = await this.marketPerCurrency(ctx, store);
+        // A Store's product has no price in a global context, so its owner's base price is copied
+        const basePrices = await this.basePriceService.getPrices(
+            ctx,
+            variants.map(v => v.id),
+        );
+        // A global context has no Market, so no tax rate: the variants are priced in the target Store
+        const priceCtx =
+            ctx.isGlobal && !ctx.market ? await this.requestContextService.forStore(ctx, store.id) : ctx;
+        return { basePrices, targetMarkets, priceCtx };
     }
 
     /**
