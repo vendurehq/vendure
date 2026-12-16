@@ -198,7 +198,10 @@ export class PricePreview {
             relations: { allowedMarkets: true },
         });
         requireAccess(store && market && salesChannel);
-        requireAccess(!salesChannel.allowedMarkets.length || salesChannel.allowedMarkets.some(m => idsAreEqual(m.id, marketId)));
+        requireAccess(
+            !salesChannel.allowedMarkets.length ||
+                salesChannel.allowedMarkets.some(m => idsAreEqual(m.id, marketId)),
+        );
         if (destinationCountryCode != null) {
             requireAccess(/^[A-Z]{2}$/.test(destinationCountryCode));
             requireAccess(
@@ -238,7 +241,9 @@ export class PricePreview {
             relations: ['product', 'taxCategory'],
             where: { deletedAt: IsNull() },
         });
-        requireAccess(variants.length === ids.length && variants.every(v => v.product && !v.product.deletedAt));
+        requireAccess(
+            variants.length === ids.length && variants.every(v => v.product && !v.product.deletedAt),
+        );
         const listings = new Map<string, ID>();
         if (sellerId != null) {
             const rows = await this.connection.getRepository(ctx, Listing).find({
@@ -255,7 +260,11 @@ export class PricePreview {
         return { caller: ctx, scoped, store, market, salesChannel, listings, variants, selections };
     }
 
-    private async validateChanges(ctx: RequestContext, groups: PreviewGroup[], input: BuyerPricePreviewInput) {
+    private async validateChanges(
+        ctx: RequestContext,
+        groups: PreviewGroup[],
+        input: BuyerPricePreviewInput,
+    ) {
         const changes: EntryChange[] = [
             ...(input.upserts ?? []).map(({ priceListId, entry }) => ({
                 priceListId,
@@ -268,32 +277,49 @@ export class PricePreview {
         const seen = new Set<string>();
         const addKey = (key: string, productVariantId: ID, minQuantity: number) => {
             if (seen.has(key)) {
-                throw new UserInputError('error.price-list-entry-duplicate', { productVariantId, minQuantity });
+                throw new UserInputError('error.price-list-entry-duplicate', {
+                    productVariantId,
+                    minQuantity,
+                });
             }
             seen.add(key);
         };
         for (const price of input.newMarketPrices ?? []) {
             const { storeId, marketId, productVariantId } = price;
             const group = groups.find(g =>
-                g.selections.some(s =>
-                    s.sellerId == null && idsAreEqual(s.storeId, storeId) && idsAreEqual(s.marketId, marketId) &&
-                    idsAreEqual(s.productVariantId, productVariantId),
+                g.selections.some(
+                    s =>
+                        s.sellerId == null &&
+                        idsAreEqual(s.storeId, storeId) &&
+                        idsAreEqual(s.marketId, marketId) &&
+                        idsAreEqual(s.productVariantId, productVariantId),
                 ),
             );
-            requireAccess(group && ctx.userHasPermissions([Permission.CreatePriceList, Permission.CreateCatalog]));
+            requireAccess(
+                group && ctx.userHasPermissions([Permission.CreatePriceList, Permission.CreateCatalog]),
+            );
             requireAccess(ctx.userHasPermissions(updateLists));
             const variant = group.variants.find(v => idsAreEqual(v.id, productVariantId));
             requireAccess(variant && isVisibleInStore(variant.product, storeId));
             addKey(JSON.stringify(['new', storeId, marketId, productVariantId]), productVariantId, 1);
             assertPriceListEntryRules({ isGlobal: false, isBase: false }, [
-                { productVariantId, minQuantity: 1, type: PriceListEntryType.FIXED_PRICE, price: price.price },
+                {
+                    productVariantId,
+                    minQuantity: 1,
+                    type: PriceListEntryType.FIXED_PRICE,
+                    price: price.price,
+                },
             ]);
         }
         if (!changes.length) {
             return [];
         }
         requireAccess(ctx.userHasPermissions(updateLists));
-        const lists = await this.loadLists(ctx, groups, changes.map(c => c.priceListId));
+        const lists = await this.loadLists(
+            ctx,
+            groups,
+            changes.map(c => c.priceListId),
+        );
         const validated = [];
         for (const change of changes) {
             const { priceListId, productVariantId, minQuantity, entry } = change;
@@ -304,19 +330,24 @@ export class PricePreview {
             if (isGlobal || list.ownerSellerId != null) {
                 requireAccess(ctx.isGlobal && ctx.userHasPermissions(updateLists, 'global'));
             }
-            requireAccess(groups.some(group => {
-                if (group.market.currencyCode !== list.currencyCode || !inScope(group, list)) {
-                    return false;
-                }
-                const variant = group.variants.find(v => idsAreEqual(v.id, productVariantId));
-                if (!variant) {
-                    return false;
-                }
-                if (list.ownerSellerId != null) {
-                    return variant.product.ownerSellerId == null || idsAreEqual(variant.product.ownerSellerId, list.ownerSellerId);
-                }
-                return isVisibleInStore(variant.product, list.ownerStoreId);
-            }));
+            requireAccess(
+                groups.some(group => {
+                    if (group.market.currencyCode !== list.currencyCode || !inScope(group, list)) {
+                        return false;
+                    }
+                    const variant = group.variants.find(v => idsAreEqual(v.id, productVariantId));
+                    if (!variant) {
+                        return false;
+                    }
+                    if (list.ownerSellerId != null) {
+                        return (
+                            variant.product.ownerSellerId == null ||
+                            idsAreEqual(variant.product.ownerSellerId, list.ownerSellerId)
+                        );
+                    }
+                    return isVisibleInStore(variant.product, list.ownerStoreId);
+                }),
+            );
             if (entry) {
                 assertPriceListEntryRules({ isGlobal, isBase: list.isBase }, [{ ...entry, minQuantity }]);
             } else if (minQuantity < 1) {
@@ -327,7 +358,9 @@ export class PricePreview {
         if (input.removals?.length) {
             const count = await this.connection.getRepository(ctx, PriceListEntry).count({
                 where: input.removals.map(({ priceListId, productVariantId, minQuantity }) => ({
-                    priceListId, productVariantId, minQuantity: minQuantity ?? 1,
+                    priceListId,
+                    productVariantId,
+                    minQuantity: minQuantity ?? 1,
                 })),
             });
             if (count !== input.removals.length) {
@@ -360,7 +393,8 @@ export class PricePreview {
         requireAccess(result.size === new Set(ids.map(String)).size);
         // A contract may target thousands of customers. The pricing query matches the actual
         // keys. Check permissions by target type, without loading or exposing those identities.
-        const targets = await this.connection.getRepository(ctx, PriceListTarget)
+        const targets = await this.connection
+            .getRepository(ctx, PriceListTarget)
             .createQueryBuilder('target')
             .select('target.type', 'type')
             .distinct(true)
@@ -391,20 +425,27 @@ export class PricePreview {
     ) {
         const { store, market, salesChannel, listings, selections } = group;
         const { sellerId, buyer, destinationCountryCode } = selections[0];
-        const ctx = new PricePreviewContext({ store, market, salesChannel }, {
-            now,
-            sellerId,
-            listings,
-            destinationCountryCode,
-            changes: changes.filter(change => inScope(group, change.list)),
-            marketPrices: marketPrices.filter(price => sellerId == null && idsAreEqual(price.storeId, store.id)),
-        });
+        const ctx = new PricePreviewContext(
+            { store, market, salesChannel },
+            {
+                now,
+                sellerId,
+                listings,
+                destinationCountryCode,
+                changes: changes.filter(change => inScope(group, change.list)),
+                marketPrices: marketPrices.filter(
+                    price => sellerId == null && idsAreEqual(price.storeId, store.id),
+                ),
+            },
+        );
         const items = [...new Map(selections.map(s => [itemKey(s), s])).values()];
         const results = new Map<string, BuyerPricePreviewResult>();
-        const { productVariantBuyerPriceStrategy, productVariantPriceCalculationStrategy } = this.configService.catalogOptions;
+        const { productVariantBuyerPriceStrategy, productVariantPriceCalculationStrategy } =
+            this.configService.catalogOptions;
         const knownSource =
             productVariantBuyerPriceStrategy.constructor === DefaultProductVariantBuyerPriceStrategy &&
-            productVariantPriceCalculationStrategy.constructor === DefaultProductVariantPriceCalculationStrategy;
+            productVariantPriceCalculationStrategy.constructor ===
+                DefaultProductVariantPriceCalculationStrategy;
         // An extension can consult unrelated data, even when it happens to return the same
         // amount as a catalog entry. It has no contract for simulating a changed list.
         if (!knownSource && (changes.length || marketPrices.length)) {
@@ -427,7 +468,11 @@ export class PricePreview {
         });
         const offers = await this.productVariantService.previewOffers(ctx, inputs, identity);
         const sources = ctx.preview.sources;
-        await this.loadLists(group.caller, [group], [...sources.values()].flatMap(s => s.priceListId ?? []));
+        await this.loadLists(
+            group.caller,
+            [group],
+            [...sources.values()].flatMap(s => s.priceListId ?? []),
+        );
         for (const [index, item] of items.entries()) {
             const key = itemKey(item);
             const offer = offers[index];
@@ -439,9 +484,12 @@ export class PricePreview {
             const reason = purchasable.reason && NotPurchasableReason[purchasable.reason];
             const result: BuyerPricePreviewResult = {
                 ...unknownResult(),
-                status: reason === NotPurchasableReason.PRICE_MISSING
-                    ? BuyerPricePreviewStatus.MISSING
-                    : reason ? BuyerPricePreviewStatus.UNAVAILABLE : BuyerPricePreviewStatus.PRICED,
+                status:
+                    reason === NotPurchasableReason.PRICE_MISSING
+                        ? BuyerPricePreviewStatus.MISSING
+                        : reason
+                          ? BuyerPricePreviewStatus.UNAVAILABLE
+                          : BuyerPricePreviewStatus.PRICED,
                 isPurchasable: purchasable.isPurchasable,
                 reason,
             };
@@ -451,11 +499,12 @@ export class PricePreview {
             }
             const source = knownSource && sources.get(key);
             if (source) {
-                result.source = source.priceListId == null
-                    ? BuyerPricePreviewSource.NEW_MARKET_PRICE
-                    : source.minQuantity == null
-                      ? BuyerPricePreviewSource.PRICE_LIST_ADJUSTMENT
-                      : BuyerPricePreviewSource.PRICE_LIST_ENTRY;
+                result.source =
+                    source.priceListId == null
+                        ? BuyerPricePreviewSource.NEW_MARKET_PRICE
+                        : source.minQuantity == null
+                          ? BuyerPricePreviewSource.PRICE_LIST_ADJUSTMENT
+                          : BuyerPricePreviewSource.PRICE_LIST_ENTRY;
                 result.priceListId = source.priceListId ?? undefined;
                 result.minQuantity = source.minQuantity ?? undefined;
                 result.amount = source.price;

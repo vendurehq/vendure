@@ -32,9 +32,9 @@ import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
 import { PaymentStateMachine } from './helpers/payment-state-machine/payment-state-machine';
 import { PriceListResolver } from './helpers/price-list-resolver/price-list-resolver';
-import { PricePreview } from './helpers/price-preview/price-preview';
 import { BasePriceService } from './helpers/price-list/base-price.service';
 import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
+import { PricePreview } from './helpers/price-preview/price-preview';
 import { ProductPriceApplicator } from './helpers/product-price-applicator/product-price-applicator';
 import { RefundStateMachine } from './helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from './helpers/request-context/request-context.service';

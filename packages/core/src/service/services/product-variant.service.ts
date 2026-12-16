@@ -1589,10 +1589,10 @@ export class ProductVariantService {
                 : ctx instanceof PricePreviewContext
                   ? ctx.preview.listings.has(String(variant.id))
                   : await this.listingService.isSellerOfferListed(ctx, {
-                      productVariantId: variant.id,
-                      storeId: ctx.storeId,
-                      sellerId,
-                  });
+                        productVariantId: variant.id,
+                        storeId: ctx.storeId,
+                        sellerId,
+                    });
         return listed ? this.channelEnabledChecker.getCatalogGateReason(ctx, variant) : 'NOT_LISTED';
     }
 

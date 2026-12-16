@@ -101,25 +101,28 @@ describe('buildPriceListResolutionSql()', () => {
         expect(() => build('sqlite', [1], 0)).toThrow();
     });
 
-    it.each(['postgres', 'mysql', 'sqlite'] as const)('binds changing entry keys before ranking on %s', dialect => {
-        const sql = buildPriceListResolutionSql({
-            dialect,
-            names,
-            quantities: [1, 5],
-            targetCount: 2,
-            changes: [false, true],
-            newMarketPriceCount: 1,
-        });
-        expect(sql).toContain(':editList0');
-        expect(sql).toContain(':editMin0');
-        expect(sql).not.toContain(':editPrice0');
-        expect(sql).toContain('i.qty >= :editMin1');
-        expect(sql).toContain(':editPercentage1');
-        expect(sql).toContain(':marketPrice0');
-        expect(sql).toContain('CASE WHEN list_id IS NULL THEN 1 ELSE 0 END');
-        expect(build(dialect)).not.toContain(':edit');
-        expect(build(dialect)).not.toContain(':marketPrice');
-    });
+    it.each(['postgres', 'mysql', 'sqlite'] as const)(
+        'binds changing entry keys before ranking on %s',
+        dialect => {
+            const sql = buildPriceListResolutionSql({
+                dialect,
+                names,
+                quantities: [1, 5],
+                targetCount: 2,
+                changes: [false, true],
+                newMarketPriceCount: 1,
+            });
+            expect(sql).toContain(':editList0');
+            expect(sql).toContain(':editMin0');
+            expect(sql).not.toContain(':editPrice0');
+            expect(sql).toContain('i.qty >= :editMin1');
+            expect(sql).toContain(':editPercentage1');
+            expect(sql).toContain(':marketPrice0');
+            expect(sql).toContain('CASE WHEN list_id IS NULL THEN 1 ELSE 0 END');
+            expect(build(dialect)).not.toContain(':edit');
+            expect(build(dialect)).not.toContain(':marketPrice');
+        },
+    );
 });
 
 describe('buildMultiSellerCatalogPriceListResolutionSql()', () => {

@@ -26,7 +26,9 @@ describe('buyer price preview limits', () => {
         const selections = Array.from({ length: 20 }, (_, i) => ({ ...selection, quantity: i + 1 }));
         expect(groupSelections({ selections }).size).toBe(1);
         for (const quantity of [0, -1, 21, 0.1]) {
-            expect(() => groupSelections({ selections: [...selections, { ...selection, quantity }] })).toThrow();
+            expect(() =>
+                groupSelections({ selections: [...selections, { ...selection, quantity }] }),
+            ).toThrow();
         }
     });
 
@@ -42,9 +44,11 @@ describe('buyer price preview limits', () => {
             { ...selection, destinationCountryCode: 'DE' },
         ];
         expect(groupSelections({ selections }).size).toBe(selections.length);
-        expect(() => groupSelections({
-            selections: Array.from({ length: 11 }, (_, i) => ({ ...selection, marketId: i })),
-        })).toThrow();
+        expect(() =>
+            groupSelections({
+                selections: Array.from({ length: 11 }, (_, i) => ({ ...selection, marketId: i })),
+            }),
+        ).toThrow();
     });
 
     it('caps the combined changes before any database lookup', () => {
@@ -57,9 +61,11 @@ describe('buyer price preview limits', () => {
             removals: [{ priceListId: 50, productVariantId: 'v:1', minQuantity: 1 }],
         };
         expect(groupSelections(input).size).toBe(1);
-        expect(() => groupSelections({
-            ...input,
-            newMarketPrices: [{ ...selection, price: 0, pricesIncludeTax: true }],
-        })).toThrow();
+        expect(() =>
+            groupSelections({
+                ...input,
+                newMarketPrices: [{ ...selection, price: 0, pricesIncludeTax: true }],
+            }),
+        ).toThrow();
     });
 });

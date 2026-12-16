@@ -70,8 +70,12 @@ const previewDocument = gql`
             currencyCode
             quantity
             destinationCountryCode
-            current { ...price }
-            proposed { ...price }
+            current {
+                ...price
+            }
+            proposed {
+                ...price
+            }
         }
     }
     fragment price on BuyerPricePreviewResult {
@@ -94,7 +98,10 @@ const previewDocument = gql`
 `;
 
 const amount = (productVariantId: string, price: number, minQuantity = 1) => ({
-    productVariantId, price, minQuantity, type: PriceListEntryType.FIXED_PRICE,
+    productVariantId,
+    price,
+    minQuantity,
+    type: PriceListEntryType.FIXED_PRICE,
 });
 
 describe('Admin buyer price preview', () => {
@@ -146,7 +153,10 @@ describe('Admin buyer price preview', () => {
     let ch: string;
 
     const selection = (marketId: string, productVariantId = 'T_1') => ({
-        storeId, marketId, salesChannelId, productVariantId,
+        storeId,
+        marketId,
+        salesChannelId,
+        productVariantId,
     });
     async function preview(selections: object[], changes = {}) {
         const { previewBuyerPrices } = await adminClient.query(previewDocument, {
@@ -160,7 +170,11 @@ describe('Admin buyer price preview', () => {
         try {
             const rows = await preview(selections, changes);
             expect(queries.length).toBeGreaterThan(0);
-            expect(queries.filter(sql => /^\s*(INSERT|UPDATE|DELETE|BEGIN|START TRANSACTION|ROLLBACK)\b/i.test(sql))).toEqual([]);
+            expect(
+                queries.filter(sql =>
+                    /^\s*(INSERT|UPDATE|DELETE|BEGIN|START TRANSACTION|ROLLBACK)\b/i.test(sql),
+                ),
+            ).toEqual([]);
             return rows;
         } finally {
             adminClient.setHeader('x-request-id', null);
@@ -170,10 +184,13 @@ describe('Admin buyer price preview', () => {
         // The default buyer strategy invalidates its active target types on the post-commit
         // event. The mutation response can arrive before that event is delivered.
         const created = firstValueFrom(
-            server.app.get(EventBus).ofType(PriceListEvent).pipe(
-                filter(event => event.entity.code === code),
-                timeout(5000),
-            ),
+            server.app
+                .get(EventBus)
+                .ofType(PriceListEvent)
+                .pipe(
+                    filter(event => event.entity.code === code),
+                    timeout(5000),
+                ),
         );
         const { createPriceList } = await adminClient.query(createPriceListDocument, {
             input: {
@@ -202,7 +219,16 @@ describe('Admin buyer price preview', () => {
         });
         await adminClient.asSuperAdmin();
         const { activeScope } = await adminClient.query(gql`
-            query { activeScope { store { id } salesChannel { id } } }
+            query {
+                activeScope {
+                    store {
+                        id
+                    }
+                    salesChannel {
+                        id
+                    }
+                }
+            }
         `);
         storeId = activeScope.store.id;
         salesChannelId = activeScope.salesChannel.id;
@@ -219,24 +245,45 @@ describe('Admin buyer price preview', () => {
             throw new Error('Missing fixture tax category or Zone');
         }
         await adminClient.query(createTaxRateDocument, {
-            input: { name: 'DE standard', enabled: true, value: 19, categoryId: standard.id, regionId: country.DE },
+            input: {
+                name: 'DE standard',
+                enabled: true,
+                value: 19,
+                categoryId: standard.id,
+                regionId: country.DE,
+            },
         });
         const market = (code: string, countryIds: string[], taxCountryCode: string) =>
             createMarket(adminClient, {
-                storeId, code, countryIds, taxCountryCode,
-                currencyCode: CurrencyCode.EUR, defaultTaxZoneId: europe.id, pricesIncludeTax: true,
+                storeId,
+                code,
+                countryIds,
+                taxCountryCode,
+                currencyCode: CurrencyCode.EUR,
+                defaultTaxZoneId: europe.id,
+                pricesIncludeTax: true,
             });
         de = (await market('de', [country.DE], 'DE')).id;
         at = (await market('at', [country.AT], 'AT')).id;
         combined = (await market('combined', [country.DE, country.AT], 'DE')).id;
-        ch = (await createMarket(adminClient, {
-            storeId, code: 'ch', currencyCode: CurrencyCode.CHF, defaultTaxZoneId: europe.id,
-        })).id;
+        ch = (
+            await createMarket(adminClient, {
+                storeId,
+                code: 'ch',
+                currencyCode: CurrencyCode.CHF,
+                defaultTaxZoneId: europe.id,
+            })
+        ).id;
         const dataSource = server.app.get(TransactionalConnection).rawConnection;
         baseId = `T_${(await findBaseList(dataSource, storeId.slice(2))).id}`;
         await adminClient.query(upsertEntriesDocument, {
             priceListId: baseId,
-            entries: [amount('T_1', 10000), amount('T_2', 9999), amount('T_3', 8800, 5), amount('T_4', 10000)],
+            entries: [
+                amount('T_1', 10000),
+                amount('T_2', 9999),
+                amount('T_3', 8800, 5),
+                amount('T_4', 10000),
+            ],
         });
         shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
@@ -245,18 +292,27 @@ describe('Admin buyer price preview', () => {
 
     it('uses the public catalog fast path for a first exception without writing it', async () => {
         const selections = [selection(de), selection(at), selection(at), selection(ch)];
-        const newMarketPrices = [{ storeId, marketId: at, productVariantId: 'T_1', price: 10900, pricesIncludeTax: true }];
+        const newMarketPrices = [
+            { storeId, marketId: at, productVariantId: 'T_1', price: 10900, pricesIncludeTax: true },
+        ];
         const entries = server.app.get(TransactionalConnection).rawConnection.getRepository(PriceListEntry);
         const count = await entries.count();
         const rows = await measurePreview(selections, { newMarketPrices });
         expect(rows.map((r: { marketId: string }) => r.marketId)).toEqual([de, at, at, ch]);
         expect(rows[0].proposed).toEqual(rows[0].current);
         expect(rows[1].current).toMatchObject({
-            amount: 10000, source: 'PRICE_LIST_ENTRY', priceListId: baseId, minQuantity: 1,
+            amount: 10000,
+            source: 'PRICE_LIST_ENTRY',
+            priceListId: baseId,
+            minQuantity: 1,
         });
         expect(rows[1].proposed).toMatchObject({
-            amount: 10900, source: 'NEW_MARKET_PRICE', priceListId: null, minQuantity: 1,
-            estimatedPriceWithTax: 10900, isPurchasable: true,
+            amount: 10900,
+            source: 'NEW_MARKET_PRICE',
+            priceListId: null,
+            minQuantity: 1,
+            estimatedPriceWithTax: 10900,
+            isPurchasable: true,
         });
         expect(rows[2]).toEqual(rows[1]);
         expect(rows[3]).toMatchObject({
@@ -268,30 +324,41 @@ describe('Admin buyer price preview', () => {
         expect((await preview([selection(at)]))[0].current).toEqual(rows[1].current);
         shopClient.setMarketCode('at');
         const { buyerPrice } = await shopClient.query(gql`
-            query { buyerPrice(productVariantId: "T_1") { priceWithTax } }
+            query {
+                buyerPrice(productVariantId: "T_1") {
+                    priceWithTax
+                }
+            }
         `);
         expect(buyerPrice.priceWithTax).toBe(10000);
 
         const atListId = await storeList('at-public', 1, { marketIds: [at] });
         const { upsertPriceListEntries } = await adminClient.query(upsertEntriesDocument, {
-            priceListId: atListId, entries: [amount('T_1', 10900)],
+            priceListId: atListId,
+            entries: [amount('T_1', 10900)],
         });
         const saved = (await preview([selection(at)]))[0].current;
         expect(saved).toEqual({ ...rows[1].proposed, priceListId: atListId, source: 'PRICE_LIST_ENTRY' });
 
         const edit = { priceListId: baseId, entry: amount('T_1', 12000) };
         const wholesale = await storeList('wholesale', 3, {
-            percentageAdjustment: 20, targets: [{ type: 'customer', targetId: customerId }],
+            percentageAdjustment: 20,
+            targets: [{ type: 'customer', targetId: customerId }],
         });
         const selectionsWithBuyer = [
-            selection(de), selection(at),
+            selection(de),
+            selection(at),
             { ...selection(de), buyer: { customerId } },
             { ...selection(at), buyer: { customerId } },
         ];
         const edited = await measurePreview(selectionsWithBuyer, { upserts: [edit] });
-        expect(edited.map((r: { proposed: { amount: number } }) => r.proposed.amount)).toEqual([12000, 10900, 9600, 9600]);
+        expect(edited.map((r: { proposed: { amount: number } }) => r.proposed.amount)).toEqual([
+            12000, 10900, 9600, 9600,
+        ]);
         expect(edited[2].proposed).toMatchObject({
-            source: 'PRICE_LIST_ADJUSTMENT', priceListId: wholesale, minQuantity: null,
+            source: 'PRICE_LIST_ADJUSTMENT',
+            priceListId: wholesale,
+            minQuantity: null,
         });
         await adminClient.query(upsertEntriesDocument, { priceListId: baseId, entries: [edit.entry] });
         const after = await preview(selectionsWithBuyer);
@@ -302,11 +369,16 @@ describe('Admin buyer price preview', () => {
             removals: [{ priceListId: atListId, productVariantId: 'T_1' }],
         });
         expect(removal.proposed).toMatchObject({ priceListId: baseId, amount: 12000 });
-        await adminClient.query(gql`
-            mutation ($list: ID!, $ids: [ID!]!) {
-                deletePriceListEntries(priceListId: $list, ids: $ids) { result }
-            }
-        `, { list: atListId, ids: [upsertPriceListEntries[0].id] });
+        await adminClient.query(
+            gql`
+                mutation ($list: ID!, $ids: [ID!]!) {
+                    deletePriceListEntries(priceListId: $list, ids: $ids) {
+                        result
+                    }
+                }
+            `,
+            { list: atListId, ids: [upsertPriceListEntries[0].id] },
+        );
         expect((await preview([selection(at)]))[0].current).toEqual(removal.proposed);
     });
 
@@ -314,11 +386,18 @@ describe('Admin buyer price preview', () => {
         const rows = await preview([
             { ...selection(combined, 'T_2'), destinationCountryCode: 'AT' },
             { ...selection(combined, 'T_2'), destinationCountryCode: 'DE' },
-            selection(at, 'T_2'), selection(de, 'T_2'),
+            selection(at, 'T_2'),
+            selection(de, 'T_2'),
         ]);
         expect(rows[0].current).toMatchObject({
-            amount: 9999, pricesIncludeTax: true, taxStatus: 'ESTIMATED', taxCountryCode: 'AT',
-            includedTaxRate: 19, applicableTaxRate: 20, price: 8403, estimatedPriceWithTax: 10084,
+            amount: 9999,
+            pricesIncludeTax: true,
+            taxStatus: 'ESTIMATED',
+            taxCountryCode: 'AT',
+            includedTaxRate: 19,
+            applicableTaxRate: 20,
+            price: 8403,
+            estimatedPriceWithTax: 10084,
         });
         for (const row of rows.slice(1)) {
             expect(row.current).toMatchObject({ amount: 9999, estimatedPriceWithTax: 9999 });
@@ -392,27 +471,41 @@ describe('Admin buyer price preview', () => {
         const { createProduct } = await adminClient.query(createProductDocument, {
             input: {
                 owner: { kind: OwnerKind.GLOBAL },
-                translations: [{ languageCode: LanguageCode.en, name: 'Socks', slug: 'socks', description: '' }],
+                translations: [
+                    { languageCode: LanguageCode.en, name: 'Socks', slug: 'socks', description: '' },
+                ],
             },
         });
         const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
-            input: [{
-                productId: createProduct.id,
-                sku: 'SOCKS',
-                translations: [{ languageCode: LanguageCode.en, name: 'Socks' }],
-                stockOnHand: 2,
-                trackInventory: GlobalFlag.TRUE,
-            }],
+            input: [
+                {
+                    productId: createProduct.id,
+                    sku: 'SOCKS',
+                    translations: [{ languageCode: LanguageCode.en, name: 'Socks' }],
+                    stockOnHand: 2,
+                    trackInventory: GlobalFlag.TRUE,
+                },
+            ],
         });
-        const id = createProductVariants[0].id;
+        const [variant] = createProductVariants;
+        if (!variant) {
+            throw new Error('The variant was not created');
+        }
+        const id = variant.id;
         const one = selection(de, id);
         const [germany, austria] = await preview([one, selection(at, id)], {
-            newMarketPrices: [{ storeId, marketId: at, productVariantId: id, price: 10900, pricesIncludeTax: true }],
+            newMarketPrices: [
+                { storeId, marketId: at, productVariantId: id, price: 10900, pricesIncludeTax: true },
+            ],
         });
         expect(germany.current.reason).toBe('NOT_LISTED');
         expect(germany.proposed).toMatchObject({ reason: 'PRICE_MISSING', amount: null });
         expect(austria.current.reason).toBe('NOT_LISTED');
-        expect(austria.proposed).toMatchObject({ isPurchasable: true, source: 'NEW_MARKET_PRICE', amount: 10900 });
+        expect(austria.proposed).toMatchObject({
+            isPurchasable: true,
+            source: 'NEW_MARKET_PRICE',
+            amount: 10900,
+        });
         const entry = amount(id, 700);
         const [first, short] = await preview([one, { ...one, quantity: 3 }], {
             upserts: [{ priceListId: baseId, entry }],
@@ -429,11 +522,17 @@ describe('Admin buyer price preview', () => {
 
         const { createPriceList: shared } = await adminClient.query(createPriceListDocument, {
             input: {
-                name: 'Shared', code: 'shared', owner: { kind: OwnerKind.GLOBAL },
-                currencyCode: CurrencyCode.EUR, pricesIncludeTax: true,
+                name: 'Shared',
+                code: 'shared',
+                owner: { kind: OwnerKind.GLOBAL },
+                currencyCode: CurrencyCode.EUR,
+                pricesIncludeTax: true,
             },
         });
-        await adminClient.query(upsertEntriesDocument, { priceListId: shared.id, entries: [amount(id, 850)] });
+        await adminClient.query(upsertEntriesDocument, {
+            priceListId: shared.id,
+            entries: [amount(id, 850)],
+        });
         const [inherited] = await preview([one], {
             removals: [{ priceListId: baseId, productVariantId: id }],
         });
@@ -443,15 +542,24 @@ describe('Admin buyer price preview', () => {
 
     it('applies discounts at the selected tier and respects priority, time and older ties', async () => {
         const list = await storeList('tier-discount', 2, { marketIds: [de] });
-        const scheduled = await storeList('scheduled', 10, { validFrom: new Date(Date.now() + 86400000).toISOString() });
-        const entry = { productVariantId: 'T_4', minQuantity: 3, type: PriceListEntryType.PERCENTAGE_DISCOUNT, percentage: 12.5 };
+        const scheduled = await storeList('scheduled', 10, {
+            validFrom: new Date(Date.now() + 86400000).toISOString(),
+        });
+        const entry = {
+            productVariantId: 'T_4',
+            minQuantity: 3,
+            type: PriceListEntryType.PERCENTAGE_DISCOUNT,
+            percentage: 12.5,
+        };
         const four = selection(de, 'T_4');
         const [low, high] = await preview([four, { ...four, quantity: 3 }], {
             upserts: [
                 { priceListId: list, entry },
                 { priceListId: scheduled, entry: amount('T_4', 1) },
             ],
-            newMarketPrices: [{ storeId, marketId: de, productVariantId: 'T_4', price: 7000, pricesIncludeTax: true }],
+            newMarketPrices: [
+                { storeId, marketId: de, productVariantId: 'T_4', price: 7000, pricesIncludeTax: true },
+            ],
         });
         expect(low.proposed.amount).toBe(7000);
         expect(high.proposed).toMatchObject({ amount: 8750, priceListId: list, minQuantity: 3 });
@@ -460,13 +568,17 @@ describe('Admin buyer price preview', () => {
         const tie = await storeList('existing-public', 1, { marketIds: [de] });
         await adminClient.query(upsertEntriesDocument, { priceListId: tie, entries: [amount('T_4', 7000)] });
         const [equal] = await preview([four], {
-            newMarketPrices: [{ storeId, marketId: de, productVariantId: 'T_4', price: 7000, pricesIncludeTax: false }],
+            newMarketPrices: [
+                { storeId, marketId: de, productVariantId: 'T_4', price: 7000, pricesIncludeTax: false },
+            ],
         });
         expect(equal.proposed).toEqual(equal.current);
         expect(equal.proposed.priceListId).toBe(tie);
         for (const price of [6900, 7100]) {
             const [conflict] = await preview([four], {
-                newMarketPrices: [{ storeId, marketId: de, productVariantId: 'T_4', price, pricesIncludeTax: true }],
+                newMarketPrices: [
+                    { storeId, marketId: de, productVariantId: 'T_4', price, pricesIncludeTax: true },
+                ],
             });
             expect(conflict.proposed.amount).toBe(Math.min(7000, price));
             expect(conflict.proposed.priceListId).toBe(price < 7000 ? null : tie);
@@ -481,18 +593,27 @@ describe('Admin buyer price preview', () => {
             return queries.length;
         };
         const one = await count([{ ...selection(de), quantity: 6 }]);
-        const many = await count(Array.from({ length: 100 }, (_, i) => ({
-            ...selection(de, `T_${1 + (i % 4)}`), quantity: 6 + (Math.floor(i / 4) % 20),
-        })));
+        const many = await count(
+            Array.from({ length: 100 }, (_, i) => ({
+                ...selection(de, `T_${1 + (i % 4)}`),
+                quantity: 6 + (Math.floor(i / 4) % 20),
+            })),
+        );
         expect(many).toBe(one);
     });
 
     it('rejects disallowed combinations, ambiguous edits, missing buyers and invalid inputs', async () => {
         const pos = await createSalesChannel(adminClient, { storeId, code: 'pos', allowedMarketIds: [at] });
         for (const invalid of [
-            { salesChannelId: pos.id }, { salesChannelId: 'T_99999' }, { marketId: 'T_99999' },
-            { destinationCountryCode: 'AT' }, { productVariantId: 'T_99999' }, { sellerId: 'T_99999' },
-            { buyer: { customerId: 'T_99999' } }, { buyer: { customerId, companyId: 'T_99999' } }, { quantity: 0 },
+            { salesChannelId: pos.id },
+            { salesChannelId: 'T_99999' },
+            { marketId: 'T_99999' },
+            { destinationCountryCode: 'AT' },
+            { productVariantId: 'T_99999' },
+            { sellerId: 'T_99999' },
+            { buyer: { customerId: 'T_99999' } },
+            { buyer: { customerId, companyId: 'T_99999' } },
+            { quantity: 0 },
         ]) {
             await expect(preview([selection(de), { ...selection(de), ...invalid }])).rejects.toThrow();
         }
@@ -510,17 +631,26 @@ describe('Admin buyer price preview', () => {
     });
 
     it('keeps the Seller listing gate separate from the shop and responds to Seller-only edits', async () => {
-        const { createSeller: seller } = await adminClient.query(createSellerDocument, { input: { name: 'Preview Seller' } });
+        const { createSeller: seller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Preview Seller' },
+        });
         const { createListing: listing } = await adminClient.query(createListingDocument, {
             input: { productVariantId: 'T_2', storeId, sellerId: seller.id },
         });
         const { createPriceList: list } = await adminClient.query(createPriceListDocument, {
             input: {
-                name: 'Seller EUR', code: 'seller-eur', currencyCode: CurrencyCode.EUR, pricesIncludeTax: true,
-                owner: { kind: OwnerKind.SELLER, sellerId: seller.id }, isBase: true,
+                name: 'Seller EUR',
+                code: 'seller-eur',
+                currencyCode: CurrencyCode.EUR,
+                pricesIncludeTax: true,
+                owner: { kind: OwnerKind.SELLER, sellerId: seller.id },
+                isBase: true,
             },
         });
-        await adminClient.query(upsertEntriesDocument, { priceListId: list.id, entries: [amount('T_2', 6800)] });
+        await adminClient.query(upsertEntriesDocument, {
+            priceListId: list.id,
+            entries: [amount('T_2', 6800)],
+        });
         const selectors = [selection(at, 'T_2'), { ...selection(at, 'T_2'), sellerId: seller.id }];
         const [shop, denied] = await preview(selectors);
         expect(shop.current.amount).toBe(9999);
@@ -538,7 +668,8 @@ describe('Admin buyer price preview', () => {
         const options = server.app.get(ConfigService).catalogOptions;
         const strategy = options.productVariantBuyerPriceStrategy;
         const calculate = vi.fn(async () => ({
-            price: 3456, priceIncludesTax: false,
+            price: 3456,
+            priceIncludesTax: false,
             metadata: { appliedPriceList: { id: 'hidden', code: 'hidden' }, private: 'secret' },
         }));
         options.productVariantBuyerPriceStrategy = { calculateUnitPrice: calculate };
@@ -549,9 +680,16 @@ describe('Admin buyer price preview', () => {
             expect(duplicate).toEqual(custom);
             expect(calculate).toHaveBeenCalledTimes(1);
             expect(calculate).toHaveBeenCalledWith(
-                expect.objectContaining({ activeUserId: undefined }), expect.anything(), expect.objectContaining({ quantity: 1 }),
+                expect.objectContaining({ activeUserId: undefined }),
+                expect.anything(),
+                expect.objectContaining({ quantity: 1 }),
             );
-            expect(custom.current).toMatchObject({ price: 3456, source: 'UNKNOWN', priceListId: null, minQuantity: null });
+            expect(custom.current).toMatchObject({
+                price: 3456,
+                source: 'UNKNOWN',
+                priceListId: null,
+                minQuantity: null,
+            });
             expect(custom.proposed).toMatchObject({ status: 'UNKNOWN', price: null, isPurchasable: null });
             expect(JSON.stringify(custom)).not.toContain('secret');
         } finally {
@@ -562,7 +700,9 @@ describe('Admin buyer price preview', () => {
     it('does not pass a partial Order to a custom tax strategy or assume a rate for a destination', async () => {
         const options = server.app.get(ConfigService).taxOptions;
         const strategy = options.taxZoneStrategy;
-        const determineTaxZone = vi.fn((ctx: RequestContext) => ctx.requireMarket().defaultTaxZone ?? undefined);
+        const determineTaxZone = vi.fn(
+            (ctx: RequestContext) => ctx.requireMarket().defaultTaxZone ?? undefined,
+        );
         options.taxZoneStrategy = { determineTaxZone };
         try {
             const item = selection(combined, 'T_2');
@@ -571,14 +711,20 @@ describe('Admin buyer price preview', () => {
             });
             for (const result of [specified.current, specified.proposed]) {
                 expect(result).toMatchObject({
-                    status: 'UNKNOWN', isPurchasable: null, taxStatus: 'UNKNOWN', estimatedPriceWithTax: null,
+                    status: 'UNKNOWN',
+                    isPurchasable: null,
+                    taxStatus: 'UNKNOWN',
+                    estimatedPriceWithTax: null,
                 });
             }
             expect(omitted.current.estimatedPriceWithTax).toBe(9999);
             expect(omitted.proposed.estimatedPriceWithTax).toBe(12345);
             expect(determineTaxZone).toHaveBeenCalledTimes(2);
             expect(determineTaxZone).toHaveBeenCalledWith(
-                expect.objectContaining({ apiType: 'shop' }), expect.anything(), expect.anything(), undefined,
+                expect.objectContaining({ apiType: 'shop' }),
+                expect.anything(),
+                expect.anything(),
+                undefined,
             );
         } finally {
             options.taxZoneStrategy = strategy;
@@ -603,7 +749,9 @@ describe('Admin buyer price preview', () => {
         expect(probe.session).toBeUndefined();
         expect(probe.activeUserId).toBeUndefined();
         expect([probe.storeId, probe.marketId, probe.salesChannelId].map(id => `T_${id}`)).toEqual([
-            storeId, at, salesChannelId,
+            storeId,
+            at,
+            salesChannelId,
         ]);
         expect(`T_${await identity.getCustomerId()}`).toBe(customerId);
         expect(await identity.getCompany()).toBeUndefined();
@@ -611,7 +759,10 @@ describe('Admin buyer price preview', () => {
         expect(companyTargets.mock.calls.length).toBeGreaterThan(1);
         expect(String((await companyTargets.mock.calls[1][1].getCompany())?.id)).toBe('71');
 
-        for (const buyer of [{ customerId: otherCustomerId, companyId }, { customerId, companyId: 'T_72' }]) {
+        for (const buyer of [
+            { customerId: otherCustomerId, companyId },
+            { customerId, companyId: 'T_72' },
+        ]) {
             companyTargets.mockClear();
             await expect(preview([{ ...item, buyer }])).rejects.toThrow();
             expect(companyTargets).toHaveBeenCalledTimes(1);
@@ -623,12 +774,22 @@ describe('Admin buyer price preview', () => {
 
     it('resolves visibility independently of the shared Shop cache in every Market and channel', async () => {
         const channel = await createSalesChannel(adminClient, { storeId, code: 'counter' });
-        await adminClient.query(gql`
-            mutation ($input: SetTestBuyerCatalogInput!) { setTestBuyerCatalog(input: $input) { id } }
-        `, { input: {
-            name: 'Restricted buyer', productVariantIds: ['T_3'],
-            targets: [{ type: 'customer', targetId: otherCustomerId.slice(2) }],
-        } });
+        await adminClient.query(
+            gql`
+                mutation ($input: SetTestBuyerCatalogInput!) {
+                    setTestBuyerCatalog(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    name: 'Restricted buyer',
+                    productVariantIds: ['T_3'],
+                    targets: [{ type: 'customer', targetId: otherCustomerId.slice(2) }],
+                },
+            },
+        );
         const cache = server.app.get(CacheService);
         const read = vi.spyOn(cache, 'get');
         const write = vi.spyOn(cache, 'set');
@@ -650,7 +811,10 @@ describe('Admin buyer price preview', () => {
             for (const i of [2, 3, 4]) {
                 for (const result of [first[i].current, first[i].proposed]) {
                     expect(result).toMatchObject({
-                        reason: 'NOT_VISIBLE_TO_BUYER', isPurchasable: false, priceListId: null, amount: null,
+                        reason: 'NOT_VISIBLE_TO_BUYER',
+                        isPurchasable: false,
+                        priceListId: null,
+                        amount: null,
                     });
                 }
             }
@@ -674,15 +838,32 @@ describe('Admin buyer price preview', () => {
 
     it('checks Market, channel and buyer visibility before returning any price or negotiation details', async () => {
         const pos = await createSalesChannel(adminClient, { storeId, code: 'limited', assortment: 'ONLY' });
-        await adminClient.query(gql`
-            mutation ($input: MarketExclusionsInput!) { addMarketExclusions(input: $input) { id } }
-        `, { input: { marketId: de, productVariantIds: ['T_4'] } });
-        await adminClient.query(gql`
-            mutation ($input: SetTestBuyerCatalogInput!) { setTestBuyerCatalog(input: $input) { id } }
-        `, { input: {
-            name: 'One product', productVariantIds: ['T_1'],
-            targets: [{ type: 'customer', targetId: customerId.slice(2) }],
-        } });
+        await adminClient.query(
+            gql`
+                mutation ($input: MarketExclusionsInput!) {
+                    addMarketExclusions(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { marketId: de, productVariantIds: ['T_4'] } },
+        );
+        await adminClient.query(
+            gql`
+                mutation ($input: SetTestBuyerCatalogInput!) {
+                    setTestBuyerCatalog(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    name: 'One product',
+                    productVariantIds: ['T_1'],
+                    targets: [{ type: 'customer', targetId: customerId.slice(2) }],
+                },
+            },
+        );
         const buyer = { customerId };
         const [market, channel, hidden, guest] = await preview([
             { ...selection(de, 'T_4'), salesChannelId: pos.id, buyer },
@@ -693,50 +874,89 @@ describe('Admin buyer price preview', () => {
         expect(market.current.reason).toBe('MARKET_EXCLUDED');
         expect(channel.current.reason).toBe('NOT_IN_SALES_CHANNEL');
         expect(hidden.current).toMatchObject({
-            reason: 'NOT_VISIBLE_TO_BUYER', isPurchasable: false, amount: null, price: null, priceListId: null,
+            reason: 'NOT_VISIBLE_TO_BUYER',
+            isPurchasable: false,
+            amount: null,
+            price: null,
+            priceListId: null,
         });
         expect(guest.current.isPurchasable).toBe(true);
     });
 
     it('keeps two Store roles scoped and requires both list and buyer access', async () => {
         const { createCustomerPool } = await adminClient.query(gql`
-            mutation { createCustomerPool(input: { code: "separate" }) { id } }
+            mutation {
+                createCustomerPool(input: { code: "separate" }) {
+                    id
+                }
+            }
         `);
         const other = await createStore(adminClient, {
-            code: 'unrelated', globalCatalog: 'ALL', poolId: createCustomerPool.id,
+            code: 'unrelated',
+            globalCatalog: 'ALL',
+            poolId: createCustomerPool.id,
         });
-        const channel = await createSalesChannel(adminClient, { storeId: other.storeId, code: 'unrelated-web' });
-        const outside = { ...selection(other.defaultMarketId), storeId: other.storeId, salesChannelId: channel.id };
+        const channel = await createSalesChannel(adminClient, {
+            storeId: other.storeId,
+            code: 'unrelated-web',
+        });
+        const outside = {
+            ...selection(other.defaultMarketId),
+            storeId: other.storeId,
+            salesChannelId: channel.id,
+        };
         expect((await preview([outside]))[0].storeId).toBe(other.storeId);
         await expect(preview([{ ...outside, buyer: { customerId } }])).rejects.toThrow();
         const password = randomUUID();
         const emailAddress = `${randomUUID()}@example.com`;
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
-                code: 'preview-reader', description: 'Preview public prices',
-                permissions: [Permission.ReadStore, Permission.ReadProduct, Permission.ReadMarket, Permission.ReadSalesChannel, Permission.ReadPriceList],
+                code: 'preview-reader',
+                description: 'Preview public prices',
+                permissions: [
+                    Permission.ReadStore,
+                    Permission.ReadProduct,
+                    Permission.ReadMarket,
+                    Permission.ReadSalesChannel,
+                    Permission.ReadPriceList,
+                ],
             },
         });
         await adminClient.query(createAdministratorDocument, {
             input: {
-                emailAddress, password, firstName: 'Preview', lastName: 'Reader',
-                roleAssignments: [storeId, other.storeId].map(id => ({ roleId: createRole.id, scope: storeScope(id) })),
+                emailAddress,
+                password,
+                firstName: 'Preview',
+                lastName: 'Reader',
+                roleAssignments: [storeId, other.storeId].map(id => ({
+                    roleId: createRole.id,
+                    scope: storeScope(id),
+                })),
             },
         });
         await adminClient.asUserWithCredentials(emailAddress, password);
         adminClient.setStoreHeader(storeId);
         try {
             expect((await preview([selection(de)]))[0].current).toMatchObject({
-                status: 'PRICED', taxZoneId: null, applicableTaxRate: null, includedTaxRate: null,
+                status: 'PRICED',
+                taxZoneId: null,
+                applicableTaxRate: null,
+                includedTaxRate: null,
             });
             await expect(preview([{ ...selection(de), buyer: { customerId } }])).rejects.toThrow();
             await expect(preview([selection(de), outside])).rejects.toThrow();
-            await expect(preview([selection(de)], {
-                upserts: [{ priceListId: baseId, entry: amount('T_1', 99) }],
-            })).rejects.toThrow();
-            await expect(preview([selection(de)], {
-                newMarketPrices: [{ storeId, marketId: de, productVariantId: 'T_1', price: 99, pricesIncludeTax: true }],
-            })).rejects.toThrow();
+            await expect(
+                preview([selection(de)], {
+                    upserts: [{ priceListId: baseId, entry: amount('T_1', 99) }],
+                }),
+            ).rejects.toThrow();
+            await expect(
+                preview([selection(de)], {
+                    newMarketPrices: [
+                        { storeId, marketId: de, productVariantId: 'T_1', price: 99, pricesIncludeTax: true },
+                    ],
+                }),
+            ).rejects.toThrow();
             adminClient.setStoreHeader(other.storeId);
             expect((await preview([outside]))[0].storeId).toBe(other.storeId);
             await expect(preview([selection(de)])).rejects.toThrow();

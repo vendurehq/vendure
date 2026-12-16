@@ -121,7 +121,12 @@ export async function getIdsPricedInStore(
     if (preview) {
         const requested = new Set(variantIds.map(String));
         for (const { list, entry } of preview.changes) {
-            if (entry && list.enabled && list.ownerSellerId == null && requested.has(String(entry.productVariantId))) {
+            if (
+                entry &&
+                list.enabled &&
+                list.ownerSellerId == null &&
+                requested.has(String(entry.productVariantId))
+            ) {
                 priced.add(String(entry.productVariantId));
             }
         }

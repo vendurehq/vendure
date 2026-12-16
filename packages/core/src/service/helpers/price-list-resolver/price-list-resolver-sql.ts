@@ -144,10 +144,13 @@ export function buildPriceListResolutionSql(input: PriceListResolutionSqlInput):
     );
     // A first exception has no persisted list. It competes after existing lists
     // on an exact tie and never participates in the base of a percentage.
-    const marketPrices = Array.from({ length: newMarketPriceCount }, (_, n) => `
+    const marketPrices = Array.from(
+        { length: newMarketPriceCount },
+        (_, n) => `
   UNION ALL
   SELECT i.qty, i.variant_id, 1, CAST(:marketPrice${n} AS ${int}), :now, NULL, NULL, :marketPit${n}, 1
-  FROM items i WHERE i.variant_id = :marketVariant${n}`).join('');
+  FROM items i WHERE i.variant_id = :marketVariant${n}`,
+    ).join('');
 
     return `
 WITH items AS ${mat}(${items}
@@ -334,7 +337,11 @@ SELECT qty, seller_id, variant_id, price, list_id, list_code, pit AS prices_incl
  * entry for the variant. Entries and list-level percentages are two branches, so that a fixed-price
  * list is only read through its entries, and never joined to every base row.
  */
-function candidates(percentOf: (base: string, pct4: string) => string, multiSeller: boolean, marketPrices = ''): string {
+function candidates(
+    percentOf: (base: string, pct4: string) => string,
+    multiSeller: boolean,
+    marketPrices = '',
+): string {
     const seller = multiSeller ? 'seller_id, ' : '';
     const bSeller = multiSeller ? 'b.seller_id, ' : '';
     const ownEntry = multiSeller ? 'b.seller_id = n.seller_id' : 'n.own = 1';
