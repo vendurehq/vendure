@@ -201,7 +201,7 @@ export function GenerateVariantsPanel({
                             <TableHead>
                                 <Trans>Price</Trans>
                             </TableHead>
-                            <TableHead>
+                            <TableHead className="whitespace-normal">
                                 <Trans>Stock on Hand</Trans>
                             </TableHead>
                         </TableRow>

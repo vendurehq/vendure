@@ -1,6 +1,6 @@
 import { AffixedInput, type AffixedInputProps } from '@/vdb/components/data-input/affixed-input.js';
-import { formatMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
-import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
+import { formatMoneyInputValue, getMoneyInputStep } from '@/vdb/components/data-input/money-input-utils.js';
+import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
 import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
@@ -11,16 +11,18 @@ import { graphql, VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { DashboardScope, useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { z } from '@/vdb/lib/zod.js';
+import { hasAllowedPermissionInScope } from '@/vdb/utils/permissions-in-store.js';
 import { getScopeHeaders, getScopeKey } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Control, Controller, useFormContext } from 'react-hook-form';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
@@ -147,18 +149,21 @@ async function loadCurrencies(target: DashboardScope, signal: AbortSignal) {
     }
 }
 
-const freshOptions = { placeholderData: undefined, retry: false, refetchOnMount: 'always' } as const;
+const freshOptions = {
+    placeholderData: undefined,
+    retry: false,
+    staleTime: 0,
+    refetchOnMount: 'always',
+} as const;
 
 export function useVariantPricing(productId: string) {
     const { scope, isLoading } = useScope();
-    const { user } = useAuth();
+    const { user, scopes } = useAuth();
+    const permissionScopes = usePermissionScopesByName();
     const { hasPermissions, permissionsLoaded } = usePermissions();
     const canUpdate = hasPermissions(['UpdateCatalog', 'UpdateProduct']);
-    const canReadPrices = hasPermissions(['ReadCatalog', 'ReadPriceList']);
-    const canSetStock =
-        hasPermissions(['ReadCatalog', 'ReadStockLocation']) && hasPermissions(['UpdateStockLocation']);
     const ready = !!scope && !isLoading && permissionsLoaded;
-    const context = [user?.id, productId, getScopeKey(scope), canUpdate, canReadPrices, canSetStock];
+    const context = [user?.id, productId, getScopeKey(scope), canUpdate];
     const product = useQuery({
         ...freshOptions,
         queryKey: ['variantOwner', ...context],
@@ -173,18 +178,24 @@ export function useVariantPricing(productId: string) {
     const identity = JSON.stringify([...context, owner, active]);
     const [choice, setChoice] = useState<{ identity: string; storeId?: string }>();
     const storePrice = picksTarget && choice?.identity === identity;
-    const target: DashboardScope =
-        owner?.kind === 'SELLER'
-            ? { kind: 'SELLER', sellerId: owner.sellerId ?? undefined }
-            : owner?.kind === 'STORE'
-              ? { kind: 'STORE', storeId: owner.storeId ?? undefined }
-              : storePrice
-                ? { kind: 'STORE', storeId: choice.storeId }
-                : (scope ?? { kind: 'GLOBAL' });
+    let target: DashboardScope = scope ?? { kind: 'GLOBAL' };
+    if (owner?.kind === 'SELLER') {
+        target = { kind: 'SELLER', sellerId: owner.sellerId ?? undefined };
+    } else if (owner?.kind === 'STORE') {
+        target = { kind: 'STORE', storeId: owner.storeId ?? undefined };
+    } else if (storePrice) {
+        target = { kind: 'STORE', storeId: choice.storeId };
+    }
+    // The form's write scope can differ from the sidebar, including for a fixed owner.
+    const permitted = (permissions: string[]) =>
+        hasAllowedPermissionInScope(scopes, target, permissions, permissionScopes);
+    const canWrite = allowed && permitted(['UpdateCatalog', 'UpdateProduct']);
+    const canReadPrices = permitted(['ReadCatalog', 'ReadPriceList']);
+    const canSetStock = permitted(['ReadCatalog', 'ReadStockLocation']) && permitted(['UpdateStockLocation']);
     const needsStore = target.kind === 'STORE' && !target.storeId;
     const hasTarget =
         ready &&
-        allowed &&
+        canWrite &&
         !product.isFetching &&
         !product.isError &&
         !needsStore &&
@@ -206,7 +217,9 @@ export function useVariantPricing(productId: string) {
     const selection =
         picked?.identity === identity && picked.targetKey === targetKey ? picked.code : undefined;
     const currencyCode =
-        currencyCodes.length === 1 ? currencyCodes[0] : currencyCodes.find(code => code === selection);
+        !selection && currencyCodes.length === 1
+            ? currencyCodes[0]
+            : currencyCodes.find(code => code === selection);
     const storeId = target.kind === 'GLOBAL' ? active?.store?.id : target.storeId;
     const sellerId = target.sellerId;
     const checkStock = hasTarget && canSetStock && !!(storeId || sellerId);
@@ -250,7 +263,7 @@ export function useVariantPricing(productId: string) {
         setCurrencyCode: (code: string) => setPicked({ identity, targetKey, code }),
         loading,
         retry: failed ? () => void failed.refetch() : undefined,
-        denied: !allowed || (!canReadPrices && !activeCurrency && !needsStore),
+        denied: !canWrite || (!canReadPrices && !activeCurrency && !needsStore),
         canCreate,
         stockLocation,
         sendsStock: !!stockLocation,
@@ -295,6 +308,9 @@ function PriceDestination({ target }: Readonly<{ target: DashboardScope }>) {
 export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: VariantPricing }>) {
     const { t } = useLingui();
     const { target, picksTarget, currencyCodes, loading, retry, denied, needsStore } = pricing;
+    const targetId = useId();
+    const currencyId = useId();
+    const { formatCurrencyName } = useLocalFormat();
     const { getValues, resetField } = useFormContext();
     const previousLocation = useRef<string>(undefined);
     const locationId = pricing.stockLocation?.id;
@@ -316,7 +332,7 @@ export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: Vari
         <div className="flex flex-wrap items-end gap-3 empty:hidden">
             {picksTarget && (
                 <Field className="w-auto">
-                    <FieldLabel>
+                    <FieldLabel htmlFor={targetId}>
                         <Trans>Save as</Trans>
                     </FieldLabel>
                     <Select
@@ -326,7 +342,7 @@ export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: Vari
                             value === 'store' ? pricing.setStore() : pricing.setShared()
                         }
                     >
-                        <SelectTrigger>
+                        <SelectTrigger id={targetId}>
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -337,7 +353,12 @@ export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: Vari
                 </Field>
             )}
             {picksTarget && target.kind === 'STORE' && (
-                <StorePicker value={target.storeId} onChange={pricing.setStore} />
+                <FieldLabel>
+                    <span className="sr-only">
+                        <Trans>Store</Trans>
+                    </span>
+                    <StorePicker value={target.storeId} onChange={pricing.setStore} />
+                </FieldLabel>
             )}
             {loading ? (
                 <LoadingState variant="spinner" />
@@ -371,15 +392,21 @@ export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: Vari
             ) : (
                 <>
                     {!picksTarget && target.kind !== 'GLOBAL' && <PriceDestination target={target} />}
-                    {currencyCodes.length > 1 && (
+                    {(currencyCodes.length > 1 || !pricing.currencyCode) && (
                         <Field className="w-auto min-w-0 flex-1" data-testid="variant-price-currency">
-                            <FieldLabel>
+                            <FieldLabel htmlFor={currencyId}>
                                 <Trans>Currency</Trans>
                             </FieldLabel>
-                            <CurrencySelector
+                            <MultiSelect
+                                id={currencyId}
                                 value={pricing.currencyCode ?? ''}
-                                onChange={value => pricing.setCurrencyCode(String(value))}
-                                availableCurrencyCodes={currencyCodes}
+                                multiple={false}
+                                onChange={pricing.setCurrencyCode}
+                                placeholder={t`Select a currency`}
+                                items={currencyCodes.map(code => ({
+                                    value: code,
+                                    label: formatCurrencyName(code),
+                                }))}
                             />
                         </Field>
                     )}
@@ -484,7 +511,18 @@ export function VariantPriceInput({
             {...props}
             inputMode="decimal"
             value={draft ?? (value ? formatMoneyInputValue(Number(value), precision) : '')}
-            placeholder={t`No price`}
+            placeholder={t`None`}
+            onKeyDown={event => {
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                event.preventDefault();
+                const current = Number(draft ?? formatMoneyInputValue(Number(value), precision));
+                const step = getMoneyInputStep(precision);
+                const next = toMinorUnits(current + (event.key === 'ArrowUp' ? step : -step));
+                if (Number.isSafeInteger(next) && next >= 0) {
+                    setDraft(formatMoneyInputValue(next, precision));
+                    onChange(String(next));
+                }
+            }}
             suffix={currency}
             onChange={event => {
                 const text = event.target.value.replace(',', '.');
@@ -524,7 +562,7 @@ export function VariantGenerationFieldCells({
 
     return (
         <>
-            <TableCell className={variantName ? 'min-w-32' : undefined}>
+            <TableCell className={variantName ? 'min-w-32' : 'min-w-20'}>
                 <Controller
                     control={control}
                     name={`variants.${variantId}.sku`}
@@ -542,7 +580,7 @@ export function VariantGenerationFieldCells({
                 />
             </TableCell>
 
-            <TableCell className={variantName ? 'min-w-32' : undefined}>
+            <TableCell className="min-w-32">
                 <Controller
                     control={control}
                     name={`variants.${variantId}.price`}

@@ -126,6 +126,19 @@ describe('useVariantPricing', () => {
         expect(locations).not.toHaveBeenCalled();
     });
 
+    it('requires a new choice if the selected currency disappears during a refresh', async () => {
+        await render();
+        act(() => pricing.setCurrencyCode('USD'));
+        currencies.mockResolvedValue(lists(['EUR']));
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: ['variantPriceCurrencies'] });
+        });
+        await flush();
+        expect(pricing).toMatchObject({ currencyCodes: ['EUR'], currencyCode: undefined, canCreate: false });
+        act(() => pricing.setCurrencyCode('EUR'));
+        expect(pricing.canCreate).toBe(true);
+    });
+
     it('uses the single currency and sole stock location of a one-Store installation', async () => {
         activeScope = { isGlobal: true, store: { id: '2' }, market: { currencyCode: 'USD' } };
         currencies.mockResolvedValue(lists(['USD']));
@@ -191,6 +204,23 @@ describe('useVariantPricing', () => {
         expect(pricing).toMatchObject({ canCreate: true, sendsStock: false });
         useAuth.mockReturnValue({ scopes: { global: permissions.slice(0, 3), stores: [] } });
         await render();
+        expect(pricing.sendsStock).toBe(false);
+        expect(locations).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks stock permissions at the selected Store even when the sidebar stays global', async () => {
+        useAuth.mockReturnValue({
+            scopes: {
+                global: ['ReadCatalog', 'UpdateProduct', 'CreateProduct'],
+                stores: [{ storeId: '2', permissions: ['UpdateStockLocation'] }],
+            },
+        });
+        await render();
+        act(() => pricing.setStore('2'));
+        await flush();
+        expect(pricing.sendsStock).toBe(true);
+        act(() => pricing.setStore('1'));
+        await flush();
         expect(pricing.sendsStock).toBe(false);
         expect(locations).toHaveBeenCalledTimes(1);
     });
