@@ -182,6 +182,12 @@ function ModifyOrder() {
     }
 
     const [previewOpen, setPreviewOpen] = useState(false);
+    // A refetch of the order can save the last change while the preview is open. Nothing is left to
+    // preview then, so it closes in the same render, before it could request an empty preview, and a
+    // later change does not open it again.
+    if (previewOpen && !hasModifications) {
+        setPreviewOpen(false);
+    }
 
     if (!entity) {
         return null;

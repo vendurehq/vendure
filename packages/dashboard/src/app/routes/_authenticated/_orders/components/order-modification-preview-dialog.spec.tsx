@@ -1,0 +1,520 @@
+import { type Messages, setupI18n } from '@lingui/core';
+import { I18nProvider } from '@lingui/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, getByLabelText, getByRole, getByText } from '@testing-library/dom';
+import { act, cloneElement, type ComponentProps, type ReactElement, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+
+import { Order } from '../utils/order-types.js';
+import { type UseModifyOrderReturn, useModifyOrder } from '../utils/use-modify-order.js';
+
+import { OrderModificationPreviewDialog } from './order-modification-preview-dialog.js';
+
+// Every modifyOrder request, answered only when a test releases it
+const server = vi.hoisted(() => ({
+    requests: [] as Array<{ input: any; answer: (result: unknown) => void; fail: (error: Error) => void }>,
+}));
+// What each click handler returned, so a test can await the confirmation
+const clicks = vi.hoisted(() => [] as unknown[]);
+// Each commit which shows a preview: the request it answers, and whether Confirm is enabled
+const shown = vi.hoisted(() => [] as Array<{ request: number; confirm: boolean }>);
+
+vi.mock('@/vdb/graphql/api.js', () => ({
+    api: {
+        mutate: () => (variables: { input: unknown }) =>
+            new Promise((answer, fail) => server.requests.push({ input: variables.input, answer, fail })),
+    },
+}));
+vi.mock('@/vdb/framework/document-introspection/add-custom-fields.js', () => ({
+    addCustomFields: (document: unknown) => document,
+}));
+vi.mock('@/vdb/hooks/use-custom-field-config.js', () => ({ useCustomFieldConfig: () => [] }));
+vi.mock('@/vdb/hooks/use-local-format.js', () => ({
+    useLocalFormat: () => ({ formatCurrency: (value: number) => String(value) }),
+}));
+vi.mock('@/vdb/components/ui/dialog.js', () => {
+    const Part = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+    return {
+        Dialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
+            open ? <div role="dialog">{children}</div> : null,
+        DialogClose: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
+            cloneElement(render, {}, children),
+        DialogContent: Part,
+        DialogDescription: Part,
+        DialogFooter: Part,
+        DialogHeader: Part,
+        DialogTitle: Part,
+    };
+});
+vi.mock('@/vdb/components/ui/button.js', () => ({
+    Button: ({ onClick, variant: _variant, ...props }: ComponentProps<'button'> & { variant?: string }) => (
+        <button {...props} onClick={event => clicks.push(onClick?.(event))} />
+    ),
+}));
+vi.mock('@/vdb/components/ui/card.js', () => {
+    const Part = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+    return { Card: Part, CardContent: Part, CardHeader: Part, CardTitle: Part };
+});
+vi.mock('@/vdb/components/ui/form.js', () => ({
+    Form: ({ children }: { children?: ReactNode }) => children,
+}));
+vi.mock('@/vdb/components/ui/textarea.js', () => ({ Textarea: () => null }));
+vi.mock('@/vdb/components/shared/form-field-wrapper.js', () => ({ FormFieldWrapper: () => null }));
+vi.mock('@/vdb/components/data-input/money-input.js', () => ({
+    MoneyInput: (props: { value: number; onChange: (value: number) => void }) => (
+        <input
+            aria-label="Refund amount"
+            value={props.value}
+            onChange={event => props.onChange(Number(event.target.value))}
+        />
+    ),
+}));
+// The preview order: its total and the request it answers
+vi.mock('./order-table.js', async () => {
+    const { useLayoutEffect } = await import('react');
+    return {
+        OrderTable: ({ order }: { order: { totalWithTax: number; request: number } }) => {
+            // After the DOM of the commit is updated, so the Confirm button is the one on screen
+            useLayoutEffect(() => {
+                const confirm = Array.from(document.querySelectorAll('button')).find(
+                    b => b.textContent === 'Confirm',
+                );
+                shown.push({ request: order.request, confirm: confirm?.disabled === false });
+            });
+            return <div data-testid="preview">{`${order.totalWithTax} from request ${order.request}`}</div>;
+        },
+    };
+});
+vi.mock('./order-pricing-status.js', () => ({ PricingProblemList: () => null }));
+vi.mock('./promotion-freeze-choice.js', () => ({
+    PromotionFreezeChoice: ({ onChange }: { onChange: (value: 'keep' | 'reapply') => void }) => (
+        <button type="button" onClick={() => onChange('keep')}>
+            Keep the discounts
+        </button>
+    ),
+}));
+
+const catalogs = import.meta.glob<{ messages: Messages }>('/src/i18n/locales/en.po', { eager: true });
+
+type Quantities = { shirt: number; mug: number };
+const prices: Quantities = { shirt: 1000, mug: 500 };
+const totalOf = (q: Quantities) => q.shirt * prices.shirt + q.mug * prices.mug;
+
+/** The order in the Modifying state, with these saved quantities */
+function savedOrder(q: Quantities, { payments = [] as object[], couponCodes = [] as string[] } = {}): Order {
+    const line = (id: keyof Quantities) => ({ id, quantity: q[id], group: null });
+    return {
+        id: 'order-1',
+        state: 'Modifying',
+        currencyCode: 'USD',
+        couponCodes,
+        payments,
+        lines: [line('shirt'), line('mug')],
+        lineGroups: [],
+        totalWithTax: totalOf(q),
+    } as unknown as Order;
+}
+
+/** The line changes of a request, as "shirt=12 mug=7" */
+const linesOf = (input: any) =>
+    (input.adjustOrderLines ?? []).map((l: any) => `${l.orderLineId}=${l.quantity}`).join(' ');
+
+function renderPreview(saved: Order, { divergent = false } = {}) {
+    server.requests = [];
+    const i18n = setupI18n({ locale: 'en', messages: { en: catalogs['/src/i18n/locales/en.po'].messages } });
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const container = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(container);
+    const onResolve = vi.fn();
+    let modify: UseModifyOrderReturn | undefined;
+    shown.length = 0;
+    clicks.length = 0;
+    const confirmButton = () =>
+        Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'Confirm');
+    const preview = () => container.querySelector('[data-testid=preview]')?.textContent ?? null;
+    onTestFinished(() => {
+        act(() => root.unmount());
+        container.remove();
+        queryClient.clear();
+        vi.unstubAllGlobals();
+    });
+
+    function Harness({ order, open }: Readonly<{ order: Order; open: boolean }>) {
+        modify = useModifyOrder(order);
+        return (
+            <OrderModificationPreviewDialog
+                open={open}
+                onOpenChange={vi.fn()}
+                orderSnapshot={order}
+                modifyOrderInput={modify.modifyOrderInput}
+                onResolve={onResolve}
+            />
+        );
+    }
+
+    let current = { order: saved, open: false };
+    const render = (next: Partial<typeof current>) => {
+        current = { ...current, ...next };
+        act(() =>
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <QueryClientProvider client={queryClient}>
+                        <Harness order={current.order} open={current.open} />
+                    </QueryClientProvider>
+                </I18nProvider>,
+            ),
+        );
+    };
+    render({});
+
+    const answered = new Set<number>();
+    /** Answers the requests, priced from the order saved now. Kept discounts cost 100 less. */
+    async function release(...numbers: number[]) {
+        await act(async () => {
+            // Until the requests to answer are sent: React Query sends them after a tick
+            await vi.waitFor(() => expect(server.requests.length).toBeGreaterThan(Math.max(...numbers)));
+            for (const n of numbers) {
+                answered.add(n);
+                const { input, answer } = server.requests[n];
+                const q = { ...savedQuantities(current.order) };
+                for (const l of input.adjustOrderLines ?? []) {
+                    q[l.orderLineId as keyof Quantities] = l.quantity;
+                }
+                const kept = divergent && input.options?.freezePromotions;
+                const discount = {
+                    adjustmentSource: 'PROMOTION:1',
+                    description: 'Promotion',
+                    amountWithTax: kept ? -100 : 0,
+                };
+                answer({
+                    modifyOrder: {
+                        ...savedOrder(q),
+                        __typename: 'Order',
+                        totalWithTax: totalOf(q) - (kept ? 100 : 0),
+                        discounts: divergent ? [discount] : [],
+                        request: n,
+                    },
+                });
+            }
+            await settled();
+        });
+    }
+    /** Settles one request: fails it, as the network does, or answers it with this result */
+    async function settle(n: number, outcome: { error: Error } | { result: unknown }) {
+        await act(async () => {
+            await vi.waitFor(() => expect(server.requests.length).toBeGreaterThan(n));
+            answered.add(n);
+            if ('error' in outcome) {
+                server.requests[n].fail(outcome.error);
+            } else {
+                server.requests[n].answer(outcome.result);
+            }
+            await settled();
+        });
+    }
+    /** Until the answered requests are settled, and React Query has told its observers */
+    async function settled() {
+        const pending = () => queryClient.getMutationCache().findAll({ status: 'pending' }).length;
+        await vi.waitFor(() => expect(pending()).toBe(server.requests.length - answered.size));
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    return {
+        render,
+        release,
+        settle,
+        preview,
+        /** The requests answered by the previews shown since the last call */
+        shownSince: (start: number) => shown.slice(start).map(s => s.request),
+        shownCount: () => shown.length,
+        onResolve,
+        confirmEnabled: () => confirmButton()?.disabled === false,
+        /** Clicks Confirm, and returns what its click handler returned, when it was called */
+        confirm: () => {
+            const before = clicks.length;
+            act(() => confirmButton()?.click());
+            return clicks.length > before ? clicks.at(-1) : undefined;
+        },
+        edit: (lineId: keyof Quantities, quantity: number) =>
+            act(() => modify?.adjustLine({ lineId, quantity, customFields: undefined })),
+        applyCouponCode: (couponCode: string) => act(() => modify?.applyCouponCode({ couponCode })),
+        /** The requests sent, once every mutation started so far has sent its request */
+        requests: async () => {
+            const started = () => queryClient.getMutationCache().getAll().length;
+            await act(() => vi.waitFor(() => expect(server.requests.length).toBe(started())));
+            return server.requests.map(r => `${r.input.dryRun ? 'preview' : 'confirm'} ${linesOf(r.input)}`);
+        },
+        container,
+    };
+}
+
+function savedQuantities(order: Order): Quantities {
+    const quantity = (id: string) => order.lines.find(l => l.id === id)?.quantity ?? 0;
+    return { shirt: quantity('shirt'), mug: quantity('mug') };
+}
+
+/** Changes the shirt to 12 and the mug to 7, and shows the preview of both changes */
+async function previewOfBoth() {
+    const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }));
+    view.edit('shirt', 12);
+    view.edit('mug', 7);
+    view.render({ open: true });
+    await view.release(0, 1);
+    expect(view.preview()).toBe('15500 from request 0');
+    expect(view.confirmEnabled()).toBe(true);
+    return view;
+}
+
+describe('OrderModificationPreviewDialog after a refetch of the order', () => {
+    // OSS-2023 — a refetch which saved one change kept the preview of both changes confirmable
+    it('hides the preview of the changes before the refetch, and confirms the remaining change', async () => {
+        const view = await previewOfBoth();
+        const before = view.shownCount();
+
+        view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+
+        // No commit after the refetch shows the old preview, so it cannot be confirmed
+        expect(view.shownSince(before)).toEqual([]);
+        expect(view.preview()).toBe(null);
+        expect(view.confirmEnabled()).toBe(false);
+        expect(await view.requests()).toEqual([
+            'preview shirt=12 mug=7',
+            'preview shirt=12 mug=7',
+            'preview mug=7',
+            'preview mug=7',
+        ]);
+
+        await view.release(2, 3);
+        expect(view.preview()).toBe('15500 from request 2');
+        view.confirm();
+        expect((await view.requests()).at(-1)).toBe('confirm mug=7');
+    });
+
+    it('ignores the old previews when they return after the new ones', async () => {
+        const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }));
+        view.edit('shirt', 12);
+        view.edit('mug', 7);
+        view.render({ open: true });
+
+        view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+        await view.release(2, 3);
+        await view.release(0, 1);
+
+        expect(view.preview()).toBe('15500 from request 2');
+        view.confirm();
+        expect((await view.requests()).at(-1)).toBe('confirm mug=7');
+    });
+
+    it('never offers to confirm the old preview when the refetch saved its last change', async () => {
+        const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }));
+        view.edit('shirt', 12);
+        view.render({ open: true });
+        await view.release(0, 1);
+        const before = view.shownCount();
+
+        // The page closes the preview in the same render. Here the dialog stays open to show its own guard.
+        view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+
+        expect(view.shownSince(before)).toEqual([]);
+        expect(view.preview()).toBe(null);
+        view.confirm();
+        expect((await view.requests()).filter(r => r.startsWith('confirm'))).toEqual([]);
+    });
+
+    it('shows no old preview when it opens again after a refetch', async () => {
+        const view = await previewOfBoth();
+        view.render({ open: false });
+        view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+        const before = view.shownCount();
+
+        view.render({ open: true });
+
+        expect(view.shownSince(before)).toEqual([]);
+        expect(view.preview()).toBe(null);
+        expect(view.confirmEnabled()).toBe(false);
+        await view.release(2, 3);
+        expect(view.preview()).toBe('15500 from request 2');
+    });
+
+    it('keeps the preview for a refetch which returns the same order', async () => {
+        const view = await previewOfBoth();
+
+        view.render({ order: savedOrder({ shirt: 1, mug: 2 }) });
+
+        expect(await view.requests()).toHaveLength(2);
+        expect(view.preview()).toBe('15500 from request 0');
+        expect(view.confirmEnabled()).toBe(true);
+    });
+
+    it('previews the kept discounts too when the refetch saved the new coupon code', async () => {
+        const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }));
+        view.edit('shirt', 12);
+        view.applyCouponCode('NEW');
+        view.render({ open: true });
+        // A coupon code change is not previewed with the kept discounts
+        expect(await view.requests()).toEqual(['preview shirt=12']);
+        await view.release(0);
+        expect(view.confirmEnabled()).toBe(true);
+
+        view.render({ order: savedOrder({ shirt: 1, mug: 2 }, { couponCodes: ['NEW'] }) });
+
+        expect(view.confirmEnabled()).toBe(false);
+        expect(await view.requests()).toEqual(['preview shirt=12', 'preview shirt=12', 'preview shirt=12']);
+        await view.release(1, 2);
+        expect(view.preview()).toBe('13000 from request 1');
+        expect(view.confirmEnabled()).toBe(true);
+    });
+
+    it('asks for the discount choice again for the new preview', async () => {
+        const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }), { divergent: true });
+        view.edit('shirt', 12);
+        view.edit('mug', 7);
+        view.render({ open: true });
+        await view.release(0, 1);
+        expect(view.confirmEnabled()).toBe(false);
+        act(() => fireEvent.click(getByText(view.container, 'Keep the discounts')));
+        expect(view.preview()).toBe('15400 from request 1');
+        expect(view.confirmEnabled()).toBe(true);
+
+        view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+        await view.release(2, 3);
+
+        expect(view.preview()).toBe(null);
+        expect(view.confirmEnabled()).toBe(false);
+        act(() => fireEvent.click(getByText(view.container, 'Keep the discounts')));
+        expect(view.preview()).toBe('15400 from request 3');
+    });
+
+    it('asks for the refunds again for the new preview', async () => {
+        const payment = { id: 'p1', method: 'card', transactionId: 't1', amount: 100000 };
+        const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
+        view.edit('shirt', 1);
+        view.edit('mug', 1);
+        view.render({ open: true });
+        await view.release(0, 1);
+        // 5 x 1000 + 2 x 500 down to 1 x 1000 + 1 x 500
+        expect(view.confirmEnabled()).toBe(false);
+        const refund = getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
+        act(() => fireEvent.change(refund, { target: { value: '4500' } }));
+        expect(view.confirmEnabled()).toBe(true);
+
+        view.render({ order: savedOrder({ shirt: 1, mug: 2 }, { payments: [payment] }) });
+        await view.release(2, 3);
+
+        expect(view.preview()).toBe('1500 from request 2');
+        expect(getByLabelText<HTMLInputElement>(view.container, 'Refund amount').value).toBe('0');
+        expect(view.confirmEnabled()).toBe(false);
+    });
+
+    it('confirms the previewed changes without a refetch', async () => {
+        const view = await previewOfBoth();
+        expect(getByRole(view.container, 'dialog')).toBeDefined();
+
+        view.confirm();
+        await view.release(2);
+
+        expect(await view.requests()).toEqual([
+            'preview shirt=12 mug=7',
+            'preview shirt=12 mug=7',
+            'confirm shirt=12 mug=7',
+        ]);
+        expect(view.onResolve).toHaveBeenCalledWith(15500 - 2000);
+    });
+
+    it('keeps Confirm disabled until both previews return', async () => {
+        const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }));
+        view.edit('shirt', 12);
+        view.render({ open: true });
+
+        await view.release(0);
+        expect(view.confirmEnabled()).toBe(false);
+        await view.release(1);
+        expect(view.confirmEnabled()).toBe(true);
+    });
+
+    it('sends no preview for the refetch after the confirmation', async () => {
+        const view = await previewOfBoth();
+        view.confirm();
+        await view.release(2);
+
+        // The page refetches the order before it closes the preview
+        view.render({ order: savedOrder({ shirt: 12, mug: 7 }) });
+
+        expect(await view.requests()).toHaveLength(3);
+    });
+
+    it('previews the remaining change when the confirmation fails after a refetch', async () => {
+        const view = await previewOfBoth();
+        const confirmed = view.confirm();
+        // The rejection is the network error below, and nothing else
+        const failed = expect(confirmed).rejects.toThrow('Network error');
+
+        view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+        // Not while the confirmation is sent
+        expect(await view.requests()).toHaveLength(3);
+        await view.settle(2, { error: new Error('Network error') });
+        await failed;
+
+        expect((await view.requests()).slice(3)).toEqual(['preview mug=7', 'preview mug=7']);
+        await view.release(3, 4);
+        expect(view.preview()).toBe('15500 from request 3');
+        expect(view.confirmEnabled()).toBe(true);
+        expect(view.onResolve).not.toHaveBeenCalled();
+    });
+
+    it('previews the remaining change when the confirmation returns an error result after a refetch', async () => {
+        const view = await previewOfBoth();
+        view.confirm();
+        view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+        expect(await view.requests()).toHaveLength(3);
+
+        // onResolve is a mock: it does not move the order on, so the dialog stays open
+        await view.settle(2, {
+            result: {
+                modifyOrder: {
+                    __typename: 'InsufficientStockError',
+                    errorCode: 'INSUFFICIENT_STOCK_ERROR',
+                    message: 'Only 2 items were added to the order due to insufficient stock',
+                },
+            },
+        });
+
+        expect((await view.requests()).slice(3)).toEqual(['preview mug=7', 'preview mug=7']);
+        await view.release(3, 4);
+        expect(view.preview()).toBe('15500 from request 3');
+    });
+
+    it('keeps the preview when the confirmation fails without a refetch', async () => {
+        const view = await previewOfBoth();
+        const failed = expect(view.confirm()).rejects.toThrow('Network error');
+
+        await view.settle(2, { error: new Error('Network error') });
+        await failed;
+
+        expect(await view.requests()).toHaveLength(3);
+        expect(view.preview()).toBe('15500 from request 0');
+        expect(view.confirmEnabled()).toBe(true);
+    });
+
+    it('previews a later change when the preview opens again after a confirmation', async () => {
+        const view = await previewOfBoth();
+        view.confirm();
+        await view.release(2);
+        expect(view.onResolve).toHaveBeenCalledTimes(1);
+
+        // The page could not move the order on, and the preview was cancelled
+        view.render({ open: false });
+        view.edit('mug', 9);
+        view.render({ open: true });
+
+        expect((await view.requests()).slice(3)).toEqual([
+            'preview shirt=12 mug=9',
+            'preview shirt=12 mug=9',
+        ]);
+        await view.release(3, 4);
+        expect(view.preview()).toMatch(/from request 3$/);
+        expect(view.confirmEnabled()).toBe(true);
+    });
+});
