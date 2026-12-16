@@ -6,11 +6,14 @@ import { fireEvent, screen, within } from '@testing-library/dom';
 import { getOperationAST } from 'graphql';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { FormProvider, useForm } from 'react-hook-form';
+import { uiConfig } from 'virtual:vendure-ui-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AddProductVariantDialog } from './add-product-variant-dialog.js';
 import { GenerateMissingVariantsDialog } from './generate-missing-variants-dialog.js';
 import { GenerateVariantsPanel } from './generate-variants-panel.js';
+import { useVariantPricing, VariantPriceCurrencyPicker } from './variant-generation-fields.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -44,6 +47,8 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 const product = { productId: '1', productName: 'T-shirt' };
+const allStores = { scope: { kind: 'GLOBAL' }, isGlobal: true };
+const vienna = { scope: { kind: 'STORE', storeId: '2' }, isGlobal: false, store: { id: '2' } };
 const optionGroups = [
     {
         id: '1',
@@ -75,19 +80,19 @@ describe('variant generation field names', () => {
             market: { currencyCode: 'USD' },
         });
         mutate.mockReset().mockResolvedValue({ createProductVariants: [] });
-        query.mockReset().mockImplementation(async document => {
+        query.mockReset().mockImplementation(async (document, _variables, headers) => {
+            const inVienna = headers?.[uiConfig.api.storeHeaderKey] === '2';
             switch (getOperationAST(document)?.name?.value) {
                 case 'VariantOwner':
                     return { product: { id: '1', owner: { kind: 'GLOBAL' } }, activeScope: useScope() };
-                case 'VariantPriceCurrencies':
-                    return {
-                        priceLists: {
-                            totalItems: 1,
-                            items: [{ id: '1', owner: { kind: 'STORE', storeId: '1' }, currencyCode: 'USD' }],
-                        },
-                    };
-                case 'VariantStockLocations':
-                    return { stockLocations: { totalItems: 1, items: [{ id: '7', name: 'Depot' }] } };
+                case 'VariantMarketCurrencies':
+                    return { marketCurrencyCodes: [inVienna ? 'EUR' : 'USD'] };
+                case 'ScopeStoreOptions':
+                    return { stores: { items: [{ id: '2', code: 'vienna' }] } };
+                case 'VariantStockLocations': {
+                    const location = inVienna ? { id: '8', name: 'Vienna depot' } : { id: '7', name: 'Depot' };
+                    return { stockLocations: { totalItems: 1, items: [location] } };
+                }
                 case 'GetProductOptionGroups':
                     return { product: { id: '1', name: 'T-shirt', optionGroups: [], variants: [] } };
                 default:
@@ -140,10 +145,66 @@ describe('variant generation field names', () => {
         expect(stock()).toHaveProperty('value', '4');
     });
 
-    it('names the disabled stock input when there is no default stock location', async () => {
-        useScope.mockReturnValue({ scope: { kind: 'GLOBAL' }, isGlobal: true });
-        await render(<GenerateVariantsPanel {...product} optionGroups={[]} />);
-        expect(screen.getByRole('spinbutton', { name: 'Stock on Hand' })).toHaveProperty('disabled', true);
+    it('does not relabel an entered shared amount when a Store has a different currency', async () => {
+        useScope.mockReturnValue(allStores);
+        let pricing!: ReturnType<typeof useVariantPricing>;
+        const defaults = { price: '', stockOnHand: '' };
+        let form!: ReturnType<typeof useForm<typeof defaults>>;
+        function Picker() {
+            form = useForm({ defaultValues: defaults });
+            form.register('price');
+            pricing = useVariantPricing(product.productId);
+            return (
+                <FormProvider {...form}>
+                    <VariantPriceCurrencyPicker pricing={pricing} />
+                </FormProvider>
+            );
+        }
+        await render(<Picker />);
+        expect(pricing.currencyCode).toBe('USD');
+        act(() => form.setValue('price', '3995'));
+        act(() => pricing.setStore());
+        expect(pricing.canCreate).toBe(false);
+        expect(form.getValues('price')).toBe('3995');
+        act(() => pricing.setStore('2'));
+        await flush();
+        expect(pricing).toMatchObject({ currencyCode: 'EUR', picksTarget: true });
+        expect(form.getValues('price')).toBe('');
+    });
+
+    it('clears prices and quantities when the destination changes currency and warehouse', async () => {
+        await render(<GenerateVariantsPanel {...product} optionGroups={optionGroups} />);
+        expect(screen.getByText('Stock at Depot')).toBeTruthy();
+        await act(async () => {
+            screen.getAllByRole('textbox', { name: /^SKU/ }).forEach((input, i) =>
+                fireEvent.change(input, { target: { value: 'SHIRT-' + i } }),
+            );
+            screen.getAllByRole('textbox', { name: /^Price/ }).forEach((input, i) =>
+                fireEvent.change(input, { target: { value: i ? '0' : '35.90' } }),
+            );
+            screen.getAllByRole('spinbutton').forEach(input =>
+                fireEvent.change(input, { target: { value: '4' } }),
+            );
+        });
+        useScope.mockReturnValue(vienna);
+        await render(<GenerateVariantsPanel {...product} optionGroups={optionGroups} />);
+        expect(screen.getByText('Stock at Vienna depot')).toBeTruthy();
+        expect(screen.getAllByText('EUR')).toHaveLength(2);
+        for (const price of screen.getAllByRole('textbox', { name: /^Price/ })) {
+            expect(price).toHaveProperty('value', '');
+        }
+        for (const stock of screen.getAllByRole('spinbutton')) {
+            expect(stock).toHaveProperty('value', '');
+        }
+        await act(async () => screen.getByRole('button', { name: 'Create 2 variants' }).click());
+        await flush();
+        const [, { input }, headers] = mutate.mock.calls[0];
+        expect(headers).toEqual({ [uiConfig.api.storeHeaderKey]: '2' });
+        expect(input).toMatchObject([{ sku: 'SHIRT-0' }, { sku: 'SHIRT-1' }]);
+        for (const variant of input) {
+            expect(variant).not.toHaveProperty('prices');
+            expect(variant).not.toHaveProperty('stockLevels');
+        }
     });
 
     function expectNamedFields(variant: string) {
@@ -183,9 +244,10 @@ describe('variant generation field names', () => {
     });
 
     // OSS-1996 — each form must submit the price in the displayed currency, once.
-    it.each(['simple', 'generated', 'missing', 'add'])(
-        'submits explicit prices and location from the %s form',
-        async route => {
+    describe.each(['simple', 'generated', 'missing', 'add'])('%s form', route => {
+        it.each(['shared', 'store'])('writes the %s price without copying it to listed Stores', async target => {
+            const shared = target === 'shared';
+            useScope.mockReturnValue(shared ? allStores : vienna);
             if (route === 'missing') {
                 await render(
                     <GenerateMissingVariantsDialog
@@ -207,6 +269,16 @@ describe('variant generation field names', () => {
                 );
             }
             await flush();
+            if (shared) {
+                expect(screen.queryByRole('spinbutton')).toBeNull();
+                expect(screen.queryByRole('columnheader', { name: 'Stock on Hand' })).toBeNull();
+                if (route === 'missing') {
+                    expect(screen.getByRole('columnheader', { name: 'Price' })).toHaveProperty('colSpan', 2);
+                    expect(screen.getByTestId('variant-exists-label').closest('td')).toHaveProperty('colSpan', 3);
+                }
+            } else {
+                expect(screen.getByText('Stock at Vienna depot')).toBeTruthy();
+            }
             await act(async () => {
                 if (route === 'add')
                     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
@@ -219,40 +291,52 @@ describe('variant generation field names', () => {
                     .getAllByRole('textbox', { name: /^Price/ })
                     .forEach(input => fireEvent.change(input, { target: { value: '12.50' } }));
                 screen
-                    .getAllByRole('spinbutton', { name: /^Stock/ })
+                    .queryAllByRole('spinbutton', { name: /^Stock/ })
                     .forEach(input => fireEvent.change(input, { target: { value: '4' } }));
             });
             await act(async () => screen.getByRole('button', { name: /^Create / }).click());
             await flush();
             expect(mutate).toHaveBeenCalledTimes(1);
             const [, { input }, headers] = mutate.mock.calls[0];
-            expect(headers).toEqual({ global: '1' });
+            expect(headers).toEqual(shared ? { global: '1' } : { [uiConfig.api.storeHeaderKey]: '2' });
             expect(input).toHaveLength(route === 'generated' ? 2 : 1);
             for (const variant of input) {
-                expect(variant.prices).toEqual([{ currencyCode: 'USD', price: 1250 }]);
-                expect(variant.stockLevels).toEqual([{ stockLocationId: '7', stockOnHand: 4 }]);
+                expect(variant.copyPricesToListedStores).toBe(false);
+                expect(variant.prices).toEqual([{ currencyCode: shared ? 'USD' : 'EUR', price: 1250 }]);
+                if (shared) {
+                    expect(variant).not.toHaveProperty('stockLevels');
+                } else {
+                    expect(variant.stockLevels).toEqual([{ stockLocationId: '8', stockOnHand: 4 }]);
+                }
             }
-        },
-    );
+        });
+    });
 
     it('retains the SKU and amount during a retry and omits the cleared amount on submit', async () => {
-        query.mockRejectedValueOnce(new Error('Internal error: storeId'));
         await render(<GenerateVariantsPanel {...product} optionGroups={[]} />);
-        expect(screen.queryByText(/storeId/)).toBeNull();
-        const price = screen.getByRole('textbox', { name: 'Price' });
+        const price = () => screen.getByRole('textbox', { name: 'Price' });
         const sku = screen.getByRole('textbox', { name: 'SKU' });
         await act(async () => {
             fireEvent.change(sku, { target: { value: 'SHIRT' } });
-            fireEvent.change(price, { target: { value: '35.90' } });
+            fireEvent.change(price(), { target: { value: '35.90' } });
+            fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '3' } });
         });
+        query.mockRejectedValueOnce(new Error('Internal error: storeId'));
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: ['variantPriceCurrencies'] });
+        });
+        await flush();
+        expect(screen.queryByText(/storeId/)).toBeNull();
+        expect(price()).toHaveProperty('disabled', true);
         expect(screen.getByRole('button', { name: 'Create variant' })).toHaveProperty('disabled', true);
         await act(async () => screen.getByRole('button', { name: 'Retry' }).click());
         await flush();
         expect(sku).toHaveProperty('value', 'SHIRT');
-        expect(price).toHaveProperty('value', '35.90');
+        expect(price()).toHaveProperty('value', '35.90');
+        expect(screen.getByRole('spinbutton')).toHaveProperty('value', '3');
         await act(async () => {
-            fireEvent.change(price, { target: { value: '' } });
-            fireEvent.focusOut(price);
+            fireEvent.change(price(), { target: { value: '' } });
+            fireEvent.focusOut(price());
         });
         await act(async () => screen.getByRole('button', { name: 'Create variant' }).click());
         await flush();

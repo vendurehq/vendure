@@ -27,6 +27,9 @@ vi.mock('@/vdb/graphql/api.js', () => ({
             if (getOperationAST(document)?.name?.value === 'ScopeStoreOptions') {
                 return Promise.resolve({ stores: { items: [{ id: '1', code: 'default-store' }] } });
             }
+            if (getOperationAST(document)?.name?.value === 'VariantMarketCurrencies') {
+                return Promise.resolve({ marketCurrencyCodes: ['USD'] });
+            }
             return query(document, variables, headers);
         },
         mutate: (_document, variables) => createVariants(variables),
@@ -122,6 +125,7 @@ describe('GenerateVariantsPanel store counts', () => {
             );
         });
         await flushQueries();
+        await flushQueries();
         expect(screen.getByText('0 listed, 0 paused, 0 not listed')).toBeTruthy();
 
         await act(async () => {
@@ -133,6 +137,7 @@ describe('GenerateVariantsPanel store counts', () => {
         await flushQueries();
         expect(createVariants).toHaveBeenCalledTimes(1);
         for (const input of createVariants.mock.calls[0][0].input) {
+            expect(input.copyPricesToListedStores).toBe(false);
             expect(input).not.toHaveProperty('prices');
             expect(input).not.toHaveProperty('stockLevels');
         }

@@ -135,6 +135,7 @@ export function GenerateVariantsPanel({
     };
 
     const showVariantTools = variants.length > 1;
+    const columnCount = (showVariantTools ? 4 : 2) + (pricing.sendsStock ? 1 : 0);
     const isFiltered = debouncedFilter.length > 0;
 
     return (
@@ -201,15 +202,17 @@ export function GenerateVariantsPanel({
                             <TableHead>
                                 <Trans>Price</Trans>
                             </TableHead>
-                            <TableHead className="whitespace-normal">
-                                <Trans>Stock on Hand</Trans>
-                            </TableHead>
+                            {pricing.sendsStock && (
+                                <TableHead className="whitespace-normal">
+                                    <Trans>Stock on Hand</Trans>
+                                </TableHead>
+                            )}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {filteredVariants.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={showVariantTools ? 5 : 3}>
+                                <TableCell colSpan={columnCount}>
                                     <EmptyState
                                         size="sm"
                                         icon={<SearchX />}
@@ -247,7 +250,7 @@ export function GenerateVariantsPanel({
                                         variantId={variant.id}
                                         variantName={variantName}
                                         currency={currencyCode}
-                                        stockDisabled={!pricing.sendsStock}
+                                        showStock={pricing.sendsStock}
                                     />
                                 </TableRow>
                             );

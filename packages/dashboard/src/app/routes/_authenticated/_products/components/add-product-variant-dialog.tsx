@@ -373,9 +373,10 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                     control={form.control}
                     name="price"
                     label={<Trans>Price</Trans>}
-                    render={({ field }) => <VariantPriceInput {...field} currency={pricing.currencyCode} />}
+                    render={({ field }) => (
+                        <VariantPriceInput key={pricing.currencyCode} {...field} currency={pricing.currencyCode} />
+                    )}
                 />
-                {/* The global scope has no default StockLocation: stock is set per location */}
                 {pricing.sendsStock && (
                     <FormFieldWrapper
                         control={form.control}

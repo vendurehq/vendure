@@ -161,6 +161,8 @@ function GenerateMissingVariantsForm({
 
     const watchedVariants = useWatch({ control: form.control, name: 'variants' });
     const enabledCount = missing.filter(v => watchedVariants?.[v.id]?.enabled).length;
+    // Existing rows span all three value columns even when there is no stock field.
+    const priceColSpan = pricing.sendsStock ? 1 : 2;
 
     if (missing.length === 0) {
         return (
@@ -194,12 +196,14 @@ function GenerateMissingVariantsForm({
                                 <TableHead>
                                     <Trans>SKU</Trans>
                                 </TableHead>
-                                <TableHead>
+                                <TableHead colSpan={priceColSpan}>
                                     <Trans>Price</Trans>
                                 </TableHead>
-                                <TableHead className="w-[130px]">
-                                    <Trans>Stock on Hand</Trans>
-                                </TableHead>
+                                {pricing.sendsStock && (
+                                    <TableHead className="w-[130px]">
+                                        <Trans>Stock on Hand</Trans>
+                                    </TableHead>
+                                )}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -244,7 +248,8 @@ function GenerateMissingVariantsForm({
                                             variantId={variant.id}
                                             variantName={variantName}
                                             currency={currencyCode}
-                                            stockDisabled={!pricing.sendsStock}
+                                            showStock={pricing.sendsStock}
+                                            priceColSpan={priceColSpan}
                                         />
                                     </TableRow>
                                 );

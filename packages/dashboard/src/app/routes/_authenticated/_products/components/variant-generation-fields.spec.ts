@@ -63,8 +63,11 @@ describe('buildVariantPriceAndStock', () => {
     // OSS-1996 — leaving an amount blank must not make the product free.
     it('omits empty amounts and keeps an explicit zero', () => {
         const pricing = { currencyCode: 'USD', stockLocation: undefined } as const;
-        expect(buildVariantPriceAndStock({ price: '', stock: '' }, pricing)).toEqual({});
+        expect(buildVariantPriceAndStock({ price: '', stock: '' }, pricing)).toEqual({
+            copyPricesToListedStores: false,
+        });
         expect(buildVariantPriceAndStock({ price: '0', stock: '' }, pricing)).toEqual({
+            copyPricesToListedStores: false,
             prices: [{ currencyCode: 'USD', price: 0 }],
         });
     });
@@ -72,17 +75,22 @@ describe('buildVariantPriceAndStock', () => {
     it('writes to a known stock location, including an explicit zero', () => {
         const pricing = { currencyCode: 'EUR', stockLocation: { id: '2', name: 'Vienna' } } as const;
         expect(buildVariantPriceAndStock(fields, pricing)).toEqual({
+            copyPricesToListedStores: false,
             prices: [{ currencyCode: 'EUR', price: 1250 }],
             stockLevels: [{ stockLocationId: '2', stockOnHand: 4 }],
         });
         expect(buildVariantPriceAndStock({ price: '', stock: '0' }, pricing)).toEqual({
+            copyPricesToListedStores: false,
             stockLevels: [{ stockLocationId: '2', stockOnHand: 0 }],
         });
-        expect(buildVariantPriceAndStock({ price: '', stock: '' }, pricing)).toEqual({});
+        expect(buildVariantPriceAndStock({ price: '', stock: '' }, pricing)).toEqual({
+            copyPricesToListedStores: false,
+        });
     });
 
     it('sends the picked currency and omits stock when no location is known', () => {
         expect(buildVariantPriceAndStock(fields, { currencyCode: 'USD', stockLocation: undefined })).toEqual({
+            copyPricesToListedStores: false,
             prices: [{ currencyCode: 'USD', price: 1250 }],
         });
     });
@@ -90,6 +98,6 @@ describe('buildVariantPriceAndStock', () => {
     it('sends no price while no currency is known', () => {
         expect(
             buildVariantPriceAndStock(fields, { currencyCode: undefined, stockLocation: undefined }),
-        ).toEqual({});
+        ).toEqual({ copyPricesToListedStores: false });
     });
 });
