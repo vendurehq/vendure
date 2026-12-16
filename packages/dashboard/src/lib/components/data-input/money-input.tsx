@@ -7,7 +7,11 @@ import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AffixedInput } from './affixed-input.js';
-import { formatMoneyInputValue, getMoneyInputStep } from './money-input-utils.js';
+import {
+    formatMoneyInputValue,
+    formatOptionalMoneyInputValue,
+    getMoneyInputStep,
+} from './money-input-utils.js';
 
 export interface MoneyInputProps extends DashboardFormComponentProps {
     currency?: string;
@@ -19,6 +23,15 @@ export interface MoneyInputProps extends DashboardFormComponentProps {
      * @since 4.0.0
      */
     suffix?: ReactNode;
+    /**
+     * @description
+     * Lets the field hold no amount. An `undefined` or `null` value shows an empty input, and
+     * clearing the input calls `onChange(undefined)`. Without it, an empty input means zero.
+     *
+     * @default false
+     * @since 4.0.0
+     */
+    allowEmpty?: boolean;
 }
 
 /**
@@ -30,7 +43,7 @@ export interface MoneyInputProps extends DashboardFormComponentProps {
  * @docsPage MoneyInput
  */
 export function MoneyInput(props: Readonly<MoneyInputProps>) {
-    const { value, onChange, currency, suffix, ...rest } = props;
+    const { value, onChange, currency, suffix, allowEmpty, ...rest } = props;
     const { market, store } = useScope();
     const activeCurrency = currency ?? market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     const readOnly = isFieldDisabled(props.disabled, props.fieldDef);
@@ -38,15 +51,17 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
     const { toMinorUnits } = useLocalFormat();
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
     const step = getMoneyInputStep(precision);
-    const [displayValue, setDisplayValue] = useState(formatMoneyInputValue(value, precision));
+    const formatValue = allowEmpty ? formatOptionalMoneyInputValue : formatMoneyInputValue;
+    const emptyValue = allowEmpty ? undefined : 0;
+    const [displayValue, setDisplayValue] = useState(formatValue(value, precision));
     const isFocused = useRef(false);
 
     // Update display value when prop value changes externally (but not while the user is typing)
     useEffect(() => {
         if (!isFocused.current) {
-            setDisplayValue(formatMoneyInputValue(value, precision));
+            setDisplayValue(formatValue(value, precision));
         }
-    }, [value, precision]);
+    }, [value, precision, formatValue]);
 
     // Determine if the currency symbol should be a prefix based on locale
     const shouldPrefix = useMemo(() => {
@@ -92,7 +107,7 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
                 // Allow empty input
                 if (inputValue === '') {
                     setDisplayValue('');
-                    onChange(0);
+                    onChange(emptyValue);
                     return;
                 }
                 // Only allow numbers and one decimal point
@@ -121,8 +136,8 @@ export function MoneyInput(props: Readonly<MoneyInputProps>) {
                 isFocused.current = false;
                 const inputValue = displayValue;
                 if (inputValue === '') {
-                    onChange(0);
-                    setDisplayValue(formatMoneyInputValue(0, precision));
+                    onChange(emptyValue);
+                    setDisplayValue(allowEmpty ? '' : formatMoneyInputValue(0, precision));
                     return;
                 }
                 const newValue = parseFloat(inputValue);

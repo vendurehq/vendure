@@ -1,5 +1,4 @@
-import { AffixedInput, type AffixedInputProps } from '@/vdb/components/data-input/affixed-input.js';
-import { formatMoneyInputValue, getMoneyInputStep } from '@/vdb/components/data-input/money-input-utils.js';
+import { MoneyInput, type MoneyInputProps } from '@/vdb/components/data-input/money-input.js';
 import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
 import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
@@ -168,6 +167,8 @@ async function loadSingleStockLocation(target: DashboardScope, storeId: string |
 }
 
 const freshOptions = {
+    // The Dashboard defaults to keepPreviousData. A new product or target must not show the
+    // previous one's currencies or stock location. An explicit undefined overrides that default.
     placeholderData: undefined,
     retry: false,
     staleTime: 0,
@@ -188,7 +189,11 @@ function resolveTarget(
     chosenStore: { storeId?: string } | undefined,
 ): DashboardScope {
     if (owner?.kind === 'SELLER') return { kind: 'SELLER', sellerId: owner.sellerId ?? undefined };
-    if (owner?.kind === 'STORE') return { kind: 'STORE', storeId: owner.storeId ?? undefined };
+    if (owner?.kind === 'STORE') {
+        // The sidebar's own Store keeps its Market.
+        const sidebarStore = scope?.kind === 'STORE' && scope.storeId === owner.storeId;
+        return sidebarStore ? scope : { kind: 'STORE', storeId: owner.storeId ?? undefined };
+    }
     if (chosenStore) return { kind: 'STORE', storeId: chosenStore.storeId };
     return scope ?? { kind: 'GLOBAL' };
 }
@@ -215,17 +220,33 @@ function isCompleteTarget(target: DashboardScope) {
     return true;
 }
 
-/** The picked currency, if it was picked for this product and target, or the only one offered. */
+/**
+ * The currency picked for this product and target. Until one is picked: the only currency
+ * offered, or else the `preferred` one when it is offered.
+ */
 function pickCurrency<T extends string>(
     codes: readonly T[],
     picked: CurrencyPick | undefined,
     identity: string,
     targetKey: string,
+    preferred: string | undefined,
 ) {
     const current = picked?.identity === identity && picked.targetKey === targetKey;
-    const selection = current ? picked.code : undefined;
-    if (!selection && codes.length === 1) return codes[0];
-    return codes.find(code => code === selection);
+    if (current) return codes.find(code => code === picked.code);
+    if (codes.length === 1) return codes[0];
+    return codes.find(code => code === preferred);
+}
+
+/** The sidebar Market's currency, when the prices go to the Store that the sidebar shows. */
+function getSidebarCurrency(
+    scope: DashboardScope | undefined,
+    target: DashboardScope,
+    sidebar: Pick<ReturnType<typeof useScope>, 'market' | 'store'>,
+) {
+    const sidebarStore =
+        scope?.kind === 'STORE' && target.kind === 'STORE' && scope.storeId === target.storeId;
+    if (!sidebarStore) return undefined;
+    return sidebar.market?.currencyCode ?? sidebar.store?.defaultMarket?.currencyCode;
 }
 
 function isLoading(queries: ReadonlyArray<readonly [enabled: boolean, query: TrackedQuery]>) {
@@ -238,7 +259,7 @@ function firstFailed(queries: ReadonlyArray<readonly [enabled: boolean, query: T
 }
 
 export function useVariantPricing(productId: string) {
-    const { scope, isLoading: scopeLoading } = useScope();
+    const { scope, market, store, isLoading: scopeLoading } = useScope();
     const { user, scopes } = useAuth();
     const permissionScopes = usePermissionScopesByName();
     const { hasPermissions, permissionsLoaded } = usePermissions();
@@ -253,9 +274,11 @@ export function useVariantPricing(productId: string) {
     });
     const owner = product.data?.product?.owner;
     const active = product.data?.activeScope;
+    // The product can be missing or outside the sidebar scope. That is not a permission problem.
+    const missingProduct = product.isSuccess && !product.data.product;
     const { isEditable } = useEditableBaseData(owner, ['CreateCatalog', 'CreateProduct']);
-    const allowed = canUpdate && isEditable && !!owner;
-    const picksTarget = allowed && owner.kind === 'GLOBAL' && active?.isGlobal && !active.store;
+    const allowed = canUpdate && isEditable;
+    const picksTarget = allowed && owner?.kind === 'GLOBAL' && active?.isGlobal && !active.store;
     const identity = JSON.stringify([...context, owner, active]);
     const [choice, setChoice] = useState<{ identity: string; storeId?: string }>();
     const storePrice = picksTarget && choice?.identity === identity;
@@ -265,7 +288,8 @@ export function useVariantPricing(productId: string) {
     const { canReadCurrencies, canSetStock } = access;
     const needsStore = target.kind === 'STORE' && !target.storeId;
     const ownerSettled = !product.isFetching && !product.isError;
-    const hasTarget = ready && canWrite && canReadCurrencies && ownerSettled && isCompleteTarget(target);
+    const hasTarget =
+        ready && canWrite && canReadCurrencies && ownerSettled && !!owner && isCompleteTarget(target);
     const targetKey = getScopeKey(target);
     const prices = useQuery({
         ...freshOptions,
@@ -275,7 +299,8 @@ export function useVariantPricing(productId: string) {
     });
     const currencyCodes = hasTarget && prices.isSuccess && !prices.isFetching ? prices.data : [];
     const [picked, setPicked] = useState<CurrencyPick>();
-    const currencyCode = pickCurrency(currencyCodes, picked, identity, targetKey);
+    const preferredCurrency = getSidebarCurrency(scope, target, { market, store });
+    const currencyCode = pickCurrency(currencyCodes, picked, identity, targetKey, preferredCurrency);
     const storeId = target.kind === 'GLOBAL' ? active?.store?.id : target.storeId;
     const checkStock = hasTarget && canSetStock && !!(storeId || target.sellerId);
     const stock = useQuery({
@@ -305,6 +330,7 @@ export function useVariantPricing(productId: string) {
         setCurrencyCode: (code: string) => setPicked({ identity, targetKey, code }),
         loading,
         retry: failed ? () => void failed.refetch() : undefined,
+        missingProduct,
         denied: !canWrite || !canReadCurrencies,
         canCreate,
         stockLocation,
@@ -379,8 +405,9 @@ export function VariantDraftReset({ pricing }: Readonly<{ pricing: VariantPricin
             }
             previousCurrency.current = currencyCode;
         }
-        if (previousLocation.current && previousLocation.current !== locationId) {
-            clearValues('stock');
+        const previous = previousLocation.current;
+        if (previous && previous !== locationId && clearValues('stock')) {
+            toast.info(t`Stock cleared because the stock location changed.`);
         }
         previousLocation.current = locationId;
     }, [currencyCode, currencyCodes.length, locationId, loading, retry, getValues, resetField, t]);
@@ -428,7 +455,7 @@ function PriceTargetPicker({ pricing }: Readonly<{ pricing: VariantPricing }>) {
 
 /** Why prices cannot be entered yet, or `children` once a currency can be chosen. */
 function PricingState({ pricing, children }: Readonly<{ pricing: VariantPricing; children: ReactNode }>) {
-    const { target, currencyCodes, loading, retry, denied, needsStore } = pricing;
+    const { target, currencyCodes, loading, retry, missingProduct, denied, needsStore } = pricing;
     if (loading) {
         return <LoadingState variant="spinner" />;
     }
@@ -441,6 +468,9 @@ function PricingState({ pricing, children }: Readonly<{ pricing: VariantPricing;
                 retryLabel={<Trans>Retry</Trans>}
             />
         );
+    }
+    if (missingProduct) {
+        return <ErrorState size="sm" title={<Trans>Product not found</Trans>} />;
     }
     if (denied) {
         return (
@@ -519,6 +549,14 @@ export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: Vari
     );
 }
 
+export const STOCK_ON_HAND_ERROR = 'Stock must be a non-negative integer';
+
+/** An empty stock field sends no stock level. Otherwise it must be a whole number, zero or more. */
+export function isValidStockOnHand(value: string) {
+    const stock = Number(value);
+    return value === '' || (Number.isInteger(stock) && stock >= 0);
+}
+
 const variantFieldSchema = z
     .object({
         enabled: z.boolean(),
@@ -542,11 +580,10 @@ const variantFieldSchema = z
                 path: ['price'],
             });
         }
-        const stockNum = Number(data.stock);
-        if (data.stock !== '' && (Number.isNaN(stockNum) || stockNum < 0 || !Number.isInteger(stockNum))) {
+        if (!isValidStockOnHand(data.stock)) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: 'Stock must be a non-negative integer',
+                message: STOCK_ON_HAND_ERROR,
                 path: ['stock'],
             });
         }
@@ -589,63 +626,43 @@ export function formatVariantOptionNames(variant: GeneratedVariant) {
     return variant.optionNames.join(' / ');
 }
 
-// MoneyInput turns an empty field into zero on blur. Here a blank amount leaves the new
-// variant unpriced, while an explicit zero creates a free price.
-/** Whether `text` is a partly typed amount: digits, at most one dot, and at most `precision` decimals. */
-export function isMoneyDraft(text: string, precision: number) {
-    const [whole, decimals, ...rest] = text.split('.');
-    const digits = /^\d*$/;
-    if (rest.length || !digits.test(whole)) return false;
-    return decimals === undefined || (digits.test(decimals) && decimals.length <= precision);
+/**
+ * The API's message for an error the user can act on, such as a duplicate SKU, a missing
+ * permission or an amount out of range. Undefined for an unexpected error, whose text is internal.
+ */
+export function getUserFacingErrorMessage(error: unknown) {
+    const code = (error as { extensions?: { code?: unknown } } | null)?.extensions?.code;
+    if (typeof code !== 'string' || code === 'INTERNAL_SERVER_ERROR') return undefined;
+    return (error as Error).message || undefined;
 }
 
+/**
+ * A MoneyInput for a price held as a minor-unit string, where an empty string leaves the new
+ * variant without a price. Until a currency is chosen it is disabled and shows no symbol.
+ */
 export function VariantPriceInput({
     value,
     onChange,
     currency,
     ...props
-}: Readonly<{
-    name: string;
-    ref: AffixedInputProps['ref'];
-    value: string;
-    onChange: (value: string) => void;
-    currency?: string;
-    'aria-label'?: string;
-    onBlur: () => void;
-}>) {
+}: Readonly<
+    Omit<MoneyInputProps, 'value' | 'onChange' | 'allowEmpty'> & {
+        value: string;
+        onChange: (value: string) => void;
+    }
+>) {
     const { t } = useLingui();
-    const { toMinorUnits } = useLocalFormat();
-    const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
-    const [draft, setDraft] = useState<string>();
     return (
-        <AffixedInput
+        <MoneyInput
+            key={currency}
             {...props}
+            allowEmpty
+            value={value === '' ? undefined : Number(value)}
+            onChange={(minorUnits?: number) => onChange(minorUnits === undefined ? '' : String(minorUnits))}
+            // An empty currency hides the symbol that MoneyInput would take from the sidebar Market.
+            currency={currency ?? ''}
             disabled={!currency}
-            inputMode="decimal"
-            value={draft ?? (value ? formatMoneyInputValue(Number(value), precision) : '')}
             placeholder={t`None`}
-            onKeyDown={event => {
-                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-                event.preventDefault();
-                const current = Number(draft ?? formatMoneyInputValue(Number(value), precision));
-                const step = getMoneyInputStep(precision);
-                const next = toMinorUnits(current + (event.key === 'ArrowUp' ? step : -step));
-                if (Number.isSafeInteger(next) && next >= 0) {
-                    setDraft(formatMoneyInputValue(next, precision));
-                    onChange(String(next));
-                }
-            }}
-            suffix={currency}
-            onChange={event => {
-                const text = event.target.value.replace(',', '.');
-                if (!isMoneyDraft(text, precision)) return;
-                setDraft(text);
-                onChange(text && text !== '.' ? String(toMinorUnits(Number(text))) : '');
-            }}
-            onBlur={() => {
-                setDraft(undefined);
-                props.onBlur();
-            }}
         />
     );
 }
@@ -675,7 +692,7 @@ export function VariantGenerationFieldCells({
 
     return (
         <>
-            <TableCell className={variantName ? 'min-w-26' : 'min-w-20'}>
+            <TableCell>
                 <Controller
                     control={control}
                     name={`variants.${variantId}.sku`}
@@ -693,14 +710,13 @@ export function VariantGenerationFieldCells({
                 />
             </TableCell>
 
-            <TableCell className="min-w-32" colSpan={priceColSpan}>
+            <TableCell colSpan={priceColSpan}>
                 <Controller
                     control={control}
                     name={`variants.${variantId}.price`}
                     render={({ field, fieldState }) => (
                         <Field data-invalid={fieldState.invalid || undefined}>
                             <VariantPriceInput
-                                key={currency}
                                 {...field}
                                 aria-label={fieldLabel(t`Price`)}
                                 currency={currency}
@@ -712,7 +728,7 @@ export function VariantGenerationFieldCells({
             </TableCell>
 
             {showStock && (
-                <TableCell className="min-w-24">
+                <TableCell>
                     <Controller
                         control={control}
                         name={`variants.${variantId}.stock`}

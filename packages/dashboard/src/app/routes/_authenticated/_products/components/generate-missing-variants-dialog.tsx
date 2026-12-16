@@ -25,6 +25,7 @@ import { OptionGroup, partitionVariantCombinations } from '../utils/variant-comb
 import {
     buildCreateVariantInput,
     formatVariantOptionNames,
+    getUserFacingErrorMessage,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
     VariantDraftReset,
@@ -153,9 +154,10 @@ function GenerateMissingVariantsForm({
             await createVariantsMutation.mutateAsync({ input: variantsToCreate });
             toast.success(t`Successfully created variants`);
             onSuccess();
-        } catch {
+        } catch (error) {
             toast.error(t`Failed to create variants`, {
-                description: t`Check the SKUs, prices and stock, then try again.`,
+                description:
+                    getUserFacingErrorMessage(error) ?? t`Check the SKUs, prices and stock, then try again.`,
             });
         }
     });

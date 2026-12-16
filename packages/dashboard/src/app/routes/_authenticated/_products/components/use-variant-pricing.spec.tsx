@@ -33,12 +33,12 @@ function sellerLists(currencies: string[], totalItems = currencies.length) {
     };
 }
 
-// OSS-1996 — run real Query observers with the Dashboard's keepPreviousData default.
+// Runs real Query observers with the Dashboard's keepPreviousData default.
 describe('useVariantPricing', () => {
     let root: ReturnType<typeof createRoot>;
     let client: QueryClient;
     let pricing: ReturnType<typeof useVariantPricing>;
-    let owner: object;
+    let owner: object | null;
     let activeScope: object;
     const currencies = vi.fn();
     const priceLists = vi.fn();
@@ -75,7 +75,10 @@ describe('useVariantPricing', () => {
         query.mockReset().mockImplementation((document, variables, headers) => {
             switch (getOperationAST(document)?.name?.value) {
                 case 'VariantOwner':
-                    return Promise.resolve({ product: { id: variables.productId, owner }, activeScope });
+                    return Promise.resolve({
+                        product: owner && { id: variables.productId, owner },
+                        activeScope,
+                    });
                 case 'VariantMarketCurrencies':
                     return currencies(variables, headers);
                 case 'VariantSellerCurrencies':
@@ -152,7 +155,7 @@ describe('useVariantPricing', () => {
         expect(pricing).toMatchObject({ currencyCodes: ['EUR', 'USD'], canCreate: false });
     });
 
-    // OSS-1996 — Seller currencies come back in list order; the picker shows them alphabetically.
+    // Seller currencies come back in list order; the picker shows them alphabetically.
     it('lists Seller currencies in alphabetical order without duplicates', async () => {
         owner = seller;
         priceLists.mockResolvedValueOnce(sellerLists(['USD', 'CHF', 'USD', 'EUR', 'AUD']));
@@ -251,6 +254,34 @@ describe('useVariantPricing', () => {
         expect(locations).toHaveBeenCalledWith(expect.anything(), headers);
     });
 
+    it('preselects the sidebar Market currency in its Store and keeps the Market', async () => {
+        const vienna = { kind: 'STORE', storeId: '2', marketCode: 'at' };
+        const sidebar = { store: { id: '2', defaultMarket: { currencyCode: 'EUR' } }, isGlobal: false };
+        owner = store;
+        currencies.mockResolvedValue({ marketCurrencyCodes: ['CHF', 'EUR', 'USD'] });
+        useScope.mockReturnValue({ ...sidebar, scope: vienna, market: { currencyCode: 'USD' } });
+        await render();
+        expect(pricing).toMatchObject({ target: vienna, currencyCode: 'USD', canCreate: true });
+        await pricing.createVariants({ input: [] });
+        expect(mutate).toHaveBeenCalledWith(
+            expect.anything(),
+            { input: [] },
+            { [uiConfig.api.storeHeaderKey]: '2', [uiConfig.api.marketCodeKey]: 'at' },
+        );
+        act(() => pricing.setCurrencyCode('CHF'));
+        expect(pricing.currencyCode).toBe('CHF');
+
+        // Without a Market in the sidebar, the Store's default Market currency is preselected.
+        useScope.mockReturnValue({ ...sidebar, scope: store });
+        await render();
+        expect(pricing).toMatchObject({ target: store, currencyCode: 'EUR', canCreate: true });
+
+        // Another Store's prices get no preselection from the sidebar Market.
+        useScope.mockReturnValue({ ...sidebar, scope: { kind: 'STORE', storeId: '3' } });
+        await render();
+        expect(pricing).toMatchObject({ target: store, currencyCode: undefined, canCreate: false });
+    });
+
     it('does not write stock for an ambiguous location or after stock access is lost', async () => {
         owner = store;
         locations.mockResolvedValue({ stockLocations: { totalItems: 2, items: [{ id: '5' }, { id: '6' }] } });
@@ -290,6 +321,18 @@ describe('useVariantPricing', () => {
         expect(pricing).toMatchObject({ canCreate: false, denied: true, currencyCode: undefined });
         expect(() => pricing.createVariants({ input: [] })).toThrow();
         expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it('reports a product it cannot read as missing, not as denied', async () => {
+        owner = null;
+        await render();
+        expect(pricing).toMatchObject({
+            missingProduct: true,
+            denied: false,
+            loading: false,
+            canCreate: false,
+        });
+        expect(currencies).not.toHaveBeenCalled();
     });
 
     it('ignores stale Market currencies while loading, on empty results and on error', async () => {

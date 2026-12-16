@@ -24,11 +24,13 @@ import {
 // Base UI dispatches a pointer event when a checkbox is clicked. jsdom does not provide it.
 globalThis.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
 
-const { useScope, query, mutate } = vi.hoisted(() => ({
+const { useScope, query, mutate, toast } = vi.hoisted(() => ({
     useScope: vi.fn(),
     query: vi.fn(),
     mutate: vi.fn(),
+    toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
+vi.mock('sonner', async importOriginal => ({ ...(await importOriginal<object>()), toast }));
 vi.mock('@/vdb/graphql/api.js', () => ({
     api: {
         query,
@@ -84,6 +86,7 @@ describe('variant generation field names', () => {
             market: { currencyCode: 'USD' },
         });
         mutate.mockReset().mockResolvedValue({ createProductVariants: [] });
+        Object.values(toast).forEach(spy => spy.mockReset());
         query.mockReset().mockImplementation(async (document, _variables, headers) => {
             const inVienna = headers?.[uiConfig.api.storeHeaderKey] === '2';
             switch (getOperationAST(document)?.name?.value) {
@@ -196,7 +199,11 @@ describe('variant generation field names', () => {
         useScope.mockReturnValue(vienna);
         await render(<GenerateVariantsPanel {...product} optionGroups={optionGroups} />);
         expect(screen.getByText('Stock at Vienna depot')).toBeTruthy();
-        expect(screen.getAllByText('EUR')).toHaveLength(2);
+        expect(screen.getAllByText('€')).toHaveLength(2);
+        expect(toast.info).toHaveBeenCalledWith(
+            'Prices cleared because the currency changed from USD to EUR.',
+        );
+        expect(toast.info).toHaveBeenCalledWith('Stock cleared because the stock location changed.');
         for (const price of screen.getAllByRole('textbox', { name: /^Price/ })) {
             expect(price).toHaveProperty('value', '');
         }
@@ -250,7 +257,7 @@ describe('variant generation field names', () => {
         expect(screen.getByRole('button', { name: 'Create variant' })).toHaveProperty('disabled', false);
     });
 
-    // OSS-1996 — each form must submit the price in the displayed currency, once.
+    // Each form must submit the price in the displayed currency, once.
     describe.each(['simple', 'generated', 'missing', 'add'])('%s form', route => {
         it.each(['shared', 'store'])(
             'writes the %s price without copying it to listed Stores',
@@ -357,5 +364,73 @@ describe('variant generation field names', () => {
         await act(async () => screen.getByRole('button', { name: 'Create variant' }).click());
         await flush();
         expect(mutate.mock.calls[0][1].input[0]).not.toHaveProperty('prices');
+    });
+
+    async function openForm(route: 'add' | 'generated') {
+        if (route === 'add') {
+            await render(<AddProductVariantDialog productId={product.productId} />);
+            await act(async () => screen.getByRole('button', { name: 'Add variant' }).click());
+        } else {
+            await render(<GenerateVariantsPanel {...product} optionGroups={[]} />);
+        }
+        await flush();
+        await act(async () => {
+            if (route === 'add') {
+                fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+                    target: { value: 'T-shirt' },
+                });
+            }
+            fireEvent.change(screen.getByRole('textbox', { name: 'SKU' }), { target: { value: 'TEE' } });
+        });
+    }
+
+    const submit = async () => {
+        await act(async () => screen.getByRole('button', { name: /^Create / }).click());
+        await flush();
+    };
+
+    it.each(['add', 'generated'] as const)(
+        'shows the API message in the %s form only for errors the user can act on',
+        async route => {
+            const title = route === 'add' ? 'Failed to create product variant' : 'Failed to create variants';
+            const hint =
+                route === 'add'
+                    ? 'Check the SKU, price and stock, then try again.'
+                    : 'Check the SKUs, prices and stock, then try again.';
+            await openForm(route);
+            mutate.mockRejectedValueOnce(
+                Object.assign(new Error('The SKU "TEE" is already in use'), {
+                    extensions: { code: 'USER_INPUT_ERROR' },
+                }),
+            );
+            await submit();
+            expect(toast.error).toHaveBeenLastCalledWith(title, {
+                description: 'The SKU "TEE" is already in use',
+            });
+            mutate.mockRejectedValueOnce(
+                Object.assign(new Error('Internal error: storeId'), {
+                    extensions: { code: 'INTERNAL_SERVER_ERROR' },
+                }),
+            );
+            await submit();
+            expect(toast.error).toHaveBeenLastCalledWith(title, { description: hint });
+        },
+    );
+
+    it('rejects stock that is negative or not a whole number in the add dialog', async () => {
+        useScope.mockReturnValue(vienna);
+        await openForm('add');
+        const stock = screen.getByRole('spinbutton', { name: 'Stock level' });
+        for (const value of ['-3', '1.5']) {
+            await act(async () => fireEvent.change(stock, { target: { value } }));
+            await submit();
+            expect(mutate).not.toHaveBeenCalled();
+            expect(screen.getByText('Stock must be a non-negative integer')).toBeTruthy();
+        }
+        await act(async () => fireEvent.change(stock, { target: { value: '4' } }));
+        await submit();
+        expect(mutate.mock.calls[0][1].input[0].stockLevels).toEqual([
+            { stockLocationId: '8', stockOnHand: 4 },
+        ]);
     });
 });

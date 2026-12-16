@@ -19,6 +19,7 @@ import { generateVariantCombinations, OptionGroup } from '../utils/variant-combi
 import {
     buildCreateVariantInput,
     formatVariantOptionNames,
+    getUserFacingErrorMessage,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
     VariantDraftReset,
@@ -92,9 +93,10 @@ export function GenerateVariantsPanel({
             void queryClient.invalidateQueries({ queryKey: ['productStoreListings', productId] });
             toast.success(t`Successfully created variants`);
             onSuccess?.();
-        } catch {
+        } catch (error) {
             toast.error(t`Failed to create variants`, {
-                description: t`Check the SKUs, prices and stock, then try again.`,
+                description:
+                    getUserFacingErrorMessage(error) ?? t`Check the SKUs, prices and stock, then try again.`,
             });
         }
     });
@@ -204,7 +206,7 @@ export function GenerateVariantsPanel({
                                 <Trans>Price</Trans>
                             </TableHead>
                             {pricing.sendsStock && (
-                                <TableHead className="whitespace-normal">
+                                <TableHead>
                                     <Trans>Stock on Hand</Trans>
                                 </TableHead>
                             )}

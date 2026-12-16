@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
     buildVariantPriceAndStock,
-    isMoneyDraft,
+    getUserFacingErrorMessage,
+    isValidStockOnHand,
     resolveVariantLanguageCode,
 } from './variant-generation-fields.js';
 
@@ -64,7 +65,7 @@ describe('resolveVariantLanguageCode', () => {
 describe('buildVariantPriceAndStock', () => {
     const fields = { price: '1250', stock: '4' };
 
-    // OSS-1996 — leaving an amount blank must not make the product free.
+    // Leaving an amount blank must not make the product free.
     it('omits empty amounts and keeps an explicit zero', () => {
         const pricing = { currencyCode: 'USD', stockLocation: undefined } as const;
         expect(buildVariantPriceAndStock({ price: '', stock: '' }, pricing)).toEqual({
@@ -106,26 +107,32 @@ describe('buildVariantPriceAndStock', () => {
     });
 });
 
-// OSS-1996 — the price input accepts partly typed amounts and nothing else.
-describe('isMoneyDraft', () => {
-    it.each(['', '.', '12', '12.', '.5', '12.3', '12.34', '0.00'])('accepts %j', text => {
-        expect(isMoneyDraft(text, 2)).toBe(true);
+describe('isValidStockOnHand', () => {
+    it.each(['', '0', '4', '120'])('accepts %j', value => {
+        expect(isValidStockOnHand(value)).toBe(true);
     });
 
-    it.each(['1.2.3', '..', 'abc', '1e5', '-1', '1 2', '12.345', '12.3a'])('rejects %j', text => {
-        expect(isMoneyDraft(text, 2)).toBe(false);
+    it.each(['-3', '1.5', 'abc', '1e400'])('rejects %j', value => {
+        expect(isValidStockOnHand(value)).toBe(false);
+    });
+});
+
+describe('getUserFacingErrorMessage', () => {
+    const apiError = (message: string, code?: string) =>
+        Object.assign(new Error(message), { extensions: code ? { code } : undefined });
+
+    it.each(['USER_INPUT_ERROR', 'FORBIDDEN', 'BAD_USER_INPUT'])('returns the API message for %s', code => {
+        expect(getUserFacingErrorMessage(apiError('The SKU "TEE" is already in use', code))).toBe(
+            'The SKU "TEE" is already in use',
+        );
     });
 
-    it('limits decimals to the server precision', () => {
-        expect(isMoneyDraft('12', 0)).toBe(true);
-        expect(isMoneyDraft('12.', 0)).toBe(true);
-        expect(isMoneyDraft('12.5', 0)).toBe(false);
-        expect(isMoneyDraft('12.345', 3)).toBe(true);
-    });
-
-    it('stays fast on long input that does not match', () => {
-        const start = performance.now();
-        expect(isMoneyDraft(`${'1'.repeat(50_000)}.${'1'.repeat(50_000)}x`, 2)).toBe(false);
-        expect(performance.now() - start).toBeLessThan(100);
+    it('returns nothing for an internal or unknown error', () => {
+        expect(getUserFacingErrorMessage(apiError('Internal error: storeId', 'INTERNAL_SERVER_ERROR'))).toBe(
+            undefined,
+        );
+        expect(getUserFacingErrorMessage(apiError('Http Status 502'))).toBe(undefined);
+        expect(getUserFacingErrorMessage(new TypeError('Failed to fetch'))).toBe(undefined);
+        expect(getUserFacingErrorMessage(null)).toBe(undefined);
     });
 });

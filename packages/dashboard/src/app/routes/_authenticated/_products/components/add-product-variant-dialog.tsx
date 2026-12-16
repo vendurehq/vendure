@@ -13,7 +13,6 @@ import { FieldError, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js'
 import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
-import { ErrorState } from '@/vdb/components/ui/state-views.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
@@ -30,6 +29,9 @@ import { createProductOptionDocument } from '../products.graphql.js';
 import { ProductOptionSelect } from './product-option-select.js';
 import {
     buildVariantPriceAndStock,
+    getUserFacingErrorMessage,
+    isValidStockOnHand,
+    STOCK_ON_HAND_ERROR,
     useVariantPricing,
     VariantDraftReset,
     VariantPriceCurrencyPicker,
@@ -70,7 +72,7 @@ const formSchema = z.object({
     name: z.string().min(1, 'Name is required'),
     sku: z.string().min(1, 'SKU is required'),
     price: z.string(),
-    stockOnHand: z.string(),
+    stockOnHand: z.string().refine(isValidStockOnHand, STOCK_ON_HAND_ERROR),
     options: z.record(z.string(), z.string()),
 });
 
@@ -134,11 +136,9 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
         data: productData,
         refetch,
         isFetchedAfterMount,
-        isError,
     } = useQuery({
         queryKey: ['productOptionGroups', productId],
         queryFn: () => api.query(getProductOptionGroupsDocument, { productId }),
-        placeholderData: undefined,
         refetchOnMount: 'always',
     });
 
@@ -222,9 +222,10 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
             toast.success(t`Successfully created product variant`);
             onCreated();
         },
-        onError: () => {
+        onError: error => {
             toast.error(t`Failed to create product variant`, {
-                description: t`Check the SKU, price and stock, then try again.`,
+                description:
+                    getUserFacingErrorMessage(error) ?? t`Check the SKU, price and stock, then try again.`,
             });
         },
     });
@@ -283,16 +284,6 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
         ],
     );
 
-    if (isError || (isFetchedAfterMount && !productData?.product)) {
-        return (
-            <ErrorState
-                size="sm"
-                title={<Trans>Could not load product options</Trans>}
-                onRetry={() => void refetch()}
-                retryLabel={<Trans>Retry</Trans>}
-            />
-        );
-    }
     if (!isFetchedAfterMount || !productData?.product) {
         return (
             <div className="flex items-center justify-center py-8 text-muted-foreground">
@@ -374,13 +365,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                     control={form.control}
                     name="price"
                     label={<Trans>Price</Trans>}
-                    render={({ field }) => (
-                        <VariantPriceInput
-                            key={pricing.currencyCode}
-                            {...field}
-                            currency={pricing.currencyCode}
-                        />
-                    )}
+                    render={({ field }) => <VariantPriceInput {...field} currency={pricing.currencyCode} />}
                 />
                 {pricing.sendsStock && (
                     <FormFieldWrapper
