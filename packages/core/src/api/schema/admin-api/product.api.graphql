@@ -176,6 +176,12 @@ input CreateProductVariantInput {
     """
     price: Money
     prices: [CreateProductVariantPriceInput]
+    """
+    By default, listing the new variant in the Stores of its Product also copies prices to
+    their base lists. Set this to `false` to write only the supplied `price` or `prices` and
+    keep the same Store listings. Omitting it or passing `null` keeps the default behaviour.
+    """
+    copyPricesToListedStores: Boolean
     taxCategoryId: ID
     optionIds: [ID!]
     featuredAssetId: ID
