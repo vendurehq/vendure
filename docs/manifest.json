@@ -4604,7 +4604,7 @@
                   "title": "MarketService",
                   "slug": "market-service",
                   "file": "docs/reference/typescript-api/services/market-service.mdx",
-                  "lastModified": "2026-12-12T22:48:19Z"
+                  "lastModified": "2026-12-16T15:35:01Z"
                 },
                 {
                   "title": "OrderService",
@@ -5926,7 +5926,7 @@
                   "title": "Queries",
                   "slug": "queries",
                   "file": "docs/reference/graphql-api/admin/queries.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-16T15:35:01Z"
                 },
                 {
                   "title": "Types",
@@ -6487,7 +6487,7 @@
                   "title": "UseScope",
                   "slug": "use-scope",
                   "file": "docs/reference/dashboard/hooks/use-scope.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-16T15:35:01Z"
                 },
                 {
                   "title": "UseScopeLabels",
@@ -6643,7 +6643,7 @@
                   "title": "ScopeProvider",
                   "slug": "scope-provider",
                   "file": "docs/reference/dashboard/providers/scope-provider.mdx",
-                  "lastModified": "2026-12-11T16:10:46+01:00"
+                  "lastModified": "2026-12-16T15:35:01Z"
                 }
               ],
               "lastModified": "2026-12-08T13:57:27+01:00"
