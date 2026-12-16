@@ -866,7 +866,7 @@ export class PriceListService {
                 .filter(change => change.entry && idsAreEqual(change.priceListId, list.id))
                 .map(change => change.productVariantId);
             const notAllowed = new Set(
-                (await this.getVariantsNotAllowed(ctx, list, deduplicateIds(variantIds), true)).map(String),
+                (await this.getVariantsNotAllowed(ctx, list, deduplicateIds(variantIds))).map(String),
             );
             if (!notAllowed.size) {
                 continue;
@@ -1180,7 +1180,7 @@ export class PriceListService {
     }
 
     private async assertVariantsAllowed(ctx: RequestContext, list: PriceList, variantIds: ID[]) {
-        const [notAllowed] = await this.getVariantsNotAllowed(ctx, list, variantIds, false);
+        const [notAllowed] = await this.getVariantsNotAllowed(ctx, list, variantIds);
         if (notAllowed != null) {
             throw new UserInputError('error.price-list-entry-variant-not-allowed', {
                 productVariantId: notAllowed,
@@ -1190,22 +1190,17 @@ export class PriceListService {
 
     /**
      * Returns the variants, in the given order, which the list's owner may not price: ones which do
-     * not exist or are deleted, or which are outside the owner's reach. With `requireLiveProduct`,
-     * also those of a deleted Product.
+     * not exist or are deleted, or which are outside the owner's reach.
      */
     private async getVariantsNotAllowed(
         ctx: RequestContext,
         list: PriceList,
         variantIds: ID[],
-        requireLiveProduct: boolean,
     ): Promise<ID[]> {
         if (!variantIds.length) {
             return [];
         }
-        const variantsById = new Map<
-            string,
-            { id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null; productDeletedAt: Date | null }
-        >();
+        const variantsById = new Map<string, { id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
         for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
             const variants = await this.connection
                 .getRepository(ctx, ProductVariant)
@@ -1214,15 +1209,9 @@ export class PriceListService {
                 .select('variant.id', 'id')
                 .addSelect('product.ownerStoreId', 'ownerStoreId')
                 .addSelect('product.ownerSellerId', 'ownerSellerId')
-                .addSelect('product.deletedAt', 'productDeletedAt')
                 .where('variant.id IN (:...ids)', { ids: idChunk })
                 .andWhere('variant.deletedAt IS NULL')
-                .getRawMany<{
-                    id: ID;
-                    ownerStoreId: ID | null;
-                    ownerSellerId: ID | null;
-                    productDeletedAt: Date | null;
-                }>();
+                .getRawMany<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
             for (const variant of variants) {
                 variantsById.set(String(variant.id), variant);
             }
@@ -1235,7 +1224,6 @@ export class PriceListService {
             const variant = variantsById.get(String(id));
             const allowed =
                 variant != null &&
-                (!requireLiveProduct || variant.productDeletedAt == null) &&
                 (list.ownerSellerId == null
                     ? isVisibleInStore(variant, list.ownerStoreId)
                     : canSellerPrice(variant, list.ownerSellerId, listedBySeller.has(String(id))));
