@@ -24,7 +24,7 @@ import {
     ZoneService,
 } from '@vendure/core';
 
-import { reindexAndSettleSearch } from './helpers/seed-base';
+import { reindexAndSettleSearch } from './helpers/search-settle';
 import {
     createOwnedShippingMethod,
     createOwnedStockLocation,

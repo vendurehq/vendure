@@ -3,7 +3,8 @@
 import { Command } from 'commander';
 
 import { DEV_SCENARIOS, getScenarioById } from './scenarios';
-import { bootstrapBaseScenario, reindexAndSettleSearch } from './scenarios/helpers/seed-base';
+import { reindexAndSettleSearch } from './scenarios/helpers/search-settle';
+import { bootstrapBaseScenario } from './scenarios/helpers/seed-base';
 import type { DevScenario, ScenarioReport } from './scenarios/types';
 
 /* eslint-disable no-console */
