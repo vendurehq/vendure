@@ -32,6 +32,9 @@ interface ResolvedSource {
     minQuantity: number | null;
 }
 
+/** @internal The selected destination cannot be evaluated without a real Order. */
+export class PreviewTaxUnavailableError extends Error {}
+
 /**
  * One isolated buyer, offer and destination. The proposed calculation never shares a
  * variant or a request cache with the current calculation. No Order or Session is needed.

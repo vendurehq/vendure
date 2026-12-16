@@ -9,6 +9,8 @@ import { CacheKey } from '../../../common/constants';
 import { InternalServerError } from '../../../common/error/errors';
 import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ConfigService } from '../../../config/config.service';
+import { AddressBasedTaxZoneStrategy } from '../../../config/tax/address-based-tax-zone-strategy';
+import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { TaxOrigin } from '../../../config/tax/tax-zone-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -25,6 +27,7 @@ import {
     PriceListResolver,
 } from '../price-list-resolver/price-list-resolver';
 import { priceScopeOf } from '../price-list-resolver/price-scope';
+import { PreviewTaxUnavailableError, PricePreviewContext } from '../price-preview/preview-context';
 import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
 /**
@@ -262,6 +265,21 @@ export class ProductPriceApplicator {
             this.zoneService.getAllWithMembers(ctx),
         );
         const market = ctx.requireMarket();
+        const preview = ctx instanceof PricePreviewContext ? ctx.preview : undefined;
+        const destination = preview?.destinationCountryCode;
+        if (destination && !order) {
+            // Only the built-in strategies have a known address-only contract. A custom
+            // strategy may require the full Order, its lines or billing address.
+            if (
+                taxZoneStrategy.constructor !== AddressBasedTaxZoneStrategy &&
+                taxZoneStrategy.constructor !== DefaultTaxZoneStrategy
+            ) {
+                throw new PreviewTaxUnavailableError();
+            }
+            // Both the zone and country selectors read shippingAddress.countryCode. This
+            // projection stays local to tax resolution and never reaches the buyer strategy.
+            order = { shippingAddress: { countryCode: destination } } as Order;
+        }
         // The Zone of a Seller's origin is not cached: OrderService clears the cached Zone of an Order
         // by its key when the Order's addresses or Customer change, and a key per Seller would be
         // left with the Zone of the old address
@@ -271,6 +289,9 @@ export class ProductPriceApplicator {
                   taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
               );
         if (!activeTaxZone) {
+            if (preview) {
+                throw new PreviewTaxUnavailableError();
+            }
             throw new InternalServerError('error.no-active-tax-zone');
         }
         // Not cached on the request, see resolveTaxCountryCode().
@@ -292,6 +313,9 @@ export class ProductPriceApplicator {
                     variant.taxCategory,
                 ),
         );
+        if (preview && (preview.sellerId == null || origin?.sellerId === preview.sellerId)) {
+            preview.taxes.set(String(variant.id), { zone: activeTaxZone, countryCode });
+        }
         return { activeTaxZone, taxRate };
     }
 
