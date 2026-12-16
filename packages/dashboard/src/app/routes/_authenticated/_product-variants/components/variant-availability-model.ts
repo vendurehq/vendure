@@ -6,6 +6,10 @@ import { allowsMarket } from '../../_stores/utils/market-setup.js';
 // context, a Market and a sales channel of one Store, for the shop's own offer to a guest.
 export const MAX_PREVIEW_CONTEXTS = 10;
 
+// The Stores checked when the card opens. Each costs a request or more, so the others wait
+// until the merchant asks for them.
+export const MAX_INITIAL_STORE_CHECKS = 5;
+
 export type ListingStatus = 'LISTED' | 'PAUSED' | 'NOT_LISTED';
 
 export interface AvailabilityMarket {
@@ -58,8 +62,7 @@ export type AvailabilityOutcome =
     | { kind: 'paused' }
     | { kind: 'reason'; reason: NotPurchasableReason }
     | { kind: 'no-sales-channel' }
-    | { kind: 'no-market' }
-    | { kind: 'not-in-store' };
+    | { kind: 'no-market' };
 
 export interface AvailabilityRow {
     key: string;
@@ -67,6 +70,19 @@ export interface AvailabilityRow {
     /** The sales channels this row covers. Empty for a row about the whole Store or Market. */
     channels: AvailabilityChannel[];
     outcome: AvailabilityOutcome;
+}
+
+/**
+ * The Stores to check: the first few that have the variant, listed or paused, and those the
+ * merchant opened. A Store without the variant has nothing to check.
+ */
+export function storesToCheck(stores: Array<{ id: string; status: ListingStatus }>, opened: ReadonlySet<string>) {
+    return new Set(
+        stores
+            .filter(store => store.status !== 'NOT_LISTED')
+            .filter((store, index) => index < MAX_INITIAL_STORE_CHECKS || opened.has(store.id))
+            .map(store => store.id),
+    );
 }
 
 /** The Markets and sales channels to preview, in groups the server accepts in one request. */
@@ -95,9 +111,6 @@ export function previewSelections(variantId: string, store: AvailabilityStore): 
  * the variant always gets a row of its own, since each has its own fix.
  */
 export function availabilityRows(store: AvailabilityStore, results: PreviewResult[]): AvailabilityRow[] {
-    if (store.status === 'NOT_LISTED') {
-        return [{ key: `${store.id}:store`, channels: [], outcome: { kind: 'not-in-store' } }];
-    }
     if (!store.markets.items.length) {
         return [{ key: `${store.id}:no-market`, channels: [], outcome: { kind: 'no-market' } }];
     }
@@ -125,10 +138,6 @@ export function availabilityRows(store: AvailabilityStore, results: PreviewResul
         rows.push(...groups.values());
     }
     return rows;
-}
-
-export function isProblem(outcome: AvailabilityOutcome) {
-    return outcome.kind !== 'purchasable' && outcome.kind !== 'not-in-store';
 }
 
 function toOutcome(store: AvailabilityStore, result: PreviewResult | undefined): AvailabilityOutcome {
