@@ -6,9 +6,12 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 
+import { getTaxRate } from '../utils/tax-rate.js';
+
 const taxRatesDocument = graphql(`
     query TaxRates($options: TaxRateListOptions) {
         taxRates(options: $options) {
+            totalItems
             items {
                 id
                 value
@@ -45,13 +48,25 @@ export function VariantPriceDetail({
     const { t } = useLingui();
     const { market, store, scope, isLoading: scopeLoading } = useScope();
 
-    const { data: taxRatesData, isError } = useQuery({
-        queryKey: [...TAX_RATES_QUERY_KEY, scope],
+    const activeMarket = market ?? store?.defaultMarket;
+    const matchesMarket =
+        !!activeMarket &&
+        currencyCode === activeMarket.currencyCode &&
+        (!scope?.marketCode || scope.marketCode === activeMarket.code) &&
+        (!scope?.storeId || scope.storeId === store?.id);
+    const {
+        data: taxRatesData,
+        isError,
+        isPending,
+    } = useQuery({
+        queryKey: [...TAX_RATES_QUERY_KEY, scope, activeMarket?.id],
+        enabled: !scopeLoading && matchesMarket,
+        // A scope change must not reuse the previous Market's rates while loading.
         placeholderData: undefined,
         queryFn: () => api.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
     });
 
-    if (scopeLoading || (!taxRatesData && !isError)) {
+    if (scopeLoading || (matchesMarket && isPending)) {
         return (
             <>
                 <Skeleton
@@ -63,26 +78,10 @@ export function VariantPriceDetail({
             </>
         );
     }
-    const activeMarket = market ?? store?.defaultMarket;
-    const zoneId = activeMarket?.defaultTaxZone?.id;
-    const matches = taxRatesData?.taxRates.items.filter(
-        rate =>
-            rate.enabled &&
-            !rate.customerGroup &&
-            rate.zone?.id === zoneId &&
-            rate.category.id === taxCategoryId,
-    );
-    if (
-        isError ||
-        !zoneId ||
-        matches?.length !== 1 ||
-        price == null ||
-        priceIncludesTax == null ||
-        currencyCode !== activeMarket?.currencyCode
-    ) {
+    const taxRate = getTaxRate(taxRatesData?.taxRates, activeMarket?.defaultTaxZone?.id, taxCategoryId);
+    if (isError || !matchesMarket || taxRate == null || price == null || priceIncludesTax == null) {
         return <Trans>Tax estimate unavailable</Trans>;
     }
-    const taxRate = matches[0].value;
     const grossPrice = priceIncludesTax ? price : Math.round(price * ((100 + taxRate) / 100));
     return (
         <Trans>
