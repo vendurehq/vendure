@@ -187,6 +187,115 @@ function dashboardAreaSpecs(inPackage) {
 const byName = (a, b) => a.localeCompare(b);
 
 /**
+ * The jobs give a spec path to Vitest or Playwright as a filter, so it may contain only letters,
+ * digits, `_`, `.`, `-` and `/`.
+ * @param {string} file
+ */
+function checkPath(file) {
+    if (!/^[\w./-]+$/.test(file)) {
+        throw new Error(`The focused plan cannot give "${file}" to a test runner as a filter.`);
+    }
+    return file;
+}
+
+/**
+ * An area spec runs only when the checkout has it. The change can delete or rename it.
+ * @param {string} packageDir
+ * @param {string[]} specs
+ */
+function existingSpecs(packageDir, specs) {
+    return specs.filter(spec => fs.existsSync(path.join(root, packageDir, spec)));
+}
+
+/**
+ * What a changed file selects in the e2e tests of one project, or of the Dashboard Playwright
+ * specs (`PLAYWRIGHT`): the whole target (`all`) or specs. A rule with no specs selects the smoke
+ * spec, when no other rule selects a spec of the project. `unmapped` selects nothing.
+ * @typedef {{ key: string, all?: boolean, specs?: string[] } | { unmapped: true }} E2eRule
+ */
+
+/**
+ * @param {string} key
+ * @param {string} inPackage A changed spec, from the package folder.
+ * @param {boolean} deleted
+ * @returns {E2eRule}
+ */
+function specRule(key, inPackage, deleted) {
+    return deleted ? { unmapped: true } : { key, specs: [checkPath(inPackage)] };
+}
+
+/**
+ * @param {string} inPackage A changed file in packages/dashboard.
+ * @param {boolean} deleted
+ * @returns {E2eRule}
+ */
+function dashboardRule(inPackage, deleted) {
+    if (PLAYWRIGHT_SPEC.test(inPackage)) {
+        return specRule(PLAYWRIGHT, inPackage, deleted);
+    }
+    if (inPackage.startsWith('plugin/')) {
+        return { key: DASHBOARD, all: true };
+    }
+    return { key: PLAYWRIGHT, specs: existingSpecs('packages/dashboard', dashboardAreaSpecs(inPackage)) };
+}
+
+/**
+ * @param {string} name A project with an e2e target, except the Dashboard.
+ * @param {string} inPackage A changed file of the project.
+ * @param {boolean} deleted
+ * @returns {E2eRule}
+ */
+function packageRule(name, inPackage, deleted) {
+    if (inPackage.endsWith('.e2e-spec.ts')) {
+        return specRule(name, inPackage, deleted);
+    }
+    if (name === CORE) {
+        return { key: CORE, specs: existingSpecs('packages/core', coreAreaSpecs(inPackage)) };
+    }
+    return { key: name, all: true };
+}
+
+/**
+ * @param {{ status: string, file: string }} change A change that is not inert and no unit spec.
+ * @param {{ name?: string, inPackage: string }} owner The project of the file.
+ * @param {string[]} e2eProjects
+ * @returns {E2eRule[]}
+ */
+function e2eRules({ status, file }, { name, inPackage }, e2eProjects) {
+    const deleted = status === 'D';
+    if (ROOT_INPUTS.test(file)) {
+        return [{ key: CORE }, { key: PLAYWRIGHT }];
+    }
+    if (CORE_INPUTS.test(file)) {
+        return [{ key: CORE }];
+    }
+    if (name === DASHBOARD) {
+        return [dashboardRule(inPackage, deleted)];
+    }
+    if (e2eProjects.includes(name)) {
+        return [packageRule(name, inPackage, deleted)];
+    }
+    return [{ unmapped: true }];
+}
+
+/**
+ * @param {string} file A changed file.
+ * @param {(packageDir: string) => string} projectName
+ * @returns {{ name?: string, inPackage: string, unitSpec: boolean, testFile: boolean }}
+ */
+function ownerOf(file, projectName) {
+    const [, packageDir = '', inPackage = ''] = /^(packages\/[^/]+)\/(.+)$/.exec(file) ?? [];
+    const name =
+        packageDir && fs.existsSync(path.join(root, packageDir, 'package.json'))
+            ? projectName(packageDir)
+            : undefined;
+    const e2eFile = inPackage.startsWith('e2e/');
+    const unitSpec = Boolean(inPackage) && !e2eFile && UNIT_SPEC.test(inPackage);
+    const testFile = unitSpec || e2eFile || inPackage.endsWith('.e2e-spec.ts');
+    return { name, inPackage, unitSpec, testFile };
+}
+
+/**
  * @param {string[]} projects The projects with a test target that CI must test.
  * @returns {Array<{ id: string, exclude: string, workers: number }>} The unit test jobs.
  */
@@ -251,114 +360,91 @@ function planE2e(projects) {
  * @returns {{ build: string[], unit: string[], e2e: Array<{ project: string, files: string }>,
  *   playwright: string[], deferred: string[], unmapped: string[] }}
  */
-function planFocused(changes, { affected, e2eProjects, testProjects, projectName }) {
-    const productFiles = [];
-    const unit = new Set();
-    /**
-     * The e2e tests to run for each project, and for the Dashboard Playwright specs (`PLAYWRIGHT`):
-     * the whole target or the selected specs. A key with neither runs the smoke spec.
-     * @type {Map<string, { all: boolean, specs: Set<string> }>}
-     */
-    const selections = new Map();
-    const select = key => {
-        if (!selections.has(key)) {
-            selections.set(key, { all: false, specs: new Set() });
-        }
-        return selections.get(key);
+function planFocused(changes, nx) {
+    /** @type {FocusedState} */
+    const state = {
+        productFiles: [],
+        unit: new Set(),
+        selections: new Map(),
+        e2eAffected: new Set(),
+        unmapped: [],
     };
-    /** The projects whose e2e tests the change can alter, with the projects that depend on them. */
-    const e2eAffected = new Set();
-    const unmapped = [];
-    // The jobs give a spec path to Vitest or Playwright as a filter, so it may contain only
-    // letters, digits, `_`, `.`, `-` and `/`.
-    const checkPath = file => {
-        if (!/^[\w./-]+$/.test(file)) {
-            throw new Error(`The focused plan cannot give "${file}" to a test runner as a filter.`);
-        }
-        return file;
-    };
-    // An area spec runs only when the checkout has it. The change can delete or rename it.
-    const selectArea = (key, packageDir, specs) => {
-        const { specs: selected } = select(key);
-        specs
-            .filter(spec => fs.existsSync(path.join(root, packageDir, spec)))
-            .forEach(spec => selected.add(spec));
-    };
-
-    for (const { status, file } of changes) {
-        if (INERT.test(file)) {
-            continue;
-        }
-        const [, packageDir = '', inPackage = ''] = /^(packages\/[^/]+)\/(.+)$/.exec(file) ?? [];
-        const name =
-            packageDir && fs.existsSync(path.join(root, packageDir, 'package.json'))
-                ? projectName(packageDir)
-                : undefined;
-        const unitSpec = Boolean(inPackage) && !inPackage.startsWith('e2e/') && UNIT_SPEC.test(inPackage);
-        const testFile =
-            unitSpec ||
-            (Boolean(inPackage) && (inPackage.startsWith('e2e/') || inPackage.endsWith('.e2e-spec.ts')));
-        if (!testFile) {
-            productFiles.push(file);
-        } else if (testProjects.includes(name)) {
-            unit.add(name);
-        }
-        if (unitSpec) {
-            continue;
-        }
-        if (testFile && e2eProjects.includes(name)) {
-            e2eAffected.add(name);
-        }
-
-        const deleted = status === 'D';
-        if (ROOT_INPUTS.test(file)) {
-            select(CORE);
-            select(PLAYWRIGHT);
-        } else if (CORE_INPUTS.test(file)) {
-            select(CORE);
-        } else if (name === DASHBOARD) {
-            if (PLAYWRIGHT_SPEC.test(inPackage)) {
-                if (deleted) {
-                    unmapped.push(file);
-                } else {
-                    select(PLAYWRIGHT).specs.add(checkPath(inPackage));
-                }
-            } else if (inPackage.startsWith('plugin/')) {
-                select(DASHBOARD).all = true;
-            } else {
-                selectArea(PLAYWRIGHT, packageDir, dashboardAreaSpecs(inPackage));
-            }
-        } else if (e2eProjects.includes(name)) {
-            if (inPackage.endsWith('.e2e-spec.ts')) {
-                if (deleted) {
-                    unmapped.push(file);
-                } else {
-                    select(name).specs.add(checkPath(inPackage));
-                }
-            } else if (name === CORE) {
-                selectArea(CORE, packageDir, coreAreaSpecs(inPackage));
-            } else {
-                select(name).all = true;
-            }
-        } else {
-            unmapped.push(file);
-        }
+    for (const change of changes.filter(({ file }) => !INERT.test(file))) {
+        addChange(state, change, nx);
     }
-
-    if (productFiles.length) {
-        affected(productFiles, 'test').forEach(project => unit.add(project));
-        affected(productFiles, 'e2e').forEach(project => e2eAffected.add(project));
+    if (state.productFiles.length) {
+        nx.affected(state.productFiles, 'test').forEach(project => state.unit.add(project));
+        nx.affected(state.productFiles, 'e2e').forEach(project => state.e2eAffected.add(project));
     }
+    return focusedResult(state, nx.affected);
+}
+
+/**
+ * What `planFocused` has found so far.
+ * @typedef {{
+ *   productFiles: string[],
+ *   unit: Set<string>,
+ *   selections: Map<string, { all: boolean, specs: Set<string> }>,
+ *   e2eAffected: Set<string>,
+ *   unmapped: string[],
+ * }} FocusedState
+ * `selections` holds the e2e tests to run for each project, and for the Dashboard Playwright specs
+ * (`PLAYWRIGHT`): the whole target or the selected specs. A key with neither runs the smoke spec.
+ * `e2eAffected` holds the projects whose e2e tests the change can alter, with the projects that
+ * depend on them.
+ */
+
+/**
+ * @param {FocusedState} state
+ * @param {{ status: string, file: string }} change
+ * @param {{ e2eProjects: string[], testProjects: string[], projectName: (packageDir: string) => string }} nx
+ */
+function addChange(state, change, { e2eProjects, testProjects, projectName }) {
+    const owner = ownerOf(change.file, projectName);
+    if (!owner.testFile) {
+        state.productFiles.push(change.file);
+    } else if (testProjects.includes(owner.name)) {
+        state.unit.add(owner.name);
+    }
+    if (owner.unitSpec) {
+        return;
+    }
+    if (owner.testFile && e2eProjects.includes(owner.name)) {
+        state.e2eAffected.add(owner.name);
+    }
+    for (const rule of e2eRules(change, owner, e2eProjects)) {
+        addRule(state, rule, change.file);
+    }
+}
+
+/**
+ * @param {FocusedState} state
+ * @param {E2eRule} rule
+ * @param {string} file The changed file that gives the rule.
+ */
+function addRule(state, rule, file) {
+    if ('unmapped' in rule) {
+        state.unmapped.push(file);
+        return;
+    }
+    const selection = state.selections.get(rule.key) ?? { all: false, specs: new Set() };
+    selection.all ||= Boolean(rule.all);
+    (rule.specs ?? []).forEach(spec => selection.specs.add(spec));
+    state.selections.set(rule.key, selection);
+}
+
+/**
+ * @param {FocusedState} state
+ * @param {(files: string[], target: string) => string[]} affected
+ */
+function focusedResult({ productFiles, unit, selections, e2eAffected, unmapped }, affected) {
     const specsOf = (key, smoke) => {
         const { specs } = selections.get(key);
         return specs.size ? [...specs] : [smoke];
     };
-    const e2e = [];
-    for (const [project, { all }] of selections) {
-        if (project !== PLAYWRIGHT) {
-            e2e.push({ project, files: all ? '' : specsOf(project, SMOKE.core).join(' ') });
-        }
-    }
+    const e2e = [...selections]
+        .filter(([key]) => key !== PLAYWRIGHT)
+        .map(([project, { all }]) => ({ project, files: all ? '' : specsOf(project, SMOKE.core).join(' ') }));
     const playwright = selections.has(PLAYWRIGHT) ? specsOf(PLAYWRIGHT, SMOKE.playwright) : [];
     const deferred = [...e2eAffected]
         .filter(project => !selections.get(project)?.all)

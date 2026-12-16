@@ -926,11 +926,14 @@ jobs:
                   DASHBOARD_I18N: ${{ needs.dashboard-i18n.result }}
               run: |
                   fail() {
-                      echo "$1"
+                      local message="$1"
+                      echo "$message"
                       exit 1
                   }
                   require() {
-                      [[ "$2" == "success" ]] || fail "The job \"$1\" must pass, but its result is \"$2\"."
+                      local job="$1"
+                      local result="$2"
+                      [[ "$result" == "success" ]] || fail "The job \"$job\" must pass, but its result is \"$result\"."
                   }
                   [[ "$FAILED" == "false" ]] || fail "A job failed or was cancelled."
                   require "detect changes" "$DETECT_CHANGES"

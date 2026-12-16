@@ -870,15 +870,20 @@ test('commitId accepts only full commit IDs', () => {
     }
 });
 
-test('resolveCommit takes only ref names that git cannot read as an option', () => {
+test('resolveCommit gives a ref to git on standard input, so git never reads it as an option', () => {
     assert.match(resolveCommit('HEAD'), /^[0-9a-f]{40}$/);
     assert.equal(
         resolveCommit('HEAD~1'),
         execFileSync('git', ['rev-parse', 'HEAD~1'], { encoding: 'utf8' }).trim(),
     );
-    for (const invalid of ['', '-h', '--output=/tmp/x', '--all', 'HEAD..HEAD~1', 'a b', '@{-1}', undefined]) {
+    for (const invalid of ['', 'a b', 'HEAD\n--all', undefined]) {
         assert.throws(() => resolveCommit(invalid), /is not a ref name/, String(invalid));
     }
+    const output = path.join(os.tmpdir(), `resolve-commit-${process.pid}`);
+    for (const option of ['-h', '--all', `--output=${output}`, 'HEAD..HEAD~1', 'no-such-ref']) {
+        assert.throws(() => resolveCommit(option), /names no commit/, option);
+    }
+    assert.equal(fs.existsSync(output), false);
 });
 
 test('the changed files come from NUL separated output, also for paths with tabs or newlines', () => {

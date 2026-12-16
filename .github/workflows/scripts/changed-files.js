@@ -27,33 +27,35 @@ function commitId(value, name) {
 }
 
 /**
- * Runs git. The callers give it only fixed options and validated commit IDs or refs, so no value
- * from the environment or the command line can become an option.
+ * Runs git with fixed options and commit IDs. A value from the command line goes to git only on
+ * standard input (`input`), so git cannot read it as an option.
  * @param {string[]} args
+ * @param {string} [input]
  */
-function git(args) {
+function git(args, input) {
     const executable = GIT_PATHS.find(file => fs.existsSync(file));
     if (!executable) {
         throw new Error(`Cannot find git in ${GIT_PATHS.join(', ')}.`);
     }
-    return execFileSync(executable, args, { cwd: root, encoding: 'utf8' });
+    return execFileSync(executable, args, { cwd: root, encoding: 'utf8', input });
 }
 
 /**
- * A ref name, such as `origin/major` or `HEAD~2`. It starts with a letter or a digit, so git
- * cannot read it as an option.
- */
-const REF = /^[A-Za-z0-9][\w./~^-]*$/;
-
-/**
- * @param {string} ref A branch, a tag or another ref name.
+ * @param {string} ref A branch, a tag, a commit ID or another revision, such as `origin/major`.
  * @returns {string} The ID of the commit that the ref names.
  */
 function resolveCommit(ref) {
-    if (typeof ref !== 'string' || !REF.test(ref) || ref.includes('..')) {
+    // git reads one revision from each line of standard input.
+    if (typeof ref !== 'string' || !ref || /[\s]/.test(ref)) {
         throw new Error(`"${ref}" is not a ref name that the script accepts.`);
     }
-    return commitId(git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).trim(), ref);
+    const [id, type] = git(['cat-file', '--batch-check=%(objectname) %(objecttype)'], `${ref}^{commit}\n`)
+        .trim()
+        .split(' ');
+    if (type !== 'commit') {
+        throw new Error(`"${ref}" names no commit.`);
+    }
+    return commitId(id, ref);
 }
 
 /** @returns {string} The second parent of HEAD: the head of the pull request in a merge commit. */
