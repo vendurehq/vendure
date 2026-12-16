@@ -7152,6 +7152,12 @@ export type Query = {
   /** Since 4.0.0 */
   market?: Maybe<Market>;
   /**
+   * The distinct currencies of the current Store's Markets, in ascending code order. In a global
+   * context this includes all Stores the administrator covers. A Seller context returns an empty
+   * list. Since 4.0.0
+   */
+  marketCurrencyCodes: Array<CurrencyCode>;
+  /**
    * Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
    * Store.
    *
