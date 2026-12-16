@@ -13,6 +13,9 @@ import { ListQueryBuilder } from '../../service/helpers/list-query-builder/list-
 
 import { JobRecord } from './job-record.entity';
 
+/** The length of the `error` column on MySQL and MariaDB, where `@Column()` on a string is VARCHAR(255). */
+const JOB_ERROR_MAX_LENGTH = 255;
+
 /**
  * @description
  * A {@link JobQueueStrategy} which uses the configured SQL database to persist jobs in the queue.
@@ -165,14 +168,64 @@ export class SqlJobQueueStrategy extends PollingJobQueueStrategy implements Insp
         if (!this.connectionAvailable(this.rawConnection)) {
             throw new Error('Connection not available');
         }
-        await this.rawConnection
-            .getRepository(JobRecord)
-            .createQueryBuilder('job')
-            .update()
-            .set(this.toRecord(job))
-            .where('id = :id', { id: job.id })
-            .andWhere('settledAt IS NULL')
-            .execute();
+        const connection = this.rawConnection;
+        const save = (record: Partial<JobRecord>) =>
+            connection
+                .getRepository(JobRecord)
+                .createQueryBuilder('job')
+                .update()
+                .set(record)
+                .where('id = :id', { id: job.id })
+                .andWhere('settledAt IS NULL')
+                .execute();
+        // Take the snapshot before the first write. The fallback below runs after an await, by
+        // which time the job may have moved on (for example a progress write failing while
+        // `complete()` has already run), and it must not settle the row with that later state.
+        const record = this.toRecord(job);
+        try {
+            await save(record);
+        } catch (e: any) {
+            // If the full update is refused (for example a result which does not fit its
+            // column), the job would stay RUNNING forever and its worker slot would never be
+            // reported as settled. Record the state change on its own so that the job at least
+            // ends up in the state it really has. Only if that fails too is the error thrown.
+            Logger.warn(
+                `Could not save the full update of job ${String(job.id)} [${job.queueName}], saving its state only: ${String(
+                    e?.message,
+                )}`,
+            );
+            await save({
+                state: record.state,
+                progress: record.progress,
+                error: record.error,
+                settledAt: record.settledAt,
+                isSettled: record.isSettled,
+                retries: record.retries,
+                attempts: record.attempts,
+            });
+        }
+    }
+
+    /**
+     * MySQL and MariaDB map the `error` column to VARCHAR(255) and, in strict mode, reject a longer
+     * value instead of cutting it. A failed job's error is the message of whatever was thrown
+     * (a bulk error can run to thousands of characters), so it is cut to fit before saving.
+     */
+    private truncateError(message: string | undefined): string | undefined {
+        if (message == null) {
+            return undefined;
+        }
+        if (!this.rawConnection || !this.usesFixedLengthError(this.rawConnection)) {
+            return message;
+        }
+        // A job can throw an object whose `message` is not a string, and `Job.fail()` stores it as is.
+        const text = String(message);
+        return text.length <= JOB_ERROR_MAX_LENGTH ? text : text.slice(0, JOB_ERROR_MAX_LENGTH - 3) + '...';
+    }
+
+    private usesFixedLengthError(connection: DataSource): boolean {
+        const type = getDatabaseType(connection);
+        return type === 'mysql' || type === 'mariadb';
     }
 
     async findMany(options?: JobListOptions): Promise<PaginatedList<Job>> {
@@ -235,7 +288,7 @@ export class SqlJobQueueStrategy extends PollingJobQueueStrategy implements Insp
             state: job.state,
             progress: job.progress,
             result: job.result,
-            error: job.error,
+            error: this.truncateError(job.error),
             startedAt: job.startedAt,
             settledAt: job.settledAt,
             isSettled: job.isSettled,
