@@ -8,6 +8,7 @@ import { EntityManager } from 'typeorm';
 
 import { ApiType, getApiType } from '../../../api/common/get-api-type';
 import {
+    DeserializedCachedSession,
     RequestContext,
     RequestContextScope,
     SerializedRequestContext,
@@ -177,7 +178,7 @@ export class RequestContextService {
          * @description
          * The session of the context, in place of the one which is created for the user. Since 4.0.0.
          */
-        session?: CachedSession;
+        session?: CachedSession | DeserializedCachedSession;
         /**
          * @description
          * Whether the context is authorized, as RequestContext.isAuthorized. Since 4.0.0.
@@ -200,7 +201,7 @@ export class RequestContextService {
         marketCode?: string;
     }): Promise<RequestContext> {
         const { req, apiType, languageCode, currencyCode, user, activeOrderId, seller, marketCode } = config;
-        let session: CachedSession | undefined = config.session;
+        let session: CachedSession | DeserializedCachedSession | undefined = config.session;
         if (user && !session) {
             const { globalPermissions, storePermissions, sellerPermissions } =
                 await this.rolePermissionResolver.resolvePermissions(user.id);
