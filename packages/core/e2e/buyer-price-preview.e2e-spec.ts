@@ -1,0 +1,511 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import {
+    CurrencyCode,
+    GlobalFlag,
+    LanguageCode,
+    ListingStatus,
+    OwnerKind,
+    Permission,
+    PriceListEntryType,
+} from '@vendure/common/lib/generated-types';
+import {
+    AddressBasedTaxZoneStrategy,
+    ConfigService,
+    mergeConfig,
+    PriceListEntry,
+    TransactionalConnection,
+} from '@vendure/core';
+import {
+    createMarket,
+    createSalesChannel,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+} from '@vendure/testing';
+import { randomUUID } from 'crypto';
+import gql from 'graphql-tag';
+import path from 'path';
+import { Logger as TypeOrmLogger } from 'typeorm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { TestBuyerVisibilityPlugin } from './fixtures/test-plugins/buyer-visibility-test-plugin';
+import { getTaxCategoryListDocument } from './graphql/admin-definitions';
+import {
+    createAdministratorDocument,
+    createProductDocument,
+    createProductVariantsDocument,
+    createRoleDocument,
+    createTaxRateDocument,
+    getCountryListDocument,
+    getCustomerListDocument,
+    getZonesDocument,
+} from './graphql/shared-definitions';
+import {
+    createListingDocument,
+    createPriceListDocument,
+    createSellerDocument,
+    setListingStatusDocument,
+    upsertEntriesDocument,
+} from './utils/marketplace-fixture';
+import { findBaseList } from './utils/price-list-test-data';
+import { storeScope } from './utils/role-scope';
+
+const previewDocument = gql`
+    query Preview($input: BuyerPricePreviewInput!) {
+        previewBuyerPrices(input: $input) {
+            storeId
+            marketId
+            salesChannelId
+            productVariantId
+            sellerId
+            currencyCode
+            quantity
+            destinationCountryCode
+            current { ...price }
+            proposed { ...price }
+        }
+    }
+    fragment price on BuyerPricePreviewResult {
+        status
+        isPurchasable
+        reason
+        source
+        priceListId
+        minQuantity
+        amount
+        pricesIncludeTax
+        price
+        taxStatus
+        taxCountryCode
+        taxZoneId
+        includedTaxRate
+        applicableTaxRate
+        estimatedPriceWithTax
+    }
+`;
+
+const amount = (productVariantId: string, price: number, minQuantity = 1) => ({
+    productVariantId, price, minQuantity, type: PriceListEntryType.FIXED_PRICE,
+});
+
+describe('Admin buyer price preview', () => {
+    const queries: string[] = [];
+    const logger: TypeOrmLogger = {
+        logQuery: sql => queries.push(sql),
+        logQueryError: () => undefined,
+        logQuerySlow: () => undefined,
+        logSchemaBuild: () => undefined,
+        logMigration: () => undefined,
+        log: () => undefined,
+    };
+    const config = mergeConfig(testConfig(), {
+        plugins: [TestBuyerVisibilityPlugin],
+        taxOptions: { taxZoneStrategy: new AddressBasedTaxZoneStrategy() },
+    });
+    const { server, adminClient, shopClient } = createTestEnvironment({
+        ...config,
+        dbConnectionOptions: { ...config.dbConnectionOptions, logging: ['query'], logger },
+    });
+    let storeId: string;
+    let salesChannelId: string;
+    let customerId: string;
+    let baseId: string;
+    let de: string;
+    let at: string;
+    let combined: string;
+    let ch: string;
+
+    const selection = (marketId: string, productVariantId = 'T_1') => ({
+        storeId, marketId, salesChannelId, productVariantId,
+    });
+    async function preview(selections: object[], changes = {}) {
+        const { previewBuyerPrices } = await adminClient.query(previewDocument, {
+            input: { selections, ...changes },
+        });
+        return previewBuyerPrices;
+    }
+    async function storeList(code: string, priority: number, options = {}) {
+        const { createPriceList } = await adminClient.query(createPriceListDocument, {
+            input: {
+                name: code,
+                code,
+                currencyCode: CurrencyCode.EUR,
+                owner: { kind: OwnerKind.STORE, storeId },
+                pricesIncludeTax: true,
+                priority,
+                ...options,
+            },
+        });
+        return createPriceList.id;
+    }
+
+    beforeAll(async () => {
+        await server.init({
+            initialData: {
+                ...initialData,
+                countries: [...initialData.countries, { name: 'Germany', code: 'DE', zone: 'Europe' }],
+            },
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 2,
+        });
+        await adminClient.asSuperAdmin();
+        const { activeScope } = await adminClient.query(gql`
+            query { activeScope { store { id } salesChannel { id } } }
+        `);
+        storeId = activeScope.store.id;
+        salesChannelId = activeScope.salesChannel.id;
+        const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 1 } });
+        customerId = customers.items[0].id;
+        const { countries } = await adminClient.query(getCountryListDocument, {});
+        const country = Object.fromEntries(countries.items.map(c => [c.code, c.id]));
+        const { zones } = await adminClient.query(getZonesDocument, {});
+        const europe = zones.items.find(z => z.name === 'Europe');
+        const { taxCategories } = await adminClient.query(getTaxCategoryListDocument);
+        const standard = taxCategories.items.find(c => c.name === 'Standard Tax');
+        if (!standard || !europe) {
+            throw new Error('Missing fixture tax category or Zone');
+        }
+        await adminClient.query(createTaxRateDocument, {
+            input: { name: 'DE standard', enabled: true, value: 19, categoryId: standard.id, regionId: country.DE },
+        });
+        const market = (code: string, countryIds: string[], taxCountryCode: string) =>
+            createMarket(adminClient, {
+                storeId, code, countryIds, taxCountryCode,
+                currencyCode: CurrencyCode.EUR, defaultTaxZoneId: europe.id, pricesIncludeTax: true,
+            });
+        de = (await market('de', [country.DE], 'DE')).id;
+        at = (await market('at', [country.AT], 'AT')).id;
+        combined = (await market('combined', [country.DE, country.AT], 'DE')).id;
+        ch = (await createMarket(adminClient, {
+            storeId, code: 'ch', currencyCode: CurrencyCode.CHF, defaultTaxZoneId: europe.id,
+        })).id;
+        const dataSource = server.app.get(TransactionalConnection).rawConnection;
+        baseId = `T_${(await findBaseList(dataSource, storeId.slice(2))).id}`;
+        await adminClient.query(upsertEntriesDocument, {
+            priceListId: baseId,
+            entries: [amount('T_1', 10000), amount('T_2', 9999), amount('T_3', 8800, 5), amount('T_4', 10000)],
+        });
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(() => server.destroy());
+
+    it('uses the public catalog fast path for a first exception without writing it', async () => {
+        const selections = [selection(de), selection(at), selection(at), selection(ch)];
+        const newMarketPrices = [{ storeId, marketId: at, productVariantId: 'T_1', price: 10900, pricesIncludeTax: true }];
+        const entries = server.app.get(TransactionalConnection).rawConnection.getRepository(PriceListEntry);
+        const count = await entries.count();
+        queries.length = 0;
+        const rows = await preview(selections, { newMarketPrices });
+        expect(queries.filter(sql => /^\s*(INSERT|UPDATE|DELETE|BEGIN|START TRANSACTION|ROLLBACK)\b/i.test(sql))).toEqual([]);
+        expect(rows.map((r: { marketId: string }) => r.marketId)).toEqual([de, at, at, ch]);
+        expect(rows[0].proposed).toEqual(rows[0].current);
+        expect(rows[1].current).toMatchObject({
+            amount: 10000, source: 'PRICE_LIST_ENTRY', priceListId: baseId, minQuantity: 1,
+        });
+        expect(rows[1].proposed).toMatchObject({
+            amount: 10900, source: 'NEW_MARKET_PRICE', priceListId: null, minQuantity: 1,
+            estimatedPriceWithTax: 10900, isPurchasable: true,
+        });
+        expect(rows[2]).toEqual(rows[1]);
+        expect(rows[3]).toMatchObject({
+            currencyCode: 'CHF',
+            current: { status: 'MISSING', reason: 'PRICE_MISSING', amount: null },
+            proposed: { status: 'MISSING', reason: 'PRICE_MISSING', amount: null },
+        });
+        expect(await entries.count()).toBe(count);
+        expect((await preview([selection(at)]))[0].current).toEqual(rows[1].current);
+        shopClient.setMarketCode('at');
+        const { buyerPrice } = await shopClient.query(gql`
+            query { buyerPrice(productVariantId: "T_1") { priceWithTax } }
+        `);
+        expect(buyerPrice.priceWithTax).toBe(10000);
+
+        const atListId = await storeList('at-public', 1, { marketIds: [at] });
+        const { upsertPriceListEntries } = await adminClient.query(upsertEntriesDocument, {
+            priceListId: atListId, entries: [amount('T_1', 10900)],
+        });
+        const saved = (await preview([selection(at)]))[0].current;
+        expect(saved).toEqual({ ...rows[1].proposed, priceListId: atListId, source: 'PRICE_LIST_ENTRY' });
+
+        const edit = { priceListId: baseId, entry: amount('T_1', 12000) };
+        const wholesale = await storeList('wholesale', 3, {
+            percentageAdjustment: 20, targets: [{ type: 'customer', targetId: customerId }],
+        });
+        const selectionsWithBuyer = [
+            selection(de), selection(at),
+            { ...selection(de), buyer: { customerId } },
+            { ...selection(at), buyer: { customerId } },
+        ];
+        const edited = await preview(selectionsWithBuyer, { upserts: [edit] });
+        expect(edited.map((r: { proposed: { amount: number } }) => r.proposed.amount)).toEqual([12000, 10900, 9600, 9600]);
+        expect(edited[2].proposed).toMatchObject({
+            source: 'PRICE_LIST_ADJUSTMENT', priceListId: wholesale, minQuantity: null,
+        });
+        await adminClient.query(upsertEntriesDocument, { priceListId: baseId, entries: [edit.entry] });
+        const after = await preview(selectionsWithBuyer);
+        for (const [i, row] of after.entries()) {
+            expect(row.current).toEqual(edited[i].proposed);
+        }
+        const [removal] = await preview([selection(at)], {
+            removals: [{ priceListId: atListId, productVariantId: 'T_1' }],
+        });
+        expect(removal.proposed).toMatchObject({ priceListId: baseId, amount: 12000 });
+        await adminClient.query(gql`
+            mutation ($list: ID!, $ids: [ID!]!) {
+                deletePriceListEntries(priceListId: $list, ids: $ids) { result }
+            }
+        `, { list: atListId, ids: [upsertPriceListEntries[0].id] });
+        expect((await preview([selection(at)]))[0].current).toEqual(removal.proposed);
+    });
+
+    it('isolates destination tax in a combined Market and two separate EUR Markets', async () => {
+        const rows = await preview([
+            { ...selection(combined, 'T_2'), destinationCountryCode: 'AT' },
+            { ...selection(combined, 'T_2'), destinationCountryCode: 'DE' },
+            selection(at, 'T_2'), selection(de, 'T_2'),
+        ]);
+        expect(rows[0].current).toMatchObject({
+            amount: 9999, pricesIncludeTax: true, taxStatus: 'ESTIMATED', taxCountryCode: 'AT',
+            includedTaxRate: 19, applicableTaxRate: 20, price: 8403, estimatedPriceWithTax: 10084,
+        });
+        for (const row of rows.slice(1)) {
+            expect(row.current).toMatchObject({ amount: 9999, estimatedPriceWithTax: 9999 });
+        }
+        expect(rows[1].current.taxCountryCode).toBe('DE');
+        expect(rows[2].current.includedTaxRate).toBe(20);
+        expect(rows[3].current.includedTaxRate).toBe(19);
+    });
+
+    it('does not let the missing single-unit price hide a tier, zero, or a removal', async () => {
+        const one = selection(de, 'T_3');
+        const five = { ...one, quantity: 5 };
+        const [missing, tier] = await preview([one, five], {
+            upserts: [{ priceListId: baseId, entry: amount('T_3', 0) }],
+        });
+        expect(missing.current.reason).toBe('PRICE_MISSING');
+        expect(missing.proposed).toMatchObject({ amount: 0, estimatedPriceWithTax: 0, isPurchasable: true });
+        expect(tier.current).toMatchObject({ amount: 8800, minQuantity: 5, isPurchasable: true });
+        expect(tier.proposed).toEqual(tier.current);
+        const [removed] = await preview([five], {
+            removals: [{ priceListId: baseId, productVariantId: 'T_3', minQuantity: 5 }],
+        });
+        expect(removed.proposed).toMatchObject({ status: 'MISSING', reason: 'PRICE_MISSING' });
+    });
+
+    it('rechecks the Store-wide price gate for the first and last price and checks stock at quantity', async () => {
+        const { createProduct } = await adminClient.query(createProductDocument, {
+            input: {
+                owner: { kind: OwnerKind.GLOBAL },
+                translations: [{ languageCode: LanguageCode.en, name: 'Socks', slug: 'socks', description: '' }],
+            },
+        });
+        const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+            input: [{
+                productId: createProduct.id,
+                sku: 'SOCKS',
+                translations: [{ languageCode: LanguageCode.en, name: 'Socks' }],
+                stockOnHand: 2,
+                trackInventory: GlobalFlag.TRUE,
+            }],
+        });
+        const id = createProductVariants[0].id;
+        const one = selection(de, id);
+        const entry = amount(id, 700);
+        const [first, short] = await preview([one, { ...one, quantity: 3 }], {
+            upserts: [{ priceListId: baseId, entry }],
+        });
+        expect(first.current).toMatchObject({ reason: 'NOT_LISTED', price: null });
+        expect(first.proposed).toMatchObject({ isPurchasable: true, amount: 700 });
+        expect(short.proposed).toMatchObject({ reason: 'OUT_OF_STOCK', isPurchasable: false });
+        await adminClient.query(upsertEntriesDocument, { priceListId: baseId, entries: [entry] });
+        const [last] = await preview([one], {
+            removals: [{ priceListId: baseId, productVariantId: id }],
+        });
+        expect(last.current).toEqual(first.proposed);
+        expect(last.proposed).toEqual(first.current);
+
+        const { createPriceList: shared } = await adminClient.query(createPriceListDocument, {
+            input: {
+                name: 'Shared', code: 'shared', owner: { kind: OwnerKind.GLOBAL },
+                currencyCode: CurrencyCode.EUR, pricesIncludeTax: true,
+            },
+        });
+        await adminClient.query(upsertEntriesDocument, { priceListId: shared.id, entries: [amount(id, 850)] });
+        const [inherited] = await preview([one], {
+            removals: [{ priceListId: baseId, productVariantId: id }],
+        });
+        expect(inherited.current.amount).toBe(700);
+        expect(inherited.proposed).toMatchObject({ priceListId: shared.id, amount: 850 });
+    });
+
+    it('applies discounts at the selected tier and respects priority, time and older ties', async () => {
+        const list = await storeList('tier-discount', 2, { marketIds: [de] });
+        const scheduled = await storeList('scheduled', 10, { validFrom: new Date(Date.now() + 86400000).toISOString() });
+        const entry = { productVariantId: 'T_4', minQuantity: 3, type: PriceListEntryType.PERCENTAGE_DISCOUNT, percentage: 12.5 };
+        const four = selection(de, 'T_4');
+        const [low, high] = await preview([four, { ...four, quantity: 3 }], {
+            upserts: [
+                { priceListId: list, entry },
+                { priceListId: scheduled, entry: amount('T_4', 1) },
+            ],
+            newMarketPrices: [{ storeId, marketId: de, productVariantId: 'T_4', price: 7000, pricesIncludeTax: true }],
+        });
+        expect(low.proposed.amount).toBe(7000);
+        expect(high.proposed).toMatchObject({ amount: 8750, priceListId: list, minQuantity: 3 });
+        await adminClient.query(upsertEntriesDocument, { priceListId: list, entries: [entry] });
+        expect((await preview([{ ...four, quantity: 3 }]))[0].current).toEqual(high.proposed);
+        const tie = await storeList('existing-public', 1, { marketIds: [de] });
+        await adminClient.query(upsertEntriesDocument, { priceListId: tie, entries: [amount('T_4', 7000)] });
+        const [equal] = await preview([four], {
+            newMarketPrices: [{ storeId, marketId: de, productVariantId: 'T_4', price: 7000, pricesIncludeTax: false }],
+        });
+        expect(equal.proposed).toEqual(equal.current);
+        expect(equal.proposed.priceListId).toBe(tie);
+    });
+
+    it('uses the same number of SQL queries for one item and a full batch in one context', async () => {
+        const count = async (rows: object[]) => {
+            const changes = { upserts: [{ priceListId: baseId, entry: amount('T_1', 42) }] };
+            await preview(rows, changes);
+            queries.length = 0;
+            await preview(rows, changes);
+            return queries.length;
+        };
+        const one = await count([{ ...selection(de), quantity: 6 }]);
+        const many = await count(Array.from({ length: 100 }, (_, i) => ({
+            ...selection(de, `T_${1 + (i % 4)}`), quantity: 6 + (Math.floor(i / 4) % 20),
+        })));
+        expect(many).toBe(one);
+    });
+
+    it('rejects disallowed combinations, ambiguous edits, missing buyers and invalid inputs', async () => {
+        const pos = await createSalesChannel(adminClient, { storeId, code: 'pos', allowedMarketIds: [at] });
+        for (const invalid of [
+            { salesChannelId: pos.id }, { salesChannelId: 'T_99999' }, { marketId: 'T_99999' },
+            { destinationCountryCode: 'AT' }, { productVariantId: 'T_99999' }, { sellerId: 'T_99999' },
+            { buyer: { customerId: 'T_99999' } }, { buyer: { customerId, companyId: 'T_99999' } }, { quantity: 0 },
+        ]) {
+            await expect(preview([selection(de), { ...selection(de), ...invalid }])).rejects.toThrow();
+        }
+        const upsert = { priceListId: baseId, entry: amount('T_1', 1) };
+        for (const invalid of [
+            { upserts: [upsert, upsert] },
+            { upserts: [upsert], removals: [{ priceListId: baseId, productVariantId: 'T_1' }] },
+            { upserts: [{ priceListId: baseId, entry: amount('T_2', 1) }] },
+            { upserts: [{ priceListId: baseId, entry: amount('T_1', -1) }] },
+            { removals: [{ priceListId: baseId, productVariantId: 'T_1', minQuantity: 9999 }] },
+        ]) {
+            await expect(preview([selection(de)], invalid)).rejects.toThrow();
+        }
+        await expect(preview(Array(101).fill(selection(at)))).rejects.toThrow();
+    });
+
+    it('keeps the Seller listing gate separate from the shop and responds to Seller-only edits', async () => {
+        const { createSeller: seller } = await adminClient.query(createSellerDocument, { input: { name: 'Preview Seller' } });
+        const { createListing: listing } = await adminClient.query(createListingDocument, {
+            input: { productVariantId: 'T_2', storeId, sellerId: seller.id },
+        });
+        const { createPriceList: list } = await adminClient.query(createPriceListDocument, {
+            input: {
+                name: 'Seller EUR', code: 'seller-eur', currencyCode: CurrencyCode.EUR, pricesIncludeTax: true,
+                owner: { kind: OwnerKind.SELLER, sellerId: seller.id }, isBase: true,
+            },
+        });
+        await adminClient.query(upsertEntriesDocument, { priceListId: list.id, entries: [amount('T_2', 6800)] });
+        const selectors = [selection(at, 'T_2'), { ...selection(at, 'T_2'), sellerId: seller.id }];
+        const [shop, denied] = await preview(selectors);
+        expect(shop.current.amount).toBe(9999);
+        expect(denied.current).toMatchObject({ reason: 'NOT_LISTED', priceListId: null, amount: null });
+        await adminClient.query(setListingStatusDocument, { id: listing.id, status: ListingStatus.APPROVED });
+        const [unchanged, approved] = await preview(selectors, {
+            upserts: [{ priceListId: list.id, entry: amount('T_2', 6500) }],
+        });
+        expect(unchanged.proposed).toEqual(shop.current);
+        expect(approved.current).toMatchObject({ amount: 6800, priceListId: list.id });
+        expect(approved.proposed).toMatchObject({ amount: 6500, priceListId: list.id });
+    });
+
+    it('honors custom pricing, passes no administrator identity, and never infers a source from metadata', async () => {
+        const options = server.app.get(ConfigService).catalogOptions;
+        const strategy = options.productVariantBuyerPriceStrategy;
+        const calculate = vi.fn(async () => ({
+            price: 3456, priceIncludesTax: false,
+            metadata: { appliedPriceList: { id: 'hidden', code: 'hidden' }, private: 'secret' },
+        }));
+        options.productVariantBuyerPriceStrategy = { calculateUnitPrice: calculate };
+        try {
+            const [custom, duplicate] = await preview([selection(de), selection(de)], {
+                upserts: [{ priceListId: baseId, entry: amount('T_1', 15000) }],
+            });
+            expect(duplicate).toEqual(custom);
+            expect(calculate).toHaveBeenCalledTimes(1);
+            expect(calculate).toHaveBeenCalledWith(
+                expect.objectContaining({ activeUserId: undefined }), expect.anything(), expect.objectContaining({ quantity: 1 }),
+            );
+            expect(custom.current).toMatchObject({ price: 3456, source: 'UNKNOWN', priceListId: null, minQuantity: null });
+            expect(custom.proposed).toMatchObject({ status: 'UNKNOWN', price: null, isPurchasable: null });
+            expect(JSON.stringify(custom)).not.toContain('secret');
+        } finally {
+            options.productVariantBuyerPriceStrategy = strategy;
+        }
+    });
+
+    it('checks Market, channel and buyer visibility before returning any price or negotiation details', async () => {
+        const pos = await createSalesChannel(adminClient, { storeId, code: 'limited', assortment: 'ONLY' });
+        await adminClient.query(gql`
+            mutation ($input: MarketExclusionsInput!) { addMarketExclusions(input: $input) { id } }
+        `, { input: { marketId: de, productVariantIds: ['T_4'] } });
+        await adminClient.query(gql`
+            mutation ($input: SetTestBuyerCatalogInput!) { setTestBuyerCatalog(input: $input) { id } }
+        `, { input: {
+            name: 'One product', productVariantIds: ['T_1'],
+            targets: [{ type: 'customer', targetId: customerId.slice(2) }],
+        } });
+        const buyer = { customerId };
+        const [market, channel, hidden, guest] = await preview([
+            { ...selection(de, 'T_4'), salesChannelId: pos.id, buyer },
+            { ...selection(at, 'T_4'), salesChannelId: pos.id, buyer },
+            { ...selection(at, 'T_4'), buyer },
+            selection(at, 'T_4'),
+        ]);
+        expect(market.current.reason).toBe('MARKET_EXCLUDED');
+        expect(channel.current.reason).toBe('NOT_IN_SALES_CHANNEL');
+        expect(hidden.current).toMatchObject({
+            reason: 'NOT_VISIBLE_TO_BUYER', isPurchasable: false, amount: null, price: null, priceListId: null,
+        });
+        expect(guest.current.isPurchasable).toBe(true);
+    });
+
+    it('keeps two Store roles scoped and requires both list and buyer access', async () => {
+        const other = await createStore(adminClient, { code: 'unrelated' });
+        const password = randomUUID();
+        const emailAddress = `${randomUUID()}@example.com`;
+        const { createRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'preview-reader', description: 'Preview public prices',
+                permissions: [Permission.ReadStore, Permission.ReadProduct, Permission.ReadMarket, Permission.ReadSalesChannel, Permission.ReadPriceList],
+            },
+        });
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                emailAddress, password, firstName: 'Preview', lastName: 'Reader',
+                roleAssignments: [storeId, other.storeId].map(id => ({ roleId: createRole.id, scope: storeScope(id) })),
+            },
+        });
+        await adminClient.asUserWithCredentials(emailAddress, password);
+        adminClient.setStoreHeader(storeId);
+        try {
+            expect((await preview([selection(de)]))[0].current.status).toBe('PRICED');
+            await expect(preview([{ ...selection(de), buyer: { customerId } }])).rejects.toThrow();
+            await expect(preview([{ ...selection(other.defaultMarketId), storeId: other.storeId }])).rejects.toThrow();
+            await expect(preview([selection(de)], {
+                upserts: [{ priceListId: baseId, entry: amount('T_1', 99) }],
+            })).rejects.toThrow();
+        } finally {
+            adminClient.setStoreHeader(undefined);
+            await adminClient.asSuperAdmin();
+        }
+    });
+});
