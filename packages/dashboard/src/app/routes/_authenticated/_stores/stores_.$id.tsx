@@ -7,6 +7,7 @@ import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { StoreColorPicker } from '@/vdb/components/shared/store-color-picker.js';
 import { ZoneSelector } from '@/vdb/components/shared/zone-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { DropdownMenuItem } from '@/vdb/components/ui/dropdown-menu.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
@@ -20,6 +21,7 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -70,8 +72,19 @@ export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+// On a phone the action bar shows only the primary action, and /stores opens a sole Store
+// again, so the way back to the list moves into the page menu.
+function StoreListMenuItem() {
+    return (
+        <DropdownMenuItem render={<Link to="/stores" search={{ list: true }} />}>
+            <Trans>Store list</Trans>
+        </DropdownMenuItem>
+    );
+}
+
 function StoreDetailPage() {
     const params = Route.useParams();
+    const isMobile = useIsMobile();
     const { variantId } = Route.useSearch();
     const { hasPermissions } = usePermissions();
     const { t } = useLingui();
@@ -86,7 +99,7 @@ function StoreDetailPage() {
             <PageTitle>
                 {creatingNewEntity ? <Trans>New store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />}
             </PageTitle>
-            <PageActionBar>
+            <PageActionBar dropdownMenuItems={isMobile ? [{ component: StoreListMenuItem }] : undefined}>
                 <ActionBarItem itemId="store-list">
                     <Button variant="outline" render={<Link to="/stores" search={{ list: true }} />}>
                         <Trans>Store list</Trans>
