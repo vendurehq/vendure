@@ -1,0 +1,98 @@
+import {
+    CurrencyCode,
+    OwnerInput,
+    PriceListEntryType,
+    PriceListTargetInput,
+} from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
+import { PriceList, PriceListService, RequestContext, TransactionalConnection } from '@vendure/core';
+
+import { ScenarioContext } from '../types';
+
+export interface PriceListEntrySeed {
+    productVariantId: ID;
+    type?: PriceListEntryType;
+    price?: number;
+    percentage?: number;
+    minQuantity?: number;
+}
+
+export async function createAndPopulatePriceList(
+    scenario: ScenarioContext,
+    input: {
+        name: string;
+        code: string;
+        currencyCode: CurrencyCode;
+        owner?: OwnerInput;
+        marketIds?: ID[];
+        pricesIncludeTax?: boolean | null;
+        priority?: number;
+        validFrom?: Date;
+        validUntil?: Date;
+        enabled?: boolean;
+        isBase?: boolean;
+        percentageAdjustment?: number;
+        targets?: PriceListTargetInput[];
+        entries?: PriceListEntrySeed[];
+    },
+    ctx?: RequestContext,
+): Promise<PriceList> {
+    const priceListService = scenario.app.get(PriceListService);
+    const activeCtx = ctx ?? scenario.globalCtx;
+    const list = await priceListService.create(activeCtx, {
+        name: input.name,
+        code: input.code,
+        currencyCode: input.currencyCode,
+        owner: input.owner,
+        marketIds: input.marketIds,
+        pricesIncludeTax: input.pricesIncludeTax ?? undefined,
+        priority: input.priority,
+        validFrom: input.validFrom,
+        validUntil: input.validUntil,
+        enabled: input.enabled,
+        isBase: input.isBase,
+        percentageAdjustment: input.percentageAdjustment,
+        targets: input.targets,
+    });
+    if (input.entries?.length) {
+        await priceListService.upsertEntries(
+            activeCtx,
+            list.id,
+            input.entries.map(e => ({
+                productVariantId: e.productVariantId,
+                type: e.type ?? PriceListEntryType.FIXED_PRICE,
+                price: e.price,
+                percentage: e.percentage,
+                minQuantity: e.minQuantity ?? 1,
+            })),
+        );
+    }
+    return list;
+}
+
+export async function setStoreBasePrices(
+    scenario: ScenarioContext,
+    storeId: ID,
+    currencyCode: CurrencyCode,
+    entries: Array<{ productVariantId: ID; price: number }>,
+): Promise<PriceList> {
+    const connection = scenario.app.get(TransactionalConnection);
+    const priceListService = scenario.app.get(PriceListService);
+    const storeCtx = await scenario.createAdminCtx({ storeId });
+
+    const baseList = await connection.rawConnection.getRepository(PriceList).findOneOrFail({
+        where: { ownerStoreId: storeId, isBase: true, currencyCode },
+    });
+
+    await priceListService.upsertEntries(
+        storeCtx,
+        baseList.id,
+        entries.map(e => ({
+            productVariantId: e.productVariantId,
+            type: PriceListEntryType.FIXED_PRICE,
+            price: e.price,
+            minQuantity: 1,
+        })),
+    );
+    return baseList;
+}
