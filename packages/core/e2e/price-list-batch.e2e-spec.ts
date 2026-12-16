@@ -1047,31 +1047,6 @@ describe('PriceList entry changes across lists', () => {
             await flushEvents();
         });
 
-        it('never lets a save overwrite a concurrent single-list edit unseen', async () => {
-            await asSuperAdminIn(STORE_A_TOKEN);
-            const [read] = await upsert(listA1, [fixed('T_3', 1100, 210)]);
-            await asStoreAAdmin();
-            const [result] = await Promise.all([
-                save({
-                    upserts: [
-                        { priceListId: listA2, entry: fixed('T_3', 1110, 210), expected: absent },
-                        { priceListId: listA1, entry: fixed('T_3', 1120, 210), expected: asRead(read) },
-                    ],
-                }),
-                upsert(listA1, [fixed('T_3', 1130, 210)]),
-            ]);
-            const a1 = await cells(listA1);
-            const a2 = await cells(listA2);
-            // The single-list upsert is a blind write: whichever runs last wins. The save either
-            // ran first and saved both entries, or ran after it, saw the change and saved neither.
-            expect(a1.get('T_3:210')?.price).toBe(1130);
-            expect(a2.has('T_3:210')).toBe(result.saved);
-            if (!result.saved) {
-                expect(result.failures.map(f => f.code)).toEqual(['ENTRY_CHANGED']);
-            }
-            await flushEvents();
-        });
-
         it.skipIf(!locksRows)(
             'waits for a concurrent creator of the same cell, then saves nothing',
             async () => {
@@ -1124,7 +1099,7 @@ describe('PriceList entry changes across lists', () => {
         );
 
         it.skipIf(!locksRows)(
-            'waits for a concurrent edit of an entry, then checks it as committed',
+            'waits for a concurrent single-list edit of an entry, then rejects the change which did not read it',
             async () => {
                 await asSuperAdminIn(STORE_A_TOKEN);
                 const [read] = await upsert(listA1, [fixed('T_2', 1300, 230)]);
@@ -1135,10 +1110,19 @@ describe('PriceList entry changes across lists', () => {
                 let settled = false;
                 let pending: ReturnType<typeof save> | undefined;
                 try {
-                    await queryRunner.manager.update(
+                    // The statement which upsertPriceListEntries runs
+                    await queryRunner.manager.upsert(
                         PriceListEntry,
-                        { id: dbId(read.id) },
-                        { price: 1310, updatedAt: new Date(new Date(read.updatedAt).getTime() + 1000) },
+                        {
+                            priceListId: dbId(listA1),
+                            productVariantId: dbId('T_2'),
+                            minQuantity: 230,
+                            type: 'FIXED_PRICE' as any,
+                            price: 1310,
+                            percentage: null,
+                            updatedAt: new Date(new Date(read.updatedAt).getTime() + 1000),
+                        },
+                        ['priceListId', 'productVariantId', 'minQuantity'],
                     );
                     await asStoreAAdmin();
                     pending = save({
@@ -1149,7 +1133,8 @@ describe('PriceList entry changes across lists', () => {
                     });
                     pending.finally(() => (settled = true)).catch(() => undefined);
                     await wait(500);
-                    // The save waits for the row lock of the uncommitted edit
+                    // The save waits for the row lock of the uncommitted edit, rather than check
+                    // the entry as it was before and then overwrite the edit
                     expect(settled).toBe(false);
                     await queryRunner.commitTransaction();
                 } finally {
