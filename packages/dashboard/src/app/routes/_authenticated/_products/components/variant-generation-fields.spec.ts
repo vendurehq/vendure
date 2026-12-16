@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildVariantPriceAndStock, resolveVariantLanguageCode } from './variant-generation-fields.js';
+import {
+    buildVariantPriceAndStock,
+    isMoneyDraft,
+    resolveVariantLanguageCode,
+} from './variant-generation-fields.js';
 
 describe('resolveVariantLanguageCode', () => {
     it('prefers the active Market language over Store and fallback languages', () => {
@@ -99,5 +103,29 @@ describe('buildVariantPriceAndStock', () => {
         expect(
             buildVariantPriceAndStock(fields, { currencyCode: undefined, stockLocation: undefined }),
         ).toEqual({ copyPricesToListedStores: false });
+    });
+});
+
+// OSS-1996 — the price input accepts partly typed amounts and nothing else.
+describe('isMoneyDraft', () => {
+    it.each(['', '.', '12', '12.', '.5', '12.3', '12.34', '0.00'])('accepts %j', text => {
+        expect(isMoneyDraft(text, 2)).toBe(true);
+    });
+
+    it.each(['1.2.3', '..', 'abc', '1e5', '-1', '1 2', '12.345', '12.3a'])('rejects %j', text => {
+        expect(isMoneyDraft(text, 2)).toBe(false);
+    });
+
+    it('limits decimals to the server precision', () => {
+        expect(isMoneyDraft('12', 0)).toBe(true);
+        expect(isMoneyDraft('12.', 0)).toBe(true);
+        expect(isMoneyDraft('12.5', 0)).toBe(false);
+        expect(isMoneyDraft('12.345', 3)).toBe(true);
+    });
+
+    it('stays fast on long input that does not match', () => {
+        const start = performance.now();
+        expect(isMoneyDraft(`${'1'.repeat(50_000)}.${'1'.repeat(50_000)}x`, 2)).toBe(false);
+        expect(performance.now() - start).toBeLessThan(100);
     });
 });

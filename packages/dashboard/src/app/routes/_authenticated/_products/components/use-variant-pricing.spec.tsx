@@ -152,6 +152,17 @@ describe('useVariantPricing', () => {
         expect(pricing).toMatchObject({ currencyCodes: ['EUR', 'USD'], canCreate: false });
     });
 
+    // OSS-1996 — Seller currencies come back in list order; the picker shows them alphabetically.
+    it('lists Seller currencies in alphabetical order without duplicates', async () => {
+        owner = seller;
+        priceLists.mockResolvedValueOnce(sellerLists(['USD', 'CHF', 'USD', 'EUR', 'AUD']));
+        await render();
+        expect(pricing).toMatchObject({
+            currencyCodes: ['AUD', 'CHF', 'EUR', 'USD'],
+            currencyCode: undefined,
+        });
+    });
+
     it('fails closed on an incomplete Seller page and when Seller list access is revoked', async () => {
         owner = seller;
         priceLists.mockResolvedValueOnce(sellerLists([], 5));

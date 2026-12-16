@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { TableCell } from '@/vdb/components/ui/table.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
-import { graphql, VariablesOf } from '@/vdb/graphql/graphql.js';
+import { graphql, ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
@@ -22,7 +22,7 @@ import { hasAllowedPermissionInScope } from '@/vdb/utils/permissions-in-store.js
 import { getScopeHeaders, getScopeKey } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Control, Controller, useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
 import { uiConfig } from 'virtual:vendure-ui-config';
@@ -149,9 +149,22 @@ async function loadCurrencies(target: DashboardScope, signal: AbortSignal) {
             }
         }
         skip += priceLists.items.length;
-        if (skip >= priceLists.totalItems) return [...currencies].sort();
+        if (skip >= priceLists.totalItems) return [...currencies].sort((a, b) => a.localeCompare(b));
         if (!priceLists.items.length) throw new Error('Incomplete price list page');
     }
+}
+
+// Reads at most two locations: stock is written only when the target has exactly one.
+async function loadSingleStockLocation(target: DashboardScope, storeId: string | undefined) {
+    const filter = target.sellerId
+        ? { ownerSellerId: { eq: target.sellerId } }
+        : { ownerStoreId: { eq: storeId } };
+    const { stockLocations } = await api.query(
+        variantStockLocationsDocument,
+        { options: { filter, take: 2 } },
+        requestHeaders(target),
+    );
+    return stockLocations.totalItems === 1 ? stockLocations.items[0] : null;
 }
 
 const freshOptions = {
@@ -161,13 +174,76 @@ const freshOptions = {
     refetchOnMount: 'always',
 } as const;
 
+type VariantOwner = NonNullable<ResultOf<typeof variantOwnerDocument>['product']>['owner'];
+type CurrencyPick = { identity: string; targetKey: string; code: string };
+type TrackedQuery = { isPending: boolean; isFetching: boolean; isError: boolean; refetch: () => unknown };
+
+/**
+ * The scope that receives the prices and stock. A Store's or Seller's product always uses its
+ * owner. A global product uses the Store chosen in the form, or else the sidebar scope.
+ */
+function resolveTarget(
+    scope: DashboardScope | undefined,
+    owner: VariantOwner | undefined,
+    chosenStore: { storeId?: string } | undefined,
+): DashboardScope {
+    if (owner?.kind === 'SELLER') return { kind: 'SELLER', sellerId: owner.sellerId ?? undefined };
+    if (owner?.kind === 'STORE') return { kind: 'STORE', storeId: owner.storeId ?? undefined };
+    if (chosenStore) return { kind: 'STORE', storeId: chosenStore.storeId };
+    return scope ?? { kind: 'GLOBAL' };
+}
+
+// The form's write scope can differ from the sidebar, including for a fixed owner.
+function getTargetAccess(
+    target: DashboardScope,
+    scopes: Parameters<typeof hasAllowedPermissionInScope>[0],
+    permissionScopes: Parameters<typeof hasAllowedPermissionInScope>[3],
+) {
+    const permitted = (permissions: string[]) =>
+        hasAllowedPermissionInScope(scopes, target, permissions, permissionScopes);
+    return {
+        canWrite: permitted(['UpdateCatalog', 'UpdateProduct']),
+        canReadCurrencies: target.kind !== 'SELLER' || permitted(['ReadCatalog', 'ReadPriceList']),
+        canSetStock: permitted(['ReadCatalog', 'ReadStockLocation']) && permitted(['UpdateStockLocation']),
+    };
+}
+
+/** A Store or Seller target needs its ID before it can be priced. */
+function isCompleteTarget(target: DashboardScope) {
+    if (target.kind === 'STORE') return !!target.storeId;
+    if (target.kind === 'SELLER') return !!target.sellerId;
+    return true;
+}
+
+/** The picked currency, if it was picked for this product and target, or the only one offered. */
+function pickCurrency<T extends string>(
+    codes: readonly T[],
+    picked: CurrencyPick | undefined,
+    identity: string,
+    targetKey: string,
+) {
+    const current = picked?.identity === identity && picked.targetKey === targetKey;
+    const selection = current ? picked.code : undefined;
+    if (!selection && codes.length === 1) return codes[0];
+    return codes.find(code => code === selection);
+}
+
+function isLoading(queries: ReadonlyArray<readonly [enabled: boolean, query: TrackedQuery]>) {
+    return queries.some(([enabled, query]) => enabled && (query.isPending || query.isFetching));
+}
+
+/** The first enabled query that failed, so that the form can offer to retry it. */
+function firstFailed(queries: ReadonlyArray<readonly [enabled: boolean, query: TrackedQuery]>) {
+    return queries.find(([enabled, query]) => enabled && query.isError)?.[1];
+}
+
 export function useVariantPricing(productId: string) {
-    const { scope, isLoading } = useScope();
+    const { scope, isLoading: scopeLoading } = useScope();
     const { user, scopes } = useAuth();
     const permissionScopes = usePermissionScopesByName();
     const { hasPermissions, permissionsLoaded } = usePermissions();
     const canUpdate = hasPermissions(['UpdateCatalog', 'UpdateProduct']);
-    const ready = !!scope && !isLoading && permissionsLoaded;
+    const ready = !!scope && !scopeLoading && permissionsLoaded;
     const context = [user?.id, productId, getScopeKey(scope), canUpdate];
     const product = useQuery({
         ...freshOptions,
@@ -183,29 +259,13 @@ export function useVariantPricing(productId: string) {
     const identity = JSON.stringify([...context, owner, active]);
     const [choice, setChoice] = useState<{ identity: string; storeId?: string }>();
     const storePrice = picksTarget && choice?.identity === identity;
-    let target: DashboardScope = scope ?? { kind: 'GLOBAL' };
-    if (owner?.kind === 'SELLER') {
-        target = { kind: 'SELLER', sellerId: owner.sellerId ?? undefined };
-    } else if (owner?.kind === 'STORE') {
-        target = { kind: 'STORE', storeId: owner.storeId ?? undefined };
-    } else if (storePrice) {
-        target = { kind: 'STORE', storeId: choice.storeId };
-    }
-    // The form's write scope can differ from the sidebar, including for a fixed owner.
-    const permitted = (permissions: string[]) =>
-        hasAllowedPermissionInScope(scopes, target, permissions, permissionScopes);
-    const canWrite = allowed && permitted(['UpdateCatalog', 'UpdateProduct']);
-    const canReadCurrencies = target.kind !== 'SELLER' || permitted(['ReadCatalog', 'ReadPriceList']);
-    const canSetStock = permitted(['ReadCatalog', 'ReadStockLocation']) && permitted(['UpdateStockLocation']);
+    const target = resolveTarget(scope, owner, storePrice ? choice : undefined);
+    const access = getTargetAccess(target, scopes, permissionScopes);
+    const canWrite = allowed && access.canWrite;
+    const { canReadCurrencies, canSetStock } = access;
     const needsStore = target.kind === 'STORE' && !target.storeId;
-    const hasTarget =
-        ready &&
-        canWrite &&
-        canReadCurrencies &&
-        !product.isFetching &&
-        !product.isError &&
-        !needsStore &&
-        (target.kind !== 'SELLER' || !!target.sellerId);
+    const ownerSettled = !product.isFetching && !product.isError;
+    const hasTarget = ready && canWrite && canReadCurrencies && ownerSettled && isCompleteTarget(target);
     const targetKey = getScopeKey(target);
     const prices = useQuery({
         ...freshOptions,
@@ -214,45 +274,26 @@ export function useVariantPricing(productId: string) {
         queryFn: ({ signal }) => loadCurrencies(target, signal),
     });
     const currencyCodes = hasTarget && prices.isSuccess && !prices.isFetching ? prices.data : [];
-    const [picked, setPicked] = useState<{ identity: string; targetKey: string; code: string }>();
-    const selection =
-        picked?.identity === identity && picked.targetKey === targetKey ? picked.code : undefined;
-    const currencyCode =
-        !selection && currencyCodes.length === 1
-            ? currencyCodes[0]
-            : currencyCodes.find(code => code === selection);
+    const [picked, setPicked] = useState<CurrencyPick>();
+    const currencyCode = pickCurrency(currencyCodes, picked, identity, targetKey);
     const storeId = target.kind === 'GLOBAL' ? active?.store?.id : target.storeId;
-    const sellerId = target.sellerId;
-    const checkStock = hasTarget && canSetStock && !!(storeId || sellerId);
+    const checkStock = hasTarget && canSetStock && !!(storeId || target.sellerId);
     const stock = useQuery({
         ...freshOptions,
         queryKey: ['variantStockLocations', ...context, targetKey, storeId],
         enabled: checkStock,
-        queryFn: async () => {
-            const filter = sellerId ? { ownerSellerId: { eq: sellerId } } : { ownerStoreId: { eq: storeId } };
-            const { stockLocations } = await api.query(
-                variantStockLocationsDocument,
-                { options: { filter, take: 2 } },
-                requestHeaders(target),
-            );
-            return stockLocations.totalItems === 1 ? stockLocations.items[0] : null;
-        },
+        queryFn: () => loadSingleStockLocation(target, storeId),
     });
-    const loading =
-        !ready ||
-        (canUpdate && (product.isPending || product.isFetching)) ||
-        (hasTarget && (prices.isPending || prices.isFetching)) ||
-        (checkStock && (stock.isPending || stock.isFetching));
-    const failed =
-        canUpdate && product.isError
-            ? product
-            : hasTarget && prices.isError
-              ? prices
-              : checkStock && stock.isError
-                ? stock
-                : undefined;
-    const stockLocation = checkStock && !loading && !failed && currencyCodes.length ? stock.data : undefined;
-    const canCreate = hasTarget && !loading && !failed && !!currencyCode;
+    const queries = [
+        [canUpdate, product],
+        [hasTarget, prices],
+        [checkStock, stock],
+    ] as const;
+    const loading = !ready || isLoading(queries);
+    const failed = firstFailed(queries);
+    const settled = hasTarget && !loading && !failed;
+    const stockLocation = settled && checkStock && currencyCodes.length ? stock.data : undefined;
+    const canCreate = settled && !!currencyCode;
     return {
         target,
         picksTarget,
@@ -260,7 +301,7 @@ export function useVariantPricing(productId: string) {
         setShared: () => setChoice(undefined),
         setStore: (storeId?: string) => setChoice({ identity, storeId }),
         currencyCodes,
-        currencyCode: hasTarget && !loading && !failed ? currencyCode : undefined,
+        currencyCode: settled ? currencyCode : undefined,
         setCurrencyCode: (code: string) => setPicked({ identity, targetKey, code }),
         loading,
         retry: failed ? () => void failed.refetch() : undefined,
@@ -346,39 +387,34 @@ export function VariantDraftReset({ pricing }: Readonly<{ pricing: VariantPricin
     return null;
 }
 
-export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: VariantPricing }>) {
+/** Save as (shared or Store price) and, for a Store price, the Store. Only for a global product in All Stores. */
+function PriceTargetPicker({ pricing }: Readonly<{ pricing: VariantPricing }>) {
     const { t } = useLingui();
-    const { target, picksTarget, currencyCodes, currencyCode, loading, retry, denied, needsStore } = pricing;
     const targetId = useId();
-    const currencyId = useId();
-    const { formatCurrencyName } = useLocalFormat();
-    const locationName = pricing.stockLocation?.name;
+    const { target } = pricing;
     const items = { shared: t`Shared price`, store: t`Store price` };
+    const selected = target.kind === 'STORE' ? 'store' : 'shared';
+    const onValueChange = (value: string | null) => {
+        if (value === 'store') pricing.setStore();
+        else pricing.setShared();
+    };
     return (
-        <div className="flex flex-wrap items-end gap-3 empty:hidden">
-            {picksTarget && (
-                <Field className="w-auto">
-                    <FieldLabel htmlFor={targetId}>
-                        <Trans>Save as</Trans>
-                    </FieldLabel>
-                    <Select
-                        items={items}
-                        value={target.kind === 'STORE' ? 'store' : 'shared'}
-                        onValueChange={value =>
-                            value === 'store' ? pricing.setStore() : pricing.setShared()
-                        }
-                    >
-                        <SelectTrigger id={targetId}>
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="shared">{items.shared}</SelectItem>
-                            <SelectItem value="store">{items.store}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </Field>
-            )}
-            {picksTarget && target.kind === 'STORE' && (
+        <>
+            <Field className="w-auto">
+                <FieldLabel htmlFor={targetId}>
+                    <Trans>Save as</Trans>
+                </FieldLabel>
+                <Select items={items} value={selected} onValueChange={onValueChange}>
+                    <SelectTrigger id={targetId}>
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="shared">{items.shared}</SelectItem>
+                        <SelectItem value="store">{items.store}</SelectItem>
+                    </SelectContent>
+                </Select>
+            </Field>
+            {target.kind === 'STORE' && (
                 <FieldLabel>
                     <span className="sr-only">
                         <Trans>Store</Trans>
@@ -386,63 +422,99 @@ export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: Vari
                     <StorePicker value={target.storeId} onChange={pricing.setStore} />
                 </FieldLabel>
             )}
-            {loading ? (
-                <LoadingState variant="spinner" />
-            ) : retry ? (
-                <ErrorState
-                    size="sm"
-                    title={<Trans>Could not load pricing and stock</Trans>}
-                    onRetry={retry}
-                    retryLabel={<Trans>Retry</Trans>}
-                />
-            ) : denied ? (
-                <ErrorState
-                    size="sm"
-                    title={<Trans>Ask an administrator for access to create variants and view prices.</Trans>}
-                />
-            ) : needsStore ? (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>Choose a Store to set its price.</Trans>
-                </p>
-            ) : !currencyCodes.length ? (
-                <ErrorState
-                    size="sm"
-                    title={
-                        target.kind === 'SELLER' ? (
-                            <Trans>Set up a base price list for this Seller first.</Trans>
-                        ) : (
-                            <Trans>Set up a Market with a currency first.</Trans>
-                        )
-                    }
-                />
+        </>
+    );
+}
+
+/** Why prices cannot be entered yet, or `children` once a currency can be chosen. */
+function PricingState({ pricing, children }: Readonly<{ pricing: VariantPricing; children: ReactNode }>) {
+    const { target, currencyCodes, loading, retry, denied, needsStore } = pricing;
+    if (loading) {
+        return <LoadingState variant="spinner" />;
+    }
+    if (retry) {
+        return (
+            <ErrorState
+                size="sm"
+                title={<Trans>Could not load pricing and stock</Trans>}
+                onRetry={retry}
+                retryLabel={<Trans>Retry</Trans>}
+            />
+        );
+    }
+    if (denied) {
+        return (
+            <ErrorState
+                size="sm"
+                title={<Trans>Ask an administrator for access to create variants and view prices.</Trans>}
+            />
+        );
+    }
+    if (needsStore) {
+        return (
+            <p className="text-sm text-muted-foreground">
+                <Trans>Choose a Store to set its price.</Trans>
+            </p>
+        );
+    }
+    if (!currencyCodes.length) {
+        const title =
+            target.kind === 'SELLER' ? (
+                <Trans>Set up a base price list for this Seller first.</Trans>
             ) : (
-                <>
-                    {!picksTarget && target.kind !== 'GLOBAL' && <PriceDestination target={target} />}
-                    {(currencyCodes.length > 1 || !currencyCode) && (
-                        <Field className="w-auto min-w-40 flex-1" data-testid="variant-price-currency">
-                            <FieldLabel htmlFor={currencyId}>
-                                <Trans>Currency</Trans>
-                            </FieldLabel>
-                            <MultiSelect
-                                id={currencyId}
-                                value={currencyCode ?? ''}
-                                multiple={false}
-                                onChange={pricing.setCurrencyCode}
-                                placeholder={t`Select a currency`}
-                                items={currencyCodes.map(code => ({
-                                    value: code,
-                                    label: formatCurrencyName(code),
-                                }))}
-                            />
-                        </Field>
-                    )}
-                    {locationName && (
-                        <p className="min-w-0 break-words text-sm text-foreground-secondary">
-                            <Trans>Stock at {locationName}</Trans>
-                        </p>
-                    )}
-                </>
+                <Trans>Set up a Market with a currency first.</Trans>
+            );
+        return <ErrorState size="sm" title={title} />;
+    }
+    return <>{children}</>;
+}
+
+/** The destination, the currency (when there is a choice) and the stock location. */
+function PriceCurrencyFields({ pricing }: Readonly<{ pricing: VariantPricing }>) {
+    const { t } = useLingui();
+    const currencyId = useId();
+    const { formatCurrencyName } = useLocalFormat();
+    const { target, picksTarget, currencyCodes, currencyCode } = pricing;
+    const locationName = pricing.stockLocation?.name;
+    const showsDestination = !picksTarget && target.kind !== 'GLOBAL';
+    const showsCurrency = currencyCodes.length > 1 || !currencyCode;
+    return (
+        <>
+            {showsDestination && <PriceDestination target={target} />}
+            {showsCurrency && (
+                <Field className="w-auto min-w-40 flex-1" data-testid="variant-price-currency">
+                    <FieldLabel htmlFor={currencyId}>
+                        <Trans>Currency</Trans>
+                    </FieldLabel>
+                    <MultiSelect
+                        id={currencyId}
+                        value={currencyCode ?? ''}
+                        multiple={false}
+                        onChange={pricing.setCurrencyCode}
+                        placeholder={t`Select a currency`}
+                        items={currencyCodes.map(code => ({
+                            value: code,
+                            label: formatCurrencyName(code),
+                        }))}
+                    />
+                </Field>
             )}
+            {locationName && (
+                <p className="min-w-0 break-words text-sm text-foreground-secondary">
+                    <Trans>Stock at {locationName}</Trans>
+                </p>
+            )}
+        </>
+    );
+}
+
+export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: VariantPricing }>) {
+    return (
+        <div className="flex flex-wrap items-end gap-3 empty:hidden">
+            {pricing.picksTarget && <PriceTargetPicker pricing={pricing} />}
+            <PricingState pricing={pricing}>
+                <PriceCurrencyFields pricing={pricing} />
+            </PricingState>
         </div>
     );
 }
@@ -519,6 +591,14 @@ export function formatVariantOptionNames(variant: GeneratedVariant) {
 
 // MoneyInput turns an empty field into zero on blur. Here a blank amount leaves the new
 // variant unpriced, while an explicit zero creates a free price.
+/** Whether `text` is a partly typed amount: digits, at most one dot, and at most `precision` decimals. */
+export function isMoneyDraft(text: string, precision: number) {
+    const [whole, decimals, ...rest] = text.split('.');
+    const digits = /^\d*$/;
+    if (rest.length || !digits.test(whole)) return false;
+    return decimals === undefined || (digits.test(decimals) && decimals.length <= precision);
+}
+
 export function VariantPriceInput({
     value,
     onChange,
@@ -558,7 +638,7 @@ export function VariantPriceInput({
             suffix={currency}
             onChange={event => {
                 const text = event.target.value.replace(',', '.');
-                if (!/^\d*\.?\d*$/.test(text) || (text.split('.')[1]?.length ?? 0) > precision) return;
+                if (!isMoneyDraft(text, precision)) return;
                 setDraft(text);
                 onChange(text && text !== '.' ? String(toMinorUnits(Number(text))) : '');
             }}
