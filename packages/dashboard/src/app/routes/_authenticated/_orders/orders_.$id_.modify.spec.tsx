@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => ({
     surchargeFormProps: undefined as any,
     summaryProps: undefined as any,
     previewDialogProps: undefined as any,
+    // Every render of the preview dialog: whether it is open, and the modification it previews
+    previewDialogRenders: [] as Array<{ open: boolean; modifyOrderInput: any }>,
+    // The order of the page, by id. Without one, the page gets a new order object on each render.
+    entities: {} as Record<string, object>,
     buttons: [] as any[],
     transition: {
         transitionToPreModifyingState: vi.fn(),
@@ -34,11 +38,18 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
 vi.mock('@lingui/react', () => ({ Trans: () => null, useLingui: () => ({ _: () => '' }) }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: mocks.query } }));
 vi.mock('@/vdb/framework/page/use-detail-page.js', () => ({
-    getDetailQueryOptions: vi.fn(),
+    getDetailQueryOptions: () => ({ queryKey: ['order'] }),
     useDetailPage: ({ params }: { params: { id: string } }) => ({
         form: {},
         submitHandler: vi.fn(),
-        entity: { id: params.id, shippingAddress: { streetLine1: '1 Street' }, lines: [], nextStates: [] },
+        entity: mocks.entities[params.id] ?? {
+            id: params.id,
+            shippingAddress: { streetLine1: '1 Street' },
+            couponCodes: [],
+            lines: [],
+            lineGroups: [],
+            nextStates: [],
+        },
     }),
 }));
 vi.mock('@/vdb/framework/document-introspection/add-custom-fields.js', () => ({
@@ -81,8 +92,9 @@ vi.mock('./components/add-surcharge-form.js', () => ({
 vi.mock('./components/customer-address-selector.js', () => ({ CustomerAddressSelector: () => null }));
 vi.mock('./components/order-address.js', () => ({ OrderAddress: () => null }));
 vi.mock('./components/order-modification-preview-dialog.js', () => ({
-    OrderModificationPreviewDialog: (props: object) => {
+    OrderModificationPreviewDialog: (props: { open: boolean; modifyOrderInput: unknown }) => {
         mocks.previewDialogProps = props;
+        mocks.previewDialogRenders.push({ open: props.open, modifyOrderInput: props.modifyOrderInput });
         return null;
     },
 }));
@@ -97,7 +109,10 @@ vi.mock('./components/use-transition-order-to-state.js', () => ({
     useTransitionOrderToState: () => mocks.transition,
 }));
 vi.mock('./utils/order-detail-loaders.js', () => ({ loadModifyingOrder: vi.fn() }));
-vi.mock('./utils/order-utils.js', () => ({ computePendingOrder: (order: unknown) => order }));
+vi.mock('./utils/order-utils.js', async importOriginal => ({
+    ...(await importOriginal()),
+    computePendingOrder: (order: unknown) => order,
+}));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -106,16 +121,18 @@ describe('ModifyOrderPage', () => {
     let queryClient: QueryClient;
     const ModifyOrderPage = (Route as unknown as { options: { component: ComponentType } }).options.component;
 
+    const page = () => (
+        <QueryClientProvider client={queryClient}>
+            <Suspense>
+                <ModifyOrderPage />
+            </Suspense>
+        </QueryClientProvider>
+    );
+
     async function renderOrder(orderId: string) {
         mocks.orderId = orderId;
         await act(async () => {
-            root.render(
-                <QueryClientProvider client={queryClient}>
-                    <Suspense>
-                        <ModifyOrderPage />
-                    </Suspense>
-                </QueryClientProvider>,
-            );
+            root.render(page());
         });
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 0));
@@ -128,6 +145,8 @@ describe('ModifyOrderPage', () => {
         queryClient = new QueryClient({ defaultOptions: { queries: { placeholderData: keepPreviousData } } });
         root = createRoot(document.createElement('div'));
         mocks.buttons = [];
+        mocks.previewDialogRenders = [];
+        mocks.entities = {};
         vi.clearAllMocks();
     });
 
@@ -207,5 +226,183 @@ describe('ModifyOrderPage', () => {
         expect(mocks.transition.selectNextState).toHaveBeenCalledWith(
             expect.objectContaining({ initialError: 'Failed to fetch' }),
         );
+    });
+
+    describe('preview after a refetch of the order', () => {
+        /** Order A in the Modifying state, with one line and these coupon codes */
+        const orderA = (shirt: number, couponCodes: string[] = [], state = 'Modifying') => ({
+            id: 'A',
+            state,
+            shippingAddress: { streetLine1: '1 Street' },
+            couponCodes,
+            lines: [{ id: 'shirt', quantity: shirt, group: null }],
+            lineGroups: [],
+            nextStates: [],
+        });
+        const previewButton = () => [...mocks.buttons].reverse().find(props => 'disabled' in props);
+        const adjustShirt = (quantity: number) =>
+            act(() =>
+                mocks.orderTableProps.onAdjustLine({ lineId: 'shirt', quantity, customFields: undefined }),
+            );
+        const openPreview = () => act(() => previewButton().onClick());
+        /** A refetch of order A, which returns this order */
+        async function refetch(order: object) {
+            mocks.entities.A = order;
+            await renderOrder('A');
+        }
+
+        beforeEach(() => {
+            mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
+        });
+
+        // OSS-2023 — a refetch which saved the last change left the preview open with nothing to preview
+        it.each([[[]], [['SAVE']]])(
+            'closes the preview when the refetch saves its last change (coupon codes %j)',
+            async couponCodes => {
+                await refetch(orderA(1, couponCodes));
+                // A saved coupon code is no change
+                expect(mocks.buttons.filter(props => 'disabled' in props).every(p => p.disabled)).toBe(true);
+                adjustShirt(12);
+                openPreview();
+                expect(mocks.previewDialogProps.open).toBe(true);
+                const renders = mocks.previewDialogRenders.length;
+
+                await refetch(orderA(12, couponCodes));
+
+                // Closed in the render of the refetch, so it never previews an empty modification
+                expect(mocks.previewDialogRenders.slice(renders).filter(r => r.open)).toEqual([]);
+                expect(previewButton().disabled).toBe(true);
+
+                // A later change does not open it again, until the preview is asked for
+                adjustShirt(5);
+                expect(mocks.previewDialogProps.open).toBe(false);
+                openPreview();
+                expect(mocks.previewDialogProps.open).toBe(true);
+                expect(mocks.previewDialogProps.modifyOrderInput.adjustOrderLines).toEqual([
+                    { orderLineId: 'shirt', quantity: 5, customFields: undefined },
+                ]);
+            },
+        );
+
+        it('keeps the preview open for a coupon code change which the refetch did not save', async () => {
+            await refetch(orderA(1, ['SAVE']));
+            adjustShirt(12);
+            act(() => mocks.orderTableProps.onRemoveCouponCode({ couponCode: 'SAVE' }));
+            openPreview();
+
+            await refetch(orderA(12, ['SAVE']));
+
+            expect(mocks.previewDialogProps.open).toBe(true);
+            expect(mocks.previewDialogProps.modifyOrderInput).toMatchObject({
+                adjustOrderLines: [],
+                couponCodes: [],
+            });
+        });
+
+        it.each([
+            { saved: [], change: () => mocks.orderTableProps.onApplyCouponCode({ couponCode: 'NEW' }) },
+            {
+                saved: ['SAVE'],
+                change: () => mocks.orderTableProps.onRemoveCouponCode({ couponCode: 'SAVE' }),
+            },
+        ])('counts a coupon code change from $saved', async ({ saved, change }) => {
+            await refetch(orderA(1, saved));
+            expect(previewButton().disabled).toBe(true);
+
+            act(change);
+
+            expect(previewButton().disabled).toBe(false);
+        });
+
+        it('takes a coupon code which the refetch saved as no change', async () => {
+            await refetch(orderA(1));
+            adjustShirt(12);
+
+            await refetch(orderA(1, ['NEW']));
+            expect(mocks.summaryProps.modifyOrderInput.couponCodes).toEqual(['NEW']);
+            expect(previewButton().disabled).toBe(false);
+
+            await refetch(orderA(12, ['NEW']));
+            expect(previewButton().disabled).toBe(true);
+        });
+
+        // OSS-2023 — each coupon code: saved before, kept here, saved by the refetch. The refetch
+        // also adds OTHER, and spells X in lower case.
+        it.each([
+            { before: [], change: null, refreshed: [], input: ['OTHER'], previewable: false },
+            { before: [], change: null, refreshed: ['x'], input: ['x', 'OTHER'], previewable: false },
+            { before: [], change: 'apply', refreshed: [], input: ['OTHER', 'X'], previewable: true },
+            { before: [], change: 'apply', refreshed: ['x'], input: ['x', 'OTHER'], previewable: false },
+            { before: ['X'], change: null, refreshed: [], input: ['OTHER'], previewable: false },
+            { before: ['X'], change: null, refreshed: ['x'], input: ['x', 'OTHER'], previewable: false },
+            { before: ['X'], change: 'remove', refreshed: [], input: ['OTHER'], previewable: false },
+            { before: ['X'], change: 'remove', refreshed: ['x'], input: ['OTHER'], previewable: true },
+        ])(
+            'saved $before, change $change, refetch $refreshed: input $input',
+            async ({ before, change, refreshed, input, previewable }) => {
+                await refetch(orderA(1, before));
+                if (change === 'apply') {
+                    act(() => mocks.orderTableProps.onApplyCouponCode({ couponCode: 'X' }));
+                } else if (change === 'remove') {
+                    act(() => mocks.orderTableProps.onRemoveCouponCode({ couponCode: 'X' }));
+                }
+
+                await refetch(orderA(1, [...refreshed, 'OTHER']));
+
+                expect(mocks.summaryProps.modifyOrderInput.couponCodes).toEqual(input);
+                expect(previewButton().disabled).toBe(!previewable);
+            },
+        );
+
+        it('closes the preview when the refetch saved the same coupon change, spelled differently', async () => {
+            await refetch(orderA(1, ['SAVE']));
+            act(() => mocks.orderTableProps.onRemoveCouponCode({ couponCode: 'SAVE' }));
+            act(() => mocks.orderTableProps.onApplyCouponCode({ couponCode: 'NEW' }));
+            openPreview();
+            expect(mocks.previewDialogProps.open).toBe(true);
+
+            await refetch(orderA(1, ['new']));
+
+            expect(mocks.previewDialogProps.open).toBe(false);
+            expect(previewButton().disabled).toBe(true);
+            expect(mocks.summaryProps.modifyOrderInput.couponCodes).toEqual(['new']);
+            // Later refetches bring back neither change
+            await refetch(orderA(1, ['new']));
+            await refetch(orderA(1, ['new', 'OTHER']));
+            expect(mocks.summaryProps.modifyOrderInput.couponCodes).toEqual(['new', 'OTHER']);
+            expect(previewButton().disabled).toBe(true);
+        });
+
+        it('keeps the preview and its modification for a refetch of the same order', async () => {
+            await refetch(orderA(1));
+            adjustShirt(12);
+            openPreview();
+            const input = mocks.previewDialogProps.modifyOrderInput;
+
+            await refetch(orderA(1));
+
+            expect(mocks.previewDialogProps.open).toBe(true);
+            expect(mocks.previewDialogProps.modifyOrderInput).toBe(input);
+        });
+
+        it('keeps the confirmed modification while the order is refetched after it', async () => {
+            await refetch(orderA(1, ['SAVE']));
+            adjustShirt(12);
+            openPreview();
+            const input = mocks.previewDialogProps.modifyOrderInput;
+            const renders = mocks.previewDialogRenders.length;
+            mocks.transition.transitionToState.mockResolvedValue(undefined);
+            // The refetch returns the saved modification, no longer in the Modifying state
+            vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(async () => {
+                mocks.entities.A = orderA(12, ['SAVE'], 'ArrangingAdditionalPayment');
+                root.render(page());
+            });
+
+            await act(() => mocks.previewDialogProps.onResolve(100));
+
+            const after = mocks.previewDialogRenders.slice(renders);
+            expect(after.map(r => r.modifyOrderInput).every(i => i === input)).toBe(true);
+            expect(after.at(-1)?.open).toBe(false);
+        });
     });
 });

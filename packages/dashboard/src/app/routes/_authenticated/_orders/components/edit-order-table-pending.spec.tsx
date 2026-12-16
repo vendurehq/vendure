@@ -11,8 +11,13 @@ import { computePendingOrder } from '../utils/order-utils.js';
 import { type UseModifyOrderReturn, useModifyOrder } from '../utils/use-modify-order.js';
 
 import { EditOrderTable } from './edit-order-table.js';
+import type { OrderLineCustomFieldsForm } from './order-line-custom-fields-form.js';
+
+type CustomFieldsUpdate = Parameters<typeof OrderLineCustomFieldsForm>[0]['onUpdate'];
 
 const selector = vi.hoisted(() => ({ onProductVariantSelect: undefined as any }));
+// The custom fields form of the one line with custom fields, so a test can submit new values
+const customFieldsForm = vi.hoisted(() => ({ onUpdate: undefined as CustomFieldsUpdate | undefined }));
 
 vi.mock('@/vdb/components/data-input/relation-input.js', () => ({ SingleRelationInput: () => null }));
 vi.mock('@/vdb/components/shared/product-variant-selector.js', () => ({
@@ -21,7 +26,12 @@ vi.mock('@/vdb/components/shared/product-variant-selector.js', () => ({
         return null;
     },
 }));
-vi.mock('./order-line-custom-fields-form.js', () => ({ OrderLineCustomFieldsForm: () => null }));
+vi.mock('./order-line-custom-fields-form.js', () => ({
+    OrderLineCustomFieldsForm: (props: { onUpdate: CustomFieldsUpdate }) => {
+        customFieldsForm.onUpdate = props.onUpdate;
+        return null;
+    },
+}));
 vi.mock('./shipping-method-selector.js', () => ({ ShippingMethodSelector: () => null }));
 
 const catalogs = import.meta.glob<{ messages: Messages }>('/src/i18n/locales/{en,ja}.po', { eager: true });
@@ -54,11 +64,22 @@ const line = (
 const shirt = variant('v-shirt', 'Shirt');
 const kitGroup = { id: 'G1' };
 
-/** A saved order: the same variant on two lines, an unaffected line and a kit of two lines */
-function savedOrder(quantities: Readonly<Partial<Record<string, number>>> = {}): Order {
+/**
+ * A saved order in the Modifying state: the same variant on two lines, an unaffected line and a kit
+ * of two lines. With an engraving, shirt-b has custom fields.
+ */
+function savedOrder(
+    quantities: Readonly<Partial<Record<string, number>>> = {},
+    {
+        engraving,
+        id = 'order-1',
+        state = 'Modifying',
+    }: Readonly<{ engraving?: string; id?: string; state?: string }> = {},
+): Order {
     const q = (id: string, quantity: number) => quantities[id] ?? quantity;
     return {
-        id: 'order-1',
+        id,
+        state,
         currencyCode: 'USD',
         couponCodes: [],
         shippingLines: [],
@@ -66,7 +87,7 @@ function savedOrder(quantities: Readonly<Partial<Record<string, number>>> = {}):
             line('shirt-a', shirt, q('shirt-a', 1), 1000, {
                 charges: [{ description: 'Eco fee', amount: 50, amountWithTax: 60 }],
             }),
-            line('shirt-b', shirt, q('shirt-b', 1), 1000),
+            line('shirt-b', shirt, q('shirt-b', 1), 1000, engraving ? { customFields: { engraving } } : {}),
             line('mug', variant('v-mug', 'Mug'), q('mug', 2), 500),
             line('lens', variant('v-lens', 'Lens'), q('G1', 1) * 2, 2000, {
                 group: kitGroup,
@@ -125,7 +146,7 @@ function ModifyHarness({
     );
 }
 
-function renderModify(locale: 'en' | 'ja', { withSavedOrder = true } = {}) {
+function renderModify(locale: 'en' | 'ja', { withSavedOrder = true, initial = savedOrder() } = {}) {
     const i18n = setupI18n({
         locale,
         messages: {
@@ -139,6 +160,7 @@ function renderModify(locale: 'en' | 'ja', { withSavedOrder = true } = {}) {
     onTestFinished(() => {
         act(() => root.unmount());
         container.remove();
+        customFieldsForm.onUpdate = undefined;
         vi.unstubAllGlobals();
     });
     // The modification state of the last committed render, as the modify page submits it
@@ -147,11 +169,15 @@ function renderModify(locale: 'en' | 'ja', { withSavedOrder = true } = {}) {
         committed = modify;
     };
     const changes = () => {
+        const { modifyOrderInput, hasModifications } = modify();
+        const { adjustOrderLines, adjustOrderLineGroups } = modifyOrderInput;
+        return { adjustOrderLines, adjustOrderLineGroups, hasModifications };
+    };
+    const modify = () => {
         if (!committed) {
             throw new Error('The modify harness has not rendered');
         }
-        const { adjustOrderLines, adjustOrderLineGroups } = committed.modifyOrderInput;
-        return { adjustOrderLines, adjustOrderLineGroups, hasModifications: committed.hasModifications };
+        return committed;
     };
     const render = (saved: Order) =>
         act(() => {
@@ -163,11 +189,11 @@ function renderModify(locale: 'en' | 'ja', { withSavedOrder = true } = {}) {
                 </I18nProvider>,
             );
         });
-    render(savedOrder());
+    render(initial);
     // The quantity inputs: shirt-a, shirt-b, mug and the kit. A line of a kit has none.
     const [shirtA, shirtB, mug, kit] = getAllByRole<HTMLInputElement>(container, 'spinbutton');
     const switchTo = (next: 'en' | 'ja') => act(() => i18n.activate(next));
-    return { container, render, switchTo, changes, inputs: { shirtA, shirtB, mug, kit } };
+    return { container, render, switchTo, changes, modify, inputs: { shirtA, shirtB, mug, kit } };
 }
 
 /** The Total cell of each row, by row. A line added during the modification comes after them. */
@@ -199,6 +225,26 @@ function enterQuantity(input: HTMLInputElement, value: string) {
     act(() => {
         fireEvent.keyDown(input, { key: 'Enter' });
     });
+}
+
+const none = { adjustOrderLines: [], adjustOrderLineGroups: [], hasModifications: false };
+const mugChange = { orderLineId: 'mug', quantity: 7, customFields: undefined };
+
+/** The rows whose total is pending, in table order */
+function pendingRowsOf(container: HTMLElement) {
+    return Object.entries(totals(container))
+        .filter(([, text]) => text === pendingText.en)
+        .map(([id]) => id);
+}
+
+/** The same input nodes, so no row or cell was mounted again */
+function expectSameInputs({ container, inputs }: ReturnType<typeof renderModify>) {
+    const current = getAllByRole<HTMLInputElement>(container, 'spinbutton');
+    expect(current).toHaveLength(4);
+    expect(current[0]).toBe(inputs.shirtA);
+    expect(current[1]).toBe(inputs.shirtB);
+    expect(current[2]).toBe(inputs.mug);
+    expect(current[3]).toBe(inputs.kit);
 }
 
 describe.each(['en', 'ja'] as const)('EditOrderTable pending totals (%s)', locale => {
@@ -367,10 +413,6 @@ describe.each([
         }),
     },
 ] as const)('EditOrderTable $target quantity after a refresh of the saved order', target => {
-    const pending = pendingText.en;
-    const none = { adjustOrderLines: [], adjustOrderLineGroups: [], hasModifications: false };
-    const mugChange = { orderLineId: 'mug', quantity: 7, customFields: undefined };
-
     /** The changes with the target at this quantity, and the mug at 7 when it was changed */
     function changesAt(quantity: number, changeMug: boolean) {
         const change = target.changeTo(quantity);
@@ -402,21 +444,9 @@ describe.each([
     }
 
     /** The same input nodes, so no row or cell was mounted again, and the mug keeps its value */
-    function expectSameCells({ container, inputs }: ReturnType<typeof renderModify>, changeMug: boolean) {
-        const current = getAllByRole<HTMLInputElement>(container, 'spinbutton');
-        expect(current).toHaveLength(4);
-        expect(current[0]).toBe(inputs.shirtA);
-        expect(current[1]).toBe(inputs.shirtB);
-        expect(current[2]).toBe(inputs.mug);
-        expect(current[3]).toBe(inputs.kit);
-        expect(inputs.mug.value).toBe(changeMug ? '7' : '2');
-    }
-
-    /** The rows whose total is pending, in table order */
-    function pendingRowsOf(container: HTMLElement) {
-        return Object.entries(totals(container))
-            .filter(([, text]) => text === pending)
-            .map(([id]) => id);
+    function expectSameCells(view: ReturnType<typeof renderModify>, changeMug: boolean) {
+        expectSameInputs(view);
+        expect(view.inputs.mug.value).toBe(changeMug ? '7' : '2');
     }
 
     function expectPendingTarget(container: HTMLElement, changeMug: boolean) {
@@ -503,5 +533,218 @@ describe.each([
         expect(changes()).toEqual(changesAt(3, false));
         enterQuantity(input, '1');
         expect(changes()).toEqual(none);
+    });
+});
+
+// OSS-2023 — a refresh of the same order which saved a change kept that change as a modification
+describe.each([
+    {
+        target: 'line',
+        input: 'shirtB',
+        edited: '12',
+        saved: { 'shirt-b': 12 },
+        other: { 'shirt-b': 5 },
+        pendingRows: ['shirt-b'],
+        change: {
+            adjustOrderLines: [{ orderLineId: 'shirt-b', quantity: 12, customFields: undefined }],
+            adjustOrderLineGroups: [],
+            hasModifications: true,
+        },
+    },
+    {
+        target: 'kit',
+        input: 'kit',
+        edited: '3',
+        saved: { G1: 3 },
+        other: { G1: 2 },
+        pendingRows: ['kit G1', 'lens', 'strap'],
+        change: {
+            adjustOrderLines: [],
+            adjustOrderLineGroups: [{ orderLineGroupId: 'G1', quantity: 3 }],
+            hasModifications: true,
+        },
+    },
+] as const)('EditOrderTable $target change which a refresh of the same order saved', target => {
+    /** Commits the edit of the target, and the mug at 7 when asked */
+    function renderEdited(changeMug = false) {
+        const view = renderModify('en');
+        const input = view.inputs[target.input];
+        enterQuantity(input, target.edited);
+        if (changeMug) {
+            enterQuantity(view.inputs.mug, '7');
+        }
+        expect(view.changes()).toEqual(
+            changeMug
+                ? { ...target.change, adjustOrderLines: [...target.change.adjustOrderLines, mugChange] }
+                : target.change,
+        );
+        return { ...view, input };
+    }
+
+    it('drops the change, with no further input', () => {
+        const view = renderEdited();
+        expect(pendingRowsOf(view.container)).toEqual(target.pendingRows);
+
+        view.render(savedOrder(target.saved));
+
+        expect(view.changes()).toEqual(none);
+        expect(view.input.value).toBe(target.edited);
+        expect(pendingRowsOf(view.container)).toEqual([]);
+        expectSameInputs(view);
+    });
+
+    it('keeps a change of another line', () => {
+        const view = renderEdited(true);
+
+        view.render(savedOrder(target.saved));
+
+        expect(view.changes()).toEqual({
+            adjustOrderLines: [mugChange],
+            adjustOrderLineGroups: [],
+            hasModifications: true,
+        });
+        expect(view.inputs.mug.value).toBe('7');
+        expect(pendingRowsOf(view.container)).toEqual(['mug']);
+        expectSameInputs(view);
+    });
+
+    it('keeps the change when the refreshed order saved another quantity', () => {
+        const view = renderEdited();
+
+        view.render(savedOrder(target.other));
+
+        expect(view.changes()).toEqual(target.change);
+        expect(pendingRowsOf(view.container)).toEqual(target.pendingRows);
+    });
+
+    it('does not bring back a dropped change on a later refresh', () => {
+        const view = renderEdited();
+        view.render(savedOrder(target.saved));
+        expect(view.changes()).toEqual(none);
+
+        view.render(savedOrder());
+
+        expect(view.changes()).toEqual(none);
+        expect(view.input.value).toBe('1');
+        expect(pendingRowsOf(view.container)).toEqual([]);
+    });
+
+    it('keeps the change for another order', () => {
+        const view = renderEdited();
+
+        view.render(savedOrder(target.saved, { id: 'order-2' }));
+
+        expect(view.changes()).toEqual(target.change);
+    });
+
+    // A confirmed modification is refetched while its preview is open: the preview must not run again
+    it('keeps the same input when the refreshed order is no longer being modified', () => {
+        const view = renderEdited();
+        const input = view.modify().modifyOrderInput;
+
+        view.render(savedOrder(target.saved, { state: 'ArrangingAdditionalPayment' }));
+
+        expect(view.modify().modifyOrderInput).toBe(input);
+    });
+
+    it('keeps the other modifications of the order', () => {
+        const view = renderEdited();
+        const others = {
+            couponCodes: ['SAVE10'],
+            shippingMethods: [{ shippingMethodId: 'sm-1' }],
+            surcharges: [{ description: 'Handling', sku: 'H', price: 100, priceIncludesTax: false }],
+            note: 'Customer called',
+            options: { recalculateShipping: true, recalculateTax: true },
+        };
+        act(() => {
+            const modify = view.modify();
+            modify.applyCouponCode({ couponCode: 'SAVE10' });
+            modify.setShippingMethod({ shippingMethodId: 'sm-1' });
+            modify.addSurcharge(others.surcharges[0]);
+            modify.setNote(others.note);
+            modify.setRecalculateTax(true);
+        });
+        expect(view.modify().modifyOrderInput).toMatchObject(others);
+
+        view.render(savedOrder(target.saved));
+
+        const after = view.modify();
+        expect(after.modifyOrderInput).toMatchObject({
+            ...others,
+            adjustOrderLines: [],
+            adjustOrderLineGroups: [],
+        });
+        expect(after.hasModifications).toBe(true);
+    });
+});
+
+// OSS-2023 — a refresh drops a change of a line with custom fields only when it saved all of it
+describe('EditOrderTable change of a line with custom fields after a refresh of the same order', () => {
+    const shirtB = (quantity: number, engraving: string) => ({
+        adjustOrderLines: [{ orderLineId: 'shirt-b', quantity, customFields: { engraving } }],
+        adjustOrderLineGroups: [],
+        hasModifications: true,
+    });
+
+    function renderEngraved() {
+        return renderModify('en', { initial: savedOrder({}, { engraving: 'A' }) });
+    }
+
+    function engrave(engraving: string) {
+        const onUpdate = customFieldsForm.onUpdate;
+        if (!onUpdate) {
+            throw new Error('No line has a custom fields form');
+        }
+        act(() => onUpdate({ engraving }));
+    }
+
+    it('drops a quantity change which the refreshed order saved, with the same custom fields', () => {
+        const view = renderEngraved();
+        enterQuantity(view.inputs.shirtB, '12');
+        expect(view.changes()).toEqual(shirtB(12, 'A'));
+
+        view.render(savedOrder({ 'shirt-b': 12 }, { engraving: 'A' }));
+
+        expect(view.changes()).toEqual(none);
+    });
+
+    it('drops a custom field change which the refreshed order saved', () => {
+        const view = renderEngraved();
+        engrave('B');
+        expect(view.changes()).toEqual(shirtB(1, 'B'));
+
+        view.render(savedOrder({}, { engraving: 'B' }));
+
+        expect(view.changes()).toEqual(none);
+    });
+
+    it('keeps a custom field change when the refresh saved another line', () => {
+        const view = renderEngraved();
+        engrave('B');
+
+        view.render(savedOrder({ mug: 3 }, { engraving: 'A' }));
+
+        expect(view.changes()).toEqual(shirtB(1, 'B'));
+    });
+
+    it('keeps a change whose custom fields differ, although the refreshed quantity matches', () => {
+        const view = renderEngraved();
+        engrave('B');
+        enterQuantity(view.inputs.shirtB, '12');
+        expect(view.changes()).toEqual(shirtB(12, 'B'));
+
+        view.render(savedOrder({ 'shirt-b': 12 }, { engraving: 'A' }));
+
+        expect(view.changes()).toEqual(shirtB(12, 'B'));
+    });
+
+    it('drops a change of quantity and custom fields which the refreshed order saved', () => {
+        const view = renderEngraved();
+        engrave('B');
+        enterQuantity(view.inputs.shirtB, '12');
+
+        view.render(savedOrder({ 'shirt-b': 12 }, { engraving: 'B' }));
+
+        expect(view.changes()).toEqual(none);
     });
 });

@@ -67,8 +67,8 @@ export function OrderModificationPreviewDialog({
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
     const orderLineCustomFields = useCustomFieldConfig('OrderLine');
-    // Use a ref to track the last input sent to avoid duplicate calls
-    const lastInputRef = useRef<ModifyOrderInput | null>(null);
+    // The previews sent last, so they are sent again only when they change
+    const lastRequestsRef = useRef<string | null>(null);
     const modifyOrderWithCustomFields = addCustomFields(modifyOrderDocument, {
         includeNestedFragments: ['OrderLine', 'Fulfillment'],
     });
@@ -104,47 +104,67 @@ export function OrderModificationPreviewDialog({
             )({ input }),
     });
 
-    // Trigger preview when dialog opens or input changes (while open)
-    useEffect(() => {
-        if (open) {
-            // Only trigger if input actually changed
-            if (
-                !lastInputRef.current ||
-                JSON.stringify(lastInputRef.current) !== JSON.stringify(modifyOrderInput)
-            ) {
-                const input = {
-                    ...toModifyOrderInput(modifyOrderInput, orderLineCustomFields),
-                    dryRun: true,
-                };
-                previewMutation.mutate({ input: withFreezePromotions(input, false) });
-                if (changesCouponCodes) {
-                    keptDiscountsPreviewMutation.reset();
-                } else {
-                    keptDiscountsPreviewMutation.mutate({ input: withFreezePromotions(input, true) });
-                }
-                setPromotionChoice(null);
-                lastInputRef.current = modifyOrderInput;
-            }
-        }
-    }, [open, modifyOrderInput]);
+    // The previews of the current modification. The kept discounts are not previewed when the
+    // coupon codes change.
+    const dryRunInput = { ...toModifyOrderInput(modifyOrderInput, orderLineCustomFields), dryRun: true };
+    const previewVariables = { input: withFreezePromotions(dryRunInput, false) };
+    const keptDiscountsPreviewVariables = changesCouponCodes
+        ? undefined
+        : { input: withFreezePromotions(dryRunInput, true) };
+    const previewRequests = JSON.stringify([previewVariables, keptDiscountsPreviewVariables ?? null]);
 
-    const previewResult = (mutation: typeof previewMutation) => {
-        const result = mutation.data?.modifyOrder;
+    // Send the previews when the dialog opens, or when they change while it is open. Not while the
+    // modification is confirmed, or after, until the dialog closes: the order is refetched then,
+    // which can change them. When the confirmation fails or returns an error result, the previews
+    // are sent if they changed.
+    const confirmed = confirmMutation.data?.modifyOrder.__typename === 'Order';
+    useEffect(() => {
+        if (!open) {
+            if (confirmed) confirmMutation.reset();
+            return;
+        }
+        if (previewRequests === lastRequestsRef.current || confirmMutation.isPending || confirmed) {
+            return;
+        }
+        previewMutation.mutate(previewVariables);
+        if (keptDiscountsPreviewVariables) {
+            keptDiscountsPreviewMutation.mutate(keptDiscountsPreviewVariables);
+        } else {
+            keptDiscountsPreviewMutation.reset();
+        }
+        // The discount choice and the refunds belong to the preview they were made for
+        setPromotionChoice(null);
+        refundForm.reset();
+        lastRequestsRef.current = previewRequests;
+    }, [open, previewRequests, confirmMutation.status]);
+
+    // A result counts only for the request it answers. When a refetch of the order changes the
+    // previews, the results on screen belong to the previews before it until the new ones return.
+    const answers = (mutation: typeof previewMutation, variables: typeof previewVariables) =>
+        JSON.stringify(mutation.variables) === JSON.stringify(variables);
+    const previewIsCurrent =
+        answers(previewMutation, previewVariables) &&
+        (!keptDiscountsPreviewVariables ||
+            answers(keptDiscountsPreviewMutation, keptDiscountsPreviewVariables));
+
+    const previewResult = (mutation: typeof previewMutation | undefined) => {
+        const result = previewIsCurrent ? mutation?.data?.modifyOrder : undefined;
         return {
             order: result?.__typename === 'Order' ? result : null,
             error:
                 result && result.__typename !== 'Order'
                     ? result.message || t`Unknown error`
-                    : mutation.error?.message || null,
+                    : (previewIsCurrent && mutation?.error?.message) || null,
             // The lines and shipping lines the change could not price
             problems: result?.__typename === 'OrderPricingEstimateError' ? result.problems : [],
         };
     };
+    const keptDiscountsPreview = keptDiscountsPreviewVariables ? keptDiscountsPreviewMutation : undefined;
     const reapplied = previewResult(previewMutation);
-    const kept = previewResult(keptDiscountsPreviewMutation);
+    const kept = previewResult(keptDiscountsPreview);
     const error = reapplied.error ?? kept.error;
     const errorProblems = reapplied.error ? reapplied.problems : kept.problems;
-    const loading = previewMutation.isPending || keptDiscountsPreviewMutation.isPending;
+    const loading = !previewIsCurrent || previewMutation.isPending || !!keptDiscountsPreview?.isPending;
     const discountComparison =
         reapplied.order && kept.order ? compareModificationDiscounts(kept.order, reapplied.order) : [];
     const needsPromotionChoice = discountComparison.length > 0;
@@ -175,7 +195,7 @@ export function OrderModificationPreviewDialog({
 
     // Confirm handler
     const handleConfirm = async () => {
-        if (!previewOrder) return;
+        if (!previewOrder || loading) return;
         const modification: ModifyOrderInput = {
             ...toModifyOrderInput(modifyOrderInput, orderLineCustomFields),
             dryRun: false,
