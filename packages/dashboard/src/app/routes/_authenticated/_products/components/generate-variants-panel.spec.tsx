@@ -3,6 +3,7 @@ import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen } from '@testing-library/dom';
+import { getOperationAST } from 'graphql';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,8 +15,26 @@ import { GenerateVariantsPanel } from './generate-variants-panel.js';
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const { query, createVariants } = vi.hoisted(() => ({ query: vi.fn(), createVariants: vi.fn() }));
-vi.mock('@/vdb/graphql/api.js', () => ({ api: { query, mutate: () => createVariants } }));
-vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: () => ({}) }));
+vi.mock('@/vdb/graphql/api.js', () => ({
+    api: {
+        query: (document, variables, headers) => {
+            if (getOperationAST(document)?.name?.value === 'VariantOwner') {
+                return Promise.resolve({
+                    product: { id: '42', owner: { kind: 'STORE', storeId: '1' } },
+                    activeScope: { isGlobal: false, store: { id: '1' }, market: { currencyCode: 'USD' } },
+                });
+            }
+            if (getOperationAST(document)?.name?.value === 'ScopeStoreOptions') {
+                return Promise.resolve({ stores: { items: [{ id: '1', code: 'default-store' }] } });
+            }
+            return query(document, variables, headers);
+        },
+        mutate: (_document, variables) => createVariants(variables),
+    },
+}));
+vi.mock('@/vdb/hooks/use-auth.js', () => ({
+    useAuth: () => ({ scopes: { global: ['UpdateProduct'], stores: [] } }),
+}));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
         scope: { kind: 'STORE', storeId: '1' },
@@ -113,6 +132,10 @@ describe('GenerateVariantsPanel store counts', () => {
         await act(async () => screen.getByRole('button', { name: /^Create / }).click());
         await flushQueries();
         expect(createVariants).toHaveBeenCalledTimes(1);
+        for (const input of createVariants.mock.calls[0][0].input) {
+            expect(input).not.toHaveProperty('prices');
+            expect(input).not.toHaveProperty('stockLevels');
+        }
     }
 
     it.each([

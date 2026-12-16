@@ -1,85 +1,231 @@
+import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { getOperationAST } from 'graphql';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { uiConfig } from 'virtual:vendure-ui-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const useScopeMock = vi.hoisted(() => vi.fn());
-const useQueryMock = vi.hoisted(() => vi.fn());
-
-vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: useScopeMock }));
-vi.mock('@tanstack/react-query', async importOriginal => ({
-    ...(await importOriginal<typeof import('@tanstack/react-query')>()),
-    useQuery: useQueryMock,
-}));
 
 import { useVariantPricing } from './variant-generation-fields.js';
 
+const { useScope, useAuth, query, mutate } = vi.hoisted(() => ({
+    useScope: vi.fn(),
+    useAuth: vi.fn(),
+    query: vi.fn(),
+    mutate: vi.fn(),
+}));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope }));
+vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth }));
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { query, mutate }, WITHOUT_SCOPE_HEADERS: { global: '1' } }));
+
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const markets = { markets: { items: [{ id: '1', currencyCode: 'EUR' }] } };
+const permissions = ['ReadCatalog', 'UpdateCatalog', 'CreateCatalog', 'UpdateStockLocation'];
+const globalOwner = { kind: 'GLOBAL' };
+const store = { kind: 'STORE', storeId: '2' };
+const seller = { kind: 'SELLER', sellerId: '4' };
+const globalScope = { scope: globalOwner, isGlobal: true };
+function lists(currencies: string[], owner = store, totalItems = currencies.length) {
+    return {
+        priceLists: {
+            items: currencies.map((currencyCode, id) => ({ id, owner, currencyCode })),
+            totalItems,
+        },
+    };
+}
 
-// A variant created before the currency is known would be created without a price
-describe('useVariantPricing()', () => {
-    let container: HTMLDivElement;
+// OSS-1996 — run real Query observers with the Dashboard's keepPreviousData default.
+describe('useVariantPricing', () => {
     let root: ReturnType<typeof createRoot>;
-    let result: ReturnType<typeof useVariantPricing> | undefined;
+    let client: QueryClient;
+    let pricing: ReturnType<typeof useVariantPricing>;
+    let owner: object;
+    let activeScope: object;
+    const currencies = vi.fn();
+    const locations = vi.fn();
 
-    beforeEach(() => {
-        container = document.createElement('div');
-        root = createRoot(container);
-    });
-
-    afterEach(() => {
-        act(() => root.unmount());
-    });
-
-    async function render(
-        scope: object,
-        query: { data?: unknown; isPending: boolean; error?: Error | null },
-    ) {
-        useScopeMock.mockReturnValue({ isGlobal: false, isLoading: false, ...scope });
-        useQueryMock.mockReturnValue({ error: null, ...query });
-        function Probe() {
-            result = useVariantPricing();
-            return null;
-        }
-        await act(async () => {
-            root.render(<Probe />);
-        });
+    function Probe({ id }: { id: string }) {
+        pricing = useVariantPricing(id);
+        return null;
+    }
+    const flush = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 5)));
+    async function render(id = '1') {
+        await act(async () =>
+            root.render(
+                <QueryClientProvider client={client}>
+                    <Probe id={id} />
+                </QueryClientProvider>,
+            ),
+        );
+        await flush();
+        await flush();
     }
 
-    it('cannot create while the scope is loading', async () => {
-        await render({ isLoading: true }, { isPending: true });
-        expect(result?.canCreate).toBe(false);
-    });
-
-    it('cannot create while the currencies to pick from are loading', async () => {
-        await render({ isGlobal: true }, { isPending: true });
-        expect(result).toMatchObject({ canCreate: false, picksCurrency: true, currencyCode: undefined });
-    });
-
-    it('can create once the currencies are loaded, and picks the first', async () => {
-        await render({ isGlobal: true }, { data: markets, isPending: false });
-        expect(result).toMatchObject({ canCreate: true, picksCurrency: true, currencyCode: 'EUR' });
-    });
-
-    it('cannot create when the currencies could not be loaded, and returns the error', async () => {
-        const error = new Error('Network error');
-        await render({ isGlobal: true }, { isPending: false, error });
-        expect(result).toMatchObject({ canCreate: false, currencyCode: undefined, error });
-    });
-
-    it('cannot create when there is no currency to pick', async () => {
-        await render({ isGlobal: true }, { data: { markets: { items: [] } }, isPending: false });
-        expect(result).toMatchObject({ canCreate: false, currencyCode: undefined, error: null });
-    });
-
-    it("does not wait for the currencies in a scope with a Market, and uses the Market's currency", async () => {
-        await render({ market: { currencyCode: 'GBP' } }, { isPending: true, error: new Error('unused') });
-        expect(result).toMatchObject({
-            canCreate: true,
-            picksCurrency: false,
-            currencyCode: 'GBP',
-            error: null,
+    beforeEach(() => {
+        root = createRoot(document.createElement('div'));
+        client = new QueryClient({ defaultOptions: { queries: { placeholderData: keepPreviousData } } });
+        owner = globalOwner;
+        activeScope = { isGlobal: true };
+        useScope.mockReturnValue(globalScope);
+        useAuth.mockReturnValue({ user: { id: '1' }, scopes: { global: permissions, stores: [] } });
+        currencies.mockReset().mockResolvedValue(lists(['USD', 'EUR']));
+        locations.mockReset().mockResolvedValue({ stockLocations: { totalItems: 1, items: [{ id: '5' }] } });
+        mutate.mockReset().mockResolvedValue({});
+        query.mockReset().mockImplementation((document, variables, headers) => {
+            switch (getOperationAST(document)?.name?.value) {
+                case 'VariantOwner':
+                    return Promise.resolve({ product: { id: variables.productId, owner }, activeScope });
+                case 'VariantPriceCurrencies':
+                    return currencies(variables.options, headers);
+                case 'VariantStockLocations':
+                    return locations(variables.options, headers);
+                default:
+                    throw new Error('Unexpected request');
+            }
         });
+    });
+    afterEach(() => {
+        act(() => root.unmount());
+        client.clear();
+    });
+
+    it('does not request prices before the scope or permissions load', async () => {
+        useScope.mockReturnValue({ isLoading: true });
+        await render();
+        expect(pricing).toMatchObject({ loading: true, canCreate: false });
+        useScope.mockReturnValue(globalScope);
+        useAuth.mockReturnValue({});
+        await render();
+        expect(pricing.canCreate).toBe(false);
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    it('reads past 100 base lists, deduplicates currencies, excludes Seller lists and requires a choice', async () => {
+        currencies.mockResolvedValueOnce(lists(Array(100).fill('USD'), store, 102)).mockResolvedValueOnce({
+            priceLists: {
+                totalItems: 102,
+                items: [
+                    { currencyCode: 'EUR', owner: store },
+                    { currencyCode: 'GBP', owner: seller },
+                ],
+            },
+        });
+        await render();
+        expect(currencies).toHaveBeenCalledTimes(2);
+        expect(currencies).toHaveBeenLastCalledWith(expect.objectContaining({ skip: 100 }), { global: '1' });
+        expect(pricing).toMatchObject({
+            currencyCodes: ['EUR', 'USD'],
+            currencyCode: undefined,
+            canCreate: false,
+        });
+        act(() => pricing.setCurrencyCode('GBP'));
+        expect(pricing.canCreate).toBe(false);
+        act(() => pricing.setCurrencyCode('USD'));
+        expect(pricing).toMatchObject({ canCreate: true, sendsStock: false });
+        await pricing.createVariants({ input: [] });
+        expect(mutate).toHaveBeenCalledWith(expect.anything(), { input: [] }, { global: '1' });
+        expect(locations).not.toHaveBeenCalled();
+    });
+
+    it('uses the single currency and sole stock location of a one-Store installation', async () => {
+        activeScope = { isGlobal: true, store: { id: '2' }, market: { currencyCode: 'USD' } };
+        currencies.mockResolvedValue(lists(['USD']));
+        await render();
+        expect(pricing).toMatchObject({
+            picksTarget: false,
+            currencyCode: 'USD',
+            canCreate: true,
+            stockLocation: { id: '5' },
+        });
+        expect(locations).toHaveBeenCalledWith(
+            expect.objectContaining({ filter: { ownerStoreId: { eq: '2' } } }),
+            { global: '1' },
+        );
+    });
+
+    it('does not use a previous Store or an out-of-order response after a target change', async () => {
+        await render();
+        act(() => pricing.setCurrencyCode('EUR'));
+        act(() => pricing.setStore());
+        expect(pricing).toMatchObject({ needsStore: true, canCreate: false, currencyCode: undefined });
+        const delayed = Promise.withResolvers<ReturnType<typeof lists>>();
+        currencies.mockReturnValueOnce(delayed.promise);
+        act(() => pricing.setStore('1'));
+        await flush();
+        expect(pricing).toMatchObject({ loading: true, canCreate: false, currencyCode: undefined });
+        currencies.mockResolvedValue(lists(['USD']));
+        act(() => pricing.setStore('2'));
+        await flush();
+        delayed.resolve(lists(['EUR'], { ...store, storeId: '1' }));
+        await flush();
+        expect(pricing).toMatchObject({ currencyCode: 'USD', canCreate: true });
+        await pricing.createVariants({ input: [] });
+        expect(mutate).toHaveBeenCalledWith(
+            expect.anything(),
+            { input: [] },
+            { [uiConfig.api.storeHeaderKey]: '2' },
+        );
+        act(() => pricing.setShared());
+        await flush();
+        expect(pricing.sendsStock).toBe(false);
+    });
+
+    it.each([store, seller])('keeps the $kind owner even in All Stores', async target => {
+        owner = target;
+        currencies.mockResolvedValue(lists(['USD'], target));
+        await render();
+        expect(pricing).toMatchObject({ target, picksTarget: false, canCreate: true });
+        await pricing.createVariants({ input: [] });
+        const headers =
+            target.kind === 'STORE'
+                ? { [uiConfig.api.storeHeaderKey]: '2' }
+                : { [uiConfig.api.sellerHeaderKey]: '4' };
+        expect(mutate).toHaveBeenCalledWith(expect.anything(), { input: [] }, headers);
+        expect(locations).toHaveBeenCalledWith(expect.anything(), headers);
+    });
+
+    it('does not write stock for an ambiguous location or after stock access is lost', async () => {
+        owner = store;
+        locations.mockResolvedValue({ stockLocations: { totalItems: 2, items: [{ id: '5' }, { id: '6' }] } });
+        currencies.mockResolvedValue(lists(['EUR']));
+        await render();
+        expect(pricing).toMatchObject({ canCreate: true, sendsStock: false });
+        useAuth.mockReturnValue({ scopes: { global: permissions.slice(0, 3), stores: [] } });
+        await render();
+        expect(pricing.sendsStock).toBe(false);
+        expect(locations).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not promote a Store operator to a global editor or keep a revoked choice', async () => {
+        await render();
+        act(() => pricing.setCurrencyCode('EUR'));
+        expect(pricing.canCreate).toBe(true);
+        useScope.mockReturnValue({ scope: store, isGlobal: false });
+        useAuth.mockReturnValue({ scopes: { global: [], stores: [{ storeId: '2', permissions }] } });
+        await render();
+        expect(pricing).toMatchObject({ canCreate: false, denied: true, currencyCode: undefined });
+        expect(() => pricing.createVariants({ input: [] })).toThrow();
+        expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it('blocks an empty or incomplete result, then retries without a stale currency', async () => {
+        currencies.mockResolvedValueOnce(lists([]));
+        await render();
+        expect(pricing).toMatchObject({ currencyCode: undefined, canCreate: false, retry: undefined });
+        currencies.mockResolvedValueOnce(lists(['USD']));
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: ['variantPriceCurrencies'] });
+        });
+        await flush();
+        expect(pricing.canCreate).toBe(true);
+        currencies.mockResolvedValueOnce(lists([], store, 5));
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: ['variantPriceCurrencies'] });
+        });
+        await flush();
+        expect(pricing).toMatchObject({ canCreate: false, currencyCode: undefined });
+        currencies.mockResolvedValueOnce(lists(['EUR']));
+        act(() => pricing.retry?.());
+        await flush();
+        expect(pricing).toMatchObject({ currencyCode: 'EUR', canCreate: true });
     });
 });

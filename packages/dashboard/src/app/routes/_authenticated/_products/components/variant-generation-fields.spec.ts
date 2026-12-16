@@ -60,34 +60,36 @@ describe('resolveVariantLanguageCode', () => {
 describe('buildVariantPriceAndStock', () => {
     const fields = { price: '1250', stock: '4' };
 
-    it('sends a plain price and stock in a scope with a Market', () => {
-        expect(
-            buildVariantPriceAndStock(fields, {
-                currencyCode: 'EUR',
-                picksCurrency: false,
-                sendsStock: true,
-            }),
-        ).toEqual({ price: 1250, stockOnHand: 4 });
+    // OSS-1996 — leaving an amount blank must not make the product free.
+    it('omits empty amounts and keeps an explicit zero', () => {
+        const pricing = { currencyCode: 'USD', stockLocation: undefined } as const;
+        expect(buildVariantPriceAndStock({ price: '', stock: '' }, pricing)).toEqual({});
+        expect(buildVariantPriceAndStock({ price: '0', stock: '' }, pricing)).toEqual({
+            prices: [{ currencyCode: 'USD', price: 0 }],
+        });
     });
 
-    // A global context has no Market and no default StockLocation
-    it('sends the picked currency with the price, and no stock, in the global scope', () => {
-        expect(
-            buildVariantPriceAndStock(fields, {
-                currencyCode: 'USD',
-                picksCurrency: true,
-                sendsStock: false,
-            }),
-        ).toEqual({ prices: [{ currencyCode: 'USD', price: 1250 }] });
+    it('writes to a known stock location, including an explicit zero', () => {
+        const pricing = { currencyCode: 'EUR', stockLocation: { id: '2', name: 'Vienna' } } as const;
+        expect(buildVariantPriceAndStock(fields, pricing)).toEqual({
+            prices: [{ currencyCode: 'EUR', price: 1250 }],
+            stockLevels: [{ stockLocationId: '2', stockOnHand: 4 }],
+        });
+        expect(buildVariantPriceAndStock({ price: '', stock: '0' }, pricing)).toEqual({
+            stockLevels: [{ stockLocationId: '2', stockOnHand: 0 }],
+        });
+        expect(buildVariantPriceAndStock({ price: '', stock: '' }, pricing)).toEqual({});
+    });
+
+    it('sends the picked currency and omits stock when no location is known', () => {
+        expect(buildVariantPriceAndStock(fields, { currencyCode: 'USD', stockLocation: undefined })).toEqual({
+            prices: [{ currencyCode: 'USD', price: 1250 }],
+        });
     });
 
     it('sends no price while no currency is known', () => {
         expect(
-            buildVariantPriceAndStock(fields, {
-                currencyCode: undefined,
-                picksCurrency: true,
-                sendsStock: false,
-            }),
+            buildVariantPriceAndStock(fields, { currencyCode: undefined, stockLocation: undefined }),
         ).toEqual({});
     });
 });
