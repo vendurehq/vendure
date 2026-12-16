@@ -853,8 +853,8 @@ export class ProductVariantService {
         // (its owner Store, or an ALL Store for a global Product) lists the variant without a Listing
         // too. Any other Store with a row for the Product gets a Listing and the Product's options.
         // The owner check above has allowed the variant, so the user needs no permission in those
-        // Stores. Even without copies, writeBasePrices has priced a Store's Product in its owner
-        // Store when a global admin added the variant without a Store.
+        // Stores. For a Store-owned Product, `writeBasePrices` above writes any price supplied
+        // in a global request to the owner Store.
         const { ownerStoreId } = productOwner;
         const productStoreIds = unique([
             ...(await this.channelAssignmentService.getScopeIdsOfRows(ctx, Product, input.productId)),
@@ -1752,6 +1752,9 @@ export class ProductVariantService {
      * Adds the variants to the Store, as {@link ProductVariantService.addVariantsToStore} does,
      * without checking that they are not a Seller's. The caller has already checked that the user
      * may do it.
+     *
+     * When `createSingle()` sets `skipPriceCopy` to `true`, this method returns an empty array.
+     * `create()` loads the variants after all listings are in place.
      */
     private async addVariantsToStoreUnchecked(
         ctx: RequestContext,
