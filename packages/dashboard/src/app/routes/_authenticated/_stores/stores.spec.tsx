@@ -7,8 +7,9 @@ import {
     createRoute,
     createRouter,
     RouterProvider,
+    useNavigate,
 } from '@tanstack/react-router';
-import { act, type ComponentType } from 'react';
+import { act, type ComponentType, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -16,10 +17,11 @@ import { Route } from './stores.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { query, useScope, useUserSettings } = vi.hoisted(() => ({
+const { query, useScope, useUserSettings, list } = vi.hoisted(() => ({
     query: vi.fn(),
     useScope: vi.fn(),
     useUserSettings: vi.fn(),
+    list: { recordsDefaults: false },
 }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
 vi.mock('@/vdb/hooks/use-store-list-headers.js', () => ({ useStoreListHeaders: () => ({}) }));
@@ -29,12 +31,23 @@ vi.mock('@/vdb/hooks/use-local-format.js', () => ({ useLocalFormat: () => ({}) }
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({ permissionsLoaded: true, hasPermissions: () => true }),
 }));
-vi.mock('@/vdb/framework/page/list-page.js', () => ({ ListPage: () => <div>Store list</div> }));
+vi.mock('@/vdb/framework/page/list-page.js', () => ({ ListPage }));
 vi.mock('./components/store-bulk-actions.js', () => ({ DeleteStoresBulkAction: () => null }));
 
 const one = { items: [{ id: '7' }], totalItems: 1 };
 
-async function enter(path: string) {
+// Like the real list page, optionally record the default search on its own route on mount.
+function ListPage() {
+    const navigate = useNavigate({ from: '/stores' });
+    useEffect(() => {
+        if (list.recordsDefaults) {
+            void navigate({ search: (prev: object) => ({ ...prev, perPage: 10 }) as never, replace: true });
+        }
+    }, [navigate]);
+    return <div>Store list</div>;
+}
+
+async function enter(path: string, { slowStore = false } = {}) {
     const Page = Route.options.component as ComponentType & { preload?: () => Promise<void> };
     await Page.preload?.();
     const parent = createRootRoute();
@@ -51,6 +64,7 @@ async function enter(path: string) {
             createRoute({
                 getParentRoute: () => parent,
                 path: 'stores/$id',
+                loader: () => (slowStore ? new Promise(resolve => setTimeout(resolve, 20)) : undefined),
                 component: () => <div>Store</div>,
             }),
         ]),
@@ -86,6 +100,7 @@ describe('Stores navigation', () => {
         });
         useUserSettings.mockReturnValue({ settingsReady: true, settings: {} });
         query.mockReset().mockResolvedValue({ stores: one });
+        list.recordsDefaults = false;
     });
 
     it('replaces an ordinary visit for scoped staff so Back skips the redirect', async () => {
@@ -94,6 +109,14 @@ describe('Stores navigation', () => {
         expect(history.length).toBe(2);
         await act(async () => history.back());
         expect(history.location.pathname).toBe('/');
+    });
+
+    it('keeps the redirect while the Store loads, before the list records its defaults', async () => {
+        list.recordsDefaults = true;
+        const { history, container } = await enter('/stores', { slowStore: true });
+        await act(() => new Promise<void>(resolve => setTimeout(resolve, 40)));
+        expect(history.location.pathname).toBe('/stores/7');
+        expect(container.textContent).toBe('Store');
     });
 
     it.each(['list=true', 'page=2', 'perPage=25', 'filters=[]', 'search=shop', 'sort=code'])(

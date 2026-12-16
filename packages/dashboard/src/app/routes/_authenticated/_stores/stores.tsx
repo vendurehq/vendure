@@ -13,7 +13,7 @@ import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, Navigate, useLocation } from '@tanstack/react-router';
+import { createFileRoute, Link, Navigate, useRouterState } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
 import { DeleteStoresBulkAction } from './components/store-bulk-actions.js';
@@ -34,8 +34,14 @@ function StoreListPage() {
     const { scope, stores, isLoading } = useScope();
     const { settings, settingsReady } = useUserSettings();
     const { permissionsLoaded, hasPermissions } = usePermissions();
-    const ordinaryEntry = useLocation({
-        select: location => /\/stores\/?$/.test(location.pathname) && !location.searchStr && !location.hash,
+    // The router moves `location` as soon as a navigation starts, while this page is still
+    // mounted. Deciding on it would mount the list during the redirect, and the list would
+    // replace the redirect when it records its default search. Use the resolved location.
+    const ordinaryEntry = useRouterState({
+        select: ({ location, resolvedLocation }) => {
+            const entry = resolvedLocation ?? location;
+            return /\/stores\/?$/.test(entry.pathname) && !entry.searchStr && !entry.hash;
+        },
     });
     const headers = useStoreListHeaders();
     const filters = settings.tableSettings?.['store-list']?.columnFilters;
