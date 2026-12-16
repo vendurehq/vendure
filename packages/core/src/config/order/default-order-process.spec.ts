@@ -302,17 +302,20 @@ describe('DefaultOrderProcess fulfillment state checks', () => {
         },
     );
 
-    it('still enforces fulfillment-line checks for Regular and Seller Orders', async () => {
-        const sellerOrder = new Order({
-            id: 11,
-            type: OrderType.Seller,
-            lines: [new OrderLine({ id: 1, quantity: 1 })],
-            fulfillments: [],
-        });
+    it.each([OrderType.Regular, OrderType.Seller])(
+        'still enforces fulfillment-line checks for %s Orders',
+        async orderType => {
+            const order = new Order({
+                id: 11,
+                type: orderType,
+                lines: [new OrderLine({ id: 1, quantity: 1 })],
+                fulfillments: [],
+            });
 
-        const { result, getEntityOrThrow } = await transitionFulfillment(sellerOrder, 'Shipped');
+            const { result, getEntityOrThrow } = await transitionFulfillment(order, 'Shipped');
 
-        expect(getEntityOrThrow).toHaveBeenCalledTimes(1);
-        expect(result).toBe('message.cannot-transition-unless-all-order-items-shipped');
-    });
+            expect(getEntityOrThrow).toHaveBeenCalledTimes(1);
+            expect(result).toBe('message.cannot-transition-unless-all-order-items-shipped');
+        },
+    );
 });

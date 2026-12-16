@@ -47,10 +47,11 @@ export const multivendorOrderProcess: OrderProcess<any> = {
             });
             const aggregateOrder = await orderService.getAggregateOrder(storeCtx, order);
             if (aggregateOrder) {
+                const aggregateCtx = await requestContextService.forOrderMarket(storeCtx, aggregateOrder);
                 // This part is responsible for automatically updating the state of the aggregate Order
                 // based on the fulfillment state of all the associated seller Orders.
                 const otherSellerOrders = (
-                    await orderService.getSellerOrders(storeCtx, aggregateOrder)
+                    await orderService.getSellerOrders(aggregateCtx, aggregateOrder)
                 ).filter(so => !idsAreEqual(so.id, order.id));
 
                 const sellerOrderStates = [...otherSellerOrders.map(so => so.state), toState];
@@ -66,7 +67,7 @@ export const multivendorOrderProcess: OrderProcess<any> = {
                 }
                 if (targetState && targetState !== aggregateOrder.state) {
                     const result = await orderService.transitionToState(
-                        storeCtx,
+                        aggregateCtx,
                         aggregateOrder.id,
                         targetState,
                     );

@@ -447,10 +447,15 @@ describe('Multi-vendor orders', () => {
 
             // Bob marks his Fulfillment Delivered as Seller admin
             await asSellerAdmin('bob@example.com', bobsParts.sellerId);
-            await adminClient.query(transitFulfillmentDocument, {
-                id: firstFulfillmentId,
-                state: 'Delivered',
-            });
+            const { transitionFulfillmentToState: firstDelivered } = await adminClient.query(
+                transitFulfillmentDocument,
+                {
+                    id: firstFulfillmentId,
+                    state: 'Delivered',
+                },
+            );
+            fulfillmentGuard.assertSuccess(firstDelivered);
+            expect(firstDelivered.state).toBe('Delivered');
 
             await asSuperAdmin();
             const { order: afterFirstDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
@@ -460,10 +465,15 @@ describe('Multi-vendor orders', () => {
 
             // Alice marks her Fulfillment Delivered as Seller admin
             await asSellerAdmin('alice@example.com', alicesWares.sellerId);
-            await adminClient.query(transitFulfillmentDocument, {
-                id: secondFulfillmentId,
-                state: 'Delivered',
-            });
+            const { transitionFulfillmentToState: secondDelivered } = await adminClient.query(
+                transitFulfillmentDocument,
+                {
+                    id: secondFulfillmentId,
+                    state: 'Delivered',
+                },
+            );
+            fulfillmentGuard.assertSuccess(secondDelivered);
+            expect(secondDelivered.state).toBe('Delivered');
 
             await asSuperAdmin();
             const { order: afterAllDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
@@ -503,20 +513,31 @@ describe('Multi-vendor orders', () => {
                 .stockOnHand,
         };
 
+        const setAbsoluteStockOnHand = async (
+            variantNumericId: number,
+            locationId: number | string,
+            target: number,
+        ) => {
+            const current = (await stockLevelService.getStockLevel(ctx, variantNumericId, locationId))
+                .stockOnHand;
+            const delta = target - current;
+            if (delta !== 0) {
+                await stockLevelService.updateStockOnHandForLocation(
+                    ctx,
+                    variantNumericId,
+                    locationId,
+                    delta,
+                );
+            }
+            const updated = (await stockLevelService.getStockLevel(ctx, variantNumericId, locationId))
+                .stockOnHand;
+            expect(updated).toBe(target);
+        };
+
         try {
             // (a) Seller-exclusive stock: Store has 0 stock, Bob has 5
-            await stockLevelService.updateStockOnHandForLocation(
-                ctx,
-                sellerOnlyVariantNumericId,
-                storeLocation.id,
-                0,
-            );
-            await stockLevelService.updateStockOnHandForLocation(
-                ctx,
-                sellerOnlyVariantNumericId,
-                bobLocationId,
-                5,
-            );
+            await setAbsoluteStockOnHand(sellerOnlyVariantNumericId, storeLocation.id, 0);
+            await setAbsoluteStockOnHand(sellerOnlyVariantNumericId, bobLocationId, 5);
 
             await shopClient.asUserWithCredentials('trevor_donnelly96@hotmail.com', 'test');
             const { addItemToOrder: addedSellerOnly } = await shopClient.query(addItemToOrderDocument, {
@@ -558,18 +579,8 @@ describe('Multi-vendor orders', () => {
             orderResultGuard.assertSuccess(backToCart!);
 
             // Store has 3 stock, Bob has 4 stock (total 7 > either pool individually)
-            await stockLevelService.updateStockOnHandForLocation(
-                ctx,
-                mixedVariantNumericId,
-                storeLocation.id,
-                3,
-            );
-            await stockLevelService.updateStockOnHandForLocation(
-                ctx,
-                mixedVariantNumericId,
-                bobLocationId,
-                4,
-            );
+            await setAbsoluteStockOnHand(mixedVariantNumericId, storeLocation.id, 3);
+            await setAbsoluteStockOnHand(mixedVariantNumericId, bobLocationId, 4);
 
             const { addItemToOrder: addedShopLine } = await shopClient.query(addItemToOrderDocument, {
                 productVariantId: mixedVariantId,
@@ -608,30 +619,18 @@ describe('Multi-vendor orders', () => {
         } finally {
             await shopClient.query(transitionToStateDocument, { state: 'AddingItems' });
             await shopClient.query(removeAllOrderLinesDocument);
-            await stockLevelService.updateStockOnHandForLocation(
-                ctx,
+            await setAbsoluteStockOnHand(
                 sellerOnlyVariantNumericId,
                 storeLocation.id,
                 originalStock.sellerOnlyStore,
             );
-            await stockLevelService.updateStockOnHandForLocation(
-                ctx,
+            await setAbsoluteStockOnHand(
                 sellerOnlyVariantNumericId,
                 bobLocationId,
                 originalStock.sellerOnlyBob,
             );
-            await stockLevelService.updateStockOnHandForLocation(
-                ctx,
-                mixedVariantNumericId,
-                storeLocation.id,
-                originalStock.mixedStore,
-            );
-            await stockLevelService.updateStockOnHandForLocation(
-                ctx,
-                mixedVariantNumericId,
-                bobLocationId,
-                originalStock.mixedBob,
-            );
+            await setAbsoluteStockOnHand(mixedVariantNumericId, storeLocation.id, originalStock.mixedStore);
+            await setAbsoluteStockOnHand(mixedVariantNumericId, bobLocationId, originalStock.mixedBob);
         }
     });
 
