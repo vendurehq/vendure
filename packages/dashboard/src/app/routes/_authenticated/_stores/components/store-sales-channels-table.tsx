@@ -27,16 +27,26 @@ export function StoreSalesChannelsTable({
             <StoreSettingsList
                 list={channels}
                 empty={<Trans>No sales channels in this Store</Trans>}
-                restricted={<Trans>Ask a Store administrator to check the allowed and default Markets.</Trans>}
+                restricted={
+                    <Trans>Ask a Store administrator to check the allowed and default Markets.</Trans>
+                }
                 failed={<Trans>Could not load sales channels</Trans>}
             >
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead><Trans>Channel</Trans></TableHead>
-                            <TableHead><Trans>Default market</Trans></TableHead>
-                            <TableHead><Trans>Allowed markets</Trans></TableHead>
-                            <TableHead><Trans>Assortment</Trans></TableHead>
+                            <TableHead>
+                                <Trans>Channel</Trans>
+                            </TableHead>
+                            <TableHead>
+                                <Trans>Default market</Trans>
+                            </TableHead>
+                            <TableHead>
+                                <Trans>Allowed markets</Trans>
+                            </TableHead>
+                            <TableHead>
+                                <Trans>Assortment</Trans>
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -45,17 +55,26 @@ export function StoreSalesChannelsTable({
                                 <TableCell className="whitespace-normal wrap-anywhere">
                                     <DataTableRowLink
                                         render={
-                                            <Link to="/sales-channels/$id" params={{ id: channel.id }} search={{ variantId }} preload={false} />
+                                            <Link
+                                                to="/sales-channels/$id"
+                                                params={{ id: channel.id }}
+                                                search={{ variantId }}
+                                                preload={false}
+                                            />
                                         }
                                     >
                                         {channel.code}
                                     </DataTableRowLink>
                                     {channel.isDefault && (
-                                        <div className="text-muted-foreground"><Trans>Store default</Trans></div>
+                                        <div className="text-muted-foreground">
+                                            <Trans>Store default</Trans>
+                                        </div>
                                     )}
                                 </TableCell>
                                 <TableCell className="whitespace-normal wrap-anywhere">
-                                    {channelDefault(channel, defaultMarket)?.code ?? <Trans>First allowed Market</Trans>}
+                                    {channelDefault(channel, defaultMarket)?.code ?? (
+                                        <Trans>First allowed Market</Trans>
+                                    )}
                                 </TableCell>
                                 <TableCell className="whitespace-normal wrap-anywhere">
                                     {channel.allowedMarkets.length ? (
@@ -86,7 +105,13 @@ export function StoreSalesChannelsTable({
                             <Button
                                 variant="outline"
                                 size="sm"
-                                render={<Link to="/sales-channels/$id" params={{ id: 'new' }} search={{ storeId, variantId }} />}
+                                render={
+                                    <Link
+                                        to="/sales-channels/$id"
+                                        params={{ id: 'new' }}
+                                        search={{ storeId, variantId }}
+                                    />
+                                }
                             >
                                 <PlusIcon />
                                 <Trans>Add sales channel</Trans>

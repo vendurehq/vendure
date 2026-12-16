@@ -159,8 +159,8 @@ function SalesChannelDetailPage() {
                             label={<Trans>Default market</Trans>}
                             description={
                                 <Trans>
-                                    Choose an allowed Market for visits without a Market code. Leave blank
-                                    to use the Store default if allowed, or the first allowed Market.
+                                    Choose an allowed Market for visits without a Market code. Leave blank to
+                                    use the Store default if allowed, or the first allowed Market.
                                 </Trans>
                             }
                             render={({ field }) => (
@@ -218,7 +218,9 @@ function SalesChannelDetailPage() {
                         <LoadingState variant="spinner" label={<Trans>Loading markets…</Trans>} />
                     ) : markets.hasMore && !markets.error ? (
                         <Button type="button" variant="outline" size="sm" onClick={markets.loadMore}>
-                            <Trans>Load more markets to edit ({markets.items.length} of {markets.total})</Trans>
+                            <Trans>
+                                Load more markets to edit ({markets.items.length} of {markets.total})
+                            </Trans>
                         </Button>
                     ) : !markets.complete ? (
                         <ErrorState
@@ -264,7 +266,13 @@ function SalesChannelDetailPage() {
                         <div className="flex flex-col gap-3 text-sm">
                             <PermissionGuard requires={['ReadStore']}>
                                 <TextLink
-                                    render={<Link to="/stores/$id" params={{ id: storeId }} search={{ variantId }} />}
+                                    render={
+                                        <Link
+                                            to="/stores/$id"
+                                            params={{ id: storeId }}
+                                            search={{ variantId }}
+                                        />
+                                    }
                                 >
                                     <Trans>Open the Store</Trans>
                                 </TextLink>

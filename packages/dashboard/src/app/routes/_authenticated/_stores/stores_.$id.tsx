@@ -106,12 +106,14 @@ function StoreDetailPage() {
                 <PageBlock
                     column="main"
                     blockId="main-form"
-                    description={creatingNewEntity ? (
-                        <Trans>
-                            Create a Store for separate orders and teams. For a new web shop, app or till
-                            that shares them, add a sales channel to the existing Store.
-                        </Trans>
-                    ) : undefined}
+                    description={
+                        creatingNewEntity ? (
+                            <Trans>
+                                Create a Store for separate orders and teams. For a new web shop, app or till
+                                that shares them, add a sales channel to the existing Store.
+                            </Trans>
+                        ) : undefined
+                    }
                 >
                     <DetailFormGrid>
                         <FormFieldWrapper
@@ -182,8 +184,8 @@ function StoreDetailPage() {
                             description={
                                 form.watch('globalCatalog') === 'ALL' ? (
                                     <Trans>
-                                        Includes current and future global products and collections automatically.
-                                        Items paused in this Store stay paused.
+                                        Includes current and future global products and collections
+                                        automatically. Items paused in this Store stay paused.
                                     </Trans>
                                 ) : (
                                     <Trans>
@@ -284,7 +286,9 @@ function StoreDetailPage() {
                                 <TextLink render={<Link to="/stock-locations" />}>Stock locations</TextLink>.
                             </Trans>
                         ) : (
-                            <Trans>Ask a Store administrator to assign shared or separate stock locations.</Trans>
+                            <Trans>
+                                Ask a Store administrator to assign shared or separate stock locations.
+                            </Trans>
                         )
                     }
                 >
@@ -322,22 +326,38 @@ function StoreDetailPage() {
                 {entity ? (
                     <>
                         <PageBlock column="main" blockId="store-markets" title={<Trans>Markets</Trans>}>
-                            <StoreMarketsTable storeId={entity.id} defaultMarketId={entity.defaultMarket.id} variantId={variantId} />
+                            <StoreMarketsTable
+                                storeId={entity.id}
+                                defaultMarketId={entity.defaultMarket.id}
+                                variantId={variantId}
+                            />
                         </PageBlock>
                         <PageBlock
                             column="main"
                             blockId="store-sales-channels"
                             title={<Trans>Sales channels</Trans>}
-                            description={<Trans>Connect a web shop, app or till that shares this Store's orders and team.</Trans>}
+                            description={
+                                <Trans>
+                                    Connect a web shop, app or till that shares this Store's orders and team.
+                                </Trans>
+                            }
                         >
-                            <StoreSalesChannelsTable storeId={entity.id} defaultMarket={entity.defaultMarket} variantId={variantId} />
+                            <StoreSalesChannelsTable
+                                storeId={entity.id}
+                                defaultMarket={entity.defaultMarket}
+                                variantId={variantId}
+                            />
                         </PageBlock>
                         <PageBlock
                             column="side"
                             blockId="store-default-market"
                             title={<Trans>Default market</Trans>}
                         >
-                            <StoreDefaultMarket storeId={entity.id} market={entity.defaultMarket} variantId={variantId} />
+                            <StoreDefaultMarket
+                                storeId={entity.id}
+                                market={entity.defaultMarket}
+                                variantId={variantId}
+                            />
                         </PageBlock>
                     </>
                 ) : null}

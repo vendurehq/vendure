@@ -133,7 +133,10 @@ describe('Store Market and channel settings', () => {
         query.mockImplementation((_document, { options }) => ({
             store,
             markets: {
-                items: [{ ...market, countries: [germany] }, { ...market, ...at, countries: [austria] }],
+                items: [
+                    { ...market, countries: [germany] },
+                    { ...market, ...at, countries: [austria] },
+                ],
                 totalItems: 2,
             },
             salesChannels: { items: [options.skip ? pos : { ...web, allowedMarkets: [de] }], totalItems: 2 },
@@ -143,7 +146,9 @@ describe('Store Market and channel settings', () => {
         expect(screen.queryByText('No channel allows this Market')).toBeNull();
         await act(async () => screen.getByRole('button', { name: 'Load more' }).click());
         await flush();
-        expect(screen.getByText('No channel allows this Market').closest('tr')?.textContent).toContain('Austria');
+        expect(screen.getByText('No channel allows this Market').closest('tr')?.textContent).toContain(
+            'Austria',
+        );
         expect(query).toHaveBeenCalledTimes(3);
     });
 
@@ -151,7 +156,10 @@ describe('Store Market and channel settings', () => {
         query.mockResolvedValue({
             store,
             markets: {
-                items: [{ ...market, countries: [germany] }, { ...market, ...at, countries: [austria] }],
+                items: [
+                    { ...market, countries: [germany] },
+                    { ...market, ...at, countries: [austria] },
+                ],
                 totalItems: 2,
             },
             salesChannels: { items: [{ ...web, defaultMarket: at }], totalItems: 1 },

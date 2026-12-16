@@ -117,7 +117,10 @@ function MarketDetailPage() {
                             name="currencyCode"
                             label={<Trans>Currency</Trans>}
                             description={
-                                <Trans>Markets in the same currency can share a base price. A price list applies to the whole Market.</Trans>
+                                <Trans>
+                                    Markets in the same currency can share a base price. A price list applies
+                                    to the whole Market.
+                                </Trans>
                             }
                             render={({ field }) => (
                                 <CurrencySelector
@@ -263,14 +266,25 @@ function MarketDetailPage() {
                             {hasPermissions(['ReadStore']) ? (
                                 <p className="text-foreground-secondary">
                                     <Trans>
-                                        <TextLink render={<Link to="/stores/$id" params={{ id: entity.storeId }} search={{ variantId }} />}>
+                                        <TextLink
+                                            render={
+                                                <Link
+                                                    to="/stores/$id"
+                                                    params={{ id: entity.storeId }}
+                                                    search={{ variantId }}
+                                                />
+                                            }
+                                        >
                                             Open the Store
                                         </TextLink>{' '}
-                                        to check which sales channels allow this Market and which use it by default.
+                                        to check which sales channels allow this Market and which use it by
+                                        default.
                                     </Trans>
                                 </p>
                             ) : (
-                                <Trans>Ask a Store administrator to check the sales channels for this Market.</Trans>
+                                <Trans>
+                                    Ask a Store administrator to check the sales channels for this Market.
+                                </Trans>
                             )}
                             <StorefrontCheck />
                             <ReturnToVariant variantId={variantId} />

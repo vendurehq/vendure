@@ -57,7 +57,9 @@ export function StoreSettingsList({
             {children}
             {list.hasMore && (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                    <Trans>Showing {shown} of {total}</Trans>
+                    <Trans>
+                        Showing {shown} of {total}
+                    </Trans>
                     <Button
                         type="button"
                         variant="outline"
@@ -164,14 +166,22 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
                         <>
                             {storeGaps.length > 0 && (
                                 <div>
-                                    <p className="font-medium"><Trans>Store prices</Trans></p>
-                                    {storeGaps.map(finding => <p key={finding.message}>{finding.message}</p>)}
+                                    <p className="font-medium">
+                                        <Trans>Store prices</Trans>
+                                    </p>
+                                    {storeGaps.map(finding => (
+                                        <p key={finding.message}>{finding.message}</p>
+                                    ))}
                                 </div>
                             )}
                             {sellerGaps.length > 0 && (
                                 <div>
-                                    <p className="font-medium"><Trans>Seller offers</Trans></p>
-                                    {sellerGaps.map(finding => <p key={finding.message}>{finding.message}</p>)}
+                                    <p className="font-medium">
+                                        <Trans>Seller offers</Trans>
+                                    </p>
+                                    {sellerGaps.map(finding => (
+                                        <p key={finding.message}>{finding.message}</p>
+                                    ))}
                                 </div>
                             )}
                             {failed ? (

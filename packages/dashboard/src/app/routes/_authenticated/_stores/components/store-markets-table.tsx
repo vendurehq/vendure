@@ -34,28 +34,48 @@ export function StoreMarketsTable({
                 <Table>
                     <TableHeader>
                         <TableRow>
-                            <TableHead><Trans>Market</Trans></TableHead>
-                            <TableHead><Trans>Countries</Trans></TableHead>
-                            <TableHead><Trans>Tax</Trans></TableHead>
-                            <TableHead><Trans>Sales channels</Trans></TableHead>
+                            <TableHead>
+                                <Trans>Market</Trans>
+                            </TableHead>
+                            <TableHead>
+                                <Trans>Countries</Trans>
+                            </TableHead>
+                            <TableHead>
+                                <Trans>Tax</Trans>
+                            </TableHead>
+                            <TableHead>
+                                <Trans>Sales channels</Trans>
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {markets.items.map(market => {
-                            const connected = channels.items.filter(channel => allowsMarket(channel, market.id));
+                            const connected = channels.items.filter(channel =>
+                                allowsMarket(channel, market.id),
+                            );
                             return (
                                 <TableRow key={market.id} className="group/row">
                                     <TableCell className="whitespace-normal wrap-anywhere">
                                         <DataTableRowLink
                                             render={
-                                                <Link to="/markets/$id" params={{ id: market.id }} search={{ variantId }} preload={false} />
+                                                <Link
+                                                    to="/markets/$id"
+                                                    params={{ id: market.id }}
+                                                    search={{ variantId }}
+                                                    preload={false}
+                                                />
                                             }
                                         >
                                             {market.code}
                                         </DataTableRowLink>
                                         <div className="text-muted-foreground">
                                             {market.currencyCode}
-                                            {market.id === defaultMarketId && <> · <Trans>Store default</Trans></>}
+                                            {market.id === defaultMarketId && (
+                                                <>
+                                                    {' '}
+                                                    · <Trans>Store default</Trans>
+                                                </>
+                                            )}
                                         </div>
                                     </TableCell>
                                     <TableCell className="whitespace-normal wrap-anywhere">
@@ -65,11 +85,17 @@ export function StoreMarketsTable({
                                             <Trans>All countries</Trans>
                                         )}
                                         {!market.defaultShippingZone && (
-                                            <div><Trans>No shipping zone</Trans></div>
+                                            <div>
+                                                <Trans>No shipping zone</Trans>
+                                            </div>
                                         )}
                                     </TableCell>
                                     <TableCell className="whitespace-normal wrap-anywhere">
-                                        {market.pricesIncludeTax ? <Trans>Included</Trans> : <Trans>Excluded</Trans>}
+                                        {market.pricesIncludeTax ? (
+                                            <Trans>Included</Trans>
+                                        ) : (
+                                            <Trans>Excluded</Trans>
+                                        )}
                                         {market.taxCountryCode && ` · ${market.taxCountryCode}`}
                                         <div className="text-muted-foreground">
                                             {market.defaultTaxZone?.name ?? <Trans>No tax zone</Trans>}
@@ -106,9 +132,15 @@ export function StoreMarketsTable({
                             <Trans>Countries in one Market share its prices and settings.</Trans>
                         )}{' '}
                         {canCreate ? (
-                            <Trans>Add a separate Market to set a different local price, even in the same currency.</Trans>
+                            <Trans>
+                                Add a separate Market to set a different local price, even in the same
+                                currency.
+                            </Trans>
                         ) : (
-                            <Trans>Ask a Store administrator to create a separate Market for a different local price.</Trans>
+                            <Trans>
+                                Ask a Store administrator to create a separate Market for a different local
+                                price.
+                            </Trans>
                         )}
                     </p>
                     <div className="flex flex-wrap items-center gap-3">
@@ -116,7 +148,13 @@ export function StoreMarketsTable({
                             <Button
                                 variant="outline"
                                 size="sm"
-                                render={<Link to="/markets/$id" params={{ id: 'new' }} search={{ storeId, variantId }} />}
+                                render={
+                                    <Link
+                                        to="/markets/$id"
+                                        params={{ id: 'new' }}
+                                        search={{ storeId, variantId }}
+                                    />
+                                }
                             >
                                 <PlusIcon />
                                 <Trans>Add market</Trans>

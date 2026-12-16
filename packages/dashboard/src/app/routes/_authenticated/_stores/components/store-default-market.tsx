@@ -23,10 +23,14 @@ export function StoreDefaultMarket({ market, storeId, variantId }: Readonly<Stor
         <div className="flex flex-col gap-2 text-sm" data-testid="store-default-market">
             <p>
                 {canOpen ? (
-                    <TextLink render={<Link to="/markets/$id" params={{ id: market.id }} search={{ variantId }} />}>
+                    <TextLink
+                        render={<Link to="/markets/$id" params={{ id: market.id }} search={{ variantId }} />}
+                    >
                         {market.code}
                     </TextLink>
-                ) : market.code}{' '}
+                ) : (
+                    market.code
+                )}{' '}
                 ({market.currencyCode})
             </p>
             <p className="text-muted-foreground">

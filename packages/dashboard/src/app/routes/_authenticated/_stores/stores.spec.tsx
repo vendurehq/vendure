@@ -48,7 +48,11 @@ async function enter(path: string) {
                 validateSearch: Route.options.validateSearch,
                 component: () => <Page />,
             }),
-            createRoute({ getParentRoute: () => parent, path: 'stores/$id', component: () => <div>Store</div> }),
+            createRoute({
+                getParentRoute: () => parent,
+                path: 'stores/$id',
+                component: () => <div>Store</div>,
+            }),
         ]),
         history,
     });
@@ -75,7 +79,11 @@ async function enter(path: string) {
 
 describe('Stores navigation', () => {
     beforeEach(() => {
-        useScope.mockReturnValue({ stores: one, scope: { kind: 'STORE', storeId: '7' }, store: one.items[0] });
+        useScope.mockReturnValue({
+            stores: one,
+            scope: { kind: 'STORE', storeId: '7' },
+            store: one.items[0],
+        });
         useUserSettings.mockReturnValue({ settingsReady: true, settings: {} });
         query.mockReset().mockResolvedValue({ stores: one });
     });
