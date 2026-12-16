@@ -669,6 +669,27 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="marketcurrencycodes"></a>
+
+## marketCurrencyCodes
+
+<GraphQLDoc
+  type="query"
+  typeName="marketCurrencyCodes"
+  typeLinks={{
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+  }}
+>
+{`"""
+The distinct currencies of the current Store's Markets, in ascending code order. In a global
+context this includes all Stores the administrator covers. A Seller context returns an empty
+list. Since 4.0.0
+"""
+type Query {
+  marketCurrencyCodes: [CurrencyCode!]!
+}`}
+</GraphQLDoc>
+
 <a name="markets"></a>
 
 ## markets
