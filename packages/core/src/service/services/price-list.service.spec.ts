@@ -206,6 +206,17 @@ function createHarness(options: HarnessOptions = {}) {
         productVariantService as any,
         {} as any,
         new RequestContextCacheService(),
+        {
+            customFields: {
+                PriceListEntry: relationCustomFieldDbNames.map(dbName => ({
+                    name: dbName
+                        .replace(/^customFields/, '')
+                        .replace(/Id$/, '')
+                        .replace(/^./, c => c.toLowerCase()),
+                    type: 'relation',
+                })),
+            },
+        } as any,
     );
 
     const ctx = {
@@ -345,10 +356,10 @@ describe('PriceListService.upsertEntries()', () => {
         // updateRelations is only called for inputs that carry customFields (entries 1 and 3)
         expect(customFieldRelationService.updateRelations).toHaveBeenCalledTimes(2);
         expect(result.map(e => e.productVariantId)).toEqual([1, 2, 3]);
-        // Saving a relation sets updatedAt again, so those entries get the upsert's updatedAt back
+        // Saving a relation sets updatedAt again, so only entry 1, which sets one, gets the
+        // upsert's updatedAt back
         expect(updateCalls).toEqual([
             { criteria: { id: result[0].id }, values: { updatedAt: result[0].updatedAt } },
-            { criteria: { id: result[2].id }, values: { updatedAt: result[2].updatedAt } },
         ]);
         expect(result[0].updatedAt).toBeInstanceOf(Date);
     });
@@ -430,6 +441,7 @@ describe('PriceListService DataLoader batching & deleteEntries chunking', () => 
             productVariantService as any,
             {} as any,
             new RequestContextCacheService(),
+            {} as any,
         );
         const ctx = {
             apiType: 'admin',
@@ -502,6 +514,7 @@ describe('PriceListService DataLoader batching & deleteEntries chunking', () => 
             {} as any,
             {} as any,
             new RequestContextCacheService(),
+            {} as any,
         );
         const ctx = {
             apiType: 'admin',

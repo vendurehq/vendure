@@ -15,6 +15,7 @@ import {
     UpdatePriceListInput,
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { getGraphQlInputName } from '@vendure/common/lib/shared-utils';
 import DataLoader from 'dataloader';
 import { In, IsNull, Repository } from 'typeorm';
 
@@ -25,6 +26,7 @@ import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import { ConfigService } from '../../config/config.service';
 import { applyOwnerFilter } from '../../connection/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
@@ -161,6 +163,7 @@ export class PriceListService {
         private productVariantService: ProductVariantService,
         private listingService: ListingService,
         private requestContextCache: RequestContextCacheService,
+        private configService: ConfigService,
     ) {}
 
     /**
@@ -596,9 +599,11 @@ export class PriceListService {
             }
             if (input.customFields) {
                 await this.customFieldRelationService.updateRelations(ctx, PriceListEntry, input, entry);
-                // Saving a relation sets updatedAt to CURRENT_TIMESTAMP, which may be in whole
-                // seconds, so the entry gets the updatedAt of the upsert back
-                await repository.update({ id: entry.id }, { updatedAt: entry.updatedAt });
+                if (this.setsRelationCustomField(input.customFields)) {
+                    // Saving a relation sets updatedAt to CURRENT_TIMESTAMP, which may be in whole
+                    // seconds, so the entry gets the updatedAt of the upsert back
+                    await repository.update({ id: entry.id }, { updatedAt: entry.updatedAt });
+                }
             }
             saved.push(entry);
         }
@@ -773,9 +778,11 @@ export class PriceListService {
                     entry,
                     new PriceListEntry({ id }),
                 );
-                // Saving a relation sets updatedAt to CURRENT_TIMESTAMP, which may be in whole
-                // seconds, so the entry gets its own updatedAt back
-                await repository.update({ id }, { updatedAt });
+                if (this.setsRelationCustomField(entry.customFields)) {
+                    // Saving a relation sets updatedAt to CURRENT_TIMESTAMP, which may be in whole
+                    // seconds, so the entry gets its own updatedAt back
+                    await repository.update({ id }, { updatedAt });
+                }
             }
         }
 
@@ -932,6 +939,16 @@ export class PriceListService {
             throw e;
         }
         return undefined;
+    }
+
+    /**
+     * Whether the custom fields input sets a relation custom field. `CustomFieldRelationService`
+     * saves one with the entry, which sets the entry's updatedAt to CURRENT_TIMESTAMP.
+     */
+    private setsRelationCustomField(customFields: Record<string, any>): boolean {
+        return (this.configService.customFields.PriceListEntry ?? []).some(
+            field => field.type === 'relation' && customFields[getGraphQlInputName(field)] !== undefined,
+        );
     }
 
     /**
