@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
     availabilityRows,
+    MAX_INITIAL_STORE_CHECKS,
     previewSelections,
+    storesToCheck,
     type AvailabilityChannel,
     type AvailabilityStore,
     type PreviewResult,
@@ -132,12 +134,36 @@ describe('availabilityRows', () => {
         expect(rows.map(row => row.outcome.kind)).toEqual(['unknown', 'unknown']);
     });
 
-    it('shows one row for a Store that does not have the variant, or has no Market', () => {
-        expect(availabilityRows(store({ status: 'NOT_LISTED' }), [])).toEqual([
-            { key: 'eu:store', channels: [], outcome: { kind: 'not-in-store' } },
-        ]);
+    it('shows one row for a Store that has no Market', () => {
         expect(
             availabilityRows(store({ markets: { items: [], totalItems: 0 } }), []).map(row => row.outcome),
         ).toEqual([{ kind: 'no-market' }]);
+    });
+});
+
+describe('storesToCheck', () => {
+    const stores = Array.from({ length: 21 }, (_, i) => ({
+        id: `s${i}`,
+        status: i % 4 === 3 ? ('NOT_LISTED' as const) : i % 4 === 2 ? ('PAUSED' as const) : ('LISTED' as const),
+    }));
+
+    it('checks at most 5 Stores that have the variant when the card opens', () => {
+        expect(MAX_INITIAL_STORE_CHECKS).toBe(5);
+        expect([...storesToCheck(stores, new Set())]).toEqual(['s0', 's1', 's2', 's4', 's5']);
+    });
+
+    it('checks a further Store once the merchant opens it, and never one without the variant', () => {
+        expect([...storesToCheck(stores, new Set(['s20', 's3']))]).toEqual([
+            's0',
+            's1',
+            's2',
+            's4',
+            's5',
+            's20',
+        ]);
+    });
+
+    it('checks the one Store of a Store scope at once', () => {
+        expect([...storesToCheck([{ id: 'eu', status: 'LISTED' }], new Set())]).toEqual(['eu']);
     });
 });

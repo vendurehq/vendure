@@ -1,11 +1,16 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/dom';
+import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+    variantAvailabilityPreviewDocument,
+    variantAvailabilityStoreDocument,
+    variantAvailabilityStoresDocument,
+} from './use-variant-availability.js';
 import { VariantAvailability } from './variant-availability.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -20,11 +25,7 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({ scope: { kind: role.scope, storeId: 'eu' }, isLoading: false }),
 }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
-    usePermissions: () => ({
-        permissionsLoaded: true,
-        hasPermissions: () => role.permissions,
-        hasGlobalPermissions: () => role.permissions && role.scope === 'GLOBAL',
-    }),
+    usePermissions: () => ({ permissionsLoaded: true, hasPermissions: () => role.permissions }),
 }));
 // Each link shows where it leads, so a test can read the fix it offers.
 vi.mock('@tanstack/react-router', () => ({
@@ -55,54 +56,31 @@ vi.mock('@tanstack/react-router', () => ({
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 
 const web = { id: 'web', code: 'web', isDefault: true, allowedMarkets: [] };
-const stores = {
-    totalItems: 3,
-    items: [
-        {
-            status: 'LISTED',
-            store: {
-                id: 'eu',
-                code: 'europe',
-                markets: {
-                    totalItems: 4,
-                    items: [
-                        { id: 'fr', code: 'france', currencyCode: 'EUR' },
-                        { id: 'ch', code: 'switzerland', currencyCode: 'CHF' },
-                        { id: 'at', code: 'austria', currencyCode: 'EUR' },
-                        { id: 'gb', code: 'uk', currencyCode: 'GBP' },
-                    ],
-                },
-                salesChannels: {
-                    totalItems: 1,
-                    items: [
-                        {
-                            ...web,
-                            allowedMarkets: ['fr', 'ch', 'at'].map(id => ({ id, code: id })),
-                        },
-                    ],
-                },
-            },
+const market = (id: string, code: string, currencyCode: string) => ({ id, code, currencyCode });
+const details: Record<string, unknown> = {
+    eu: {
+        id: 'eu',
+        markets: {
+            totalItems: 4,
+            items: [
+                market('fr', 'france', 'EUR'),
+                market('ch', 'switzerland', 'CHF'),
+                market('at', 'austria', 'EUR'),
+                market('gb', 'uk', 'GBP'),
+            ],
         },
-        {
-            status: 'NOT_LISTED',
-            store: {
-                id: 'us',
-                code: 'americas',
-                markets: { totalItems: 1, items: [{ id: 'us', code: 'usa', currencyCode: 'USD' }] },
-                salesChannels: { totalItems: 1, items: [web] },
-            },
+        salesChannels: {
+            totalItems: 1,
+            items: [{ ...web, allowedMarkets: ['fr', 'ch', 'at'].map(id => ({ id, code: id })) }],
         },
-        {
-            status: 'LISTED',
-            store: {
-                id: 'no',
-                code: 'nordics',
-                markets: { totalItems: 1, items: [{ id: 'se', code: 'sweden', currencyCode: 'SEK' }] },
-                salesChannels: { totalItems: 1, items: [web] },
-            },
-        },
-    ],
+    },
+    no: {
+        id: 'no',
+        markets: { totalItems: 1, items: [market('se', 'sweden', 'SEK')] },
+        salesChannels: { totalItems: 1, items: [web] },
+    },
 };
+let listings: Array<{ status: string; store: { id: string; code: string } }>;
 
 function preview(marketId: string, current: Record<string, unknown>) {
     return { marketId, salesChannelId: 'web', current };
@@ -111,6 +89,8 @@ function preview(marketId: string, current: Record<string, unknown>) {
 function forbidden() {
     return Object.assign(new Error('Forbidden'), { extensions: { code: 'FORBIDDEN' } });
 }
+
+const calls = (document: unknown) => query.mock.calls.filter(([d]) => d === document);
 
 // OSS-2004: explain on the variant page why the variant cannot sell, and link to the fix
 describe('VariantAvailability', () => {
@@ -121,17 +101,31 @@ describe('VariantAvailability', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         Object.assign(role, { permissions: true, scope: 'GLOBAL' });
+        listings = [
+            { status: 'LISTED', store: { id: 'eu', code: 'europe' } },
+            { status: 'NOT_LISTED', store: { id: 'us', code: 'americas' } },
+            { status: 'NOT_LISTED', store: { id: 'ap', code: 'asia' } },
+            { status: 'LISTED', store: { id: 'no', code: 'nordics' } },
+        ];
         container = document.createElement('div');
         document.body.append(container);
         root = createRoot(container);
         client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        query.mockImplementation(async (_document: unknown, variables: Record<string, any>) => {
-            if (variables.id) {
-                return { productVariantStoreListings: stores };
+        query.mockImplementation(async (document: unknown, variables: Record<string, any>) => {
+            if (document === variantAvailabilityStoresDocument) {
+                return { productVariantStoreListings: { totalItems: listings.length, items: listings } };
+            }
+            if (document === variantAvailabilityStoreDocument) {
+                return { store: details[variables.id] ?? { ...details.no, id: variables.id } };
             }
             const { selections } = variables.input;
             if (selections[0].storeId === 'no') {
                 throw forbidden();
+            }
+            if (selections[0].storeId !== 'eu') {
+                return {
+                    previewBuyerPrices: [preview('se', { status: 'PRICED', isPurchasable: true })],
+                };
             }
             return {
                 previewBuyerPrices: [
@@ -167,8 +161,11 @@ describe('VariantAvailability', () => {
     it('previews each Market of each Store that has the variant, as a guest of the shop', async () => {
         await render();
         await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());
-        const previews = query.mock.calls.filter(([, variables]) => variables.input);
-        expect(previews.map(([, variables]) => variables.input)).toEqual([
+        expect(calls(variantAvailabilityStoreDocument).map(([, variables]) => variables.id)).toEqual([
+            'eu',
+            'no',
+        ]);
+        expect(calls(variantAvailabilityPreviewDocument).map(([, variables]) => variables.input)).toEqual([
             {
                 selections: ['fr', 'ch', 'at'].map(marketId => ({
                     productVariantId: 'v1',
@@ -213,12 +210,16 @@ describe('VariantAvailability', () => {
         );
     });
 
-    it('links a Store without the variant to the Stores card', async () => {
+    it('names the Stores without the variant in one row, and checks none of them', async () => {
         await render();
-        await waitFor(() => expect(row('availability-row-americas-store')).toBeTruthy());
-        expect(link('availability-row-americas-store', 'List it under Stores').getAttribute('href')).toBe(
+        await waitFor(() => expect(row('availability-not-listed')).toBeTruthy());
+        expect(row('availability-not-listed').textContent).toContain('americas, asia');
+        expect(link('availability-not-listed', 'List it under Stores').getAttribute('href')).toBe(
             '/product-variants/v1#variant-stores',
         );
+        const checked = calls(variantAvailabilityStoreDocument).map(([, variables]) => variables.id);
+        expect(checked).not.toContain('us');
+        expect(checked).not.toContain('ap');
     });
 
     it('shows a refused Store as an access problem, and the other Stores still', async () => {
@@ -226,12 +227,59 @@ describe('VariantAvailability', () => {
         await waitFor(() => expect(screen.getByTestId('availability-forbidden-nordics')).toBeTruthy());
         expect(screen.queryByTestId('availability-row-nordics-sweden')).toBeNull();
         expect(row('availability-row-europe-france')).toBeTruthy();
-        expect(query.mock.calls.filter(([, variables]) => variables.input?.selections[0].storeId === 'no'))
-            .toHaveLength(1);
+        expect(
+            calls(variantAvailabilityPreviewDocument).filter(
+                ([, variables]) => variables.input.selections[0].storeId === 'no',
+            ),
+        ).toHaveLength(1);
+    });
+
+    it('checks 5 Stores at first, and another when the merchant asks for it', async () => {
+        listings = Array.from({ length: 7 }, (_, i) => ({
+            status: 'LISTED',
+            store: { id: `s${i}`, code: `store-${i}` },
+        }));
+        await render();
+        await waitFor(() => expect(row('availability-row-store-4-sweden')).toBeTruthy());
+        expect(calls(variantAvailabilityStoreDocument)).toHaveLength(5);
+        expect(calls(variantAvailabilityPreviewDocument)).toHaveLength(5);
+        expect(row('availability-unchecked-store-5')).toBeTruthy();
+        expect(row('availability-unchecked-store-6')).toBeTruthy();
+
+        await act(async () => {
+            fireEvent.click(within(row('availability-unchecked-store-6')).getByRole('button', { name: 'Check store-6' }));
+        });
+        await waitFor(() => expect(row('availability-row-store-6-sweden')).toBeTruthy());
+        expect(calls(variantAvailabilityStoreDocument).map(([, variables]) => variables.id)).toEqual([
+            's0',
+            's1',
+            's2',
+            's3',
+            's4',
+            's6',
+        ]);
+        expect(row('availability-unchecked-store-5')).toBeTruthy();
+    });
+
+    it('reads in the Store of a Store scope, not in the global scope', async () => {
+        role.scope = 'STORE';
+        listings = [{ status: 'LISTED', store: { id: 'eu', code: 'europe' } }];
+        await render();
+        await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());
+        for (const [, , headers] of query.mock.calls) {
+            expect(headers).not.toEqual({ global: '1' });
+        }
     });
 
     it('asks nothing of the server when the role cannot run the check', async () => {
         role.permissions = false;
+        await render();
+        expect(screen.getByText('Your role cannot check where this variant sells.')).toBeTruthy();
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    it('asks nothing of the server in a Seller scope', async () => {
+        role.scope = 'SELLER';
         await render();
         expect(screen.getByText('Your role cannot check where this variant sells.')).toBeTruthy();
         expect(query).not.toHaveBeenCalled();
