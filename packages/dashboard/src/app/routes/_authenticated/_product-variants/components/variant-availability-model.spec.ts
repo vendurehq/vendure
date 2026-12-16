@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+    availabilityRows,
+    previewSelections,
+    type AvailabilityChannel,
+    type AvailabilityStore,
+    type PreviewResult,
+} from './variant-availability-model.js';
+
+const market = (id: string, currencyCode = 'EUR') => ({ id, code: id, currencyCode });
+const channel = (id: string, allowed: string[] = [], isDefault = false): AvailabilityChannel => ({
+    id,
+    code: id,
+    isDefault,
+    allowedMarkets: allowed.map(m => ({ id: m, code: m })),
+});
+const store = (overrides: Partial<AvailabilityStore> = {}): AvailabilityStore => ({
+    id: 'eu',
+    code: 'europe',
+    status: 'LISTED',
+    markets: { items: [market('fr'), market('ch', 'CHF')], totalItems: 2 },
+    salesChannels: { items: [channel('web', [], true)], totalItems: 1 },
+    ...overrides,
+});
+const result = (
+    marketId: string,
+    salesChannelId: string,
+    current: PreviewResult['current'],
+): PreviewResult => ({ marketId, salesChannelId, current });
+const priced = { status: 'PRICED', isPurchasable: true } as const;
+
+// OSS-2004: the variant page explains why a variant cannot sell in each Market
+describe('previewSelections', () => {
+    it('previews each Market through each sales channel that allows it', () => {
+        const eu = store({
+            salesChannels: { items: [channel('web', [], true), channel('pos', ['ch'])], totalItems: 2 },
+        });
+        expect(previewSelections('v1', eu).flat()).toEqual([
+            { productVariantId: 'v1', storeId: 'eu', marketId: 'fr', salesChannelId: 'web' },
+            { productVariantId: 'v1', storeId: 'eu', marketId: 'ch', salesChannelId: 'web' },
+            { productVariantId: 'v1', storeId: 'eu', marketId: 'ch', salesChannelId: 'pos' },
+        ]);
+    });
+
+    it('sends at most 10 contexts in one request', () => {
+        const markets = Array.from({ length: 23 }, (_, i) => market(`m${i}`));
+        const chunks = previewSelections('v1', store({ markets: { items: markets, totalItems: 23 } }));
+        expect(chunks.map(chunk => chunk.length)).toEqual([10, 10, 3]);
+    });
+
+    it('previews nothing in a Store that does not have the variant', () => {
+        expect(previewSelections('v1', store({ status: 'NOT_LISTED' }))).toEqual([]);
+    });
+});
+
+describe('availabilityRows', () => {
+    it('shows the server reason of each Market', () => {
+        const rows = availabilityRows(store(), [
+            result('fr', 'web', priced),
+            result('ch', 'web', { status: 'MISSING', isPurchasable: false, reason: 'PRICE_MISSING' }),
+        ]);
+        expect(rows.map(row => [row.market?.code, row.outcome])).toEqual([
+            ['fr', { kind: 'purchasable' }],
+            ['ch', { kind: 'reason', reason: 'PRICE_MISSING' }],
+        ]);
+    });
+
+    it('names a paused listing as the fix for NOT_LISTED', () => {
+        const rows = availabilityRows(store({ status: 'PAUSED' }), [
+            result('fr', 'web', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'NOT_LISTED' }),
+            result('ch', 'web', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'NOT_LISTED' }),
+        ]);
+        expect(rows.map(row => row.outcome)).toEqual([{ kind: 'paused' }, { kind: 'paused' }]);
+    });
+
+    it('keeps NOT_LISTED in a listed Store', () => {
+        const [row] = availabilityRows(store(), [
+            result('fr', 'web', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'NOT_LISTED' }),
+        ]);
+        expect(row.outcome).toEqual({ kind: 'reason', reason: 'NOT_LISTED' });
+    });
+
+    it('shows a Market that no sales channel sells into, without a preview', () => {
+        const eu = store({ salesChannels: { items: [channel('web', ['fr'], true)], totalItems: 1 } });
+        const rows = availabilityRows(eu, [result('fr', 'web', priced)]);
+        expect(rows.map(row => [row.market?.code, row.outcome.kind])).toEqual([
+            ['fr', 'purchasable'],
+            ['ch', 'no-sales-channel'],
+        ]);
+    });
+
+    it('splits a Market whose sales channels disagree, one row for each channel that lacks it', () => {
+        const eu = store({
+            markets: { items: [market('fr')], totalItems: 1 },
+            salesChannels: {
+                items: [channel('web', [], true), channel('app'), channel('pos')],
+                totalItems: 3,
+            },
+        });
+        const notOffered = {
+            status: 'UNAVAILABLE',
+            isPurchasable: false,
+            reason: 'NOT_IN_SALES_CHANNEL',
+        } as const;
+        const rows = availabilityRows(eu, [
+            result('fr', 'web', priced),
+            result('fr', 'app', notOffered),
+            result('fr', 'pos', notOffered),
+        ]);
+        expect(rows.map(row => [row.outcome.kind, row.channels.map(c => c.code)])).toEqual([
+            ['purchasable', ['web']],
+            ['reason', ['app']],
+            ['reason', ['pos']],
+        ]);
+    });
+
+    it('groups sales channels that give the same answer', () => {
+        const eu = store({
+            markets: { items: [market('fr')], totalItems: 1 },
+            salesChannels: { items: [channel('web', [], true), channel('app')], totalItems: 2 },
+        });
+        const rows = availabilityRows(eu, [result('fr', 'web', priced), result('fr', 'app', priced)]);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].channels.map(c => c.code)).toEqual(['web', 'app']);
+    });
+
+    it('never reads an answer it did not get as purchasable', () => {
+        const rows = availabilityRows(store(), [
+            result('fr', 'web', { status: 'UNKNOWN', isPurchasable: null }),
+        ]);
+        expect(rows.map(row => row.outcome.kind)).toEqual(['unknown', 'unknown']);
+    });
+
+    it('shows one row for a Store that does not have the variant, or has no Market', () => {
+        expect(availabilityRows(store({ status: 'NOT_LISTED' }), [])).toEqual([
+            { key: 'eu:store', channels: [], outcome: { kind: 'not-in-store' } },
+        ]);
+        expect(
+            availabilityRows(store({ markets: { items: [], totalItems: 0 } }), []).map(row => row.outcome),
+        ).toEqual([{ kind: 'no-market' }]);
+    });
+});
