@@ -169,8 +169,12 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
                                     <p className="font-medium">
                                         <Trans>Store prices</Trans>
                                     </p>
+                                    {/* The server writes these messages in English. In a right-to-left UI,
+                                        `auto` keeps their punctuation and numbers in place. */}
                                     {storeGaps.map(finding => (
-                                        <p key={finding.message}>{finding.message}</p>
+                                        <p key={finding.message} dir="auto">
+                                            {finding.message}
+                                        </p>
                                     ))}
                                 </div>
                             )}
@@ -180,7 +184,9 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
                                         <Trans>Seller offers</Trans>
                                     </p>
                                     {sellerGaps.map(finding => (
-                                        <p key={finding.message}>{finding.message}</p>
+                                        <p key={finding.message} dir="auto">
+                                            {finding.message}
+                                        </p>
                                     ))}
                                 </div>
                             )}
