@@ -21,15 +21,20 @@ describe('buyer price preview limits', () => {
     };
 
     it('counts duplicates before grouping, including each quantity variation', () => {
-        expect(() => groupSelections({ selections: [] })).toThrow();
-        expect(() => groupSelections({ selections: Array(101).fill(selection) })).toThrow();
+        expect(() => groupSelections({ selections: [] })).toThrow('error.buyer-price-preview-no-selections');
+        expect(() => groupSelections({ selections: Array(101).fill(selection) })).toThrow(
+            'error.buyer-price-preview-too-many-selections',
+        );
         const selections = Array.from({ length: 20 }, (_, i) => ({ ...selection, quantity: i + 1 }));
         expect(groupSelections({ selections }).size).toBe(1);
-        for (const quantity of [0, -1, 21, 0.1]) {
+        for (const quantity of [0, -1, 0.1]) {
             expect(() =>
                 groupSelections({ selections: [...selections, { ...selection, quantity }] }),
-            ).toThrow();
+            ).toThrow('error.buyer-price-quantity-must-be-positive');
         }
+        expect(() =>
+            groupSelections({ selections: [...selections, { ...selection, quantity: 21 }] }),
+        ).toThrow('error.buyer-price-preview-too-many-quantities');
     });
 
     it('separates buyers, offers and destinations without concatenating opaque IDs', () => {
@@ -48,7 +53,7 @@ describe('buyer price preview limits', () => {
             groupSelections({
                 selections: Array.from({ length: 11 }, (_, i) => ({ ...selection, marketId: i })),
             }),
-        ).toThrow();
+        ).toThrow('error.buyer-price-preview-too-many-contexts');
     });
 
     it('caps the combined changes before any database lookup', () => {
@@ -66,6 +71,6 @@ describe('buyer price preview limits', () => {
                 ...input,
                 newMarketPrices: [{ ...selection, price: 0, pricesIncludeTax: true }],
             }),
-        ).toThrow();
+        ).toThrow('error.buyer-price-preview-too-many-changes');
     });
 });
