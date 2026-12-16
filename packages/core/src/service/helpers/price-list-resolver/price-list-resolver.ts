@@ -204,10 +204,10 @@ export class PriceListResolver {
             // Only the requested offer is in scope. Use the same single-owner query for the
             // catalog fast path and for buyer quantities, including pending Seller entries.
             const { sellerId, listings } = ctx.preview;
-            const prices = await this.resolve(ctx, items, { ...scope, sellerId }, []);
-            const offers = new Map<string, PriceListCatalogOffers>();
+            const previewPrices = await this.resolve(ctx, items, { ...scope, sellerId }, []);
+            const previewOffers = new Map<string, PriceListCatalogOffers>();
             for (const id of variantIds) {
-                const price = prices.get(resultKey(id, 1));
+                const price = previewPrices.get(resultKey(id, 1));
                 const listingId = listings.get(String(id));
                 const offer: PriceListCatalogOffers = { sellers: new Map() };
                 if (sellerId == null) {
@@ -215,9 +215,9 @@ export class PriceListResolver {
                 } else if (listingId != null) {
                     offer.sellers.set(String(sellerId), { sellerId, listingId, price });
                 }
-                offers.set(String(id), offer);
+                previewOffers.set(String(id), offer);
             }
-            return offers;
+            return previewOffers;
         }
         const prices = new Map<string, PriceListResolvedPrice>();
         const sellerListings = new Map<string, Array<{ sellerId: ID; listingId: ID }>>();
@@ -350,9 +350,13 @@ export class PriceListResolver {
         const dataSource = this.connection.rawConnection;
         const preview = ctx instanceof PricePreviewContext ? ctx.preview : undefined;
         const changes = preview?.changes ?? [];
-        const marketPrices = seller ? [] : (preview?.marketPrices ?? []).filter(
-            price => String(price.marketId) === String(scope.marketId) && String(price.storeId) === String(scope.storeId),
-        );
+        const marketPrices = seller
+            ? []
+            : (preview?.marketPrices ?? []).filter(
+                  price =>
+                      String(price.marketId) === String(scope.marketId) &&
+                      String(price.storeId) === String(scope.storeId),
+              );
         const sql = buildPriceListResolutionSql({
             dialect: dialectOf(dataSource),
             names: this.getNames(dataSource),
