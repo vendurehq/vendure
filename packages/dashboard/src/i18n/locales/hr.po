@@ -123,6 +123,10 @@ msgstr "Postavi plaćanja"
 msgid "Add at least one item to the order"
 msgstr "Dodajte barem jednu stavku u narudžbu"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No channel allows this Market"
+msgstr "Nijedan kanal ne dopušta ovo tržište"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Add products to create a test order"
 msgstr "Dodajte proizvode za stvaranje probne narudžbe"
@@ -230,6 +234,10 @@ msgstr "Prikazuje mobilnu bočnu traku."
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Radnje retka"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Countries in one Market share its prices and settings."
+msgstr "Zemlje na istom tržištu dijele cijene i postavke."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -559,7 +567,6 @@ msgid "Failed to create administrator"
 msgstr "Neuspješno kreiranje administratora"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -635,6 +642,10 @@ msgstr ""
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to add"
 msgstr "Nema widgeta za dodavanje"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Seller offers"
+msgstr "Ponude prodavača"
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -828,6 +839,10 @@ msgstr ""
 msgid "Shipping method is not eligible for this order"
 msgstr "Način dostave nije prihvatljiv za ovu narudžbu"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Showing {shown} of {total}"
+msgstr "Prikazano {shown} od {total}"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Scroll tabs right"
 msgstr ""
@@ -927,6 +942,7 @@ msgid "All Stores"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default market"
@@ -958,6 +974,10 @@ msgstr "Dodaj ulogu"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "All countries"
+msgstr "Sve zemlje"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -998,6 +1018,14 @@ msgstr "Izvršene stavke"
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Successfully updated order"
 msgstr "Narudžba uspješno ažurirana"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Choose an allowed Market for visits without a Market code. Leave blank to use the Store default if allowed, or the first allowed Market."
+msgstr "Odaberite dopušteno tržište za posjete bez koda tržišta. Prazno polje znači zadano tržište trgovine ako je dopušteno, inače prvo dopušteno tržište."
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Switch to this Store to view its settings."
+msgstr "Prijeđite na ovu trgovinu za prikaz njezinih postavki."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
@@ -1084,6 +1112,10 @@ msgstr ""
 #~ msgid "Successfully removed {selectionLength} {entityType} from channel"
 #~ msgstr "Uspješno uklonjeno {selectionLength} {entityType} iz kanala"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Could not check price coverage"
+msgstr "Nije moguće provjeriti pokrivenost cijenama"
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Everyone. A base or shared list is for every buyer."
 msgstr ""
@@ -1131,6 +1163,10 @@ msgstr "Dodavanje..."
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
+msgstr "Nakon spremanja dodijelite zajedničku lokaciju ili izradite novu za ovu trgovinu u odjeljku <0>Lokacije zaliha</0>."
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -1227,8 +1263,8 @@ msgid "Run Test"
 msgstr "Pokreni test"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Whether the Store sells every global product and collection, or only those listed in it."
-msgstr ""
+#~ msgid "Whether the Store sells every global product and collection, or only those listed in it."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 msgid "Shipping method"
@@ -1290,6 +1326,7 @@ msgstr "Zadana porezna zona"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Sales channels"
 msgstr ""
@@ -1527,8 +1564,8 @@ msgid "Public"
 msgstr ""
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Defaults to the default pool."
-msgstr ""
+#~ msgid "Defaults to the default pool."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "No listings"
@@ -1870,8 +1907,12 @@ msgid "Shipping address changed"
 msgstr "Adresa za dostavu promijenjena"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "The Market of requests which name none. One of the allowed markets."
-msgstr ""
+#~ msgid "The Market of requests which name none. One of the allowed markets."
+#~ msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stores in the same pool share customer accounts. Leave blank for the default pool or choose a separate pool before taking orders."
+msgstr "Trgovine u istoj grupi dijele račune kupaca. Polje ostavite prazno za zadanu grupu ili odaberite zasebnu grupu prije primanja narudžbi."
 
 #: src/lib/components/data-table/data-table-column-header.tsx
 #: src/lib/providers/format-messages.ts
@@ -2063,8 +2104,13 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Price lists"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No shipping zone"
+msgstr "Nema zone dostave"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
@@ -2168,7 +2214,6 @@ msgstr "Uredi datoteku"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Prices include tax"
 msgstr ""
 
@@ -2319,7 +2364,6 @@ msgstr "Ukupan povrat:"
 msgid "Missing tax rate"
 msgstr "Nedostaje porezna stopa"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Open the Store"
 msgstr ""
@@ -2336,6 +2380,10 @@ msgstr "Testirajte svoje načine dostave simuliranjem nove narudžbe."
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "No items selected"
 msgstr "Nisu odabrane stavke"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Open a Market to add countries that share its prices and settings."
+msgstr "Otvorite tržište i dodajte zemlje koje dijele njegove cijene i postavke."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store (Do not track)"
@@ -2478,6 +2526,10 @@ msgstr "Stavka dodana narudžbi"
 msgid "Edit focal point"
 msgstr "Uredi žarišnu točku"
 
+#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
+msgid "A sales channel can have a different default Market."
+msgstr "Prodajni kanal može imati drugo zadano tržište."
+
 #~ msgid "No sellers found"
 #~ msgstr "Nisu pronađeni prodavači"
 
@@ -2573,6 +2625,10 @@ msgstr ""
 
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "Ovaj proizvod ima postojeće varijante ali nema definiranih grupa opcija. Morate dodati grupe opcija prije stvaranja novih varijanti."
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Included"
+msgstr "Uključen"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -2722,6 +2778,10 @@ msgstr "Nije pronađen prijevod za {0}"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "New Customer"
 msgstr "Novi kupac"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Store list"
+msgstr "Popis trgovina"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
@@ -2882,6 +2942,7 @@ msgid "New option"
 msgstr "Nova opcija"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Allowed markets"
 msgstr ""
 
@@ -3082,9 +3143,17 @@ msgstr "Prethodna"
 msgid "Successfully created product variant"
 msgstr "Varijanta proizvoda uspješno stvorena"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Checking prices…"
+msgstr "Provjera cijena…"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrator"
 msgstr "Odaberite administratora"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Connections unavailable"
+msgstr "Veze nisu dostupne"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
@@ -3130,6 +3199,10 @@ msgstr ""
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 #~ msgstr "{0, plural, one {Dodijeljeno: {entityIdsLength} {entityLabel} za {1} kanal} few {Dodijeljeno: {entityIdsLength} {entityLabel} za {2} kanala} other {Dodijeljeno: {entityIdsLength} {entityLabel} za {2} kanala}}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Leave blank to keep the default sales channel's token."
+msgstr "Ostavite prazno za zadržavanje tokena zadanog prodajnog kanala."
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
 msgstr ""
@@ -3172,10 +3245,19 @@ msgstr "Nisu napravljene izmjene"
 #~ msgid "Enabled, but hidden in {channelName}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All markets"
+msgstr "Sva tržišta"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "Zadana zona dostave"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Ask a Store administrator to check the sales channels for this Market."
+msgstr "Zatražite od administratora trgovine da provjeri prodajne kanale ovog tržišta."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
@@ -3292,6 +3374,10 @@ msgstr "Odaberite kolekcije"
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} označeno. Ponovno pritisnite Backspace za uklanjanje."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
+msgstr "<0>Otvorite trgovinu</0> i provjerite koji prodajni kanali dopuštaju ovo tržište i koji ga upotrebljavaju kao zadano."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand"
@@ -3429,6 +3515,10 @@ msgstr "Odaberite kolekciju"
 #~ msgid "end"
 #~ msgstr "kraj"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Customers share accounts with Stores in the default pool."
+msgstr "Kupci dijele račune s trgovinama u zadanoj grupi."
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment method"
@@ -3497,6 +3587,10 @@ msgstr "Počinje u"
 msgid "Duplicate"
 msgstr "Dupliciraj"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "First allowed Market"
+msgstr "Prvo dopušteno tržište"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select customer group"
 msgstr "Odaberite grupu kupaca"
@@ -3539,8 +3633,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
@@ -3731,6 +3823,10 @@ msgstr "Odjava"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No Markets in this Store"
+msgstr "U ovoj trgovini nema tržišta"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
@@ -4290,6 +4386,10 @@ msgstr "Na čekanju"
 msgid "fulfillmentState.Shipped"
 msgstr "Poslano"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Return to variant"
+msgstr "Povratak na varijantu"
+
 #: src/lib/components/data-table/save-view-button.tsx
 msgid "Save View"
 msgstr "Spremi prikaz"
@@ -4329,6 +4429,10 @@ msgstr "Odabrane stavke"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set shipping zone"
 msgstr "Postavi zonu dostave"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Could not load sales channels"
+msgstr "Nije moguće učitati prodajne kanale"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
@@ -4454,6 +4558,10 @@ msgstr "Upravljaj globalnim prikazima"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "No sales channels in this Store"
+msgstr "U ovoj trgovini nema prodajnih kanala"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
@@ -4742,9 +4850,10 @@ msgstr ""
 msgid "after"
 msgstr "nakon"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-#~ msgid "Channel"
-#~ msgstr "Kanal"
+msgid "Channel"
+msgstr "Kanal"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -4869,6 +4978,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
 msgstr "Uklanjanje kupca iz grupe nije uspjelo"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "How to check"
+msgstr "Kako provjeriti"
 
 #~ msgid "1 property"
 #~ msgstr ""
@@ -5198,6 +5311,10 @@ msgstr ""
 msgid "Added to group"
 msgstr "Dodano u grupu"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All sales channels"
+msgstr "Svi prodajni kanali"
+
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Add market"
 msgstr ""
@@ -5292,6 +5409,10 @@ msgstr "Povrat uspješno obrađen"
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select value"
 msgstr "Odaberite vrijednost"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Ask a Store administrator to assign shared or separate stock locations."
+msgstr "Zatražite od administratora trgovine da dodijeli zajedničke ili zasebne lokacije zaliha."
 
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Remove asset"
@@ -5515,6 +5636,10 @@ msgstr "Ažuriranje grupe opcija nije uspjelo"
 #~ msgid "Channel defaults"
 #~ msgstr "Zadane postavke kanala"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
+msgstr "Posjetite web-trgovinu kao kupac i odaberite odredište. Provjerite prodajni kanal, aktivno tržište i prikazanu cijenu. Nametanje koda tržišta zaobilazi ovu provjeru."
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
 msgstr "Stvaranje porezne kategorije nije uspjelo"
@@ -5555,6 +5680,10 @@ msgstr "Red zadataka"
 msgid "View"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Tax"
+msgstr "Porez"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 #~ msgid "Confirm deletion"
 #~ msgstr "Potvrdi brisanje"
@@ -5578,6 +5707,10 @@ msgstr "Metrike narudžbi"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Confirm new password"
 msgstr "Potvrdite novu lozinku"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Ask a Store administrator to create a separate Market for a different local price."
+msgstr "Zatražite od administratora trgovine da izradi zasebno tržište za drugu lokalnu cijenu."
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select display language"
@@ -5681,8 +5814,8 @@ msgid "Product"
 msgstr "Proizvod"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "Currency, tax and languages are set on the Market."
-msgstr ""
+#~ msgid "Currency, tax and languages are set on the Market."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Rotate API Key"
@@ -5812,6 +5945,10 @@ msgstr "Napomena"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 msgid "{count, plural, one {Remove {count} customer from this group?} other {Remove {count} customers from this group?}}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Excluded"
+msgstr "Nije uključen"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -5950,12 +6087,15 @@ msgstr ""
 msgid "Select a country"
 msgstr "Odaberite državu"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
 msgid "Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr ""
 
@@ -5993,7 +6133,6 @@ msgid "Select one or more Stores to remove {count, plural, one {# selected stock
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -6003,6 +6142,10 @@ msgstr "Da"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Saved addresses"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "No missing prices reported for this Store."
+msgstr "Nisu prijavljene cijene koje nedostaju u ovoj trgovini."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -6092,6 +6235,10 @@ msgstr ""
 #: src/lib/providers/format-messages.ts
 msgid "More pages"
 msgstr "Više stranica"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Could not load Markets"
+msgstr "Nije moguće učitati tržišta"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
@@ -6469,6 +6616,10 @@ msgstr "Učitavanje oznaka..."
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Successfully created facet"
 msgstr "Svojstvo uspješno stvoreno"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Only listed global products and collections are included. New imports also need a listing in this Store."
+msgstr "Uključeni su samo globalni proizvodi i kolekcije u ponudi trgovine. Nove uvoze također treba dodati u ponudu."
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
@@ -6919,9 +7070,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Countries"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "More channels to check"
+msgstr "Još kanala za provjeru"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
@@ -6991,6 +7147,10 @@ msgstr "E-pošta"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "Odaberite barem jednu vrijednost svojstva ili promijenite postojeće"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Add a separate Market to set a different local price, even in the same currency."
+msgstr "Dodajte zasebno tržište za drugu lokalnu cijenu, čak i u istoj valuti."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
@@ -7296,8 +7456,6 @@ msgstr ""
 #~ msgid "Entity Information"
 #~ msgstr "Informacije o entitetu"
 
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "Zadano"
@@ -7777,6 +7935,10 @@ msgstr "Ažuriranje profila nije uspjelo"
 msgid "Show permissions"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Includes current and future global products and collections automatically. Items paused in this Store stay paused."
+msgstr "Automatski uključuje sadašnje i buduće globalne proizvode i kolekcije. Pauzirani artikli u ovoj trgovini ostaju pauzirani."
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
@@ -7799,7 +7961,6 @@ msgstr "Uklonjeni kodovi kupona"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
 msgstr ""
@@ -8197,6 +8358,10 @@ msgstr "Posljednje izvršeno"
 msgid "Payment details"
 msgstr "Detalji plaćanja"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Leave empty to allow all current and future Markets of this Store."
+msgstr "Ostavite prazno da dopustite sva sadašnja i buduća tržišta trgovine."
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"
 msgstr "Ponovno izgradi indeks pretraživanja"
@@ -8230,6 +8395,10 @@ msgstr "Metapodaci plaćanja"
 msgid "Select one or more Stores to assign {count, plural, one {# selected stock location} other {# selected stock locations}} to."
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Checking…"
+msgstr "Provjera…"
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
 msgstr "Otkaži izmjenu"
@@ -8262,6 +8431,14 @@ msgstr "URL poveznice"
 #: src/lib/framework/defaults.ts
 msgid "Roles"
 msgstr "Uloge"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Ask a Store administrator to check the allowed and default Markets."
+msgstr "Zatražite od administratora trgovine da provjeri dopuštena i zadana tržišta."
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "By default, the buyer's country does not select a Market. Without a Market code, Vendure tries the channel default, then the Store default. If neither is allowed, it uses the first allowed Market."
+msgstr "Zemlja kupca prema zadanim postavkama ne određuje tržište. Bez koda tržišta Vendure pokušava sa zadanim tržištem kanala pa trgovine. Ako nijedno nije dopušteno, rabi prvo dopušteno tržište."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Additional payment required"
@@ -8348,6 +8525,10 @@ msgstr "Ovo je zadana uloga i ne može se mijenjati"
 #: src/lib/components/data-table/my-views-button.tsx
 msgid "My saved views"
 msgstr "Moji spremljeni prikazi"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Leaving this empty allows every country. Adding a country does not select this Market on the storefront or remove the country from other Markets."
+msgstr "Prazno polje dopušta sve zemlje. Dodavanjem zemlje ne odabire se ovo tržište u web-trgovini niti se zemlja uklanja s drugih tržišta."
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Other refund destinations"
@@ -8612,6 +8793,10 @@ msgstr ""
 msgid "Order modified"
 msgstr "Narudžba izmijenjena"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
+msgstr "Izradite trgovinu za zasebne narudžbe i timove. Za web-trgovinu, aplikaciju ili blagajnu koja ih dijeli dodajte prodajni kanal postojećoj trgovini."
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Add product"
 msgstr ""
@@ -8778,6 +8963,10 @@ msgstr ""
 msgid "Discounts would change"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Ask a Store administrator to review country coverage and pricing."
+msgstr "Zatražite od administratora trgovine da provjeri obuhvaćene zemlje i cijene."
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to update customer"
@@ -8836,6 +9025,10 @@ msgstr ""
 msgid "We couldn't load the latest customers"
 msgstr "Nismo mogli učitati najnovije kupce"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Connect a web shop, app or till that shares this Store's orders and team."
+msgstr "Povežite web-trgovinu, aplikaciju ili blagajnu koja dijeli narudžbe i tim ove trgovine."
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Failed to load global settings"
 msgstr "Učitavanje globalnih postavki nije uspjelo"
@@ -8867,6 +9060,10 @@ msgstr "Pregled izmjena narudžbe"
 #~ msgid "Successfully updated product option group"
 #~ msgstr "Grupa opcija proizvoda uspješno ažurirana"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No tax zone"
+msgstr "Nema porezne zone"
+
 #~ msgid "Changes to roles are saved immediately. You can only see and change assignments of roles whose permissions you hold yourself on that channel."
 #~ msgstr ""
 
@@ -8889,6 +9086,10 @@ msgstr "Nema niskih zaliha u ovom uzorku"
 #~ msgid "No more facets"
 #~ msgstr "Nema više faceta"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Check a cart with items separately. It keeps its original Market until the storefront moves it."
+msgstr "Zasebno provjerite košaricu s artiklima. Zadržava izvorno tržište dok je web-trgovina ne premjesti."
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search index rebuild started"
 msgstr "Ponovna izgradnja indeksa pretraživanja započela"
@@ -8898,8 +9099,8 @@ msgid "Collection position updated"
 msgstr "Pozicija kolekcije ažurirana"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "The countries the Market sells into. None means every country."
-msgstr ""
+#~ msgid "The countries the Market sells into. None means every country."
+#~ msgstr ""
 
 #~ msgid "Option group name"
 #~ msgstr "Naziv grupe opcija"
@@ -8966,7 +9167,6 @@ msgid "Top Products Widget"
 msgstr "Widget najprodavanijih proizvoda"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Token"
 msgstr "Token"
@@ -9235,6 +9435,10 @@ msgstr ""
 msgid "Seller listings"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Storefront unverified"
+msgstr "Web-trgovina nije provjerena"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "Niska zaliha"
@@ -9323,6 +9527,12 @@ msgstr "Odabrano {selected} od {total}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
 msgstr ""
+
+#. placeholder {0}: markets.items.length
+#. placeholder {1}: markets.total
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Load more markets to edit ({0} of {1})"
+msgstr "Učitaj više tržišta za uređivanje ({0} od {1})"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -9556,6 +9766,10 @@ msgstr "Grupe kupaca"
 #: src/lib/components/shared/assigned-channels.tsx
 #~ msgid "Successfully removed {entityType} from channel"
 #~ msgstr "Uspješno uklonjeno {entityType} iz kanala"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Check for missing prices"
+msgstr "Provjeri nedostaju li cijene"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -10106,9 +10320,17 @@ msgstr "Pregled podataka zadatka"
 msgid "Move to the top level"
 msgstr "Premjesti na najvišu razinu"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Markets in the same currency can share a base price. A price list applies to the whole Market."
+msgstr "Tržišta s istom valutom mogu dijeliti osnovnu cijenu. Cjenik vrijedi za cijelo tržište."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Negative values allow backorders."
 msgstr ""
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Could not load market choices"
+msgstr "Nije moguće učitati izbor tržišta"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -10291,6 +10513,10 @@ msgstr ""
 msgid "Keep original discounts"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Store prices"
+msgstr "Cijene trgovine"
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store…"
 msgstr ""
@@ -10301,6 +10527,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload cancelled"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Ask a Store administrator to check for missing prices."
+msgstr "Zatražite od administratora trgovine da provjeri nedostaju li cijene."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{count, plural, one {# channel} other {# channels}}"
@@ -10509,8 +10739,8 @@ msgid "You don't have permission to view global language settings"
 msgstr "Nemate dozvolu za pregled globalnih postavki jezika"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "None means every Market of the Store."
-msgstr ""
+#~ msgid "None means every Market of the Store."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Successfully created tax rate"
@@ -10557,6 +10787,7 @@ msgstr "Porezna osnovica"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -10673,6 +10904,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Dodaj plaćanje narudžbi"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Loading markets…"
+msgstr "Učitavanje tržišta…"
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx

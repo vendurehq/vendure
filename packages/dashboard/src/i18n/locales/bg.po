@@ -123,6 +123,10 @@ msgstr "Настройване на плащанията"
 msgid "Add at least one item to the order"
 msgstr "Добавете поне един артикул към поръчката"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No channel allows this Market"
+msgstr "Нито един канал не разрешава този пазар"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Add products to create a test order"
 msgstr "Добавете продукти, за да създадете тестова поръчка"
@@ -230,6 +234,10 @@ msgstr "Показва мобилната странична лента."
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Действия за реда"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Countries in one Market share its prices and settings."
+msgstr "Държавите в един пазар споделят неговите цени и настройки."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -562,7 +570,6 @@ msgid "Failed to create administrator"
 msgstr "Неуспешно създаване на администратор"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -638,6 +645,10 @@ msgstr ""
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to add"
 msgstr "Няма уиджети за добавяне"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Seller offers"
+msgstr "Оферти на продавачи"
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -834,6 +845,10 @@ msgstr ""
 msgid "Shipping method is not eligible for this order"
 msgstr "Методът на доставка не отговаря на условията за тази поръчка"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Showing {shown} of {total}"
+msgstr "Показани {shown} от {total}"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Scroll tabs right"
 msgstr ""
@@ -933,6 +948,7 @@ msgid "All Stores"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default market"
@@ -964,6 +980,10 @@ msgstr "Добавяне на роля"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "All countries"
+msgstr "Всички държави"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -1004,6 +1024,14 @@ msgstr "Изпълнени елементи"
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Successfully updated order"
 msgstr "Успешно актуализирана поръчка"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Choose an allowed Market for visits without a Market code. Leave blank to use the Store default if allowed, or the first allowed Market."
+msgstr "Изберете разрешен пазар за посещения без код на пазар. Оставете празно, за да се използва пазарът по подразбиране на магазина, ако е разрешен, или първият разрешен пазар."
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Switch to this Store to view its settings."
+msgstr "Превключете към този магазин, за да видите настройките му."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
@@ -1090,6 +1118,10 @@ msgstr ""
 #~ msgid "Successfully removed {selectionLength} {entityType} from channel"
 #~ msgstr "Успешно премахна {selectionLength} {entityType} от канала"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Could not check price coverage"
+msgstr "Наличието на цени не можа да бъде проверено"
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Everyone. A base or shared list is for every buyer."
 msgstr ""
@@ -1137,6 +1169,10 @@ msgstr "Добавяне..."
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
+msgstr "След запазване задайте споделено местоположение или създайте такова за този магазин в <0>Складови местоположения</0>."
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -1233,8 +1269,8 @@ msgid "Run Test"
 msgstr "Изпълнете тест"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Whether the Store sells every global product and collection, or only those listed in it."
-msgstr ""
+#~ msgid "Whether the Store sells every global product and collection, or only those listed in it."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 msgid "Shipping method"
@@ -1296,6 +1332,7 @@ msgstr "Данъчна зона по подразбиране"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Sales channels"
 msgstr ""
@@ -1533,8 +1570,8 @@ msgid "Public"
 msgstr ""
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Defaults to the default pool."
-msgstr ""
+#~ msgid "Defaults to the default pool."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "No listings"
@@ -1876,8 +1913,12 @@ msgid "Shipping address changed"
 msgstr "Адресът за доставка е променен"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "The Market of requests which name none. One of the allowed markets."
-msgstr ""
+#~ msgid "The Market of requests which name none. One of the allowed markets."
+#~ msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stores in the same pool share customer accounts. Leave blank for the default pool or choose a separate pool before taking orders."
+msgstr "Магазините в един пул споделят клиентски акаунти. Оставете празно за пула по подразбиране или изберете отделен пул, преди да приемате поръчки."
 
 #: src/lib/components/data-table/data-table-column-header.tsx
 #: src/lib/providers/format-messages.ts
@@ -2069,8 +2110,13 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Price lists"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No shipping zone"
+msgstr "Няма зона за доставка"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
@@ -2174,7 +2220,6 @@ msgstr "Редакция на актив"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Prices include tax"
 msgstr ""
 
@@ -2325,7 +2370,6 @@ msgstr "Общо възстановяване:"
 msgid "Missing tax rate"
 msgstr "Липсваща данъчна ставка"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Open the Store"
 msgstr ""
@@ -2342,6 +2386,10 @@ msgstr "Тествайте вашите методи за доставка, ка
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "No items selected"
 msgstr "Няма избрани елементи"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Open a Market to add countries that share its prices and settings."
+msgstr "Отворете пазар, за да добавите държави със същите цени и настройки."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store (Do not track)"
@@ -2484,6 +2532,10 @@ msgstr "Артикулът е добавен към поръчката"
 msgid "Edit focal point"
 msgstr "Редактиране на фокусната точка"
 
+#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
+msgid "A sales channel can have a different default Market."
+msgstr "Каналът за продажби може да има друг пазар по подразбиране."
+
 #~ msgid "No sellers found"
 #~ msgstr "Няма намерени продавачи"
 
@@ -2579,6 +2631,10 @@ msgstr ""
 
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "Този продукт има съществуващи варианти, но няма дефинирани групи опции. Трябва да добавите групи опции, преди да създадете нови варианти."
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Included"
+msgstr "Включен"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -2728,6 +2784,10 @@ msgstr "Няма намерен превод за {0}"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "New Customer"
 msgstr "Нов клиент"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Store list"
+msgstr "Списък с магазини"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
@@ -2891,6 +2951,7 @@ msgid "New option"
 msgstr "Нова опция"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Allowed markets"
 msgstr ""
 
@@ -3091,9 +3152,17 @@ msgstr "Предишна"
 msgid "Successfully created product variant"
 msgstr "Успешно създаден вариант на продукта"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Checking prices…"
+msgstr "Проверка на цените…"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrator"
 msgstr "Изберете администратор"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Connections unavailable"
+msgstr "Връзките не са налични"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
@@ -3139,6 +3208,10 @@ msgstr ""
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 #~ msgstr "{0, plural, one {Присвоено: {entityIdsLength} {entityLabel} към {1} канал} other {Присвоено: {entityIdsLength} {entityLabel} към {2} канала}}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Leave blank to keep the default sales channel's token."
+msgstr "Оставете празно, за да запазите токена на канала за продажби по подразбиране."
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
 msgstr ""
@@ -3181,10 +3254,19 @@ msgstr "Няма направени модификации"
 #~ msgid "Enabled, but hidden in {channelName}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All markets"
+msgstr "Всички пазари"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "Зона за доставка по подразбиране"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Ask a Store administrator to check the sales channels for this Market."
+msgstr "Помолете администратор на магазина да провери каналите за продажби за този пазар."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
@@ -3301,6 +3383,10 @@ msgstr "Изберете колекции"
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label}: маркирано. Натиснете Backspace отново, за да го премахнете."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
+msgstr "<0>Отворете магазина</0>, за да проверите кои канали за продажби разрешават този пазар и кои го използват по подразбиране."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand"
@@ -3441,6 +3527,10 @@ msgstr "Изберете колекция"
 #~ msgid "end"
 #~ msgstr "край"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Customers share accounts with Stores in the default pool."
+msgstr "Клиентите споделят акаунти с магазините в пула по подразбиране."
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment method"
@@ -3509,6 +3599,10 @@ msgstr "Започва в"
 msgid "Duplicate"
 msgstr "Дубликат"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "First allowed Market"
+msgstr "Първият разрешен пазар"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select customer group"
 msgstr "Изберете група клиенти"
@@ -3551,8 +3645,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
@@ -3746,6 +3838,10 @@ msgstr "Изход"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No Markets in this Store"
+msgstr "Няма пазари в този магазин"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
@@ -4305,6 +4401,10 @@ msgstr "Изчакващо"
 msgid "fulfillmentState.Shipped"
 msgstr "Изпратено"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Return to variant"
+msgstr "Обратно към варианта"
+
 #: src/lib/components/data-table/save-view-button.tsx
 msgid "Save View"
 msgstr "Запазване на изгледа"
@@ -4344,6 +4444,10 @@ msgstr "Избрани елементи"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set shipping zone"
 msgstr "Задаване на зона за доставка"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Could not load sales channels"
+msgstr "Каналите за продажби не можаха да бъдат заредени"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
@@ -4469,6 +4573,10 @@ msgstr "Управлявайте глобалните изгледи"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "No sales channels in this Store"
+msgstr "Няма канали за продажби в този магазин"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
@@ -4757,9 +4865,10 @@ msgstr ""
 msgid "after"
 msgstr "след"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-#~ msgid "Channel"
-#~ msgstr "Канал"
+msgid "Channel"
+msgstr "Канал"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -4887,6 +4996,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
 msgstr "Неуспешно премахване на клиент от групата"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "How to check"
+msgstr "Как да проверите"
 
 #~ msgid "1 property"
 #~ msgstr ""
@@ -5216,6 +5329,10 @@ msgstr ""
 msgid "Added to group"
 msgstr "Добавен към групата"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All sales channels"
+msgstr "Всички канали за продажби"
+
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Add market"
 msgstr ""
@@ -5310,6 +5427,10 @@ msgstr "Възстановяването е обработено успешно"
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select value"
 msgstr "Избери стойност"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Ask a Store administrator to assign shared or separate stock locations."
+msgstr "Помолете администратор на магазина да зададе споделени или отделни складови местоположения."
 
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Remove asset"
@@ -5533,6 +5654,10 @@ msgstr "Неуспешно актуализиране на група опции
 #~ msgid "Channel defaults"
 #~ msgstr "Стандартни настройки на канала"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
+msgstr "Посетете витрината като купувач и изберете дестинация. Проверете канала за продажби, активния пазар и показаната цена. Принудителният код на пазар заобикаля тази проверка."
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
 msgstr "Неуспешно създаване на данъчна категория"
@@ -5573,6 +5698,10 @@ msgstr "Опашка от задачи"
 msgid "View"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Tax"
+msgstr "Данък"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 #~ msgid "Confirm deletion"
 #~ msgstr "Потвърдете изтриването"
@@ -5596,6 +5725,10 @@ msgstr "Метрики за поръчка"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Confirm new password"
 msgstr "Потвърди новата парола"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Ask a Store administrator to create a separate Market for a different local price."
+msgstr "Помолете администратор на магазина да създаде отделен пазар за различна местна цена."
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select display language"
@@ -5699,8 +5832,8 @@ msgid "Product"
 msgstr "Продукт"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "Currency, tax and languages are set on the Market."
-msgstr ""
+#~ msgid "Currency, tax and languages are set on the Market."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Rotate API Key"
@@ -5830,6 +5963,10 @@ msgstr "Бележка"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 msgid "{count, plural, one {Remove {count} customer from this group?} other {Remove {count} customers from this group?}}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Excluded"
+msgstr "Не е включен"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -5968,12 +6105,15 @@ msgstr ""
 msgid "Select a country"
 msgstr "Изберете държава"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
 msgid "Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr ""
 
@@ -6011,7 +6151,6 @@ msgid "Select one or more Stores to remove {count, plural, one {# selected stock
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -6021,6 +6160,10 @@ msgstr "Да"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Saved addresses"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "No missing prices reported for this Store."
+msgstr "Няма отчетени липсващи цени за този магазин."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -6110,6 +6253,10 @@ msgstr ""
 #: src/lib/providers/format-messages.ts
 msgid "More pages"
 msgstr "Още страници"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Could not load Markets"
+msgstr "Пазарите не можаха да бъдат заредени"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
@@ -6487,6 +6634,10 @@ msgstr "Таговете се зареждат..."
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Successfully created facet"
 msgstr "Атрибутът е създаден успешно"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Only listed global products and collections are included. New imports also need a listing in this Store."
+msgstr "Включени са само добавените глобални продукти и колекции. Новите импорти също трябва да се добавят в този магазин."
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
@@ -6937,9 +7088,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Countries"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "More channels to check"
+msgstr "Още канали за проверка"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
@@ -7009,6 +7165,10 @@ msgstr "Имейл"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "Моля, изберете поне една атрибутна стойност или направете промени в съществуващите"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Add a separate Market to set a different local price, even in the same currency."
+msgstr "Добавете отделен пазар, за да зададете различна местна цена, дори в същата валута."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
@@ -7314,8 +7474,6 @@ msgstr ""
 #~ msgid "Entity Information"
 #~ msgstr "Информация за обекта"
 
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "По подразбиране"
@@ -7801,6 +7959,10 @@ msgstr "Неуспешно актуализиране на профила"
 msgid "Show permissions"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Includes current and future global products and collections automatically. Items paused in this Store stay paused."
+msgstr "Автоматично включва текущите и бъдещите глобални продукти и колекции. Артикулите, спрени в този магазин, остават спрени."
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
@@ -7823,7 +7985,6 @@ msgstr "Премахнати кодове на купони"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
 msgstr ""
@@ -8221,6 +8382,10 @@ msgstr "Последно изпълнено"
 msgid "Payment details"
 msgstr "Данни за плащане"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Leave empty to allow all current and future Markets of this Store."
+msgstr "Оставете празно, за да разрешите всички текущи и бъдещи пазари на този магазин."
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"
 msgstr "Възстановете индекса за търсене"
@@ -8254,6 +8419,10 @@ msgstr "Метаданни за плащане"
 msgid "Select one or more Stores to assign {count, plural, one {# selected stock location} other {# selected stock locations}} to."
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Checking…"
+msgstr "Проверка…"
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
 msgstr "Отмяна на модификацията"
@@ -8286,6 +8455,14 @@ msgstr "URL на връзката"
 #: src/lib/framework/defaults.ts
 msgid "Roles"
 msgstr "Роли"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Ask a Store administrator to check the allowed and default Markets."
+msgstr "Помолете администратор на магазина да провери разрешените пазари и пазарите по подразбиране."
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "By default, the buyer's country does not select a Market. Without a Market code, Vendure tries the channel default, then the Store default. If neither is allowed, it uses the first allowed Market."
+msgstr "По подразбиране държавата на купувача не избира пазар. Без код на пазар Vendure опитва пазара по подразбиране на канала, след това този на магазина. Ако нито един не е разрешен, използва първия разрешен пазар."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Additional payment required"
@@ -8375,6 +8552,10 @@ msgstr "Това е роля по подразбиране и не може да
 #: src/lib/components/data-table/my-views-button.tsx
 msgid "My saved views"
 msgstr "Моите запазени изгледи"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Leaving this empty allows every country. Adding a country does not select this Market on the storefront or remove the country from other Markets."
+msgstr "Празното поле разрешава всички държави. Добавянето на държава не избира този пазар във витрината и не премахва държавата от други пазари."
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Other refund destinations"
@@ -8639,6 +8820,10 @@ msgstr ""
 msgid "Order modified"
 msgstr "Поръчката е променена"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
+msgstr "Създайте магазин за отделни поръчки и екипи. За нов онлайн магазин, приложение или каса, които ги споделят, добавете канал за продажби към съществуващия магазин."
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Add product"
 msgstr ""
@@ -8805,6 +8990,10 @@ msgstr ""
 msgid "Discounts would change"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Ask a Store administrator to review country coverage and pricing."
+msgstr "Помолете администратор на магазина да прегледа обхванатите държави и цените."
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to update customer"
@@ -8863,6 +9052,10 @@ msgstr ""
 msgid "We couldn't load the latest customers"
 msgstr "Не успяхме да заредим последните клиенти"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Connect a web shop, app or till that shares this Store's orders and team."
+msgstr "Свържете онлайн магазин, приложение или каса, които споделят поръчките и екипа на този магазин."
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Failed to load global settings"
 msgstr "Неуспешно зареждане на глобалните настройки"
@@ -8894,6 +9087,10 @@ msgstr "Преглед на модификациите на поръчката"
 #~ msgid "Successfully updated product option group"
 #~ msgstr "Успешно актуализирана група продуктови опции"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No tax zone"
+msgstr "Няма данъчна зона"
+
 #~ msgid "Changes to roles are saved immediately. You can only see and change assignments of roles whose permissions you hold yourself on that channel."
 #~ msgstr ""
 
@@ -8916,6 +9113,10 @@ msgstr "Няма ниска наличност в тази извадка"
 #~ msgid "No more facets"
 #~ msgstr "Без повече аспекти"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Check a cart with items separately. It keeps its original Market until the storefront moves it."
+msgstr "Проверете отделно количка с артикули. Тя запазва първоначалния си пазар, докато витрината не я премести."
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search index rebuild started"
 msgstr "Стартира възстановяването на индекса за търсене"
@@ -8925,8 +9126,8 @@ msgid "Collection position updated"
 msgstr "Позицията на колекцията е актуализирана"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "The countries the Market sells into. None means every country."
-msgstr ""
+#~ msgid "The countries the Market sells into. None means every country."
+#~ msgstr ""
 
 #~ msgid "Option group name"
 #~ msgstr "Име на група опции"
@@ -8993,7 +9194,6 @@ msgid "Top Products Widget"
 msgstr "Уиджет „Топ продукти“"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Token"
 msgstr "Токен"
@@ -9262,6 +9462,10 @@ msgstr ""
 msgid "Seller listings"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Storefront unverified"
+msgstr "Витрината не е проверена"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "Ниска наличност"
@@ -9353,6 +9557,12 @@ msgstr "Избрани {selected} от {total}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
 msgstr ""
+
+#. placeholder {0}: markets.items.length
+#. placeholder {1}: markets.total
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Load more markets to edit ({0} of {1})"
+msgstr "Зареди още пазари за редактиране ({0} от {1})"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -9586,6 +9796,10 @@ msgstr "Групи клиенти"
 #: src/lib/components/shared/assigned-channels.tsx
 #~ msgid "Successfully removed {entityType} from channel"
 #~ msgstr "{entityType} е успешно премахнат от канала"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Check for missing prices"
+msgstr "Проверка за липсващи цени"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -10136,9 +10350,17 @@ msgstr "Виж данните за задачата"
 msgid "Move to the top level"
 msgstr "Преминете към най-горното ниво"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Markets in the same currency can share a base price. A price list applies to the whole Market."
+msgstr "Пазарите с една и съща валута могат да споделят базова цена. Ценовата листа важи за целия пазар."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Negative values allow backorders."
 msgstr ""
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Could not load market choices"
+msgstr "Изборът на пазари не можа да бъде зареден"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -10321,6 +10543,10 @@ msgstr ""
 msgid "Keep original discounts"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Store prices"
+msgstr "Цени на магазина"
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store…"
 msgstr ""
@@ -10331,6 +10557,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload cancelled"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Ask a Store administrator to check for missing prices."
+msgstr "Помолете администратор на магазина да провери за липсващи цени."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{count, plural, one {# channel} other {# channels}}"
@@ -10545,8 +10775,8 @@ msgid "You don't have permission to view global language settings"
 msgstr "Нямате разрешение да видите глобалните езикови настройки"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "None means every Market of the Store."
-msgstr ""
+#~ msgid "None means every Market of the Store."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Successfully created tax rate"
@@ -10593,6 +10823,7 @@ msgstr "Данъчна основа"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -10709,6 +10940,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Добавете плащане към поръчката"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Loading markets…"
+msgstr "Зареждане на пазари…"
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx

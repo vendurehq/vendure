@@ -123,6 +123,10 @@ msgstr "Fizetés beállítása"
 msgid "Add at least one item to the order"
 msgstr "Adjon hozzá legalább egy tételt a megrendeléshez"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No channel allows this Market"
+msgstr "Egyik csatorna sem engedélyezi ezt a piacot"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Add products to create a test order"
 msgstr "Termékek hozzáadása tesztmegrendelés létrehozásához"
@@ -230,6 +234,10 @@ msgstr "Megjeleníti a mobil oldalsávot."
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Sorműveletek"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Countries in one Market share its prices and settings."
+msgstr "Egy piac országai közös árakat és beállításokat használnak."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -559,7 +567,6 @@ msgid "Failed to create administrator"
 msgstr "Rendszergazda létrehozása sikertelen"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -635,6 +642,10 @@ msgstr ""
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to add"
 msgstr "Nincs hozzáadható widget"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Seller offers"
+msgstr "Eladói ajánlatok"
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -828,6 +839,10 @@ msgstr ""
 msgid "Shipping method is not eligible for this order"
 msgstr "A szállítási mód nem alkalmazható erre a megrendelésre"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Showing {shown} of {total}"
+msgstr "{shown} / {total} megjelenítve"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Scroll tabs right"
 msgstr ""
@@ -927,6 +942,7 @@ msgid "All Stores"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default market"
@@ -958,6 +974,10 @@ msgstr "Szerepkör hozzáadása"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "All countries"
+msgstr "Minden ország"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -998,6 +1018,14 @@ msgstr "Teljesített tételek"
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Successfully updated order"
 msgstr "Megrendelés sikeresen frissítve"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Choose an allowed Market for visits without a Market code. Leave blank to use the Store default if allowed, or the first allowed Market."
+msgstr "Válasszon engedélyezett piacot a piackód nélküli látogatásokhoz. Ha üresen hagyja, az áruház alapértelmezett piaca lesz érvényes, ha engedélyezett, különben az első engedélyezett piac."
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Switch to this Store to view its settings."
+msgstr "Váltson erre az áruházra a beállításai megtekintéséhez."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
@@ -1084,6 +1112,10 @@ msgstr ""
 #~ msgid "Successfully removed {selectionLength} {entityType} from channel"
 #~ msgstr "{selectionLength} {entityType} sikeresen eltávolítva a csatornából"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Could not check price coverage"
+msgstr "Nem sikerült ellenőrizni az árak lefedettségét"
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Everyone. A base or shared list is for every buyer."
 msgstr ""
@@ -1131,6 +1163,10 @@ msgstr "Hozzáadás folyamatban..."
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
+msgstr "Mentés után rendeljen hozzá egy közös helyet, vagy hozzon létre egyet ehhez az áruházhoz a <0>Raktárhelyek</0> menüpontban."
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -1227,8 +1263,8 @@ msgid "Run Test"
 msgstr "Teszt futtatása"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Whether the Store sells every global product and collection, or only those listed in it."
-msgstr ""
+#~ msgid "Whether the Store sells every global product and collection, or only those listed in it."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 msgid "Shipping method"
@@ -1290,6 +1326,7 @@ msgstr "Alapértelmezett adózóna"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Sales channels"
 msgstr ""
@@ -1527,8 +1564,8 @@ msgid "Public"
 msgstr ""
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Defaults to the default pool."
-msgstr ""
+#~ msgid "Defaults to the default pool."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "No listings"
@@ -1870,8 +1907,12 @@ msgid "Shipping address changed"
 msgstr "Szállítási cím megváltoztatva"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "The Market of requests which name none. One of the allowed markets."
-msgstr ""
+#~ msgid "The Market of requests which name none. One of the allowed markets."
+#~ msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stores in the same pool share customer accounts. Leave blank for the default pool or choose a separate pool before taking orders."
+msgstr "Az azonos poolba tartozó áruházak közös vásárlói fiókokat használnak. Hagyja üresen az alapértelmezett poolhoz, vagy válasszon külön poolt, mielőtt rendeléseket fogad."
 
 #: src/lib/components/data-table/data-table-column-header.tsx
 #: src/lib/providers/format-messages.ts
@@ -2063,8 +2104,13 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Price lists"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No shipping zone"
+msgstr "Nincs szállítási zóna"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
@@ -2168,7 +2214,6 @@ msgstr "Média szerkesztése"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Prices include tax"
 msgstr ""
 
@@ -2319,7 +2364,6 @@ msgstr "Visszatérítés összesen:"
 msgid "Missing tax rate"
 msgstr "Hiányzó adókulcs"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Open the Store"
 msgstr ""
@@ -2336,6 +2380,10 @@ msgstr "Tesztelje szállítási módjait egy új megrendelés szimulálásával.
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "No items selected"
 msgstr "Nincs kijelölt elem"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Open a Market to add countries that share its prices and settings."
+msgstr "Nyisson meg egy piacot, hogy azonos árakat és beállításokat használó országokat adjon hozzá."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store (Do not track)"
@@ -2478,6 +2526,10 @@ msgstr "Tétel hozzáadva a megrendeléshez"
 msgid "Edit focal point"
 msgstr "Fókuszpont szerkesztése"
 
+#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
+msgid "A sales channel can have a different default Market."
+msgstr "Egy értékesítési csatornának más alapértelmezett piaca is lehet."
+
 #~ msgid "No sellers found"
 #~ msgstr "Nem található eladó"
 
@@ -2573,6 +2625,10 @@ msgstr ""
 
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "Ennek a terméknek már vannak termékváltozatai, de nincsenek meghatározott opciócsoportok. Az új termékváltozatok létrehozása előtt opciócsoportokat kell hozzáadnia."
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Included"
+msgstr "Tartalmazza"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -2722,6 +2778,10 @@ msgstr "Nem található fordítás a következőhöz: {0}"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "New Customer"
 msgstr "Új vásárló"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Store list"
+msgstr "Áruházlista"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
@@ -2882,6 +2942,7 @@ msgid "New option"
 msgstr "Új opció"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Allowed markets"
 msgstr ""
 
@@ -3082,9 +3143,17 @@ msgstr "Előző"
 msgid "Successfully created product variant"
 msgstr "A termékváltozat sikeresen létrehozva"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Checking prices…"
+msgstr "Árak ellenőrzése…"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrator"
 msgstr "Adminisztrátor kiválasztása"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Connections unavailable"
+msgstr "A kapcsolatok nem érhetők el"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
@@ -3130,6 +3199,10 @@ msgstr ""
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 #~ msgstr "{0, plural, one {Hozzárendelve: {entityIdsLength} {entityLabel} {1} csatornához} other {Hozzárendelve: {entityIdsLength} {entityLabel} {2} csatornához}}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Leave blank to keep the default sales channel's token."
+msgstr "Hagyja üresen az alapértelmezett értékesítési csatorna tokenjének megtartásához."
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
 msgstr ""
@@ -3172,10 +3245,19 @@ msgstr "Nem történt módosítás"
 #~ msgid "Enabled, but hidden in {channelName}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All markets"
+msgstr "Minden piac"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "Alapértelmezett szállítási zóna"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Ask a Store administrator to check the sales channels for this Market."
+msgstr "Kérje meg egy áruház-adminisztrátort, hogy ellenőrizze a piac értékesítési csatornáit."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
@@ -3292,6 +3374,10 @@ msgstr "Gyűjtemények kiválasztása"
 #: src/lib/providers/format-messages.ts
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} megjelölve. Nyomja meg újra a Backspace billentyűt az eltávolításhoz."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
+msgstr "<0>Nyissa meg az áruházat</0>, és ellenőrizze, mely értékesítési csatornák engedélyezik ezt a piacot, és melyek használják alapértelmezettként."
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand"
@@ -3422,6 +3508,10 @@ msgstr "Profil sikeresen frissítve"
 msgid "Select collection"
 msgstr "Gyűjtemény kiválasztása"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Customers share accounts with Stores in the default pool."
+msgstr "A vásárlók közös fiókot használnak az alapértelmezett pool áruházaival."
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment method"
@@ -3490,6 +3580,10 @@ msgstr "Kezdés időpontja"
 msgid "Duplicate"
 msgstr "Duplikálás"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "First allowed Market"
+msgstr "Első engedélyezett piac"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select customer group"
 msgstr "Vásárlói csoport kiválasztása"
@@ -3532,8 +3626,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
@@ -3724,6 +3816,10 @@ msgstr "Kijelentkezés"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No Markets in this Store"
+msgstr "Ebben az áruházban nincsenek piacok"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
@@ -4283,6 +4379,10 @@ msgstr "Függőben"
 msgid "fulfillmentState.Shipped"
 msgstr "Elküldve"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Return to variant"
+msgstr "Vissza a termékváltozathoz"
+
 #: src/lib/components/data-table/save-view-button.tsx
 msgid "Save View"
 msgstr "Nézet mentése"
@@ -4322,6 +4422,10 @@ msgstr "Kiválasztott elemek"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Set shipping zone"
 msgstr "Szállítási zóna beállítása"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Could not load sales channels"
+msgstr "Nem sikerült betölteni az értékesítési csatornákat"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
@@ -4447,6 +4551,10 @@ msgstr "Globális nézetek kezelése"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "No sales channels in this Store"
+msgstr "Ebben az áruházban nincsenek értékesítési csatornák"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
@@ -4732,9 +4840,10 @@ msgstr ""
 msgid "after"
 msgstr "után"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-#~ msgid "Channel"
-#~ msgstr "Csatorna"
+msgid "Channel"
+msgstr "Csatorna"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -4859,6 +4968,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
 msgstr "Vásárló eltávolítása a csoportból sikertelen"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "How to check"
+msgstr "Ellenőrzés módja"
 
 #~ msgid "1 property"
 #~ msgstr ""
@@ -5188,6 +5301,10 @@ msgstr ""
 msgid "Added to group"
 msgstr "Csoporthoz adva"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All sales channels"
+msgstr "Minden értékesítési csatorna"
+
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Add market"
 msgstr ""
@@ -5282,6 +5399,10 @@ msgstr "A visszatérítés sikeresen feldolgozva"
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select value"
 msgstr "Válasszon értéket"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Ask a Store administrator to assign shared or separate stock locations."
+msgstr "Kérje meg egy áruház-adminisztrátort, hogy rendeljen hozzá közös vagy külön raktárhelyeket."
 
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Remove asset"
@@ -5505,6 +5626,10 @@ msgstr "Nem sikerült frissíteni az opciócsoportot"
 #~ msgid "Channel defaults"
 #~ msgstr "Csatorna alapértékei"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
+msgstr "Látogasson el a webáruházba vásárlóként, és válassza ki a szállítási célt. Ellenőrizze az értékesítési csatornát, az aktív piacot és a megjelenített árat. A piackód kényszerítése megkerüli ezt a tesztet."
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
 msgstr "Adókategória létrehozása sikertelen"
@@ -5545,6 +5670,10 @@ msgstr "Feladatsor"
 msgid "View"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Tax"
+msgstr "Adó"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 #~ msgid "Confirm deletion"
 #~ msgstr "Törlés megerősítése"
@@ -5568,6 +5697,10 @@ msgstr "Megrendelési statisztikák"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Confirm new password"
 msgstr "Új jelszó megerősítése"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Ask a Store administrator to create a separate Market for a different local price."
+msgstr "Kérje meg egy áruház-adminisztrátort, hogy hozzon létre külön piacot egy eltérő helyi árhoz."
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select display language"
@@ -5671,8 +5804,8 @@ msgid "Product"
 msgstr "Termék"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "Currency, tax and languages are set on the Market."
-msgstr ""
+#~ msgid "Currency, tax and languages are set on the Market."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Rotate API Key"
@@ -5802,6 +5935,10 @@ msgstr "Megjegyzés"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 msgid "{count, plural, one {Remove {count} customer from this group?} other {Remove {count} customers from this group?}}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Excluded"
+msgstr "Nem tartalmazza"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -5940,12 +6077,15 @@ msgstr ""
 msgid "Select a country"
 msgstr "Ország kiválasztása"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
 msgid "Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr ""
 
@@ -5983,7 +6123,6 @@ msgid "Select one or more Stores to remove {count, plural, one {# selected stock
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -5993,6 +6132,10 @@ msgstr "Igen"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Saved addresses"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "No missing prices reported for this Store."
+msgstr "Ehhez az áruházhoz nem jeleztek hiányzó árat."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -6082,6 +6225,10 @@ msgstr ""
 #: src/lib/providers/format-messages.ts
 msgid "More pages"
 msgstr "További oldalak"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Could not load Markets"
+msgstr "Nem sikerült betölteni a piacokat"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
@@ -6459,6 +6606,10 @@ msgstr "Címkék betöltése..."
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Successfully created facet"
 msgstr "A tulajdonság sikeresen létrehozva"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Only listed global products and collections are included. New imports also need a listing in this Store."
+msgstr "Csak a listázott globális termékek és gyűjtemények szerepelnek. Az új importokat is listázni kell ebben az áruházban."
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
@@ -6909,9 +7060,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Countries"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "More channels to check"
+msgstr "További csatornák ellenőrizendők"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
@@ -6981,6 +7137,10 @@ msgstr "E-mail"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "Válasszon legalább egy tulajdonságértéket, vagy módosítsa a meglévőket"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Add a separate Market to set a different local price, even in the same currency."
+msgstr "Adjon hozzá külön piacot eltérő helyi ár beállításához, akár azonos pénznemben is."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
@@ -7286,8 +7446,6 @@ msgstr ""
 #~ msgid "Entity Information"
 #~ msgstr "Entitás adatai"
 
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "Alapértelmezett"
@@ -7767,6 +7925,10 @@ msgstr "Profil frissítése sikertelen"
 msgid "Show permissions"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Includes current and future global products and collections automatically. Items paused in this Store stay paused."
+msgstr "Automatikusan tartalmazza a jelenlegi és jövőbeli globális termékeket és gyűjteményeket. Az ebben az áruházban szüneteltetett tételek szüneteltetve maradnak."
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
@@ -7789,7 +7951,6 @@ msgstr "Kuponkódok eltávolítva"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
 msgstr ""
@@ -8187,6 +8348,10 @@ msgstr "Utoljára végrehajtva"
 msgid "Payment details"
 msgstr "Fizetés részletei"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Leave empty to allow all current and future Markets of this Store."
+msgstr "Hagyja üresen, hogy az áruház összes jelenlegi és jövőbeli piaca engedélyezett legyen."
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"
 msgstr "Keresési index újraépítése"
@@ -8220,6 +8385,10 @@ msgstr "Fizetés metaadatai"
 msgid "Select one or more Stores to assign {count, plural, one {# selected stock location} other {# selected stock locations}} to."
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Checking…"
+msgstr "Ellenőrzés…"
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
 msgstr "Módosítás megszakítása"
@@ -8252,6 +8421,14 @@ msgstr "Link URL"
 #: src/lib/framework/defaults.ts
 msgid "Roles"
 msgstr "Szerepkörök"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Ask a Store administrator to check the allowed and default Markets."
+msgstr "Kérje meg egy áruház-adminisztrátort, hogy ellenőrizze az engedélyezett és alapértelmezett piacokat."
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "By default, the buyer's country does not select a Market. Without a Market code, Vendure tries the channel default, then the Store default. If neither is allowed, it uses the first allowed Market."
+msgstr "Alapértelmezés szerint a vásárló országa nem választ piacot. Piackód nélkül a Vendure először a csatorna alapértelmezett piacát, majd az áruházét próbálja. Ha egyik sem engedélyezett, az első engedélyezett piacot használja."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Additional payment required"
@@ -8338,6 +8515,10 @@ msgstr "Ez egy alapértelmezett szerepkör, és nem módosítható"
 #: src/lib/components/data-table/my-views-button.tsx
 msgid "My saved views"
 msgstr "Saját mentett nézetek"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Leaving this empty allows every country. Adding a country does not select this Market on the storefront or remove the country from other Markets."
+msgstr "Üresen hagyva minden ország engedélyezett. Egy ország hozzáadása nem választja ki ezt a piacot a webáruházban, és nem távolítja el az országot más piacokról."
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Other refund destinations"
@@ -8602,6 +8783,10 @@ msgstr ""
 msgid "Order modified"
 msgstr "Megrendelés módosítva"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
+msgstr "Hozzon létre áruházat a különálló rendelésekhez és csapatokhoz. Ha egy új webshop, alkalmazás vagy pénztár ezeken osztozik, adjon értékesítési csatornát a meglévő áruházhoz."
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Add product"
 msgstr ""
@@ -8768,6 +8953,10 @@ msgstr ""
 msgid "Discounts would change"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Ask a Store administrator to review country coverage and pricing."
+msgstr "Kérje meg egy áruház-adminisztrátort, hogy tekintse át az országlefedettséget és az árazást."
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to update customer"
@@ -8826,6 +9015,10 @@ msgstr ""
 msgid "We couldn't load the latest customers"
 msgstr "Nem sikerült betölteni a legújabb vásárlókat"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Connect a web shop, app or till that shares this Store's orders and team."
+msgstr "Csatlakoztasson webshopot, alkalmazást vagy pénztárat, amely ennek az áruháznak a rendeléseit és csapatát használja."
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Failed to load global settings"
 msgstr "Globális beállítások betöltése sikertelen"
@@ -8857,6 +9050,10 @@ msgstr "Megrendelés-módosítások előnézete"
 #~ msgid "Successfully updated product option group"
 #~ msgstr "Termékopció-csoport sikeresen frissítve"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No tax zone"
+msgstr "Nincs adózóna"
+
 #~ msgid "Changes to roles are saved immediately. You can only see and change assignments of roles whose permissions you hold yourself on that channel."
 #~ msgstr ""
 
@@ -8879,6 +9076,10 @@ msgstr "Nincs alacsony készlet ebben a mintában"
 #~ msgid "No more facets"
 #~ msgstr "Nincs több tulajdonság"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Check a cart with items separately. It keeps its original Market until the storefront moves it."
+msgstr "Ellenőrizzen külön egy termékeket tartalmazó kosarat. Ez megtartja eredeti piacát, amíg a webáruház át nem helyezi."
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search index rebuild started"
 msgstr "A keresési index újraépítése elindult"
@@ -8888,8 +9089,8 @@ msgid "Collection position updated"
 msgstr "Gyűjtemény pozíciója frissítve"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "The countries the Market sells into. None means every country."
-msgstr ""
+#~ msgid "The countries the Market sells into. None means every country."
+#~ msgstr ""
 
 #~ msgid "Option group name"
 #~ msgstr "Opciócsoport neve"
@@ -8956,7 +9157,6 @@ msgid "Top Products Widget"
 msgstr "Legnépszerűbb termékek widget"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Token"
 msgstr "Token"
@@ -9225,6 +9425,10 @@ msgstr ""
 msgid "Seller listings"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Storefront unverified"
+msgstr "A webáruház nincs ellenőrizve"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "Alacsony készlet"
@@ -9313,6 +9517,12 @@ msgstr "{total} elemből {selected} kijelölve"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
 msgstr ""
+
+#. placeholder {0}: markets.items.length
+#. placeholder {1}: markets.total
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Load more markets to edit ({0} of {1})"
+msgstr "További piacok betöltése szerkesztéshez ({0} / {1})"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -9546,6 +9756,10 @@ msgstr "Vásárlói csoportok"
 #: src/lib/components/shared/assigned-channels.tsx
 #~ msgid "Successfully removed {entityType} from channel"
 #~ msgstr "{entityType} sikeresen eltávolítva a csatornából"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Check for missing prices"
+msgstr "Hiányzó árak ellenőrzése"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -10096,9 +10310,17 @@ msgstr "Feladat adatainak megtekintése"
 msgid "Move to the top level"
 msgstr "Áthelyezés a legfelső szintre"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Markets in the same currency can share a base price. A price list applies to the whole Market."
+msgstr "Az azonos pénznemű piacok közös alapárat használhatnak. Egy árlista az egész piacra vonatkozik."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Negative values allow backorders."
 msgstr ""
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Could not load market choices"
+msgstr "Nem sikerült betölteni a piacválasztékot"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -10281,6 +10503,10 @@ msgstr ""
 msgid "Keep original discounts"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Store prices"
+msgstr "Áruházárak"
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store…"
 msgstr ""
@@ -10291,6 +10517,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload cancelled"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Ask a Store administrator to check for missing prices."
+msgstr "Kérje meg egy áruház-adminisztrátort, hogy ellenőrizze a hiányzó árakat."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{count, plural, one {# channel} other {# channels}}"
@@ -10496,8 +10726,8 @@ msgid "You don't have permission to view global language settings"
 msgstr "Nincs jogosultsága a globális nyelvbeállítások megtekintéséhez"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "None means every Market of the Store."
-msgstr ""
+#~ msgid "None means every Market of the Store."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Successfully created tax rate"
@@ -10544,6 +10774,7 @@ msgstr "Adóalap"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -10660,6 +10891,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Fizetés hozzáadása a megrendeléshez"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Loading markets…"
+msgstr "Piacok betöltése…"
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
