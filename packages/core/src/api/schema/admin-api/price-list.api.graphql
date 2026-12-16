@@ -238,6 +238,10 @@ writes in the same second can leave it unchanged.
 input PriceListEntryExpectationInput {
     exists: Boolean!
     id: ID
+    """
+    Compared in milliseconds. On MySQL, MariaDB and SQLite a write may store it in whole seconds, so
+    a change to custom fields alone in the same second as the read is not detected.
+    """
     updatedAt: DateTime
     type: PriceListEntryType
     price: Money
