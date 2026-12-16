@@ -3,7 +3,7 @@
 import { Command } from 'commander';
 
 import { DEV_SCENARIOS, getScenarioById } from './scenarios';
-import { bootstrapBaseScenario } from './scenarios/helpers/seed-base';
+import { bootstrapBaseScenario, reindexAndSettleSearch } from './scenarios/helpers/seed-base';
 import type { DevScenario, ScenarioReport } from './scenarios/types';
 
 /* eslint-disable no-console */
@@ -108,6 +108,7 @@ async function main() {
 
     try {
         const report = await scenario.seed(ctx);
+        await reindexAndSettleSearch(ctx);
         printScenarioReport(scenario, report);
     } finally {
         await ctx.app.close();
