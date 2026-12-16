@@ -307,17 +307,15 @@ function PriceDestination({ target }: Readonly<{ target: DashboardScope }>) {
     );
 }
 
-export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: VariantPricing }>) {
+// Mount after the fields so a newly visible stock control has subscribed to the form
+// before the reset. All rows, including those outside the current filter, share a destination.
+export function VariantDraftReset({ pricing }: Readonly<{ pricing: VariantPricing }>) {
     const { t } = useLingui();
-    const { target, picksTarget, currencyCodes, currencyCode, loading, retry, denied, needsStore } = pricing;
-    const targetId = useId();
-    const currencyId = useId();
-    const { formatCurrencyName } = useLocalFormat();
+    const { currencyCode, currencyCodes, loading, retry } = pricing;
     const { getValues, resetField } = useFormContext();
     const previousCurrency = useRef<string>(undefined);
     const previousLocation = useRef<string>(undefined);
     const locationId = pricing.stockLocation?.id;
-    const locationName = pricing.stockLocation?.name;
     // A retry can temporarily remove the currency and location. Only reset a draft when
     // its next destination is known, before painting an old amount with a new currency.
     useLayoutEffect(() => {
@@ -334,7 +332,9 @@ export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: Vari
         if (currencyCode) {
             const previous = previousCurrency.current;
             if (previous && previous !== currencyCode && clearValues('price')) {
-                toast.info(t`Prices cleared because the currency changed from ${previous} to ${currencyCode}.`);
+                toast.info(
+                    t`Prices cleared because the currency changed from ${previous} to ${currencyCode}.`,
+                );
             }
             previousCurrency.current = currencyCode;
         }
@@ -343,6 +343,16 @@ export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: Vari
         }
         previousLocation.current = locationId;
     }, [currencyCode, currencyCodes.length, locationId, loading, retry, getValues, resetField, t]);
+    return null;
+}
+
+export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: VariantPricing }>) {
+    const { t } = useLingui();
+    const { target, picksTarget, currencyCodes, currencyCode, loading, retry, denied, needsStore } = pricing;
+    const targetId = useId();
+    const currencyId = useId();
+    const { formatCurrencyName } = useLocalFormat();
+    const locationName = pricing.stockLocation?.name;
     const items = { shared: t`Shared price`, store: t`Store price` };
     return (
         <div className="flex flex-wrap items-end gap-3 empty:hidden">
@@ -585,7 +595,7 @@ export function VariantGenerationFieldCells({
 
     return (
         <>
-            <TableCell className={variantName ? 'min-w-32' : 'min-w-20'}>
+            <TableCell className={variantName ? 'min-w-26' : 'min-w-20'}>
                 <Controller
                     control={control}
                     name={`variants.${variantId}.sku`}
@@ -622,7 +632,7 @@ export function VariantGenerationFieldCells({
             </TableCell>
 
             {showStock && (
-                <TableCell>
+                <TableCell className="min-w-24">
                     <Controller
                         control={control}
                         name={`variants.${variantId}.stock`}

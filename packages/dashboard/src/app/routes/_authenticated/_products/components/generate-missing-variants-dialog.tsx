@@ -27,6 +27,7 @@ import {
     formatVariantOptionNames,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantDraftReset,
     VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
@@ -278,6 +279,7 @@ function GenerateMissingVariantsForm({
                     </Button>
                 </DialogFooter>
             </div>
+            <VariantDraftReset pricing={pricing} />
         </Form>
     );
 }

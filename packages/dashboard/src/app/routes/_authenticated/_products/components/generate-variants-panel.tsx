@@ -21,6 +21,7 @@ import {
     formatVariantOptionNames,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantDraftReset,
     VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
@@ -297,6 +298,7 @@ export function GenerateVariantsPanel({
                     </Button>
                 </div>
             </div>
+            <VariantDraftReset pricing={pricing} />
         </Form>
     );
 }

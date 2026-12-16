@@ -13,7 +13,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddProductVariantDialog } from './add-product-variant-dialog.js';
 import { GenerateMissingVariantsDialog } from './generate-missing-variants-dialog.js';
 import { GenerateVariantsPanel } from './generate-variants-panel.js';
-import { useVariantPricing, VariantPriceCurrencyPicker } from './variant-generation-fields.js';
+import {
+    useVariantPricing,
+    VariantDraftReset,
+    VariantPriceCurrencyPicker,
+} from './variant-generation-fields.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -90,7 +94,9 @@ describe('variant generation field names', () => {
                 case 'ScopeStoreOptions':
                     return { stores: { items: [{ id: '2', code: 'vienna' }] } };
                 case 'VariantStockLocations': {
-                    const location = inVienna ? { id: '8', name: 'Vienna depot' } : { id: '7', name: 'Depot' };
+                    const location = inVienna
+                        ? { id: '8', name: 'Vienna depot' }
+                        : { id: '7', name: 'Depot' };
                     return { stockLocations: { totalItems: 1, items: [location] } };
                 }
                 case 'GetProductOptionGroups':
@@ -157,6 +163,7 @@ describe('variant generation field names', () => {
             return (
                 <FormProvider {...form}>
                     <VariantPriceCurrencyPicker pricing={pricing} />
+                    <VariantDraftReset pricing={pricing} />
                 </FormProvider>
             );
         }
@@ -176,15 +183,15 @@ describe('variant generation field names', () => {
         await render(<GenerateVariantsPanel {...product} optionGroups={optionGroups} />);
         expect(screen.getByText('Stock at Depot')).toBeTruthy();
         await act(async () => {
-            screen.getAllByRole('textbox', { name: /^SKU/ }).forEach((input, i) =>
-                fireEvent.change(input, { target: { value: 'SHIRT-' + i } }),
-            );
-            screen.getAllByRole('textbox', { name: /^Price/ }).forEach((input, i) =>
-                fireEvent.change(input, { target: { value: i ? '0' : '35.90' } }),
-            );
-            screen.getAllByRole('spinbutton').forEach(input =>
-                fireEvent.change(input, { target: { value: '4' } }),
-            );
+            screen
+                .getAllByRole('textbox', { name: /^SKU/ })
+                .forEach((input, i) => fireEvent.change(input, { target: { value: 'SHIRT-' + i } }));
+            screen
+                .getAllByRole('textbox', { name: /^Price/ })
+                .forEach((input, i) => fireEvent.change(input, { target: { value: i ? '0' : '35.90' } }));
+            screen
+                .getAllByRole('spinbutton')
+                .forEach(input => fireEvent.change(input, { target: { value: '4' } }));
         });
         useScope.mockReturnValue(vienna);
         await render(<GenerateVariantsPanel {...product} optionGroups={optionGroups} />);
@@ -245,71 +252,80 @@ describe('variant generation field names', () => {
 
     // OSS-1996 — each form must submit the price in the displayed currency, once.
     describe.each(['simple', 'generated', 'missing', 'add'])('%s form', route => {
-        it.each(['shared', 'store'])('writes the %s price without copying it to listed Stores', async target => {
-            const shared = target === 'shared';
-            useScope.mockReturnValue(shared ? allStores : vienna);
-            if (route === 'missing') {
-                await render(
-                    <GenerateMissingVariantsDialog
-                        {...product}
-                        optionGroups={optionGroups}
-                        existingVariants={[{ optionIds: ['10', '20'] }]}
-                    />,
-                );
-                await act(async () => screen.getByRole('button', { name: 'Generate variants' }).click());
-            } else if (route === 'add') {
-                await render(<AddProductVariantDialog productId={product.productId} />);
-                await act(async () => screen.getByRole('button', { name: 'Add variant' }).click());
-            } else {
-                await render(
-                    <GenerateVariantsPanel
-                        {...product}
-                        optionGroups={route === 'simple' ? [] : optionGroups}
-                    />,
-                );
-            }
-            await flush();
-            if (shared) {
-                expect(screen.queryByRole('spinbutton')).toBeNull();
-                expect(screen.queryByRole('columnheader', { name: 'Stock on Hand' })).toBeNull();
+        it.each(['shared', 'store'])(
+            'writes the %s price without copying it to listed Stores',
+            async target => {
+                const shared = target === 'shared';
+                useScope.mockReturnValue(shared ? allStores : vienna);
                 if (route === 'missing') {
-                    expect(screen.getByRole('columnheader', { name: 'Price' })).toHaveProperty('colSpan', 2);
-                    expect(screen.getByTestId('variant-exists-label').closest('td')).toHaveProperty('colSpan', 3);
-                }
-            } else {
-                expect(screen.getByText('Stock at Vienna depot')).toBeTruthy();
-            }
-            await act(async () => {
-                if (route === 'add')
-                    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
-                        target: { value: 'T-shirt' },
-                    });
-                screen
-                    .getAllByRole('textbox', { name: /^SKU/ })
-                    .forEach((input, i) => fireEvent.change(input, { target: { value: 'TEE-' + i } }));
-                screen
-                    .getAllByRole('textbox', { name: /^Price/ })
-                    .forEach(input => fireEvent.change(input, { target: { value: '12.50' } }));
-                screen
-                    .queryAllByRole('spinbutton', { name: /^Stock/ })
-                    .forEach(input => fireEvent.change(input, { target: { value: '4' } }));
-            });
-            await act(async () => screen.getByRole('button', { name: /^Create / }).click());
-            await flush();
-            expect(mutate).toHaveBeenCalledTimes(1);
-            const [, { input }, headers] = mutate.mock.calls[0];
-            expect(headers).toEqual(shared ? { global: '1' } : { [uiConfig.api.storeHeaderKey]: '2' });
-            expect(input).toHaveLength(route === 'generated' ? 2 : 1);
-            for (const variant of input) {
-                expect(variant.copyPricesToListedStores).toBe(false);
-                expect(variant.prices).toEqual([{ currencyCode: shared ? 'USD' : 'EUR', price: 1250 }]);
-                if (shared) {
-                    expect(variant).not.toHaveProperty('stockLevels');
+                    await render(
+                        <GenerateMissingVariantsDialog
+                            {...product}
+                            optionGroups={optionGroups}
+                            existingVariants={[{ optionIds: ['10', '20'] }]}
+                        />,
+                    );
+                    await act(async () => screen.getByRole('button', { name: 'Generate variants' }).click());
+                } else if (route === 'add') {
+                    await render(<AddProductVariantDialog productId={product.productId} />);
+                    await act(async () => screen.getByRole('button', { name: 'Add variant' }).click());
                 } else {
-                    expect(variant.stockLevels).toEqual([{ stockLocationId: '8', stockOnHand: 4 }]);
+                    await render(
+                        <GenerateVariantsPanel
+                            {...product}
+                            optionGroups={route === 'simple' ? [] : optionGroups}
+                        />,
+                    );
                 }
-            }
-        });
+                await flush();
+                if (shared) {
+                    expect(screen.queryByRole('spinbutton')).toBeNull();
+                    expect(screen.queryByRole('columnheader', { name: 'Stock on Hand' })).toBeNull();
+                    if (route === 'missing') {
+                        expect(screen.getByRole('columnheader', { name: 'Price' })).toHaveProperty(
+                            'colSpan',
+                            2,
+                        );
+                        expect(screen.getByTestId('variant-exists-label').closest('td')).toHaveProperty(
+                            'colSpan',
+                            3,
+                        );
+                    }
+                } else {
+                    expect(screen.getByText('Stock at Vienna depot')).toBeTruthy();
+                }
+                await act(async () => {
+                    if (route === 'add')
+                        fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+                            target: { value: 'T-shirt' },
+                        });
+                    screen
+                        .getAllByRole('textbox', { name: /^SKU/ })
+                        .forEach((input, i) => fireEvent.change(input, { target: { value: 'TEE-' + i } }));
+                    screen
+                        .getAllByRole('textbox', { name: /^Price/ })
+                        .forEach(input => fireEvent.change(input, { target: { value: '12.50' } }));
+                    screen
+                        .queryAllByRole('spinbutton', { name: /^Stock/ })
+                        .forEach(input => fireEvent.change(input, { target: { value: '4' } }));
+                });
+                await act(async () => screen.getByRole('button', { name: /^Create / }).click());
+                await flush();
+                expect(mutate).toHaveBeenCalledTimes(1);
+                const [, { input }, headers] = mutate.mock.calls[0];
+                expect(headers).toEqual(shared ? { global: '1' } : { [uiConfig.api.storeHeaderKey]: '2' });
+                expect(input).toHaveLength(route === 'generated' ? 2 : 1);
+                for (const variant of input) {
+                    expect(variant.copyPricesToListedStores).toBe(false);
+                    expect(variant.prices).toEqual([{ currencyCode: shared ? 'USD' : 'EUR', price: 1250 }]);
+                    if (shared) {
+                        expect(variant).not.toHaveProperty('stockLevels');
+                    } else {
+                        expect(variant.stockLevels).toEqual([{ stockLocationId: '8', stockOnHand: 4 }]);
+                    }
+                }
+            },
+        );
     });
 
     it('retains the SKU and amount during a retry and omits the cleared amount on submit', async () => {

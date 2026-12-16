@@ -31,6 +31,7 @@ import { ProductOptionSelect } from './product-option-select.js';
 import {
     buildVariantPriceAndStock,
     useVariantPricing,
+    VariantDraftReset,
     VariantPriceCurrencyPicker,
     VariantPriceInput,
 } from './variant-generation-fields.js';
@@ -374,7 +375,11 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                     name="price"
                     label={<Trans>Price</Trans>}
                     render={({ field }) => (
-                        <VariantPriceInput key={pricing.currencyCode} {...field} currency={pricing.currencyCode} />
+                        <VariantPriceInput
+                            key={pricing.currencyCode}
+                            {...field}
+                            currency={pricing.currencyCode}
+                        />
                     )}
                 />
                 {pricing.sendsStock && (
@@ -399,6 +404,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                     </Button>
                 </DialogFooter>
             </form>
+            <VariantDraftReset pricing={pricing} />
         </Form>
     );
 }
