@@ -9,8 +9,12 @@ import type {
 import {
     canEditPriceList,
     GLOBAL_DEFAULT_CODE_PREFIX,
+    priceListFieldRules,
     type PriceListOwner,
 } from '../../_price-lists/utils/price-list-input.js';
+
+// minQuantity is a signed 32-bit integer in the database and in the GraphQL input.
+export const MAX_QUANTITY = 2_147_483_647;
 
 export interface PriceRow {
     list: VariantPriceList;
@@ -67,6 +71,15 @@ export function parsePrice(row: PriceRow, precision: number, toMinorUnits: (pric
     return (value.split('.')[1]?.length ?? 0) <= precision && Number.isSafeInteger(minor) ? minor : undefined;
 }
 
+export function validQuantity(quantity: number) {
+    return Number.isInteger(quantity) && quantity > 0 && quantity <= MAX_QUANTITY;
+}
+
+/** Base and global lists set the prices that a percentage applies to, so they take fixed prices only. */
+export function allowsPercentage(list: VariantPriceList) {
+    return priceListFieldRules({ ownerKind: list.owner?.kind, isBase: list.isBase }).percentageEntries;
+}
+
 /** A Seller may also price a Store product it lists. Don't assume that listing exists. */
 export function canPriceProduct(
     list: VariantPriceList,
@@ -110,8 +123,53 @@ export interface PriceAccess {
     updateProducts: boolean;
 }
 
-/** The variant mutation is a fallback for product editors without price-list permissions.
- * Only the owner's fixed, quantity-one base price can be addressed through it. */
+/**
+ * The legacy form field (`prices.<index>.price`) of each price that ProductVariant.prices
+ * returns, for input components that extensions register for it. BasePriceService.getPrices
+ * reads the quantity-one fixed prices of the product owner's lists in a global context, and
+ * of the active Store's or Seller's base lists in a scoped one. A ProductVariantPrice has no
+ * list id, so a row maps only when it is the one stored candidate in its currency and the
+ * currency appears once in `prices`.
+ */
+export function variantPriceFields(
+    rows: PriceRow[],
+    prices: readonly { currencyCode: string }[] | undefined,
+    owner: PriceListOwner | null | undefined,
+) {
+    const fields = new Map<string, string>();
+    if (!prices || !owner) {
+        return fields;
+    }
+    const candidates = rows.filter(({ id, list, minQuantity, type }) => {
+        if (!id || minQuantity !== 1 || type !== 'FIXED_PRICE') {
+            return false;
+        }
+        if (owner.kind === 'GLOBAL') {
+            return isSharedDefault(list);
+        }
+        const scope = {
+            kind: owner.kind,
+            storeId: owner.storeId ?? undefined,
+            sellerId: owner.sellerId ?? undefined,
+        };
+        return list.isBase && canEditPriceList(list.owner, scope, false);
+    });
+    prices.forEach(({ currencyCode }, index) => {
+        const matches = candidates.filter(row => row.list.currencyCode === currencyCode);
+        const unique = prices.filter(price => price.currencyCode === currencyCode).length === 1;
+        if (matches.length === 1 && unique) {
+            fields.set(priceKey(matches[0]), `prices.${index}.price`);
+        }
+    });
+    return fields;
+}
+
+/**
+ * Where a write of this price goes, if the role may make it. Keep in sync with the server:
+ * PriceListService.getEditableOrThrow and assertVariantsAllowed guard list writes, and
+ * ProductVariantService.updateSingle with BasePriceService.getPriceOwner decides the owner
+ * of a price that the variant mutation writes.
+ */
 export function priceTarget(list: VariantPriceList, quantity: number, access: PriceAccess) {
     const { owner } = list;
     if (!owner) {
@@ -181,21 +239,80 @@ export function marketReach(
                 ? [store]
                 : [];
         }) ?? [];
-    const names = visible.flatMap(store =>
+    const reached = visible.flatMap(store =>
         store.markets.items
             .filter(
                 market =>
                     market.currencyCode === list.currencyCode &&
                     (!list.marketIds.length || list.marketIds.includes(market.id)),
             )
-            .map(market => (visible.length > 1 ? `${store.code} · ${market.code}` : market.code)),
+            .map(market => ({
+                market,
+                name: visible.length > 1 ? `${store.code} · ${market.code}` : market.code,
+            })),
     );
+    const markets = reached.map(({ market }) => market);
+    const names = reached.map(({ name }) => name);
+    // The Market query reads one page of Stores and of each Store's Markets. Without a
+    // Market filter, the reach is complete only when every page was read in full.
     const complete = list.marketIds.length
         ? names.length === list.marketIds.length
         : visible.length > 0 &&
           visible.every(store => store.markets.items.length === store.markets.totalItems) &&
           (owner?.kind === 'STORE' || (global && stores?.items.length === stores?.totalItems));
-    return { names, complete };
+    return { markets, names, complete };
+}
+
+export type MarketReach = ReturnType<typeof marketReach>;
+
+/**
+ * Whether the list's prices include tax. A list without its own setting follows each Market's,
+ * which is known only when the reach is complete and its Markets agree.
+ */
+export function taxBasis(list: VariantPriceList, reach: MarketReach) {
+    if (list.pricesIncludeTax != null) {
+        return list.pricesIncludeTax;
+    }
+    const [first, ...others] = reach.markets;
+    if (
+        reach.complete &&
+        first &&
+        others.every(market => market.pricesIncludeTax === first.pricesIncludeTax)
+    ) {
+        return first.pricesIncludeTax;
+    }
+}
+
+/**
+ * The Market of a gross estimate for this price: the active Market, when it is the only Market the
+ * price reaches and the reach is complete. Any other price could apply one Market's tax rate to
+ * another Market.
+ */
+export function estimateMarket<M extends { id: string; currencyCode: string }>(
+    row: PriceRow,
+    reach: MarketReach,
+    activeMarket: M | undefined,
+) {
+    const { list } = row;
+    if (
+        !activeMarket ||
+        row.remove ||
+        row.type !== 'FIXED_PRICE' ||
+        row.minQuantity !== 1 ||
+        !list.isBase ||
+        !list.enabled ||
+        list.validFrom ||
+        list.validUntil ||
+        list.owner?.kind !== 'STORE' ||
+        !reach.complete ||
+        reach.markets.length !== 1
+    ) {
+        return;
+    }
+    const [market] = reach.markets;
+    if (market.id === activeMarket.id && market.currencyCode === list.currencyCode) {
+        return activeMarket;
+    }
 }
 
 // A migration or retired currency can leave a Store base list behind. A
@@ -208,8 +325,9 @@ export function inheritedPrice(list: VariantPriceList, rows: PriceRow[]) {
     if (!list.isBase || list.owner?.kind !== 'STORE') {
         return;
     }
-    // BasePriceService.getPrices uses the reserved code for the catalog fallback.
-    // Other public lists may affect a buyer's price but never supply this default.
+    // Keep in sync with BasePriceService.getPrices, which falls back to the global default
+    // list by its reserved code. Other public lists may change a buyer's price but never
+    // supply this default.
     return rows.find(
         row =>
             row.minQuantity === 1 &&

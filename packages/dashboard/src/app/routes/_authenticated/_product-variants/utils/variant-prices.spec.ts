@@ -3,16 +3,22 @@ import { describe, expect, it } from 'vitest';
 import type { PriceStores, VariantPriceList } from '../../_price-lists/hooks/use-variant-price-lists.js';
 
 import {
+    allowsPercentage,
     canPriceProduct,
     comparePrices,
+    estimateMarket,
     inheritedPrice,
     isSharedDefault,
     marketReach,
+    MAX_QUANTITY,
     needsBasePrice,
     parsePrice,
     priceKey,
     priceTarget,
     readableList,
+    taxBasis,
+    validQuantity,
+    variantPriceFields,
     type PriceAccess,
     type PriceRow,
 } from './variant-prices.js';
@@ -53,9 +59,9 @@ const stores: PriceStores = {
                 markets: {
                     totalItems: 3,
                     items: [
-                        { id: '1', code: 'DE', currencyCode: 'EUR' },
-                        { id: '2', code: 'AT', currencyCode: 'EUR' },
-                        { id: '3', code: 'CH', currencyCode: 'CHF' },
+                        { id: '1', code: 'DE', currencyCode: 'EUR', pricesIncludeTax: true },
+                        { id: '2', code: 'AT', currencyCode: 'EUR', pricesIncludeTax: true },
+                        { id: '3', code: 'CH', currencyCode: 'CHF', pricesIncludeTax: true },
                     ],
                 },
             },
@@ -66,7 +72,10 @@ const stores: PriceStores = {
             store: {
                 id: 'other',
                 code: 'other',
-                markets: { totalItems: 1, items: [{ id: '4', code: 'FR', currencyCode: 'EUR' }] },
+                markets: {
+                    totalItems: 1,
+                    items: [{ id: '4', code: 'FR', currencyCode: 'EUR', pricesIncludeTax: false }],
+                },
             },
         },
     ],
@@ -91,8 +100,8 @@ describe('variant price identity', () => {
     });
 
     it('intersects the named Markets, owner, listing and currency without claiming full coverage of partial data', () => {
-        expect(marketReach(base, stores, true)).toEqual({ names: ['DE', 'AT'], complete: true });
-        expect(marketReach(austria, stores, true)).toEqual({ names: ['AT'], complete: true });
+        expect(marketReach(base, stores, true)).toMatchObject({ names: ['DE', 'AT'], complete: true });
+        expect(marketReach(austria, stores, true)).toMatchObject({ names: ['AT'], complete: true });
         expect(marketReach(shared, stores, true).names).toEqual(['europe · DE', 'europe · AT', 'other · FR']);
         expect(marketReach(shared, stores, true, [{ ...row, list: base }]).names).toEqual(['FR']);
         const seller = { ...base, owner: { kind: 'SELLER' as const, storeId: null, sellerId: 's' } };
@@ -104,14 +113,14 @@ describe('variant price identity', () => {
             marketReach(base, { totalItems: 1, items: [{ ...stores.items[0], status: 'PAUSED' }] }, true)
                 .names,
         ).toEqual([]);
-        expect(marketReach(austria, undefined, true)).toEqual({ names: [], complete: false });
+        expect(marketReach(austria, undefined, true)).toEqual({ markets: [], names: [], complete: false });
     });
 
     it('requires a current Market before suggesting a missing base price, even with partial coverage', () => {
         const retired = { ...base, currencyCode: 'USD' as const };
         expect(needsBasePrice(base, stores)).toBe(true);
         expect(needsBasePrice(retired, stores)).toBe(false);
-        expect(marketReach(retired, stores, true)).toEqual({ names: [], complete: true });
+        expect(marketReach(retired, stores, true)).toEqual({ markets: [], names: [], complete: true });
         const [item] = stores.items;
         const partial = {
             ...stores,
@@ -119,7 +128,7 @@ describe('variant price identity', () => {
                 { ...item, store: { ...item.store, markets: { ...item.store.markets, totalItems: 40 } } },
             ],
         };
-        expect(marketReach(retired, partial, true)).toEqual({ names: [], complete: false });
+        expect(marketReach(retired, partial, true)).toEqual({ markets: [], names: [], complete: false });
         expect(needsBasePrice(retired, partial)).toBe(false);
         expect(needsBasePrice(base, partial)).toBe(true);
     });
@@ -177,5 +186,108 @@ describe('variant price identity', () => {
         expect(parse('0', 'PERCENTAGE_DISCOUNT')).toBeUndefined();
         expect(parse('101', 'PERCENTAGE_DISCOUNT')).toBeUndefined();
         expect(parse('100', 'PERCENTAGE_DISCOUNT')).toBe(100);
+    });
+
+    it('names a tax basis only when the list sets one or every reached Market agrees', () => {
+        const inherit = { ...base, pricesIncludeTax: null };
+        const [de, at, , fr] = [
+            ...stores.items[0].store.markets.items,
+            ...stores.items[1].store.markets.items,
+        ];
+        expect(taxBasis(base, marketReach(base, stores, true))).toBe(true);
+        expect(
+            taxBasis({ ...base, pricesIncludeTax: false }, { markets: [de], names: [], complete: true }),
+        ).toBe(false);
+        // A list without its own setting follows its only Market, or Markets that agree.
+        expect(taxBasis(inherit, { markets: [de], names: ['DE'], complete: true })).toBe(true);
+        expect(taxBasis(inherit, { markets: [de, at], names: [], complete: true })).toBe(true);
+        expect(taxBasis(inherit, { markets: [de, fr], names: [], complete: true })).toBeUndefined();
+        expect(taxBasis(inherit, { markets: [de], names: [], complete: false })).toBeUndefined();
+        expect(taxBasis(inherit, { markets: [], names: [], complete: true })).toBeUndefined();
+    });
+
+    it('estimates gross prices only for the active Market when it is the price’s only, fully known Market', () => {
+        const [de, at] = stores.items[0].store.markets.items;
+        const active = { ...de, defaultTaxZone: { id: 'de' } };
+        const one = { markets: [de], names: ['DE'], complete: true };
+        const price = { list: base, id: 'eu-1', type: 'FIXED_PRICE' as const, value: '49', minQuantity: 1 };
+        expect(estimateMarket(price, one, active)).toBe(active);
+        // Another Market of the same Store, also in euros.
+        expect(estimateMarket(price, one, { ...at, defaultTaxZone: null })).toBeUndefined();
+        expect(estimateMarket(price, one, undefined)).toBeUndefined();
+        // Shared by DE and AT, or with coverage that a short page leaves unknown.
+        expect(
+            estimateMarket(price, { markets: [de, at], names: [], complete: true }, active),
+        ).toBeUndefined();
+        expect(estimateMarket(price, { ...one, complete: false }, active)).toBeUndefined();
+        for (const other of [
+            { ...price, minQuantity: 5 },
+            { ...price, type: 'PERCENTAGE_DISCOUNT' as const },
+            { ...price, remove: true },
+            { ...price, list: { ...base, enabled: false } },
+            { ...price, list: austria },
+            { ...price, list: shared },
+            { ...price, list: { ...base, currencyCode: 'USD' as const } },
+        ]) {
+            expect(estimateMarket(other, one, active)).toBeUndefined();
+        }
+    });
+
+    it('maps the legacy price field only to the one stored quantity-one base price per currency', () => {
+        const usd = { ...base, id: 'eu-usd', currencyCode: 'USD' as const, code: 'base-usd' };
+        const sharedUsd = { ...shared, id: 'shared-usd', currencyCode: 'USD' as const, code: 'default-usd' };
+        const stored = (list: VariantPriceList, minQuantity = 1, type: PriceRow['type'] = 'FIXED_PRICE') => ({
+            list,
+            id: `${list.id}-${minQuantity}`,
+            minQuantity,
+            type,
+            value: '1',
+        });
+        // The rows in editor order, the prices in the order ProductVariant.prices returns them.
+        const rows = [
+            stored(austria),
+            stored(base, 10),
+            stored({ ...austria, id: 'sale' }, 1, 'PERCENTAGE_DISCOUNT'),
+            stored(base),
+            stored(shared),
+            stored(sharedUsd),
+            // Not stored yet: ProductVariant.prices cannot hold it.
+            { ...stored({ ...base, id: 'eu-gbp', currencyCode: 'GBP' as const }), id: undefined },
+            stored(usd),
+        ];
+        const prices = [{ currencyCode: 'USD' }, { currencyCode: 'EUR' }, { currencyCode: 'GBP' }];
+        expect(variantPriceFields(rows, prices, store)).toEqual(
+            new Map([
+                [priceKey(stored(usd)), 'prices.0.price'],
+                [priceKey(stored(base)), 'prices.1.price'],
+            ]),
+        );
+        // A global product in a global context: the global default lists.
+        expect(variantPriceFields(rows, prices, global)).toEqual(
+            new Map([
+                [priceKey(stored(sharedUsd)), 'prices.0.price'],
+                [priceKey(stored(shared)), 'prices.1.price'],
+            ]),
+        );
+        expect(variantPriceFields(rows, prices, { kind: 'STORE', storeId: 'other' }).size).toBe(0);
+        expect(
+            variantPriceFields(rows, [...prices, { currencyCode: 'EUR' }], store).has(priceKey(stored(base))),
+        ).toBe(false);
+        const second = { ...base, id: 'second' };
+        expect(variantPriceFields([...rows, stored(second)], prices, store).has(priceKey(stored(base)))).toBe(
+            false,
+        );
+        expect(variantPriceFields(rows, undefined, store).size).toBe(0);
+        expect(variantPriceFields(rows, prices, undefined).size).toBe(0);
+    });
+
+    it('accepts whole quantities within the integer column and percentages on lists that adjust a base price', () => {
+        for (const valid of [1, 10, MAX_QUANTITY]) expect(validQuantity(valid)).toBe(true);
+        for (const invalid of [0, -1, 1.5, Number.NaN, MAX_QUANTITY + 1])
+            expect(validQuantity(invalid)).toBe(false);
+        expect(allowsPercentage(austria)).toBe(true);
+        expect(allowsPercentage(base)).toBe(false);
+        expect(allowsPercentage(shared)).toBe(false);
+        expect(allowsPercentage({ ...austria, owner: global })).toBe(false);
     });
 });
