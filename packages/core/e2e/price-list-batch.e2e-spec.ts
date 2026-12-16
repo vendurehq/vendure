@@ -339,7 +339,12 @@ describe('PriceList entry changes across lists', () => {
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
                     translations: [
-                        { languageCode: LanguageCode.en, name: sku, slug: sku.toLowerCase(), description: '' },
+                        {
+                            languageCode: LanguageCode.en,
+                            name: sku,
+                            slug: sku.toLowerCase(),
+                            description: '',
+                        },
                     ],
                 },
             });
@@ -396,7 +401,11 @@ describe('PriceList entry changes across lists', () => {
                 input: {
                     code,
                     description: code,
-                    permissions: [Permission.ReadCatalog, Permission.ReadPriceList, Permission.UpdatePriceList],
+                    permissions: [
+                        Permission.ReadCatalog,
+                        Permission.ReadPriceList,
+                        Permission.UpdatePriceList,
+                    ],
                 },
             });
         adminClient.setSalesChannelToken(STORE_A_TOKEN);
@@ -431,7 +440,7 @@ describe('PriceList entry changes across lists', () => {
         server.app.get(EventBus).registerBlockingEventHandler({
             event: PriceListEntryEvent,
             id: 'price-batch-late-failure',
-            handler: async event => {
+            handler: event => {
                 if (event.type === 'upserted' && event.entries.some(e => e.price === LATE_FAILURE_PRICE)) {
                     throw new Error('A blocking handler failed after the writes');
                 }
@@ -510,7 +519,14 @@ describe('PriceList entry changes across lists', () => {
             expect(result.saved).toBe(true);
             expect(result.failures).toEqual([]);
             expect(
-                result.entries.map(e => [e.priceListId, e.productVariantId, e.minQuantity, e.type, e.price, e.percentage]),
+                result.entries.map(e => [
+                    e.priceListId,
+                    e.productVariantId,
+                    e.minQuantity,
+                    e.type,
+                    e.price,
+                    e.percentage,
+                ]),
             ).toEqual([
                 [listA1, 'T_3', 1, 'FIXED_PRICE', 0, null],
                 [listA1, 'T_3', 10, 'FIXED_PRICE', 900, null],
@@ -527,14 +543,16 @@ describe('PriceList entry changes across lists', () => {
             expect(a1.get('T_3:1')?.price).toBe(0);
             expect(a1.get('T_3:10')?.price).toBe(900);
             const a2 = await cells(listA2);
-            expect(a2.get('T_1:1')).toMatchObject({ type: 'PERCENTAGE_DISCOUNT', price: null, percentage: 12.3456 });
+            expect(a2.get('T_1:1')).toMatchObject({
+                type: 'PERCENTAGE_DISCOUNT',
+                price: null,
+                percentage: 12.3456,
+            });
             // A removal deletes the entry: a zero price is still an entry
             expect(a2.has('T_2:1')).toBe(false);
 
             await vi.waitFor(() => expect(events).toHaveLength(3));
-            expect(
-                events.map(e => [String(e.priceList.id), e.type, e.entries.length]).sort(),
-            ).toEqual(
+            expect(events.map(e => [String(e.priceList.id), e.type, e.entries.length]).sort()).toEqual(
                 [
                     [String(dbId(listA1)), 'upserted', 3],
                     [String(dbId(listA2)), 'deleted', 1],
@@ -589,7 +607,11 @@ describe('PriceList entry changes across lists', () => {
             await asStoreAAdmin();
             const result = await save({
                 upserts: [
-                    { priceListId: listA1, entry: fixed('T_1', 1, 20, { erpCode: 'wrong' }), expected: absent },
+                    {
+                        priceListId: listA1,
+                        entry: fixed('T_1', 1, 20, { erpCode: 'wrong' }),
+                        expected: absent,
+                    },
                     {
                         priceListId: listA1,
                         entry: fixed('T_1', 1, 21, { internalCode: 'x' }),
@@ -628,9 +650,7 @@ describe('PriceList entry changes across lists', () => {
             const validation = await validate(input);
             expect(validation).toEqual({
                 valid: false,
-                failures: [
-                    expect.objectContaining({ kind: 'UPSERT', index: 0, code: 'ENTRY_CHANGED' }),
-                ],
+                failures: [expect.objectContaining({ kind: 'UPSERT', index: 0, code: 'ENTRY_CHANGED' })],
             });
             const saved = await save(input);
             expect(saved.failures).toEqual(validation.failures);
@@ -696,7 +716,9 @@ describe('PriceList entry changes across lists', () => {
             // TypeORM stamps a write which does not set updatedAt with CURRENT_TIMESTAMP, which is in
             // whole seconds on MySQL, MariaDB and SQLite. A second write in the same second then
             // leaves updatedAt as it was. This stands for such a write on every database.
-            const repository = server.app.get(TransactionalConnection).rawConnection.getRepository(PriceListEntry);
+            const repository = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(PriceListEntry);
             await repository.update(
                 { id: dbId(fixedRead.id) },
                 { price: 550, updatedAt: new Date(fixedRead.updatedAt) },
@@ -707,13 +729,21 @@ describe('PriceList entry changes across lists', () => {
             );
             const before = await cells(listA1);
             expect(before.get('T_2:6')).toMatchObject({ price: 550, updatedAt: fixedRead.updatedAt });
-            expect(before.get('T_2:7')).toMatchObject({ percentage: 15, updatedAt: percentageRead.updatedAt });
+            expect(before.get('T_2:7')).toMatchObject({
+                percentage: 15,
+                updatedAt: percentageRead.updatedAt,
+            });
 
             await asStoreAAdmin();
             const result = await save({
                 upserts: [{ priceListId: listA1, entry: fixed('T_2', 560, 6), expected: asRead(fixedRead) }],
                 removals: [
-                    { priceListId: listA1, productVariantId: 'T_2', minQuantity: 7, expected: asRead(percentageRead) },
+                    {
+                        priceListId: listA1,
+                        productVariantId: 'T_2',
+                        minQuantity: 7,
+                        expected: asRead(percentageRead),
+                    },
                 ],
             });
             expect(result.failures.map(f => [f.kind, f.index, f.code])).toEqual([
@@ -740,14 +770,22 @@ describe('PriceList entry changes across lists', () => {
         it('rejects an edit or removal of an entry which was removed, or removed and created again', async () => {
             await asSuperAdminIn(STORE_A_TOKEN);
             const [gone, replaced] = await upsert(listA1, [fixed('T_1', 700, 4), fixed('T_1', 710, 5)]);
-            await adminClient.query(deleteEntriesDocument, { priceListId: listA1, ids: [gone.id, replaced.id] });
+            await adminClient.query(deleteEntriesDocument, {
+                priceListId: listA1,
+                ids: [gone.id, replaced.id],
+            });
             const [recreated] = await upsert(listA1, [fixed('T_1', 720, 5)]);
 
             await asStoreAAdmin();
             const result = await save({
                 upserts: [{ priceListId: listA1, entry: fixed('T_1', 730, 4), expected: asRead(gone) }],
                 removals: [
-                    { priceListId: listA1, productVariantId: 'T_1', minQuantity: 5, expected: asRead(replaced) },
+                    {
+                        priceListId: listA1,
+                        productVariantId: 'T_1',
+                        minQuantity: 5,
+                        expected: asRead(replaced),
+                    },
                     { priceListId: listA1, productVariantId: 'T_1', minQuantity: 4, expected: asRead(gone) },
                 ],
             });
@@ -768,19 +806,47 @@ describe('PriceList entry changes across lists', () => {
             await asStoreAAdmin();
             const result = await save({
                 upserts: [
-                    { priceListId: listA1, entry: fixed('T_1', 1, 30), expected: { exists: true, id: entry.id } },
-                    { priceListId: listA1, entry: fixed('T_1', 1, 31), expected: { exists: false, id: entry.id } },
+                    {
+                        priceListId: listA1,
+                        entry: fixed('T_1', 1, 30),
+                        expected: { exists: true, id: entry.id },
+                    },
+                    {
+                        priceListId: listA1,
+                        entry: fixed('T_1', 1, 31),
+                        expected: { exists: false, id: entry.id },
+                    },
                     { priceListId: listA1, entry: fixed('T_1', 1, 5), expected: asRead(entry) },
                     // The default minQuantity is 1, so these are the same entry
-                    { priceListId: listA2, entry: { ...fixed('T_4', 1), minQuantity: undefined }, expected: absent },
+                    {
+                        priceListId: listA2,
+                        entry: { ...fixed('T_4', 1), minQuantity: undefined },
+                        expected: absent,
+                    },
                     { priceListId: listA2, entry: fixed('T_4', 2, 1), expected: absent },
                     // Another tier of the same variant is another entry
                     { priceListId: listA2, entry: fixed('T_4', 3, 70), expected: absent },
                     // An existing entry's type and the value which the type uses must be given
-                    { priceListId: listA1, entry: fixed('T_1', 1, 33), expected: { ...asRead(entry), type: null } },
-                    { priceListId: listA1, entry: fixed('T_1', 1, 34), expected: { ...asRead(entry), price: null } },
-                    { priceListId: listA1, entry: fixed('T_1', 1, 35), expected: { ...asRead(entry), percentage: 5 } },
-                    { priceListId: listA1, entry: fixed('T_1', 1, 36), expected: { exists: false, price: 1 } },
+                    {
+                        priceListId: listA1,
+                        entry: fixed('T_1', 1, 33),
+                        expected: { ...asRead(entry), type: null },
+                    },
+                    {
+                        priceListId: listA1,
+                        entry: fixed('T_1', 1, 34),
+                        expected: { ...asRead(entry), price: null },
+                    },
+                    {
+                        priceListId: listA1,
+                        entry: fixed('T_1', 1, 35),
+                        expected: { ...asRead(entry), percentage: 5 },
+                    },
+                    {
+                        priceListId: listA1,
+                        entry: fixed('T_1', 1, 36),
+                        expected: { exists: false, price: 1 },
+                    },
                 ],
                 removals: [
                     { priceListId: listA1, productVariantId: 'T_1', minQuantity: 5, expected: asRead(entry) },
@@ -921,7 +987,11 @@ describe('PriceList entry changes across lists', () => {
                 save({
                     upserts: [
                         { priceListId: listA1, entry: fixed('T_2', 900, 90), expected: absent },
-                        { priceListId: listA2, entry: fixed('T_2', LATE_FAILURE_PRICE, 90), expected: absent },
+                        {
+                            priceListId: listA2,
+                            entry: fixed('T_2', LATE_FAILURE_PRICE, 90),
+                            expected: absent,
+                        },
                     ],
                     removals: [
                         {
@@ -1029,7 +1099,7 @@ describe('PriceList entry changes across lists', () => {
                     }
                     await queryRunner.release();
                 }
-                const result = await pending!;
+                const result = await pending;
                 expect(result).toMatchObject({
                     saved: false,
                     entries: [],
@@ -1077,7 +1147,7 @@ describe('PriceList entry changes across lists', () => {
                     }
                     await queryRunner.release();
                 }
-                const result = await pending!;
+                const result = await pending;
                 expect(result.failures.map(f => [f.index, f.code])).toEqual([[1, 'ENTRY_CHANGED']]);
                 expect((await cells(listA1)).get('T_2:230')?.price).toBe(1310);
                 expect((await cells(listA2)).has('T_2:230')).toBe(false);

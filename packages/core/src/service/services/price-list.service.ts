@@ -696,9 +696,7 @@ export class PriceListService {
                     return {
                         saved: false,
                         entries: [],
-                        failures: [
-                            toFailure(ctx, e.change, PriceListEntryChangeFailureCode.ENTRY_EXISTS),
-                        ],
+                        failures: [toFailure(ctx, e.change, PriceListEntryChangeFailureCode.ENTRY_EXISTS)],
                     };
                 }
                 throw e.error;
@@ -754,10 +752,10 @@ export class PriceListService {
             }
             const existing = current.get(cellKey(change));
             if (existing) {
-                await repository.update(
-                    { id: existing.id },
-                    { ...values, updatedAt: laterThan(existing.updatedAt, now) } as any,
-                );
+                await repository.update({ id: existing.id }, {
+                    ...values,
+                    updatedAt: laterThan(existing.updatedAt, now),
+                } as any);
                 savedIds.push(existing.id);
             } else {
                 savedIds.push(
@@ -1429,7 +1427,10 @@ function pickScalarCustomFields(
     const picked: Record<string, any> = {};
     let hasValue = false;
     for (const { propertyName } of scalarColumns) {
-        if (Object.prototype.hasOwnProperty.call(inputCf, propertyName) && inputCf[propertyName] !== undefined) {
+        if (
+            Object.prototype.hasOwnProperty.call(inputCf, propertyName) &&
+            inputCf[propertyName] !== undefined
+        ) {
             picked[propertyName] = inputCf[propertyName];
             hasValue = true;
         }
