@@ -4475,7 +4475,7 @@
                   "title": "ConfigurableOperationSentence",
                   "slug": "configurable-operation-sentence",
                   "file": "docs/reference/dashboard/components/configurable-operation-sentence.mdx",
-                  "lastModified": "2026-07-24T20:32:25+02:00"
+                  "lastModified": "2026-12-16T08:11:41Z"
                 },
                 {
                   "title": "CopyableText",
@@ -4679,7 +4679,7 @@
                   "title": "DateTimeInput",
                   "slug": "date-time-input",
                   "file": "docs/reference/dashboard/form-components/date-time-input.mdx",
-                  "lastModified": "2026-07-15T13:23:53+02:00"
+                  "lastModified": "2026-12-16T08:11:41Z"
                 },
                 {
                   "title": "FormFieldWrapper",
