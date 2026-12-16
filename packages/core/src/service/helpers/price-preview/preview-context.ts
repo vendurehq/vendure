@@ -76,10 +76,7 @@ export class PreviewOverlay {
      * The proposed entries and new Market prices that one price list query reads in place of
      * the saved entries, and a function to record the source of each winning price.
      */
-    apply(
-        scope: { storeId: ID; marketId: ID; sellerId?: ID | null },
-        kind: PreviewResolutionKind,
-    ) {
+    apply(scope: { storeId: ID; marketId: ID; sellerId?: ID | null }, kind: PreviewResolutionKind) {
         // A new Market price is a public price of the Store's shop, never of a Seller.
         const marketPrices =
             scope.sellerId != null

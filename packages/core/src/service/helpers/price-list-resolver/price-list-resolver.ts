@@ -66,9 +66,7 @@ export interface PriceListResolvedPrice {
  *
  * @internal
  */
-export function appliedPriceListOf(
-    resolved: PriceListResolvedPrice,
-): { id: ID; code: string } | undefined {
+export function appliedPriceListOf(resolved: PriceListResolvedPrice): { id: ID; code: string } | undefined {
     return resolved.priceListId != null && resolved.priceListCode != null
         ? { id: resolved.priceListId, code: resolved.priceListCode }
         : undefined;

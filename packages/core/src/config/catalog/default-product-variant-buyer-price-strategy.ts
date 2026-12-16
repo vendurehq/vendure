@@ -135,7 +135,9 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
         const { priceListId, priceListCode } = resolved;
         // A new Market price in a buyer price preview has no list yet.
         const appliedPriceList =
-            priceListId != null && priceListCode != null ? { id: priceListId, code: priceListCode } : undefined;
+            priceListId != null && priceListCode != null
+                ? { id: priceListId, code: priceListCode }
+                : undefined;
         const { price, priceIncludesTax } = await this.productPriceApplicator.calculateResolvedPrice(
             ctx,
             productVariant,
