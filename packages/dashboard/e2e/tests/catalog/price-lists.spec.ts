@@ -282,24 +282,29 @@ test.describe('price lists', () => {
         await expect(list.getRows().filter({ hasText: 'base-usd' })).toHaveCount(1);
     });
 
+    // OSS-1997 — edit the Store's EUR base once, alongside the contract tier.
     test("shows the variant's prices across Markets on the variant page", async ({ page }) => {
         await page.goto(`/product-variants/${variantId}`);
         const block = page.getByTestId('variant-price-lists');
-        await expect(block).toBeVisible();
-        const eurRow = block.getByRole('row').filter({ hasText: 'EUR' }).filter({ hasText: 'Base' });
-        await expect(eurRow).toContainText('1,234.56');
-        // A base list names no Markets: it applies in every Market of its currency
-        await expect(eurRow).toContainText('Every Market');
-        await expect(block.getByRole('row').filter({ hasText: 'E2E contract' })).toContainText('20% off');
-        await expect(page.getByText('Base price').first()).toBeVisible();
+        const lists = block.getByTestId('variant-price-list');
+        const eur = lists.filter({ hasText: 'Base prices (EUR)' }).filter({ hasText: storeCode });
+        await expect(eur).toContainText(`${storeCode}-eur`);
+        await expect(eur).not.toContainText('Every Market');
+        const price = eur.getByRole('textbox', { name: /Price for Base prices/ });
+        await expect(price).toHaveCount(1);
+        await expect(price).toHaveValue('1234.56');
+        const contract = lists.filter({ hasText: 'E2E contract' }).filter({ hasText: storeCode });
+        const discount = contract.getByRole('textbox', { name: /Percentage off.*quantity 10/ });
+        await expect(discount).toHaveValue('20');
         await block.scrollIntoViewIfNeeded();
         await saveScreenshot(page, 'c2-variant-prices-across-markets');
 
-        // The price block still saves the base price, here in the Store's EUR base list
-        await expect(page.locator('input[value="1234.56"]')).toHaveCount(1);
-        await page.locator('input[value="1234.56"]').fill('1300');
+        await price.fill('1300');
         await page.getByRole('button', { name: 'Update' }).click();
-        await expect(eurRow).toContainText('1,300.00');
+        await expect(page.getByText('Successfully updated product variant')).toBeVisible();
+        await page.reload();
+        await expect(price).toHaveValue('1300.00');
+        await expect(discount).toHaveValue('20');
     });
 });
 
