@@ -12,7 +12,6 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { api } from '@/vdb/graphql/api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -21,7 +20,6 @@ import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { createProductVariantsDocument } from '../products.graphql.js';
 import { OptionGroup, partitionVariantCombinations } from '../utils/variant-combinations.js';
 
 import {
@@ -110,7 +108,7 @@ function GenerateMissingVariantsForm({
     onSuccess: () => void;
 }>) {
     const { t } = useLingui();
-    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults(productId);
 
     const { existing, missing } = useMemo(
         () =>
@@ -132,10 +130,11 @@ function GenerateMissingVariantsForm({
     });
 
     const createVariantsMutation = useMutation({
-        mutationFn: api.mutate(createProductVariantsDocument),
+        mutationFn: pricing.createVariants,
     });
 
     const handleCreate = form.handleSubmit(async formValues => {
+        if (!pricing.canCreate || createVariantsMutation.isPending) return;
         const variantsToCreate = missing
             .filter(v => formValues.variants[v.id]?.enabled)
             .map(v =>
@@ -153,9 +152,9 @@ function GenerateMissingVariantsForm({
             await createVariantsMutation.mutateAsync({ input: variantsToCreate });
             toast.success(t`Successfully created variants`);
             onSuccess();
-        } catch (error) {
+        } catch {
             toast.error(t`Failed to create variants`, {
-                description: error instanceof Error ? error.message : t`Unknown error`,
+                description: t`Check the SKUs, prices and stock, then try again.`,
             });
         }
     });
