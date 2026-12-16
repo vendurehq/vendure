@@ -592,8 +592,8 @@ export class PriceListService {
             await repository.upsert(chunk as any, ['priceListId', 'productVariantId', 'minQuantity']);
         }
 
-        let savedByKey = await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds);
-        let saved: PriceListEntry[] = [];
+        const savedByKey = await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds);
+        const saved: PriceListEntry[] = [];
         for (const input of entries) {
             const entry = savedByKey.get(entryKey(input.productVariantId, input.minQuantity));
             if (!entry) {
@@ -605,15 +605,6 @@ export class PriceListService {
                 await this.customFieldRelationService.updateRelations(ctx, PriceListEntry, input, entry);
             }
             saved.push(entry);
-        }
-        if (entries.some(input => input.customFields)) {
-            // Saving a relation sets updatedAt again, so the entries are read again to return
-            // the updatedAt which a later change can expect
-            savedByKey = await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds);
-            saved = entries.map(
-                input =>
-                    savedByKey.get(entryKey(input.productVariantId, input.minQuantity)) as PriceListEntry,
-            );
         }
         await this.eventBus.publish(new PriceListEntryEvent(ctx, list, saved, 'upserted'));
         return this.withVariants(ctx, saved);
