@@ -81,6 +81,38 @@ test.describe('Store settings', () => {
         await saveScreenshot(page, 'a4-stores-list');
     });
 
+    // OSS-1999 — the server refuses Store.defaultSalesChannel without ReadSettings or
+    // ReadSalesChannel in the Store, and that error would fail the whole Store list
+    test('should list stores for a store reader without sales channel access', async ({ browser }) => {
+        const email = await fixtures.createAdministratorWithRole(
+            `e2e-store-reader-${Date.now()}`,
+            ['ReadStore'],
+            { kind: 'STORE', storeId },
+        );
+        const { page, close } = await fixtures.signIn(browser, email);
+        try {
+            const listResponse = page.waitForResponse(
+                response =>
+                    response.url().includes('/admin-api') &&
+                    (response.request().postData() ?? '').includes('query StoreList'),
+            );
+            // The explicit list: /stores opens a sole Store
+            const lp = new BaseListPage(page, {
+                path: '/stores?list=true',
+                title: 'Stores',
+                newButtonLabel: 'New Store',
+            });
+            await lp.goto();
+            const response = await listResponse;
+            expect(response.request().postData()).not.toContain('defaultSalesChannel');
+            expect((await response.json()).errors).toBeUndefined();
+            await lp.expectLoaded();
+            await expect(lp.getRows().filter({ hasText: storeCode })).toHaveCount(1);
+        } finally {
+            await close();
+        }
+    });
+
     test('should show the default market and the sales channel of the store', async ({ page }) => {
         await openStore(page);
         await expect(page.getByTestId('store-default-market')).toContainText(storeCode);

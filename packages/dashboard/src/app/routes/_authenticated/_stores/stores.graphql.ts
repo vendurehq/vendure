@@ -28,6 +28,22 @@ export const storeListQuery = graphql(
             stores(options: $options) {
                 items {
                     ...StoreItem
+                }
+                totalItems
+            }
+        }
+    `,
+    [storeItemFragment],
+);
+
+// The server refuses `defaultSalesChannel` without ReadSettings or ReadSalesChannel in the Store,
+// and an error on one row fails the whole list. Only a reader with one of them uses this list.
+export const storeListWithSalesChannelQuery = graphql(
+    `
+        query StoreListWithSalesChannel($options: StoreListOptions) {
+            stores(options: $options) {
+                items {
+                    ...StoreItem
                     defaultSalesChannel {
                         code
                     }

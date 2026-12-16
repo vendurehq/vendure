@@ -18,7 +18,7 @@ import { PlusIcon } from 'lucide-react';
 
 import { DeleteStoresBulkAction } from './components/store-bulk-actions.js';
 import { useStoreList } from './hooks/use-store-list.js';
-import { storeListQuery } from './stores.graphql.js';
+import { storeListQuery, storeListWithSalesChannelQuery } from './stores.graphql.js';
 import { soleStoreId } from './utils/store-entry.js';
 
 export const Route = createFileRoute('/_authenticated/_stores/stores')({
@@ -81,14 +81,21 @@ function Stores() {
     const { canCreate, transformVariables } = useStoreList();
     const { hasPermissions } = usePermissions();
     const { scope } = useScope();
+    // In the All Stores scope this needs a global role, so it holds in every listed Store.
+    // Elsewhere the list has the active Store only.
+    const canReadSalesChannels = hasPermissions(['ReadSettings', 'ReadSalesChannel']);
+    // Typed as the list with `defaultSalesChannel`, whose column is enabled only with that list.
+    const listQuery = (
+        canReadSalesChannels ? storeListWithSalesChannelQuery : storeListQuery
+    ) as typeof storeListWithSalesChannelQuery;
     return (
         <ListPage
             pageId="store-list"
             title={<Trans>Stores</Trans>}
-            listQuery={storeListQuery}
+            listQuery={listQuery}
             route={Route}
             transformVariables={transformVariables}
-            transformQueryKey={key => [...key, scope]}
+            transformQueryKey={key => [...key, scope, canReadSalesChannels]}
             defaultVisibility={{
                 code: true,
                 pool: true,
@@ -115,8 +122,9 @@ function Stores() {
                         `${row.original.defaultMarket.code} (${row.original.defaultMarket.currencyCode})`,
                 },
                 defaultSalesChannel: {
-                    meta: { disabled: !hasPermissions(['ReadSettings', 'ReadSalesChannel']) },
-                    cell: ({ row }) => row.original.defaultSalesChannel.code,
+                    meta: { disabled: !canReadSalesChannels },
+                    // Rows of the other list stay on screen while the permission changes
+                    cell: ({ row }) => row.original.defaultSalesChannel?.code,
                 },
                 defaultLanguageCode: {
                     cell: ({ row }) => formatLanguageName(row.original.defaultLanguageCode),

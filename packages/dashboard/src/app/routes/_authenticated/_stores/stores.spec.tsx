@@ -9,6 +9,7 @@ import {
     RouterProvider,
     useNavigate,
 } from '@tanstack/react-router';
+import { print, type DocumentNode } from 'graphql';
 import { act, type ComponentType, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -17,11 +18,12 @@ import { Route } from './stores.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { query, useScope, useUserSettings, list } = vi.hoisted(() => ({
+const { query, useScope, useUserSettings, list, permissions } = vi.hoisted(() => ({
     query: vi.fn(),
     useScope: vi.fn(),
     useUserSettings: vi.fn(),
-    list: { recordsDefaults: false },
+    list: { recordsDefaults: false, query: undefined as DocumentNode | undefined },
+    permissions: { held: [] as string[] },
 }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
 vi.mock('@/vdb/hooks/use-store-list-headers.js', () => ({ useStoreListHeaders: () => ({}) }));
@@ -29,7 +31,10 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings }));
 vi.mock('@/vdb/hooks/use-local-format.js', () => ({ useLocalFormat: () => ({}) }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
-    usePermissions: () => ({ permissionsLoaded: true, hasPermissions: () => true }),
+    usePermissions: () => ({
+        permissionsLoaded: true,
+        hasPermissions: (wanted: string[]) => wanted.some(p => permissions.held.includes(p)),
+    }),
 }));
 vi.mock('@/vdb/framework/page/list-page.js', () => ({ ListPage }));
 vi.mock('./components/store-bulk-actions.js', () => ({ DeleteStoresBulkAction: () => null }));
@@ -37,7 +42,8 @@ vi.mock('./components/store-bulk-actions.js', () => ({ DeleteStoresBulkAction: (
 const one = { items: [{ id: '7' }], totalItems: 1 };
 
 // Like the real list page, optionally record the default search on its own route on mount.
-function ListPage() {
+function ListPage({ listQuery }: { listQuery: DocumentNode }) {
+    list.query = listQuery;
     const navigate = useNavigate({ from: '/stores' });
     useEffect(() => {
         if (list.recordsDefaults) {
@@ -101,6 +107,8 @@ describe('Stores navigation', () => {
         useUserSettings.mockReturnValue({ settingsReady: true, settings: {} });
         query.mockReset().mockResolvedValue({ stores: one });
         list.recordsDefaults = false;
+        list.query = undefined;
+        permissions.held = ['ReadStore', 'ReadSettings'];
     });
 
     it('replaces an ordinary visit for scoped staff so Back skips the redirect', async () => {
@@ -167,5 +175,19 @@ describe('Stores navigation', () => {
     it('rechecks the covered total before using a cached Store', async () => {
         query.mockResolvedValue({ stores: { items: [{ id: '7' }, { id: '8' }], totalItems: 2 } });
         expect((await enter('/stores')).container.textContent).toBe('Store list');
+    });
+
+    // The server refuses Store.defaultSalesChannel without ReadSettings or ReadSalesChannel in
+    // the Store, and that error fails the whole Store list.
+    it('lists Stores without their default SalesChannel for a reader without SalesChannel access', async () => {
+        permissions.held = ['ReadStore'];
+        expect((await enter('/stores?list=true')).container.textContent).toBe('Store list');
+        expect(print(list.query!)).not.toContain('defaultSalesChannel');
+    });
+
+    it('lists the default SalesChannel for a reader with SalesChannel access', async () => {
+        permissions.held = ['ReadStore', 'ReadSalesChannel'];
+        await enter('/stores?list=true');
+        expect(print(list.query!)).toContain('defaultSalesChannel');
     });
 });
