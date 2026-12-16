@@ -40,7 +40,7 @@ export function useStoreDetail(id: string) {
         setValuesForUpdate: entity => ({
             id: entity.id,
             code: entity.code,
-            token: entity.defaultSalesChannel.token,
+            token: '',
             defaultLanguageCode: entity.defaultLanguageCode,
             poolId: entity.pool.id,
             globalCatalog: entity.globalCatalog,
@@ -66,10 +66,13 @@ export function useStoreDetail(id: string) {
                 input.defaultLanguageCode,
             ),
         }),
+        // Store readers may not read sales channels. Keep the existing token on the server
+        // unless an administrator enters a replacement.
+        transformUpdateInput: input => ({ ...input, token: input.token || undefined }),
         extendSchema: schema =>
             schema.extend({
                 code: z.string().min(1, required),
-                token: z.string().min(1, required),
+                token: creatingNewEntity ? z.string().min(1, required) : z.string(),
                 // A cleared number input is null, which the server rejects
                 outOfStockThreshold: z
                     .number()
@@ -92,6 +95,9 @@ export function useStoreDetail(id: string) {
             toast.success(creatingNewEntity ? t`Successfully created store` : t`Successfully updated store`);
             // The scope switcher lists the Stores
             refresh();
+            if (!creatingNewEntity) {
+                detail.form.resetField('token');
+            }
             detail.resetForm();
             if (creatingNewEntity) {
                 await navigate({ to: '/stores/$id', params: { id: data.id } });

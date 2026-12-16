@@ -1,8 +1,10 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
+import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     CustomFieldsPageBlock,
@@ -17,12 +19,15 @@ import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-lo
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
+import { TriangleAlert } from 'lucide-react';
 
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { EnumSelect } from '../../../common/enum-select.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
-import { useSettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
+import { useSettingsStore } from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
+import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
+import { validateSetupSearch } from '../_stores/utils/market-setup.js';
 
 import { SALES_CHANNEL_DETAIL_PAGE_ID, useSalesChannelDetail } from './hooks/use-sales-channel-detail.js';
 import { salesChannelDetailDocument } from './sales-channels.graphql.js';
@@ -33,7 +38,7 @@ const pageId: typeof SALES_CHANNEL_DETAIL_PAGE_ID = 'sales-channel-detail';
 export const Route = createFileRoute('/_authenticated/_sales-channels/sales-channels_/$id')({
     component: SalesChannelDetailPage,
     // The Store of a new SalesChannel, when it is not the active Store
-    validateSearch: validateStoreIdSearch,
+    validateSearch: validateSetupSearch,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -74,6 +79,7 @@ function SalesChannelDetailPage() {
     const search = Route.useSearch();
     const navigate = Route.useNavigate();
     const settingsStore = useSettingsStore(search.storeId);
+    const { variantId } = search;
     const { t } = useLingui();
     const {
         form,
@@ -82,10 +88,11 @@ function SalesChannelDetailPage() {
         isPending,
         creatingNewEntity,
         storeId,
+        markets,
         marketOptions,
         canUpdate,
         assortmentLists,
-    } = useSalesChannelDetail(params.id, settingsStore.storeId);
+    } = useSalesChannelDetail(params.id, settingsStore.storeId, variantId);
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -131,12 +138,17 @@ function SalesChannelDetailPage() {
                             control={form.control}
                             name="allowedMarketIds"
                             label={<Trans>Allowed markets</Trans>}
-                            description={<Trans>None means every Market of the Store.</Trans>}
+                            description={
+                                <Trans>
+                                    Leave empty to allow all current and future Markets of this Store.
+                                </Trans>
+                            }
                             render={({ field }) => (
                                 <MultiSelect
                                     value={field.value ?? []}
                                     onChange={field.onChange}
                                     multiple={true}
+                                    disabled={!markets.complete}
                                     items={marketOptions}
                                 />
                             )}
@@ -147,7 +159,8 @@ function SalesChannelDetailPage() {
                             label={<Trans>Default market</Trans>}
                             description={
                                 <Trans>
-                                    The Market of requests which name none. One of the allowed markets.
+                                    Choose an allowed Market for visits without a Market code. Leave blank to
+                                    use the Store default if allowed, or the first allowed Market.
                                 </Trans>
                             }
                             render={({ field }) => (
@@ -155,6 +168,7 @@ function SalesChannelDetailPage() {
                                     value={field.value ?? ''}
                                     onChange={field.onChange}
                                     multiple={false}
+                                    disabled={!markets.complete}
                                     items={marketOptions}
                                 />
                             )}
@@ -200,6 +214,22 @@ function SalesChannelDetailPage() {
                             )}
                         />
                     </DetailFormGrid>
+                    {markets.loading || markets.fetching ? (
+                        <LoadingState variant="spinner" label={<Trans>Loading markets…</Trans>} />
+                    ) : markets.hasMore && !markets.error ? (
+                        <Button type="button" variant="outline" size="sm" onClick={markets.loadMore}>
+                            <Trans>
+                                Load more markets to edit ({markets.items.length} of {markets.total})
+                            </Trans>
+                        </Button>
+                    ) : !markets.complete ? (
+                        <ErrorState
+                            size="sm"
+                            icon={<TriangleAlert />}
+                            title={<Trans>Could not load market choices</Trans>}
+                            onRetry={markets.canRead ? markets.retry : undefined}
+                        />
+                    ) : null}
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="SalesChannel" control={form.control} />
                 {entity ? (
@@ -227,17 +257,29 @@ function SalesChannelDetailPage() {
                     <PageBlock column="side" blockId="sales-channel-store" title={<Trans>Store</Trans>}>
                         <StorePicker
                             value={settingsStore.storeId}
-                            onChange={id => navigate({ to: '.', search: { storeId: id } })}
+                            onChange={id => navigate({ to: '.', search: { storeId: id, variantId } })}
                         />
+                        <ReturnToVariant variantId={variantId} />
                     </PageBlock>
                 ) : storeId ? (
                     <PageBlock column="side" blockId="sales-channel-store" title={<Trans>Store</Trans>}>
-                        <TextLink
-                            render={<Link to="/stores/$id" params={{ id: storeId }} />}
-                            className="text-sm"
-                        >
-                            <Trans>Open the Store</Trans>
-                        </TextLink>
+                        <div className="flex flex-col gap-3 text-sm">
+                            <PermissionGuard requires={['ReadStore']}>
+                                <TextLink
+                                    render={
+                                        <Link
+                                            to="/stores/$id"
+                                            params={{ id: storeId }}
+                                            search={{ variantId }}
+                                        />
+                                    }
+                                >
+                                    <Trans>Open the Store</Trans>
+                                </TextLink>
+                            </PermissionGuard>
+                            <StorefrontCheck />
+                            <ReturnToVariant variantId={variantId} />
+                        </div>
                     </PageBlock>
                 ) : null}
             </PageLayout>
