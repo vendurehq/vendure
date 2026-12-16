@@ -1,8 +1,9 @@
-// Prints the test jobs of build_and_test.yml as matrices: `unit`, `dashboard-e2e`, and `e2e-<db>`
-// for each database.
+// Prints the test jobs of build_and_test.yml.
 //
-// Nx selects the projects. It counts the projects that depend on a changed project as affected,
-// so a change to a shared package plans the jobs of its consumers too.
+// The full plan is for pushes, manual runs and pull requests to master and minor. It prints
+// matrices: `unit`, `dashboard-e2e`, and `e2e-<db>` for each database. Nx selects the projects.
+// It counts the projects that depend on a changed project as affected, so a change to a shared
+// package plans the jobs of its consumers too.
 // - Unit tests run in three parts: core, the Dashboard, and the other packages. A part gets no job
 //   when none of its projects with a `test` target is affected.
 // - Core runs its e2e tests in shards (`vitest --shard=<index>/<count>`), because it has most of
@@ -10,23 +11,19 @@
 //   database. A database gets no jobs when no project with an e2e target is affected.
 // - The Dashboard Playwright tests run in the shards of dashboard-e2e-plan.js.
 //
-// With SELECT_TESTS=true and BASE_SHA set, the plan also looks at the changed files
-// (`selectTests`). The workflow sets them for pull requests to major. Pushes, other branches and
-// a manual run get the full plan of the affected projects.
-// - A pull request that changes only the CI files of `CI_ONLY` gets the smoke plan: one small job
-//   of each kind, which runs the changed workflow steps. Before that, the script checks the full
-//   plan with the real Nx project graph.
-// - A pull request that changes another workflow file, a composite action, or a CI file together
-//   with other files gets the full plan of all projects (detect-changes.sh selects `run-many`).
+// The focused plan is for pull requests to major (FOCUSED=true). It prints no matrices. Each of
+// its jobs is one job on Node 22, and the e2e job uses sqljs. `planFocused` explains the selection.
 //
 // Usage: node plan-tests.js <affected | run-many>
-// In CI, nx-set-shas sets the base and head that `--affected` uses. If Nx or git fails, the script
-// fails and writes no output.
+//        node plan-tests.js explain [base]   (prints the focused plan of the commits since base)
+// In CI, nx-set-shas sets the base and head that `--affected` uses. The focused plan also needs
+// BASE_SHA and HEAD_SHA, the base and head commits of the pull request. If Nx or git fails, the
+// script fails and writes no output.
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { listChanges, listTrackedFiles } = require('./changed-files');
+const { commitId, git, listChanges } = require('./changed-files');
 const { planDashboardE2e } = require('./dashboard-e2e-plan');
 
 const root = path.join(__dirname, '../../..');
@@ -58,120 +55,31 @@ const UNIT_PARTS = [
 ];
 
 /**
- * A Vitest e2e spec of a package. The `e2e` folder of the Dashboard holds Playwright tests: its
- * Vitest e2e spec is in `plugin`. The jobs give the path to Vitest and Playwright as a filter, so
- * the patterns accept only letters, digits, `_`, `.`, `-` and `/`.
- */
-const E2E_SPEC = /^(packages\/(?!dashboard\/)[\w.-]+)\/(e2e\/[\w./-]+\.e2e-spec\.ts)$/;
-/** A Dashboard Playwright spec. */
-const PLAYWRIGHT_SPEC = /^packages\/dashboard\/(e2e\/(?:tests|layout-stability)\/[\w./-]+\.spec\.ts)$/;
-/**
- * The packages whose unit `test` target type-checks the `e2e` folder, so a change to an e2e spec can
- * make the unit tests fail (plan-tests.test.js checks this list).
- */
-const E2E_TYPE_CHECKED = new Set(['packages/cli']);
-/** The source files that can import a spec. */
-const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
-/**
- * The Dashboard app and its Playwright tests. The Vitest e2e target of the Dashboard tests only
- * `plugin`, which imports nothing from these folders (plan-tests.test.js checks this).
- */
-const DASHBOARD_APP = /^packages\/dashboard\/(src|e2e)\//;
-
-/**
- * The CI files that only the jobs of Build & Test, or a workflow that is not part of Build & Test,
- * use, and a document that no job reads. The smoke plan runs every script of this folder that
- * Build & Test runs (plan-tests.test.js checks this). A change to codegen.yml, which Build & Test
- * calls, or to a composite action that every job uses, is not in this list.
- */
-const CI_ONLY = [
-    /^\.github\/workflows\/(?!codegen\.yml$)[\w-]+\.yml$/,
-    /^\.github\/workflows\/scripts\/[\w.-]+\.(?:js|sh)$/,
-    /^CONTRIBUTING\.md$/,
-];
-
-/**
- * The jobs of the smoke plan. Each runs one real test through the step of its job: a unit test
- * project, a core e2e spec on each database and a Dashboard Playwright spec, given as files.
+ * The existing specs that the focused plan runs when a change has no spec of its own. Each one
+ * starts the app and goes through a main flow: the shop checkout of core and the Dashboard login.
  */
 const SMOKE = {
-    unitProject: '@vendure/common',
-    e2eProject: CORE,
-    e2eFile: 'packages/core/e2e/entity-prefix.e2e-spec.ts',
-    playwrightFile: 'packages/dashboard/e2e/tests/settings/tax-categories.spec.ts',
+    core: 'e2e/shop-order.e2e-spec.ts',
+    playwright: 'e2e/tests/auth/login.spec.ts',
 };
 
 /**
- * Finds the specs that another file of a package imports. A relative module path counts when it
- * resolves to the spec. Any other module path that ends with the spec name, such as a path alias,
- * also counts. An absolute path is not a module path in this repository.
- *
- * @param {string[]} specs Spec files from the repository root.
- * @returns {string[]} The specs that another file imports.
+ * Files that change no product code and no test: CI files, documentation, and the Markdown files
+ * at the root. The focused plan gives them no jobs, and does not give them to Nx: Nx counts a
+ * change to a workflow as a change to every project with an e2e target.
  */
-function findImportedSpecs(specs) {
-    const sources = listTrackedFiles('packages')
-        .filter(file => SOURCE_FILE.test(file))
-        .map(file => ({ file, text: fs.readFileSync(path.join(root, file), 'utf8') }));
-    return specs.filter(spec => {
-        const stem = path.basename(spec).replace(/\.ts$/, '');
-        const reference = new RegExp(
-            `['"\`]([^'"\`\\s]*/${stem.replaceAll('.', '\\.')})(?:\\.[cm]?[jt]sx?)?['"\`]`,
-            'g',
-        );
-        return sources.some(({ file, text }) =>
-            [...text.matchAll(reference)].some(
-                ([, specifier]) =>
-                    file !== spec &&
-                    !specifier.startsWith('/') &&
-                    (!specifier.startsWith('.') ||
-                        path.join(path.dirname(file), specifier) === spec.replace(/\.ts$/, '')),
-            ),
-        );
-    });
-}
-
+const INERT = /^(?:\.github\/|docs\/|[^/]+\.md$)/;
 /**
- * Selects tests by the changed files, where a file has a known link to its tests:
- * - When the pull request adds or changes only e2e and Playwright spec files, the jobs run those
- *   specs only, on every database, and no unit tests: the unit test configs do not include
- *   e2e specs. A spec that another file imports, or a spec of a package whose unit tests
- *   type-check its e2e folder, gets the full plan.
- * - When it changes only the Dashboard app and its Playwright tests, the e2e jobs leave out the
- *   Dashboard's Vitest e2e target.
- * Any other change, a deleted or renamed file, a fixture, a helper, a config or setup file, gets
- * the full plan of the affected projects.
- *
- * @param {Array<{ status: string, file: string }>} changes
- * @param {(specs: string[]) => string[]} importedSpecs
- * @returns {{ specs?: { e2e: Map<string, string[]>, playwright: string[] }, skipDashboardE2e?: boolean }}
+ * A unit test file, outside the `e2e` folder of a package. Its own package runs it, so it changes
+ * no other package and no e2e test.
  */
-function selectTests(changes, importedSpecs = findImportedSpecs) {
-    if (!changes.length || changes.some(({ status }) => status !== 'A' && status !== 'M')) {
-        return {};
-    }
-    if (changes.every(({ file }) => E2E_SPEC.test(file) || PLAYWRIGHT_SPEC.test(file))) {
-        const files = changes.map(({ file }) => file);
-        if (
-            files.some(file => E2E_TYPE_CHECKED.has(E2E_SPEC.exec(file)?.[1])) ||
-            importedSpecs(files).length
-        ) {
-            return {};
-        }
-        const e2e = new Map();
-        const playwright = [];
-        for (const { file } of changes) {
-            const spec = E2E_SPEC.exec(file);
-            if (spec) {
-                e2e.set(spec[1], [...(e2e.get(spec[1]) ?? []), spec[2]]);
-            } else {
-                playwright.push(PLAYWRIGHT_SPEC.exec(file)[1]);
-            }
-        }
-        return { specs: { e2e, playwright } };
-    }
-    return { skipDashboardE2e: changes.every(({ file }) => DASHBOARD_APP.test(file)) };
-}
+const UNIT_SPEC = /(?<!\.e2e)\.spec(?:-d)?\.[cm]?[jt]sx?$|\/__snapshots__\//;
+/** The files that both the core and the Dashboard smoke tests depend on. */
+const ROOT_INPUTS = /^(?:bun\.lock|package\.json|bunfig\.toml|tsconfig\.json)$/;
+/** The packages that core builds on. A change to them runs the core smoke test. */
+const CORE_INPUTS = /^(?:packages\/(?:common|testing)\/|tools\/e2e\/)/;
+/** A Dashboard Playwright spec, from the package folder. */
+const PLAYWRIGHT_SPEC = /^e2e\/(?:tests|layout-stability)\/.+\.spec\.ts$/;
 
 /**
  * @param {string[]} projects The projects with a test target that CI must test.
@@ -209,81 +117,187 @@ function planE2e(projects) {
 }
 
 /**
- * @param {Map<string, string[]>} specs The changed e2e specs of each package folder.
- * @param {(packageDir: string) => string} projectName
- * @returns {Record<string, Array<{ id: string, project: string, files: string }>>} The same jobs
- * for each database: one for each package, which runs its changed specs.
+ * Selects the focused jobs of a pull request to major from its changed files. Each rule links a
+ * file to tests by its folder or its name as a spec. A renamed file counts as deleted and added.
+ * The plan names the e2e suites that it does not run in full in `deferred`, and the changed files
+ * that select no e2e spec in `unmapped`. The push to major runs the full tests.
+ *
+ * - Build and unit tests: Nx lists the projects that the product files affect, with the projects
+ *   that depend on them. A unit test file or an e2e file only adds the unit tests of its own
+ *   package. The files of `INERT` add nothing.
+ * - e2e on sqljs: a changed e2e spec runs that spec. Another change in a package with an e2e
+ *   target runs the whole target of the package, except core: its target has more than 250 specs,
+ *   so a change to core, to the packages that core builds on or to the root files runs the core
+ *   smoke spec. A deleted spec runs nothing.
+ * - Dashboard Playwright: a changed spec runs that spec. A change to the Dashboard app, its other
+ *   e2e files or the root files runs the Dashboard smoke spec. A change to the Dashboard plugin
+ *   runs the Dashboard e2e target, which tests the plugin.
+ *
+ * @param {Array<{ status: string, file: string }>} changes
+ * @param {{
+ *   affected: (files: string[], target: string) => string[],
+ *   e2eProjects: string[],
+ *   testProjects: string[],
+ *   projectName: (packageDir: string) => string,
+ * }} nx
+ * @returns {{ build: string[], unit: string[], e2e: Array<{ project: string, files: string }>,
+ *   playwright: string[], deferred: string[], unmapped: string[] }}
  */
-function planSelectedE2e(specs, projectName) {
-    const jobs = [...specs].map(([packageDir, files]) => ({
-        id: `selected-${path.basename(packageDir)}`,
-        project: projectName(packageDir),
-        files: files.join(' '),
-    }));
-    return Object.fromEntries(Object.keys(CORE_SHARDS).map(db => [db, jobs]));
+function planFocused(changes, { affected, e2eProjects, testProjects, projectName }) {
+    const productFiles = [];
+    const unit = new Set();
+    /** @type {Map<string, Set<string> | 'all'>} The specs to run for each project. */
+    const e2e = new Map();
+    const playwright = new Set();
+    /** The projects whose e2e tests the change can alter, with the projects that depend on them. */
+    const e2eAffected = new Set();
+    const unmapped = [];
+    const addE2e = (project, file) => {
+        const current = e2e.get(project);
+        if (current === 'all') {
+            return;
+        }
+        if (file === 'all') {
+            e2e.set(project, 'all');
+        } else {
+            e2e.set(project, (current ?? new Set()).add(file));
+        }
+    };
+    // The jobs give a spec path to Vitest or Playwright as a filter, so it may contain only
+    // letters, digits, `_`, `.`, `-` and `/`.
+    const checkPath = file => {
+        if (!/^[\w./-]+$/.test(file)) {
+            throw new Error(`The focused plan cannot give "${file}" to a test runner as a filter.`);
+        }
+        return file;
+    };
+
+    for (const { status, file } of changes) {
+        if (INERT.test(file)) {
+            continue;
+        }
+        const [, packageDir, inPackage] = /^(packages\/[^/]+)\/(.+)$/.exec(file) ?? [];
+        const name =
+            packageDir && fs.existsSync(path.join(root, packageDir, 'package.json'))
+                ? projectName(packageDir)
+                : undefined;
+        const unitSpec =
+            inPackage !== undefined && !inPackage.startsWith('e2e/') && UNIT_SPEC.test(inPackage);
+        const testFile =
+            inPackage !== undefined &&
+            (unitSpec || inPackage.startsWith('e2e/') || inPackage.endsWith('.e2e-spec.ts'));
+        if (!testFile) {
+            productFiles.push(file);
+        } else if (testProjects.includes(name)) {
+            unit.add(name);
+        }
+        if (unitSpec) {
+            continue;
+        }
+        if (testFile && e2eProjects.includes(name)) {
+            e2eAffected.add(name);
+        }
+
+        const deleted = status === 'D';
+        if (ROOT_INPUTS.test(file)) {
+            addE2e(CORE, SMOKE.core);
+            playwright.add(SMOKE.playwright);
+        } else if (CORE_INPUTS.test(file)) {
+            addE2e(CORE, SMOKE.core);
+        } else if (name === DASHBOARD) {
+            if (PLAYWRIGHT_SPEC.test(inPackage)) {
+                if (deleted) {
+                    unmapped.push(file);
+                } else {
+                    playwright.add(checkPath(inPackage));
+                }
+            } else if (inPackage.startsWith('plugin/')) {
+                addE2e(DASHBOARD, 'all');
+            } else {
+                playwright.add(SMOKE.playwright);
+            }
+        } else if (e2eProjects.includes(name)) {
+            if (inPackage.endsWith('.e2e-spec.ts')) {
+                if (deleted) {
+                    unmapped.push(file);
+                } else {
+                    addE2e(name, checkPath(inPackage));
+                }
+            } else if (name === CORE) {
+                addE2e(CORE, SMOKE.core);
+            } else {
+                addE2e(name, 'all');
+            }
+        } else {
+            unmapped.push(file);
+        }
+    }
+
+    if (productFiles.length) {
+        affected(productFiles, 'test').forEach(project => unit.add(project));
+        affected(productFiles, 'e2e').forEach(project => e2eAffected.add(project));
+    }
+    const deferred = [...e2eAffected]
+        .filter(project => e2e.get(project) !== 'all')
+        .sort()
+        .map(project => `${project}:e2e`);
+    if (e2eAffected.has(DASHBOARD) || playwright.size) {
+        deferred.push(`${DASHBOARD} Playwright`);
+    }
+    return {
+        build: productFiles.length ? affected(productFiles, 'build') : [],
+        unit: [...unit].sort(),
+        e2e: [...e2e].map(([project, files]) => ({
+            project,
+            files: files === 'all' ? '' : [...files].join(' '),
+        })),
+        playwright: [...playwright],
+        deferred,
+        unmapped,
+    };
 }
 
 /**
- * Checks the full plan of all projects that a push to major runs, with the real Nx project graph,
- * and the smoke tests.
- *
- * @param {(nxCommand: string, target: string) => string[]} list
- * @returns {string[]} The problems.
+ * @param {ReturnType<typeof planFocused>} plan
+ * @returns {string} The plan as Markdown, for the job summary and the `explain` command.
  */
-function checkFullPlan(list) {
-    const problems = [];
-    const testProjects = list('run-many', 'test');
-    const e2eProjects = list('run-many', 'e2e');
-    const unitIds = planUnit(testProjects).map(part => part.id);
-    if (unitIds.join() !== UNIT_PARTS.map(part => part.id).join()) {
-        problems.push(`The full plan has the unit test parts ${unitIds.join(', ')}.`);
-    }
-    for (const [db, jobs] of Object.entries(planE2e(e2eProjects))) {
-        if (jobs.length !== 1 + CORE_SHARDS[db]) {
-            problems.push(`The full plan has ${jobs.length} e2e jobs for ${db}.`);
-        }
-    }
-    if (!testProjects.includes(SMOKE.unitProject)) {
-        problems.push(`${SMOKE.unitProject} has no test target.`);
-    }
-    if (!e2eProjects.includes(SMOKE.e2eProject) || !e2eProjects.includes(DASHBOARD)) {
-        problems.push(`Nx lists no e2e target of ${SMOKE.e2eProject} or ${DASHBOARD}.`);
-    }
-    for (const [pattern, file] of [
-        [E2E_SPEC, SMOKE.e2eFile],
-        [PLAYWRIGHT_SPEC, SMOKE.playwrightFile],
-    ]) {
-        if (!pattern.test(file) || !fs.existsSync(path.join(root, file))) {
-            problems.push(`The smoke test ${file} does not exist.`);
-        }
-    }
-    return problems;
-}
-
-/** @returns {{ unit: object[], e2e: Record<string, object[]>, dashboardE2e: object[] }} */
-function planSmoke() {
-    const e2eJob = {
-        id: 'smoke',
-        project: SMOKE.e2eProject,
-        files: E2E_SPEC.exec(SMOKE.e2eFile)[2],
-    };
-    return {
-        unit: [{ id: 'smoke', exclude: `*,!${SMOKE.unitProject}`, workers: 1 }],
-        e2e: Object.fromEntries(Object.keys(CORE_SHARDS).map(db => [db, [e2eJob]])),
-        dashboardE2e: [{ id: 'smoke', files: PLAYWRIGHT_SPEC.exec(SMOKE.playwrightFile)[1] }],
-    };
+function describeFocused(plan) {
+    const list = items => (items.length ? items.map(item => `- ${item}`).join('\n') : '- none');
+    const e2e = plan.e2e.map(({ project, files }) => `${project}: ${files || 'all specs'}`);
+    return [
+        '## Focused tests of this pull request',
+        '',
+        `Build:\n${list(plan.build)}`,
+        '',
+        `Unit tests:\n${list(plan.unit)}`,
+        '',
+        `e2e tests on sqljs:\n${list(e2e)}`,
+        '',
+        `Dashboard Playwright specs:\n${list(plan.playwright)}`,
+        '',
+        'Deferred: these e2e suites run in full only on the push to major, also on MariaDB, MySQL,',
+        'Postgres and Node 24, with Publish & Install:',
+        list(plan.deferred),
+        '',
+        `Changed files that select no e2e spec:\n${list(plan.unmapped)}`,
+        '',
+    ].join('\n');
 }
 
 /**
  * @param {string} nxCommand
  * @param {string} target
+ * @param {string[]} [files] The changed files that `--affected` uses instead of the base and head.
  * @returns {string[]}
  */
-function listProjects(nxCommand, target) {
+function listProjects(nxCommand, target, files) {
     // Runs the Nx CLI with the current Node binary, so that the command does not depend on PATH.
     const args = [require.resolve('nx/bin/nx.js'), 'show', 'projects', '--withTarget', target, '--json'];
     if (nxCommand === 'affected') {
         args.push('--affected');
+        if (files) {
+            args.push(`--files=${files.join(',')}`);
+        }
     } else if (nxCommand !== 'run-many') {
         throw new Error(`Unknown Nx command "${nxCommand}". Use "affected" or "run-many".`);
     }
@@ -296,64 +310,96 @@ function readProjectName(packageDir) {
 }
 
 /**
- * @param {string} nxCommand
- * @param {{
- *   list?: (nxCommand: string, target: string) => string[],
- *   changes?: Array<{ status: string, file: string }>,
- *   projectName?: (packageDir: string) => string,
- *   importedSpecs?: (specs: string[]) => string[],
- * }} options `changes` turns on the smoke plan, and the selection by changed files for `affected`.
+ * @param {ReturnType<typeof planFocused>} plan
  * @returns {string[]} The lines for GITHUB_OUTPUT.
  */
-function planTests(
-    nxCommand,
-    { list = listProjects, changes, projectName = readProjectName, importedSpecs } = {},
-) {
-    const smoke = Boolean(changes?.length) && changes.every(({ file }) => CI_ONLY.some(ci => ci.test(file)));
-    const selection =
-        changes && nxCommand === 'affected' && !smoke ? selectTests(changes, importedSpecs) : {};
-    let unit;
-    let e2e;
-    let dashboardE2e;
-    if (smoke) {
-        const problems = checkFullPlan(list);
-        if (problems.length) {
-            throw new Error(`The full plan is not complete:\n${problems.join('\n')}`);
+function focusedOutputs(plan) {
+    return [
+        'plan=focused',
+        'unit=[]',
+        'dashboard-e2e=[]',
+        ...Object.keys(CORE_SHARDS).map(db => `e2e-${db}=[]`),
+        `focused-build=${plan.build.join(',')}`,
+        `focused-unit=${plan.unit.join(',')}`,
+        `focused-e2e=${JSON.stringify(plan.e2e)}`,
+        `focused-playwright=${plan.playwright.join(' ')}`,
+    ];
+}
+
+/**
+ * @param {Array<{ status: string, file: string }>} changes
+ * @param {(nxCommand: string, target: string, files?: string[]) => string[]} list
+ * @param {(packageDir: string) => string} projectName
+ */
+function focusedPlan(changes, list, projectName) {
+    for (const [packageDir, file] of [
+        ['packages/core', SMOKE.core],
+        ['packages/dashboard', SMOKE.playwright],
+    ]) {
+        if (!fs.existsSync(path.join(root, packageDir, file))) {
+            throw new Error(`The smoke spec ${packageDir}/${file} does not exist.`);
         }
-        ({ unit, e2e, dashboardE2e } = planSmoke());
-    } else if (selection.specs) {
-        unit = [];
-        e2e = planSelectedE2e(selection.specs.e2e, projectName);
-        dashboardE2e = selection.specs.playwright.length
-            ? [{ id: 'selected', files: selection.specs.playwright.join(' ') }]
-            : [];
-    } else {
-        unit = planUnit(list(nxCommand, 'test'));
-        e2e = planE2e(
-            list(nxCommand, 'e2e').filter(project => !selection.skipDashboardE2e || project !== DASHBOARD),
-        );
-        dashboardE2e = planDashboardE2e();
+    }
+    return planFocused(changes, {
+        affected: (files, target) => list('affected', target, files),
+        e2eProjects: list('run-many', 'e2e'),
+        testProjects: list('run-many', 'test'),
+        projectName,
+    });
+}
+
+/**
+ * @param {string} nxCommand
+ * @param {{
+ *   list?: (nxCommand: string, target: string, files?: string[]) => string[],
+ *   changes?: Array<{ status: string, file: string }>,
+ *   projectName?: (packageDir: string) => string,
+ * }} options `changes` selects the focused plan.
+ * @returns {string[]} The lines for GITHUB_OUTPUT.
+ */
+function planTests(nxCommand, { list = listProjects, changes, projectName = readProjectName } = {}) {
+    if (changes) {
+        return focusedOutputs(focusedPlan(changes, list, projectName));
     }
     return [
-        `smoke=${smoke}`,
-        `unit=${JSON.stringify(unit)}`,
-        `dashboard-e2e=${JSON.stringify(dashboardE2e)}`,
-        ...Object.entries(e2e).map(([db, jobs]) => `e2e-${db}=${JSON.stringify(jobs)}`),
+        'plan=full',
+        `unit=${JSON.stringify(planUnit(list(nxCommand, 'test')))}`,
+        `dashboard-e2e=${JSON.stringify(planDashboardE2e())}`,
+        ...Object.entries(planE2e(list(nxCommand, 'e2e'))).map(
+            ([db, jobs]) => `e2e-${db}=${JSON.stringify(jobs)}`,
+        ),
     ];
 }
 
 if (require.main === module) {
-    const select = process.env.SELECT_TESTS === 'true';
-    if (select && !process.env.BASE_SHA) {
-        throw new Error('SELECT_TESTS needs BASE_SHA, the base commit of the pull request.');
+    if (process.argv[2] === 'explain') {
+        // Prints the focused plan of the commits since a base, by default origin/major. It runs no
+        // tests and needs no build.
+        const base = git(['rev-parse', '--verify', `${process.argv[3] ?? 'origin/major'}^{commit}`]).trim();
+        console.log(describeFocused(focusedPlan(listChanges(base), listProjects, readProjectName)));
+        process.exit(0);
     }
-    const lines = planTests(process.argv[2], {
-        changes: select ? listChanges(process.env.BASE_SHA) : undefined,
-    });
+    let lines;
+    if (process.env.FOCUSED === 'true') {
+        // The run tests the merge commit of the pull request. Its second parent must be the head
+        // that the run reports on, so that the diff below is the diff of that head.
+        const head = commitId(process.env.HEAD_SHA, 'HEAD_SHA');
+        const tested = git(['rev-parse', 'HEAD^2']).trim();
+        if (tested !== head) {
+            throw new Error(`The checkout tests ${tested}, not the head ${head} of the pull request.`);
+        }
+        const plan = focusedPlan(listChanges(process.env.BASE_SHA), listProjects, readProjectName);
+        lines = focusedOutputs(plan);
+        if (process.env.GITHUB_STEP_SUMMARY) {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, describeFocused(plan));
+        }
+    } else {
+        lines = planTests(process.argv[2]);
+    }
     if (process.env.GITHUB_OUTPUT) {
         fs.appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n');
     }
     console.log(lines.join('\n'));
 }
 
-module.exports = { planE2e, planTests, planUnit, selectTests, CORE_SHARDS, E2E_TYPE_CHECKED, SMOKE };
+module.exports = { describeFocused, planE2e, planFocused, planTests, planUnit, CORE_SHARDS, SMOKE };

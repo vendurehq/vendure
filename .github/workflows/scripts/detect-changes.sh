@@ -5,8 +5,8 @@ set -euo pipefail
 # `nx` selects the Nx command of the build and test jobs. `affected` runs only the
 # projects that the change touches. `run-many` runs all projects. Nx cannot see a
 # change to a workflow or composite action, so such a change runs all projects.
-# On a pull request to major, plan-tests.js gives a change to CI files only the
-# smoke plan of the test jobs.
+# A pull request to major uses neither: plan-tests.js gives its jobs the projects
+# that its changed files select.
 if [[ "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then
     packages=true
     dashboard=true

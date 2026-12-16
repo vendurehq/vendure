@@ -53,12 +53,4 @@ function listChanges(base) {
         });
 }
 
-/**
- * @param {string} dir A folder from the repository root.
- * @returns {string[]} The files that git tracks in the folder.
- */
-function listTrackedFiles(dir) {
-    return git(['ls-files', '-z', '--', dir]).split('\0').filter(Boolean);
-}
-
-module.exports = { commitId, listChanges, listTrackedFiles };
+module.exports = { commitId, git, listChanges };

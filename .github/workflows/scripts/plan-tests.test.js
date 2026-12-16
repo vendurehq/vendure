@@ -9,11 +9,11 @@ const { checkPlan, planDashboardE2e } = require('./dashboard-e2e-plan');
 const { commitId } = require('./changed-files');
 const {
     CORE_SHARDS,
-    E2E_TYPE_CHECKED,
+    describeFocused,
     planE2e,
+    planFocused,
     planTests,
     planUnit,
-    selectTests,
     SMOKE,
 } = require('./plan-tests');
 
@@ -59,18 +59,16 @@ test('starts only the unit test part of the affected dashboard', () => {
 });
 
 test('starts only the other unit test part for an affected plugin', () => {
-    assert.deepEqual(
-        planUnit(['@vendure/harden-plugin']).map(part => part.id),
-        ['other'],
-    );
+    assert.deepEqual(planUnit(['@vendure/email-plugin']), [
+        { id: 'other', exclude: '@vendure/core,@vendure/dashboard', workers: 1 },
+    ]);
 });
 
 test('starts each unit test part of a change that affects core, the dashboard and a plugin', () => {
-    assert.deepEqual(planUnit(['@vendure/email-plugin', '@vendure/dashboard', '@vendure/core']), [
-        { id: 'core', exclude: '*,!@vendure/core', workers: 3 },
-        { id: 'dashboard', exclude: '*,!@vendure/dashboard', workers: 3 },
-        { id: 'other', exclude: '@vendure/core,@vendure/dashboard', workers: 1 },
-    ]);
+    assert.deepEqual(
+        planUnit(['@vendure/core', '@vendure/dashboard', '@vendure/email-plugin']).map(part => part.id),
+        ['core', 'dashboard', 'other'],
+    );
 });
 
 test('starts no unit test jobs when no project with a test target is affected', () => {
@@ -83,19 +81,17 @@ const coreChange = {
     test: ['@vendure/core', '@vendure/dashboard', '@vendure/common'],
     e2e: ['@vendure/core', '@vendure/harden-plugin', '@vendure/dashboard'],
 };
-const listCoreChange = (_, target) => coreChange[target];
-const projectName = packageDir => `@vendure/${packageDir.replace('packages/', '')}`;
-// Stands in for the scan of the files that import a spec: no file imports one.
-const importedSpecs = () => [];
 
 /** @param {string[]} lines */
 function outputs(lines) {
     return Object.fromEntries(
-        lines.map(line => line.split(/=(.*)/s).slice(0, 2)).map(([k, v]) => [k, JSON.parse(v)]),
+        lines
+            .map(line => line.split(/=(.*)/s).slice(0, 2))
+            .map(([k, v]) => [k, /^[[{]/.test(v) ? JSON.parse(v) : v]),
     );
 }
 
-test('plans unit and e2e jobs from the projects that Nx lists for each target', () => {
+test('the full plan has unit and e2e jobs from the projects that Nx lists for each target', () => {
     const calls = [];
     const plan = outputs(
         planTests('affected', {
@@ -110,7 +106,7 @@ test('plans unit and e2e jobs from the projects that Nx lists for each target', 
         ['affected', 'e2e'],
     ]);
     assert.deepEqual(Object.keys(plan), [
-        'smoke',
+        'plan',
         'unit',
         'dashboard-e2e',
         'e2e-sqljs',
@@ -118,6 +114,7 @@ test('plans unit and e2e jobs from the projects that Nx lists for each target', 
         'e2e-postgres',
         'e2e-mysql',
     ]);
+    assert.equal(plan.plan, 'full');
     assert.deepEqual(
         plan.unit.map(part => part.id),
         ['core', 'dashboard', 'other'],
@@ -126,7 +123,7 @@ test('plans unit and e2e jobs from the projects that Nx lists for each target', 
     assert.equal(plan['e2e-sqljs'].length, 1 + CORE_SHARDS.sqljs);
 });
 
-test('plans no unit or e2e jobs when Nx lists no affected projects', () => {
+test('the full plan has no unit or e2e jobs when Nx lists no affected projects', () => {
     const plan = outputs(planTests('affected', { list: () => [] }));
     assert.deepEqual(plan.unit, []);
     for (const db of Object.keys(CORE_SHARDS)) {
@@ -135,191 +132,350 @@ test('plans no unit or e2e jobs when Nx lists no affected projects', () => {
 });
 
 test('fails when Nx cannot list the projects', () => {
-    assert.throws(
-        () =>
-            planTests('affected', {
-                list: () => {
-                    throw new Error('Nx failed');
-                },
-            }),
-        /Nx failed/,
-    );
+    const list = () => {
+        throw new Error('Nx failed');
+    };
+    assert.throws(() => planTests('affected', { list }), /Nx failed/);
+    assert.throws(() => planTests('affected', { list, changes: [] }), /Nx failed/);
 });
+
+/**
+ * Runs plan-tests.js in this repository.
+ *
+ * @returns {{ status: number | null, stderr: string, wroteOutput: boolean }}
+ */
+function runScript(args, env) {
+    const output = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-plan-tests-')), 'github-output');
+    const result = spawnSync(process.execPath, [path.join(__dirname, 'plan-tests.js'), ...args], {
+        env: { ...process.env, GITHUB_OUTPUT: output, FOCUSED: '', ...env },
+        encoding: 'utf8',
+    });
+    return { status: result.status, stderr: result.stderr, wroteOutput: fs.existsSync(output) };
+}
 
 test('the script fails and writes no output for an unknown Nx command', () => {
-    const output = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-plan-tests-')), 'github-output');
-    const result = spawnSync(process.execPath, [path.join(__dirname, 'plan-tests.js'), 'affected-typo'], {
-        env: { ...process.env, GITHUB_OUTPUT: output, SELECT_TESTS: '' },
-        encoding: 'utf8',
-    });
+    const result = runScript(['affected-typo'], {});
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /Unknown Nx command "affected-typo"/);
-    assert.equal(fs.existsSync(output), false);
+    assert.equal(result.wroteOutput, false);
 });
 
-test('the script fails and writes no output when git cannot find the base commit', () => {
-    const output = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-plan-tests-')), 'github-output');
-    const result = spawnSync(process.execPath, [path.join(__dirname, 'plan-tests.js'), 'affected'], {
-        env: {
-            ...process.env,
-            GITHUB_OUTPUT: output,
-            SELECT_TESTS: 'true',
-            BASE_SHA: '0000000000000000000000000000000000000001',
-        },
+test('the explain command prints the focused plan of the commits since a base and runs no tests', () => {
+    const result = spawnSync(process.execPath, [path.join(__dirname, 'plan-tests.js'), 'explain', 'HEAD'], {
         encoding: 'utf8',
     });
-    assert.notEqual(result.status, 0);
-    assert.equal(fs.existsSync(output), false);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /^## Focused tests of this pull request\n\nBuild:\n- none\n/);
 });
 
-// Representative pull requests: the plan with the changed files against the plan without them.
-test('a changed core e2e spec runs only that spec, on every database, and no unit tests', () => {
-    const changes = [{ status: 'M', file: 'packages/core/e2e/order.e2e-spec.ts' }];
-    const plan = outputs(
-        planTests('affected', { list: listCoreChange, changes, projectName, importedSpecs }),
-    );
-    assert.deepEqual(plan.unit, []);
-    assert.deepEqual(plan['dashboard-e2e'], []);
-    for (const db of Object.keys(CORE_SHARDS)) {
-        assert.deepEqual(plan[`e2e-${db}`], [
-            { id: 'selected-core', project: '@vendure/core', files: 'e2e/order.e2e-spec.ts' },
-        ]);
-    }
-    const full = outputs(planTests('affected', { list: listCoreChange }));
-    assert.equal(full['e2e-postgres'].length, 1 + CORE_SHARDS.postgres);
-});
-
-test('changed specs of two packages and the Dashboard run each package and Playwright spec once', () => {
-    const changes = [
-        { status: 'A', file: 'packages/core/e2e/new-feature.e2e-spec.ts' },
-        { status: 'M', file: 'packages/core/e2e/order.e2e-spec.ts' },
-        { status: 'M', file: 'packages/harden-plugin/e2e/harden-plugin.e2e-spec.ts' },
-        { status: 'M', file: 'packages/dashboard/e2e/tests/sales/orders.spec.ts' },
-        { status: 'A', file: 'packages/dashboard/e2e/layout-stability/insights.spec.ts' },
-    ];
-    const plan = outputs(
-        planTests('affected', { list: listCoreChange, changes, projectName, importedSpecs }),
-    );
-    assert.deepEqual(plan.unit, []);
-    assert.deepEqual(plan['e2e-mariadb'], [
-        {
-            id: 'selected-core',
-            project: '@vendure/core',
-            files: 'e2e/new-feature.e2e-spec.ts e2e/order.e2e-spec.ts',
-        },
-        {
-            id: 'selected-harden-plugin',
-            project: '@vendure/harden-plugin',
-            files: 'e2e/harden-plugin.e2e-spec.ts',
-        },
-    ]);
-    assert.deepEqual(plan['dashboard-e2e'], [
-        { id: 'selected', files: 'e2e/tests/sales/orders.spec.ts e2e/layout-stability/insights.spec.ts' },
-    ]);
-});
-
-test('a change to the Dashboard app runs every Dashboard test and leaves out its Vitest e2e target', () => {
-    const changes = [
-        { status: 'M', file: 'packages/dashboard/src/lib/components/data-table/data-table.tsx' },
-        { status: 'M', file: 'packages/dashboard/e2e/tests/catalog/product-list.spec.ts' },
-    ];
-    const list = (_, target) => ({ test: ['@vendure/dashboard'], e2e: ['@vendure/dashboard'] })[target];
-    const plan = outputs(planTests('affected', { list, changes, projectName, importedSpecs }));
-    assert.deepEqual(plan.unit, [{ id: 'dashboard', exclude: '*,!@vendure/dashboard', workers: 3 }]);
-    assert.deepEqual(plan['dashboard-e2e'], planDashboardE2e());
-    for (const db of Object.keys(CORE_SHARDS)) {
-        assert.deepEqual(plan[`e2e-${db}`], []);
-    }
-    // A plugin affected by the same pull request keeps its e2e job.
-    const withPlugin = outputs(
-        planTests('affected', {
-            list: () => ['@vendure/dashboard', '@vendure/harden-plugin'],
-            changes,
-            projectName,
-        }),
-    );
-    assert.deepEqual(withPlugin['e2e-sqljs'], [{ id: 'plugins' }]);
-});
-
-test('changes without a known link to their tests get the full plan of the affected projects', () => {
-    const full = outputs(planTests('affected', { list: listCoreChange }));
+// The focused plan reports on the head of the pull request. It fails without a head, with a head
+// that is not a commit ID, or when the checkout is not the merge commit of that head.
+test('the focused script fails and writes no output when it cannot prove the tested head', () => {
     const cases = {
-        'a deleted spec': [{ status: 'D', file: 'packages/core/e2e/order.e2e-spec.ts' }],
-        'a renamed spec, listed as deleted and added': [
-            { status: 'D', file: 'packages/core/e2e/order.e2e-spec.ts' },
-            { status: 'A', file: 'packages/core/e2e/orders.e2e-spec.ts' },
-        ],
-        'a shared e2e helper': [{ status: 'M', file: 'packages/core/e2e/utils/test-order-utils.ts' }],
-        'e2e fixtures': [{ status: 'M', file: 'packages/core/e2e/fixtures/e2e-products-full.csv' }],
-        'a GraphQL document of the e2e tests': [
-            { status: 'M', file: 'packages/core/e2e/graphql/shared-definitions.ts' },
-        ],
-        'the shared e2e config': [{ status: 'M', file: 'tools/e2e/test-config.ts' }],
-        'a spec with a product change': [
-            { status: 'M', file: 'packages/core/e2e/order.e2e-spec.ts' },
-            { status: 'M', file: 'packages/core/src/service/services/order.service.ts' },
-        ],
-        'a unit spec': [{ status: 'M', file: 'packages/core/src/common/utils.spec.ts' }],
-        'a Playwright fixture': [{ status: 'M', file: 'packages/dashboard/e2e/fixtures/test-fixtures.ts' }],
-        'a Playwright page object': [
-            { status: 'M', file: 'packages/dashboard/e2e/page-objects/list-page.ts' },
-        ],
-        'the Playwright config': [{ status: 'M', file: 'packages/dashboard/e2e/playwright.config.ts' }],
-        'the Dashboard Vitest e2e spec': [
-            { status: 'M', file: 'packages/dashboard/plugin/service/metrics.service.e2e-spec.ts' },
-        ],
-        'a spec path with a space': [{ status: 'A', file: 'packages/core/e2e/a b.e2e-spec.ts' }],
-        // Vitest and Playwright read the path as a filter, so the plan accepts only safe characters.
-        'a spec path with [': [{ status: 'A', file: 'packages/core/e2e/a[1].e2e-spec.ts' }],
-        'a spec path with (': [{ status: 'A', file: 'packages/core/e2e/a(1).e2e-spec.ts' }],
-        'a spec path with +': [{ status: 'A', file: 'packages/core/e2e/a+b.e2e-spec.ts' }],
-        'a Playwright spec path with $': [
-            { status: 'A', file: 'packages/dashboard/e2e/tests/sales/$orders.spec.ts' },
-        ],
-        'a spec that another file imports': [
-            { status: 'M', file: 'packages/core/e2e/payment-method.e2e-spec.ts' },
-        ],
-        // The unit tests of the CLI type-check its e2e folder.
-        'a spec of a package whose unit tests type-check it': [
-            { status: 'M', file: 'packages/cli/e2e/add-command.e2e-spec.ts' },
-        ],
-        'no changed files': [],
+        'no head': { HEAD_SHA: '' },
+        'a head that is not a commit ID': { HEAD_SHA: '--output=/tmp/x' },
+        // This checkout is not a merge commit, so it has no second parent.
+        'a checkout without the head': { HEAD_SHA: 'a'.repeat(40), BASE_SHA: 'b'.repeat(40) },
     };
-    for (const [name, changes] of Object.entries(cases)) {
-        assert.deepEqual(
-            outputs(
-                planTests('affected', {
-                    list: listCoreChange,
-                    changes,
-                    projectName,
-                    importedSpecs: specs => specs.filter(spec => spec.includes('payment-method')),
-                }),
+    for (const [name, env] of Object.entries(cases)) {
+        const result = runScript(['affected'], { FOCUSED: 'true', ...env });
+        assert.notEqual(result.status, 0, name);
+        assert.equal(result.wroteOutput, false, name);
+    }
+});
+
+// The focused plan of representative pull requests to major. `nx` stands in for Nx: it lists the
+// projects with each target, and the projects that the given files affect.
+const nxProjects = {
+    test: ['@vendure/core', '@vendure/dashboard', '@vendure/common', '@vendure/cli', '@vendure/email-plugin'],
+    e2e: ['@vendure/core', '@vendure/dashboard', '@vendure/harden-plugin', '@vendure/cli'],
+};
+const nxCalls = [];
+const nx = {
+    affected: (files, target) => {
+        nxCalls.push([files, target]);
+        const projects = new Set();
+        for (const file of files) {
+            const dir = /^packages\/([^/]+)\//.exec(file)?.[1];
+            if (dir === 'core' || dir === 'common') {
+                projects.add('@vendure/core').add('@vendure/dashboard').add('@vendure/cli');
+            } else if (dir) {
+                projects.add(`@vendure/${dir}`);
+            }
+        }
+        return [...projects].filter(project => target === 'build' || nxProjects[target].includes(project));
+    },
+    e2eProjects: nxProjects.e2e,
+    testProjects: nxProjects.test,
+    projectName: packageDir => `@vendure/${packageDir.replace('packages/', '')}`,
+};
+const changed = (...files) => files.map(file => (typeof file === 'string' ? { status: 'M', file } : file));
+const none = { build: [], unit: [], e2e: [], playwright: [], deferred: [], unmapped: [] };
+const dashboardDeferred = ['@vendure/dashboard:e2e', '@vendure/dashboard Playwright'];
+
+test('a change to workflows, workflow scripts or documents gets no jobs and is not given to Nx', () => {
+    nxCalls.length = 0;
+    assert.deepEqual(
+        planFocused(
+            changed(
+                '.github/workflows/build_and_test.yml',
+                '.github/workflows/scripts/plan-tests.js',
+                '.github/actions/setup/action.yml',
+                'CONTRIBUTING.md',
+                'docs/docs/guides/getting-started.mdx',
             ),
-            full,
-            name,
+            nx,
+        ),
+        none,
+    );
+    assert.deepEqual(nxCalls, []);
+});
+
+test('a change to the Dashboard app builds and tests the Dashboard and runs the Dashboard smoke spec', () => {
+    assert.deepEqual(planFocused(changed('packages/dashboard/src/app/main.tsx'), nx), {
+        ...none,
+        build: ['@vendure/dashboard'],
+        unit: ['@vendure/dashboard'],
+        playwright: [SMOKE.playwright],
+        deferred: dashboardDeferred,
+    });
+});
+
+test('a changed Playwright spec runs that spec and the Dashboard unit tests only', () => {
+    assert.deepEqual(
+        planFocused(
+            changed('packages/dashboard/e2e/tests/sales/orders.spec.ts', {
+                status: 'A',
+                file: 'packages/dashboard/e2e/layout-stability/insights.spec.ts',
+            }),
+            nx,
+        ),
+        {
+            ...none,
+            unit: ['@vendure/dashboard'],
+            playwright: ['e2e/tests/sales/orders.spec.ts', 'e2e/layout-stability/insights.spec.ts'],
+            deferred: dashboardDeferred,
+        },
+    );
+});
+
+test('a change to a Playwright helper or the Dashboard plugin runs the smoke spec or the plugin e2e target', () => {
+    assert.deepEqual(planFocused(changed('packages/dashboard/e2e/page-objects/list-page.ts'), nx), {
+        ...none,
+        unit: ['@vendure/dashboard'],
+        playwright: [SMOKE.playwright],
+        deferred: dashboardDeferred,
+    });
+    assert.deepEqual(planFocused(changed('packages/dashboard/plugin/dashboard.plugin.ts'), nx), {
+        ...none,
+        build: ['@vendure/dashboard'],
+        unit: ['@vendure/dashboard'],
+        e2e: [{ project: '@vendure/dashboard', files: '' }],
+        deferred: ['@vendure/dashboard Playwright'],
+    });
+});
+
+test('a changed core e2e spec runs that spec on sqljs and the core unit tests only', () => {
+    nxCalls.length = 0;
+    assert.deepEqual(planFocused(changed('packages/core/e2e/order.e2e-spec.ts'), nx), {
+        ...none,
+        unit: ['@vendure/core'],
+        e2e: [{ project: '@vendure/core', files: 'e2e/order.e2e-spec.ts' }],
+        deferred: ['@vendure/core:e2e'],
+    });
+    assert.deepEqual(nxCalls, []);
+});
+
+test('a change to core, its base packages or the e2e setup runs the core smoke spec', () => {
+    for (const file of [
+        'packages/core/src/service/services/order.service.ts',
+        'packages/core/e2e/utils/test-order-utils.ts',
+        'packages/common/src/shared-types.ts',
+        'packages/testing/src/test-server.ts',
+        'tools/e2e/test-config.ts',
+    ]) {
+        assert.deepEqual(
+            planFocused(changed(file), nx).e2e,
+            [{ project: '@vendure/core', files: SMOKE.core }],
+            file,
         );
     }
+    const plan = planFocused(changed('packages/core/src/service/services/order.service.ts'), nx);
+    assert.deepEqual(plan.build, ['@vendure/core', '@vendure/dashboard', '@vendure/cli']);
+    assert.deepEqual(plan.unit, ['@vendure/cli', '@vendure/core', '@vendure/dashboard']);
+    assert.deepEqual(plan.playwright, []);
+    // The projects that depend on core get their unit tests, and their e2e suites are deferred.
+    assert.deepEqual(plan.deferred, [
+        '@vendure/cli:e2e',
+        '@vendure/core:e2e',
+        '@vendure/dashboard:e2e',
+        '@vendure/dashboard Playwright',
+    ]);
 });
 
-test('a manual run or a workflow change gets the full plan, whatever the changed files', () => {
-    const changes = [{ status: 'M', file: 'packages/core/e2e/order.e2e-spec.ts' }];
-    const all = (_, target) => coreChange[target];
+// git lists a renamed file as deleted and added (changed-files.js), so the plan sees both paths.
+test('a renamed spec runs the new path and names the old path, and a moved source file selects both packages', () => {
     assert.deepEqual(
-        outputs(planTests('run-many', { list: all, changes, projectName })),
-        outputs(planTests('run-many', { list: all })),
+        planFocused(
+            [
+                { status: 'D', file: 'packages/core/e2e/order.e2e-spec.ts' },
+                { status: 'A', file: 'packages/core/e2e/orders.e2e-spec.ts' },
+            ],
+            nx,
+        ),
+        {
+            ...none,
+            unit: ['@vendure/core'],
+            e2e: [{ project: '@vendure/core', files: 'e2e/orders.e2e-spec.ts' }],
+            deferred: ['@vendure/core:e2e'],
+            unmapped: ['packages/core/e2e/order.e2e-spec.ts'],
+        },
     );
+    const moved = planFocused(
+        [
+            { status: 'D', file: 'packages/harden-plugin/src/helper.ts' },
+            { status: 'A', file: 'packages/email-plugin/src/helper.ts' },
+        ],
+        nx,
+    );
+    assert.deepEqual(moved.build, ['@vendure/harden-plugin', '@vendure/email-plugin']);
+    assert.deepEqual(moved.e2e, [{ project: '@vendure/harden-plugin', files: '' }]);
+    assert.deepEqual(moved.unmapped, ['packages/email-plugin/src/helper.ts']);
 });
 
-test('selectTests links only spec files to their tests', () => {
-    assert.deepEqual(selectTests([{ status: 'M', file: 'packages/dashboard/src/app/main.tsx' }]), {
-        skipDashboardE2e: true,
+test('the summary names the selected and the deferred suites', () => {
+    const summary = describeFocused(
+        planFocused(changed('packages/core/src/index.ts', 'packages/email-plugin/src/plugin.ts'), nx),
+    );
+    assert.match(summary, new RegExp(`- @vendure/core: ${SMOKE.core.replaceAll('.', '\\.')}`));
+    assert.match(summary, /Deferred[^]*- @vendure\/core:e2e\n- @vendure\/dashboard:e2e/);
+    assert.match(summary, /select no e2e spec:\n- packages\/email-plugin\/src\/plugin\.ts/);
+});
+
+test('a change to a plugin with an e2e target runs that target, and a plugin without one defers e2e', () => {
+    assert.deepEqual(planFocused(changed('packages/harden-plugin/src/harden.plugin.ts'), nx), {
+        ...none,
+        build: ['@vendure/harden-plugin'],
+        e2e: [{ project: '@vendure/harden-plugin', files: '' }],
     });
-    assert.deepEqual(selectTests([{ status: 'M', file: 'packages/dashboard/plugin/dashboard.plugin.ts' }]), {
-        skipDashboardE2e: false,
+    assert.deepEqual(planFocused(changed('packages/email-plugin/src/plugin.ts'), nx), {
+        ...none,
+        build: ['@vendure/email-plugin'],
+        unit: ['@vendure/email-plugin'],
+        unmapped: ['packages/email-plugin/src/plugin.ts'],
     });
-    assert.deepEqual(selectTests([{ status: 'M', file: 'packages/dashboard/package.json' }]), {
-        skipDashboardE2e: false,
+});
+
+test('a unit spec runs only the unit tests of its package', () => {
+    assert.deepEqual(planFocused(changed('packages/core/src/common/utils.spec.ts'), nx), {
+        ...none,
+        unit: ['@vendure/core'],
     });
+    assert.deepEqual(planFocused(changed('packages/dashboard/src/lib/hooks/use-x.spec.tsx'), nx), {
+        ...none,
+        unit: ['@vendure/dashboard'],
+    });
+});
+
+test('a deleted spec runs nothing and is deferred', () => {
+    const deleted = file => [{ status: 'D', file }];
+    assert.deepEqual(planFocused(deleted('packages/core/e2e/order.e2e-spec.ts'), nx), {
+        ...none,
+        unit: ['@vendure/core'],
+        deferred: ['@vendure/core:e2e'],
+        unmapped: ['packages/core/e2e/order.e2e-spec.ts'],
+    });
+    assert.deepEqual(planFocused(deleted('packages/dashboard/e2e/tests/sales/orders.spec.ts'), nx), {
+        ...none,
+        unit: ['@vendure/dashboard'],
+        deferred: dashboardDeferred,
+        unmapped: ['packages/dashboard/e2e/tests/sales/orders.spec.ts'],
+    });
+});
+
+test('the lockfile or the root package file runs both smoke specs', () => {
+    for (const file of ['bun.lock', 'package.json']) {
+        const plan = planFocused(changed(file), nx);
+        assert.deepEqual(plan.e2e, [{ project: '@vendure/core', files: SMOKE.core }], file);
+        assert.deepEqual(plan.playwright, [SMOKE.playwright], file);
+    }
+});
+
+test('a mixed change joins the specs of each project in one entry', () => {
+    const plan = planFocused(
+        changed(
+            '.github/workflows/build_and_test.yml',
+            'packages/core/src/service/services/order.service.ts',
+            { status: 'A', file: 'packages/core/e2e/order-split.e2e-spec.ts' },
+            'packages/harden-plugin/src/harden.plugin.ts',
+            'packages/harden-plugin/e2e/harden-plugin.e2e-spec.ts',
+            'packages/dashboard/src/app/main.tsx',
+            'packages/dashboard/e2e/tests/sales/orders.spec.ts',
+        ),
+        nx,
+    );
+    assert.deepEqual(plan.e2e, [
+        { project: '@vendure/core', files: `${SMOKE.core} e2e/order-split.e2e-spec.ts` },
+        { project: '@vendure/harden-plugin', files: '' },
+    ]);
+    assert.deepEqual(plan.playwright, [SMOKE.playwright, 'e2e/tests/sales/orders.spec.ts']);
+});
+
+test('a spec path that a test runner cannot take as a filter fails the plan', () => {
+    for (const file of [
+        'packages/core/e2e/a b.e2e-spec.ts',
+        'packages/core/e2e/a[1].e2e-spec.ts',
+        'packages/dashboard/e2e/tests/sales/$orders.spec.ts',
+    ]) {
+        assert.throws(() => planFocused(changed({ status: 'A', file }), nx), /cannot give/, file);
+    }
+});
+
+test('the focused plan prints single jobs and no matrices', () => {
+    const list = (nxCommand, target, files) => (files ? nx.affected(files, target) : nxProjects[target]);
+    const plan = outputs(
+        planTests('affected', {
+            list,
+            changes: changed('packages/core/e2e/order.e2e-spec.ts', 'packages/dashboard/src/app/main.tsx'),
+            projectName: nx.projectName,
+        }),
+    );
+    assert.deepEqual(plan, {
+        plan: 'focused',
+        unit: [],
+        'dashboard-e2e': [],
+        'e2e-sqljs': [],
+        'e2e-mariadb': [],
+        'e2e-postgres': [],
+        'e2e-mysql': [],
+        'focused-build': '@vendure/dashboard',
+        'focused-unit': '@vendure/core,@vendure/dashboard',
+        'focused-e2e': [{ project: '@vendure/core', files: 'e2e/order.e2e-spec.ts' }],
+        'focused-playwright': SMOKE.playwright,
+    });
+});
+
+// The smoke specs pass only when they run: Vitest and Playwright fail when the filter finds no
+// test, unless a config allows that.
+test('the smoke specs exist, have tests and fail when they find none', () => {
+    const files = [path.join('packages/core', SMOKE.core), path.join('packages/dashboard', SMOKE.playwright)];
+    for (const file of files) {
+        const source = fs.readFileSync(path.join(root, file), 'utf8');
+        assert.doesNotMatch(source, /\.(?:skip|only|fixme|todo)\(/, file);
+        assert.match(source, /\b(?:it|test)\(/, file);
+    }
+    for (const config of [
+        'tools/e2e/vitest.config.mts',
+        'packages/core/package.json',
+        'packages/dashboard/package.json',
+        'packages/dashboard/e2e/playwright.config.ts',
+    ]) {
+        assert.doesNotMatch(
+            fs.readFileSync(path.join(root, config), 'utf8'),
+            /passWithNoTests|pass-with-no-tests/,
+            config,
+        );
+    }
 });
 
 test('the shards of the Dashboard plan cover each Playwright project once', () => {
@@ -353,9 +509,9 @@ test('the Dashboard plan check finds a project without a job and a planned proje
     );
 });
 
-// Leaving out the Dashboard e2e target for a change to the Dashboard app is safe only while that
-// target tests `plugin` code that imports nothing from the Dashboard app (`src`) or its Playwright
-// tests (`e2e`).
+// The focused plan runs the Dashboard e2e target only for a change to `plugin`. That is correct only
+// while that target tests `plugin` code that imports nothing from the Dashboard app (`src`) or its
+// Playwright tests (`e2e`).
 test('the Dashboard e2e target tests only plugin code that stays in the plugin folder', () => {
     const dashboard = path.join(__dirname, '../../../packages/dashboard');
     const pluginDir = path.join(dashboard, 'plugin');
@@ -380,149 +536,6 @@ test('the Dashboard e2e target tests only plugin code that stays in the plugin f
                 assert.ok(target.startsWith(pluginDir + path.sep), `plugin/${file} imports ${specifier}`);
             }
         }
-    }
-});
-
-// NGL-1: config-arg-secret.e2e-spec.ts imports payment-method.e2e-spec.ts, so a change to the
-// imported spec changes two specs.
-test('the scan finds a spec that another file imports, and no import of an other spec', () => {
-    const changes = file => [{ status: 'M', file }];
-    assert.deepEqual(selectTests(changes('packages/core/e2e/payment-method.e2e-spec.ts')), {});
-    assert.deepEqual(
-        selectTests(changes('packages/core/e2e/order.e2e-spec.ts')).specs.e2e,
-        new Map([['packages/core', ['e2e/order.e2e-spec.ts']]]),
-    );
-});
-
-// NGL-2: the plan sends a spec of these packages to the full plan. Each package's unit `test`
-// target type-checks the tsc configs of its scripts, and with `--typecheck` its
-// tsconfig.spec-d.json (the Nx plugin adds `--typecheck` when that file exists).
-test('the packages whose unit tests type-check the e2e folder are the ones the plan knows', () => {
-    const tsc = path.join(root, 'node_modules/typescript/bin/tsc');
-    const typeChecked = new Set();
-    for (const name of fs.readdirSync(path.join(root, 'packages'))) {
-        const packageDir = path.join(root, 'packages', name);
-        const manifestPath = path.join(packageDir, 'package.json');
-        if (!fs.existsSync(manifestPath)) {
-            continue;
-        }
-        const scripts = JSON.parse(fs.readFileSync(manifestPath, 'utf8')).scripts ?? {};
-        const specD = fs.existsSync(path.join(packageDir, 'tsconfig.spec-d.json'));
-        const commands = [scripts.test ?? (specD ? '--typecheck' : '')];
-        for (const command of commands) {
-            for (const [, script] of command.matchAll(/\b(?:npm|bun) run ([\w:-]+)/g)) {
-                commands.push(scripts[script]);
-            }
-        }
-        const configs = commands.flatMap(command =>
-            [...command.matchAll(/\btsc\b.*?-p\s+(\S+\.json)/g)].map(m => m[1]),
-        );
-        if (specD && commands.some(command => command.includes('--typecheck'))) {
-            configs.push('tsconfig.spec-d.json');
-        }
-        for (const config of configs) {
-            const configPath = path.join(packageDir, config);
-            const shown = JSON.parse(
-                execFileSync(process.execPath, [tsc, '--showConfig', '-p', configPath], { encoding: 'utf8' }),
-            );
-            const e2eDir = path.join(packageDir, 'e2e') + path.sep;
-            const reaches = glob => {
-                const resolved = path.resolve(path.dirname(configPath), glob);
-                return resolved.startsWith(e2eDir) || path.relative(packageDir, resolved).startsWith('*');
-            };
-            if ([...(shown.files ?? []), ...(shown.include ?? [])].some(reaches)) {
-                typeChecked.add(`packages/${name}`);
-            }
-        }
-    }
-    assert.deepEqual(typeChecked, E2E_TYPE_CHECKED);
-});
-
-// The diff of a pull request that changes only Build & Test, its scripts and docs (as #6435 does).
-const ciChange = [
-    { status: 'M', file: '.github/workflows/build_and_test.yml' },
-    { status: 'M', file: '.github/workflows/publish_and_install.yml' },
-    { status: 'A', file: '.github/workflows/scripts/changed-files.js' },
-    { status: 'D', file: '.github/workflows/scripts/plan-e2e.js' },
-    { status: 'A', file: '.github/workflows/scripts/plan-tests.js' },
-    { status: 'A', file: '.github/workflows/scripts/plan-tests.test.js' },
-    { status: 'M', file: '.github/workflows/scripts/detect-changes.sh' },
-    { status: 'M', file: 'CONTRIBUTING.md' },
-];
-// A stand-in for `nx show projects --withTarget <target>` of all projects.
-const allProjects = {
-    test: ['@vendure/core', '@vendure/dashboard', '@vendure/common'],
-    e2e: ['@vendure/core', '@vendure/dashboard', '@vendure/harden-plugin'],
-};
-const listAll = (nxCommand, target) => {
-    assert.equal(nxCommand, 'run-many');
-    return allProjects[target];
-};
-
-test('a change to CI files only runs one smoke job of each kind', () => {
-    const plan = outputs(planTests('run-many', { list: listAll, changes: ciChange }));
-    assert.equal(plan.smoke, true);
-    assert.deepEqual(plan.unit, [{ id: 'smoke', exclude: '*,!@vendure/common', workers: 1 }]);
-    for (const db of Object.keys(CORE_SHARDS)) {
-        assert.deepEqual(plan[`e2e-${db}`], [
-            { id: 'smoke', project: '@vendure/core', files: 'e2e/entity-prefix.e2e-spec.ts' },
-        ]);
-    }
-    assert.deepEqual(plan['dashboard-e2e'], [
-        { id: 'smoke', files: 'e2e/tests/settings/tax-categories.spec.ts' },
-    ]);
-});
-
-test('the smoke plan fails when the full plan is not complete', () => {
-    const missing = {
-        'core has no e2e target': { ...allProjects, e2e: ['@vendure/dashboard', '@vendure/harden-plugin'] },
-        'the dashboard has no test target': { ...allProjects, test: ['@vendure/core', '@vendure/common'] },
-        'the smoke unit project has no test target': {
-            ...allProjects,
-            test: ['@vendure/core', '@vendure/dashboard', '@vendure/email-plugin'],
-        },
-    };
-    for (const [name, projects] of Object.entries(missing)) {
-        assert.throws(
-            () => planTests('run-many', { list: (_, target) => projects[target], changes: ciChange }),
-            /The full plan is not complete/,
-            name,
-        );
-    }
-    assert.throws(
-        () =>
-            planTests('run-many', {
-                list: () => {
-                    throw new Error('Nx failed');
-                },
-                changes: ciChange,
-            }),
-        /Nx failed/,
-    );
-});
-
-test('a CI change with another file, a shared CI file, a push or a manual run gets the full plan', () => {
-    const full = outputs(planTests('run-many', { list: listAll }));
-    assert.equal(full.smoke, false);
-    const cases = {
-        'a product file': [...ciChange, { status: 'M', file: 'packages/core/src/index.ts' }],
-        'an e2e spec': [...ciChange, { status: 'M', file: 'packages/core/e2e/order.e2e-spec.ts' }],
-        'another document': [...ciChange, { status: 'M', file: 'README.md' }],
-        'the codegen workflow that Build & Test calls': [
-            { status: 'M', file: '.github/workflows/codegen.yml' },
-        ],
-        'the setup action of every job': [{ status: 'M', file: '.github/actions/setup/action.yml' }],
-        'the action lock': [{ status: 'M', file: '.github/workflows/actions.lock' }],
-        'a CLA script in a sub-folder': [{ status: 'M', file: '.github/workflows/scripts/cla/cla.mjs' }],
-        'the Verdaccio config': [{ status: 'M', file: '.github/workflows/verdaccio/config.yaml' }],
-        'a push or a manual run': undefined,
-    };
-    for (const [name, changes] of Object.entries(cases)) {
-        assert.deepEqual(
-            outputs(planTests('run-many', { list: listAll, changes, importedSpecs })),
-            full,
-            name,
-        );
     }
 });
 
@@ -557,57 +570,46 @@ function stepScript(workflow, job, step) {
 
 /**
  * Runs a step as GitHub Actions does (`bash -e -o pipefail`), with a `bun` that records its
- * arguments.
+ * arguments and fails for the arguments that contain `failBun`.
  *
- * @returns {string[][]} The arguments of each `bun` call.
+ * @returns {{ status: number | null, stdout: string, calls: string[][] }}
  */
-function runStep(script, env, cwd = root) {
+function runStep(script, env, failBun = '\0') {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-plan-step-'));
     const calls = path.join(dir, 'calls');
+    fs.writeFileSync(calls, '');
     fs.writeFileSync(
         path.join(dir, 'bun'),
-        `#!/usr/bin/env bash\nnode -e 'console.log(JSON.stringify(process.argv.slice(1)))' -- "$@" >> "${calls}"\n`,
+        [
+            '#!/usr/bin/env bash',
+            `node -e 'console.log(JSON.stringify(process.argv.slice(1)))' -- "$@" >> "${calls}"`,
+            `[[ "$*" != *${JSON.stringify(failBun)}* ]]`,
+            '',
+        ].join('\n'),
         { mode: 0o755 },
     );
-    execFileSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', script], {
-        cwd,
+    const result = spawnSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail', '-c', script], {
+        cwd: root,
         env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, ...env },
+        encoding: 'utf8',
     });
-    return fs
-        .readFileSync(calls, 'utf8')
-        .trim()
-        .split('\n')
-        .map(line => JSON.parse(line));
+    return {
+        status: result.status,
+        stdout: result.stdout,
+        calls: fs
+            .readFileSync(calls, 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map(line => JSON.parse(line)),
+    };
 }
 
-// The jobs run the plan through these steps. Each kind of plan entry gives the right command.
-test('the e2e steps of each database run the files, the shard or the plugins of a plan entry', () => {
-    const smoke = outputs(planTests('run-many', { list: listAll, changes: ciChange }));
-    const full = outputs(planTests('run-many', { list: listAll }));
+// The full plan runs each matrix entry through these steps.
+test('the full e2e steps of each database run the shard or the plugins of a plan entry', () => {
+    const full = outputs(planTests('run-many', { list: (_, target) => coreChange[target] }));
     for (const db of Object.keys(CORE_SHARDS)) {
         const script = stepScript('build_and_test.yml', `e2e-${db}`, 'e2e tests');
-        const run = part =>
-            runStep(script, {
-                NX_COMMAND: 'run-many',
-                PROJECT: part.project ?? '',
-                SHARD: part.shard ?? '',
-                FILES: part.files ?? '',
-            });
-        assert.deepEqual(run(smoke[`e2e-${db}`][0]), [
-            [
-                'run',
-                'nx',
-                'run',
-                '@vendure/core:e2e',
-                '--output-style=stream',
-                '--',
-                'e2e/entity-prefix.e2e-spec.ts',
-            ],
-        ]);
-        assert.deepEqual(
-            run({ files: 'e2e/a.e2e-spec.ts e2e/b.e2e-spec.ts', project: '@vendure/core' })[0].slice(-3),
-            ['--', 'e2e/a.e2e-spec.ts', 'e2e/b.e2e-spec.ts'],
-        );
+        const run = part => runStep(script, { NX_COMMAND: 'run-many', SHARD: part.shard ?? '' }).calls;
         const [plugins, core1] = full[`e2e-${db}`];
         assert.deepEqual(run(plugins), [
             [
@@ -632,76 +634,138 @@ test('the e2e steps of each database run the files, the shard or the plugins of 
             ],
         ]);
     }
-});
-
-test('the Dashboard e2e step runs the files or the shard, and the unit step runs the part', () => {
-    const smoke = outputs(planTests('run-many', { list: listAll, changes: ciChange }));
-    const full = outputs(planTests('run-many', { list: listAll }));
     const dashboard = stepScript('build_and_test.yml', 'dashboard-e2e', 'Dashboard e2e tests');
-    const runDashboard = part =>
-        runStep(dashboard, { PROJECT: part.project ?? '', SHARD: part.shard ?? '', FILES: part.files ?? '' });
-    assert.deepEqual(runDashboard(smoke['dashboard-e2e'][0]), [
-        ['run', 'e2e:pw', '--', 'e2e/tests/settings/tax-categories.spec.ts'],
-    ]);
-    assert.deepEqual(runDashboard(full['dashboard-e2e'][0]), [
+    const [first] = full['dashboard-e2e'];
+    assert.deepEqual(runStep(dashboard, { PROJECT: first.project, SHARD: first.shard }).calls, [
         ['run', 'e2e:pw', '--', '--project=chromium', '--shard=1/3'],
     ]);
-    const unit = stepScript('build_and_test.yml', 'unit-tests', 'Unit tests');
-    assert.deepEqual(
-        runStep(unit, { NX_COMMAND: 'run-many', EXCLUDE: smoke.unit[0].exclude, VITEST_MAX_WORKERS: '1' }),
-        [['run', 'nx', 'run-many', '-t', 'test', '--exclude=*,!@vendure/common', '--output-style=stream']],
-    );
 });
 
-// The smoke plan checks a change to a CI file by running it. That holds for each script of
-// Build & Test: the detect changes job runs the tests, detect-changes.sh and plan-tests.js, and
-// the smoke Dashboard job runs the plan check. codegen.yml and the actions are not CI_ONLY files.
-test('the smoke plan runs every script that Build & Test uses', () => {
-    const workflow = fs.readFileSync(path.join(__dirname, '../build_and_test.yml'), 'utf8');
-    const scripts = new Set(
-        [...workflow.matchAll(/\.github\/workflows\/scripts\/([\w./*-]+)/g)].map(m => m[1]),
-    );
+test('the focused steps run the planned projects and specs', () => {
+    const unit = stepScript('build_and_test.yml', 'focused-unit-tests', 'Unit tests');
+    assert.deepEqual(runStep(unit, { PROJECTS: '@vendure/core,@vendure/dashboard' }).calls, [
+        [
+            'run',
+            'nx',
+            'run-many',
+            '-t',
+            'test',
+            '--projects=@vendure/core,@vendure/dashboard',
+            '--parallel=2',
+            '--output-style=stream',
+        ],
+    ]);
+    const playwright = stepScript('build_and_test.yml', 'focused-dashboard-e2e', 'Dashboard e2e tests');
     assert.deepEqual(
-        scripts,
-        new Set(['*.test.js', 'detect-changes.sh', 'plan-tests.js', 'dashboard-e2e-plan.js']),
+        runStep(playwright, { FILES: `${SMOKE.playwright} e2e/tests/sales/orders.spec.ts` }).calls,
+        [['run', 'e2e:pw', '--', SMOKE.playwright, 'e2e/tests/sales/orders.spec.ts']],
     );
-    assert.deepEqual(
-        [...workflow.matchAll(/uses: \.\/\.github\/workflows\/([\w.-]+)/g)].map(m => m[1]),
-        ['codegen.yml'],
-    );
-    const codegen = fs.readFileSync(path.join(__dirname, '../codegen.yml'), 'utf8');
-    assert.doesNotMatch(codegen, /\.github\/workflows\/(?:scripts|[\w-]+\.yml)/);
-    // The Dashboard job that runs the plan check is the first one of the matrix.
-    assert.match(
-        workflow,
-        /- name: Check that the shards run every Dashboard e2e test\n\s+if: strategy\.job-index == 0\n/,
-    );
+    const build = stepScript('build_and_test.yml', 'build', 'Build');
+    assert.deepEqual(runStep(build, { FOCUSED_BUILD: '@vendure/dashboard', NX_COMMAND: 'affected' }).calls, [
+        ['run', 'nx', 'run-many', '-t', 'build', '--projects=@vendure/dashboard'],
+    ]);
+    assert.deepEqual(runStep(build, { FOCUSED_BUILD: '', NX_COMMAND: 'affected' }).calls, [
+        ['run', 'nx', 'affected', '-t', 'build'],
+        ['run', 'nx', 'run', '@vendure/testing:build'],
+    ]);
 });
 
-// A smoke job passes only when its test runs: Vitest and Playwright fail when the filter finds no
-// test, unless a config allows that.
-test('the smoke tests exist, have tests and fail when they find none', () => {
-    for (const file of [SMOKE.e2eFile, SMOKE.playwrightFile]) {
-        const source = fs.readFileSync(path.join(root, file), 'utf8');
-        assert.doesNotMatch(source, /\.(?:skip|only|fixme|todo)\(/, file);
+test('the focused e2e step runs every entry and fails closed', () => {
+    const script = stepScript('build_and_test.yml', 'focused-e2e', 'e2e tests');
+    const plan = JSON.stringify([
+        { project: '@vendure/core', files: `${SMOKE.core} e2e/order.e2e-spec.ts` },
+        { project: '@vendure/harden-plugin', files: '' },
+    ]);
+    const passed = runStep(script, { PLAN: plan });
+    assert.equal(passed.status, 0);
+    assert.deepEqual(passed.calls, [
+        [
+            'run',
+            'nx',
+            'run',
+            '@vendure/core:e2e',
+            '--output-style=stream',
+            '--',
+            SMOKE.core,
+            'e2e/order.e2e-spec.ts',
+        ],
+        ['run', 'nx', 'run', '@vendure/harden-plugin:e2e', '--output-style=stream'],
+    ]);
+    // A failed entry fails the step, after the other entries ran.
+    const failed = runStep(script, { PLAN: plan }, '@vendure/core:e2e');
+    assert.notEqual(failed.status, 0);
+    assert.equal(failed.calls.length, 2);
+    // A plan that cannot be read runs nothing and fails.
+    for (const bad of ['', '[]', 'not json', '{"project":"@vendure/core"}']) {
+        const result = runStep(script, { PLAN: bad });
+        assert.notEqual(result.status, 0, bad);
+        assert.deepEqual(result.calls, [], bad);
     }
-    assert.match(fs.readFileSync(path.join(root, SMOKE.e2eFile), 'utf8'), /\bit\(/);
-    assert.match(
-        fs.readFileSync(path.join(root, 'packages/dashboard/e2e/utils/crud-test-factory.ts'), 'utf8'),
-        /\btest\(/,
+});
+
+test('all-passed passes only when every job that the plan needs passed', () => {
+    const script = stepScript('build_and_test.yml', 'all-passed', 'Check the results');
+    const focusedPass = {
+        FAILED: 'false',
+        FOCUSED: 'true',
+        DETECT_CHANGES: 'success',
+        PACKAGES: 'true',
+        DASHBOARD: 'true',
+        PLAN: 'focused',
+        FOCUSED_BUILD: '@vendure/dashboard',
+        FOCUSED_UNIT: '@vendure/dashboard',
+        FOCUSED_E2E: JSON.stringify([{ project: '@vendure/core', files: SMOKE.core }]),
+        FOCUSED_PLAYWRIGHT: SMOKE.playwright,
+        CODEGEN: 'success',
+        PACKAGE_SCHEMA: 'success',
+        BUILD: 'success',
+        UNIT_TESTS: 'success',
+        E2E: 'success',
+        DASHBOARD_E2E: 'success',
+        DASHBOARD_LINT: 'success',
+        DASHBOARD_I18N: 'success',
+    };
+    const check = env => runStep(script, env).status;
+    assert.equal(check(focusedPass), 0);
+    const failing = {
+        'a failed or cancelled job': { FAILED: 'true' },
+        'detect changes did not pass': { DETECT_CHANGES: 'skipped' },
+        'no plan': { PLAN: '' },
+        'no package result': { PACKAGES: '' },
+        'no Dashboard result': { DASHBOARD: '' },
+        'a skipped build': { BUILD: 'skipped' },
+        'skipped unit tests': { UNIT_TESTS: 'skipped' },
+        'a skipped e2e job': { E2E: 'skipped' },
+        'a missing e2e plan': { FOCUSED_E2E: '', E2E: 'skipped' },
+        'a skipped Dashboard e2e job': { DASHBOARD_E2E: 'skipped' },
+        'a skipped codegen job': { CODEGEN: 'skipped' },
+        'a skipped package schema job': { PACKAGE_SCHEMA: 'skipped' },
+        'a skipped Dashboard lint job': { DASHBOARD_LINT: 'skipped' },
+    };
+    for (const [name, change] of Object.entries(failing)) {
+        assert.notEqual(check({ ...focusedPass, ...change }), 0, name);
+    }
+    // The jobs that the plan does not need may skip. A change without package files has no plan.
+    const nothingPlanned = {
+        ...focusedPass,
+        FOCUSED_BUILD: '',
+        FOCUSED_UNIT: '',
+        FOCUSED_E2E: '[]',
+        FOCUSED_PLAYWRIGHT: '',
+        BUILD: 'skipped',
+        UNIT_TESTS: 'skipped',
+        E2E: 'skipped',
+        DASHBOARD_E2E: 'skipped',
+    };
+    assert.equal(check(nothingPlanned), 0);
+    assert.equal(
+        check({ ...nothingPlanned, PACKAGES: 'false', DASHBOARD: 'false', PLAN: '', CODEGEN: 'skipped' }),
+        0,
     );
-    for (const config of [
-        'tools/e2e/vitest.config.mts',
-        'packages/core/package.json',
-        'packages/dashboard/package.json',
-        'packages/dashboard/e2e/playwright.config.ts',
-    ]) {
-        assert.doesNotMatch(
-            fs.readFileSync(path.join(root, config), 'utf8'),
-            /passWithNoTests|pass-with-no-tests/,
-            config,
-        );
-    }
+    // The full plan keeps its rule: no job failed or was cancelled.
+    const full = { FAILED: 'false', FOCUSED: 'false', DETECT_CHANGES: 'success', PACKAGES: 'true' };
+    assert.equal(check(full), 0);
+    assert.notEqual(check({ ...full, FAILED: 'true' }), 0);
 });
 
 // The commit IDs that git gets from the workflow and from git itself.
@@ -721,15 +785,4 @@ test('commitId accepts only full commit IDs', () => {
     ]) {
         assert.throws(() => commitId(invalid, 'id'), /must be a full commit ID/, String(invalid));
     }
-});
-
-test('the script fails and writes no output for a base that is not a commit ID', () => {
-    const output = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-plan-tests-')), 'github-output');
-    const result = spawnSync(process.execPath, [path.join(__dirname, 'plan-tests.js'), 'affected'], {
-        env: { ...process.env, GITHUB_OUTPUT: output, SELECT_TESTS: 'true', BASE_SHA: '--output=/tmp/x' },
-        encoding: 'utf8',
-    });
-    assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /must be a full commit ID/);
-    assert.equal(fs.existsSync(output), false);
 });

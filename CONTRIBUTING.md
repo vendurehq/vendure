@@ -447,14 +447,20 @@ When **debugging e2e tests**, set an environment variable `E2E_DEBUG=true` which
 
 #### Tests in CI
 
-CI runs the tests of the projects that a change affects, as `nx affected` reports them. This includes the projects that depend on a changed project. A change to a workflow or a composite action runs all projects. On a pull request to `major`, CI also selects tests by the changed files:
+A push to `master`, `minor` or `major`, a manual run, and a pull request to `master` or `minor` run the full tests of the projects that a change affects, as `nx affected` reports them. This includes the projects that depend on a changed project. A change to a workflow or a composite action runs all projects. These runs use Node 22 and 24 and every database.
 
-- When a pull request adds or changes only e2e spec files (`packages/<n>/e2e/**/*.e2e-spec.ts`) or Dashboard Playwright specs, CI runs only those specs, on each database of the pull request jobs. It runs no unit tests and no Publish & Install jobs. This does not apply to a spec that another file imports, or to a spec of a package whose unit tests type-check its `e2e` folder (`@vendure/cli`).
-- A change to the Dashboard app (`packages/dashboard/src`) or its Playwright tests does not run the Dashboard's Vitest e2e tests, which test `packages/dashboard/plugin` only.
-- When a pull request changes only workflow files other than `codegen.yml`, the scripts in `.github/workflows/scripts` and this file, CI runs a smoke plan. The workflow script tests run, and the planner checks the full plan with the real Nx project graph. Then one job of each kind runs one test: the `@vendure/common` unit tests, one core e2e spec on each database of the pull request jobs, and one Dashboard Playwright spec with the shard check. `all-passed` fails when one of these jobs does not pass. The smoke plan does not run the core shards, the plugin e2e jobs or the other Dashboard shards. A push to `major` runs them.
-- Unit tests run on Node 22 only.
+A pull request to `major` runs focused tests instead. Each one is a single job on Node 22, with no matrix. `.github/workflows/scripts/plan-tests.js` selects them from the full diff between the base and the head of the pull request:
 
-Any other change runs the full tests of the affected projects. This includes a deleted or renamed file, a test helper or fixture, a config file, `codegen.yml`, a composite action, and a CI file together with any other file. See `.github/workflows/scripts/plan-tests.js`. A push to `major` runs the full tests of the projects affected since the last successful run on `major`, on Node 22 and 24 and on every database.
+- Build and unit tests: the projects that the changed product files affect, with the projects that depend on them. A changed unit spec or e2e file adds only the unit tests of its own package. Workflow files, workflow scripts, `docs/` and the Markdown files at the root select nothing.
+- e2e tests on sqljs: a changed e2e spec runs that spec. Another change in a package with an e2e target runs the whole target of that package. Core has more than 250 e2e specs, so a change to core, `@vendure/common`, `@vendure/testing`, `tools/e2e`, `package.json` or `bun.lock` runs one smoke spec, `packages/core/e2e/shop-order.e2e-spec.ts`.
+- Dashboard Playwright: a changed spec runs that spec. A change to the Dashboard app, its other e2e files, `package.json` or `bun.lock` runs `packages/dashboard/e2e/tests/auth/login.spec.ts`. A change to `packages/dashboard/plugin` runs the Dashboard e2e target, which tests the plugin.
+- A deleted spec runs nothing. A renamed file counts as deleted and added. A file outside these rules selects no e2e test.
+
+The job summary of `detect changes` lists the selected tests, the e2e suites that the pull request does not run in full, and the changed files that select no e2e test. To see the same plan before you push, run `node .github/workflows/scripts/plan-tests.js explain [base]` (the default base is `origin/major`). It runs no tests.
+
+A pull request to `major` does not run the other databases, Node 24, the full e2e suites, the Dashboard Playwright shards, the Dashboard bundle audit or the Publish & Install jobs. The push to `major` after the merge runs all of them, so a failure there can come from a change that the pull request did not test. To run them before the merge, start Build & Test and Publish & Install by hand on the branch of the pull request.
+
+`all-passed` is the required check. For a pull request to `major` it fails when a job of the plan failed, did not run, or was cancelled, or when the plan is missing. A new push to a pull request cancels the run of its earlier head, so a series of quick pushes runs the tests once for the last head. All jobs except `detect changes` wait for the plan. Marking a draft as ready for review does not start a new run.
 
 ### Release Process
 
