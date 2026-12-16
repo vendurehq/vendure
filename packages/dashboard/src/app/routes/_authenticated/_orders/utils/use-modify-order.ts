@@ -478,13 +478,13 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
             (modifyOrderInput.addItems?.length ?? 0) > 0 ||
             (modifyOrderInput.adjustOrderLines?.length ?? 0) > 0 ||
             (modifyOrderInput.adjustOrderLineGroups?.length ?? 0) > 0 ||
-            couponCodesChanged(savedCouponCodes, modifyOrderInput.couponCodes) ||
+            couponCodesChanged(order?.couponCodes ?? [], modifyOrderInput.couponCodes) ||
             (modifyOrderInput.shippingMethods?.length ?? 0) > 0 ||
             (modifyOrderInput.surcharges?.length ?? 0) > 0 ||
             !!modifyOrderInput.updateShippingAddress ||
             !!modifyOrderInput.updateBillingAddress
         );
-    }, [modifyOrderInput, savedCouponCodes]);
+    }, [modifyOrderInput, order?.couponCodes]);
 
     return {
         modifyOrderInput,
