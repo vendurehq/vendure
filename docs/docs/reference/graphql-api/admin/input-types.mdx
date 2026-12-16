@@ -489,6 +489,129 @@ input BooleanOperators {
 }`}
 </GraphQLDoc>
 
+<a name="buyerpricepreviewinput"></a>
+
+## BuyerPricePreviewInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewInput"
+  typeLinks={{
+    BuyerPricePreviewSelectionInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewselectioninput',
+    BuyerPricePreviewUpsertInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewupsertinput',
+    BuyerPricePreviewRemovalInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewremovalinput',
+    BuyerPricePreviewMarketPriceInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewmarketpriceinput',
+  }}
+>
+{`"""
+One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
+distinct quantities. Up to 50 changes apply together. Each entry can change only once.
+All selections and changes must be accessible to the administrator.
+"""
+input BuyerPricePreviewInput {
+  selections: [BuyerPricePreviewSelectionInput!]!
+  upserts: [BuyerPricePreviewUpsertInput!]
+  removals: [BuyerPricePreviewRemovalInput!]
+  newMarketPrices: [BuyerPricePreviewMarketPriceInput!]
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewmarketpriceinput"></a>
+
+## BuyerPricePreviewMarketPriceInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewMarketPriceInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+  }}
+>
+{`"""
+A fixed price at quantity one on a new enabled, public Store list for just this Market and
+its currency. The list has priority 1 and no validity dates. No list is created.
+"""
+input BuyerPricePreviewMarketPriceInput {
+  storeId: ID!
+  marketId: ID!
+  productVariantId: ID!
+  price: Money!
+  pricesIncludeTax: Boolean!
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewremovalinput"></a>
+
+## BuyerPricePreviewRemovalInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewRemovalInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`input BuyerPricePreviewRemovalInput {
+  priceListId: ID!
+  productVariantId: ID!
+  minQuantity: Int!
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewselectioninput"></a>
+
+## BuyerPricePreviewSelectionInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewSelectionInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    PurchasableBuyerInput: '/reference/graphql-api/admin/input-types#purchasablebuyerinput',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`input BuyerPricePreviewSelectionInput {
+  productVariantId: ID!
+  storeId: ID!
+  marketId: ID!
+  salesChannelId: ID!
+  """Omit for the shop's own offer."""
+  sellerId: ID
+  """
+  Omit for a buyer without a Customer. Provide companyId only when a configured company
+  buyer target can independently list that Customer's memberships in a sessionless Shop
+  context without the claimed Company. An unverified Company rejects the whole request.
+  """
+  buyer: PurchasableBuyerInput
+  quantity: Int!
+  """Shipping country for tax estimation. Omit to use the Market defaults."""
+  destinationCountryCode: String
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewupsertinput"></a>
+
+## BuyerPricePreviewUpsertInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewUpsertInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    CreatePriceListEntryInput: '/reference/graphql-api/admin/input-types#createpricelistentryinput',
+  }}
+>
+{`input BuyerPricePreviewUpsertInput {
+  priceListId: ID!
+  entry: CreatePriceListEntryInput!
+}`}
+</GraphQLDoc>
+
 <a name="cancelorderinput"></a>
 
 ## CancelOrderInput

@@ -850,6 +850,27 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="previewbuyerprices"></a>
+
+## previewBuyerPrices
+
+<GraphQLDoc
+  type="query"
+  typeName="previewBuyerPrices"
+  typeLinks={{
+    BuyerPricePreview: '/reference/graphql-api/admin/object-types#buyerpricepreview',
+    BuyerPricePreviewInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewinput',
+  }}
+>
+{`"""
+Compares buyer unit prices in explicitly selected contexts, in input order. This does not
+verify storefront routing or quote an order, delivery or promotions. Since 4.0.0
+"""
+type Query {
+  previewBuyerPrices(input: BuyerPricePreviewInput!): [BuyerPricePreview!]!
+}`}
+</GraphQLDoc>
+
 <a name="previewcollectionvariants"></a>
 
 ## previewCollectionVariants

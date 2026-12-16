@@ -571,6 +571,81 @@ type BuyerPrice {
 }`}
 </GraphQLDoc>
 
+<a name="buyerpricepreview"></a>
+
+## BuyerPricePreview
+
+<GraphQLDoc
+  type="type"
+  typeName="BuyerPricePreview"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    BuyerPricePreviewResult: '/reference/graphql-api/admin/object-types#buyerpricepreviewresult',
+  }}
+>
+{`type BuyerPricePreview {
+  productVariantId: ID!
+  storeId: ID!
+  marketId: ID!
+  salesChannelId: ID!
+  sellerId: ID
+  quantity: Int!
+  currencyCode: CurrencyCode!
+  destinationCountryCode: String
+  current: BuyerPricePreviewResult!
+  """Null when the request contains no changes."""
+  proposed: BuyerPricePreviewResult
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewresult"></a>
+
+## BuyerPricePreviewResult
+
+<GraphQLDoc
+  type="type"
+  typeName="BuyerPricePreviewResult"
+  typeLinks={{
+    BuyerPricePreviewStatus: '/reference/graphql-api/admin/enums#buyerpricepreviewstatus',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
+    BuyerPricePreviewSource: '/reference/graphql-api/admin/enums#buyerpricepreviewsource',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    BuyerPricePreviewTaxStatus: '/reference/graphql-api/admin/enums#buyerpricepreviewtaxstatus',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Float: '/reference/graphql-api/admin/object-types#float',
+  }}
+>
+{`type BuyerPricePreviewResult {
+  status: BuyerPricePreviewStatus!
+  """Null when availability could not be established."""
+  isPurchasable: Boolean
+  reason: NotPurchasableReason
+  source: BuyerPricePreviewSource!
+  priceListId: ID
+  """The winning entry's tier, or null for a list-wide adjustment or unknown source."""
+  minQuantity: Int
+  """The resolved unit amount before the configured tax calculation."""
+  amount: Money
+  """Whether the resolved amount includes tax, taking the Market default into account."""
+  pricesIncludeTax: Boolean
+  """Net buyer unit price, when known."""
+  price: Money
+  taxStatus: BuyerPricePreviewTaxStatus!
+  """The country used to look up the applicable tax rate, if any."""
+  taxCountryCode: String
+  taxZoneId: ID
+  includedTaxRate: Float
+  applicableTaxRate: Float
+  estimatedPriceWithTax: Money
+}`}
+</GraphQLDoc>
+
 <a name="cancelactiveordererror"></a>
 
 ## CancelActiveOrderError
