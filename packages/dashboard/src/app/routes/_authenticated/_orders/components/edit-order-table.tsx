@@ -159,6 +159,9 @@ function QuantityCell({
     );
 }
 
+/** The callbacks of a quantity cell. The table passes the current ones in its `meta`. */
+type QuantityCallbacks = Pick<OrderTableProps, 'onAdjustLine' | 'onRemoveLine' | 'onAdjustLineGroup'>;
+
 type ShippingMethodQuote = ResultOf<
     typeof draftOrderEligibleShippingMethodsDocument
 >['eligibleShippingMethodsForDraftOrder'][number];
@@ -218,7 +221,8 @@ export function EditOrderTable({
     const { t } = useLingui();
     const currencyCode = order.currencyCode;
     // The columns are created once, so that a cell keeps its state (such as an edited quantity).
-    // A header translates when it renders, so it follows a language change.
+    // A header translates when it renders, so it follows a language change. A quantity cell takes
+    // its callbacks from the table meta, so it uses the current ones after the order is refreshed.
     const columns: Array<ColumnDef<EditOrderTableRow>> = useMemo(
         () => [
             {
@@ -275,13 +279,9 @@ export function EditOrderTable({
             {
                 header: () => t`Quantity`,
                 accessorKey: 'quantity',
-                cell: ({ row }) => (
-                    <QuantityCell
-                        line={row.original}
-                        onAdjustLine={onAdjustLine}
-                        onRemoveLine={onRemoveLine}
-                        onAdjustLineGroup={onAdjustLineGroup}
-                    />
+                // The meta is written below, where `satisfies QuantityCallbacks` checks it
+                cell: ({ row, table }) => (
+                    <QuantityCell line={row.original} {...(table.options.meta as QuantityCallbacks)} />
                 ),
             },
             {
@@ -331,6 +331,7 @@ export function EditOrderTable({
         columns,
         getCoreRowModel: getCoreRowModel(),
         rowCount: data.length,
+        meta: { onAdjustLine, onRemoveLine, onAdjustLineGroup } satisfies QuantityCallbacks,
         onColumnVisibilityChange: setColumnVisibility,
         state: {
             columnVisibility,
