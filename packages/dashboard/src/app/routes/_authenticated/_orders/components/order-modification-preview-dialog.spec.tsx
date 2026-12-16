@@ -22,6 +22,10 @@ const clicks = vi.hoisted(() => [] as unknown[]);
 const shown = vi.hoisted(() => [] as Array<{ request: number; confirm: boolean }>);
 // Each commit which shows an error alert: its test id
 const alerts = vi.hoisted(() => [] as Array<string | null>);
+// The onOpenChange of the dialog on screen, which Escape, the backdrop and the close buttons call
+const dialog = vi.hoisted(() => ({ onOpenChange: (_open: boolean) => {} }));
+// The onChange of the promotion choice on screen
+const promotionChoice = vi.hoisted(() => ({ onChange: (_value: 'keep' | 'reapply') => {} }));
 
 vi.mock('@/vdb/graphql/api.js', () => ({
     api: {
@@ -39,10 +43,41 @@ vi.mock('@/vdb/hooks/use-local-format.js', () => ({
 vi.mock('@/vdb/components/ui/dialog.js', () => {
     const Part = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
     return {
-        Dialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
-            open ? <div role="dialog">{children}</div> : null,
-        DialogClose: ({ render, children }: { render: ReactElement; children?: ReactNode }) =>
-            cloneElement(render, {}, children),
+        Dialog: ({
+            open,
+            onOpenChange,
+            children,
+        }: {
+            open: boolean;
+            onOpenChange: (open: boolean) => void;
+            children?: ReactNode;
+        }) => {
+            dialog.onOpenChange = onOpenChange;
+            return open ? (
+                <div role="dialog" onKeyDown={event => event.key === 'Escape' && onOpenChange(false)}>
+                    {children}
+                </div>
+            ) : null;
+        },
+        // As Base UI: the click handler of the button, then the dialog closes
+        DialogClose: ({
+            render,
+            children,
+        }: {
+            render: ReactElement<{ onClick?: (event: unknown) => unknown }>;
+            children?: ReactNode;
+        }) =>
+            cloneElement(
+                render,
+                {
+                    onClick: (event: unknown) => {
+                        const result = render.props.onClick?.(event);
+                        dialog.onOpenChange(false);
+                        return result;
+                    },
+                },
+                children,
+            ),
         DialogContent: Part,
         DialogDescription: Part,
         DialogFooter: Part,
@@ -82,9 +117,10 @@ vi.mock('@/vdb/components/ui/form.js', () => ({
 vi.mock('@/vdb/components/ui/textarea.js', () => ({ Textarea: () => null }));
 vi.mock('@/vdb/components/shared/form-field-wrapper.js', () => ({ FormFieldWrapper: () => null }));
 vi.mock('@/vdb/components/data-input/money-input.js', () => ({
-    MoneyInput: (props: { value: number; onChange: (value: number) => void }) => (
+    MoneyInput: (props: { value: number; onChange: (value: number) => void; disabled?: boolean }) => (
         <input
             aria-label="Refund amount"
+            disabled={props.disabled}
             value={props.value}
             onChange={event => props.onChange(Number(event.target.value))}
         />
@@ -130,11 +166,25 @@ vi.mock('./order-pricing-status.js', async () => {
     };
 });
 vi.mock('./promotion-freeze-choice.js', () => ({
-    PromotionFreezeChoice: ({ onChange }: { onChange: (value: 'keep' | 'reapply') => void }) => (
-        <button type="button" onClick={() => onChange('keep')}>
-            Keep the discounts
-        </button>
-    ),
+    PromotionFreezeChoice: ({
+        onChange,
+        disabled,
+    }: {
+        onChange: (value: 'keep' | 'reapply') => void;
+        disabled?: boolean;
+    }) => {
+        promotionChoice.onChange = onChange;
+        return (
+            <>
+                <button type="button" disabled={disabled} onClick={() => onChange('keep')}>
+                    Keep the discounts
+                </button>
+                <button type="button" disabled={disabled} onClick={() => onChange('reapply')}>
+                    Re-apply the promotions
+                </button>
+            </>
+        );
+    },
 }));
 
 const catalogs = import.meta.glob<{ messages: Messages }>('/src/i18n/locales/en.po', { eager: true });
@@ -162,7 +212,7 @@ function savedOrder(q: Quantities, { payments = [] as object[], couponCodes = []
 const linesOf = (input: any) =>
     (input.adjustOrderLines ?? []).map((l: any) => `${l.orderLineId}=${l.quantity}`).join(' ');
 
-function renderPreview(saved: Order, { divergent = false } = {}) {
+function renderPreview(saved: Order, { divergent = false, discardOnSave = false } = {}) {
     server.requests = [];
     const i18n = setupI18n({ locale: 'en', messages: { en: catalogs['/src/i18n/locales/en.po'].messages } });
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
@@ -170,6 +220,8 @@ function renderPreview(saved: Order, { divergent = false } = {}) {
     const container = document.body.appendChild(document.createElement('div'));
     const root = createRoot(container);
     const onResolve = vi.fn();
+    const onOpenChange = vi.fn();
+    const onConfirmingChange = vi.fn();
     let modify: UseModifyOrderReturn | undefined;
     shown.length = 0;
     alerts.length = 0;
@@ -186,13 +238,21 @@ function renderPreview(saved: Order, { divergent = false } = {}) {
 
     function Harness({ order, open }: Readonly<{ order: Order; open: boolean }>) {
         modify = useModifyOrder(order);
+        const { discardSavedChanges } = modify;
         return (
             <OrderModificationPreviewDialog
                 open={open}
-                onOpenChange={vi.fn()}
+                onOpenChange={onOpenChange}
+                onConfirmingChange={onConfirmingChange}
                 orderSnapshot={order}
                 modifyOrderInput={modify.modifyOrderInput}
-                onResolve={onResolve}
+                onResolve={saved => {
+                    onResolve(saved);
+                    // As the page does
+                    if (discardOnSave && saved) {
+                        discardSavedChanges(saved.input, saved.order);
+                    }
+                }}
             />
         );
     }
@@ -273,6 +333,8 @@ function renderPreview(saved: Order, { divergent = false } = {}) {
         shownSince: (start: number) => shown.slice(start).map(s => s.request),
         shownCount: () => shown.length,
         onResolve,
+        onOpenChange,
+        onConfirmingChange,
         confirmEnabled: () =>
             confirmButton()?.disabled === false && !confirmButton()?.hasAttribute('aria-disabled'),
         confirmButton,
@@ -298,6 +360,8 @@ function renderPreview(saved: Order, { divergent = false } = {}) {
         applyCouponCode: (couponCode: string) => act(() => modify?.applyCouponCode({ couponCode })),
         removeCouponCode: (couponCode: string) => act(() => modify?.removeCouponCode({ couponCode })),
         hasModifications: () => modify?.hasModifications,
+        /** The pending modification */
+        modification: () => modify?.modifyOrderInput,
         /** The coupon codes of each request sent */
         couponCodesSent: () => server.requests.map(r => r.input.couponCodes),
         /** The requests sent, once every mutation started so far has sent its request */
@@ -475,6 +539,24 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         expect(view.preview()).toBe('15400 from request 3');
     });
 
+    it('waits for the discount choice, and confirms the re-applied promotions when chosen', async () => {
+        const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }), { divergent: true });
+        view.edit('shirt', 12);
+        view.edit('mug', 7);
+        view.render({ open: true });
+        await view.release(0, 1);
+        // No preview until the administrator chooses
+        expect(view.preview()).toBe(null);
+        expect(view.confirmEnabled()).toBe(false);
+
+        act(() => fireEvent.click(getByText(view.container, 'Re-apply the promotions')));
+        expect(view.preview()).toBe('15500 from request 0');
+        view.confirm();
+
+        expect(await view.requests()).toHaveLength(3);
+        expect(view.inputs()[2].options.freezePromotions).toBe(false);
+    });
+
     it('asks for the refunds again for the new preview', async () => {
         const payment = { id: 'p1', method: 'card', transactionId: 't1', amount: 100000 };
         const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
@@ -500,6 +582,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         const view = await previewOfBoth();
         expect(getByRole(view.container, 'dialog')).toBeDefined();
 
+        const previewed = view.modification();
         view.confirm();
         await view.release(2);
 
@@ -508,7 +591,11 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             'preview shirt=12 mug=7',
             'confirm shirt=12 mug=7',
         ]);
-        expect(view.onResolve).toHaveBeenCalledWith(15500 - 2000);
+        expect(view.onResolve).toHaveBeenCalledWith({
+            priceDifference: 15500 - 2000,
+            input: previewed,
+            order: expect.objectContaining({ __typename: 'Order', request: 2 }),
+        });
     });
 
     it('keeps Confirm disabled until both previews return', async () => {
@@ -581,24 +668,391 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         expect(view.confirmEnabled()).toBe(true);
     });
 
-    it('previews a later change when the preview opens again after a confirmation', async () => {
-        const view = await previewOfBoth();
+    // OSS-2028 — the later change was sent with the saved changes
+    it('previews only a later change when the preview opens again after a confirmation', async () => {
+        const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }), { discardOnSave: true });
+        view.edit('shirt', 12);
+        view.edit('mug', 7);
+        view.render({ open: true });
+        await view.release(0, 1);
         view.confirm();
         await view.release(2);
         expect(view.onResolve).toHaveBeenCalledTimes(1);
 
-        // The page could not move the order on, and the preview was cancelled
+        // The page could not move the order on, and closed the preview. The order is not refetched yet.
         view.render({ open: false });
         view.edit('mug', 9);
         view.render({ open: true });
 
-        expect((await view.requests()).slice(3)).toEqual([
-            'preview shirt=12 mug=9',
-            'preview shirt=12 mug=9',
-        ]);
+        expect((await view.requests()).slice(3)).toEqual(['preview mug=9', 'preview mug=9']);
         await view.release(3, 4);
         expect(view.preview()).toMatch(/from request 3$/);
         expect(view.confirmEnabled()).toBe(true);
+        view.confirm();
+        expect((await view.requests()).slice(5)).toEqual(['confirm mug=9']);
+    });
+
+    // OSS-2028 — a saved modification could be confirmed again from the same preview
+    describe('a confirmation which saved the modification', () => {
+        it('confirms nothing more while the page moves the order on', async () => {
+            const view = await previewOfBoth();
+            view.confirm();
+            await view.release(2);
+            expect(view.onResolve).toHaveBeenCalledTimes(1);
+
+            // The page keeps the preview open until the order moved on and was refetched
+            expect(view.preview()).toBe('15500 from request 0');
+            expect(view.confirmEnabled()).toBe(false);
+            expect(view.confirm()).toBeUndefined();
+            expect(await view.requests()).toHaveLength(3);
+            expect(view.onResolve).toHaveBeenCalledTimes(1);
+        });
+
+        it('sends one confirmation for two activations before the next render', async () => {
+            const view = await previewOfBoth();
+            const confirm = view.confirmButton()!;
+
+            act(() => {
+                confirm.click();
+                confirm.click();
+            });
+
+            expect((await view.requests()).filter(r => r.startsWith('confirm'))).toEqual([
+                'confirm shirt=12 mug=7',
+            ]);
+            await view.release(2);
+            expect(view.onResolve).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the focus on Confirm, which sends nothing from the keyboard', async () => {
+            const view = await previewOfBoth();
+            const confirm = view.confirmButton()!;
+            act(() => confirm.focus());
+            view.confirm();
+            await view.release(2);
+
+            expect(document.activeElement).toBe(confirm);
+            expect(confirm.getAttribute('aria-disabled')).toBe('true');
+            await userEvent.setup().keyboard('{Enter}');
+            expect(await view.requests()).toHaveLength(3);
+        });
+
+        it('gives the page the modification it previewed when the order is refetched while it is sent', async () => {
+            const view = await previewOfBoth();
+            const previewed = view.modification();
+            view.confirm();
+            // A refetch which returns before the result, without the modification
+            view.render({ order: savedOrder({ shirt: 12, mug: 2 }) });
+            expect(view.modification()).not.toBe(previewed);
+
+            await view.settle(2, {
+                result: { modifyOrder: { ...savedOrder({ shirt: 12, mug: 7 }), __typename: 'Order' } },
+            });
+
+            expect(view.onResolve).toHaveBeenCalledTimes(1);
+            expect(view.onResolve.mock.calls[0][0].input).toBe(previewed);
+            expect(view.confirm()).toBeUndefined();
+            expect(await view.requests()).toHaveLength(3);
+        });
+
+        it('sends the modification again after a failed request', async () => {
+            const view = await previewOfBoth();
+            const failed = expect(view.confirm()).rejects.toThrow('Network error');
+            await view.settle(2, { error: new Error('Network error') });
+            await failed;
+
+            view.confirm();
+
+            expect((await view.requests()).slice(2)).toEqual([
+                'confirm shirt=12 mug=7',
+                'confirm shirt=12 mug=7',
+            ]);
+        });
+
+        it('previews the same changes afresh, and asks for the discount choice again', async () => {
+            const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }), {
+                divergent: true,
+                discardOnSave: true,
+            });
+            view.edit('shirt', 12);
+            view.edit('mug', 7);
+            view.render({ open: true });
+            await view.release(0, 1);
+            act(() => fireEvent.click(getByText(view.container, 'Keep the discounts')));
+            view.confirm();
+            await view.release(2);
+            view.render({ open: false });
+
+            // The same values again, before the order is refetched
+            view.edit('shirt', 12);
+            view.edit('mug', 7);
+            const before = view.shownCount();
+            view.render({ open: true });
+
+            expect(view.shownSince(before)).toEqual([]);
+            expect(view.confirmEnabled()).toBe(false);
+            expect((await view.requests()).slice(3)).toEqual([
+                'preview shirt=12 mug=7',
+                'preview shirt=12 mug=7',
+            ]);
+            await view.release(3, 4);
+            expect(view.preview()).toBe(null);
+            expect(view.confirmEnabled()).toBe(false);
+            act(() => fireEvent.click(getByText(view.container, 'Keep the discounts')));
+            expect(view.preview()).toBe('15400 from request 4');
+            view.confirm();
+            expect((await view.requests()).slice(5)).toEqual(['confirm shirt=12 mug=7']);
+        });
+
+        it('asks for the refunds again when the same changes are made again', async () => {
+            const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }), {
+                discardOnSave: true,
+            });
+            view.edit('shirt', 1);
+            view.edit('mug', 1);
+            view.render({ open: true });
+            await view.release(0, 1);
+            act(() =>
+                fireEvent.change(getByLabelText(view.container, 'Refund amount'), {
+                    target: { value: '4500' },
+                }),
+            );
+            view.confirm();
+            await view.release(2);
+            view.render({ open: false });
+
+            view.edit('shirt', 1);
+            view.edit('mug', 1);
+            view.render({ open: true });
+            await view.release(3, 4);
+
+            expect(view.preview()).toBe('1500 from request 3');
+            expect(getByLabelText<HTMLInputElement>(view.container, 'Refund amount').value).toBe('0');
+            expect(view.confirmEnabled()).toBe(false);
+        });
+    });
+
+    // OSS-2028 — Cancel, Escape or the backdrop left the page editable while the modification was sent
+    describe('dismissal from Confirm until the result', () => {
+        const cancelOf = (view: ReturnType<typeof renderPreview>) =>
+            getByText(view.container, 'Cancel').closest('button')!;
+        const escape = () => userEvent.setup().keyboard('{Escape}');
+
+        it('cancels and closes as before when no modification is sent', async () => {
+            const view = await previewOfBoth();
+            const cancel = cancelOf(view);
+            act(() => cancel.focus());
+
+            await escape();
+            expect(view.onOpenChange).toHaveBeenCalledWith(false);
+            act(() => cancel.click());
+            expect(view.onResolve).toHaveBeenCalledWith(undefined);
+            expect(view.onConfirmingChange).not.toHaveBeenCalled();
+        });
+
+        it('ignores Cancel, Escape and the backdrop from the activation, before the next render too', async () => {
+            const view = await previewOfBoth();
+            const cancel = cancelOf(view);
+
+            act(() => {
+                view.confirmButton()!.click();
+                cancel.click();
+                dialog.onOpenChange(false);
+            });
+
+            expect(view.onConfirmingChange.mock.calls).toEqual([[true]]);
+            expect(view.onResolve).not.toHaveBeenCalled();
+            expect(view.onOpenChange).not.toHaveBeenCalled();
+            // From the render after the activation: visibly and accessibly unavailable, and still
+            // focusable
+            expect(cancel.getAttribute('aria-disabled')).toBe('true');
+            expect(await view.requests()).toHaveLength(3);
+            expect(cancel.disabled).toBe(false);
+            expect(cancel.getAttribute('aria-disabled')).toBe('true');
+            act(() => cancel.focus());
+            await userEvent.setup().keyboard('{Enter}');
+            await escape();
+            act(() => dialog.onOpenChange(false));
+            expect(view.onResolve).not.toHaveBeenCalled();
+            expect(view.onOpenChange).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(cancel);
+
+            // Saved: the page moves the order on, and the dialog stays until the page closes it
+            await view.release(2);
+            expect(view.onResolve).toHaveBeenCalledTimes(1);
+            expect(view.onResolve.mock.calls[0][0].priceDifference).toBe(13500);
+            await escape();
+            act(() => cancel.click());
+            expect(view.onResolve).toHaveBeenCalledTimes(1);
+            expect(view.onOpenChange).not.toHaveBeenCalled();
+            expect(view.onConfirmingChange.mock.calls).toEqual([[true]]);
+            expect(await view.requests()).toHaveLength(3);
+        });
+
+        it('brings the focus back from the page when the backdrop is pressed', async () => {
+            const view = await previewOfBoth();
+            const cancel = cancelOf(view);
+            view.confirm();
+            act(() => cancel.focus());
+            // Escape keeps the focus where it is
+            await escape();
+            await act(() => new Promise(resolve => setTimeout(resolve)));
+            expect(document.activeElement).toBe(cancel);
+
+            // The backdrop press moves the focus to the page first
+            act(() => {
+                cancel.blur();
+                dialog.onOpenChange(false);
+            });
+            expect(document.activeElement).toBe(document.body);
+            await act(() => new Promise(resolve => setTimeout(resolve)));
+            expect(document.activeElement).toBe(getByText(view.container, 'Preview order modifications'));
+
+            // Also after the modification is saved
+            await view.release(2);
+            act(() => {
+                (document.activeElement as HTMLElement).blur();
+                dialog.onOpenChange(false);
+            });
+            await act(() => new Promise(resolve => setTimeout(resolve)));
+            expect(document.activeElement).toBe(getByText(view.container, 'Preview order modifications'));
+            expect(view.onOpenChange).not.toHaveBeenCalled();
+        });
+
+        it('keeps the focus on Cancel when it is moved there while the modification is sent', async () => {
+            const view = await previewOfBoth();
+            const cancel = cancelOf(view);
+            view.confirm();
+            act(() => cancel.focus());
+
+            await view.settle(2, { result: insufficientStock });
+
+            expect(document.activeElement).toBe(cancel);
+            expect(cancel.hasAttribute('aria-disabled')).toBe(false);
+        });
+
+        it.each([
+            { outcome: 'an error result', settle: { result: insufficientStock } },
+            { outcome: 'a failed request', settle: { error: new Error('Network error') } },
+        ])('can be dismissed again after $outcome', async ({ settle }) => {
+            const view = await previewOfBoth();
+            const cancel = cancelOf(view);
+            const confirmed = view.confirm() as Promise<unknown>;
+            confirmed?.catch(() => {});
+            await view.settle(2, settle);
+
+            expect(view.onConfirmingChange.mock.calls).toEqual([[true], [false]]);
+            act(() => cancel.focus());
+            await escape();
+            expect(view.onOpenChange).toHaveBeenCalledWith(false);
+            act(() => cancel.click());
+            expect(view.onResolve).toHaveBeenCalledWith(undefined);
+        });
+
+        it('can be dismissed again when it opens after a saved modification', async () => {
+            const view = await previewOfBoth();
+            view.confirm();
+            await view.release(2);
+            view.render({ open: false });
+            view.edit('shirt', 3);
+            view.render({ open: true });
+
+            const cancel = cancelOf(view);
+            expect(cancel.hasAttribute('aria-disabled')).toBe(false);
+            act(() => cancel.click());
+            expect(view.onResolve).toHaveBeenLastCalledWith(undefined);
+        });
+    });
+
+    // OSS-2028 — the discount choice and the refunds stayed editable while the modification was sent
+    describe('the approved choices from Confirm until the result', () => {
+        const refundInput = (view: ReturnType<typeof renderPreview>) =>
+            getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
+        /** Reduces the shirt and the mug, enters a refund of 4500, and confirms it, held */
+        async function heldRefund() {
+            const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
+            view.edit('shirt', 1);
+            view.edit('mug', 1);
+            view.render({ open: true });
+            await view.release(0, 1);
+            act(() => fireEvent.change(refundInput(view), { target: { value: '4500' } }));
+            view.confirm();
+            return view;
+        }
+        /** Tries to change the refund from the keyboard and with the button which fills it */
+        async function tryRefundEdits(view: ReturnType<typeof renderPreview>) {
+            const user = userEvent.setup();
+            await user.type(refundInput(view), '9');
+            await user.click(getByText(view.container, 'Refund from this method'));
+        }
+
+        it('keeps the refunds while the modification is sent, and lets them change after a rejection', async () => {
+            const view = await heldRefund();
+            // Disabled from the render after Confirm, before the request shows as pending
+            expect(refundInput(view).matches(':disabled')).toBe(true);
+            expect(await view.requests()).toHaveLength(3);
+            expect(
+                getByText(view.container, 'Refund from this method').closest('button')!.matches(':disabled'),
+            ).toBe(true);
+            await tryRefundEdits(view);
+            expect(refundInput(view).value).toBe('4500');
+            // Readable: the preview stays on screen
+            expect(view.preview()).toBe('1500 from request 0');
+
+            await view.settle(2, { result: insufficientStock });
+            expect(refundInput(view).matches(':disabled')).toBe(false);
+            expect(refundInput(view).value).toBe('4500');
+            view.confirm();
+            expect(await view.requests()).toHaveLength(4);
+            expect(view.inputs()[3]).toEqual(view.inputs()[2]);
+        });
+
+        it('keeps the refunds after the modification is saved, until the dialog closes', async () => {
+            const view = await heldRefund();
+            await view.release(2);
+            expect(view.onResolve).toHaveBeenCalledTimes(1);
+
+            await tryRefundEdits(view);
+            expect(refundInput(view).matches(':disabled')).toBe(true);
+            expect(refundInput(view).value).toBe('4500');
+            expect(await view.requests()).toHaveLength(3);
+
+            // The next preview has fresh refunds to enter
+            view.render({ open: false });
+            view.edit('mug', 0);
+            view.render({ open: true });
+            await view.release(3, 4);
+            expect(refundInput(view).matches(':disabled')).toBe(false);
+            expect(refundInput(view).value).toBe('0');
+        });
+
+        it('keeps the discount choice while the modification is sent, and after it is saved', async () => {
+            const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }), { divergent: true });
+            view.edit('shirt', 12);
+            view.edit('mug', 7);
+            view.render({ open: true });
+            await view.release(0, 1);
+            act(() => fireEvent.click(getByText(view.container, 'Keep the discounts')));
+            view.confirm();
+            const reapply = getByText(view.container, 'Re-apply the promotions');
+
+            expect(reapply.matches(':disabled')).toBe(true);
+            await userEvent.setup().click(reapply);
+            // A choice which the promotion choice reports is ignored too
+            act(() => promotionChoice.onChange('reapply'));
+            await view.settle(2, { result: insufficientStock });
+            view.confirm();
+            expect(await view.requests()).toHaveLength(4);
+            expect(view.inputs()[3].options.freezePromotions).toBe(true);
+
+            await view.release(3);
+            const shown = view.preview();
+            expect(reapply.matches(':disabled')).toBe(true);
+            act(() => promotionChoice.onChange('reapply'));
+            expect(view.preview()).toBe(shown);
+            expect(view.onResolve.mock.calls[0][0].order.totalWithTax).toBe(15400);
+            expect(await view.requests()).toHaveLength(4);
+        });
     });
 
     describe('a confirmation which returns an error result', () => {
@@ -673,7 +1127,12 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             await saved;
 
             expect(view.onResolve).toHaveBeenCalledTimes(1);
-            expect(view.onResolve).toHaveBeenCalledWith(15500 - 2000);
+            expect(view.onResolve).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    priceDifference: 15500 - 2000,
+                    order: expect.objectContaining({ request: 3 }),
+                }),
+            );
             expect(view.rejection()).toBeNull();
         });
 
@@ -733,7 +1192,8 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
 
         it('scrolls the dialog to each error result', async () => {
             const view = await previewOfBoth();
-            const region = view.container.querySelector('[data-testid=preview]')?.parentElement;
+            // The scroll region of the dialog, which holds the preview
+            const region = view.container.querySelector('[data-testid=preview]')?.closest('.overflow-y-auto');
             expect(region).toBeInstanceOf(HTMLElement);
             // The region starts 100px down the viewport and is scrolled 500px down, to Confirm. The error
             // is at the start of its content, so above the visible area.
@@ -1085,6 +1545,74 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             );
         },
     );
+});
+
+// OSS-2028 — the dialog disables the discount choice from Confirm until the result
+describe('PromotionFreezeChoice', () => {
+    async function renderChoice(disabled: boolean) {
+        const { PromotionFreezeChoice } = await vi.importActual<
+            typeof import('./promotion-freeze-choice.js')
+        >('./promotion-freeze-choice.js');
+        const i18n = setupI18n({
+            locale: 'en',
+            messages: { en: catalogs['/src/i18n/locales/en.po'].messages },
+        });
+        vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+        // jsdom has no PointerEvent, which the Base UI radio dispatches on a click
+        vi.stubGlobal('PointerEvent', globalThis.PointerEvent ?? class extends MouseEvent {});
+        const container = document.body.appendChild(document.createElement('div'));
+        const root = createRoot(container);
+        onTestFinished(() => {
+            act(() => root.unmount());
+            container.remove();
+            vi.unstubAllGlobals();
+        });
+        const onChange = vi.fn();
+        act(() =>
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <PromotionFreezeChoice
+                        rows={[
+                            {
+                                adjustmentSource: 'PROMOTION:1',
+                                description: 'Summer sale',
+                                keptAmountWithTax: -500,
+                                reappliedAmountWithTax: null,
+                            },
+                        ]}
+                        keptTotalWithTax={1500}
+                        reappliedTotalWithTax={2000}
+                        currencyCode="USD"
+                        value="keep"
+                        onChange={onChange}
+                        disabled={disabled}
+                    />
+                </I18nProvider>,
+            ),
+        );
+        const radios = Array.from(container.querySelectorAll<HTMLElement>('[role=radio]'));
+        return { radios, onChange };
+    }
+
+    it('reports the choice', async () => {
+        const { radios, onChange } = await renderChoice(false);
+        expect(radios).toHaveLength(2);
+        await userEvent.setup().click(radios[1]);
+        expect(onChange).toHaveBeenCalledWith('reapply');
+    });
+
+    it('cannot change while disabled, by pointer or keyboard', async () => {
+        const { radios, onChange } = await renderChoice(true);
+        const user = userEvent.setup();
+        expect(radios.map(r => r.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+
+        await user.click(radios[1]);
+        act(() => radios[0].focus());
+        await user.keyboard('{ArrowRight}');
+        await user.keyboard('[Space]');
+        expect(onChange).not.toHaveBeenCalled();
+        expect(radios[0].getAttribute('aria-checked')).toBe('true');
+    });
 });
 
 // The dialog relies on this: the design-system button, disabled with focusableWhenDisabled, keeps the

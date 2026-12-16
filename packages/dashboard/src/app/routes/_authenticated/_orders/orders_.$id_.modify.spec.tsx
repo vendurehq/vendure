@@ -12,11 +12,12 @@ const mocks = vi.hoisted(() => ({
     surchargeFormProps: undefined as any,
     summaryProps: undefined as any,
     previewDialogProps: undefined as any,
-    // Every render of the preview dialog: whether it is open, and the modification it previews
-    previewDialogRenders: [] as Array<{ open: boolean; modifyOrderInput: any }>,
+    // Every render of the preview dialog: whether it is open, the modification it previews and the order
+    previewDialogRenders: [] as Array<{ open: boolean; modifyOrderInput: any; orderSnapshot: any }>,
     // The order of the page, by id. Without one, the page gets a new order object on each render.
     entities: {} as Record<string, object>,
     buttons: [] as any[],
+    navigate: vi.fn(),
     transition: {
         transitionToPreModifyingState: vi.fn(),
         transitionToState: vi.fn(),
@@ -32,7 +33,7 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
         useParams: () => ({ id: mocks.orderId }),
     }),
     Link: () => null,
-    useNavigate: () => vi.fn(),
+    useNavigate: () => mocks.navigate,
 }));
 // The Lingui macros compile to this module
 vi.mock('@lingui/react', () => ({ Trans: () => null, useLingui: () => ({ _: () => '' }) }));
@@ -92,9 +93,17 @@ vi.mock('./components/add-surcharge-form.js', () => ({
 vi.mock('./components/customer-address-selector.js', () => ({ CustomerAddressSelector: () => null }));
 vi.mock('./components/order-address.js', () => ({ OrderAddress: () => null }));
 vi.mock('./components/order-modification-preview-dialog.js', () => ({
-    OrderModificationPreviewDialog: (props: { open: boolean; modifyOrderInput: unknown }) => {
+    OrderModificationPreviewDialog: (props: {
+        open: boolean;
+        modifyOrderInput: unknown;
+        orderSnapshot: unknown;
+    }) => {
         mocks.previewDialogProps = props;
-        mocks.previewDialogRenders.push({ open: props.open, modifyOrderInput: props.modifyOrderInput });
+        mocks.previewDialogRenders.push({
+            open: props.open,
+            modifyOrderInput: props.modifyOrderInput,
+            orderSnapshot: props.orderSnapshot,
+        });
         return null;
     },
 }));
@@ -120,6 +129,18 @@ describe('ModifyOrderPage', () => {
     let root: Root;
     let queryClient: QueryClient;
     const ModifyOrderPage = (Route as unknown as { options: { component: ComponentType } }).options.component;
+    /**
+     * What the dialog gives the page when the server saved this modification: order A with the saved
+     * modification m1, which waits for a payment unless it is settled
+     */
+    const savedAs = (
+        input: object,
+        { priceDifference = 100, couponCodes = [] as string[], settled = false, order = {} as object } = {},
+    ) => ({
+        priceDifference,
+        input,
+        order: { id: 'A', couponCodes, modifications: [{ id: 'm1', isSettled: settled }], ...order },
+    });
 
     const page = () => (
         <QueryClientProvider client={queryClient}>
@@ -220,7 +241,9 @@ describe('ModifyOrderPage', () => {
         mocks.transition.transitionToState.mockResolvedValue('Failed to fetch');
         await renderOrder('A');
 
-        await act(() => mocks.previewDialogProps.onResolve(100));
+        await act(() =>
+            mocks.previewDialogProps.onResolve(savedAs(mocks.previewDialogProps.modifyOrderInput)),
+        );
 
         expect(mocks.transition.transitionToState).toHaveBeenCalledWith('ArrangingAdditionalPayment');
         expect(mocks.transition.selectNextState).toHaveBeenCalledWith(
@@ -398,11 +421,425 @@ describe('ModifyOrderPage', () => {
                 root.render(page());
             });
 
-            await act(() => mocks.previewDialogProps.onResolve(100));
+            await act(() => mocks.previewDialogProps.onResolve(savedAs(input, { couponCodes: ['SAVE'] })));
 
             const after = mocks.previewDialogRenders.slice(renders);
             expect(after.map(r => r.modifyOrderInput).every(i => i === input)).toBe(true);
-            expect(after.at(-1)?.open).toBe(false);
+            // The page leaves for the order, with the preview still open and nothing to change
+            expect(mocks.navigate).toHaveBeenCalledTimes(1);
+            expect(after.at(-1)?.open).toBe(true);
+        });
+
+        // OSS-2028 — the locked preview stayed open for good when leaving for the order failed
+        it('leaves for the order while the order is still refetched', async () => {
+            await refetch(orderA(1));
+            adjustShirt(12);
+            openPreview();
+            const input = mocks.previewDialogProps.modifyOrderInput;
+            mocks.transition.transitionToState.mockResolvedValue(undefined);
+            vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(new Promise(() => {}));
+
+            act(() => {
+                void mocks.previewDialogProps.onResolve(savedAs(input));
+            });
+            await act(async () => {});
+
+            expect(mocks.navigate).toHaveBeenCalledWith({ to: '/orders/$id', params: { id: 'A' } });
+        });
+
+        it('closes the spent preview when leaving for the order fails', async () => {
+            await refetch(orderA(1));
+            adjustShirt(12);
+            openPreview();
+            const input = mocks.previewDialogProps.modifyOrderInput;
+            mocks.transition.transitionToState.mockResolvedValue(undefined);
+            vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+            mocks.navigate.mockRejectedValueOnce(new Error('Navigation failed'));
+
+            await act(() => mocks.previewDialogProps.onResolve(savedAs(input)));
+
+            expect(mocks.navigate).toHaveBeenCalledTimes(1);
+            expect(mocks.previewDialogProps.open).toBe(false);
+            // The saved changes are not offered again
+            expect(previewButton().disabled).toBe(true);
+            expect(mocks.transition.selectNextState).not.toHaveBeenCalled();
+        });
+
+        // OSS-2028 — after a failed transition, the preview could send the saved changes again
+        describe('a saved modification', () => {
+            const surcharge = { description: 'Fee', sku: '', price: 1200, priceIncludesTax: false };
+            const variant = {
+                productVariantId: 'mug-variant',
+                productVariantName: 'Mug',
+                sku: 'MUG',
+                productAsset: { preview: '' },
+            };
+            /** Order A with a shirt line, which an item can be added to */
+            const orderWithShirt = () => ({
+                ...orderA(1),
+                lines: [{ id: 'shirt', quantity: 1, group: null, productVariant: { id: 'shirt-variant' } }],
+            });
+            const pending = () => mocks.summaryProps.modifyOrderInput;
+            /** Adds a surcharge and an item to this order, and opens the preview of them */
+            async function previewSurchargeAndItem(order: object = orderWithShirt()) {
+                await refetch(order);
+                act(() => mocks.surchargeFormProps.onAddSurcharge(surcharge));
+                act(() => mocks.orderTableProps.onAddItem(variant));
+                openPreview();
+                return mocks.previewDialogProps.modifyOrderInput;
+            }
+            /** Confirm in the dialog: from here until the result, the modification is sent */
+            const confirm = () => act(() => mocks.previewDialogProps.onConfirmingChange(true));
+            /** A transition which returns only when the test settles it */
+            function heldTransition(transition: ReturnType<typeof vi.fn>) {
+                let settle!: (error?: string) => void;
+                transition.mockReturnValue(new Promise(resolve => (settle = resolve)));
+                return (error?: string) => act(async () => settle(error));
+            }
+            /** An invalidation which returns only when the test settles it, with this order */
+            function heldRefetch() {
+                let settle!: () => void;
+                const invalidate = vi
+                    .spyOn(queryClient, 'invalidateQueries')
+                    .mockImplementation(() => new Promise<void>(resolve => (settle = resolve)));
+                return {
+                    invalidate,
+                    finish: (order: object) =>
+                        act(async () => {
+                            mocks.entities.A = order;
+                            root.render(page());
+                            settle();
+                        }),
+                };
+            }
+
+            it.each([
+                { priceDifference: 100, transition: () => mocks.transition.transitionToState },
+                { priceDifference: -100, transition: () => mocks.transition.transitionToPreModifyingState },
+            ])(
+                'drops the saved changes and closes the preview when the order cannot move on ($priceDifference)',
+                async ({ priceDifference, transition }) => {
+                    const sent = await previewSurchargeAndItem();
+                    transition().mockResolvedValue('Failed to fetch');
+                    // The refetch never returns
+                    const refetchOrder = heldRefetch();
+
+                    await act(async () => {
+                        void mocks.previewDialogProps.onResolve(
+                            savedAs(sent, { settled: priceDifference < 0 }),
+                        );
+                        await vi.waitFor(() => expect(refetchOrder.invalidate).toHaveBeenCalled(), {
+                            timeout: 5_000,
+                        });
+                    });
+
+                    // The state dialog lets the administrator move the order on
+                    expect(mocks.transition.selectNextState).toHaveBeenCalledWith(
+                        expect.objectContaining({ initialError: 'Failed to fetch' }),
+                    );
+                    expect(refetchOrder.invalidate).toHaveBeenCalledWith({ queryKey: ['order'] });
+                    expect(mocks.previewDialogProps.open).toBe(false);
+                    expect(pending()).toMatchObject({ surcharges: [], addItems: [] });
+                    expect(mocks.summaryProps.addedVariants.size).toBe(0);
+                    expect(previewButton().disabled).toBe(true);
+                },
+            );
+
+            it('previews the same surcharge again as a new change', async () => {
+                const sent = await previewSurchargeAndItem();
+                mocks.transition.transitionToState.mockResolvedValue('Failed to fetch');
+                vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+                await act(() => mocks.previewDialogProps.onResolve(savedAs(sent)));
+
+                act(() => mocks.surchargeFormProps.onAddSurcharge({ ...surcharge }));
+
+                expect(previewButton().disabled).toBe(false);
+                openPreview();
+                expect(mocks.previewDialogProps.open).toBe(true);
+                expect(mocks.previewDialogProps.modifyOrderInput).toMatchObject({
+                    surcharges: [surcharge],
+                    addItems: [],
+                });
+            });
+
+            it('keeps the saved modification in the preview while the order moves on, until the page leaves', async () => {
+                const sent = await previewSurchargeAndItem();
+                const settleTransition = heldTransition(mocks.transition.transitionToState);
+                const refetchOrder = heldRefetch();
+                const renders = mocks.previewDialogRenders.length;
+
+                act(() => {
+                    void mocks.previewDialogProps.onResolve(savedAs(sent));
+                });
+                // The dialog keeps the preview it confirmed. The saved changes left the pending ones.
+                expect(mocks.previewDialogProps.open).toBe(true);
+                expect(
+                    mocks.previewDialogRenders.slice(renders).every(r => r.modifyOrderInput === sent),
+                ).toBe(true);
+                expect(pending()).toMatchObject({ surcharges: [], addItems: [] });
+                expect(previewButton().disabled).toBe(true);
+
+                // Escape cannot close it until the order moved on
+                act(() => mocks.previewDialogProps.onOpenChange(false));
+                expect(mocks.previewDialogProps.open).toBe(true);
+                expect(previewButton().disabled).toBe(true);
+
+                await settleTransition(undefined);
+                await vi.waitFor(() => expect(refetchOrder.invalidate).toHaveBeenCalled(), {
+                    timeout: 5_000,
+                });
+                expect(
+                    mocks.previewDialogRenders.slice(renders).every(r => r.modifyOrderInput === sent),
+                ).toBe(true);
+                await refetchOrder.finish({ ...orderWithShirt(), state: 'ArrangingAdditionalPayment' });
+                // The page leaves for the order. Until then, nothing can be changed and lost.
+                expect(mocks.navigate).toHaveBeenCalledWith({ to: '/orders/$id', params: { id: 'A' } });
+                expect(mocks.previewDialogProps.open).toBe(true);
+                expect(mocks.previewDialogProps.modifyOrderInput).toBe(sent);
+                expect(previewButton().disabled).toBe(true);
+            });
+
+            it('keeps a change made while the failed transition and its refetch are pending', async () => {
+                const sent = await previewSurchargeAndItem();
+                const settleTransition = heldTransition(mocks.transition.transitionToState);
+                const refetchOrder = heldRefetch();
+                act(() => {
+                    void mocks.previewDialogProps.onResolve(savedAs(sent));
+                });
+
+                await settleTransition('Failed to fetch');
+                await vi.waitFor(() => expect(refetchOrder.invalidate).toHaveBeenCalled(), {
+                    timeout: 5_000,
+                });
+                // The preview closed. Changes made while the refetch is pending.
+                expect(mocks.previewDialogProps.open).toBe(false);
+                adjustShirt(5);
+                act(() => mocks.summaryProps.onNoteChange('Later'));
+                await refetchOrder.finish(orderWithShirt());
+
+                expect(pending()).toMatchObject({
+                    surcharges: [],
+                    addItems: [],
+                    note: 'Later',
+                    adjustOrderLines: [{ orderLineId: 'shirt', quantity: 5, customFields: undefined }],
+                });
+                expect(previewButton().disabled).toBe(false);
+                openPreview();
+                expect(mocks.previewDialogProps.modifyOrderInput).toBe(pending());
+            });
+
+            it('keeps the preview open from Confirm until the modification is rejected', async () => {
+                await refetch(orderWithShirt());
+                adjustShirt(12);
+                openPreview();
+                confirm();
+
+                // Escape, the backdrop and Cancel cannot close it while the modification is sent
+                act(() => mocks.previewDialogProps.onOpenChange(false));
+                expect(mocks.previewDialogProps.open).toBe(true);
+                await act(() => mocks.previewDialogProps.onResolve());
+                expect(mocks.previewDialogProps.open).toBe(true);
+                expect(previewButton().disabled).toBe(true);
+
+                // Rejected: the preview stays, and closes as before
+                act(() => mocks.previewDialogProps.onConfirmingChange(false));
+                expect(mocks.previewDialogProps.open).toBe(true);
+                expect(previewButton().disabled).toBe(false);
+                act(() => mocks.previewDialogProps.onOpenChange(false));
+                expect(mocks.previewDialogProps.open).toBe(false);
+                expect(pending().adjustOrderLines).toEqual([
+                    { orderLineId: 'shirt', quantity: 12, customFields: undefined },
+                ]);
+            });
+
+            it('keeps the preview open while the modification is sent, when a refetch saved its last change', async () => {
+                await refetch(orderWithShirt());
+                adjustShirt(12);
+                openPreview();
+                confirm();
+                const renders = mocks.previewDialogRenders.length;
+
+                await refetch({
+                    ...orderWithShirt(),
+                    lines: [{ ...orderWithShirt().lines[0], quantity: 12 }],
+                });
+
+                expect(mocks.previewDialogRenders.slice(renders).every(r => r.open)).toBe(true);
+                // Rejected, with nothing left to preview: it closes
+                act(() => mocks.previewDialogProps.onConfirmingChange(false));
+                expect(mocks.previewDialogProps.open).toBe(false);
+                expect(previewButton().disabled).toBe(true);
+            });
+
+            // 1000 → saved 2200 → next 1700 is a refund of 500; 2200 → saved 1000 → next 1300 is 300 more
+            it.each([
+                {
+                    before: 1000,
+                    after: 2200,
+                    settled: false,
+                    transition: () => mocks.transition.transitionToState,
+                },
+                {
+                    before: 2200,
+                    after: 1000,
+                    settled: true,
+                    transition: () => mocks.transition.transitionToPreModifyingState,
+                },
+            ])(
+                'works from the saved order ($before → $after) until the order of the page holds its modification',
+                async ({ before, after, settled, transition }) => {
+                    const detail = (totalWithTax: number, modifications: object[] = []) => ({
+                        ...orderWithShirt(),
+                        totalWithTax,
+                        modifications,
+                        payments: [{ id: 'p1', amount: 2200 }],
+                        // A field which an extension adds to the order query
+                        customFields: { extension: 'kept' },
+                    });
+                    const lines = [
+                        ...orderWithShirt().lines,
+                        { id: 'mug', quantity: 1, group: null, productVariant: { id: 'mug-variant' } },
+                    ];
+                    const stale = detail(before);
+                    const sent = await previewSurchargeAndItem(stale);
+                    expect(mocks.previewDialogProps.orderSnapshot).toBe(stale);
+                    const settleTransition = heldTransition(transition());
+                    const refetchOrder = heldRefetch();
+                    const saved = savedAs(sent, {
+                        priceDifference: after - before,
+                        settled,
+                        order: { totalWithTax: after, lines },
+                    });
+
+                    act(() => {
+                        void mocks.previewDialogProps.onResolve(saved);
+                    });
+
+                    // The preview keeps the order it priced, the page works from the saved one
+                    expect(mocks.previewDialogProps.orderSnapshot).toBe(stale);
+                    expect(mocks.orderTableProps.savedOrder).toMatchObject({
+                        totalWithTax: after,
+                        lines,
+                        modifications: [{ id: 'm1', isSettled: settled }],
+                        customFields: { extension: 'kept' },
+                    });
+                    expect(mocks.summaryProps.originalOrder).toBe(mocks.orderTableProps.savedOrder);
+                    expect(pending()).toMatchObject({ surcharges: [], addItems: [] });
+
+                    await settleTransition('Failed to fetch');
+                    expect(transition()).toHaveBeenCalledTimes(1);
+                    // A refetch which has not caught up with the saved modification
+                    await refetchOrder.finish(detail(before));
+                    expect(mocks.orderTableProps.savedOrder).toMatchObject({ totalWithTax: after, lines });
+                    expect(pending()).toMatchObject({ surcharges: [], addItems: [] });
+
+                    // The next change is priced from the saved order
+                    adjustShirt(2);
+                    openPreview();
+                    expect(mocks.previewDialogProps.orderSnapshot).toMatchObject({
+                        totalWithTax: after,
+                        customFields: { extension: 'kept' },
+                    });
+
+                    // The order of the page holds the modification: the page works from it
+                    const caughtUp = { ...detail(after, [{ id: 'm1', isSettled: settled }]), lines };
+                    await refetch(caughtUp);
+                    expect(mocks.orderTableProps.savedOrder).toBe(caughtUp);
+                    expect(mocks.previewDialogProps.orderSnapshot).toBe(caughtUp);
+                },
+            );
+
+            it('works from a refetch which holds the saved modification and a newer one', async () => {
+                const sent = await previewSurchargeAndItem();
+                confirm();
+                // Another change was saved after this one, and the refetch returned before the result
+                const newer = {
+                    ...orderWithShirt(),
+                    totalWithTax: 2500,
+                    modifications: [
+                        { id: 'm1', isSettled: false },
+                        { id: 'm2', isSettled: false },
+                    ],
+                };
+                await refetch(newer);
+                mocks.transition.transitionToState.mockResolvedValue('Failed to fetch');
+                vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+
+                await act(() =>
+                    mocks.previewDialogProps.onResolve(
+                        savedAs(sent, { priceDifference: 1200, order: { totalWithTax: 2200 } }),
+                    ),
+                );
+
+                expect(mocks.orderTableProps.savedOrder).toBe(newer);
+                expect(pending()).toMatchObject({ surcharges: [], addItems: [] });
+            });
+
+            it('arranges the payment of an earlier modification, although this one is a refund', async () => {
+                const sent = await previewSurchargeAndItem();
+                mocks.transition.transitionToState.mockResolvedValue(undefined);
+                mocks.transition.transitionToPreModifyingState.mockResolvedValue(undefined);
+                vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
+                const saved = savedAs(sent, {
+                    priceDifference: -500,
+                    order: {
+                        modifications: [
+                            { id: 'm0', isSettled: false },
+                            { id: 'm1', isSettled: true },
+                        ],
+                    },
+                });
+
+                await act(() => mocks.previewDialogProps.onResolve(saved));
+
+                expect(mocks.transition.transitionToState).toHaveBeenCalledWith('ArrangingAdditionalPayment');
+                expect(mocks.transition.transitionToPreModifyingState).not.toHaveBeenCalled();
+            });
+
+            it('takes the saved coupon codes as no change before the refetch', async () => {
+                await refetch(orderA(1, ['SAVE']));
+                act(() => mocks.orderTableProps.onApplyCouponCode({ couponCode: 'NEW' }));
+                openPreview();
+                const sent = mocks.previewDialogProps.modifyOrderInput;
+                mocks.transition.transitionToState.mockResolvedValue('Failed to fetch');
+                vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(new Promise(() => {}));
+
+                act(() => {
+                    void mocks.previewDialogProps.onResolve(savedAs(sent, { couponCodes: ['SAVE', 'NEW'] }));
+                });
+                await act(async () => {});
+
+                expect(pending().couponCodes).toEqual(['SAVE', 'NEW']);
+                expect(previewButton().disabled).toBe(true);
+            });
+
+            it('keeps the coupon codes of a refetch while the modification was sent as a pending change', async () => {
+                await refetch(orderA(1, ['SAVE']));
+                act(() => mocks.orderTableProps.onApplyCouponCode({ couponCode: 'NEW' }));
+                openPreview();
+                const sent = mocks.previewDialogProps.modifyOrderInput;
+                // Another administrator adds OTHER, and the refetch returns before the result
+                await refetch(orderA(1, ['SAVE', 'OTHER']));
+                expect(pending().couponCodes).toEqual(['SAVE', 'OTHER', 'NEW']);
+                mocks.transition.transitionToState.mockResolvedValue('Failed to fetch');
+                vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(new Promise(() => {}));
+
+                // The server saved the codes that were sent
+                act(() => {
+                    void mocks.previewDialogProps.onResolve(savedAs(sent, { couponCodes: ['SAVE', 'NEW'] }));
+                });
+                await act(async () => {});
+
+                // NEW is saved. OTHER, which the save removed, waits for an explicit preview.
+                expect(pending().couponCodes).toEqual(['SAVE', 'NEW', 'OTHER']);
+                expect(previewButton().disabled).toBe(false);
+                openPreview();
+                expect(mocks.previewDialogProps.modifyOrderInput.couponCodes).toEqual([
+                    'SAVE',
+                    'NEW',
+                    'OTHER',
+                ]);
+            });
         });
     });
 });
