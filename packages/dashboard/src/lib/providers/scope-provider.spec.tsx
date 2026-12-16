@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,6 +43,10 @@ const storeAdmin = {
     stores: ['1', '2', '3'].map(storeId => ({ storeId, permissions: ['ReadProduct'] })),
     sellers: [],
 };
+/** An administrator of Store 2 only, who doesn't cover the default Store. */
+const soleStoreAdmin = { global: [], stores: [{ storeId: '2', permissions: ['ReadProduct'] }], sellers: [] };
+const settingsReadDocument = { definitions: [{ name: { value: 'GetSettingsStoreValue' } }] };
+const forbidden = { extensions: { code: 'FORBIDDEN' } };
 
 function operationName(document: any): string {
     return document?.definitions?.[0]?.name?.value ?? '';
@@ -68,6 +72,11 @@ describe('ScopeProvider', () => {
     let activeScopeCalls: number;
     /** The ids of the Stores the installation has. */
     let storeIds: string[];
+    /**
+     * Whether the server refuses a request which names no Store or Seller, as it does for an
+     * administrator who doesn't cover the default Store.
+     */
+    let refuseWithoutScope: boolean;
 
     beforeEach(() => {
         container = document.createElement('div');
@@ -77,6 +86,7 @@ describe('ScopeProvider', () => {
         failingStores = {};
         activeScopeCalls = 0;
         storeIds = ['1', '2', '3'];
+        refuseWithoutScope = false;
         setActiveScope.mockReset();
         useAuthMock.mockReturnValue({
             scopes: storeAdmin,
@@ -86,6 +96,14 @@ describe('ScopeProvider', () => {
         useUserSettingsMock.mockImplementation(() => ({ settings, settingsReady: true, setActiveScope }));
         apiQueryMock.mockImplementation(async (document: any) => {
             const name = operationName(document);
+            const sentScope = storedScope();
+            const refused = refuseWithoutScope && !sentScope?.storeId && !sentScope?.sellerId;
+            if (refused && (name === 'ActiveScope' || name === 'GetSettingsStoreValue')) {
+                throw forbidden;
+            }
+            if (name === 'GetSettingsStoreValue') {
+                return { getSettingsStoreValue: null };
+            }
             if (name === 'ScopeStores') {
                 return { stores: { items: storeIds.map(store), totalItems: storeIds.length } };
             }
@@ -120,9 +138,10 @@ describe('ScopeProvider', () => {
         localStorage.clear();
     });
 
-    async function render() {
+    async function render(useProbe?: () => void) {
         function Probe() {
             result = useScope();
+            useProbe?.();
             return null;
         }
         await act(async () => {
@@ -153,6 +172,31 @@ describe('ScopeProvider', () => {
                 throw new Error(`scope is ${JSON.stringify(result?.scope)}`);
             }
         });
+    }
+
+    /**
+     * Reads the user settings as the UserSettingsProvider does: with the headers of the stored
+     * scope, so that they are not ready while the server refuses that scope.
+     */
+    function readSettingsInStoredScope() {
+        useUserSettingsMock.mockImplementation(() => {
+            const read = useQuery({
+                queryKey: ['user-settings'],
+                queryFn: () => apiQueryMock(settingsReadDocument),
+            });
+            return { settings, settingsReady: read.isSuccess, setActiveScope };
+        });
+    }
+
+    function asSoleStoreAdmin() {
+        useAuthMock.mockReturnValue({
+            scopes: soleStoreAdmin,
+            isAuthenticated: true,
+            refreshCurrentUser: vi.fn(),
+        });
+        storeIds = ['2'];
+        refuseWithoutScope = true;
+        readSettingsInStoredScope();
     }
 
     function asGlobalAdmin() {
@@ -279,10 +323,55 @@ describe('ScopeProvider', () => {
         await render();
         await settleOn('1');
         const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-        act(() => result?.setScope({ kind: 'STORE', storeId: '1' }));
+        await act(async () => result?.setScope({ kind: 'STORE', storeId: '1' }));
         expect(invalidate).not.toHaveBeenCalled();
-        act(() => result?.setScope({ kind: 'STORE', storeId: '2' }));
+        await act(async () => result?.setScope({ kind: 'STORE', storeId: '2' }));
         expect(invalidate).toHaveBeenCalledTimes(1);
+    });
+
+    // OSS-2043: the server refuses every request of the global scope, also the settings read
+    it('replaces a stored global scope with the Store of an admin of one Store', async () => {
+        asSoleStoreAdmin();
+        const globalScope = { kind: 'GLOBAL' };
+        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify(globalScope));
+        settings = { activeScope: globalScope };
+        await render();
+        await settleOn('2');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '2' });
+        await waitUntil(() => expect(setActiveScope).toHaveBeenCalledWith({ kind: 'STORE', storeId: '2' }));
+        expect(result?.isLoading).toBe(false);
+    });
+
+    // OSS-2043: without a Store header the server checks the request in the default Store
+    it('chooses the Store of an admin of one Store when no scope is stored', async () => {
+        asSoleStoreAdmin();
+        await render();
+        await settleOn('2');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '2' });
+        await waitUntil(() => expect(setActiveScope).toHaveBeenCalledWith({ kind: 'STORE', storeId: '2' }));
+    });
+
+    // OSS-2043: the server config is sent as soon as the session is known, before the scope is chosen
+    it('sends a query again in the chosen scope when it was still loading in the previous one', async () => {
+        let releaseFirstRequest = () => {};
+        const firstRequestHeld = new Promise<void>(resolve => (releaseFirstRequest = resolve));
+        let requests = 0;
+        let sentIn: string | undefined;
+        await render(() => {
+            sentIn = useQuery({
+                queryKey: ['serverConfig'],
+                queryFn: async () => {
+                    const storeId = storedScope()?.storeId ?? 'none';
+                    if (requests++ === 0) {
+                        await firstRequestHeld;
+                    }
+                    return storeId;
+                },
+            }).data;
+        });
+        await settleOn('1');
+        releaseFirstRequest();
+        await waitUntil(() => expect(sentIn).toBe('1'));
     });
 
     it('drops a Market the Store does not have for the session, without saving that', async () => {
@@ -320,7 +409,6 @@ describe('ScopeProvider', () => {
     });
 
     it('stops when the server refuses every Store', async () => {
-        const forbidden = { extensions: { code: 'FORBIDDEN' } };
         failingStores = { '1': forbidden, '2': forbidden, '3': forbidden };
         await render();
         await waitUntil(() => {
