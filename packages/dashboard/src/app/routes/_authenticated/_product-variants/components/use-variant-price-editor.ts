@@ -165,7 +165,7 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
                 const target = priceTarget(list, minQuantity, access);
                 try {
                     if (!target || group.some(row => !canEdit(list, row.minQuantity))) {
-                        throw new Error(t`You cannot edit this price.`);
+                        throw new Error(t`Access denied`);
                     }
                     const headers =
                         target.scope.kind === 'GLOBAL'
@@ -216,7 +216,7 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
                         );
                         if (result.deletePriceListEntries.result !== 'DELETED') {
                             throw new Error(
-                                result.deletePriceListEntries.message ?? t`Could not remove price.`,
+                                result.deletePriceListEntries.message ?? t`Failed to delete the price`,
                             );
                         }
                     } else {
@@ -244,7 +244,7 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
                     for (const row of group) {
                         errors.set(
                             priceKey(row),
-                            error instanceof Error ? error.message : t`Check this price and update again.`,
+                            error instanceof Error ? error.message : t`Failed to save the price`,
                         );
                     }
                 }
@@ -268,7 +268,7 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
                         description: unsaved
                             .map(
                                 row =>
-                                    t`${row.list.name} (${row.list.currencyCode}, quantity ${row.minQuantity})`,
+                                    `${row.list.name} (${row.list.currencyCode}, ${t`Minimum quantity`} ${row.minQuantity})`,
                             )
                             .join(', '),
                     },

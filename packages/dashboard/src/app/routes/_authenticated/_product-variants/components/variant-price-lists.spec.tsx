@@ -25,7 +25,14 @@ const { query, mutate, error, role } = vi.hoisted(() => ({
     query: vi.fn(),
     mutate: vi.fn(),
     error: vi.fn(),
-    role: { global: true, update: true, storeId: 'eu', customFields: false, productOnly: false },
+    role: {
+        global: true,
+        required: false,
+        update: true,
+        storeId: 'eu',
+        customFields: false,
+        productOnly: false,
+    },
 }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query, mutate }, WITHOUT_SCOPE_HEADERS: { global: '1' } }));
 vi.mock('sonner', () => ({ toast: { error } }));
@@ -58,7 +65,7 @@ vi.mock('@/vdb/hooks/use-server-config.js', () => ({
                   {
                       entityName: 'PriceListEntry',
                       customFields: [
-                          { name: 'note', type: 'string', nullable: true },
+                          { name: 'note', type: 'string', nullable: !role.required },
                           { name: 'audit', type: 'string', readonly: true, nullable: true },
                       ],
                   },
@@ -136,6 +143,7 @@ describe('variant price editor', () => {
         vi.resetAllMocks();
         Object.assign(role, {
             global: true,
+            required: false,
             update: true,
             storeId: 'eu',
             customFields: false,
@@ -153,6 +161,7 @@ describe('variant price editor', () => {
 
     afterEach(() => {
         act(() => root.unmount());
+        vi.unstubAllGlobals();
         client.clear();
         container.remove();
     });
@@ -162,14 +171,19 @@ describe('variant price editor', () => {
         return <VariantPriceLists editor={editor} />;
     }
 
-    async function render(entries: ReturnType<typeof entry>[], lists = [base], reach = markets) {
+    async function render(
+        entries: ReturnType<typeof entry>[],
+        lists = [base],
+        reach = markets,
+        marketCount = reach.length,
+    ) {
         const stores = {
             totalItems: 1,
             items: [
                 {
                     status: 'LISTED',
                     sellerListings: [],
-                    store: { id: 'eu', code: 'Europe', markets: { totalItems: reach.length, items: reach } },
+                    store: { id: 'eu', code: 'Europe', markets: { totalItems: marketCount, items: reach } },
                 },
             ],
         };
@@ -221,6 +235,65 @@ describe('variant price editor', () => {
         expect(editor.isDirty).toBe(false);
         expect(screen.getByRole('textbox')).toHaveProperty('value', '100.00');
         expect(mutate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the single regular price compact and discloses its list and empty custom fields on demand', async () => {
+        vi.stubGlobal('CSS', { escape: (value: string) => value });
+        role.customFields = true;
+        await render([{ ...entry(base, 4900), customFields: { note: '' } }], [base], [markets[0]]);
+        const price = screen.getByRole('textbox', { name: /Price for Regular/ });
+        expect(price).toHaveProperty('value', '49.00');
+        expect(screen.getByText('Includes tax')).toBeTruthy();
+        expect(screen.getByText('Price')).toBeTruthy();
+        expect(screen.getByTestId('variant-price-list').textContent?.match(/EUR/g)).toHaveLength(1);
+        expect(screen.queryByText('Regular')).toBeNull();
+        expect(screen.queryByText(/Markets/)).toBeNull();
+        expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull();
+        await act(async () => {
+            fireEvent.keyDown(screen.getByRole('button', { name: /More actions/ }), { key: 'ArrowDown' });
+        });
+        expect(await screen.findByText('Regular')).toBeTruthy();
+        expect(screen.getByText(/Europe.*DE.*Public/)).toBeTruthy();
+        await act(async () => {
+            fireEvent.click(screen.getByText('Edit custom fields'));
+        });
+        expect(editor.isDirty).toBe(false);
+        await enter(/Note/, 'Delivery included');
+        expect(editor.isDirty).toBe(true);
+        await act(async () => editor.cancel());
+        expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull();
+    });
+
+    it('keeps required fields visible even with no note', async () => {
+        role.customFields = role.required = true;
+        await render([{ ...entry(base, 4900), customFields: { note: '' } }], [base], [markets[0]]);
+        expect(screen.getByRole('textbox', { name: 'Note' })).toBeTruthy();
+    });
+
+    it('keeps the owner visible for partial coverage and hides optional blank fields on locked prices', async () => {
+        role.customFields = true;
+        await render([{ ...entry(base, 4900), customFields: { note: '' } }], [base], [markets[0]], 2);
+        expect(screen.getByText(/Europe.*Public/)).toBeTruthy();
+        expect(screen.getByText(/Check list settings/)).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Edit shared price' })).toBeTruthy();
+        expect(screen.queryByRole('textbox')).toBeNull();
+    });
+
+    it('keeps single-Market tiers visible without a blank custom input for every price', async () => {
+        role.customFields = true;
+        const tiers = Array.from({ length: 52 }, (_, i) => ({
+            ...entry(base, 4900, i + 1),
+            customFields: { note: '' },
+        }));
+        await render(tiers, [base], [markets[0]]);
+        expect(screen.getByText('Regular')).toBeTruthy();
+        expect(screen.getAllByRole('textbox')).toHaveLength(52);
+        const last = screen.getByRole('textbox', { name: /quantity 52/ });
+        expect(screen.getByText('From 52').getAttribute('for')).toBe(last.id);
+        await act(async () => {
+            editor.form.setError('rows.51.customFields.note', { message: 'A note is required' });
+        });
+        expect(screen.getByRole('textbox', { name: 'Note' })).toBeTruthy();
     });
 
     it('edits the global default once with a Store selected and leaves the Austrian entry intact', async () => {

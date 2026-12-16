@@ -4,10 +4,12 @@ import { Button } from '@/vdb/components/ui/button.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
+    DropdownMenuLabel,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
-import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
@@ -23,7 +25,7 @@ import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { MoreHorizontal, Tags, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Controller } from 'react-hook-form';
+import { Controller, useFormState } from 'react-hook-form';
 
 import {
     usePriceAudiences,
@@ -75,20 +77,50 @@ function ListStatus({ list }: Readonly<{ list: VariantPriceList }>) {
     return null;
 }
 
+function TaxBasis({ list }: Readonly<{ list: VariantPriceList }>) {
+    if (list.pricesIncludeTax == null) return <Trans>Tax basis varies by Market</Trans>;
+    return list.pricesIncludeTax ? <Trans>Includes tax</Trans> : <Trans>Excludes tax</Trans>;
+}
+
 function PriceField({
     editor,
     index,
     shared,
-}: Readonly<{ editor: VariantPriceEditor; index: number; shared: boolean }>) {
+    tiered,
+    compactMarket,
+}: Readonly<{
+    editor: VariantPriceEditor;
+    index: number;
+    shared: boolean;
+    tiered?: boolean;
+    compactMarket?: string;
+}>) {
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
     const [editing, setEditing] = useState(false);
+    const [showFields, setShowFields] = useState(false);
+    const { errors, dirtyFields } = useFormState({
+        control: editor.form.control,
+        name: `rows.${index}.customFields`,
+    });
     const row = editor.rows[index];
     const { list, minQuantity, type } = row;
     const percent = type === 'PERCENTAGE_DISCOUNT';
     const value = editor.amount(row);
     const allowed = editor.canEdit(list, minQuantity);
     const locked = shared && !!row.id && !editing;
+    const displayFields =
+        showFields ||
+        errors.rows?.[index]?.customFields ||
+        dirtyFields.rows?.[index]?.customFields ||
+        editor.customFields.some(field => field.nullable === false) ||
+        Object.entries(row.customFields ?? {}).some(
+            ([key, field]) =>
+                key !== '__typename' &&
+                field != null &&
+                field !== '' &&
+                (!Array.isArray(field) || field.length > 0),
+        );
     const fieldId = `variant-price-${index}`;
     const label = percent ? t`Percentage off` : t`Price`;
     const store = editor.context.stores.data?.items.find(
@@ -122,15 +154,17 @@ function PriceField({
                 </div>
             ) : (
                 <Field data-invalid={value === undefined || !!failed || undefined}>
-                    <FieldLabel htmlFor={fieldId}>
-                        {label} · {list.currencyCode}
-                        {minQuantity > 1 && <Trans> · From {minQuantity} units</Trans>}
-                    </FieldLabel>
+                    {!tiered && <FieldLabel htmlFor={fieldId}>{label}</FieldLabel>}
                     <div className="flex items-center gap-2">
+                        {tiered && (
+                            <FieldLabel className="w-20 shrink-0 tabular-nums" htmlFor={fieldId}>
+                                <Trans>From {minQuantity}</Trans>
+                            </FieldLabel>
+                        )}
                         {!allowed || locked ? (
                             <output id={fieldId} className="text-sm font-medium tabular-nums">
                                 {value == null
-                                    ? t`Missing price`
+                                    ? t`Price missing`
                                     : percent
                                       ? t`${value}% off`
                                       : formatCurrency(value, list.currencyCode)}
@@ -155,6 +189,10 @@ function PriceField({
                                                 {...field}
                                                 id={fieldId}
                                                 aria-label={name}
+                                                aria-invalid={value === undefined || !!failed}
+                                                aria-describedby={
+                                                    compactMarket ? `${fieldId}-tax` : undefined
+                                                }
                                                 inputMode="decimal"
                                                 className="tabular-nums"
                                                 onBlur={() => {
@@ -192,13 +230,33 @@ function PriceField({
                                             type="button"
                                             size="icon-sm"
                                             variant="ghost"
-                                            aria-label={t`More for ${name}`}
+                                            aria-label={`${t`More actions`} · ${name}`}
                                         />
                                     }
                                 >
                                     <MoreHorizontal />
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent>
+                                    {compactMarket && (
+                                        <DropdownMenuGroup>
+                                            <DropdownMenuLabel>
+                                                {list.owner && <OwnerLabel owner={list.owner} />} ·{' '}
+                                                {compactMarket} · <Trans>Public</Trans>
+                                            </DropdownMenuLabel>
+                                            <DropdownMenuItem
+                                                render={
+                                                    <Link to="/price-lists/$id" params={{ id: list.id }} />
+                                                }
+                                            >
+                                                {list.name}
+                                            </DropdownMenuItem>
+                                        </DropdownMenuGroup>
+                                    )}
+                                    {!displayFields && editor.customFields.some(field => !field.readonly) && (
+                                        <DropdownMenuItem onClick={() => setShowFields(true)}>
+                                            <Trans>Edit custom fields</Trans>
+                                        </DropdownMenuItem>
+                                    )}
                                     <DropdownMenuItem
                                         variant="destructive"
                                         onClick={() =>
@@ -213,6 +271,11 @@ function PriceField({
                             </DropdownMenu>
                         )}
                     </div>
+                    {compactMarket && (
+                        <FieldDescription id={`${fieldId}-tax`}>
+                            <TaxBasis list={list} />
+                        </FieldDescription>
+                    )}
                     {value === undefined && (
                         <FieldError>
                             {percent
@@ -227,7 +290,7 @@ function PriceField({
                     <Trans>Not saved. {failed}</Trans>
                 </FieldError>
             )}
-            {!row.remove && editor.customFields.length > 0 && (
+            {!row.remove && displayFields && editor.customFields.length > 0 && (
                 <Form {...editor.form}>
                     <CustomFieldsForm
                         entityType="PriceListEntry"
@@ -246,10 +309,12 @@ function ListPrices({
     editor,
     indexes,
     audiences,
+    compactMarket,
 }: Readonly<{
     list: VariantPriceList;
     editor: VariantPriceEditor;
     indexes: number[];
+    compactMarket?: string;
     audiences: ReturnType<typeof usePriceAudiences>;
 }>) {
     const { t } = useLingui();
@@ -262,6 +327,19 @@ function ListPrices({
         hasGlobalPermissions(['ReadCatalog', 'ReadProduct']),
         rows,
     );
+    if (compactMarket) {
+        return (
+            <section data-testid="variant-price-list">
+                <PriceField
+                    key={editor.revision}
+                    editor={editor}
+                    index={indexes[0]}
+                    shared={false}
+                    compactMarket={compactMarket}
+                />
+            </section>
+        );
+    }
     const shared = !complete || names.length > 1;
     const canLink = readableList(list, context.scope) && hasPermissions(['ReadCatalog', 'ReadPriceList']);
     const entries = indexes
@@ -278,10 +356,10 @@ function ListPrices({
         .map(({ type, targetId }) => {
             if (type === 'public') return t`Public`;
             if (type === 'customerGroup')
-                return t`Customer group ${audiences.groups.get(targetId ?? '') ?? targetId}`;
-            if (type === 'customer') return t`Customer ${targetId}`;
+                return `${t`Customer group`} · ${audiences.groups.get(targetId ?? '') ?? targetId}`;
+            if (type === 'customer') return `${t`Customer`} · ${targetId}`;
             if (type === 'salesChannel')
-                return t`Sales channel ${audiences.channels.get(targetId ?? '') ?? targetId}`;
+                return `${t`Sales channel`} · ${audiences.channels.get(targetId ?? '') ?? targetId}`;
             return `${type} ${targetId ?? ''}`;
         })
         .join(', ');
@@ -313,21 +391,23 @@ function ListPrices({
                 </p>
                 <p className="text-foreground-secondary">
                     {names.length ? (
-                        <Trans>Markets · {names.join(', ')}</Trans>
+                        <>
+                            <Trans>Markets</Trans> · {names.join(', ')}
+                        </>
                     ) : complete ? (
                         t`No matching Markets`
                     ) : (
                         t`Market coverage unknown`
                     )}
-                    {!complete && <Trans> · Check list settings for exact coverage.</Trans>}
+                    {!complete && (
+                        <>
+                            {' '}
+                            · <Trans>Check list settings for exact coverage.</Trans>
+                        </>
+                    )}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                    {fixed &&
-                        (list.pricesIncludeTax == null
-                            ? t`Tax basis varies by Market`
-                            : list.pricesIncludeTax
-                              ? t`Includes tax`
-                              : t`Excludes tax`)}
+                    {fixed && <TaxBasis list={list} />}
                     {fixed && percentage && ' · '}
                     {percentage && <Trans>Discounts use the base price’s tax basis</Trans>}
                 </p>
@@ -359,7 +439,7 @@ function ListPrices({
                                 ? t`Override for this variant`
                                 : source
                                   ? t`Set Store price`
-                                  : t`Add ${list.currencyCode} price`}
+                                  : t`Add price`}
                         </Button>
                     ) : (
                         <span className="text-sm text-muted-foreground">
@@ -372,11 +452,43 @@ function ListPrices({
                         editor={editor}
                         index={index}
                         shared={shared}
+                        tiered={entries.length > 1 || row.minQuantity > 1}
                     />
                 ))}
             </div>
         </section>
     );
+}
+
+// Show the short form only for an unambiguous, stored price in the current Store.
+function singleMarket(editor: VariantPriceEditor, list: VariantPriceList) {
+    const { context, rows, access } = editor;
+    const storeId = list.owner?.storeId;
+    if (
+        !storeId ||
+        !list.isBase ||
+        !list.enabled ||
+        list.validFrom ||
+        list.validUntil ||
+        list.percentageAdjustment != null ||
+        list.marketIds.length ||
+        list.targets.length !== 1 ||
+        list.targets[0].type !== 'public' ||
+        !editor.canEdit(list, 1) ||
+        !readableList(list, context.scope) ||
+        !(
+            context.scope?.storeId === storeId ||
+            (access.product?.kind === 'STORE' && access.product.storeId === storeId)
+        ) ||
+        rows.length !== 1 ||
+        !rows[0].id ||
+        rows[0].remove ||
+        rows[0].minQuantity !== 1 ||
+        rows[0].type !== 'FIXED_PRICE'
+    )
+        return;
+    const { names, complete } = marketReach(list, context.stores.data, false);
+    return complete && names.length === 1 ? names[0] : undefined;
 }
 
 export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEditor }>) {
@@ -448,17 +560,32 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
     });
     const lists = [...byId.values()].sort(comparePrices);
     const multipleCurrencies = new Set(lists.map(list => list.currencyCode)).size > 1;
+    const compactMarket =
+        lists.length === 1 &&
+        canReadLists &&
+        hasPermissions(['ReadCatalog', 'ReadPriceList']) &&
+        entries.data?.length === 1 &&
+        !entries.isError &&
+        !editor.context.stores.isError &&
+        options.isSuccess &&
+        !options.hasNextPage
+            ? singleMarket(editor, lists[0])
+            : undefined;
     const canAdd = canReadLists && (editor.access.updateLists || editor.access.updateProducts);
 
     return (
         <fieldset
             id="variant-price-lists"
             data-testid="variant-price-lists"
-            className="min-w-0 space-y-4"
+            className={compactMarket ? 'min-w-0 space-y-4' : 'col-span-full min-w-0 space-y-4'}
             disabled={editor.saving}
         >
             {!lists.length && !options.isLoading && (
-                <EmptyState size="sm" icon={<Tags />} title={t`No prices for this variant`} />
+                <EmptyState
+                    size="sm"
+                    icon={<Tags />}
+                    title={t`This variant has no prices in any price list.`}
+                />
             )}
             <div className="divide-y">
                 {lists.map((list, i) => (
@@ -471,6 +598,7 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
                             editor={editor}
                             indexes={indexes.get(list.id) ?? []}
                             audiences={audiences}
+                            compactMarket={compactMarket}
                         />
                     </div>
                 ))}
@@ -492,7 +620,7 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
             {options.isError && (
                 <ErrorState
                     size="sm"
-                    title={t`Could not load base prices and rules`}
+                    title={t`Could not load price lists`}
                     onRetry={() => void options.refetch()}
                 />
             )}
@@ -503,7 +631,7 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
                     disabled={options.isFetching}
                     onClick={() => void options.fetchNextPage()}
                 >
-                    <Trans>Show more base prices and rules</Trans>
+                    <Trans>Load more</Trans>
                 </Button>
             )}
             <div className="flex flex-wrap items-center gap-2">

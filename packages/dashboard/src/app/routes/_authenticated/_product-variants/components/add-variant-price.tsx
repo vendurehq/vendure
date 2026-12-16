@@ -109,10 +109,10 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
                         hasMore={options.hasNextPage}
                         onLoadMore={() => void options.fetchNextPage()}
                     >
-                        <ComboboxInput id="variant-price-list" placeholder={t`Search by list name or code`} />
+                        <ComboboxInput id="variant-price-list" placeholder={t`Search price lists...`} />
                         <ComboboxContent>
                             <ComboboxEmpty>
-                                <Trans>No price lists found.</Trans>
+                                <Trans>No results found.</Trans>
                             </ComboboxEmpty>
                             <ComboboxList>
                                 {(item: VariantPriceList) => {
@@ -134,8 +134,18 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
                                                 <span className="block text-xs text-foreground-secondary">
                                                     {item.owner && <OwnerLabel owner={item.owner} />} ·{' '}
                                                     {item.code}
-                                                    {!allowed && <Trans> · Unavailable</Trans>}
-                                                    {!item.enabled && <Trans> · Disabled</Trans>}
+                                                    {!allowed && (
+                                                        <>
+                                                            {' '}
+                                                            · <Trans>Read only</Trans>
+                                                        </>
+                                                    )}
+                                                    {!item.enabled && (
+                                                        <>
+                                                            {' '}
+                                                            · <Trans>Disabled</Trans>
+                                                        </>
+                                                    )}
                                                 </span>
                                             </span>
                                         </ComboboxItem>
@@ -167,10 +177,7 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
                         />
                         {duplicate && (
                             <FieldError>
-                                <Trans>
-                                    This tier already exists. Edit its price on the variant or choose another
-                                    quantity.
-                                </Trans>
+                                <Trans>This tier already exists. Choose another quantity.</Trans>
                             </FieldError>
                         )}
                     </Field>
@@ -205,7 +212,7 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
                             }
                         }}
                     >
-                        <Trans>Add to variant</Trans>
+                        <Trans>Add price</Trans>
                     </Button>
                 </DialogFooter>
             </DialogContent>

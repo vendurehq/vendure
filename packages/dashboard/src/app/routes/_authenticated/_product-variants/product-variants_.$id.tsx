@@ -376,7 +376,10 @@ function ProductVariantForm() {
         } catch (err) {
             toast.error(
                 pricesSaved.current
-                    ? t`Prices saved. Could not create the option in "${group.name}". Other variant changes are unsaved.`
+                    ? [
+                          t`Prices saved. Other variant changes are unsaved.`,
+                          t`Failed to create option in group "${group.name}"`,
+                      ].join(' ')
                     : t`Failed to create option in group "${group.name}"`,
                 {
                     description: err instanceof Error ? err.message : t`Unknown error`,
@@ -875,12 +878,12 @@ function ProductVariantForm() {
                             ) : null}
                         </div>
                     ) : (
-                        <div className="space-y-6">
+                        <div className="grid items-start gap-6 @lg:grid-cols-2">
                             {!form.formState.isDirty && priceEditor.isDirty && (
                                 <NavigationConfirmation form={priceEditor.form} />
                             )}
                             <VariantPriceLists editor={priceEditor} />
-                            <DetailFormGrid>{taxCategoryField}</DetailFormGrid>
+                            {taxCategoryField}
                         </div>
                     )}
                 </PageBlock>
