@@ -521,7 +521,7 @@ export const omnichannelMarketsScenario: DevScenario = {
             highlights: [
                 `MarketPicker switches between eu-eur (EUR, en/de/fr), uk-gbp (GBP), and us-usd (USD); first 5 products carry de/fr translations.`,
                 `4 StockLocations with Store x Market x SalesChannel narrowing and uneven stock (UK=2 on variants[0], US=0 on variants[0], UK=0 on variants[2..3]).`,
-                `SalesChannels: web-storefront (${webChannel.token}) excludes POS-GIFT-WRAP; mobile-app (mobile-app-token) has ONLY assortment + mobile-app-5 PriceList; berlin-pos (berlin-pos-token) allows only eu-eur + Berlin Retail Store.`,
+                `SalesChannels: web-storefront (${webChannel.token}) excludes POS-GIFT-WRAP; mobile-app (mobile-app-token) has ONLY assortment + mobile-app-5 PriceList (SalesChannel-targeted PriceLists resolve via Shop buyerPrice/buyerPrices & Cart/Order pricing, while ProductVariant.priceWithTax / Search stay PUBLIC Market prices); berlin-pos (berlin-pos-token) allows only eu-eur + Berlin Retail Store.`,
                 `Market exclusions: "${euOnlyProduct?.name ?? 'last product'}" excluded from us-usd; variant ${variants[3]?.sku ?? ''} excluded from uk-gbp.`,
                 `Orders span Delivered (Web & POS), PartiallyShipped (US Mobile), PaymentAuthorized (FR Mobile), and an active UK cart.`,
             ],
