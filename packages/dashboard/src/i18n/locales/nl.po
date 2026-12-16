@@ -4844,7 +4844,6 @@ msgid "after"
 msgstr "na"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
-#: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Channel"
 msgstr "Kanaal"
 
