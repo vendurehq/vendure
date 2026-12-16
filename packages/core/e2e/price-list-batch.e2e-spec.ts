@@ -568,6 +568,8 @@ describe('PriceList entry changes across lists', () => {
             const [entry] = await upsert(listA1, [
                 fixed('T_4', 400, 1, { note: 'keep me', erpCode: 'ERP-1', tagId }),
             ]);
+            // Saving the relation must not leave a later read with another updatedAt
+            expect((await cells(listA1)).get('T_4:1')?.updatedAt).toBe(entry.updatedAt);
 
             const changed = await save({
                 upserts: [
@@ -597,6 +599,7 @@ describe('PriceList entry changes across lists', () => {
             expect(cleared.entries[0].customFields).toEqual({ note: null, erpCode: 'ERP-2', tag: null });
             expect((await cells(listA1)).get('T_4:1')).toMatchObject({
                 price: 420,
+                updatedAt: cleared.entries[0].updatedAt,
                 customFields: { note: null, erpCode: 'ERP-2', tag: null },
             });
             await flushEvents();
