@@ -56,7 +56,7 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
                         <span className="sr-only">
                             <Trans>Go to first page</Trans>
                         </span>
-                        <ChevronsLeft />
+                        <ChevronsLeft className="rtl:rotate-180" />
                     </Button>
                     <Button
                         variant="outline"
@@ -68,7 +68,7 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
                         <span className="sr-only">
                             <Trans>Go to previous page</Trans>
                         </span>
-                        <ChevronLeft />
+                        <ChevronLeft className="rtl:rotate-180" />
                     </Button>
                     <span className="@md/table:hidden">{table.getState().pagination.pageIndex + 1}</span>
                     <Button
@@ -81,7 +81,7 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
                         <span className="sr-only">
                             <Trans>Go to next page</Trans>
                         </span>
-                        <ChevronRight />
+                        <ChevronRight className="rtl:rotate-180" />
                     </Button>
                     <Button
                         variant="outline"
@@ -93,7 +93,7 @@ export function DataTablePagination<TData>({ table }: DataTablePaginationProps<T
                         <span className="sr-only">
                             <Trans>Go to last page</Trans>
                         </span>
-                        <ChevronsRight />
+                        <ChevronsRight className="rtl:rotate-180" />
                     </Button>
                 </div>
             </div>

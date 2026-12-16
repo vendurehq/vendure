@@ -20,6 +20,7 @@ import { useDashboardUserContext } from '@/vdb/hooks/use-dashboard-user-context.
 import { usePlatformPromotion } from '@/vdb/hooks/use-platform-promotion.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { useLingui } from '@lingui/react';
+import { Trans } from '@lingui/react/macro';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronRight } from 'lucide-react';
 import * as React from 'react';
@@ -456,7 +457,7 @@ export function NavMain({ items: allItems }: Readonly<{ items: Array<NavMenuSect
             {/* Bottom sections - will be pushed to the bottom by CSS */}
             {bottomSections.length ? (
                 <SidebarGroup className="mt-auto">
-                    <SidebarGroupLabel>Administration</SidebarGroupLabel>
+                    <SidebarGroupLabel><Trans>Administration</Trans></SidebarGroupLabel>
                     <SidebarMenu>
                         {bottomSections.map(item =>
                             renderSection(item, openBottomSectionId === item.id, handleBottomSectionToggle),

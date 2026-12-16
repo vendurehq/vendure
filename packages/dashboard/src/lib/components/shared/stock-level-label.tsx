@@ -15,8 +15,8 @@ export function StockLevelLabel({ stockLevels }: Readonly<{ stockLevels: StockLe
     const totalAllocated = stockLevels.reduce((acc, curr) => acc + curr.stockAllocated, 0);
 
     return (
-        <span title={`${t`Stock on hand`}: ${totalOnHand}, ${t`Stock allocated`}: ${totalAllocated}`}>
+        <bdi dir="ltr" title={`${t`Stock on hand`}: ${totalOnHand}, ${t`Stock allocated`}: ${totalAllocated}`}>
             {totalOnHand} <span className="text-muted-foreground">/ {totalAllocated}</span>
-        </span>
+        </bdi>
     );
 }
