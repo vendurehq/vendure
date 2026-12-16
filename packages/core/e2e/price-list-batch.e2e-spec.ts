@@ -37,7 +37,11 @@ const STORE_B_TOKEN = 'price-batch-store-b';
 const LATE_FAILURE_PRICE = 4242;
 
 const dbType = process.env.DB ?? 'sqljs';
-/** sql.js and SQLite run one request at a time on one connection, and take no row locks. */
+/**
+ * The cases which hold a transaction open on a second connection run only on Postgres, MySQL and
+ * MariaDB, which CI runs. They are skipped on sql.js and SQLite: these run every query on one
+ * connection and take no row locks, so a save cannot wait for another writer there.
+ */
 const locksRows = ['postgres', 'mysql', 'mariadb'].includes(dbType);
 
 const failureFields = `
@@ -118,6 +122,9 @@ const upsertDocument = gql`
     mutation BatchUpsertPriceListEntries($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
         upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
             id
+            type
+            price
+            percentage
             updatedAt
         }
     }
@@ -188,10 +195,14 @@ const percentageOff = (productVariantId: string, percentage: number, minQuantity
     minQuantity,
 });
 const absent = { exists: false };
-const asRead = (entry: { id: string; updatedAt: string }) => ({
+type ReadEntry = Pick<Entry, 'id' | 'type' | 'price' | 'percentage' | 'updatedAt'>;
+const asRead = ({ id, updatedAt, type, price, percentage }: ReadEntry) => ({
     exists: true,
-    id: entry.id,
-    updatedAt: entry.updatedAt,
+    id,
+    updatedAt,
+    type,
+    price,
+    percentage,
 });
 /** The database id of an e2e id such as T_12. */
 const dbId = (id: string) => Number(id.replace('T_', ''));
@@ -280,7 +291,7 @@ describe('PriceList entry changes across lists', () => {
 
     async function upsert(priceListId: string, entries: object[]) {
         const { upsertPriceListEntries } = await adminClient.query(upsertDocument, { priceListId, entries });
-        return upsertPriceListEntries as Array<{ id: string; updatedAt: string }>;
+        return upsertPriceListEntries as ReadEntry[];
     }
 
     /** Waits for an event of a marker write, so that any earlier event has been delivered too. */
@@ -653,7 +664,16 @@ describe('PriceList entry changes across lists', () => {
             const stale = await save(input(asRead(read)));
             expect(stale).toMatchObject({
                 saved: false,
-                failures: [{ index: 1, priceListId: listA1, productVariantId: 'T_2', minQuantity: 2, code: 'ENTRY_CHANGED' }],
+                failures: [
+                    {
+                        index: 1,
+                        priceListId: listA1,
+                        productVariantId: 'T_2',
+                        minQuantity: 2,
+                        code: 'ENTRY_CHANGED',
+                        message: expect.stringMatching(/at minQuantity 2 changed after it was read$/),
+                    },
+                ],
             });
             expect((await cells(listA2)).has('T_2:2')).toBe(false);
             expect((await cells(listA1)).get('T_2:2')?.price).toBe(510);
@@ -666,6 +686,41 @@ describe('PriceList entry changes across lists', () => {
             expect((await cells(listA1)).get('T_2:2')?.price).toBe(530);
             expect((await cells(listA2)).get('T_2:2')?.price).toBe(520);
             await flushEvents();
+        });
+
+        it('rejects an edit or removal of an entry whose values changed but whose updatedAt did not', async () => {
+            await asSuperAdminIn(STORE_A_TOKEN);
+            const [fixedRead] = await upsert(listA1, [fixed('T_2', 540, 6)]);
+            const [percentageRead] = await upsert(listA1, [percentageOff('T_2', 10, 7)]);
+            await flushEvents();
+            // TypeORM stamps a write which does not set updatedAt with CURRENT_TIMESTAMP, which is in
+            // whole seconds on MySQL, MariaDB and SQLite. A second write in the same second then
+            // leaves updatedAt as it was. This stands for such a write on every database.
+            const repository = server.app.get(TransactionalConnection).rawConnection.getRepository(PriceListEntry);
+            await repository.update(
+                { id: dbId(fixedRead.id) },
+                { price: 550, updatedAt: new Date(fixedRead.updatedAt) },
+            );
+            await repository.update(
+                { id: dbId(percentageRead.id) },
+                { percentage: 15, updatedAt: new Date(percentageRead.updatedAt) },
+            );
+            const before = await cells(listA1);
+            expect(before.get('T_2:6')).toMatchObject({ price: 550, updatedAt: fixedRead.updatedAt });
+            expect(before.get('T_2:7')).toMatchObject({ percentage: 15, updatedAt: percentageRead.updatedAt });
+
+            await asStoreAAdmin();
+            const result = await save({
+                upserts: [{ priceListId: listA1, entry: fixed('T_2', 560, 6), expected: asRead(fixedRead) }],
+                removals: [
+                    { priceListId: listA1, productVariantId: 'T_2', minQuantity: 7, expected: asRead(percentageRead) },
+                ],
+            });
+            expect(result.failures.map(f => [f.kind, f.index, f.code])).toEqual([
+                ['UPSERT', 0, 'ENTRY_CHANGED'],
+                ['REMOVAL', 0, 'ENTRY_CHANGED'],
+            ]);
+            expect(await cells(listA1)).toEqual(before);
         });
 
         it('rejects an addition to a cell which got an entry after it was read, and keeps that entry', async () => {
@@ -721,6 +776,11 @@ describe('PriceList entry changes across lists', () => {
                     { priceListId: listA2, entry: fixed('T_4', 2, 1), expected: absent },
                     // Another tier of the same variant is another entry
                     { priceListId: listA2, entry: fixed('T_4', 3, 70), expected: absent },
+                    // An existing entry's type and the value which the type uses must be given
+                    { priceListId: listA1, entry: fixed('T_1', 1, 33), expected: { ...asRead(entry), type: null } },
+                    { priceListId: listA1, entry: fixed('T_1', 1, 34), expected: { ...asRead(entry), price: null } },
+                    { priceListId: listA1, entry: fixed('T_1', 1, 35), expected: { ...asRead(entry), percentage: 5 } },
+                    { priceListId: listA1, entry: fixed('T_1', 1, 36), expected: { exists: false, price: 1 } },
                 ],
                 removals: [
                     { priceListId: listA1, productVariantId: 'T_1', minQuantity: 5, expected: asRead(entry) },
@@ -732,6 +792,10 @@ describe('PriceList entry changes across lists', () => {
                 ['UPSERT', 0, 'INVALID_EXPECTATION'],
                 ['UPSERT', 1, 'INVALID_EXPECTATION'],
                 ['UPSERT', 4, 'DUPLICATE_CHANGE'],
+                ['UPSERT', 6, 'INVALID_EXPECTATION'],
+                ['UPSERT', 7, 'INVALID_EXPECTATION'],
+                ['UPSERT', 8, 'INVALID_EXPECTATION'],
+                ['UPSERT', 9, 'INVALID_EXPECTATION'],
                 ['REMOVAL', 0, 'DUPLICATE_CHANGE'],
                 ['REMOVAL', 1, 'INVALID_EXPECTATION'],
                 ['REMOVAL', 2, 'INVALID_ENTRY'],

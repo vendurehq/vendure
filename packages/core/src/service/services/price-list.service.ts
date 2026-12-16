@@ -660,8 +660,8 @@ export class PriceListService {
      * `minQuantity`. An upsert writes the entry's type and amount, and the custom fields which it
      * gives. A removal deletes the entry.
      *
-     * Each change states the entry it is based on: none, or the `id` and `updatedAt` of the entry
-     * as it was read. The entries are locked and checked in the transaction which writes them. If
+     * Each change states the entry it is based on: none, or the `id`, `updatedAt`, `type` and
+     * amount of the entry as it was read. The entries are locked and checked in the transaction which writes them. If
      * a change breaks a rule of its list, or an entry differs from what its change expects, nothing
      * is saved and the failures are returned. An insert never overwrites an entry which another
      * transaction created after the check: it fails, and nothing is saved.
@@ -1332,15 +1332,24 @@ function compareIds(a: ID, b: ID): number {
 }
 
 /**
- * An addition expects no entry and gives neither id nor updatedAt. An edit or a removal expects an
- * entry and gives both.
+ * An addition expects no entry and gives none of its fields. An edit or a removal expects an entry
+ * and gives its id, updatedAt and type, and the price or the percentage which the type uses.
  */
 function isValidExpectation(change: EntryChange): boolean {
-    const { exists, id, updatedAt } = change.expected;
+    const { exists, id, updatedAt, type, price, percentage } = change.expected;
     if (!exists) {
-        return change.kind === PriceListEntryChangeKind.UPSERT && id == null && updatedAt == null;
+        return (
+            change.kind === PriceListEntryChangeKind.UPSERT &&
+            [id, updatedAt, type, price, percentage].every(value => value == null)
+        );
     }
-    return id != null && updatedAt != null && !Number.isNaN(new Date(updatedAt).getTime());
+    if (id == null || updatedAt == null || Number.isNaN(new Date(updatedAt).getTime())) {
+        return false;
+    }
+    if (type === PriceListEntryType.FIXED_PRICE) {
+        return price != null && percentage == null;
+    }
+    return type === PriceListEntryType.PERCENTAGE_DISCOUNT && percentage != null && price == null;
 }
 
 /** How the entry of a cell differs from what its change expects, if it does. */
@@ -1357,12 +1366,17 @@ function getExpectationConflict(
     if (expected.id == null || !idsAreEqual(entry.id, expected.id)) {
         return PriceListEntryChangeFailureCode.ENTRY_REPLACED;
     }
-    // In milliseconds, the precision of the API's DateTime and of a JavaScript Date. A database may
-    // store more (Postgres, MySQL) or less (SQLite, for a timestamp which it sets itself).
-    if (expected.updatedAt == null || entry.updatedAt.getTime() !== new Date(expected.updatedAt).getTime()) {
-        return PriceListEntryChangeFailureCode.ENTRY_CHANGED;
-    }
-    return undefined;
+    // updatedAt is compared in milliseconds, the precision of the API's DateTime. It does not catch
+    // every write: TypeORM sets it to CURRENT_TIMESTAMP when the writer does not set it, which is in
+    // whole seconds on MySQL, MariaDB and SQLite. So the values are compared as well.
+    const changed =
+        expected.updatedAt == null ||
+        entry.updatedAt.getTime() !== new Date(expected.updatedAt).getTime() ||
+        entry.type !== expected.type ||
+        // A MoneyStrategy may read the column as a string, for example a bigint.
+        (entry.price == null ? null : Number(entry.price)) !== (expected.price ?? null) ||
+        (entry.percentage ?? null) !== (expected.percentage ?? null);
+    return changed ? PriceListEntryChangeFailureCode.ENTRY_CHANGED : undefined;
 }
 
 const FAILURE_MESSAGES: Partial<Record<PriceListEntryChangeFailureCode, string>> = {
