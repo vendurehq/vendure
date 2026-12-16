@@ -169,10 +169,10 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
                                     <p className="font-medium">
                                         <Trans>Store prices</Trans>
                                     </p>
-                                    {/* The server writes these messages in English. In a right-to-left UI,
-                                        `auto` keeps their punctuation and numbers in place. */}
+                                    {/* The server writes these messages in English. The global right-to-left
+                                        rule sets the direction of every element, so take it from the text. */}
                                     {storeGaps.map(finding => (
-                                        <p key={finding.message} dir="auto">
+                                        <p key={finding.message} className="[unicode-bidi:plaintext]">
                                             {finding.message}
                                         </p>
                                     ))}
@@ -184,7 +184,7 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
                                         <Trans>Seller offers</Trans>
                                     </p>
                                     {sellerGaps.map(finding => (
-                                        <p key={finding.message} dir="auto">
+                                        <p key={finding.message} className="[unicode-bidi:plaintext]">
                                             {finding.message}
                                         </p>
                                     ))}
