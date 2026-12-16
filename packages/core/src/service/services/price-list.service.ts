@@ -742,7 +742,11 @@ export class PriceListService {
                 percentage: isFixed ? null : entry.percentage,
             };
             // Only the custom fields which the input gives: the others keep their values
-            const customFields = pickScalarCustomFields(scalarCustomFieldColumns, entry.customFields);
+            const customFields = mergeScalarCustomFields(
+                scalarCustomFieldColumns,
+                undefined,
+                entry.customFields,
+            );
             if (customFields) {
                 values.customFields = customFields;
             }
@@ -1384,31 +1388,6 @@ function toFailure(
  */
 function laterThan(previous: Date, now: Date): Date {
     return now.getTime() > previous.getTime() ? now : new Date(previous.getTime() + 1);
-}
-
-/**
- * The scalar custom fields which the input gives a value or null. Relation custom fields are set
- * by `CustomFieldRelationService`.
- */
-function pickScalarCustomFields(
-    scalarColumns: Array<{ propertyName: string }>,
-    inputCf: Record<string, any> | null | undefined,
-): Record<string, any> | undefined {
-    if (!inputCf) {
-        return undefined;
-    }
-    const picked: Record<string, any> = {};
-    let hasValue = false;
-    for (const { propertyName } of scalarColumns) {
-        if (
-            Object.prototype.hasOwnProperty.call(inputCf, propertyName) &&
-            inputCf[propertyName] !== undefined
-        ) {
-            picked[propertyName] = inputCf[propertyName];
-            hasValue = true;
-        }
-    }
-    return hasValue ? picked : undefined;
 }
 
 function entryKey(productVariantId: ID, minQuantity: number): string {
