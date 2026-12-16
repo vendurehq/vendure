@@ -592,8 +592,8 @@ export class PriceListService {
             await repository.upsert(chunk as any, ['priceListId', 'productVariantId', 'minQuantity']);
         }
 
-        const savedByKey = await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds);
-        const saved: PriceListEntry[] = [];
+        let savedByKey = await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds);
+        let saved: PriceListEntry[] = [];
         for (const input of entries) {
             const entry = savedByKey.get(entryKey(input.productVariantId, input.minQuantity));
             if (!entry) {
@@ -605,6 +605,15 @@ export class PriceListService {
                 await this.customFieldRelationService.updateRelations(ctx, PriceListEntry, input, entry);
             }
             saved.push(entry);
+        }
+        if (entries.some(input => input.customFields)) {
+            // Saving a relation sets updatedAt again, so the entries are read again to return
+            // the updatedAt which a later change can expect
+            savedByKey = await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds);
+            saved = entries.map(
+                input =>
+                    savedByKey.get(entryKey(input.productVariantId, input.minQuantity)) as PriceListEntry,
+            );
         }
         await this.eventBus.publish(new PriceListEntryEvent(ctx, list, saved, 'upserted'));
         return this.withVariants(ctx, saved);
@@ -751,22 +760,31 @@ export class PriceListService {
                 values.customFields = customFields;
             }
             const existing = current.get(cellKey(change));
+            const updatedAt = existing ? laterThan(existing.updatedAt, now) : now;
+            let id: ID;
             if (existing) {
-                await repository.update({ id: existing.id }, {
-                    ...values,
-                    updatedAt: laterThan(existing.updatedAt, now),
-                } as any);
-                savedIds.push(existing.id);
+                id = existing.id;
+                await repository.update({ id }, { ...values, updatedAt } as any);
             } else {
-                savedIds.push(
-                    await this.insertEntry(repository, change, {
-                        ...values,
-                        priceListId: change.priceListId,
-                        productVariantId: change.productVariantId,
-                        minQuantity: change.minQuantity,
-                        updatedAt: now,
-                    }),
+                id = await this.insertEntry(repository, change, {
+                    ...values,
+                    priceListId: change.priceListId,
+                    productVariantId: change.productVariantId,
+                    minQuantity: change.minQuantity,
+                    updatedAt,
+                });
+            }
+            savedIds.push(id);
+            if (entry.customFields) {
+                await this.customFieldRelationService.updateRelations(
+                    ctx,
+                    PriceListEntry,
+                    entry,
+                    new PriceListEntry({ id }),
                 );
+                // Saving a relation sets updatedAt to CURRENT_TIMESTAMP, which may be in whole
+                // seconds, so the entry gets its own updatedAt back
+                await repository.update({ id }, { updatedAt });
             }
         }
 
@@ -777,16 +795,6 @@ export class PriceListService {
             }
         }
         const saved = savedIds.map(id => savedById.get(String(id)) as PriceListEntry);
-        for (const [i, change] of upserts.entries()) {
-            if (change.entry?.customFields) {
-                await this.customFieldRelationService.updateRelations(
-                    ctx,
-                    PriceListEntry,
-                    change.entry,
-                    saved[i],
-                );
-            }
-        }
 
         // Only now that every write has succeeded: blocking event handlers run straight away
         for (const list of lists.values()) {
