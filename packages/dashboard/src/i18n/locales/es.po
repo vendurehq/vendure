@@ -31,6 +31,10 @@ msgstr "Seleccionar elementos"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -131,7 +135,6 @@ msgstr "Agregar productos para crear un pedido de prueba"
 msgid "Failed to create address"
 msgstr "Error al crear dirección"
 
-#: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
 #: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
 msgid "Toggle all"
 msgstr "Alternar todo"
@@ -688,6 +691,7 @@ msgstr "El total a reembolsar no puede ser negativo"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "View details"
 msgstr "Ver detalles"
 
@@ -911,6 +915,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "Ciudad"
 
@@ -966,6 +971,10 @@ msgstr "Eliminar enlace"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "Este campo es de solo lectura"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -1494,6 +1503,7 @@ msgid "Are you sure you want to delete this draft order?"
 msgstr "¿Está seguro de que desea eliminar este borrador de pedido?"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup"
 msgstr "Configuración de la tienda"
 
@@ -1995,6 +2005,7 @@ msgstr "Colección creada exitosamente"
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
 msgstr "Precio"
@@ -2337,6 +2348,10 @@ msgstr "Pruebe sus métodos de envío simulando un nuevo pedido."
 msgid "No items selected"
 msgstr "Ningún elemento seleccionado"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store (Do not track)"
 msgstr ""
@@ -2362,6 +2377,10 @@ msgstr ""
 msgid "No countries found"
 msgstr "No se encontraron países"
 
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
 msgstr "Mostrar/ocultar barra lateral"
@@ -3099,6 +3118,7 @@ msgstr "Reembolso de este método"
 msgid "Postal Code"
 msgstr "Código Postal"
 
+#: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Inc. Tax"
 msgstr "Con impuestos"
@@ -4371,6 +4391,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Stock on Hand"
 msgstr "Stock Disponible"
 
@@ -4890,6 +4911,7 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select product variants"
 msgstr "Seleccionar variantes de producto"
@@ -5273,6 +5295,10 @@ msgstr "Guardar cambios"
 msgid "Search products..."
 msgstr "Buscar productos..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "Producto desconocido"
@@ -5547,6 +5573,10 @@ msgstr "Producto simple"
 msgid "Job Queue"
 msgstr "Cola de trabajos"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "Please confirm you have saved the API key before closing."
 #~ msgstr "Confirme que ha guardado el API Key antes de cerrar."
@@ -5660,6 +5690,10 @@ msgstr ""
 msgid "Processing..."
 msgstr "Procesando..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Set as featured asset"
 msgstr "Establecer como recurso destacado"
@@ -5747,6 +5781,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -6664,6 +6699,7 @@ msgstr "Dirección creada"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel can take orders. These items are worth a look."
 msgstr "Este canal puede aceptar pedidos. Conviene revisar estos puntos."
 
@@ -6757,6 +6793,10 @@ msgstr "Ningún elemento coincide con sus filtros actuales. Intente borrarlos pa
 msgid "Filter variants..."
 msgstr "Filtrar variantes..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Añadir un precio en otra moneda"
@@ -6786,6 +6826,10 @@ msgstr "Encabezado 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "Error al actualizar ubicación de stock"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -7281,6 +7325,7 @@ msgstr ""
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix these before this channel can take orders."
 msgstr "Corrige estos puntos antes de que este canal pueda aceptar pedidos."
@@ -7799,6 +7844,7 @@ msgstr "Códigos de cupón eliminados"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -8992,6 +9038,10 @@ msgstr ""
 msgid "{0} per kit"
 msgstr ""
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select a locale"
 msgstr "Elegir configuración regional"
@@ -9015,6 +9065,7 @@ msgstr ""
 
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
+#: src/lib/components/shared/entity-assets.tsx
 msgid "Preview of {0}"
 msgstr "Vista previa de {0}"
 
@@ -9096,6 +9147,10 @@ msgstr "Escribe y presiona Enter o coma para añadir..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Editar Nota"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "No se encontraron assets. Intente ajustar sus filtros."
@@ -10033,6 +10088,10 @@ msgstr "Agregar filtros para previsualizar el contenido de la colección."
 msgid "Subtotal"
 msgstr "Subtotal"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "es menor que"
@@ -10231,6 +10290,7 @@ msgstr "Buscar categorías de impuestos..."
 msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ex. Tax"
 msgstr "Sin impuestos"
@@ -10361,6 +10421,7 @@ msgstr ""
 
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
 msgstr "Agregar recurso"
@@ -10425,6 +10486,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "SKU"
@@ -10652,11 +10714,13 @@ msgstr "Subrayado"
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "Cerrar"
 
+#: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Link"

@@ -31,6 +31,10 @@ msgstr "Válasszon elemeket"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -131,7 +135,6 @@ msgstr "Termékek hozzáadása tesztmegrendelés létrehozásához"
 msgid "Failed to create address"
 msgstr "Cím létrehozása sikertelen"
 
-#: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
 #: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
 msgid "Toggle all"
 msgstr "Összes be-/kikapcsolása"
@@ -688,6 +691,7 @@ msgstr "A visszatérítés összege nem lehet negatív"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "View details"
 msgstr "Részletek megtekintése"
 
@@ -911,6 +915,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "Város"
 
@@ -966,6 +971,10 @@ msgstr "Hivatkozás eltávolítása"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "Ez a mező csak olvasható"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -1494,6 +1503,7 @@ msgid "Are you sure you want to delete this draft order?"
 msgstr "Biztosan törli ezt a piszkozat megrendelést?"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup"
 msgstr "Áruház beállítása"
 
@@ -1995,6 +2005,7 @@ msgstr "A gyűjtemény sikeresen létrehozva"
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
 msgstr "Ár"
@@ -2337,6 +2348,10 @@ msgstr "Tesztelje szállítási módjait egy új megrendelés szimulálásával.
 msgid "No items selected"
 msgstr "Nincs kijelölt elem"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store (Do not track)"
 msgstr ""
@@ -2362,6 +2377,10 @@ msgstr ""
 msgid "No countries found"
 msgstr "Nem található ország"
 
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
 msgstr "Oldalsáv be/ki"
@@ -3099,6 +3118,7 @@ msgstr "Visszatérítés ezzel a módszerrel"
 msgid "Postal Code"
 msgstr "Irányítószám"
 
+#: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Inc. Tax"
 msgstr "Adóval"
@@ -4364,6 +4384,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Stock on Hand"
 msgstr "Aktuális készlet"
 
@@ -4880,6 +4901,7 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select product variants"
 msgstr "Termékvariánsok kiválasztása"
@@ -5263,6 +5285,10 @@ msgstr "Változtatások mentése"
 msgid "Search products..."
 msgstr "Termékek keresése..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "Ismeretlen termék"
@@ -5537,6 +5563,10 @@ msgstr "Egyszerű termék"
 msgid "Job Queue"
 msgstr "Feladatsor"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "Please confirm you have saved the API key before closing."
 #~ msgstr "Kérjük, erősítse meg, hogy elmentette az API key-t a bezárás előtt."
@@ -5650,6 +5680,10 @@ msgstr ""
 msgid "Processing..."
 msgstr "Feldolgozás..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
+
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Set as featured asset"
 msgstr "Beállítás kiemelt médiaként"
@@ -5737,6 +5771,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -6654,6 +6689,7 @@ msgstr "Cím létrehozva"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel can take orders. These items are worth a look."
 msgstr "Ez a csatorna fogadhat rendeléseket. Ezeket érdemes megnézni."
 
@@ -6747,6 +6783,10 @@ msgstr "Nincs a jelenlegi szűrőknek megfelelő elem. Törölje a szűrőket, h
 msgid "Filter variants..."
 msgstr "Változatok szűrése..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Ár hozzáadása másik pénznemben"
@@ -6776,6 +6816,10 @@ msgstr "4. fejléc"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "Raktárhely frissítése sikertelen"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -7271,6 +7315,7 @@ msgstr ""
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix these before this channel can take orders."
 msgstr "Javítsa ezeket, mielőtt ez a csatorna rendeléseket fogadhatna."
@@ -7789,6 +7834,7 @@ msgstr "Kuponkódok eltávolítva"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -8982,6 +9028,10 @@ msgstr ""
 msgid "{0} per kit"
 msgstr ""
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select a locale"
 msgstr "Válasszon területi beállítást"
@@ -9005,6 +9055,7 @@ msgstr ""
 
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
+#: src/lib/components/shared/entity-assets.tsx
 msgid "Preview of {0}"
 msgstr "{0} előnézete"
 
@@ -9086,6 +9137,10 @@ msgstr "Írjon, majd nyomjon Entert vagy vesszőt a hozzáadáshoz..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Megjegyzés szerkesztése"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Nem találhatók eszközök. Próbálja módosítani a szűrőket."
@@ -10023,6 +10078,10 @@ msgstr "Adjon meg szűrőket a gyűjtemény tartalmának előnézetéhez."
 msgid "Subtotal"
 msgstr "Részösszeg"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "kisebb mint"
@@ -10221,6 +10280,7 @@ msgstr "Adókategóriák keresése..."
 msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ex. Tax"
 msgstr "Adó nélkül"
@@ -10351,6 +10411,7 @@ msgstr ""
 
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
 msgstr "Média hozzáadása"
@@ -10412,6 +10473,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "SKU"
@@ -10639,11 +10701,13 @@ msgstr "Aláhúzott"
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "Bezárás"
 
+#: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Link"

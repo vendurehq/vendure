@@ -229,7 +229,7 @@ function CreateCustomerForm({
                         control={form.control}
                         name="phoneNumber"
                         label={<Trans>Phone number</Trans>}
-                        render={({ field }) => <Input {...field} value={field.value || ''} />}
+                        render={({ field }) => <Input type="tel" dir="ltr" className="text-left rtl:text-right" {...field} value={field.value || ''} />}
                     />
                 </div>
                 <CustomFieldsForm entityType="Customer" control={form.control} />

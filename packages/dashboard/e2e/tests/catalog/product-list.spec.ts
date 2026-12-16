@@ -524,6 +524,98 @@ test.describe('Product List', () => {
             // Row count should return to the initial count
             await lp.expectRowCount(initialCount);
         });
+
+        // An applied in/notIn filter keeps its values when it is reopened and applied again
+        for (const { label, column, operator, placeholder, values, reopenedValue, badge, appliedBadge } of [
+            {
+                label: 'ID not in',
+                column: /^id$/i,
+                operator: 'is not in',
+                placeholder: 'Enter comma-separated IDs...',
+                values: '1, 2',
+                reopenedValue: /^1,\s*2$/,
+                badge: /^ID not in/,
+                appliedBadge: 'ID not in [ 1 2 ]',
+            },
+            {
+                label: 'name in',
+                column: /^name$/i,
+                operator: 'is in',
+                placeholder: 'Enter comma-separated values...',
+                values: 'Laptop, Tablet',
+                reopenedValue: /^Laptop,\s*Tablet$/,
+                badge: /^Name in/,
+                appliedBadge: 'Name in [ Laptop Tablet ]',
+            },
+        ]) {
+            test(`should keep the values of an applied ${label} filter when it is reopened`, async ({
+                page,
+            }) => {
+                const lp = listPage(page);
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.expectRowsLoaded();
+
+                await lp.openAddFilterMenu();
+                const dropdown = page.locator('[data-slot="dropdown-menu-content"]');
+                await dropdown.getByRole('menuitem', { name: column }).click();
+
+                const dialog = page.locator('[role="dialog"]');
+                await dialog.getByRole('combobox').click();
+                await page.getByRole('option', { name: operator, exact: true }).click();
+                await dialog.getByPlaceholder(placeholder).fill(values);
+                const filterResponse = page.waitForResponse(
+                    resp => resp.url().includes('/admin-api') && resp.status() === 200,
+                );
+                await dialog.getByRole('button', { name: 'Apply filter' }).click();
+                await filterResponse;
+
+                // Reopen the filter from its badge
+                await page.getByRole('button', { name: badge }).click();
+                await expect(dialog).toBeVisible();
+                await expect(dialog.getByPlaceholder(placeholder)).toHaveValue(reopenedValue);
+
+                // Applying it again must keep the values
+                const reapplyResponse = page.waitForResponse(
+                    resp => resp.url().includes('/admin-api') && resp.status() === 200,
+                );
+                await dialog.getByRole('button', { name: 'Apply filter' }).click();
+                await reapplyResponse;
+                await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
+            });
+        }
+
+        test('should apply a boolean filter', async ({ page }) => {
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+            await lp.expectRowsLoaded();
+
+            const initialCount = await lp.getRows().count();
+
+            // Open the add filter menu and select "enabled" column
+            await lp.openAddFilterMenu();
+            const dropdown = page.locator('[data-slot="dropdown-menu-content"]');
+            await dropdown.getByRole('menuitem', { name: /enabled/i }).click();
+
+            // The filter dialog should open with boolean filter controls
+            const dialog = page.locator('[role="dialog"]');
+            await expect(dialog).toBeVisible();
+
+            // Default: operator "is equal to", value "True"
+            // Apply the filter as-is (enabled = true)
+            await dialog.getByRole('button', { name: 'Apply filter' }).click();
+            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+
+            // All visible rows should be enabled products
+            const filteredCount = await lp.getRows().count();
+            expect(filteredCount).toBeGreaterThan(0);
+            expect(filteredCount).toBeLessThanOrEqual(initialCount);
+
+            // Clean up: clear the filter
+            await page.getByRole('button', { name: 'Clear all' }).click();
+            await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        });
     });
 });
 
