@@ -16,7 +16,7 @@ import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { getScopeHeaders, getScopeKey } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { uiConfig } from 'virtual:vendure-ui-config';
@@ -25,6 +25,7 @@ import { priceListEntriesQueryKey } from '../../_price-lists/hooks/use-price-lis
 import {
     useVariantPriceLists,
     variantPriceListEntriesQueryKey,
+    type VariantPriceEntry,
     type VariantPriceList,
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
 import {
@@ -33,9 +34,22 @@ import {
 } from '../../_price-lists/price-lists.graphql.js';
 import type { PriceListOwner } from '../../_price-lists/utils/price-list-input.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
-import { parsePrice, priceKey, priceTarget, priceValue, type PriceRow } from '../utils/variant-prices.js';
+import {
+    allowsPercentage,
+    parsePrice,
+    priceKey,
+    priceTarget,
+    priceValue,
+    validQuantity,
+    variantPriceFields,
+    type PriceRow,
+} from '../utils/variant-prices.js';
 
-export function useVariantPriceEditor(id: string | undefined, product: PriceListOwner | null | undefined) {
+export function useVariantPriceEditor(
+    id: string | undefined,
+    product: PriceListOwner | null | undefined,
+    detail: { prices?: readonly { currencyCode: string }[]; taxCategoryId?: string } = {},
+) {
     const { t } = useLingui();
     const context = useVariantPriceLists(id);
     const { hasGlobalPermissions, hasPermissions } = usePermissions();
@@ -68,8 +82,37 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
         });
         return z.object({ rows: z.array(row) });
     }, [fields, customFields]);
+    const toRows = useCallback(
+        (entries: VariantPriceEntry[]) =>
+            entries.flatMap(entry =>
+                entry.priceList
+                    ? [
+                          {
+                              list: entry.priceList,
+                              id: entry.id,
+                              minQuantity: entry.minQuantity,
+                              type: entry.type,
+                              value: priceValue(entry, precision),
+                              customFields: transformRelationFields(fields, entry).customFields ?? {},
+                              remove: false,
+                          },
+                      ]
+                    : [],
+            ),
+        [fields, precision],
+    );
+    const { data } = context.entries;
+    const identity = JSON.stringify([
+        id,
+        ...context.listKey,
+        access.globalLists ? null : getScopeKey(context.scope),
+    ]);
+    // The variant page waits for the prices before it draws. Start from them, so the first
+    // frame shows the prices rather than a loading state that the next frame replaces.
+    const [initial] = useState(() => (data ? toRows(data) : []));
+    const [loaded, setLoaded] = useState(() => (data ? identity : ''));
     const form = useForm<{ rows: PriceRow[] }>({
-        defaultValues: { rows: [] },
+        defaultValues: { rows: initial },
         mode: 'onChange',
         resolver: zodResolver(schema, undefined, { raw: true }),
     });
@@ -78,14 +121,7 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
     const [revision, setRevision] = useState(0);
     const [saving, setSaving] = useState(false);
     const [failed, setFailed] = useState(new Map<string, string>());
-    const original = useRef<PriceRow[]>([]);
-    const identity = JSON.stringify([
-        id,
-        ...context.listKey,
-        access.globalLists ? null : getScopeKey(context.scope),
-    ]);
-    const [loaded, setLoaded] = useState('');
-    const { data } = context.entries;
+    const original = useRef<PriceRow[]>(initial);
 
     // A scope change invalidates every active query. Never put the old role's drafts into
     // the new role's form, or replace unsaved changes with a background refetch.
@@ -93,27 +129,20 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
         if (!data || isDirty || saving || context.entries.isRefetchError) {
             return;
         }
-        original.current = data.flatMap(entry =>
-            entry.priceList
-                ? [
-                      {
-                          list: entry.priceList,
-                          id: entry.id,
-                          minQuantity: entry.minQuantity,
-                          type: entry.type,
-                          value: priceValue(entry, precision),
-                          customFields: transformRelationFields(fields, entry).customFields ?? {},
-                          remove: false,
-                      },
-                  ]
-                : [],
-        );
+        original.current = toRows(data);
         form.reset({ rows: original.current });
         setLoaded(identity);
         setFailed(previous => (previous.size ? new Map() : previous));
-    }, [data, fields, form, identity, isDirty, precision, saving, context.entries.isRefetchError]);
+    }, [data, form, identity, isDirty, saving, toRows, context.entries.isRefetchError]);
 
     const changedScope = loaded !== identity;
+    // ProductVariant.prices is read in the active scope: the product owner's prices in a
+    // global one, else the scope's own base prices.
+    const priceFields = variantPriceFields(
+        rows,
+        detail.prices,
+        context.scopeLoading ? undefined : context.isGlobal ? product : context.scope,
+    );
     const amount = (row: PriceRow) => parsePrice(row, precision, toMinorUnits);
     const formatValue = (value: number | null, type: PriceRow['type']) =>
         value == null ? '' : type === 'FIXED_PRICE' ? formatMoneyInputValue(value, precision) : String(value);
@@ -123,15 +152,21 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
     const setRows = (next: PriceRow[]) =>
         form.setValue('rows', next, { shouldDirty: true, shouldValidate: true });
 
+    const hasTier = (list: VariantPriceList, quantity: number) =>
+        rows.some(row => row.list.id === list.id && row.minQuantity === quantity);
+    const canAdd = (list: VariantPriceList, quantity: number, type: PriceRow['type'] = 'FIXED_PRICE') =>
+        validQuantity(quantity) &&
+        (type === 'FIXED_PRICE' || allowsPercentage(list)) &&
+        !hasTier(list, quantity) &&
+        canEdit(list, quantity);
+
     function add(list: VariantPriceList, minQuantity: number, type: PriceRow['type'] = 'FIXED_PRICE') {
-        if (
-            !canEdit(list, minQuantity) ||
-            rows.some(row => row.list.id === list.id && row.minQuantity === minQuantity)
-        ) {
-            return;
+        if (!canAdd(list, minQuantity, type)) {
+            return false;
         }
         const defaults = getDefaultValuesFromFields(fields, undefined, customFields);
         setRows([...rows, { list, minQuantity, type, value: '', customFields: defaults.customFields ?? {} }]);
+        return true;
     }
 
     function cancel() {
@@ -268,7 +303,7 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
                         description: unsaved
                             .map(
                                 row =>
-                                    `${row.list.name} (${row.list.currencyCode}, ${t`Minimum quantity`} ${row.minQuantity})`,
+                                    t`${row.list.name} (${row.list.currencyCode}, minimum quantity ${row.minQuantity})`,
                             )
                             .join(', '),
                     },
@@ -283,6 +318,8 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
 
     return {
         context,
+        priceFields,
+        taxCategoryId: detail.taxCategoryId,
         form,
         rows,
         revision,
@@ -295,6 +332,8 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
         amount,
         formatValue,
         canEdit,
+        hasTier,
+        canAdd,
         add,
         cancel,
         save,

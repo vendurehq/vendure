@@ -48,8 +48,9 @@ const entriesDocument = graphql(
     [entryFragment],
 );
 
-// Store.markets lists Markets of a covered Store. The top-level markets query needs a
-// specific Store. Bound both dimensions, even when a shared list has no Market filter.
+// One page of 20 Stores, and of 12 Markets in each. marketReach compares both totals with
+// the pages it got, and shows the reach of a list without a Market filter as unknown when
+// a page is short.
 const marketsDocument = graphql(`
     query VariantPriceMarkets($id: ID!) {
         productVariantStoreListings(productVariantId: $id, options: { take: 20 }) {
@@ -69,6 +70,7 @@ const marketsDocument = graphql(`
                             id
                             code
                             currencyCode
+                            pricesIncludeTax
                         }
                     }
                 }
@@ -91,6 +93,10 @@ const groupsDocument = graphql(`
         }
     }
 `);
+
+// The Dashboard defaults to keepPreviousData. Disable it on these queries so a
+// different variant, scope or list search cannot show the previous results.
+const noPreviousData = { placeholderData: undefined };
 
 // Resolve only the audience ids in view. Keep the ids when the role cannot
 // read those records. Individual customers' details stay on the list page.
@@ -124,7 +130,7 @@ export function usePriceAudiences(
                     headers,
                 )
             ).customerGroups.items,
-        placeholderData: undefined,
+        ...noPreviousData,
     });
     const channelNames = useQuery({
         queryKey: [...key, 'channels', channels],
@@ -139,7 +145,7 @@ export function usePriceAudiences(
                     headers,
                 )
             ).salesChannels.items,
-        placeholderData: undefined,
+        ...noPreviousData,
     });
     return {
         groups: new Map(groupNames.data?.map(item => [item.id, item.name])),
@@ -181,7 +187,7 @@ export async function loadVariantPrices(id: string, headers: HeadersInit) {
 
 export function useVariantPriceLists(productVariantId: string | undefined) {
     const { user, scopes } = useAuth();
-    const { scope, isLoading } = useScope();
+    const { scope, store, market, isGlobal, isLoading } = useScope();
     const { hasGlobalPermissions, hasPermissions, permissionsLoaded } = usePermissions();
     // Global access to some unrelated setting does not grant global product access.
     const global = hasGlobalPermissions(['ReadProduct', 'ReadCatalog']);
@@ -199,7 +205,7 @@ export function useVariantPriceLists(productVariantId: string | undefined) {
         queryKey: [...variantPriceListEntriesQueryKey(productVariantId), ...identity],
         queryFn: () => loadVariantPrices(productVariantId!, headers),
         enabled,
-        placeholderData: undefined,
+        ...noPreviousData,
     });
     const stores = useQuery({
         queryKey: ['variantPriceMarkets', productVariantId, ...identity],
@@ -207,14 +213,25 @@ export function useVariantPriceLists(productVariantId: string | undefined) {
             (await api.query(marketsDocument, { id: productVariantId! }, headers))
                 .productVariantStoreListings,
         enabled,
-        placeholderData: undefined,
+        ...noPreviousData,
     });
     const readLists = ['ReadCatalog', 'ReadPriceList'];
     const globalLists = global && hasGlobalPermissions(readLists);
     return {
         entries,
         stores,
+        // The entries and Markets have loaded or failed, or this role does not read them.
+        settled: !isLoading && permissionsLoaded && !entries.isLoading && !stores.isLoading,
         scope,
+        isGlobal,
+        scopeLoading: isLoading,
+        activeMarket:
+            !isLoading &&
+            scope?.kind === 'STORE' &&
+            store?.id === scope.storeId &&
+            (!scope.marketCode || scope.marketCode === market?.code)
+                ? market
+                : undefined,
         canReadLists: globalLists || hasPermissions(readLists),
         listHeaders:
             globalLists || scope?.kind === 'GLOBAL'
@@ -249,11 +266,22 @@ export function usePriceOptions(
             return (await api.query(priceListListDocument, { options }, context.listHeaders)).priceLists;
         },
         enabled: enabled && context.canReadLists && !!context.entries.data,
-        placeholderData: undefined,
+        ...noPreviousData,
         getNextPageParam: (last, pages) => {
             const skip = pages.reduce((sum, page) => sum + page.items.length, 0);
             return last.items.length && skip < last.totalItems ? skip : undefined;
         },
     });
     return { ...query, lists: query.data?.pages.flatMap(page => page.items) ?? [] };
+}
+
+/**
+ * Whether every read that the price editor draws from has finished, or will not run for this
+ * role. The variant page waits for it, so the Price and tax card does not grow under the
+ * operator, and move the cards below it, when the prices arrive.
+ */
+export function useVariantPricesSettled(productVariantId: string | undefined) {
+    const context = useVariantPriceLists(productVariantId);
+    const options = usePriceOptions(context);
+    return !productVariantId || (context.settled && !options.isLoading);
 }

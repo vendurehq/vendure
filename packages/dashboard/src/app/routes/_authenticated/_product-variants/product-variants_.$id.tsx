@@ -1,4 +1,5 @@
 import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
+import { DetailPageSkeleton } from '@/vdb/components/layout/route-pending.js';
 import { applyControlProps } from '@/vdb/components/shared/apply-control-props.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
@@ -34,6 +35,7 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import type { DetailPageSkeletonLayout } from '@/vdb/framework/page/detail-page-skeleton.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
@@ -50,6 +52,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { useVariantPricesSettled } from '../_price-lists/hooks/use-variant-price-lists.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
@@ -69,8 +72,29 @@ import {
 import { findConflictingVariant } from './utils/combination-validation.js';
 import { getChangedStockLevels, StockLevelInput } from './utils/stock-levels.js';
 import { getSaleableStock, resolveEffectiveStockSettings } from './utils/stock-settings.js';
+import { savePricesThenVariant } from './utils/variant-price-save.js';
 
 const pageId = 'product-variant-detail';
+
+const pendingSkeleton: DetailPageSkeletonLayout = {
+    pageId,
+    blocks: [
+        { column: 'side', blockId: 'options', content: 'list', rows: 4, title: true },
+        // The assets are in the main-form card, under the name and SKU.
+        { column: 'main', blockId: 'main-form', media: true },
+        {
+            column: 'main',
+            blockId: 'custom-fields',
+            content: 'custom-fields',
+            entityType: 'ProductVariant',
+        },
+        { column: 'main', blockId: 'price-and-tax', rows: 2, title: true },
+        { column: 'main', blockId: 'stock', rows: 4, title: true },
+        { column: 'main', blockId: 'variant-stores', content: 'list', rows: 2, title: true },
+        { column: 'side', blockId: 'purchasable', content: 'list', rows: 1, title: true },
+        { column: 'side', blockId: 'facet-values', content: 'field', title: true },
+    ],
+};
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants_/$id')({
     component: ProductVariantDetailPage,
@@ -81,25 +105,7 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
             leading: [{ path: '/products', label: <Trans>Products</Trans> }],
             entityCrumbs: 2,
         },
-        pendingSkeleton: {
-            pageId,
-            blocks: [
-                { column: 'side', blockId: 'options', content: 'list', rows: 4, title: true },
-                // The assets are in the main-form card, under the name and SKU.
-                { column: 'main', blockId: 'main-form', media: true },
-                {
-                    column: 'main',
-                    blockId: 'custom-fields',
-                    content: 'custom-fields',
-                    entityType: 'ProductVariant',
-                },
-                { column: 'main', blockId: 'price-and-tax', rows: 2, title: true },
-                { column: 'main', blockId: 'stock', rows: 4, title: true },
-                { column: 'main', blockId: 'variant-stores', content: 'list', rows: 2, title: true },
-                { column: 'side', blockId: 'purchasable', content: 'list', rows: 1, title: true },
-                { column: 'side', blockId: 'facet-values', content: 'field', title: true },
-            ],
-        },
+        pendingSkeleton,
     },
     loader: detailPageRouteLoader({
         pageId,
@@ -131,6 +137,17 @@ type PriceInput = NonNullable<VariablesOf<typeof updateProductVariantDocument>['
 
 function ProductVariantDetailPage() {
     const { id } = Route.useParams();
+    // The price editor is in the Price and tax card, and its height depends on the prices.
+    // Keep the skeleton until they load, so the cards below do not move when they arrive.
+    // Once drawn, the page stays: a later reload of the prices shows in the editor.
+    const pricesSettled = useVariantPricesSettled(id === NEW_ENTITY_PATH ? undefined : id);
+    const [drawn, setDrawn] = useState<string>();
+    if (pricesSettled && drawn !== id) {
+        setDrawn(id);
+    }
+    if (!pricesSettled && drawn !== id) {
+        return <DetailPageSkeleton layout={pendingSkeleton} />;
+    }
     return <ProductVariantForm key={id} />;
 }
 
@@ -166,7 +183,7 @@ function ProductVariantForm() {
     const originalStockLevelsRef = useRef<StockLevelInput[] | undefined>(undefined);
 
     const pricesSaved = useRef(false);
-    const savingPrices = useRef(false);
+    const saving = useRef(false);
     const { form, submitHandler, entity, isPending, resetForm, refreshEntity } = useDetailPage({
         pageId,
         queryDocument: addCustomFields(productVariantDetailDocument, {
@@ -243,15 +260,12 @@ function ProductVariantForm() {
                       ? t`Prices saved. Other variant changes are unsaved.`
                       : t`Failed to update product variant`,
                 {
-                    description: err instanceof Error ? err.message : 'Unknown error',
+                    description: err instanceof Error ? err.message : t`Unknown error`,
                 },
             );
         },
     });
-    const priceEditor = useVariantPriceEditor(
-        creatingNewEntity ? undefined : params.id,
-        entity?.product.owner,
-    );
+    const [showPriceLists, setShowPriceLists] = useState(false);
     // A variant is owned by its Product. Others may set its per-Store values: prices and stock.
     const { isReadOnly: baseReadOnly, owner } = useEditableBaseData(entity?.product.owner, [
         'UpdateCatalog',
@@ -293,6 +307,14 @@ function ProductVariantForm() {
         'outOfStockThreshold',
     ]);
 
+    const priceEditor = useVariantPriceEditor(
+        creatingNewEntity ? undefined : params.id,
+        entity?.product.owner,
+        {
+            prices: entity?.prices,
+            taxCategoryId,
+        },
+    );
     const optionGroups = entity?.product.optionGroups ?? [];
 
     // Seed the per-group free-text values from the variant's currently assigned options
@@ -376,10 +398,7 @@ function ProductVariantForm() {
         } catch (err) {
             toast.error(
                 pricesSaved.current
-                    ? [
-                          t`Prices saved. Other variant changes are unsaved.`,
-                          t`Failed to create option in group "${group.name}"`,
-                      ].join(' ')
+                    ? t`Prices saved. Failed to create an option in group "${group.name}". Other variant changes are unsaved.`
                     : t`Failed to create option in group "${group.name}"`,
                 {
                     description: err instanceof Error ? err.message : t`Unknown error`,
@@ -458,48 +477,15 @@ function ProductVariantForm() {
         if (!entity || entity.id !== params.id || !canSubmit) {
             return;
         }
-        if (savingPrices.current) {
+        if (saving.current) {
             return;
         }
-        const savePrices = async () => {
-            if (!priceEditor.isDirty) {
-                return true;
-            }
-            savingPrices.current = true;
-            try {
-                if (!(await form.trigger()) || !(await priceEditor.save(variantDirty))) {
-                    return false;
-                }
-                if (!variantDirty) {
-                    toast.success(t`Successfully updated product variant`);
-                    void refreshEntity();
-                    return false;
-                }
-                pricesSaved.current = true;
-                return true;
-            } finally {
-                savingPrices.current = false;
-            }
-        };
-        // Nothing to resolve when no option was edited. Leaving `optionIds` out of the
-        // submission stops an unrelated edit, such as a price change, from reassigning
-        // the variant's options. A failed earlier save can leave other ids in the form, so
-        // restore the held ones.
-        if (!optionsDirty) {
-            if (!(await savePrices())) {
-                return;
-            }
-            form.setValue(
-                'optionIds',
-                entity.options.map(option => option.id),
-            );
-            submitHandler(event);
-            return;
-        }
-        const resolutions = optionGroups.map(group => ({
-            group,
-            resolution: resolveGroupOption(group, optionTextByGroup[group.id] ?? ''),
-        }));
+        const resolutions = optionsDirty
+            ? optionGroups.map(group => ({
+                  group,
+                  resolution: resolveGroupOption(group, optionTextByGroup[group.id] ?? ''),
+              }))
+            : [];
         // Enforce the same guards as the disabled Update button. Recomputed here (not read
         // from state) so a submit fired before the validation effect settles is still safe.
         if (resolutions.some(r => r.resolution.kind === 'empty')) {
@@ -517,27 +503,52 @@ function ProductVariantForm() {
                 return;
             }
         }
-        if (!(await savePrices())) {
-            return;
-        }
-        setIsSavingOptions(true);
-        try {
-            const finalOptionIds: string[] = [];
-            for (const { group, resolution } of resolutions) {
-                if (resolution.kind === 'existing') {
-                    finalOptionIds.push(resolution.id);
-                } else if (resolution.kind === 'new') {
-                    const created = await createOption(group, resolution.name);
-                    if (!created) {
-                        return;
+        // No option was edited. Submit the held options, so that an unrelated edit, such as
+        // a price change, cannot reassign them. A failed earlier save can leave other ids in
+        // the form.
+        const saveFields = () => {
+            form.setValue(
+                'optionIds',
+                entity.options.map(option => option.id),
+            );
+            return submitHandler(event);
+        };
+        const saveWithOptions = async () => {
+            setIsSavingOptions(true);
+            try {
+                const finalOptionIds: string[] = [];
+                for (const { group, resolution } of resolutions) {
+                    if (resolution.kind === 'existing') {
+                        finalOptionIds.push(resolution.id);
+                    } else if (resolution.kind === 'new') {
+                        const created = await createOption(group, resolution.name);
+                        if (!created) {
+                            return;
+                        }
+                        finalOptionIds.push(created.id);
                     }
-                    finalOptionIds.push(created.id);
                 }
+                form.setValue('optionIds', finalOptionIds, { shouldDirty: true, shouldValidate: true });
+                await submitHandler(event);
+            } finally {
+                setIsSavingOptions(false);
             }
-            form.setValue('optionIds', finalOptionIds, { shouldDirty: true, shouldValidate: true });
-            await submitHandler(event);
+        };
+        saving.current = true;
+        try {
+            await savePricesThenVariant({
+                prices: priceEditor,
+                variantDirty,
+                validate: () => form.trigger(),
+                pricesSaved,
+                onPricesSaved: () => {
+                    toast.success(t`Successfully updated product variant`);
+                    void refreshEntity();
+                },
+                saveVariant: optionsDirty ? saveWithOptions : saveFields,
+            });
         } finally {
-            setIsSavingOptions(false);
+            saving.current = false;
         }
     };
 
@@ -882,12 +893,18 @@ function ProductVariantForm() {
                             {!form.formState.isDirty && priceEditor.isDirty && (
                                 <NavigationConfirmation form={priceEditor.form} />
                             )}
-                            <VariantPriceLists editor={priceEditor} />
+                            {showPriceLists && <VariantPriceLists editor={priceEditor} />}
                             {taxCategoryField}
                         </div>
                     )}
                 </PageBlock>
-                {entity && <VariantPriceListsAnchor column="main" blockId="variant-price-lists" />}
+                {entity && (
+                    <VariantPriceListsAnchor
+                        column="main"
+                        blockId="variant-price-lists"
+                        onVisibilityChange={setShowPriceLists}
+                    />
+                )}
                 <PageBlock column="main" blockId="stock" title={<Trans>Stock</Trans>}>
                     <DetailFormGrid>
                         <FormFieldWrapper

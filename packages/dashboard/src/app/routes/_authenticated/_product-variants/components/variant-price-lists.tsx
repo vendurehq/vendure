@@ -15,16 +15,14 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/u
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { commonStates, StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { OverriddenFormComponent } from '@/vdb/framework/form-engine/overridden-form-component.js';
-import { getDashboardPageBlocks } from '@/vdb/framework/layout-engine/layout-extensions.js';
 import { type PageBlockProps } from '@/vdb/framework/layout-engine/page-layout.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { usePage } from '@/vdb/hooks/use-page.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { MoreHorizontal, Tags, TriangleAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
 import { Controller, useFormState } from 'react-hook-form';
 
 import {
@@ -35,19 +33,34 @@ import {
 import {
     canPriceProduct,
     comparePrices,
+    estimateMarket,
     inheritedPrice,
     isSharedDefault,
     marketReach,
     needsBasePrice,
     priceKey,
     readableList,
+    taxBasis,
+    type MarketReach,
 } from '../utils/variant-prices.js';
 
 import { AddVariantPrice } from './add-variant-price.js';
 import type { VariantPriceEditor } from './use-variant-price-editor.js';
+import { VariantPriceDetail } from './variant-price-detail.js';
 
-// Keep the old block position for extensions placing content before, after or instead of it.
-export function VariantPriceListsAnchor(_props: Readonly<Pick<PageBlockProps, 'column' | 'blockId'>>) {
+// Marks the `variant-price-lists` position for extension blocks that go before, after
+// or instead of the price editor. PageLayout decides, with its permission, shouldRender and
+// skeleton rules, whether this anchor renders. The editor in Price and tax shows only while
+// it does, so a replacement block hides it. The callback runs before paint.
+export function VariantPriceListsAnchor({
+    onVisibilityChange,
+}: Readonly<
+    Pick<PageBlockProps, 'column' | 'blockId'> & { onVisibilityChange: (visible: boolean) => void }
+>) {
+    useLayoutEffect(() => {
+        onVisibilityChange(true);
+        return () => onVisibilityChange(false);
+    }, [onVisibilityChange]);
     return null;
 }
 
@@ -77,20 +90,23 @@ function ListStatus({ list }: Readonly<{ list: VariantPriceList }>) {
     return null;
 }
 
-function TaxBasis({ list }: Readonly<{ list: VariantPriceList }>) {
-    if (list.pricesIncludeTax == null) return <Trans>Tax basis varies by Market</Trans>;
-    return list.pricesIncludeTax ? <Trans>Includes tax</Trans> : <Trans>Excludes tax</Trans>;
+function TaxBasis({ list, reach }: Readonly<{ list: VariantPriceList; reach: MarketReach }>) {
+    const includesTax = taxBasis(list, reach);
+    if (includesTax == null) return <Trans>Uses the Market’s tax setting</Trans>;
+    return includesTax ? <Trans>Includes tax</Trans> : <Trans>Excludes tax</Trans>;
 }
 
 function PriceField({
     editor,
     index,
+    reach,
     shared,
     tiered,
     compactMarket,
 }: Readonly<{
     editor: VariantPriceEditor;
     index: number;
+    reach: MarketReach;
     shared: boolean;
     tiered?: boolean;
     compactMarket?: string;
@@ -126,7 +142,12 @@ function PriceField({
     const store = editor.context.stores.data?.items.find(
         item => item.store.id === list.owner?.storeId,
     )?.store;
-    const name = t`${label} for ${list.name} (${store?.code ?? list.code}, ${list.currencyCode}), quantity ${minQuantity}`;
+    const ownerCode = store?.code ?? list.code;
+    const name = percent
+        ? t`Percentage off for ${list.name} (${ownerCode}, ${list.currencyCode}), quantity ${minQuantity}`
+        : t`Price for ${list.name} (${ownerCode}, ${list.currencyCode}), quantity ${minQuantity}`;
+    const priceField = editor.priceFields.get(priceKey(row));
+    const market = value != null ? estimateMarket(row, reach, editor.context.activeMarket) : undefined;
     const failed = editor.failed.get(priceKey(row));
     const inherited = row.remove && minQuantity === 1 && inheritedPrice(list, editor.rows);
     const fallback = inherited ? editor.amount(inherited) : undefined;
@@ -173,17 +194,8 @@ function PriceField({
                             <Controller
                                 control={editor.form.control}
                                 name={`rows.${index}.value`}
-                                render={({ field }) => (
-                                    <OverriddenFormComponent
-                                        fieldName={`prices.${index}.price`}
-                                        field={{
-                                            ...field,
-                                            name: `prices.${index}.price`,
-                                            value,
-                                            onChange: (next: number | null) =>
-                                                field.onChange(editor.formatValue(next, type)),
-                                        }}
-                                    >
+                                render={({ field }) => {
+                                    const input = (
                                         <InputGroup>
                                             <InputGroupInput
                                                 {...field}
@@ -191,13 +203,14 @@ function PriceField({
                                                 aria-label={name}
                                                 aria-invalid={value === undefined || !!failed}
                                                 aria-describedby={
-                                                    compactMarket ? `${fieldId}-tax` : undefined
+                                                    compactMarket || market ? `${fieldId}-tax` : undefined
                                                 }
                                                 inputMode="decimal"
                                                 className="tabular-nums"
                                                 onBlur={() => {
-                                                    if (value !== undefined)
+                                                    if (value !== undefined) {
                                                         field.onChange(editor.formatValue(value, type));
+                                                    }
                                                     field.onBlur();
                                                 }}
                                             />
@@ -205,8 +218,23 @@ function PriceField({
                                                 {percent ? t`% off` : list.currencyCode}
                                             </InputGroupAddon>
                                         </InputGroup>
-                                    </OverriddenFormComponent>
-                                )}
+                                    );
+                                    if (!priceField) return input;
+                                    return (
+                                        <OverriddenFormComponent
+                                            fieldName={priceField}
+                                            field={{
+                                                ...field,
+                                                name: priceField,
+                                                value,
+                                                onChange: (next: number | null) =>
+                                                    field.onChange(editor.formatValue(next, type)),
+                                            }}
+                                        >
+                                            {input}
+                                        </OverriddenFormComponent>
+                                    );
+                                }}
                             />
                         )}
                         {!allowed ? (
@@ -230,7 +258,7 @@ function PriceField({
                                             type="button"
                                             size="icon-sm"
                                             variant="ghost"
-                                            aria-label={`${t`More actions`} · ${name}`}
+                                            aria-label={t`More actions for ${name}`}
                                         />
                                     }
                                 >
@@ -271,9 +299,21 @@ function PriceField({
                             </DropdownMenu>
                         )}
                     </div>
-                    {compactMarket && (
+                    {(compactMarket || market) && (
                         <FieldDescription id={`${fieldId}-tax`}>
-                            <TaxBasis list={list} />
+                            {compactMarket && <TaxBasis list={list} reach={reach} />}
+                            {/* Its own line: the estimate replaces a skeleton when the tax
+                                rates load, and must not rewrap the line before it. */}
+                            {market && (
+                                <span className="block">
+                                    <VariantPriceDetail
+                                        priceIncludesTax={list.pricesIncludeTax ?? market.pricesIncludeTax}
+                                        price={value}
+                                        currencyCode={list.currencyCode}
+                                        taxCategoryId={editor.taxCategoryId}
+                                    />
+                                </span>
+                            )}
                         </FieldDescription>
                     )}
                     {value === undefined && (
@@ -321,12 +361,13 @@ function ListPrices({
     const { hasPermissions, hasGlobalPermissions } = usePermissions();
     const { formatCurrency } = useLocalFormat();
     const { context, rows } = editor;
-    const { names, complete } = marketReach(
+    const reach = marketReach(
         list,
         context.stores.data,
         hasGlobalPermissions(['ReadCatalog', 'ReadProduct']),
         rows,
     );
+    const { names, complete } = reach;
     if (compactMarket) {
         return (
             <section data-testid="variant-price-list">
@@ -334,6 +375,7 @@ function ListPrices({
                     key={editor.revision}
                     editor={editor}
                     index={indexes[0]}
+                    reach={reach}
                     shared={false}
                     compactMarket={compactMarket}
                 />
@@ -352,17 +394,28 @@ function ListPrices({
     const adjustment = list.percentageAdjustment;
     const percentage = entries.some(({ row }) => row.type === 'PERCENTAGE_DISCOUNT') || adjustment != null;
     const fixed = !percentage || entries.some(({ row }) => row.type === 'FIXED_PRICE');
-    const audience = list.targets
-        .map(({ type, targetId }) => {
-            if (type === 'public') return t`Public`;
-            if (type === 'customerGroup')
-                return `${t`Customer group`} · ${audiences.groups.get(targetId ?? '') ?? targetId}`;
-            if (type === 'customer') return `${t`Customer`} · ${targetId}`;
-            if (type === 'salesChannel')
-                return `${t`Sales channel`} · ${audiences.channels.get(targetId ?? '') ?? targetId}`;
-            return `${type} ${targetId ?? ''}`;
-        })
-        .join(', ');
+    const audience = list.targets.map(({ type, targetId }, index) => {
+        const id = targetId ?? '';
+        const value =
+            type === 'customerGroup'
+                ? (audiences.groups.get(id) ?? id)
+                : type === 'salesChannel'
+                  ? (audiences.channels.get(id) ?? id)
+                  : id;
+        const labels: Record<string, string> = {
+            public: t`Public`,
+            customerGroup: t`Customer group`,
+            customer: t`Customer`,
+            salesChannel: t`Sales channel`,
+        };
+        return (
+            <Fragment key={`${type}:${id}`}>
+                {index > 0 && ', '}
+                {labels[type] ?? type}
+                {value && <> · {value}</>}
+            </Fragment>
+        );
+    });
 
     return (
         <section
@@ -407,7 +460,7 @@ function ListPrices({
                     )}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                    {fixed && <TaxBasis list={list} />}
+                    {fixed && <TaxBasis list={list} reach={reach} />}
                     {fixed && percentage && ' · '}
                     {percentage && <Trans>Discounts use the base price’s tax basis</Trans>}
                 </p>
@@ -451,6 +504,7 @@ function ListPrices({
                         key={`${editor.revision}:${priceKey(row)}`}
                         editor={editor}
                         index={index}
+                        reach={reach}
                         shared={shared}
                         tiered={entries.length > 1 || row.minQuantity > 1}
                     />
@@ -493,7 +547,6 @@ function singleMarket(editor: VariantPriceEditor, list: VariantPriceList) {
 
 export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEditor }>) {
     const { t } = useLingui();
-    const page = usePage();
     const { hasPermissions } = usePermissions();
     const { entries, canReadLists } = editor.context;
     const options = usePriceOptions(editor.context);
@@ -505,18 +558,6 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
                   readableList(list, editor.context.scope),
               ),
     );
-    const replaced = getDashboardPageBlocks(page.pageId ?? '').some(block => {
-        const { blockId, order } = block.location.position;
-        const permissions = block.requiresPermission ?? [];
-        return (
-            blockId === 'variant-price-lists' &&
-            order === 'replace' &&
-            !!block.component &&
-            (typeof block.shouldRender !== 'function' || block.shouldRender(page)) &&
-            hasPermissions(Array.isArray(permissions) ? permissions : [permissions])
-        );
-    });
-    if (replaced) return null;
     if (editor.changedScope && editor.isDirty) {
         return (
             <ErrorState size="sm" title={t`Return to the previous scope to finish your price changes.`}>

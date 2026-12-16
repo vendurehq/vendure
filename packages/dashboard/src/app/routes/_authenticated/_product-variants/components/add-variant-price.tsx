@@ -26,8 +26,7 @@ import { Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { usePriceOptions, type VariantPriceList } from '../../_price-lists/hooks/use-variant-price-lists.js';
-import { priceListFieldRules } from '../../_price-lists/utils/price-list-input.js';
-import { canPriceProduct, type PriceRow } from '../utils/variant-prices.js';
+import { allowsPercentage, canPriceProduct, MAX_QUANTITY, type PriceRow } from '../utils/variant-prices.js';
 
 import type { VariantPriceEditor } from './use-variant-price-editor.js';
 
@@ -43,16 +42,9 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
     const options = usePriceOptions(editor.context, debounced, open);
     const lists = search === debounced ? options.lists : [];
     const min = Number(quantity);
-    const duplicate = list && editor.rows.some(row => row.list.id === list.id && row.minQuantity === min);
-    const valid =
-        list &&
-        !duplicate &&
-        Number.isInteger(min) &&
-        min > 0 &&
-        min <= 2147483647 &&
-        editor.canEdit(list, min);
-    const allowPercentage =
-        list && priceListFieldRules({ ownerKind: list.owner?.kind, isBase: list.isBase }).percentageEntries;
+    const duplicate = !!list && editor.hasTier(list, min);
+    const valid = !!list && editor.canAdd(list, min, type);
+    const allowPercentage = !!list && allowsPercentage(list);
 
     function select(next: VariantPriceList | null) {
         setList(next);
@@ -123,10 +115,7 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
                                             editor.context.stores.data,
                                         ) &&
                                         editor.canEdit(item, 1) &&
-                                        (editor.canEdit(item, 2) ||
-                                            !editor.rows.some(
-                                                row => row.list.id === item.id && row.minQuantity === 1,
-                                            ));
+                                        (editor.canEdit(item, 2) || !editor.hasTier(item, 1));
                                     return (
                                         <ComboboxItem key={item.id} value={item} disabled={!allowed}>
                                             <span className="min-w-0 break-words">
@@ -171,6 +160,7 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
                             id="variant-price-quantity"
                             type="number"
                             min={1}
+                            max={MAX_QUANTITY}
                             step={1}
                             value={quantity}
                             onChange={event => setQuantity(event.target.value)}
@@ -205,9 +195,8 @@ export function AddVariantPrice({ editor }: Readonly<{ editor: VariantPriceEdito
                         type="button"
                         disabled={!valid}
                         onClick={() => {
-                            if (list && valid) {
+                            if (list && editor.add(list, min, type)) {
                                 added.current = true;
-                                editor.add(list, min, type);
                                 setOpen(false);
                             }
                         }}

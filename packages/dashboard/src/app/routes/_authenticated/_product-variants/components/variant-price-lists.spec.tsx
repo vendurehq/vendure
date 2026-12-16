@@ -4,10 +4,12 @@ import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/re
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     loadVariantPrices,
+    useVariantPricesSettled,
     type VariantPriceList,
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
 import {
@@ -15,16 +17,23 @@ import {
     upsertPriceListEntriesDocument,
 } from '../../_price-lists/price-lists.graphql.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
+import { MAX_QUANTITY } from '../utils/variant-prices.js';
 
 import { useVariantPriceEditor, type VariantPriceEditor } from './use-variant-price-editor.js';
 import { VariantPriceLists } from './variant-price-lists.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { query, mutate, error, role } = vi.hoisted(() => ({
+interface Override {
+    fieldName: string;
+    field: { value: unknown; onChange: (value: number | null) => void };
+}
+
+const { query, mutate, error, role, overrides } = vi.hoisted(() => ({
     query: vi.fn(),
     mutate: vi.fn(),
     error: vi.fn(),
+    overrides: [] as Override[],
     role: {
         global: true,
         required: false,
@@ -32,6 +41,8 @@ const { query, mutate, error, role } = vi.hoisted(() => ({
         storeId: 'eu',
         customFields: false,
         productOnly: false,
+        market: undefined as Record<string, unknown> | undefined,
+        prices: undefined as Array<{ currencyCode: string }> | undefined,
     },
 }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query, mutate }, WITHOUT_SCOPE_HEADERS: { global: '1' } }));
@@ -40,6 +51,10 @@ vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: () => ({ user: { id: 'edito
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
         scope: { kind: 'STORE', storeId: role.storeId },
+        store: { id: role.storeId },
+        market: role.market,
+        isGlobal: false,
+        isLoading: false,
         stores: { items: [{ id: 'eu', code: 'Europe' }] },
         sellers: { items: [] },
     }),
@@ -88,7 +103,10 @@ vi.mock('@/vdb/components/shared/custom-fields-form.js', async () => {
 vi.mock('@/vdb/hooks/use-page.js', () => ({ usePage: () => ({ pageId: 'product-variant-detail' }) }));
 vi.mock('@/vdb/framework/layout-engine/layout-extensions.js', () => ({ getDashboardPageBlocks: () => [] }));
 vi.mock('@/vdb/framework/form-engine/overridden-form-component.js', () => ({
-    OverriddenFormComponent: ({ children }: { children: ReactNode }) => children,
+    OverriddenFormComponent: (props: Override & { children: ReactNode }) => {
+        overrides.push(props);
+        return props.children;
+    },
 }));
 vi.mock('@tanstack/react-router', async importOriginal => ({
     ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -118,9 +136,22 @@ const base: VariantPriceList = {
 const shared = { ...base, id: 'shared', name: 'Default', code: 'default-eur', owner: product, isBase: false };
 const local = { ...base, id: 'at', name: 'Austria', code: 'austria', marketIds: ['at'], isBase: false };
 const markets = [
-    { id: 'de', code: 'DE', currencyCode: 'EUR' },
-    { id: 'at', code: 'AT', currencyCode: 'EUR' },
+    { id: 'de', code: 'DE', currencyCode: 'EUR', pricesIncludeTax: false },
+    { id: 'at', code: 'AT', currencyCode: 'EUR', pricesIncludeTax: true },
 ];
+const taxRates = {
+    totalItems: 1,
+    items: [
+        {
+            id: 'de-standard',
+            value: 19,
+            enabled: true,
+            customerGroup: null,
+            zone: { id: 'de-zone' },
+            category: { id: 'standard' },
+        },
+    ],
+};
 function entry(priceList: VariantPriceList, price: number, minQuantity = 1) {
     return {
         id: priceList.id + '-' + minQuantity,
@@ -148,7 +179,10 @@ describe('variant price editor', () => {
             storeId: 'eu',
             customFields: false,
             productOnly: false,
+            market: undefined,
+            prices: undefined,
         });
+        overrides.length = 0;
         container = document.createElement('div');
         document.body.append(container);
         root = createRoot(container);
@@ -167,11 +201,14 @@ describe('variant price editor', () => {
     });
 
     function Editor() {
-        editor = useVariantPriceEditor('variant', product);
+        editor = useVariantPriceEditor('variant', product, {
+            prices: role.prices,
+            taxCategoryId: 'standard',
+        });
         return <VariantPriceLists editor={editor} />;
     }
 
-    async function render(
+    function seed(
         entries: ReturnType<typeof entry>[],
         lists = [base],
         reach = markets,
@@ -196,7 +233,17 @@ describe('variant price editor', () => {
             customerGroups: { items: [{ id: 'retailers', name: 'Retailers' }] },
             salesChannels: { items: [] },
             productVariant: { priceListEntries: { items: entries, totalItems: entries.length } },
+            taxRates,
         }));
+    }
+
+    async function render(
+        entries: ReturnType<typeof entry>[],
+        lists = [base],
+        reach = markets,
+        marketCount = reach.length,
+    ) {
+        seed(entries, lists, reach, marketCount);
         await act(async () => {
             root.render(
                 <QueryClientProvider client={client}>
@@ -477,5 +524,186 @@ describe('variant price editor', () => {
             query.mockResolvedValueOnce(page(items.slice(0, 50))).mockResolvedValueOnce(page(invalid));
             await expect(loadVariantPrices('variant', headers)).rejects.toThrow();
         }
+    });
+
+    it('draws cached prices in its first frame, with no loading state for the next frame to replace', () => {
+        seed([entry(base, 10000)], [base], [markets[0]]);
+        const markup = renderToStaticMarkup(
+            <QueryClientProvider client={client}>
+                <I18nProvider i18n={i18n}>
+                    <Editor />
+                </I18nProvider>
+            </QueryClientProvider>,
+        );
+        expect(markup).toContain('data-testid="variant-price-lists"');
+        expect(markup).toContain('value="100.00"');
+    });
+
+    it('settles once the entries, Markets and price lists have loaded, in any order', async () => {
+        const responses: Record<string, unknown> = {
+            entries: { productVariant: { priceListEntries: { items: [entry(base, 10000)], totalItems: 1 } } },
+            markets: {
+                productVariantStoreListings: {
+                    totalItems: 1,
+                    items: [
+                        {
+                            status: 'LISTED',
+                            sellerListings: [],
+                            store: {
+                                id: 'eu',
+                                code: 'Europe',
+                                markets: { totalItems: 1, items: [markets[0]] },
+                            },
+                        },
+                    ],
+                },
+            },
+            lists: { priceLists: { items: [base], totalItems: 1 } },
+        };
+        let settled: boolean | undefined;
+        function Gate() {
+            settled = useVariantPricesSettled('variant');
+            return null;
+        }
+        // The price lists are read after the entries.
+        for (const order of [
+            ['entries', 'markets', 'lists'],
+            ['markets', 'entries', 'lists'],
+            ['entries', 'lists', 'markets'],
+        ]) {
+            act(() => root.unmount());
+            root = createRoot(container);
+            client.clear();
+            const pending = new Map<string, () => void>();
+            query.mockImplementation(
+                (_document: unknown, variables: { id?: string; options?: unknown }) =>
+                    new Promise(resolve => {
+                        const kind = variables.id ? (variables.options ? 'entries' : 'markets') : 'lists';
+                        pending.set(kind, () => resolve(responses[kind]));
+                    }),
+            );
+            await act(async () => {
+                root.render(
+                    <QueryClientProvider client={client}>
+                        <Gate />
+                    </QueryClientProvider>,
+                );
+            });
+            for (const kind of order) {
+                expect(settled).toBe(false);
+                await waitFor(() => expect(pending.has(kind)).toBe(true));
+                await act(async () => pending.get(kind)!());
+            }
+            await waitFor(() => expect(settled).toBe(true));
+        }
+    });
+
+    it('estimates the gross price of the Store’s only Market on the edit page, from the draft', async () => {
+        const inherit = { ...base, pricesIncludeTax: null };
+        role.market = { ...markets[0], defaultTaxZone: { id: 'de-zone' } };
+        await render([entry(inherit, 4900)], [inherit], [markets[0]]);
+        // The list follows DE, which excludes tax.
+        expect(screen.getByText('Excludes tax')).toBeTruthy();
+        await waitFor(() => expect(screen.getByText(/including 19% tax/)).toBeTruthy());
+        expect(screen.getByText(/58\.31/)).toBeTruthy();
+        await enter(/Price for Regular/, '100');
+        expect(screen.getByText(/119\.00/)).toBeTruthy();
+        await enter(/Price for Regular/, '');
+        expect(screen.queryByText(/including 19% tax/)).toBeNull();
+    });
+
+    it('does not apply the active Market’s tax rate to a price for another Market', async () => {
+        role.market = { ...markets[1], defaultTaxZone: { id: 'at-zone' } };
+        await render([entry({ ...base, pricesIncludeTax: null }, 4900)], [base], [markets[0]]);
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toBeTruthy();
+        expect(screen.queryByText(/Estimated|Tax estimate/)).toBeNull();
+    });
+
+    it('shows no single-Market estimate on an unlocked price that DE and AT share, and no tax basis they disagree on', async () => {
+        const inherit = { ...base, pricesIncludeTax: null };
+        role.market = { ...markets[0], defaultTaxZone: { id: 'de-zone' } };
+        await render([entry(inherit, 4900)], [inherit]);
+        expect(screen.getByText('Uses the Market’s tax setting')).toBeTruthy();
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Edit shared price' }));
+        });
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toBeTruthy();
+        expect(screen.queryByText(/Estimated|Tax estimate/)).toBeNull();
+    });
+
+    it('names the inherited tax basis of a tier when its only Market is known', async () => {
+        const inherit = { ...base, pricesIncludeTax: null };
+        await render([entry(inherit, 4500, 5)], [inherit], [markets[0]]);
+        expect(screen.getByText('Excludes tax')).toBeTruthy();
+        expect(screen.queryByText(/Market’s tax setting/)).toBeNull();
+    });
+
+    it('offers the legacy price field to extensions only for the stored base price it maps to', async () => {
+        role.global = false;
+        role.prices = [{ currencyCode: 'USD' }, { currencyCode: 'EUR' }];
+        await render([entry(local, 10900), entry(base, 10000), entry(base, 9000, 10)], [base], [markets[1]]);
+        expect(new Set(overrides.map(({ fieldName }) => fieldName))).toEqual(new Set(['prices.1.price']));
+        const latest = () => overrides.filter(({ fieldName }) => fieldName === 'prices.1.price').at(-1)!;
+        expect(latest().field.value).toBe(10000);
+        // An extension clears the amount: blank stays invalid, it never becomes zero.
+        await act(async () => latest().field.onChange(null));
+        expect(editor.valid).toBe(false);
+        expect(latest().field.value).toBeUndefined();
+        await act(async () => latest().field.onChange(0));
+        expect(editor.valid).toBe(true);
+        expect(screen.getByRole('textbox', { name: /Price for Regular.*quantity 1$/ })).toHaveProperty(
+            'value',
+            '0.00',
+        );
+    });
+
+    it('adds a tier once per list and quantity, within the integer column, and percentages only where allowed', async () => {
+        await render([entry(local, 10900)], [], [markets[1]]);
+        expect(editor.canAdd(local, 1)).toBe(false);
+        for (const quantity of [0, 1.5, MAX_QUANTITY + 1]) {
+            expect(editor.canAdd(local, quantity)).toBe(false);
+        }
+        expect(editor.canAdd(local, MAX_QUANTITY)).toBe(true);
+        expect(editor.canAdd(base, 5, 'PERCENTAGE_DISCOUNT')).toBe(false);
+        expect(editor.canAdd(shared, 5, 'PERCENTAGE_DISCOUNT')).toBe(false);
+        let added = false;
+        await act(async () => {
+            added = editor.add(base, 5, 'PERCENTAGE_DISCOUNT');
+        });
+        expect(added).toBe(false);
+        await act(async () => {
+            added = editor.add(local, 5, 'PERCENTAGE_DISCOUNT');
+        });
+        expect(added).toBe(true);
+        await act(async () => {
+            added = editor.add(local, 5);
+        });
+        expect(added).toBe(false);
+        expect(editor.rows.map(({ list, minQuantity, type }) => [list.id, minQuantity, type])).toEqual([
+            ['at', 1, 'FIXED_PRICE'],
+            ['at', 5, 'PERCENTAGE_DISCOUNT'],
+        ]);
+    });
+
+    it('removes a Store base price through the variant mutation with its stored amount', async () => {
+        role.global = false;
+        role.productOnly = true;
+        await render([entry(base, 10000), entry(local, 10900)], [], [markets[1]]);
+        await act(async () => {
+            editor.form.setValue('rows.0.remove', true, { shouldDirty: true });
+        });
+        mutate.mockResolvedValueOnce({ updateProductVariants: [{ id: 'variant' }] });
+        // The refetch after the save returns what the server now holds.
+        seed([entry(local, 10900)], [], [markets[1]]);
+        await save();
+        expect(mutate).toHaveBeenCalledExactlyOnceWith(
+            updateProductVariantDocument,
+            {
+                input: { id: 'variant', prices: [{ currencyCode: 'EUR', price: 10000, delete: true }] },
+            },
+            expect.anything(),
+        );
+        expect(editor.rows.map(row => row.list.id)).toEqual(['at']);
+        expect(editor.isDirty).toBe(false);
     });
 });

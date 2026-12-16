@@ -282,7 +282,6 @@ test.describe('price lists', () => {
         await expect(list.getRows().filter({ hasText: 'base-usd' })).toHaveCount(1);
     });
 
-    // OSS-1997 — edit the Store's EUR base once, alongside the contract tier.
     test("shows the variant's prices across Markets on the variant page", async ({ page }) => {
         await page.goto(`/product-variants/${variantId}`);
         const block = page.getByTestId('variant-price-lists');
