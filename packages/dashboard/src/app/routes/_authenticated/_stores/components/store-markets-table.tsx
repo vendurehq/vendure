@@ -55,7 +55,7 @@ export function StoreMarketsTable({
                             );
                             return (
                                 <TableRow key={market.id} className="group/row">
-                                    <TableCell className="whitespace-normal wrap-anywhere">
+                                    <TableCell className="whitespace-normal break-words">
                                         <DataTableRowLink
                                             render={
                                                 <Link
@@ -78,7 +78,7 @@ export function StoreMarketsTable({
                                             )}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="whitespace-normal wrap-anywhere">
+                                    <TableCell className="whitespace-normal break-words">
                                         {market.countries.length ? (
                                             market.countries.map(country => country.name).join(', ')
                                         ) : (
@@ -90,7 +90,7 @@ export function StoreMarketsTable({
                                             </div>
                                         )}
                                     </TableCell>
-                                    <TableCell className="whitespace-normal wrap-anywhere">
+                                    <TableCell className="whitespace-normal break-words">
                                         {market.pricesIncludeTax ? (
                                             <Trans>Included</Trans>
                                         ) : (
@@ -101,7 +101,7 @@ export function StoreMarketsTable({
                                             {market.defaultTaxZone?.name ?? <Trans>No tax zone</Trans>}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="whitespace-normal wrap-anywhere">
+                                    <TableCell className="whitespace-normal break-words">
                                         {connected.map(channel => channel.code).join(', ')}
                                         {channels.complete ? (
                                             !connected.length && <Trans>No channel allows this Market</Trans>

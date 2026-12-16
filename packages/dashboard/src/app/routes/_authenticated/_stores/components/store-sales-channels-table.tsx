@@ -52,7 +52,7 @@ export function StoreSalesChannelsTable({
                     <TableBody>
                         {channels.items.map(channel => (
                             <TableRow key={channel.id} className="group/row">
-                                <TableCell className="whitespace-normal wrap-anywhere">
+                                <TableCell className="whitespace-normal break-words">
                                     <DataTableRowLink
                                         render={
                                             <Link
@@ -71,12 +71,12 @@ export function StoreSalesChannelsTable({
                                         </div>
                                     )}
                                 </TableCell>
-                                <TableCell className="whitespace-normal wrap-anywhere">
+                                <TableCell className="whitespace-normal break-words">
                                     {channelDefault(channel, defaultMarket)?.code ?? (
                                         <Trans>First allowed Market</Trans>
                                     )}
                                 </TableCell>
-                                <TableCell className="whitespace-normal wrap-anywhere">
+                                <TableCell className="whitespace-normal break-words">
                                     {channel.allowedMarkets.length ? (
                                         channel.allowedMarkets.map(market => market.code).join(', ')
                                     ) : (
