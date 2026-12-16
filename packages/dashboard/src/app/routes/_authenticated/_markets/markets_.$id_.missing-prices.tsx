@@ -320,12 +320,12 @@ function PreviewNote({ preview }: Readonly<{ preview: ReturnType<typeof useBuyer
     }
     if (preview.failed) {
         return (
-            <p>
-                <Trans>Could not check the buyer prices.</Trans>{' '}
-                <Button variant="link" size="sm" className="h-auto p-0" onClick={preview.retry}>
-                    <Trans>Try again</Trans>
-                </Button>
-            </p>
+            <ErrorState
+                size="compact"
+                icon={<TriangleAlert />}
+                title={<Trans>Could not check the buyer prices</Trans>}
+                onRetry={preview.retry}
+            />
         );
     }
     if (!preview.channelCode) {
