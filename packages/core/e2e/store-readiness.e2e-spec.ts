@@ -1225,4 +1225,111 @@ describe('storeReadiness', () => {
             await adminClient.asSuperAdmin();
         }
     });
+
+    it('allows a multi-Store admin with ReadSettings to call storeReadiness headerless for covered Stores only', async () => {
+        const { zones } = await adminClient.query(gql`
+            query {
+                zones(options: { take: 1 }) {
+                    items {
+                        id
+                    }
+                }
+            }
+        `);
+        const zoneId = zones.items[0].id;
+        const { storeId: coveredA } = await createStore(adminClient, {
+            code: 'readiness-covered-a',
+            token: 'readiness-covered-a-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultTaxZoneId: zoneId,
+            defaultShippingZoneId: zoneId,
+        });
+        const { storeId: coveredB } = await createStore(adminClient, {
+            code: 'readiness-covered-b',
+            token: 'readiness-covered-b-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultTaxZoneId: zoneId,
+            defaultShippingZoneId: zoneId,
+        });
+        const { storeId: uncovered } = await createStore(adminClient, {
+            code: 'readiness-uncovered',
+            token: 'readiness-uncovered-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultTaxZoneId: zoneId,
+            defaultShippingZoneId: zoneId,
+        });
+
+        adminClient.setSalesChannelToken(null);
+        adminClient.setChannelToken(null);
+        const { createRole } = await adminClient.query(
+            gql`
+                mutation ($input: CreateRoleInput!) {
+                    createRole(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    code: 'multi-store-read-settings',
+                    description: 'Read settings on two stores',
+                    permissions: ['ReadSettings'],
+                },
+            },
+        );
+        await adminClient.query(
+            gql`
+                mutation ($input: CreateAdministratorInput!) {
+                    createAdministrator(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    firstName: 'MultiStore',
+                    lastName: 'Ops',
+                    emailAddress: 'multi-store-readiness@example.test',
+                    password: 'test',
+                    roleAssignments: [
+                        { roleId: createRole.id, scope: storeScope(coveredA) },
+                        { roleId: createRole.id, scope: storeScope(coveredB) },
+                    ],
+                },
+            },
+        );
+
+        await adminClient.asUserWithCredentials('multi-store-readiness@example.test', 'test');
+        adminClient.setStoreHeader(undefined);
+        adminClient.setSellerHeader(undefined);
+        adminClient.setSalesChannelToken(null);
+        adminClient.setChannelToken(null);
+        try {
+            const report = await check();
+            const reportedStoreIds = new Set(
+                report.findings.map(f => f.storeId).filter((id): id is string => id != null),
+            );
+            expect(reportedStoreIds.has(coveredA)).toBe(true);
+            expect(reportedStoreIds.has(coveredB)).toBe(true);
+            expect(reportedStoreIds.has(uncovered)).toBe(false);
+
+            const singleReport = await check([coveredA]);
+            expect(singleReport.findings.some(f => f.storeId === coveredA)).toBe(true);
+            expect(singleReport.findings.some(f => f.storeId === coveredB)).toBe(false);
+
+            await expect(check([uncovered])).rejects.toThrow(/not currently authorized/);
+
+            await adminClient.asAnonymousUser();
+            await expect(check()).rejects.toThrow(/not currently authorized/);
+        } finally {
+            await adminClient.asSuperAdmin();
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        }
+    });
 });

@@ -1054,4 +1054,147 @@ describe('Store Admin API', () => {
             }
         });
     });
+
+    describe('Headerless @Allow(Permission.Authenticated) for multi-scope administrators', () => {
+        const ACTIVE_SCOPE_QUERY = gql`
+            query {
+                activeScope {
+                    isGlobal
+                    store {
+                        id
+                    }
+                    seller {
+                        id
+                    }
+                }
+            }
+        `;
+        const GLOBAL_SETTINGS_QUERY = gql`
+            query {
+                globalSettings {
+                    id
+                    availableLanguages
+                }
+            }
+        `;
+        const GET_SETTINGS_STORE_VALUES = gql`
+            query {
+                getSettingsStoreValues(keys: [])
+            }
+        `;
+        const ORDERS_QUERY = gql`
+            query {
+                orders(options: { take: 1 }) {
+                    totalItems
+                }
+            }
+        `;
+        const PRODUCTS_QUERY = gql`
+            query {
+                products(options: { take: 1 }) {
+                    totalItems
+                }
+            }
+        `;
+        const UPDATE_GLOBAL_SETTINGS = gql`
+            mutation {
+                updateGlobalSettings(input: { availableLanguages: [en] }) {
+                    ... on GlobalSettings {
+                        id
+                    }
+                }
+            }
+        `;
+
+        it('allows a multi-Store admin (no global role) to query Authenticated endpoints headerless while denying domain queries', async () => {
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'multi-store-ops',
+                    description: 'Multi-store ops',
+                    permissions: [Permission.ReadSettings, Permission.ReadOrder, Permission.ReadProduct],
+                },
+            });
+            await createAdmin('multi-store-ops', [
+                { roleId: createRole.id, scope: storeScope(storeA.storeId) },
+                { roleId: createRole.id, scope: storeScope(storeB.storeId) },
+            ]);
+            await adminClient.asUserWithCredentials('multi-store-ops@stores.test', PASSWORD);
+            adminClient.setStoreHeader(undefined);
+            adminClient.setSellerHeader(undefined);
+            adminClient.setChannelToken(null);
+            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+
+            const { stores } = await adminClient.query(storesDocument);
+            expect(stores.items.map(s => s.id).sort()).toEqual([storeA.storeId, storeB.storeId].sort());
+
+            const { store: covered } = await adminClient.query(storeDocument, { id: storeA.storeId });
+            expect(covered?.id).toBe(storeA.storeId);
+            const { store: uncovered } = await adminClient.query(storeDocument, { id: 'T_1' });
+            expect(uncovered).toBeNull();
+
+            const { activeScope } = await adminClient.query(ACTIVE_SCOPE_QUERY);
+            expect(activeScope).toEqual({ isGlobal: false, store: null, seller: null });
+
+            const { globalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
+            expect(globalSettings.id).toBeDefined();
+
+            const { getSettingsStoreValues } = await adminClient.query(GET_SETTINGS_STORE_VALUES);
+            expect(getSettingsStoreValues).toEqual({});
+
+            // Store-scoped domain queries and global mutations MUST still be denied headerless
+            await expect(adminClient.query(ORDERS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(PRODUCTS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(UPDATE_GLOBAL_SETTINGS)).rejects.toThrow(NOT_AUTHORIZED);
+        });
+
+        it('allows a multi-Seller admin (no global or Store role) to query Authenticated endpoints headerless while denying domain queries', async () => {
+            const { createSeller } = await adminClient.query(gql`
+                mutation {
+                    createSeller(input: { name: "Second Seller" }) {
+                        id
+                    }
+                }
+            `);
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'multi-seller-ops',
+                    description: 'Multi-seller ops',
+                    permissions: [Permission.ReadCatalog],
+                },
+            });
+            await createAdmin('multi-seller-ops', [
+                { roleId: createRole.id, scope: sellerScope(sellerId) },
+                { roleId: createRole.id, scope: sellerScope(createSeller.id) },
+            ]);
+            await adminClient.asUserWithCredentials('multi-seller-ops@stores.test', PASSWORD);
+            adminClient.setStoreHeader(undefined);
+            adminClient.setSellerHeader(undefined);
+            adminClient.setChannelToken(null);
+            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+
+            const { stores } = await adminClient.query(storesDocument);
+            expect(stores.totalItems).toBe(0);
+
+            const { activeScope } = await adminClient.query(ACTIVE_SCOPE_QUERY);
+            expect(activeScope).toEqual({ isGlobal: false, store: null, seller: null });
+
+            const { globalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
+            expect(globalSettings.id).toBeDefined();
+
+            await expect(adminClient.query(ORDERS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(PRODUCTS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+        });
+
+        it('still denies unauthenticated requests to Authenticated endpoints', async () => {
+            await adminClient.asAnonymousUser();
+            adminClient.setStoreHeader(undefined);
+            adminClient.setSellerHeader(undefined);
+            adminClient.setChannelToken(null);
+            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+
+            await expect(adminClient.query(storesDocument)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(ACTIVE_SCOPE_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(GLOBAL_SETTINGS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+        });
+    });
 });

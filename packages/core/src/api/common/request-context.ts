@@ -17,7 +17,12 @@ import {
     TRANSACTION_MANAGER_KEY,
 } from '../../common/constants';
 import { InternalServerError } from '../../common/error/errors';
-import { holdsAllPermissions, holdsAnyPermission, PermissionTarget } from '../../common/permission-coverage';
+import {
+    holdsAllPermissions,
+    holdsAnyPermission,
+    holdsPermissionInAnyScope,
+    PermissionTarget,
+} from '../../common/permission-coverage';
 import { PermissionDefinition } from '../../common/permission-definition';
 import { idsAreEqual } from '../../common/utils';
 import { getConfig } from '../../config/config-helpers';
@@ -633,6 +638,21 @@ export class RequestContext {
         if (!user) {
             return false;
         }
+        // On the Admin API, an administrator with Store-scoped or Seller-scoped roles (and no
+        // global role) may issue headerless requests (e.g. `stores`, `activeScope`,
+        // `globalSettings`) before picking a scope. Without an explicit target, `Authenticated`
+        // means the administrator holds a role assignment in at least one scope.
+        // Shop API requests keep Store-scoped `Authenticated` checks so CustomerStoreLinkStrategy
+        // can deny access to unlinked Stores, and explicit targets (e.g. `'global'` for writing
+        // global SettingsStore fields) still check only that target.
+        if (
+            target == null &&
+            this._apiType === 'admin' &&
+            permissions.includes(Permission.Authenticated) &&
+            holdsPermissionInAnyScope(user, Permission.Authenticated)
+        ) {
+            return true;
+        }
         return holdsAnyPermission(
             user,
             permissions,
@@ -671,6 +691,22 @@ export class RequestContext {
         const user = this.session?.user;
         if (!user) {
             return false;
+        }
+        if (target == null && this._apiType === 'admin' && permissions.includes(Permission.Authenticated)) {
+            if (!holdsPermissionInAnyScope(user, Permission.Authenticated)) {
+                return false;
+            }
+            const remaining = permissions.filter(p => p !== Permission.Authenticated);
+            if (!remaining.length) {
+                return true;
+            }
+            return holdsAllPermissions(
+                user,
+                remaining,
+                this.toPermissionTarget(target),
+                getCustomPermissions(),
+                this.permissionScopeOfContext,
+            );
         }
         return holdsAllPermissions(
             user,
