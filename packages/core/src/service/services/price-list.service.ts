@@ -603,6 +603,9 @@ export class PriceListService {
             }
             if (input.customFields) {
                 await this.customFieldRelationService.updateRelations(ctx, PriceListEntry, input, entry);
+                // Saving a relation sets updatedAt to CURRENT_TIMESTAMP, which may be in whole
+                // seconds, so the entry gets the updatedAt of the upsert back
+                await repository.update({ id: entry.id }, { updatedAt: entry.updatedAt });
             }
             saved.push(entry);
         }
