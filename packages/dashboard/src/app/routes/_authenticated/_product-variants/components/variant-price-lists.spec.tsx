@@ -269,7 +269,7 @@ describe('variant price editor', () => {
 
     it('keeps Add price discoverable for one Market, distinguishes blank from zero and cancels edits', async () => {
         await render([entry(base, 10000)], [base], [markets[0]]);
-        expect(screen.getByRole('button', { name: 'Add price' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Add price' })).toHaveProperty('disabled', false);
         expect(screen.getAllByRole('textbox')).toHaveLength(1);
         await enter(/Price for Regular/, '');
         expect(editor.valid).toBe(false);
