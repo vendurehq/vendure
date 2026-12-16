@@ -25,6 +25,7 @@ test.describe('Stores', () => {
         entityName: 'store',
         entityNamePlural: 'stores',
         listPath: '/stores',
+        listUrl: '/stores?list=true',
         listTitle: 'Stores',
         newButtonLabel: 'New Store',
         newPageTitle: 'New store',
