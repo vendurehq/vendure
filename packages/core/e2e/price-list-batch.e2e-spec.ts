@@ -564,9 +564,10 @@ describe('PriceList entry changes across lists', () => {
 
         it('keeps custom fields which a change leaves out, and clears those it sets to null', async () => {
             await asSuperAdminIn(STORE_A_TOKEN);
-            await upsert(listA1, [fixed('T_4', 400, 1, { note: 'keep me', erpCode: 'ERP-1', tagId })]);
-            // Read again: saving the relation after the upsert sets updatedAt again
-            const entry = (await cells(listA1)).get('T_4:1')!;
+            // The response of a single-list upsert which saves a relation can be the expectation
+            const [entry] = await upsert(listA1, [
+                fixed('T_4', 400, 1, { note: 'keep me', erpCode: 'ERP-1', tagId }),
+            ]);
 
             const changed = await save({
                 upserts: [
