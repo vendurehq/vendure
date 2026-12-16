@@ -1,0 +1,156 @@
+import type { NotPurchasableReason } from '@/vdb/components/shared/purchasable-status.js';
+
+import { allowsMarket } from '../../_stores/utils/market-setup.js';
+
+// The server evaluates at most 10 contexts in one preview. Each selection here is its own
+// context, a Market and a sales channel of one Store, for the shop's own offer to a guest.
+export const MAX_PREVIEW_CONTEXTS = 10;
+
+export type ListingStatus = 'LISTED' | 'PAUSED' | 'NOT_LISTED';
+
+export interface AvailabilityMarket {
+    id: string;
+    code: string;
+    currencyCode: string;
+}
+
+export interface AvailabilityChannel {
+    id: string;
+    code: string;
+    isDefault: boolean;
+    allowedMarkets: Array<{ id: string; code: string }>;
+}
+
+export interface AvailabilityStore {
+    id: string;
+    code: string;
+    status: ListingStatus;
+    markets: { items: AvailabilityMarket[]; totalItems: number };
+    salesChannels: { items: AvailabilityChannel[]; totalItems: number };
+}
+
+export interface PreviewSelection {
+    productVariantId: string;
+    storeId: string;
+    marketId: string;
+    salesChannelId: string;
+}
+
+export interface PreviewResult {
+    marketId: string;
+    salesChannelId: string;
+    current: {
+        status: 'PRICED' | 'MISSING' | 'UNAVAILABLE' | 'UNKNOWN';
+        isPurchasable?: boolean | null;
+        reason?: NotPurchasableReason | null;
+    };
+}
+
+/**
+ * What the row says. `purchasable` and `unknown` come straight from the preview, as does every
+ * server reason. `paused` is the server's NOT_LISTED in a Store whose listing of the variant is
+ * paused, so the fix is to resume it. The others are about the Store's setup: no sales channel
+ * sells into the Market, or the Store has no Market the administrator can read.
+ */
+export type AvailabilityOutcome =
+    | { kind: 'purchasable' }
+    | { kind: 'unknown' }
+    | { kind: 'paused' }
+    | { kind: 'reason'; reason: NotPurchasableReason }
+    | { kind: 'no-sales-channel' }
+    | { kind: 'no-market' }
+    | { kind: 'not-in-store' };
+
+export interface AvailabilityRow {
+    key: string;
+    market?: AvailabilityMarket;
+    /** The sales channels this row covers. Empty for a row about the whole Store or Market. */
+    channels: AvailabilityChannel[];
+    outcome: AvailabilityOutcome;
+}
+
+/** The Markets and sales channels to preview, in groups the server accepts in one request. */
+export function previewSelections(variantId: string, store: AvailabilityStore): PreviewSelection[][] {
+    if (store.status === 'NOT_LISTED') {
+        return [];
+    }
+    const selections = store.markets.items.flatMap(market =>
+        channelsFor(store, market).map(channel => ({
+            productVariantId: variantId,
+            storeId: store.id,
+            marketId: market.id,
+            salesChannelId: channel.id,
+        })),
+    );
+    const chunks: PreviewSelection[][] = [];
+    for (let i = 0; i < selections.length; i += MAX_PREVIEW_CONTEXTS) {
+        chunks.push(selections.slice(i, i + MAX_PREVIEW_CONTEXTS));
+    }
+    return chunks;
+}
+
+/**
+ * One row per Market. A Market whose sales channels give different answers gets one row per
+ * answer, so each row names the sales channels it covers. A sales channel that does not offer
+ * the variant always gets a row of its own, since each has its own fix.
+ */
+export function availabilityRows(store: AvailabilityStore, results: PreviewResult[]): AvailabilityRow[] {
+    if (store.status === 'NOT_LISTED') {
+        return [{ key: `${store.id}:store`, channels: [], outcome: { kind: 'not-in-store' } }];
+    }
+    if (!store.markets.items.length) {
+        return [{ key: `${store.id}:no-market`, channels: [], outcome: { kind: 'no-market' } }];
+    }
+    const rows: AvailabilityRow[] = [];
+    for (const market of store.markets.items) {
+        const channels = channelsFor(store, market);
+        if (!channels.length) {
+            rows.push({ key: `${market.id}:none`, market, channels, outcome: { kind: 'no-sales-channel' } });
+            continue;
+        }
+        const groups = new Map<string, AvailabilityRow>();
+        for (const channel of channels) {
+            const result = results.find(r => r.marketId === market.id && r.salesChannelId === channel.id);
+            const outcome = toOutcome(store, result);
+            const id =
+                outcome.kind === 'reason' && outcome.reason === 'NOT_IN_SALES_CHANNEL'
+                    ? `${outcome.reason}:${channel.id}`
+                    : outcome.kind === 'reason'
+                      ? outcome.reason
+                      : outcome.kind;
+            const row = groups.get(id) ?? { key: `${market.id}:${id}`, market, channels: [], outcome };
+            row.channels.push(channel);
+            groups.set(id, row);
+        }
+        rows.push(...groups.values());
+    }
+    return rows;
+}
+
+export function isProblem(outcome: AvailabilityOutcome) {
+    return outcome.kind !== 'purchasable' && outcome.kind !== 'not-in-store';
+}
+
+function toOutcome(store: AvailabilityStore, result: PreviewResult | undefined): AvailabilityOutcome {
+    const current = result?.current;
+    if (!current || current.status === 'UNKNOWN' || current.isPurchasable == null) {
+        return { kind: 'unknown' };
+    }
+    if (current.isPurchasable) {
+        return { kind: 'purchasable' };
+    }
+    if (!current.reason) {
+        return { kind: 'unknown' };
+    }
+    if (current.reason === 'NOT_LISTED' && store.status === 'PAUSED') {
+        return { kind: 'paused' };
+    }
+    return { kind: 'reason', reason: current.reason };
+}
+
+// The default sales channel first, then the others by code.
+function channelsFor(store: AvailabilityStore, market: AvailabilityMarket) {
+    return store.salesChannels.items
+        .filter(channel => allowsMarket(channel, market.id))
+        .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.code.localeCompare(b.code));
+}
