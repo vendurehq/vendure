@@ -104,6 +104,8 @@ const amount = (productVariantId: string, price: number, minQuantity = 1) => ({
     type: PriceListEntryType.FIXED_PRICE,
 });
 
+const FORBIDDEN = 'You are not currently authorized to perform this action';
+
 describe('Admin buyer price preview', () => {
     let customerId: string;
     let otherCustomerId: string;
@@ -290,7 +292,11 @@ describe('Admin buyer price preview', () => {
 
     afterAll(() => server.destroy());
 
-    it('uses the public catalog fast path for a first exception without writing it', async () => {
+    let firstMarketPrice: Record<string, unknown>;
+    let atListId: string;
+    let atEntryId: string;
+
+    it('previews a first Market price through the public catalog path without writing it', async () => {
         const selections = [selection(de), selection(at), selection(at), selection(ch)];
         const newMarketPrices = [
             { storeId, marketId: at, productVariantId: 'T_1', price: 10900, pricesIncludeTax: true },
@@ -331,15 +337,21 @@ describe('Admin buyer price preview', () => {
             }
         `);
         expect(buyerPrice.priceWithTax).toBe(10000);
+        firstMarketPrice = rows[1].proposed;
+    });
 
-        const atListId = await storeList('at-public', 1, { marketIds: [at] });
+    it('matches the saved price once the first Market price is saved on a list', async () => {
+        atListId = await storeList('at-public', 1, { marketIds: [at] });
         const { upsertPriceListEntries } = await adminClient.query(upsertEntriesDocument, {
             priceListId: atListId,
             entries: [amount('T_1', 10900)],
         });
+        atEntryId = upsertPriceListEntries[0].id;
         const saved = (await preview([selection(at)]))[0].current;
-        expect(saved).toEqual({ ...rows[1].proposed, priceListId: atListId, source: 'PRICE_LIST_ENTRY' });
+        expect(saved).toEqual({ ...firstMarketPrice, priceListId: atListId, source: 'PRICE_LIST_ENTRY' });
+    });
 
+    it('previews a shared price change under a Market exception and a wholesale discount', async () => {
         const edit = { priceListId: baseId, entry: amount('T_1', 12000) };
         const wholesale = await storeList('wholesale', 3, {
             percentageAdjustment: 20,
@@ -365,6 +377,9 @@ describe('Admin buyer price preview', () => {
         for (const [i, row] of after.entries()) {
             expect(row.current).toEqual(edited[i].proposed);
         }
+    });
+
+    it('reveals the fallback price when the Market entry is removed', async () => {
         const [removal] = await measurePreview([selection(at)], {
             removals: [{ priceListId: atListId, productVariantId: 'T_1' }],
         });
@@ -377,7 +392,7 @@ describe('Admin buyer price preview', () => {
                     }
                 }
             `,
-            { list: atListId, ids: [upsertPriceListEntries[0].id] },
+            { list: atListId, ids: [atEntryId] },
         );
         expect((await preview([selection(at)]))[0].current).toEqual(removal.proposed);
     });
@@ -604,30 +619,43 @@ describe('Admin buyer price preview', () => {
 
     it('rejects disallowed combinations, ambiguous edits, missing buyers and invalid inputs', async () => {
         const pos = await createSalesChannel(adminClient, { storeId, code: 'pos', allowedMarketIds: [at] });
-        for (const invalid of [
-            { salesChannelId: pos.id },
-            { salesChannelId: 'T_99999' },
-            { marketId: 'T_99999' },
-            { destinationCountryCode: 'AT' },
-            { productVariantId: 'T_99999' },
-            { sellerId: 'T_99999' },
-            { buyer: { customerId: 'T_99999' } },
-            { buyer: { customerId, companyId: 'T_99999' } },
-            { quantity: 0 },
-        ]) {
-            await expect(preview([selection(de), { ...selection(de), ...invalid }])).rejects.toThrow();
+        const invalidSelections: Array<[object, string]> = [
+            [{ salesChannelId: pos.id }, FORBIDDEN],
+            [{ salesChannelId: 'T_99999' }, FORBIDDEN],
+            [{ marketId: 'T_99999' }, FORBIDDEN],
+            [{ destinationCountryCode: 'AT' }, FORBIDDEN],
+            [{ productVariantId: 'T_99999' }, FORBIDDEN],
+            [{ sellerId: 'T_99999' }, FORBIDDEN],
+            [{ buyer: { customerId: 'T_99999' } }, FORBIDDEN],
+            [{ buyer: { customerId, companyId: 'T_99999' } }, FORBIDDEN],
+            [{ quantity: 0 }, 'The quantity for the buyer price must be a positive integer'],
+        ];
+        for (const [invalid, message] of invalidSelections) {
+            await expect(preview([selection(de), { ...selection(de), ...invalid }])).rejects.toThrow(message);
         }
         const upsert = { priceListId: baseId, entry: amount('T_1', 1) };
-        for (const invalid of [
-            { upserts: [upsert, upsert] },
-            { upserts: [upsert], removals: [{ priceListId: baseId, productVariantId: 'T_1' }] },
-            { upserts: [{ priceListId: baseId, entry: amount('T_2', 1) }] },
-            { upserts: [{ priceListId: baseId, entry: amount('T_1', -1) }] },
-            { removals: [{ priceListId: baseId, productVariantId: 'T_1', minQuantity: 9999 }] },
-        ]) {
-            await expect(preview([selection(de)], invalid)).rejects.toThrow();
+        const repeated = 'The entries repeat the variant';
+        const invalidChanges: Array<[object, string]> = [
+            [{ upserts: [upsert, upsert] }, repeated],
+            [{ upserts: [upsert], removals: [{ priceListId: baseId, productVariantId: 'T_1' }] }, repeated],
+            // No selection prices T_2, so the change has no context the caller may preview.
+            [{ upserts: [{ priceListId: baseId, entry: amount('T_2', 1) }] }, FORBIDDEN],
+            [
+                { upserts: [{ priceListId: baseId, entry: amount('T_1', -1) }] },
+                'A FIXED_PRICE entry needs a price of 0 or more',
+            ],
+            [
+                { removals: [{ priceListId: baseId, productVariantId: 'T_1', minQuantity: 9999 }] },
+                'None of the given entries belong to this price list',
+            ],
+        ];
+        for (const [invalid, message] of invalidChanges) {
+            await expect(preview([selection(de)], invalid)).rejects.toThrow(message);
         }
-        await expect(preview(Array(101).fill(selection(at)))).rejects.toThrow();
+        await expect(preview([])).rejects.toThrow('A buyer price preview needs at least one selection');
+        await expect(preview(Array(101).fill(selection(at)))).rejects.toThrow(
+            'A buyer price preview accepts at most 100 selections',
+        );
     });
 
     it('keeps the Seller listing gate separate from the shop and responds to Seller-only edits', async () => {
@@ -764,7 +792,7 @@ describe('Admin buyer price preview', () => {
             { customerId, companyId: 'T_72' },
         ]) {
             companyTargets.mockClear();
-            await expect(preview([{ ...item, buyer }])).rejects.toThrow();
+            await expect(preview([{ ...item, buyer }])).rejects.toThrow(FORBIDDEN);
             expect(companyTargets).toHaveBeenCalledTimes(1);
             const [context, customer] = companyTargets.mock.calls[0];
             expect(context.activeUserId).toBeUndefined();
@@ -906,7 +934,7 @@ describe('Admin buyer price preview', () => {
             salesChannelId: channel.id,
         };
         expect((await preview([outside]))[0].storeId).toBe(other.storeId);
-        await expect(preview([{ ...outside, buyer: { customerId } }])).rejects.toThrow();
+        await expect(preview([{ ...outside, buyer: { customerId } }])).rejects.toThrow(FORBIDDEN);
         const password = randomUUID();
         const emailAddress = `${randomUUID()}@example.com`;
         const { createRole } = await adminClient.query(createRoleDocument, {
@@ -943,23 +971,23 @@ describe('Admin buyer price preview', () => {
                 applicableTaxRate: null,
                 includedTaxRate: null,
             });
-            await expect(preview([{ ...selection(de), buyer: { customerId } }])).rejects.toThrow();
-            await expect(preview([selection(de), outside])).rejects.toThrow();
+            await expect(preview([{ ...selection(de), buyer: { customerId } }])).rejects.toThrow(FORBIDDEN);
+            await expect(preview([selection(de), outside])).rejects.toThrow(FORBIDDEN);
             await expect(
                 preview([selection(de)], {
                     upserts: [{ priceListId: baseId, entry: amount('T_1', 99) }],
                 }),
-            ).rejects.toThrow();
+            ).rejects.toThrow(FORBIDDEN);
             await expect(
                 preview([selection(de)], {
                     newMarketPrices: [
                         { storeId, marketId: de, productVariantId: 'T_1', price: 99, pricesIncludeTax: true },
                     ],
                 }),
-            ).rejects.toThrow();
+            ).rejects.toThrow(FORBIDDEN);
             adminClient.setStoreHeader(other.storeId);
             expect((await preview([outside]))[0].storeId).toBe(other.storeId);
-            await expect(preview([selection(de)])).rejects.toThrow();
+            await expect(preview([selection(de)])).rejects.toThrow(FORBIDDEN);
         } finally {
             adminClient.setStoreHeader(undefined);
             await adminClient.asSuperAdmin();
