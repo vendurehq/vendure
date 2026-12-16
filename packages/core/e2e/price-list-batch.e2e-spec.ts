@@ -577,7 +577,7 @@ describe('PriceList entry changes across lists', () => {
                     },
                 ],
             });
-            expect(changed.saved).toBe(true);
+            expect(changed).toMatchObject({ saved: true, failures: [] });
             expect(changed.entries[0].customFields).toEqual({
                 note: 'keep me',
                 erpCode: 'ERP-2',
@@ -769,10 +769,14 @@ describe('PriceList entry changes across lists', () => {
 
         it('rejects an edit or removal of an entry which was removed, or removed and created again', async () => {
             await asSuperAdminIn(STORE_A_TOKEN);
-            const [gone, replaced] = await upsert(listA1, [fixed('T_1', 700, 4), fixed('T_1', 710, 5)]);
+            const [gone, replaced, removed] = await upsert(listA1, [
+                fixed('T_1', 700, 4),
+                fixed('T_1', 710, 5),
+                fixed('T_1', 715, 6),
+            ]);
             await adminClient.query(deleteEntriesDocument, {
                 priceListId: listA1,
-                ids: [gone.id, replaced.id],
+                ids: [gone.id, replaced.id, removed.id],
             });
             const [recreated] = await upsert(listA1, [fixed('T_1', 720, 5)]);
 
@@ -786,7 +790,12 @@ describe('PriceList entry changes across lists', () => {
                         minQuantity: 5,
                         expected: asRead(replaced),
                     },
-                    { priceListId: listA1, productVariantId: 'T_1', minQuantity: 4, expected: asRead(gone) },
+                    {
+                        priceListId: listA1,
+                        productVariantId: 'T_1',
+                        minQuantity: 6,
+                        expected: asRead(removed),
+                    },
                 ],
             });
             expect(result.failures.map(f => [f.kind, f.index, f.code])).toEqual([
@@ -796,6 +805,7 @@ describe('PriceList entry changes across lists', () => {
             ]);
             const after = await cells(listA1);
             expect(after.has('T_1:4')).toBe(false);
+            expect(after.has('T_1:6')).toBe(false);
             expect(after.get('T_1:5')).toMatchObject({ id: recreated.id, price: 720 });
             await flushEvents();
         });
