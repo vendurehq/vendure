@@ -8,7 +8,13 @@ import { useCallback, useMemo, useRef } from 'react';
 
 import { Separator } from '../../ui/separator.js';
 
-import { getVisibleArea, getVisibleContent, selectionFocusOptions } from './selection-visibility.js';
+import {
+    getSelectionView,
+    getVisibleArea,
+    getVisibleContent,
+    isRangeInView,
+    selectionFocusOptions,
+} from './selection-visibility.js';
 import { ToolbarButton } from './toolbar-button.js';
 
 export interface SelectionBubbleMenuProps {
@@ -48,6 +54,44 @@ function getSelectionBounds(editor: Editor) {
     return { rootBoundary: { x: left, y: top, width: right - left, height: bottom - top } };
 }
 
+type VisibleContent = ReturnType<typeof getVisibleContent>;
+
+/**
+ * Where the menu goes sideways over a selection with an end out of view above or below, or
+ * `null` for other selections.
+ *
+ * The box of such a selection reaches to the x of its hidden end. A mark moves that end when it
+ * changes the width of the text, and the menu would move sideways while the pointer goes to its
+ * next button. The menu goes over the visible part of the deepest node that holds the whole
+ * selection instead.
+ */
+function getClippedSelectionSpan(editor: Editor, content: VisibleContent) {
+    const { view, state } = editor;
+    const { from, to } = state.selection;
+    const isOutOfView = ({ top, bottom }: { top: number; bottom: number }) =>
+        bottom <= content.top || top >= content.bottom;
+    if (!isOutOfView(view.coordsAtPos(from)) && !isOutOfView(view.coordsAtPos(to, -1))) {
+        return null;
+    }
+    const selectionView = getSelectionView(editor, content);
+    // No selected text in view, also when a box scrolled it out sideways: the selection's own box,
+    // so that the menu hides as before
+    if (!isRangeInView(selectionView)) {
+        return null;
+    }
+    // The deepest node that holds both ends, such as the paragraph. A mark is not a node, so it is
+    // never this box, and the text in it does not change its width.
+    const depth = state.selection.$from.sharedDepth(to);
+    const block = depth > 0 ? view.nodeDOM(state.selection.$from.before(depth)) : view.dom;
+    if (!(block instanceof Element)) {
+        return null;
+    }
+    const box = block.getBoundingClientRect();
+    const left = Math.max(box.left, selectionView.visible.left);
+    const right = Math.min(box.right, selectionView.visible.right);
+    return right > left ? { left, right } : null;
+}
+
 /** The box of the part of the selected text that is in view, or of all of it when no part is. */
 function getVisibleSelectionRect(editor: Editor) {
     const { view, state } = editor;
@@ -58,7 +102,8 @@ function getVisibleSelectionRect(editor: Editor) {
     }
     const top = Math.max(selection.top, content.top);
     const bottom = Math.min(selection.bottom, content.bottom);
-    return new DOMRect(selection.left, top, selection.width, bottom - top);
+    const { left, right } = getClippedSelectionSpan(editor, content) ?? selection;
+    return new DOMRect(left, top, right - left, bottom - top);
 }
 
 export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<SelectionBubbleMenuProps>) {
