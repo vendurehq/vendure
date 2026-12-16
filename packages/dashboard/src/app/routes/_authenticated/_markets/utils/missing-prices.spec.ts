@@ -25,7 +25,7 @@ describe('missing prices', () => {
         expect(validateMissingPricesSearch({ page: '2.5' })).toEqual({ page: undefined, from: undefined });
     });
 
-    it("previews in a sales channel that uses the Market by default, else one that allows it", () => {
+    it('previews in a sales channel that uses the Market by default, else one that allows it', () => {
         const swiss = { id: 'ch' };
         const web = { id: 'web', defaultMarket: { id: 'eu' }, allowedMarkets: [] };
         const app = { id: 'app', defaultMarket: swiss, allowedMarkets: [swiss] };
@@ -47,7 +47,12 @@ describe('missing prices', () => {
         ).toEqual({ kind: 'priced', amount: 1081, includesTax: true });
         // Without a tax estimate the gross amount is not shown, only the net price
         expect(
-            previewState({ status: 'PRICED', price: 1000, estimatedPriceWithTax: 1081, taxStatus: 'UNKNOWN' }),
+            previewState({
+                status: 'PRICED',
+                price: 1000,
+                estimatedPriceWithTax: 1081,
+                taxStatus: 'UNKNOWN',
+            }),
         ).toEqual({ kind: 'priced', amount: 1000, includesTax: false });
         // Zero is a price
         expect(previewState({ status: 'PRICED', price: 0, taxStatus: 'UNKNOWN' })).toEqual({
@@ -60,10 +65,12 @@ describe('missing prices', () => {
             amount: undefined,
             includesTax: false,
         });
-        expect(previewState({ status: 'UNAVAILABLE', reason: 'OUT_OF_STOCK', taxStatus: 'UNKNOWN' })).toEqual({
-            kind: 'unavailable',
-            reason: 'OUT_OF_STOCK',
-        });
+        expect(previewState({ status: 'UNAVAILABLE', reason: 'OUT_OF_STOCK', taxStatus: 'UNKNOWN' })).toEqual(
+            {
+                kind: 'unavailable',
+                reason: 'OUT_OF_STOCK',
+            },
+        );
         // Unknown is never a missing price
         expect(previewState({ status: 'UNKNOWN', taxStatus: 'UNKNOWN' })).toEqual({ kind: 'unknown' });
         expect(previewState(undefined)).toEqual({ kind: 'unknown' });

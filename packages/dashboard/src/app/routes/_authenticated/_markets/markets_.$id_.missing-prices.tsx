@@ -1,7 +1,4 @@
-import {
-    type NotPurchasableReason,
-    PurchasableStatus,
-} from '@/vdb/components/shared/purchasable-status.js';
+import { type NotPurchasableReason, PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { TablePagination } from '@/vdb/components/ui/data-table-components.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
@@ -310,9 +307,7 @@ function PreviewNote({ preview }: Readonly<{ preview: ReturnType<typeof useBuyer
     if (preview.unavailable) {
         return (
             <p>
-                <Trans>
-                    Your role can't preview buyer prices, so a converted price would not show here.
-                </Trans>
+                <Trans>Your role can't preview buyer prices, so a converted price would not show here.</Trans>
             </p>
         );
     }
@@ -387,7 +382,9 @@ function PreviewBadge({
                 label = t`Buyers get a price`;
             } else {
                 const amount = formatCurrency(state.amount, currencyCode);
-                label = state.includesTax ? t`Buyers pay ${amount} incl. tax` : t`Buyers pay ${amount} excl. tax`;
+                label = state.includesTax
+                    ? t`Buyers pay ${amount} incl. tax`
+                    : t`Buyers pay ${amount} excl. tax`;
             }
             break;
         }

@@ -131,9 +131,9 @@ describe('findMissingPrices', () => {
     it("refuses the context of another Store, and a Seller's context", async () => {
         page(1, [11]);
         const otherStoreCtx = { isGlobal: false, isSellerContext: false, store: { id: 1 } } as any;
-        await expect(
-            findMissingPrices(otherStoreCtx, deps(), { marketId: 5 }),
-        ).rejects.toBeInstanceOf(ForbiddenError);
+        await expect(findMissingPrices(otherStoreCtx, deps(), { marketId: 5 })).rejects.toBeInstanceOf(
+            ForbiddenError,
+        );
         const sellerCtx = { isGlobal: true, isSellerContext: true } as any;
         await expect(findMissingPrices(sellerCtx, deps(), { marketId: 5 })).rejects.toBeInstanceOf(
             ForbiddenError,

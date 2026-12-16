@@ -260,17 +260,15 @@ export function unpricedVariants(
     if (excluded) {
         qb.andWhere(`NOT ${excluded}`);
     }
-    return qb
-        .andWhere(`NOT EXISTS ${price}`)
-        .setParameters({
-            publicTarget: PUBLIC_BUYER_TARGET_TYPE,
-            fixedPrice: PriceListEntryType.FIXED_PRICE,
-            listEnabled: true,
-            currencyCode,
-            storeId,
-            marketId,
-            now: new Date(),
-        });
+    return qb.andWhere(`NOT EXISTS ${price}`).setParameters({
+        publicTarget: PUBLIC_BUYER_TARGET_TYPE,
+        fixedPrice: PriceListEntryType.FIXED_PRICE,
+        listEnabled: true,
+        currencyCode,
+        storeId,
+        marketId,
+        now: new Date(),
+    });
 }
 
 /**
