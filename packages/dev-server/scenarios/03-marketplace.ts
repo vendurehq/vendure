@@ -3,29 +3,37 @@ import {
     LanguageCode,
     ListingStatus,
     OwnerKind,
-    Permission,
     StoreGlobalCatalog,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
+    AddressBasedTaxZoneStrategy,
     CountryService,
+    defaultTaxCountryCode,
     isGraphQlErrorResult,
     ListingService,
+    Market,
     MarketService,
+    mergeConfig,
+    Order,
     OrderService,
     ProductService,
     ProductVariant,
     PromotionService,
+    RequestContext,
     SalesChannelService,
     SellerService,
     StoreListingService,
     StoreService,
+    TaxOrigin,
     TransactionalConnection,
+    Zone,
 } from '@vendure/core';
 import { In, IsNull } from 'typeorm';
 
 import { multivendorShippingEligibilityChecker } from '../example-plugins/multivendor-plugin/config/mv-shipping-eligibility-checker';
 import { CONNECTED_PAYMENT_METHOD_CODE } from '../example-plugins/multivendor-plugin/constants';
+import { MultivendorPlugin } from '../example-plugins/multivendor-plugin/multivendor.plugin';
 
 import {
     createCountryTaxRate,
@@ -34,11 +42,12 @@ import {
     createProductWithVariants,
     createStorePaymentMethod,
     ensureAvailableLanguages,
+    getDefaultStoreAndLocation,
     getDefaultZonesAndTaxCategory,
     setVariantStock,
 } from './helpers/seed-catalog';
 import { createNamedCustomer, fulfillOrderLines, placeScenarioOrder } from './helpers/seed-orders';
-import { createAndPopulatePriceList, setStoreBasePrices } from './helpers/seed-pricing';
+import { basePriceOf, createAndPopulatePriceList, setStoreBasePrices } from './helpers/seed-pricing';
 import {
     createScopedAdmin,
     ensureRole,
@@ -50,12 +59,39 @@ import {
 import { summarizeStores } from './helpers/seed-report';
 import { DevScenario } from './types';
 
+class MarketplaceOriginTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
+    determineTaxCountryCode(
+        ctx: RequestContext,
+        market: Market,
+        activeTaxZone: Zone,
+        order?: Order,
+        origin?: TaxOrigin,
+    ): string | undefined {
+        return origin?.countryCode ?? defaultTaxCountryCode(market, activeTaxZone, order);
+    }
+}
+
 export const marketplaceScenario: DevScenario = {
     id: 'marketplace',
     title: 'Multi-Vendor Marketplace: Sellers, Listings & Split Orders',
     description:
         'Exercises 2 Stores (megamart + outlet), Shop own stock vs. 2 Sellers (Acme Goods & Bolt Hardware) with competing APPROVED/PENDING/PAUSED Listings, Seller base/promo PriceLists, SellerTaxOrigin overrides, and split aggregate/seller Orders.',
-    configNote: 'Requires VENDURE_SCENARIO=marketplace (activates MultivendorPlugin).',
+    configNote:
+        'Requires VENDURE_SCENARIO=marketplace (activates MultivendorPlugin & MarketplaceOriginTaxZoneStrategy).',
+    customizeConfig: config => ({
+        ...mergeConfig(config, {
+            taxOptions: {
+                taxZoneStrategy: new MarketplaceOriginTaxZoneStrategy(),
+            },
+        }),
+        plugins: [
+            MultivendorPlugin.init({
+                platformFeePercent: 10,
+                platformFeeSKU: 'FEE',
+            }),
+            ...(config.plugins ?? []),
+        ],
+    }),
     seed: async scenario => {
         const storeService = scenario.app.get(StoreService);
         const marketService = scenario.app.get(MarketService);
@@ -93,9 +129,11 @@ export const marketplaceScenario: DevScenario = {
         const deCountry = countries.find(c => c.code === 'DE');
         const frCountry = countries.find(c => c.code === 'FR');
 
-        // Store 1: megamart (update default-store to EUR, DE tax-inclusive)
+        const { defaultStore, defaultLocation } = await getDefaultStoreAndLocation(scenario);
+
+        // Store 1: megamart (update default store to EUR, DE tax-inclusive)
         const megamart = await storeService.update(scenario.globalCtx, {
-            id: 1,
+            id: defaultStore.id,
             code: 'megamart',
             globalCatalog: StoreGlobalCatalog.ALL,
         });
@@ -197,7 +235,11 @@ export const marketplaceScenario: DevScenario = {
             where: { productId: In(globalProducts.map(p => p.id)), deletedAt: IsNull() },
             order: { id: 'ASC' },
         });
-        const basePriceOf = (price: number | null | undefined) => (price != null && price > 0 ? price : 2500);
+        if (globalProducts.length < 2 || globalVariants.length < 5) {
+            throw new Error(
+                `Expected at least 2 products and 5 variants in marketplace, found ${globalProducts.length} products and ${globalVariants.length} variants`,
+            );
+        }
         await setStoreBasePrices(
             scenario,
             megamart.id,
@@ -209,22 +251,20 @@ export const marketplaceScenario: DevScenario = {
         );
 
         // List first 2 global products in outlet too
-        if (globalProducts.length >= 2) {
-            const outletProductIds = new Set(globalProducts.slice(0, 2).map(p => String(p.id)));
-            await storeListingService.setProductsStoreListing(scenario.globalCtx, {
-                productIds: globalProducts.slice(0, 2).map(p => p.id),
-                storeIds: [outlet.id],
-                status: StoreListingStatus.LISTED,
-            });
-            await setStoreBasePrices(
-                scenario,
-                outlet.id,
-                CurrencyCode.EUR,
-                globalVariants
-                    .filter(v => outletProductIds.has(String(v.productId)))
-                    .map(v => ({ productVariantId: v.id, price: basePriceOf(v.price) })),
-            );
-        }
+        const outletProductIds = new Set(globalProducts.slice(0, 2).map(p => String(p.id)));
+        await storeListingService.setProductsStoreListing(scenario.globalCtx, {
+            productIds: globalProducts.slice(0, 2).map(p => p.id),
+            storeIds: [outlet.id],
+            status: StoreListingStatus.LISTED,
+        });
+        await setStoreBasePrices(
+            scenario,
+            outlet.id,
+            CurrencyCode.EUR,
+            globalVariants
+                .filter(v => outletProductIds.has(String(v.productId)))
+                .map(v => ({ productVariantId: v.id, price: basePriceOf(v.price) })),
+        );
 
         // Create Seller 1: Acme Goods (with FR SellerTaxOrigin override in megamart-fr)
         const acme = await sellerService.create(scenario.globalCtx, {
@@ -295,17 +335,15 @@ export const marketplaceScenario: DevScenario = {
         }
         // Keep Shop fallback stock on featuredVariants[0..3]
         for (const v of featuredVariants.slice(0, 4)) {
-            await setVariantStock(scenario, v.id, 1, 50);
+            await setVariantStock(scenario, v.id, defaultLocation.id, 50);
         }
         // Acme also lists in outlet Store
-        if (featuredVariants[0]) {
-            const outletListing = await listingService.create(outletCtx, {
-                productVariantId: featuredVariants[0].id,
-                storeId: outlet.id,
-                sellerId: acme.id,
-            });
-            await listingService.setStatus(outletCtx, outletListing.id, ListingStatus.APPROVED);
-        }
+        const outletListing = await listingService.create(outletCtx, {
+            productVariantId: featuredVariants[0].id,
+            storeId: outlet.id,
+            sellerId: acme.id,
+        });
+        await listingService.setStatus(outletCtx, outletListing.id, ListingStatus.APPROVED);
         // Acme exclusive product listing in megamart
         const acmeOwnedListing = await listingService.create(megamartCtx, {
             productVariantId: acmeOwnedVariants[0].id,
@@ -406,98 +444,97 @@ export const marketplaceScenario: DevScenario = {
         const outletChannel = outlet.defaultSalesChannelId
             ? await salesChannelService.findOne(outletCtx, outlet.defaultSalesChannelId)
             : undefined;
-        if (featuredVariants.length >= 4 && megamartChannel) {
-            // Order 1 (DE): Shop + Acme + Bolt split order with MEGA10 store promotion; Acme ships while Bolt stays PaymentSettled
-            const aggOrder1 = await placeScenarioOrder(scenario, {
-                salesChannelToken: megamartChannel.token,
-                marketCode: 'megamart-de',
-                customer: buyer,
-                countryCode: 'DE',
-                lines: [
-                    { productVariantId: featuredVariants[3].id, quantity: 1 },
-                    { productVariantId: featuredVariants[1].id, quantity: 1, sellerId: acme.id },
-                    { productVariantId: featuredVariants[0].id, quantity: 1, sellerId: bolt.id },
-                ],
-                shippingMethodIds: [shopShipping.id, acmeShipping.id, boltShipping.id],
-                paymentMethodCode: CONNECTED_PAYMENT_METHOD_CODE,
-                couponCodes: ['MEGA10'],
-            });
-            const sellerOrders1 = await orderService.getSellerOrders(megamartCtx, aggOrder1);
-            const acmeSo1 = sellerOrders1.find(so => String(so.sellerId) === String(acme.id));
-            if (acmeSo1) {
-                await fulfillOrderLines(scenario, megamartCtx, acmeSo1.id, {
-                    targetState: 'Shipped',
-                    trackingCode: 'ACME-DE-1001',
-                });
-            }
-
-            // Order 2 (FR): Acme (FR SellerTaxOrigin 20% VAT + acme-fr-promo) + Bolt (NL 21% VAT), with cancelled line + pending refund on Bolt
-            const aggOrder2 = await placeScenarioOrder(scenario, {
-                salesChannelToken: megamartChannel.token,
-                marketCode: megamartFr.code,
-                customer: frBuyer,
-                countryCode: 'FR',
-                lines: [
-                    { productVariantId: featuredVariants[1].id, quantity: 1, sellerId: acme.id },
-                    { productVariantId: featuredVariants[0].id, quantity: 2, sellerId: bolt.id },
-                ],
-                shippingMethodIds: [acmeShipping.id, boltShipping.id],
-                paymentMethodCode: CONNECTED_PAYMENT_METHOD_CODE,
-            });
-            const sellerOrders2 = await orderService.getSellerOrders(megamartCtx, aggOrder2);
-            const boltSo2 = sellerOrders2.find(so => String(so.sellerId) === String(bolt.id));
-            if (boltSo2) {
-                const fullBoltSo2 = await orderService.findOne(megamartCtx, boltSo2.id, [
-                    'lines',
-                    'payments',
-                ]);
-                const firstLine = fullBoltSo2?.lines[0];
-                const payment = fullBoltSo2?.payments[0];
-                if (firstLine) {
-                    const cancelRes = await orderService.cancelOrder(megamartCtx, {
-                        orderId: boltSo2.id,
-                        lines: [{ orderLineId: firstLine.id, quantity: 1 }],
-                        reason: 'Partial Rotterdam stock adjustment',
-                    });
-                    if (isGraphQlErrorResult(cancelRes)) {
-                        throw new Error(`cancelOrder failed: ${cancelRes.message}`);
-                    }
-                    if (payment) {
-                        const refundRes = await orderService.refundOrder(megamartCtx, {
-                            paymentId: payment.id,
-                            amount: Math.min(payment.amount, firstLine.unitPriceWithTax),
-                            lines: [{ orderLineId: firstLine.id, quantity: 1 }],
-                            reason: 'Refund for cancelled unit',
-                        });
-                        if (isGraphQlErrorResult(refundRes)) {
-                            throw new Error(`refundOrder failed: ${refundRes.message}`);
-                        }
-                    }
-                }
-            }
-
-            // Open FR cart holding Acme-exclusive SKU (ACME-KETTLE-01)
-            await placeScenarioOrder(scenario, {
-                salesChannelToken: megamartChannel.token,
-                marketCode: megamartFr.code,
-                customer: frBuyer,
-                countryCode: 'FR',
-                lines: [{ productVariantId: acmeOwnedVariants[0].id, quantity: 1, sellerId: acme.id }],
-                paymentMethodCode: CONNECTED_PAYMENT_METHOD_CODE,
-                leaveAsCart: true,
-            });
+        if (!megamartChannel || !outletChannel) {
+            throw new Error('Expected default SalesChannels on megamart and outlet');
         }
-        if (featuredVariants.length >= 1 && outletChannel) {
-            await setVariantStock(scenario, featuredVariants[0].id, outletLocation.id, 20);
-            await placeScenarioOrder(scenario, {
-                salesChannelToken: outletChannel.token,
-                customer: buyer,
-                countryCode: 'DE',
-                lines: [{ productVariantId: featuredVariants[0].id, quantity: 1, sellerId: acme.id }],
-                shippingMethodIds: [acmeShipping.id],
-                paymentMethodCode: CONNECTED_PAYMENT_METHOD_CODE,
-            });
+
+        // Order 1 (DE): Shop + Acme + Bolt split order with MEGA10 store promotion; Acme ships while Bolt stays PaymentSettled
+        const aggOrder1 = await placeScenarioOrder(scenario, {
+            salesChannelToken: megamartChannel.token,
+            marketCode: 'megamart-de',
+            customer: buyer,
+            countryCode: 'DE',
+            lines: [
+                { productVariantId: featuredVariants[3].id, quantity: 1 },
+                { productVariantId: featuredVariants[1].id, quantity: 1, sellerId: acme.id },
+                { productVariantId: featuredVariants[0].id, quantity: 1, sellerId: bolt.id },
+            ],
+            shippingMethodIds: [shopShipping.id, acmeShipping.id, boltShipping.id],
+            paymentMethodCode: CONNECTED_PAYMENT_METHOD_CODE,
+            couponCodes: ['MEGA10'],
+        });
+        const sellerOrders1 = await orderService.getSellerOrders(megamartCtx, aggOrder1);
+        const acmeSo1 = sellerOrders1.find(so => String(so.sellerId) === String(acme.id));
+        if (!acmeSo1) {
+            throw new Error(`Expected Acme SellerOrder on aggregate order ${aggOrder1.code}`);
         }
+        await fulfillOrderLines(scenario, megamartCtx, acmeSo1.id, {
+            targetState: 'Shipped',
+            trackingCode: 'ACME-DE-1001',
+        });
+
+        // Order 2 (FR): Acme (FR SellerTaxOrigin 20% VAT + acme-fr-promo) + Bolt (NL 21% VAT), with cancelled line + pending refund on Bolt
+        const aggOrder2 = await placeScenarioOrder(scenario, {
+            salesChannelToken: megamartChannel.token,
+            marketCode: megamartFr.code,
+            customer: frBuyer,
+            countryCode: 'FR',
+            lines: [
+                { productVariantId: featuredVariants[1].id, quantity: 1, sellerId: acme.id },
+                { productVariantId: featuredVariants[0].id, quantity: 2, sellerId: bolt.id },
+            ],
+            shippingMethodIds: [acmeShipping.id, boltShipping.id],
+            paymentMethodCode: CONNECTED_PAYMENT_METHOD_CODE,
+        });
+        const sellerOrders2 = await orderService.getSellerOrders(megamartCtx, aggOrder2);
+        const boltSo2 = sellerOrders2.find(so => String(so.sellerId) === String(bolt.id));
+        if (!boltSo2) {
+            throw new Error(`Expected Bolt SellerOrder on aggregate order ${aggOrder2.code}`);
+        }
+        const fullBoltSo2 = await orderService.findOne(megamartCtx, boltSo2.id, ['lines', 'payments']);
+        const firstLine = fullBoltSo2?.lines[0];
+        const payment = fullBoltSo2?.payments[0];
+        if (!firstLine || !payment) {
+            throw new Error(`Expected line and payment on Bolt SellerOrder ${boltSo2.code}`);
+        }
+        const cancelRes = await orderService.cancelOrder(megamartCtx, {
+            orderId: boltSo2.id,
+            lines: [{ orderLineId: firstLine.id, quantity: 1 }],
+            reason: 'Partial Rotterdam stock adjustment',
+        });
+        if (isGraphQlErrorResult(cancelRes)) {
+            throw new Error(`cancelOrder failed: ${cancelRes.message}`);
+        }
+        const refundRes = await orderService.refundOrder(megamartCtx, {
+            paymentId: payment.id,
+            amount: Math.min(payment.amount, firstLine.unitPriceWithTax),
+            lines: [{ orderLineId: firstLine.id, quantity: 1 }],
+            reason: 'Refund for cancelled unit',
+        });
+        if (isGraphQlErrorResult(refundRes)) {
+            throw new Error(`refundOrder failed: ${refundRes.message}`);
+        }
+
+        // Open FR cart holding Acme-exclusive SKU (ACME-KETTLE-01)
+        await placeScenarioOrder(scenario, {
+            salesChannelToken: megamartChannel.token,
+            marketCode: megamartFr.code,
+            customer: frBuyer,
+            countryCode: 'FR',
+            lines: [{ productVariantId: acmeOwnedVariants[0].id, quantity: 1, sellerId: acme.id }],
+            paymentMethodCode: CONNECTED_PAYMENT_METHOD_CODE,
+            leaveAsCart: true,
+        });
+
+        await setVariantStock(scenario, featuredVariants[0].id, outletLocation.id, 20);
+        await placeScenarioOrder(scenario, {
+            salesChannelToken: outletChannel.token,
+            customer: buyer,
+            countryCode: 'DE',
+            lines: [{ productVariantId: featuredVariants[0].id, quantity: 1, sellerId: acme.id }],
+            shippingMethodIds: [acmeShipping.id],
+            paymentMethodCode: CONNECTED_PAYMENT_METHOD_CODE,
+        });
 
         // Scoped Administrators: Marketplace Moderator + Seller Operators
         const modRole = await ensureRole(scenario, {

@@ -42,11 +42,9 @@ export interface DevScenario {
     id: string;
     title: string;
     description: string;
-    /** Optional note on plugins/strategies enabled by VENDURE_SCENARIO */
+    /** Optional note on plugins/strategies enabled via customizeConfig */
     configNote?: string;
-    /** Whether to import core mock products.csv during base populate (default: true) */
-    importSampleProducts?: boolean;
-    /** Optional config customizer applied on top of devConfig */
+    /** Optional config customizer applied on top of base devConfig */
     customizeConfig?: (config: VendureConfig) => VendureConfig;
     seed: (ctx: ScenarioContext) => Promise<ScenarioReport>;
 }

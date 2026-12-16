@@ -19,7 +19,7 @@ DB=sqlite VENDURE_SCENARIO=marketplace bun run dev
 
 ### Database & Config Behavior
 
-- **`VENDURE_SCENARIO=<id>`**: Activates scenario-specific plugins/strategies in [`dev-config.ts`](../dev-config.ts) (`AddressBasedTaxZoneStrategy` for `omnichannel-markets`, Store-scoped `customFields` for `multi-brand-pools`, `MultivendorPlugin` + `MarketplaceOriginTaxZoneStrategy` for `marketplace`, `B2bScenarioPlugin` for `b2b-pricing-visibility`, plus `customerImpersonation`).
+- **`VENDURE_SCENARIO=<id>`**: Loads scenario-specific plugins, strategies, or custom fields via each scenario's `customizeConfig` hook (validated in [`dev-config.ts`](../dev-config.ts)). `dev-config.ts` also configures `authOptions.customerImpersonation`.
 - **SQLite isolation**: With `DB=sqlite`, each scenario uses `vendure-<id>.sqlite` so scenarios do not overwrite each other. Override the file path with `VENDURE_SQLITE_DB=<path>`.
 - **Postgres / MySQL**: Pass `DB=postgres` or `DB=mysql` as usual; `populate:scenario` resets all tables in the target database before seeding.
 
@@ -30,22 +30,25 @@ DB=sqlite VENDURE_SCENARIO=marketplace bun run dev
 All scenarios include global `superadmin` / `superadmin`. Non-superadmin users and customers use password `test`.
 
 ### `omnichannel-markets`
-Requires `VENDURE_SCENARIO=omnichannel-markets` (`AddressBasedTaxZoneStrategy`). 1 Store (`default-store`, `globalCatalog: ALL`), 3 Markets, 3 SalesChannels, 4 StockLocations, country TaxRates (`DE` 19%, `FR` 20%, `NL` 21%, `GB` 20%, `US` 8.25%), partial `de`/`fr` translations, variant Market exclusions & channel assortments, and mixed order fulfillment states.
+Requires `VENDURE_SCENARIO=omnichannel-markets` (`AddressBasedTaxZoneStrategy`). 1 Store (`default-store`, `globalCatalog: ALL`), 3 Markets, 3 SalesChannels, 4 StockLocations, country TaxRates (`DE` 19%, `FR` 20%, `NL` 21%, `GB` 20%, `US` 8%), partial `de`/`fr` translations, variant Market exclusions & channel assortments, and mixed order fulfillment states.
 
-- **StockLocations**: `EU Central Warehouse (Frankfurt)`, `London UK Warehouse`, `New Jersey US Warehouse`, `Berlin Retail Store` (low stock on UK open cart SKU)
-- **Markets**: `eu-eur` (`EUR`, tax-incl., EU + Berlin stock, Market payment restrictions), `uk-gbp` (`GBP`, tax-incl., UK stock only, variant exclusion, `uk-royal-mail`), `us-usd` (`USD`, tax-excl., US stock only, product exclusion, 15% launch PriceList, `us-ground` + `us-ach-wire`)
+- **StockLocations**: `EU Central Warehouse (Frankfurt)`, `London UK Warehouse`, `New Jersey US Warehouse`, `Berlin Retail Store` (low stock = 2 on `variants[0]` in UK)
+- **Markets**: `eu-eur` (`EUR`, tax-incl., EU + Berlin stock, `sepa-eu-instant` payment with `automaticSettle: false`), `uk-gbp` (`GBP`, tax-incl., UK stock only, variant exclusion, `uk-royal-mail`), `us-usd` (`USD`, tax-excl., US stock only, product exclusion, 15% launch PriceList, `us-ground` + `us-ach-wire`)
 - **SalesChannels**:
   - `web-storefront` (`ALL_EXCEPT` excluding `POS-GIFT-WRAP`, warehouse stock)
   - `mobile-app` (`token: mobile-app-token`, `ONLY` first 4 products + 1 specific variant, `mobile-app-5` SalesChannel PriceList)
   - `berlin-pos` (`token: berlin-pos-token`, `allowedMarkets: [eu-eur]`, `Berlin Retail Store` stock only, €0 `berlin-pos-pickup`)
-- **Customers & Orders**: `clara.eu@example.com` (`Delivered`, `berlin-pos` pickup), `sam.us@example.com` (`PartiallyShipped`, `us-usd`), `oliver.uk@example.com` (`PaymentAuthorized`, `uk-gbp`, plus open cart), `lukas.de@example.com` (`AddingItems` cart)
+- **Customers & Orders**: `clara.eu@example.com` (`Delivered` EU Web & Berlin POS pickup, `PaymentAuthorized` FR Mobile, and open UK cart), `sam.us@example.com` (`PartiallyShipped` US Mobile)
 
 ### `multi-brand-pools`
 Requires `VENDURE_SCENARIO=multi-brand-pools` (enables Store-scoped `Product.storeBadge`, `Collection.storeBannerText`, and `Customer.storeLoyaltyTier`). 3 Stores across 2 CustomerPools (`default` and `b2b-pool`), `ALL` vs. `SELECTED` catalogs, Store-owned Tax/Zones/Facets/Collections/Promotions, shared StockLocation, `CustomerStore` links, Store-owned RBAC Role, and scoped `ApiKey`s.
 
-- **Stores**: `brand-alpha` (`default` pool, `ALL`, `USD`, Store-owned `alpha-vip` Facet / Collection / Zone / TaxRate, paused variant, StockLocation shared with `brand-beta`), `brand-beta` (`default` pool, `EUR`, `SELECTED`, Collection StoreListing), `trade-portal` (`b2b-pool`, `SELECTED`, `USD`, Store-owned `Trade Tax-Exempt Zone`)
+- **Stores**:
+  - `brand-alpha` (`default` pool, `ALL` catalog with Product #6 paused, `USD`, `ALPHA-JKT-01`, `ALPHA10` promo, `Shared Retail Distribution Hub` shared with `brand-beta`)
+  - `brand-beta` (`default` pool, `SELECTED` catalog & curated Collections, `EUR`, 1 paused variant on `globalProducts[0]`, Store-owned `beta-edition` Facet & `beta-store-exclusives` Collection, `BETA-LAMP-01`, `BETA15` promo)
+  - `trade-portal` (`b2b-pool`, `SELECTED` catalog, `USD`, Store-owned `Trade Tax-Exempt Zone` & 0% `TaxRate`, `trade-bulk-packs` Collection, `TRADE-PALLET-50`)
 - **Admins & ApiKeys**: `alpha-manager@vendure.local` (Store-owned `alpha-store-owner-role` + delegated RBAC/API key/impersonation perms), `beta-merchandiser@vendure.local`, `retail-support@vendure.local` (`brand-alpha` + `brand-beta`, `ReadPoolCustomers`), `trade-admin@vendure.local`; 2 scoped `ApiKey`s (`Brand Alpha ERP Sync`, `Retail Support Integration`)
-- **Customers**: `shared.shopper@example.com` (linked to `brand-alpha` + `brand-beta`), `jordan.dual@example.com` (exists independently in both `default` and `b2b-pool`), `alpha.only@example.com`, `trade.buyer@example.com` (`b2b-pool`), plus guest order (`guest.customer@example.com`)
+- **Customers**: `shared.shopper@example.com` (orders in `brand-alpha` & `brand-beta`), `jordan.dual@example.com` (separate accounts in `default` and `b2b-pool`), `alpha.only@example.com`, `trade.buyer@example.com` (`b2b-pool` order), plus guest Customer `guest.customer@example.com` (no User / no order — impersonation refusal case)
 
 ### `marketplace`
 Requires `VENDURE_SCENARIO=marketplace` (`MultivendorPlugin` + `MarketplaceOriginTaxZoneStrategy`). Exercises Shop own offers vs. 2 Sellers, `DE`/`FR`/`NL` origin tax rates, competing `Listing` states, Seller promo PriceLists & Promotions, `availableToSellers` Store shipping, and split Aggregate/Seller orders.
@@ -86,4 +89,4 @@ Pass the SalesChannel token and (optionally) Market code when querying the Shop 
 
 1. Create `packages/dev-server/scenarios/<nn>-<name>.ts` implementing `DevScenario` ([types.ts](./types.ts)).
 2. Register it in [`scenarios/index.ts`](./index.ts).
-3. If the scenario needs custom plugins/strategies, wire `activeScenario === '<id>'` in [`dev-config.ts`](../dev-config.ts).
+3. If the scenario needs custom plugins, strategies, or custom fields, define `customizeConfig` directly on the `DevScenario` object instead of editing [`dev-config.ts`](../dev-config.ts).

@@ -101,14 +101,9 @@ async function main() {
         process.exit(1);
     }
 
-    // Also set VENDURE_SCENARIO in env in case plugins/helpers inspect it at runtime.
-    process.env.VENDURE_SCENARIO = scenario.id;
-
     console.log(`\nBootstrapping and seeding scenario "${scenario.id}"...`);
     const ctx = await bootstrapBaseScenario({
         scenarioId: scenario.id,
-        importSampleProducts: scenario.importSampleProducts,
-        customizeConfig: scenario.customizeConfig,
     });
 
     try {

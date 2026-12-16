@@ -19,11 +19,8 @@ import { initialData } from '../../../core/mock-data/data-sources/initial-data';
 import { getDevConfig } from '../../dev-config';
 import { ScenarioContext } from '../types';
 
-export function buildPopulateConfig(
-    scenarioId?: string,
-    customizeConfig?: (config: VendureConfig) => VendureConfig,
-): VendureConfig {
-    const base = mergeConfig(
+export function buildPopulateConfig(scenarioId?: string): VendureConfig {
+    return mergeConfig(
         defaultConfig,
         mergeConfig(getDevConfig(scenarioId), {
             apiOptions: {
@@ -38,21 +35,13 @@ export function buildPopulateConfig(
             },
         }),
     );
-    return customizeConfig ? customizeConfig(base) : base;
 }
 
-export async function bootstrapBaseScenario(options: {
-    scenarioId?: string;
-    importSampleProducts?: boolean;
-    customizeConfig?: (config: VendureConfig) => VendureConfig;
-}): Promise<ScenarioContext> {
-    const populateConfig = buildPopulateConfig(options.scenarioId, options.customizeConfig);
+export async function bootstrapBaseScenario(options: { scenarioId?: string }): Promise<ScenarioContext> {
+    const populateConfig = buildPopulateConfig(options.scenarioId);
     await clearAllTables(populateConfig, true);
 
-    const csvPath =
-        options.importSampleProducts === false
-            ? undefined
-            : path.join(__dirname, '../../../core/mock-data/data-sources/products.csv');
+    const csvPath = path.join(__dirname, '../../../core/mock-data/data-sources/products.csv');
 
     const app = await populate(
         () =>

@@ -19,6 +19,7 @@ import {
     StockLevelService,
     StockLocation,
     StockLocationService,
+    Store,
     StoreListingService,
     TaxCategoryService,
     TaxRateService,
@@ -53,9 +54,28 @@ export async function getDefaultZonesAndTaxCategory(scenario: ScenarioContext) {
     const americasZone = byName('Americas') ?? zones[0];
     const asiaZone = byName('Asia') ?? zones[0];
     const standardTax = taxCategories.find(t => t.isDefault) ?? taxCategories[0];
-    const reducedTax = taxCategories.find(t => t.name.toLowerCase().includes('reduced')) ?? standardTax;
 
-    return { zones, europeZone, americasZone, asiaZone, standardTax, reducedTax };
+    return { europeZone, americasZone, asiaZone, standardTax };
+}
+
+export async function getDefaultStoreAndLocation(
+    scenario: ScenarioContext,
+): Promise<{ defaultStore: Store; defaultLocation: StockLocation }> {
+    const connection = scenario.app.get(TransactionalConnection);
+    const defaultStore = await connection.rawConnection.getRepository(Store).findOneOrFail({
+        where: {},
+        order: { id: 'ASC' },
+    });
+    if (!defaultStore.defaultMarketId || !defaultStore.defaultSalesChannelId) {
+        throw new Error(
+            `Expected default Store ${String(defaultStore.id)} to have defaultMarketId and defaultSalesChannelId`,
+        );
+    }
+    const defaultLocation = await connection.rawConnection.getRepository(StockLocation).findOneOrFail({
+        where: {},
+        order: { id: 'ASC' },
+    });
+    return { defaultStore, defaultLocation };
 }
 
 export async function createOwnedStockLocation(
@@ -212,23 +232,20 @@ export async function createCountryTaxRate(
         countryCode: string;
         rate: number;
         categoryId: ID;
-        owner?: OwnerInput;
     },
-    ctx?: RequestContext,
 ): Promise<void> {
     const countryService = scenario.app.get(CountryService);
     const taxRateService = scenario.app.get(TaxRateService);
     const { items: countries } = await countryService.findAll(scenario.globalCtx, { take: 300 });
     const country = countries.find(c => c.code.toUpperCase() === input.countryCode.toUpperCase());
     if (!country) {
-        return;
+        throw new Error(`Country "${input.countryCode}" not found when creating tax rate "${input.name}"`);
     }
-    await taxRateService.create(ctx ?? scenario.globalCtx, {
+    await taxRateService.create(scenario.globalCtx, {
         name: input.name,
         enabled: true,
         value: input.rate,
         categoryId: input.categoryId,
         regionId: country.id,
-        owner: input.owner,
     });
 }

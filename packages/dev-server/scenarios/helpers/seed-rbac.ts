@@ -117,7 +117,3 @@ export function storeRoleAssignment(roleId: ID, storeId: ID): RoleAssignmentInpu
 export function sellerRoleAssignment(roleId: ID, sellerId: ID): RoleAssignmentInput {
     return { roleId, scope: { kind: OwnerKind.SELLER, sellerId } };
 }
-
-export function globalRoleAssignment(roleId: ID): RoleAssignmentInput {
-    return { roleId, scope: { kind: OwnerKind.GLOBAL } };
-}

@@ -5,16 +5,15 @@ import {
     SalesChannelAssortment,
 } from '@vendure/common/lib/generated-types';
 import {
+    AddressBasedTaxZoneStrategy,
     CollectionService,
     CountryService,
     MarketService,
+    mergeConfig,
     ProductService,
     ProductVariantService,
     SalesChannelService,
-    StockLocation,
     StockLocationService,
-    StoreService,
-    TransactionalConnection,
 } from '@vendure/core';
 
 import {
@@ -24,11 +23,12 @@ import {
     createProductWithVariants,
     createStorePaymentMethod,
     ensureAvailableLanguages,
+    getDefaultStoreAndLocation,
     getDefaultZonesAndTaxCategory,
     setVariantStock,
 } from './helpers/seed-catalog';
 import { createNamedCustomer, fulfillOrderLines, placeScenarioOrder } from './helpers/seed-orders';
-import { createAndPopulatePriceList, setStoreBasePrices } from './helpers/seed-pricing';
+import { basePriceOf, createAndPopulatePriceList, setStoreBasePrices } from './helpers/seed-pricing';
 import { summarizeStores } from './helpers/seed-report';
 import { DevScenario } from './types';
 
@@ -37,8 +37,14 @@ export const omnichannelMarketsScenario: DevScenario = {
     title: 'Single Store: Multi-Market & Multi-SalesChannel',
     description:
         'Exercises 1 Store with 3 Markets (EUR/GBP/USD with country tax rates, de/fr translations, and exclusions), 3 SalesChannels (Web, curated Mobile App + SalesChannel PriceList, Berlin POS), 4 StockLocations, and fulfilled/partial/cart orders.',
+    configNote: 'Requires VENDURE_SCENARIO=omnichannel-markets (activates AddressBasedTaxZoneStrategy).',
+    customizeConfig: config =>
+        mergeConfig(config, {
+            taxOptions: {
+                taxZoneStrategy: new AddressBasedTaxZoneStrategy(),
+            },
+        }),
     seed: async scenario => {
-        const storeService = scenario.app.get(StoreService);
         const marketService = scenario.app.get(MarketService);
         const salesChannelService = scenario.app.get(SalesChannelService);
         const stockLocationService = scenario.app.get(StockLocationService);
@@ -46,7 +52,6 @@ export const omnichannelMarketsScenario: DevScenario = {
         const productService = scenario.app.get(ProductService);
         const productVariantService = scenario.app.get(ProductVariantService);
         const collectionService = scenario.app.get(CollectionService);
-        const connection = scenario.app.get(TransactionalConnection);
 
         await ensureAvailableLanguages(scenario, [LanguageCode.en, LanguageCode.de, LanguageCode.fr]);
         const { europeZone, americasZone, standardTax } = await getDefaultZonesAndTaxCategory(scenario);
@@ -54,8 +59,8 @@ export const omnichannelMarketsScenario: DevScenario = {
         const countryByCode = (code: string) =>
             allCountries.find(c => c.code.toUpperCase() === code.toUpperCase());
 
-        const store = await storeService.findOne(scenario.globalCtx, 1);
-        if (!store || !store.defaultMarketId || !store.defaultSalesChannelId) {
+        const { defaultStore: store, defaultLocation } = await getDefaultStoreAndLocation(scenario);
+        if (!store.defaultMarketId || !store.defaultSalesChannelId) {
             throw new Error('Expected default store with default market and sales channel');
         }
         const storeCtx = await scenario.createAdminCtx({ storeId: store.id });
@@ -93,9 +98,6 @@ export const omnichannelMarketsScenario: DevScenario = {
         });
 
         // Rename default warehouse as EU Central Warehouse and create UK, US, and Berlin POS locations
-        const defaultLocation = await connection.rawConnection
-            .getRepository(StockLocation)
-            .findOneOrFail({ where: {}, order: { id: 'ASC' } });
         const euWarehouse = await stockLocationService.update(storeCtx, {
             id: defaultLocation.id,
             name: 'EU Central Warehouse (Frankfurt)',
@@ -173,6 +175,11 @@ export const omnichannelMarketsScenario: DevScenario = {
         const { items: products } = await productService.findAll(storeCtx, { take: 50 });
         const { items: variants } = await productVariantService.findAll(storeCtx, { take: 100 });
         const { items: collections } = await collectionService.findAll(storeCtx, { take: 20 });
+        if (products.length < 5 || variants.length < 11) {
+            throw new Error(
+                `Expected at least 5 products and 11 variants in omnichannel-markets, found ${products.length} products and ${variants.length} variants`,
+            );
+        }
 
         // Add partial de/fr translations on first 5 products & 2 collections (leaving some untranslated in fr)
         for (let i = 0; i < Math.min(5, products.length); i++) {
@@ -255,12 +262,11 @@ export const omnichannelMarketsScenario: DevScenario = {
 
         // Populate EUR, GBP, and USD base price lists for imported variants
         const allVariants = [...variants, ...posVariants];
-        const basePriceOf = (price: number | null | undefined) => (price != null && price > 0 ? price : 499);
         await setStoreBasePrices(
             scenario,
             store.id,
             CurrencyCode.EUR,
-            allVariants.map(v => ({ productVariantId: v.id, price: basePriceOf(v.price) })),
+            allVariants.map(v => ({ productVariantId: v.id, price: basePriceOf(v.price, 499) })),
         );
         await setStoreBasePrices(
             scenario,
@@ -268,30 +274,32 @@ export const omnichannelMarketsScenario: DevScenario = {
             CurrencyCode.GBP,
             allVariants.map(v => ({
                 productVariantId: v.id,
-                price: Math.round(basePriceOf(v.price) * 0.85),
+                price: Math.round(basePriceOf(v.price, 499) * 0.85),
             })),
         );
         await setStoreBasePrices(
             scenario,
             store.id,
             CurrencyCode.USD,
-            allVariants.map(v => ({ productVariantId: v.id, price: Math.round(basePriceOf(v.price) * 1.1) })),
+            allVariants.map(v => ({
+                productVariantId: v.id,
+                price: Math.round(basePriceOf(v.price, 499) * 1.1),
+            })),
         );
 
         // Exclude last product + 1 specific variant from Markets
         const euOnlyProduct = products[products.length - 1];
-        if (euOnlyProduct) {
-            await marketService.addExclusions(storeCtx, {
-                marketId: usMarket.id,
-                productIds: [euOnlyProduct.id],
-            });
+        if (!euOnlyProduct) {
+            throw new Error('Expected at least 1 imported product for Market exclusion');
         }
-        if (variants[3]) {
-            await marketService.addExclusions(storeCtx, {
-                marketId: ukMarket.id,
-                productVariantIds: [variants[3].id],
-            });
-        }
+        await marketService.addExclusions(storeCtx, {
+            marketId: usMarket.id,
+            productIds: [euOnlyProduct.id],
+        });
+        await marketService.addExclusions(storeCtx, {
+            marketId: ukMarket.id,
+            productVariantIds: [variants[3].id],
+        });
 
         // Market-specific promotional price list for US Market
         await createAndPopulatePriceList(
@@ -392,11 +400,12 @@ export const omnichannelMarketsScenario: DevScenario = {
             storeCtx,
         );
 
-        // Market-restricted payment methods
+        // Market-restricted payment methods (sepa-eu-instant keeps automaticSettle: false so FR Mobile stays PaymentAuthorized)
         await createStorePaymentMethod(scenario, store.id, {
             code: 'sepa-eu-instant',
             name: 'SEPA Instant (EU Market Only)',
             marketIds: [euMarket.id],
+            automaticSettle: false,
         });
         await createStorePaymentMethod(scenario, store.id, {
             code: 'us-ach-wire',
@@ -420,74 +429,73 @@ export const omnichannelMarketsScenario: DevScenario = {
             city: 'Austin',
         });
 
-        if (variants.length >= 2) {
-            // Settled & Delivered EU Web Order
-            const webOrder = await placeScenarioOrder(scenario, {
-                salesChannelToken: webChannel.token,
-                marketCode: euMarket.code,
-                customer: clara,
-                countryCode: 'DE',
-                lines: [{ productVariantId: variants[0].id, quantity: 1 }],
-                paymentMethodCode: 'standard-payment',
-                settlePayment: true,
-            });
-            await fulfillOrderLines(scenario, storeCtx, webOrder.id, { targetState: 'Delivered' });
+        // Settled & Delivered EU Web Order
+        const webOrder = await placeScenarioOrder(scenario, {
+            salesChannelToken: webChannel.token,
+            marketCode: euMarket.code,
+            customer: clara,
+            countryCode: 'DE',
+            lines: [{ productVariantId: variants[0].id, quantity: 1 }],
+            paymentMethodCode: 'standard-payment',
+            settlePayment: true,
+        });
+        await fulfillOrderLines(scenario, storeCtx, webOrder.id, { targetState: 'Delivered' });
 
-            // Settled & Delivered Berlin POS Order using €0 Pickup
-            const posOrder = await placeScenarioOrder(scenario, {
-                salesChannelToken: posChannel.token,
-                marketCode: euMarket.code,
-                customer: clara,
-                countryCode: 'DE',
-                lines: [
-                    { productVariantId: variants[0].id, quantity: 1 },
-                    { productVariantId: posVariants[0].id, quantity: 1 },
-                ],
-                shippingMethodIds: [posPickupMethod.id],
-                paymentMethodCode: 'standard-payment',
-                settlePayment: true,
-            });
-            await fulfillOrderLines(scenario, storeCtx, posOrder.id, { targetState: 'Delivered' });
+        // Settled & Delivered Berlin POS Order using €0 Pickup
+        const posOrder = await placeScenarioOrder(scenario, {
+            salesChannelToken: posChannel.token,
+            marketCode: euMarket.code,
+            customer: clara,
+            countryCode: 'DE',
+            lines: [
+                { productVariantId: variants[0].id, quantity: 1 },
+                { productVariantId: posVariants[0].id, quantity: 1 },
+            ],
+            shippingMethodIds: [posPickupMethod.id],
+            paymentMethodCode: 'standard-payment',
+            settlePayment: true,
+        });
+        await fulfillOrderLines(scenario, storeCtx, posOrder.id, { targetState: 'Delivered' });
 
-            // Partially Shipped US Mobile Order (2 units ordered, 1 shipped)
-            const usOrder = await placeScenarioOrder(scenario, {
-                salesChannelToken: mobileChannel.token,
-                marketCode: usMarket.code,
-                customer: sam,
-                countryCode: 'US',
-                lines: [{ productVariantId: variants[1].id, quantity: 2 }],
-                paymentMethodCode: 'us-ach-wire',
-                settlePayment: true,
-            });
-            if (usOrder.lines[0]) {
-                await fulfillOrderLines(scenario, storeCtx, usOrder.id, {
-                    lines: [{ orderLineId: usOrder.lines[0].id, quantity: 1 }],
-                    targetState: 'Shipped',
-                });
-            }
-
-            // Authorized (unsettled) EU Mobile Order using mobile-app-5 PriceList
-            await placeScenarioOrder(scenario, {
-                salesChannelToken: mobileChannel.token,
-                marketCode: euMarket.code,
-                customer: clara,
-                countryCode: 'FR',
-                lines: [{ productVariantId: variants[1].id, quantity: 1 }],
-                paymentMethodCode: 'sepa-eu-instant',
-                settlePayment: false,
-            });
-
-            // Open cart in UK Market on low-stock variants[0] (UK stock = 2)
-            await placeScenarioOrder(scenario, {
-                salesChannelToken: webChannel.token,
-                marketCode: ukMarket.code,
-                customer: clara,
-                countryCode: 'GB',
-                lines: [{ productVariantId: variants[0].id, quantity: 1 }],
-                paymentMethodCode: 'standard-payment',
-                leaveAsCart: true,
-            });
+        // Partially Shipped US Mobile Order (2 units ordered, 1 shipped)
+        const usOrder = await placeScenarioOrder(scenario, {
+            salesChannelToken: mobileChannel.token,
+            marketCode: usMarket.code,
+            customer: sam,
+            countryCode: 'US',
+            lines: [{ productVariantId: variants[1].id, quantity: 2 }],
+            paymentMethodCode: 'us-ach-wire',
+            settlePayment: true,
+        });
+        if (!usOrder.lines[0]) {
+            throw new Error(`Expected line on US Mobile Order ${usOrder.code}`);
         }
+        await fulfillOrderLines(scenario, storeCtx, usOrder.id, {
+            lines: [{ orderLineId: usOrder.lines[0].id, quantity: 1 }],
+            targetState: 'Shipped',
+        });
+
+        // Authorized (unsettled) EU Mobile Order using mobile-app-5 PriceList
+        await placeScenarioOrder(scenario, {
+            salesChannelToken: mobileChannel.token,
+            marketCode: euMarket.code,
+            customer: clara,
+            countryCode: 'FR',
+            lines: [{ productVariantId: variants[1].id, quantity: 1 }],
+            paymentMethodCode: 'sepa-eu-instant',
+            settlePayment: false,
+        });
+
+        // Open cart in UK Market on low-stock variants[0] (UK stock = 2)
+        await placeScenarioOrder(scenario, {
+            salesChannelToken: webChannel.token,
+            marketCode: ukMarket.code,
+            customer: clara,
+            countryCode: 'GB',
+            lines: [{ productVariantId: variants[0].id, quantity: 1 }],
+            paymentMethodCode: 'standard-payment',
+            leaveAsCart: true,
+        });
 
         return {
             stores: await summarizeStores(scenario),

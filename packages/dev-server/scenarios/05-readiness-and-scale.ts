@@ -19,7 +19,6 @@ import {
     SearchPrice,
     SearchService,
     SellerService,
-    StockLevelService,
     StoreListingService,
     StoreReadinessService,
     StoreService,
@@ -31,6 +30,7 @@ import {
     createOwnedShippingMethod,
     createOwnedStockLocation,
     createStorePaymentMethod,
+    getDefaultStoreAndLocation,
     getDefaultZonesAndTaxCategory,
     setVariantStock,
 } from './helpers/seed-catalog';
@@ -49,7 +49,7 @@ export const readinessAndScaleScenario: DevScenario = {
     id: 'readiness-and-scale',
     title: 'Store Readiness Gaps & High-Cardinality Scale',
     description:
-        'Combines a deliberately misconfigured Store (missing tax rates, disjoint stock locations, missing payment method, clashing Seller coupon code) for StoreReadinessService testing with 20 Stores, 3 CustomerPools, and 12 Sellers for ScopeSwitcher/table pagination.',
+        'Combines misconfigured Stores (broken-store ERRORs/WARNINGs + warning-only-store WARNINGs) for StoreReadinessService testing with 21 Stores, 3 CustomerPools, and 12 Sellers for ScopeSwitcher/table pagination.',
     seed: async scenario => {
         const storeService = scenario.app.get(StoreService);
         const marketService = scenario.app.get(MarketService);
@@ -59,7 +59,6 @@ export const readinessAndScaleScenario: DevScenario = {
         const listingService = scenario.app.get(ListingService);
         const promotionService = scenario.app.get(PromotionService);
         const productVariantService = scenario.app.get(ProductVariantService);
-        const stockLevelService = scenario.app.get(StockLevelService);
         const storeListingService = scenario.app.get(StoreListingService);
         const storeReadinessService = scenario.app.get(StoreReadinessService);
         const countryService = scenario.app.get(CountryService);
@@ -68,13 +67,20 @@ export const readinessAndScaleScenario: DevScenario = {
         const connection = scenario.app.get(TransactionalConnection);
 
         const { europeZone, americasZone, asiaZone } = await getDefaultZonesAndTaxCategory(scenario);
+        const { defaultStore, defaultLocation } = await getDefaultStoreAndLocation(scenario);
         const { items: countries } = await countryService.findAll(scenario.globalCtx, { take: 300 });
         const chCountry = countries.find(c => c.code === 'CH');
+        if (!chCountry) {
+            throw new Error('Expected country CH to exist for broken-store readiness check');
+        }
         const { items: variants } = await productVariantService.findAll(scenario.globalCtx, { take: 10 });
+        if (!variants.length) {
+            throw new Error('Expected at least 1 ProductVariant in readiness-and-scale');
+        }
 
-        // 1. Keep default-store healthy
+        // 1. Keep default store healthy
         const healthyStore = await storeService.update(scenario.globalCtx, {
-            id: 1,
+            id: defaultStore.id,
             code: 'healthy-flagship',
         });
 
@@ -96,7 +102,7 @@ export const readinessAndScaleScenario: DevScenario = {
         const unratedChZone = await zoneService.create(brokenCtx, {
             name: 'Switzerland (Unrated)',
             owner: { kind: OwnerKind.STORE, storeId: brokenStore.id },
-            memberIds: chCountry ? [chCountry.id] : [],
+            memberIds: [chCountry.id],
         });
         await zoneService.create(brokenCtx, {
             name: 'Empty Shipping Zone',
@@ -156,14 +162,12 @@ export const readinessAndScaleScenario: DevScenario = {
         if (isGraphQlErrorResult(brokenSummerPromo)) {
             throw new Error(`Failed to create brokenStore SUMMER20: ${brokenSummerPromo.message}`);
         }
-        if (variants[0]) {
-            const clashListing = await listingService.create(brokenCtx, {
-                productVariantId: variants[0].id,
-                storeId: brokenStore.id,
-                sellerId: clashSeller.id,
-            });
-            await listingService.setStatus(brokenCtx, clashListing.id, ListingStatus.APPROVED);
-        }
+        const clashListing = await listingService.create(brokenCtx, {
+            productVariantId: variants[0].id,
+            storeId: brokenStore.id,
+            sellerId: clashSeller.id,
+        });
+        await listingService.setStatus(brokenCtx, clashListing.id, ListingStatus.APPROVED);
 
         // 2b. Create warning-only-store (ready: true, WARNINGs only, zero ERRORs)
         const warningStore = await storeService.create(scenario.globalCtx, {
@@ -209,69 +213,72 @@ export const readinessAndScaleScenario: DevScenario = {
         if (isGraphQlErrorResult(warnSummerPromo)) {
             throw new Error(`Failed to create warningStore SUMMER20: ${warnSummerPromo.message}`);
         }
-        if (variants[0]) {
-            await storeListingService.setProductsStoreListing(scenario.globalCtx, {
-                productIds: [variants[0].productId],
-                storeIds: [warningStore.id],
-                status: StoreListingStatus.LISTED,
-            });
-            await setVariantStock(scenario, variants[0].id, warningLoc.id, 100);
-            await setStoreBasePrices(scenario, warningStore.id, CurrencyCode.EUR, [
-                { productVariantId: variants[0].id, price: 2999 },
-            ]);
-            // Price rises with quantity -> store.price-rises-with-quantity WARNING
-            await createAndPopulatePriceList(
-                scenario,
-                {
-                    name: 'Inverted Tier Anomaly List',
-                    code: 'warning-rising-qty',
-                    currencyCode: CurrencyCode.EUR,
-                    owner: { kind: OwnerKind.STORE, storeId: warningStore.id },
-                    pricesIncludeTax: false,
-                    priority: 10,
-                    entries: [
-                        {
-                            productVariantId: variants[0].id,
-                            type: PriceListEntryType.FIXED_PRICE,
-                            price: 2500,
-                            minQuantity: 1,
-                        },
-                        {
-                            productVariantId: variants[0].id,
-                            type: PriceListEntryType.FIXED_PRICE,
-                            price: 3900,
-                            minQuantity: 10,
-                        },
-                    ],
-                },
-                warningCtx,
-            );
-            // Approve clashSeller with EUR base price AFTER Promotions -> emits SUMMER20 clash WARNING cleanly
-            await createAndPopulatePriceList(scenario, {
-                name: 'Clashing Seller Base (EUR)',
-                code: 'clash-seller-base-eur',
+        await storeListingService.setProductsStoreListing(scenario.globalCtx, {
+            productIds: [variants[0].productId],
+            storeIds: [warningStore.id],
+            status: StoreListingStatus.LISTED,
+        });
+        await setVariantStock(scenario, variants[0].id, warningLoc.id, 100);
+        await setStoreBasePrices(scenario, warningStore.id, CurrencyCode.EUR, [
+            { productVariantId: variants[0].id, price: 2999 },
+        ]);
+        // Price rises with quantity -> store.price-rises-with-quantity WARNING
+        await createAndPopulatePriceList(
+            scenario,
+            {
+                name: 'Inverted Tier Anomaly List',
+                code: 'warning-rising-qty',
                 currencyCode: CurrencyCode.EUR,
-                owner: { kind: OwnerKind.SELLER, sellerId: clashSeller.id },
+                owner: { kind: OwnerKind.STORE, storeId: warningStore.id },
                 pricesIncludeTax: false,
-                isBase: true,
-                entries: [{ productVariantId: variants[0].id, price: 2799 }],
-            });
-            const warnSellerListing = await listingService.create(warningCtx, {
-                productVariantId: variants[0].id,
-                storeId: warningStore.id,
-                sellerId: clashSeller.id,
-            });
-            await listingService.setStatus(warningCtx, warnSellerListing.id, ListingStatus.APPROVED);
-        }
+                priority: 10,
+                entries: [
+                    {
+                        productVariantId: variants[0].id,
+                        type: PriceListEntryType.FIXED_PRICE,
+                        price: 2500,
+                        minQuantity: 1,
+                    },
+                    {
+                        productVariantId: variants[0].id,
+                        type: PriceListEntryType.FIXED_PRICE,
+                        price: 3900,
+                        minQuantity: 10,
+                    },
+                ],
+            },
+            warningCtx,
+        );
+        // Approve clashSeller with EUR base price AFTER Promotions -> emits SUMMER20 clash WARNING cleanly
+        await createAndPopulatePriceList(scenario, {
+            name: 'Clashing Seller Base (EUR)',
+            code: 'clash-seller-base-eur',
+            currencyCode: CurrencyCode.EUR,
+            owner: { kind: OwnerKind.SELLER, sellerId: clashSeller.id },
+            pricesIncludeTax: false,
+            isBase: true,
+            entries: [{ productVariantId: variants[0].id, price: 2799 }],
+        });
+        const warnSellerListing = await listingService.create(warningCtx, {
+            productVariantId: variants[0].id,
+            storeId: warningStore.id,
+            sellerId: clashSeller.id,
+        });
+        await listingService.setStatus(warningCtx, warnSellerListing.id, ListingStatus.APPROVED);
         await searchService.reindex(warningCtx);
+        let warningIndexed = false;
         for (let attempt = 0; attempt < 25; attempt++) {
             const indexedCount = await connection.rawConnection
                 .getRepository(SearchPrice)
                 .count({ where: { storeId: warningStore.id } });
             if (indexedCount > 0) {
+                warningIndexed = true;
                 break;
             }
             await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        if (!warningIndexed) {
+            throw new Error('Timed out waiting for SearchPrice reindex in warning-only-store');
         }
 
         // 3. Scale: 2 extra CustomerPools, 18 additional healthy Stores (21 total) with 2 Markets + 2 SalesChannels each
@@ -335,47 +342,49 @@ export const readinessAndScaleScenario: DevScenario = {
                 },
                 sCtx,
             );
-            if (variants[0]) {
-                if (i % 2 !== 0) {
-                    await storeListingService.setProductsStoreListing(scenario.globalCtx, {
-                        productIds: [variants[0].productId],
-                        storeIds: [s.id],
-                        status: StoreListingStatus.LISTED,
-                    });
+            if (i % 2 !== 0) {
+                await storeListingService.setProductsStoreListing(scenario.globalCtx, {
+                    productIds: [variants[0].productId],
+                    storeIds: [s.id],
+                    status: StoreListingStatus.LISTED,
+                });
+            }
+            const priceVariants = i % 2 === 0 ? variants : [variants[0]];
+            await setVariantStock(scenario, variants[0].id, rLoc.id, 100);
+            await setStoreBasePrices(
+                scenario,
+                s.id,
+                currencies[idx],
+                priceVariants.map(v => ({ productVariantId: v.id, price: 3500 })),
+            );
+            await setStoreBasePrices(
+                scenario,
+                s.id,
+                b2bCurrency,
+                priceVariants.map(v => ({ productVariantId: v.id, price: 3200 })),
+            );
+            if (i <= 3) {
+                if (!s.defaultSalesChannelId) {
+                    throw new Error(`Expected defaultSalesChannelId on ${code}`);
                 }
-                const priceVariants = i % 2 === 0 ? variants : [variants[0]];
-                await setVariantStock(scenario, variants[0].id, rLoc.id, 100);
-                await setStoreBasePrices(
-                    scenario,
-                    s.id,
-                    currencies[idx],
-                    priceVariants.map(v => ({ productVariantId: v.id, price: 3500 })),
-                );
-                await setStoreBasePrices(
-                    scenario,
-                    s.id,
-                    b2bCurrency,
-                    priceVariants.map(v => ({ productVariantId: v.id, price: 3200 })),
-                );
-                if (i <= 3 && s.defaultSalesChannelId) {
-                    const ch = await salesChannelService.findOne(sCtx, s.defaultSalesChannelId);
-                    if (ch) {
-                        const rBuyer = await createNamedCustomer(scenario, s.id, {
-                            firstName: `Buyer${i}`,
-                            lastName: 'Regional',
-                            emailAddress: `buyer.${code}@example.com`,
-                            countryCode: taxCountries[idx],
-                        });
-                        await placeScenarioOrder(scenario, {
-                            salesChannelToken: ch.token,
-                            customer: rBuyer,
-                            countryCode: taxCountries[idx],
-                            lines: [{ productVariantId: variants[0].id, quantity: 1 }],
-                            paymentMethodCode: `${code}-payment`,
-                            settlePayment: true,
-                        });
-                    }
+                const ch = await salesChannelService.findOne(sCtx, s.defaultSalesChannelId);
+                if (!ch) {
+                    throw new Error(`Expected SalesChannel on ${code}`);
                 }
+                const rBuyer = await createNamedCustomer(scenario, s.id, {
+                    firstName: `Buyer${i}`,
+                    lastName: 'Regional',
+                    emailAddress: `buyer.${code}@example.com`,
+                    countryCode: taxCountries[idx],
+                });
+                await placeScenarioOrder(scenario, {
+                    salesChannelToken: ch.token,
+                    customer: rBuyer,
+                    countryCode: taxCountries[idx],
+                    lines: [{ productVariantId: variants[0].id, quantity: 1 }],
+                    paymentMethodCode: `${code}-payment`,
+                    settlePayment: true,
+                });
             }
         }
 
@@ -408,33 +417,34 @@ export const readinessAndScaleScenario: DevScenario = {
                   healthyStore.defaultSalesChannelId,
               )
             : undefined;
-        if (variants.length && healthyChannel) {
-            await stockLevelService.updateStockOnHandForLocation(scenario.globalCtx, variants[0].id, 1, 200);
-            const buyer = await createNamedCustomer(scenario, healthyStore.id, {
-                firstName: 'Scale',
-                lastName: 'Tester',
-                emailAddress: 'scale.tester@example.com',
+        if (!healthyChannel) {
+            throw new Error('Expected healthy-flagship to have a default SalesChannel');
+        }
+        await setVariantStock(scenario, variants[0].id, defaultLocation.id, 200);
+        const buyer = await createNamedCustomer(scenario, healthyStore.id, {
+            firstName: 'Scale',
+            lastName: 'Tester',
+            emailAddress: 'scale.tester@example.com',
+            countryCode: 'US',
+        });
+        await createOwnedShippingMethod(
+            scenario,
+            {
+                code: 'healthy-express',
+                name: 'Flagship Express',
+                rate: 900,
+                owner: { kind: OwnerKind.STORE, storeId: healthyStore.id },
+            },
+            await scenario.createAdminCtx({ storeId: healthyStore.id }),
+        );
+        for (let i = 0; i < 5; i++) {
+            await placeScenarioOrder(scenario, {
+                salesChannelToken: healthyChannel.token,
+                customer: buyer,
                 countryCode: 'US',
+                lines: [{ productVariantId: variants[i % variants.length].id, quantity: 1 }],
+                paymentMethodCode: 'standard-payment',
             });
-            await createOwnedShippingMethod(
-                scenario,
-                {
-                    code: 'healthy-express',
-                    name: 'Flagship Express',
-                    rate: 900,
-                    owner: { kind: OwnerKind.STORE, storeId: healthyStore.id },
-                },
-                await scenario.createAdminCtx({ storeId: healthyStore.id }),
-            );
-            for (let i = 0; i < 5; i++) {
-                await placeScenarioOrder(scenario, {
-                    salesChannelToken: healthyChannel.token,
-                    customer: buyer,
-                    countryCode: 'US',
-                    lines: [{ productVariantId: variants[i % variants.length].id, quantity: 1 }],
-                    paymentMethodCode: 'standard-payment',
-                });
-            }
         }
 
         const brokenReadiness = await storeReadinessService.check(scenario.globalCtx, {

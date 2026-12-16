@@ -9,6 +9,10 @@ import { PriceList, PriceListService, RequestContext, TransactionalConnection } 
 
 import { ScenarioContext } from '../types';
 
+export function basePriceOf(price: number | null | undefined, fallback = 2500): number {
+    return price != null && price > 0 ? price : fallback;
+}
+
 export interface PriceListEntrySeed {
     productVariantId: ID;
     type?: PriceListEntryType;

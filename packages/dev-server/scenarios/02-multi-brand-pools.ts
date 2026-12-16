@@ -12,6 +12,7 @@ import {
     CustomerPoolService,
     CustomerService,
     FacetService,
+    mergeConfig,
     ProductService,
     ProductVariant,
     PromotionService,
@@ -30,11 +31,12 @@ import {
     createOwnedStockLocation,
     createProductWithVariants,
     createStorePaymentMethod,
+    getDefaultStoreAndLocation,
     getDefaultZonesAndTaxCategory,
     setVariantStock,
 } from './helpers/seed-catalog';
 import { createNamedCustomer, placeScenarioOrder } from './helpers/seed-orders';
-import { setStoreBasePrices } from './helpers/seed-pricing';
+import { basePriceOf, setStoreBasePrices } from './helpers/seed-pricing';
 import {
     createScopedAdmin,
     ensureRole,
@@ -49,6 +51,36 @@ export const multiBrandPoolsScenario: DevScenario = {
     title: 'Multi-Brand Stores, CustomerPools & Scoped RBAC',
     description:
         'Exercises 3 Stores across 2 CustomerPools (shared retail pool vs. isolated B2B pool), ALL vs. SELECTED catalogs & Collections, partial variant pausing, shared StockLocations, Store-owned Zones/TaxRates/Roles/Facets, Store-scoped custom fields, same-email across pools, guest Customers, and scoped ApiKeys.',
+    configNote: 'Requires VENDURE_SCENARIO=multi-brand-pools (enables Store-scoped custom fields).',
+    customizeConfig: config =>
+        mergeConfig(config, {
+            customFields: {
+                Product: [
+                    {
+                        name: 'storeBadge',
+                        type: 'string',
+                        scope: 'store',
+                        label: [{ languageCode: LanguageCode.en, value: 'Store merchandising badge' }],
+                    },
+                ],
+                Collection: [
+                    {
+                        name: 'storeBannerText',
+                        type: 'string',
+                        scope: 'store',
+                        label: [{ languageCode: LanguageCode.en, value: 'Store banner text' }],
+                    },
+                ],
+                Customer: [
+                    {
+                        name: 'storeLoyaltyTier',
+                        type: 'string',
+                        scope: 'store',
+                        label: [{ languageCode: LanguageCode.en, value: 'Store loyalty tier' }],
+                    },
+                ],
+            },
+        }),
     seed: async scenario => {
         const storeService = scenario.app.get(StoreService);
         const customerPoolService = scenario.app.get(CustomerPoolService);
@@ -66,10 +98,11 @@ export const multiBrandPoolsScenario: DevScenario = {
         const connection = scenario.app.get(TransactionalConnection);
 
         const { europeZone, americasZone, standardTax } = await getDefaultZonesAndTaxCategory(scenario);
+        const { defaultStore, defaultLocation } = await getDefaultStoreAndLocation(scenario);
 
         // Store 1: brand-alpha (default pool, globalCatalog: ALL)
         const alphaStore = await storeService.update(scenario.globalCtx, {
-            id: 1,
+            id: defaultStore.id,
             code: 'brand-alpha',
             globalCatalog: StoreGlobalCatalog.ALL,
         });
@@ -175,72 +208,84 @@ export const multiBrandPoolsScenario: DevScenario = {
         const { items: globalCollections } = await collectionService.findAll(scenario.globalCtx, {
             take: 20,
         });
-
-        if (globalProducts.length >= 6) {
-            await storeListingService.setProductsStoreListing(scenario.globalCtx, {
-                productIds: globalProducts.slice(0, 5).map(p => p.id),
-                storeIds: [betaStore.id],
-                status: StoreListingStatus.LISTED,
-            });
-            await storeListingService.setProductsStoreListing(scenario.globalCtx, {
-                productIds: globalProducts.slice(0, 3).map(p => p.id),
-                storeIds: [tradeStore.id],
-                status: StoreListingStatus.LISTED,
-            });
-            // Pause product #6 in brand-alpha (ALL catalog opt-out row)
-            await storeListingService.setProductsStoreListing(scenario.globalCtx, {
-                productIds: [globalProducts[5].id],
-                storeIds: [alphaStore.id],
-                status: StoreListingStatus.PAUSED,
-            });
-
-            // Write different Store-scoped custom field values on the same global Product in alpha vs. beta
-            await productService.update(alphaCtx, {
-                id: globalProducts[0].id,
-                customFields: { storeBadge: 'Alpha Best Seller' } as any,
-            });
-            await productService.update(betaCtx, {
-                id: globalProducts[0].id,
-                customFields: { storeBadge: 'Beta Staff Pick' } as any,
-            });
+        if (globalProducts.length < 6) {
+            throw new Error(
+                `Expected at least 6 global products in multi-brand-pools, found ${globalProducts.length}`,
+            );
+        }
+        if (globalCollections.length < 3) {
+            throw new Error(
+                `Expected at least 3 global collections in multi-brand-pools, found ${globalCollections.length}`,
+            );
         }
 
-        if (globalCollections.length >= 3) {
-            await storeListingService.setCollectionsStoreListing(scenario.globalCtx, {
-                collectionIds: globalCollections.slice(0, 3).map(c => c.id),
-                storeIds: [betaStore.id],
-                listed: true,
-            });
-            await storeListingService.setCollectionsStoreListing(scenario.globalCtx, {
-                collectionIds: globalCollections.slice(0, 2).map(c => c.id),
-                storeIds: [tradeStore.id],
-                listed: true,
-            });
-            await collectionService.update(alphaCtx, {
-                id: globalCollections[0].id,
-                customFields: { storeBannerText: 'Alpha Seasonal Picks' } as any,
-            });
-            await collectionService.update(betaCtx, {
-                id: globalCollections[0].id,
-                customFields: { storeBannerText: 'Beta Curated Tech' } as any,
-            });
-        }
+        await storeListingService.setProductsStoreListing(scenario.globalCtx, {
+            productIds: globalProducts.slice(0, 5).map(p => p.id),
+            storeIds: [betaStore.id],
+            status: StoreListingStatus.LISTED,
+        });
+        await storeListingService.setProductsStoreListing(scenario.globalCtx, {
+            productIds: globalProducts.slice(0, 3).map(p => p.id),
+            storeIds: [tradeStore.id],
+            status: StoreListingStatus.LISTED,
+        });
+        // Pause product #6 in brand-alpha (ALL catalog opt-out row)
+        await storeListingService.setProductsStoreListing(scenario.globalCtx, {
+            productIds: [globalProducts[5].id],
+            storeIds: [alphaStore.id],
+            status: StoreListingStatus.PAUSED,
+        });
+
+        // Write different Store-scoped custom field values on the same global Product in alpha vs. beta
+        await productService.update(alphaCtx, {
+            id: globalProducts[0].id,
+            customFields: { storeBadge: 'Alpha Best Seller' } as any,
+        });
+        await productService.update(betaCtx, {
+            id: globalProducts[0].id,
+            customFields: { storeBadge: 'Beta Staff Pick' } as any,
+        });
+
+        await storeListingService.setCollectionsStoreListing(scenario.globalCtx, {
+            collectionIds: globalCollections.slice(0, 3).map(c => c.id),
+            storeIds: [betaStore.id],
+            listed: true,
+        });
+        await storeListingService.setCollectionsStoreListing(scenario.globalCtx, {
+            collectionIds: globalCollections.slice(0, 2).map(c => c.id),
+            storeIds: [tradeStore.id],
+            listed: true,
+        });
+        await collectionService.update(alphaCtx, {
+            id: globalCollections[0].id,
+            customFields: { storeBannerText: 'Alpha Seasonal Picks' } as any,
+        });
+        await collectionService.update(betaCtx, {
+            id: globalCollections[0].id,
+            customFields: { storeBannerText: 'Beta Curated Tech' } as any,
+        });
 
         const listedGlobalVariants = await connection.rawConnection.getRepository(ProductVariant).find({
             where: { productId: In(globalProducts.slice(0, 5).map(p => p.id)), deletedAt: IsNull() },
             order: { id: 'ASC' },
         });
+        if (!listedGlobalVariants.length) {
+            throw new Error('Expected at least 1 listed global variant in multi-brand-pools');
+        }
         // Pause 1 variant of globalProducts[0] in brand-beta so variant counts show mixed listed/paused
         const firstProductVariants = listedGlobalVariants.filter(
-            v => String(v.productId) === String(globalProducts[0]?.id),
+            v => String(v.productId) === String(globalProducts[0].id),
         );
-        if (firstProductVariants.length > 1) {
-            await storeListingService.setProductVariantsStoreListing(scenario.globalCtx, {
-                productVariantIds: [firstProductVariants[1].id],
-                storeIds: [betaStore.id],
-                status: StoreListingStatus.PAUSED,
-            });
+        if (firstProductVariants.length < 2) {
+            throw new Error(
+                `Expected product "${globalProducts[0].name}" to have at least 2 variants for partial variant pausing`,
+            );
         }
+        await storeListingService.setProductVariantsStoreListing(scenario.globalCtx, {
+            productVariantIds: [firstProductVariants[1].id],
+            storeIds: [betaStore.id],
+            status: StoreListingStatus.PAUSED,
+        });
 
         for (const variant of listedGlobalVariants) {
             await setVariantStock(scenario, variant.id, betaWarehouse.id, 30);
@@ -248,14 +293,13 @@ export const multiBrandPoolsScenario: DevScenario = {
             await setVariantStock(scenario, variant.id, tradeWarehouse.id, 100);
         }
 
-        const basePriceOf = (price: number | null | undefined) => (price != null && price > 0 ? price : 1000);
         await setStoreBasePrices(
             scenario,
             betaStore.id,
             CurrencyCode.EUR,
             listedGlobalVariants.map(v => ({
                 productVariantId: v.id,
-                price: Math.max(500, Math.round(basePriceOf(v.price) * 0.92)),
+                price: Math.max(500, Math.round(basePriceOf(v.price, 1000) * 0.92)),
             })),
         );
         await setStoreBasePrices(
@@ -264,7 +308,7 @@ export const multiBrandPoolsScenario: DevScenario = {
             CurrencyCode.USD,
             listedGlobalVariants.map(v => ({
                 productVariantId: v.id,
-                price: Math.max(500, Math.round(basePriceOf(v.price) * 0.75)),
+                price: Math.max(500, Math.round(basePriceOf(v.price, 1000) * 0.75)),
             })),
         );
 
@@ -310,7 +354,7 @@ export const multiBrandPoolsScenario: DevScenario = {
             },
             alphaCtx,
         );
-        await setVariantStock(scenario, alphaExclusive[0].id, 1, 20);
+        await setVariantStock(scenario, alphaExclusive[0].id, defaultLocation.id, 20);
 
         await createProductWithVariants(
             scenario,
@@ -410,32 +454,33 @@ export const multiBrandPoolsScenario: DevScenario = {
         const alphaSalesChannel = alphaStore.defaultSalesChannelId
             ? await salesChannelService.findOne(alphaCtx, alphaStore.defaultSalesChannelId)
             : undefined;
-        if (listedGlobalVariants.length && alphaSalesChannel) {
-            await placeScenarioOrder(scenario, {
-                salesChannelToken: alphaSalesChannel.token,
-                customer: sharedCustomer,
-                countryCode: 'US',
-                lines: [{ productVariantId: alphaExclusive[0].id, quantity: 1 }],
-                paymentMethodCode: 'standard-payment',
-                settlePayment: true,
-            });
-            await placeScenarioOrder(scenario, {
-                salesChannelToken: 'brand-beta-token',
-                customer: sharedCustomer,
-                countryCode: 'DE',
-                lines: [{ productVariantId: listedGlobalVariants[0].id, quantity: 1 }],
-                paymentMethodCode: 'beta-card',
-                settlePayment: true,
-            });
-            await placeScenarioOrder(scenario, {
-                salesChannelToken: 'trade-portal-token',
-                customer: tradeCustomer,
-                countryCode: 'US',
-                lines: [{ productVariantId: listedGlobalVariants[0].id, quantity: 5 }],
-                paymentMethodCode: 'trade-invoice',
-                settlePayment: true,
-            });
+        if (!alphaSalesChannel) {
+            throw new Error('Expected brand-alpha to have a default SalesChannel');
         }
+        await placeScenarioOrder(scenario, {
+            salesChannelToken: alphaSalesChannel.token,
+            customer: sharedCustomer,
+            countryCode: 'US',
+            lines: [{ productVariantId: alphaExclusive[0].id, quantity: 1 }],
+            paymentMethodCode: 'standard-payment',
+            settlePayment: true,
+        });
+        await placeScenarioOrder(scenario, {
+            salesChannelToken: 'brand-beta-token',
+            customer: sharedCustomer,
+            countryCode: 'DE',
+            lines: [{ productVariantId: listedGlobalVariants[0].id, quantity: 1 }],
+            paymentMethodCode: 'beta-card',
+            settlePayment: true,
+        });
+        await placeScenarioOrder(scenario, {
+            salesChannelToken: 'trade-portal-token',
+            customer: tradeCustomer,
+            countryCode: 'US',
+            lines: [{ productVariantId: listedGlobalVariants[0].id, quantity: 5 }],
+            paymentMethodCode: 'trade-invoice',
+            settlePayment: true,
+        });
 
         // Write Store-scoped Customer loyalty tier in alpha vs. beta for sharedCustomer
         await customerService.update(alphaCtx, {

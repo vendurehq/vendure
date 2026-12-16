@@ -27,6 +27,7 @@ import {
     createProductWithVariants,
     createStorePaymentMethod,
     ensureAvailableLanguages,
+    getDefaultStoreAndLocation,
     getDefaultZonesAndTaxCategory,
     setVariantStock,
 } from './helpers/seed-catalog';
@@ -36,10 +37,15 @@ import {
     fulfillOrderLines,
     placeScenarioOrder,
 } from './helpers/seed-orders';
-import { createAndPopulatePriceList, setStoreBasePrices } from './helpers/seed-pricing';
+import { basePriceOf, createAndPopulatePriceList, setStoreBasePrices } from './helpers/seed-pricing';
 import { createScopedAdmin, ensureRole, storeRoleAssignment } from './helpers/seed-rbac';
 import { summarizeStores } from './helpers/seed-report';
-import { B2bKitComponent, B2bTradeCatalog, B2bTradeCatalogVariant } from './plugins/b2b-scenario.plugin';
+import {
+    B2bKitComponent,
+    B2bScenarioPlugin,
+    B2bTradeCatalog,
+    B2bTradeCatalogVariant,
+} from './plugins/b2b-scenario.plugin';
 import { DevScenario } from './types';
 
 export const b2bPricingVisibilityScenario: DevScenario = {
@@ -48,6 +54,10 @@ export const b2bPricingVisibilityScenario: DevScenario = {
     description:
         'Exercises hierarchical PriceLists (base, CustomerGroup contract with minQuantity tier breaks, Customer override, active vs. expired promo, Market-specific list), BuyerVisibilityStrategy hiding OEM-only SKUs, and VariantComponentStrategy kits (OrderLineGroup).',
     configNote: 'Requires VENDURE_SCENARIO=b2b-pricing-visibility (activates B2bScenarioPlugin).',
+    customizeConfig: config => ({
+        ...config,
+        plugins: [B2bScenarioPlugin, ...(config.plugins ?? [])],
+    }),
     seed: async scenario => {
         const storeService = scenario.app.get(StoreService);
         const marketService = scenario.app.get(MarketService);
@@ -61,9 +71,10 @@ export const b2bPricingVisibilityScenario: DevScenario = {
 
         await ensureAvailableLanguages(scenario, [LanguageCode.en, LanguageCode.de]);
         const { europeZone, standardTax } = await getDefaultZonesAndTaxCategory(scenario);
+        const { defaultStore, defaultLocation } = await getDefaultStoreAndLocation(scenario);
 
         const store = await storeService.update(scenario.globalCtx, {
-            id: 1,
+            id: defaultStore.id,
             code: 'wholesale',
             globalCatalog: StoreGlobalCatalog.ALL,
         });
@@ -109,6 +120,11 @@ export const b2bPricingVisibilityScenario: DevScenario = {
             where: { productId: In(selectedProducts.map(p => p.id)), deletedAt: IsNull() },
             order: { id: 'ASC' },
         });
+        if (publicVariants.length < 2) {
+            throw new Error(
+                `Expected at least 2 public variants in b2b-pricing-visibility, found ${publicVariants.length}`,
+            );
+        }
 
         // Create 2 OEM-only private-label products + 1 Workstation Kit product
         const { variants: oemVariants } = await createProductWithVariants(
@@ -141,16 +157,15 @@ export const b2bPricingVisibilityScenario: DevScenario = {
         );
 
         for (const v of [...oemVariants, ...publicVariants.slice(0, 4)]) {
-            await setVariantStock(scenario, v.id, 1, 200);
+            await setVariantStock(scenario, v.id, defaultLocation.id, 200);
         }
 
         const allVariants = [...publicVariants, ...oemVariants, ...kitVariants];
-        const basePriceOf = (price: number | null | undefined) => (price != null && price > 0 ? price : 4500);
         await setStoreBasePrices(
             scenario,
             store.id,
             CurrencyCode.USD,
-            allVariants.map(v => ({ productVariantId: v.id, price: basePriceOf(v.price) })),
+            allVariants.map(v => ({ productVariantId: v.id, price: basePriceOf(v.price, 4500) })),
         );
         await setStoreBasePrices(
             scenario,
@@ -158,25 +173,23 @@ export const b2bPricingVisibilityScenario: DevScenario = {
             CurrencyCode.EUR,
             allVariants.map(v => ({
                 productVariantId: v.id,
-                price: Math.round(basePriceOf(v.price) * 0.92),
+                price: Math.round(basePriceOf(v.price, 4500) * 0.92),
             })),
         );
 
         // Register Kit components (uses first 2 public variants)
-        if (publicVariants.length >= 2) {
-            await connection.rawConnection.getRepository(B2bKitComponent).save([
-                new B2bKitComponent({
-                    kitVariantId: kitVariants[0].id,
-                    componentVariantId: publicVariants[0].id,
-                    quantity: 1,
-                }),
-                new B2bKitComponent({
-                    kitVariantId: kitVariants[0].id,
-                    componentVariantId: publicVariants[1].id,
-                    quantity: 2,
-                }),
-            ]);
-        }
+        await connection.rawConnection.getRepository(B2bKitComponent).save([
+            new B2bKitComponent({
+                kitVariantId: kitVariants[0].id,
+                componentVariantId: publicVariants[0].id,
+                quantity: 1,
+            }),
+            new B2bKitComponent({
+                kitVariantId: kitVariants[0].id,
+                componentVariantId: publicVariants[1].id,
+                quantity: 2,
+            }),
+        ]);
 
         // CustomerGroups & Customers
         const goldGroup = await customerGroupService.create(storeCtx, { name: 'tier-gold' });
@@ -352,13 +365,11 @@ export const b2bPricingVisibilityScenario: DevScenario = {
         );
 
         // Quote stock reservation hold (no Dashboard UI yet)
-        if (publicVariants[0]) {
-            await stockReservationService.holdStock(storeCtx, {
-                holder: 'quote:Q-2026-001',
-                expiresAt: new Date(now + 7 * 24 * 60 * 60 * 1000),
-                lines: [{ productVariantId: publicVariants[0].id, quantity: 5 }],
-            });
-        }
+        await stockReservationService.holdStock(storeCtx, {
+            holder: 'quote:Q-2026-001',
+            expiresAt: new Date(now + 7 * 24 * 60 * 60 * 1000),
+            lines: [{ productVariantId: publicVariants[0].id, quantity: 5 }],
+        });
 
         // Buyer Visibility Catalogs
         const catalogRepo = connection.rawConnection.getRepository(B2bTradeCatalog);
@@ -403,62 +414,62 @@ export const b2bPricingVisibilityScenario: DevScenario = {
         const defaultChannel = store.defaultSalesChannelId
             ? await salesChannelService.findOne(storeCtx, store.defaultSalesChannelId)
             : undefined;
-        if (defaultChannel) {
-            const vipOrder = await placeScenarioOrder(scenario, {
-                salesChannelToken: defaultChannel.token,
-                customer: vipCustomer,
-                countryCode: 'US',
-                lines: [
-                    { productVariantId: kitVariants[0].id, quantity: 1 },
-                    { productVariantId: oemVariants[0].id, quantity: 2 },
-                ],
-                paymentMethodCode: 'standard-payment',
-                settlePayment: true,
-            });
-            const vipOrderFull = await orderService.findOne(storeCtx, vipOrder.id, ['lines']);
-            const firstVipLine = vipOrderFull?.lines[0];
-            if (firstVipLine) {
-                await fulfillOrderLines(scenario, storeCtx, vipOrder.id, {
-                    lines: [{ orderLineId: firstVipLine.id, quantity: firstVipLine.quantity }],
-                    targetState: 'Shipped',
-                    trackingCode: 'B2B-KIT-1001',
-                });
-            }
-
-            // USD qty-10 order so tier-gold-contract (minQuantity: 10 -> 20% off) triggers on Net 30 invoice
-            if (publicVariants[0]) {
-                await placeScenarioOrder(scenario, {
-                    salesChannelToken: defaultChannel.token,
-                    customer: goldCustomer,
-                    countryCode: 'US',
-                    lines: [{ productVariantId: publicVariants[0].id, quantity: 10 }],
-                    paymentMethodCode: 'net-30-invoice',
-                    settlePayment: false,
-                });
-
-                // EUR qty-10 order in wholesale-eu so eu-q4-promo applies
-                await placeScenarioOrder(scenario, {
-                    salesChannelToken: defaultChannel.token,
-                    marketCode: eurMarket.code,
-                    customer: goldCustomer,
-                    countryCode: 'DE',
-                    lines: [{ productVariantId: publicVariants[0].id, quantity: 10 }],
-                    paymentMethodCode: 'standard-payment',
-                    settlePayment: true,
-                });
-            }
-
-            // B2B Draft Order Quote awaiting customer confirmation
-            await createDraftScenarioOrder(scenario, {
-                storeId: store.id,
-                customer: vipCustomer,
-                countryCode: 'US',
-                lines: [
-                    { productVariantId: kitVariants[0].id, quantity: 1 },
-                    { productVariantId: oemVariants[0].id, quantity: 5 },
-                ],
-            });
+        if (!defaultChannel) {
+            throw new Error('Expected wholesale Store to have a default SalesChannel');
         }
+        const vipOrder = await placeScenarioOrder(scenario, {
+            salesChannelToken: defaultChannel.token,
+            customer: vipCustomer,
+            countryCode: 'US',
+            lines: [
+                { productVariantId: kitVariants[0].id, quantity: 1 },
+                { productVariantId: oemVariants[0].id, quantity: 2 },
+            ],
+            paymentMethodCode: 'standard-payment',
+            settlePayment: true,
+        });
+        const vipOrderFull = await orderService.findOne(storeCtx, vipOrder.id, ['lines']);
+        const firstVipLine = vipOrderFull?.lines[0];
+        if (!firstVipLine) {
+            throw new Error(`Expected line on VIP order ${vipOrder.code}`);
+        }
+        await fulfillOrderLines(scenario, storeCtx, vipOrder.id, {
+            lines: [{ orderLineId: firstVipLine.id, quantity: firstVipLine.quantity }],
+            targetState: 'Shipped',
+            trackingCode: 'B2B-KIT-1001',
+        });
+
+        // USD qty-10 order so tier-gold-contract (minQuantity: 10 -> 20% off) triggers on Net 30 invoice
+        await placeScenarioOrder(scenario, {
+            salesChannelToken: defaultChannel.token,
+            customer: goldCustomer,
+            countryCode: 'US',
+            lines: [{ productVariantId: publicVariants[0].id, quantity: 10 }],
+            paymentMethodCode: 'net-30-invoice',
+            settlePayment: false,
+        });
+
+        // EUR qty-10 order in wholesale-eu so eu-q4-promo applies
+        await placeScenarioOrder(scenario, {
+            salesChannelToken: defaultChannel.token,
+            marketCode: eurMarket.code,
+            customer: goldCustomer,
+            countryCode: 'DE',
+            lines: [{ productVariantId: publicVariants[0].id, quantity: 10 }],
+            paymentMethodCode: 'standard-payment',
+            settlePayment: true,
+        });
+
+        // B2B Draft Order Quote awaiting customer confirmation
+        await createDraftScenarioOrder(scenario, {
+            storeId: store.id,
+            customer: vipCustomer,
+            countryCode: 'US',
+            lines: [
+                { productVariantId: kitVariants[0].id, quantity: 1 },
+                { productVariantId: oemVariants[0].id, quantity: 5 },
+            ],
+        });
 
         // B2B Sales Rep role (read-only PriceLists + Draft Orders + Customer Impersonation)
         const salesRepRole = await ensureRole(scenario, {
@@ -516,7 +527,7 @@ export const b2bPricingVisibilityScenario: DevScenario = {
                     role: 'Standard Buyer (Public Catalog only)',
                     email: 'guest@standard.test',
                     password: 'test',
-                    scope: 'standard-trade',
+                    scope: 'No CustomerGroup (Public Catalog only)',
                 },
             ],
             highlights: [
