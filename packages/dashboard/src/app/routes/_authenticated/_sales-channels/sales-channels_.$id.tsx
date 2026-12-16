@@ -1,6 +1,7 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
+import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
@@ -15,7 +16,6 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
-import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
@@ -218,14 +218,14 @@ function SalesChannelDetailPage() {
                         <LoadingState variant="spinner" label={<Trans>Loading markets…</Trans>} />
                     ) : markets.hasMore && !markets.error ? (
                         <Button type="button" variant="outline" size="sm" onClick={markets.loadMore}>
-                            <Trans>Load more markets to edit ({marketOptions.length} of {markets.total})</Trans>
+                            <Trans>Load more markets to edit ({markets.items.length} of {markets.total})</Trans>
                         </Button>
                     ) : !markets.complete ? (
                         <ErrorState
                             size="sm"
                             icon={<TriangleAlert />}
                             title={<Trans>Could not load market choices</Trans>}
-                            onRetry={markets.canRead && !isForbiddenError(markets.error) ? markets.retry : undefined}
+                            onRetry={markets.canRead ? markets.retry : undefined}
                         />
                     ) : null}
                 </PageBlock>
@@ -262,9 +262,13 @@ function SalesChannelDetailPage() {
                 ) : storeId ? (
                     <PageBlock column="side" blockId="sales-channel-store" title={<Trans>Store</Trans>}>
                         <div className="flex flex-col gap-3 text-sm">
-                            <TextLink render={<Link to="/stores/$id" params={{ id: storeId }} search={{ variantId }} />}>
-                                <Trans>Open the Store</Trans>
-                            </TextLink>
+                            <PermissionGuard requires={['ReadStore']}>
+                                <TextLink
+                                    render={<Link to="/stores/$id" params={{ id: storeId }} search={{ variantId }} />}
+                                >
+                                    <Trans>Open the Store</Trans>
+                                </TextLink>
+                            </PermissionGuard>
                             <StorefrontCheck />
                             <ReturnToVariant variantId={variantId} />
                         </div>

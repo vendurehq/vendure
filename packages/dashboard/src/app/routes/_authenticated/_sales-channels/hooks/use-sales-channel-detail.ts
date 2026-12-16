@@ -79,6 +79,15 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
 
     const storeId = detail.entity?.storeId ?? storeIdOfNew ?? store?.id ?? '';
     const markets = useChannelMarketOptions(storeId);
+    // Keep selections legible even when the Market is beyond the loaded page.
+    const options = new Map(markets.items.map(market => [market.id, market.code]));
+    for (const market of detail.entity?.allowedMarkets ?? []) {
+        options.set(market.id, market.code);
+    }
+    const defaultMarket = detail.entity?.defaultMarket;
+    if (defaultMarket) {
+        options.set(defaultMarket.id, defaultMarket.code);
+    }
     const salesChannelId = detail.entity?.id;
 
     return {
@@ -86,7 +95,7 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
         creatingNewEntity,
         storeId,
         markets,
-        marketOptions: markets.items.map(market => ({ value: market.id, label: market.code })),
+        marketOptions: Array.from(options, ([value, label]) => ({ value, label })),
         canUpdate: hasPermissions(['UpdateSettings', 'UpdateSalesChannel']),
         assortmentLists: {
             storeId,

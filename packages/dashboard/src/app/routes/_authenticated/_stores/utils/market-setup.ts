@@ -12,7 +12,7 @@ export function validateSetupSearch(search: Record<string, unknown>): { storeId?
 
 type Channel = {
     allowedMarkets: { id: string }[];
-    defaultMarket: { id: string; code: string } | null;
+    defaultMarket?: { id: string; code: string } | null;
 };
 
 export function allowsMarket(channel: Channel, marketId: string) {

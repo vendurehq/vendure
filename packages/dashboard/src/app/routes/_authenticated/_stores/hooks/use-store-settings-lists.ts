@@ -1,6 +1,7 @@
 import { api } from '@/vdb/graphql/api.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
 import { useCanCreateInStore } from '../../../../common/settings-store/settings-store.js';
@@ -19,21 +20,22 @@ function useStoreSettingsList<T extends { id: string }>(
     const { scope } = useScope();
     const { permissionsLoaded, hasPermissions } = usePermissions();
     const inScope = useCanCreateInStore(storeId) && scope?.kind !== 'SELLER';
-    const canRead = inScope && hasPermissions(permissions);
+    const enabled = !!storeId && inScope && permissionsLoaded && hasPermissions(permissions);
     const query = useInfiniteQuery({
-        queryKey: [key, storeId, scope],
+        queryKey: [key, storeId, scope, enabled],
         queryFn: ({ pageParam }) => fetchPage({ skip: pageParam, take, sort: { code: 'ASC' } }),
         initialPageParam: 0,
         getNextPageParam: (last, _pages, skip) => {
             const next = skip + last.items.length;
             return last.items.length && next < last.totalItems ? next : undefined;
         },
-        enabled: !!storeId && canRead,
+        enabled,
         placeholderData: undefined,
         retry: false,
     });
 
-    const pages = canRead ? query.data?.pages : undefined;
+    const canRead = enabled && !isForbiddenError(query.error);
+    const pages = canRead && !query.isError ? query.data?.pages : undefined;
     // A concurrent edit can move a row across pages. Don't count it twice or
     // conclude that a Market has no channel from an incomplete result.
     const rows = pages?.flatMap(page => page.items) ?? [];
@@ -48,8 +50,8 @@ function useStoreSettingsList<T extends { id: string }>(
         loading: !permissionsLoaded || !scope || (canRead && query.isPending),
         error: query.error,
         retry: () => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch()),
-        hasMore: query.hasNextPage,
-        fetching: query.isFetching,
+        hasMore: canRead && query.hasNextPage,
+        fetching: canRead && query.isFetching,
         loadMore: () => void query.fetchNextPage(),
     };
 }

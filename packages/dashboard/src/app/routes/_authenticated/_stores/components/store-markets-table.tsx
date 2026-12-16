@@ -55,7 +55,7 @@ export function StoreMarketsTable({
                                         </DataTableRowLink>
                                         <div className="text-muted-foreground">
                                             {market.currencyCode}
-                                            {market.id === defaultMarketId && <Trans> · Store default</Trans>}
+                                            {market.id === defaultMarketId && <> · <Trans>Store default</Trans></>}
                                         </div>
                                     </TableCell>
                                     <TableCell className="whitespace-normal wrap-anywhere">
