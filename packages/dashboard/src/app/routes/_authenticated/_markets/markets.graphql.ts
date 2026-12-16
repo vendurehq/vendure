@@ -104,3 +104,56 @@ export const removeMarketExclusionsDocument = graphql(`
         }
     }
 `);
+
+export const missingPricesDocument = graphql(`
+    query StoreReadinessMissingPrices($marketId: ID!, $options: StoreReadinessMissingPricesOptions) {
+        storeReadinessMissingPrices(marketId: $marketId, options: $options) {
+            storeId
+            marketId
+            marketCode
+            currencyCode
+            totalItems
+            items {
+                id
+                name
+                sku
+                product {
+                    id
+                    name
+                }
+            }
+        }
+    }
+`);
+
+export const missingPricesSalesChannelsDocument = graphql(`
+    query MissingPricesSalesChannels($storeId: ID!) {
+        salesChannels(storeId: $storeId, options: { take: 100 }) {
+            items {
+                id
+                code
+                defaultMarket {
+                    id
+                }
+                allowedMarkets {
+                    id
+                }
+            }
+        }
+    }
+`);
+
+export const missingPricesPreviewDocument = graphql(`
+    query MissingPricesBuyerPreview($input: BuyerPricePreviewInput!) {
+        previewBuyerPrices(input: $input) {
+            productVariantId
+            current {
+                status
+                reason
+                price
+                estimatedPriceWithTax
+                taxStatus
+            }
+        }
+    }
+`);
