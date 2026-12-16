@@ -5,8 +5,8 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { getScopeHeaders, getScopeKey } from '@/vdb/utils/scope.js';
-import { useQueries, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { hashKey, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
 import {
@@ -146,16 +146,31 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
     }));
     const toCheck = storesToCheck(items, opened);
     const listed = items.filter(item => item.status !== 'NOT_LISTED');
+    // A save checks every Store again, and the answers stay on screen until the new ones arrive.
+    // A check that is still running is not started a second time.
+    const queryClient = useQueryClient();
+    const revisionHash = hashKey([revision]);
+    const checkedRevision = useRef(revisionHash);
+    useEffect(() => {
+        if (checkedRevision.current === revisionHash) {
+            return;
+        }
+        checkedRevision.current = revisionHash;
+        void queryClient.invalidateQueries(
+            { queryKey: [...variantAvailabilityQueryKey(productVariantId), 'check'] },
+            { cancelRefetch: false },
+        );
+    }, [queryClient, revisionHash, productVariantId]);
     const checks = useQueries({
         queries: listed.map(item => ({
+            // The listing status is part of the key, so pausing or resuming the variant checks
+            // the Store again.
             queryKey: [
                 ...variantAvailabilityQueryKey(productVariantId),
                 'check',
                 item.id,
                 item.status,
                 ...identity,
-                listings.dataUpdatedAt,
-                revision,
             ],
             queryFn: async () => {
                 const { store } = await api.query(variantAvailabilityStoreDocument, { id: item.id }, headers);

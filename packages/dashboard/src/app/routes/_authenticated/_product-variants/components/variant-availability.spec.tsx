@@ -143,12 +143,17 @@ describe('VariantAvailability', () => {
         container.remove();
     });
 
-    async function render(unsaved = false) {
+    async function render({ unsaved = false, variantId = 'v1', revision = 0 } = {}) {
         await act(async () => {
             root.render(
                 <QueryClientProvider client={client}>
                     <I18nProvider i18n={i18n}>
-                        <VariantAvailability variantId="v1" productId="p1" revision={0} unsaved={unsaved} />
+                        <VariantAvailability
+                            variantId={variantId}
+                            productId="p1"
+                            revision={revision}
+                            unsaved={unsaved}
+                        />
                     </I18nProvider>
                 </QueryClientProvider>,
             );
@@ -289,8 +294,28 @@ describe('VariantAvailability', () => {
         expect(query).not.toHaveBeenCalled();
     });
 
+    it('keeps the answers on screen while it checks the same variant again', async () => {
+        await render();
+        await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());
+        const answer = new Promise(() => {});
+        query.mockImplementation(() => answer);
+        await render({ revision: 1 });
+        await waitFor(() => expect(calls(variantAvailabilityStoreDocument).length).toBeGreaterThan(2));
+        expect(row('availability-row-europe-france').dataset.outcome).toBe('purchasable');
+    });
+
+    it('shows no answer of another variant while it checks a new one', async () => {
+        await render();
+        await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());
+        const answer = new Promise(() => {});
+        query.mockImplementation(() => answer);
+        await render({ variantId: 'v2' });
+        await waitFor(() => expect(calls(variantAvailabilityStoresDocument).length).toBe(2));
+        expect(screen.queryByTestId('availability-row-europe-france')).toBeNull();
+    });
+
     it('says when the page holds changes the answers do not include', async () => {
-        await render(true);
+        await render({ unsaved: true });
         await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());
         expect(
             screen.getByText('This shows the saved variant. Save your changes to check them.'),
