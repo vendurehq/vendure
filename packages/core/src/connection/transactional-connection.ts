@@ -8,6 +8,7 @@ import {
     FindManyOptions,
     FindOneOptions,
     FindOptionsRelations,
+    FindOptionsWhere,
     IsNull,
     ObjectLiteral,
     ObjectType,
@@ -61,14 +62,14 @@ import { TransactionWrapper } from './transaction-wrapper';
 import { EntityOwner, GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
 
 /**
- * The databases on which `lockRow()` takes a lock. SQLite and sql.js support no row locks, and run
- * every write on a single connection.
+ * The databases on which `lockRow()` and `lockRows()` take locks. SQLite and sql.js support no row
+ * locks, and run every write on a single connection.
  */
 const ROW_LOCKING_DB_TYPES: string[] = ['postgres', 'aurora-postgres', 'mysql', 'mariadb', 'aurora-mysql'];
 
 /**
  * @description
- * Options for {@link TransactionalConnection}`.lockRow()`.
+ * Options for {@link TransactionalConnection}`.lockRow()` and `.lockRows()`.
  *
  * @docsCategory data-access
  * @since 4.0.0
@@ -412,6 +413,7 @@ export class TransactionalConnection {
      * 3. Order, several of them in ascending id order
      * 4. the rows an order operation goes on to lock: the Promotion of a coupon code, then StockLevels
      *    in ascending ProductVariant id order
+     * 5. PriceListEntries, which a save of price list entry changes locks with `lockRows()`
      *
      * Reads which follow the lock only see what the previous lock holder committed under
      * `READ COMMITTED`. Under `REPEATABLE READ` they keep reading the transaction's first
@@ -425,36 +427,93 @@ export class TransactionalConnection {
         id: ID,
         options?: LockRowOptions,
     ): Promise<void> {
-        if (!ROW_LOCKING_DB_TYPES.includes(this.rawConnection.options.type)) {
+        const lockManager = this.getRowLockManager(ctx, options);
+        if (!lockManager) {
             return;
+        }
+        await lockManager
+            .getRepository(entityType)
+            .createQueryBuilder('entity')
+            .select('entity.id')
+            .setLock(this.getRowLockMode())
+            .where('entity.id = :id', { id })
+            .getOne();
+    }
+
+    /**
+     * @description
+     * Reads the rows which match `where` and locks them as {@link TransactionalConnection}`.lockRow()`
+     * locks one row: with the same lock, on the same databases, only inside a transaction, and
+     * with the same {@link LockRowOptions}. Where it takes no lock, it reads the rows without one.
+     *
+     * The rows are read by the locking statement itself, in ascending id order, and without
+     * relations. A locking read returns the latest committed version of a row at any isolation
+     * level on MySQL and MariaDB. On Postgres, under `REPEATABLE READ`, it fails with a
+     * serialization error if another transaction changed the row since the snapshot, and Vendure
+     * retries the transaction. The reads which follow the lock are subject to the caveat of
+     * `lockRow()`, which is what `requireReadCommitted` is for.
+     *
+     * `where` takes conditions on the entity's own columns. Several conditions match the rows which
+     * match any of them, and an empty list matches no rows.
+     *
+     * Postgres locks the rows in id order. MySQL and MariaDB lock them in the order the query plan
+     * reads them. Calls with the same conditions therefore lock rows they share in the same order.
+     *
+     * @since 4.0.0
+     */
+    async lockRows<T extends VendureEntity>(
+        ctx: RequestContext,
+        entityType: ObjectType<T>,
+        where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>,
+        options?: LockRowOptions,
+    ): Promise<T[]> {
+        if (Array.isArray(where) && !where.length) {
+            return [];
+        }
+        const lockManager = this.getRowLockManager(ctx, options);
+        const qb = (lockManager ?? this.getTransactionManager(ctx) ?? this.rawConnection.manager)
+            .getRepository(entityType)
+            .createQueryBuilder('entity')
+            .where(where)
+            .orderBy('entity.id', 'ASC');
+        if (lockManager) {
+            qb.setLock(this.getRowLockMode());
+        }
+        return qb.getMany();
+    }
+
+    /**
+     * The transaction's manager, where `lockRow()` and `lockRows()` take locks, or undefined. It is
+     * the manager's own repository which locks, rather than `getRepository(ctx)`: an
+     * EntityAccessControlStrategy could otherwise add joins, which would lock their rows too (or be
+     * rejected by Postgres), or filters, which could leave rows unlocked.
+     */
+    private getRowLockManager(ctx: RequestContext, options?: LockRowOptions): EntityManager | undefined {
+        if (!ROW_LOCKING_DB_TYPES.includes(this.rawConnection.options.type)) {
+            return undefined;
         }
         const transactionManager = this.getTransactionManager(ctx);
         const queryRunner = transactionManager?.queryRunner;
         // A manager without an active transaction is a `@Transaction('manual')` context whose
         // transaction has not been started yet, or has already ended. TypeORM refuses a lock there.
         if (!transactionManager || !queryRunner?.isTransactionActive) {
-            return;
+            return undefined;
         }
         if (options?.requireReadCommitted && !this.readsSeeCommitsAfterLock(queryRunner)) {
-            return;
+            return undefined;
         }
-        // The manager's own repository rather than `getRepository(ctx)`: an
-        // EntityAccessControlStrategy could otherwise add joins, which would lock their rows too
-        // (or be rejected by Postgres), or filters, which could leave the row unlocked.
-        await transactionManager
-            .getRepository(entityType)
-            .createQueryBuilder('entity')
-            .select('entity.id')
-            // On Postgres, FOR NO KEY UPDATE: it serializes writers like FOR UPDATE, but does not
-            // conflict with the FOR KEY SHARE lock an insert of a row referencing this one takes,
-            // which a plain UPDATE of the row would not block either.
-            .setLock(
-                isPostgresDatabase(getDatabaseType(this.rawConnection))
-                    ? 'for_no_key_update'
-                    : 'pessimistic_write',
-            )
-            .where('entity.id = :id', { id })
-            .getOne();
+        return transactionManager;
+    }
+
+    /**
+     * On Postgres, FOR NO KEY UPDATE: it serializes writers like FOR UPDATE, but does not conflict
+     * with the FOR KEY SHARE lock an insert of a row referencing a locked one takes, which a plain
+     * UPDATE of the row would not block either.
+     */
+    private getRowLockMode() {
+        return isPostgresDatabase(getDatabaseType(this.rawConnection))
+            ? 'for_no_key_update'
+            : 'pessimistic_write';
     }
 
     /**

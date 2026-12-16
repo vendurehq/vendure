@@ -16,7 +16,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import DataLoader from 'dataloader';
-import { Brackets, EntityManager, In, IsNull, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -25,7 +25,6 @@ import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
-import { getDatabaseType } from '../../connection/database-type';
 import { applyOwnerFilter } from '../../connection/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
@@ -61,12 +60,6 @@ const UPSERT_ENTRIES_MAX_PARAMS = 2000;
 const ID_CHUNK_SIZE = 500;
 /** Maximum changes which `saveEntryChanges()` checks and saves together, as a buyer price preview does. */
 const MAX_ENTRY_CHANGES = 50;
-/**
- * The databases on which `saveEntryChanges()` locks the entries it changes, as
- * `TransactionalConnection.lockRow()` does. SQLite and sql.js support no row locks, and run every
- * write on a single connection.
- */
-const ROW_LOCKING_DB_TYPES: string[] = ['postgres', 'aurora-postgres', 'mysql', 'mariadb', 'aurora-mysql'];
 
 /**
  * @description
@@ -939,55 +932,33 @@ export class PriceListService {
 
     /**
      * Returns the entries which the cells of the changes hold, by cell key. With `lock`, it locks
-     * them until the transaction ends, in ascending id order. The rows are read by the same
-     * statement which locks them, so that the check sees the entries as the last writer committed
-     * them, also where the transaction would otherwise read an older snapshot.
+     * them until the transaction ends with `TransactionalConnection.lockRows()`. The check compares
+     * the rows as the locking statement read them, and no later read goes into it, so the lock does
+     * not need `requireReadCommitted`, which would leave the rows unlocked under `REPEATABLE READ`.
      *
-     * It reads through the transaction's own repository, as `TransactionalConnection.lockRow()`
-     * does, because an EntityAccessControlStrategy could add joins or filters to a locking query.
+     * Without `lock`, it reads the rows through the manager, as `lockRows()` does, rather than
+     * through a repository which an EntityAccessControlStrategy filters, so that a validation sees
+     * the rows a save sees.
      */
     private async findCellEntries(
         ctx: RequestContext,
         changes: EntryChange[],
         lock: boolean,
     ): Promise<Map<string, PriceListEntry>> {
-        const byKey = new Map<string, PriceListEntry>();
         if (!changes.length) {
-            return byKey;
+            return new Map();
         }
-        const manager = this.connection.getRepository(ctx, PriceListEntry).manager;
-        const qb = manager
-            .getRepository(PriceListEntry)
-            .createQueryBuilder('entry')
-            .where(
-                new Brackets(where => {
-                    changes.forEach((change, i) => {
-                        where.orWhere(
-                            `(entry.priceListId = :list${i} AND entry.productVariantId = :variant${i} AND entry.minQuantity = :quantity${i})`,
-                            {
-                                [`list${i}`]: change.priceListId,
-                                [`variant${i}`]: change.productVariantId,
-                                [`quantity${i}`]: change.minQuantity,
-                            },
-                        );
-                    });
-                }),
-            )
-            .orderBy('entry.id', 'ASC');
-        if (lock && this.locksRows(manager)) {
-            qb.setLock('pessimistic_write');
-        }
-        for (const entry of await qb.getMany()) {
-            byKey.set(cellKey(entry), entry);
-        }
-        return byKey;
-    }
-
-    private locksRows(manager: EntityManager): boolean {
-        return (
-            ROW_LOCKING_DB_TYPES.includes(getDatabaseType(this.connection.rawConnection)) &&
-            manager.queryRunner?.isTransactionActive === true
-        );
+        const where = changes.map(change => ({
+            priceListId: change.priceListId,
+            productVariantId: change.productVariantId,
+            minQuantity: change.minQuantity,
+        }));
+        const entries = lock
+            ? await this.connection.lockRows(ctx, PriceListEntry, where)
+            : await this.connection
+                  .getRepository(ctx, PriceListEntry)
+                  .manager.find(PriceListEntry, { where });
+        return new Map(entries.map(entry => [cellKey(entry), entry]));
     }
 
     private async findEntriesByVariantIds(
