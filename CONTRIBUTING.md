@@ -445,6 +445,17 @@ e2e tests use the `@vendure/testing` package. For details of how the setup works
 
 When **debugging e2e tests**, set an environment variable `E2E_DEBUG=true` which will increase the global Jest timeout and allow you to step through the e2e tests without the tests automatically failing due to timeout.
 
+#### Tests in CI
+
+CI runs the tests of the projects that a change affects, as `nx affected` reports them. This includes the projects that depend on a changed project. A change to a workflow or a composite action runs all projects. On a pull request to `major`, CI also selects tests by the changed files:
+
+- When a pull request adds or changes only e2e spec files (`packages/<n>/e2e/**/*.e2e-spec.ts`) or Dashboard Playwright specs, CI runs only those specs, on each database of the pull request jobs. It runs no unit tests and no Publish & Install jobs. This does not apply to a spec that another file imports, or to a spec of a package whose unit tests type-check its `e2e` folder (`@vendure/cli`).
+- A change to the Dashboard app (`packages/dashboard/src`) or its Playwright tests does not run the Dashboard's Vitest e2e tests, which test `packages/dashboard/plugin` only.
+- When a pull request changes only workflow files other than `codegen.yml`, the scripts in `.github/workflows/scripts` and this file, CI runs a smoke plan. The workflow script tests run, and the planner checks the full plan with the real Nx project graph. Then one job of each kind runs one test: the `@vendure/common` unit tests, one core e2e spec on each database of the pull request jobs, and one Dashboard Playwright spec with the shard check. `all-passed` fails when one of these jobs does not pass. The smoke plan does not run the core shards, the plugin e2e jobs or the other Dashboard shards. A push to `major` runs them.
+- Unit tests run on Node 22 only.
+
+Any other change runs the full tests of the affected projects. This includes a deleted or renamed file, a test helper or fixture, a config file, `codegen.yml`, a composite action, and a CI file together with any other file. See `.github/workflows/scripts/plan-tests.js`. A push to `major` runs the full tests of the projects affected since the last successful run on `major`, on Node 22 and 24 and on every database.
+
 ### Release Process
 
 All packages in this repo are released at every version change (using a fixed release group of [Nx Release](https://nx.dev/docs/guides/nx-release), configured in `nx.json`). This simplifies both the development (tracking multiple disparate versions is tough) and also the developer experience for users of the framework (it is simple to see that all packages are up-to-date and compatible).

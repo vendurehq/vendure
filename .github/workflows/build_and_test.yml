@@ -35,10 +35,13 @@ jobs:
             packages: ${{ steps.check.outputs.packages }}
             dashboard: ${{ steps.check.outputs.dashboard }}
             nx: ${{ steps.check.outputs.nx }}
-            e2e-sqljs: ${{ steps.plan-e2e.outputs.e2e-sqljs }}
-            e2e-mariadb: ${{ steps.plan-e2e.outputs.e2e-mariadb }}
-            e2e-mysql: ${{ steps.plan-e2e.outputs.e2e-mysql }}
-            e2e-postgres: ${{ steps.plan-e2e.outputs.e2e-postgres }}
+            smoke: ${{ steps.plan-tests.outputs.smoke }}
+            unit: ${{ steps.plan-tests.outputs.unit }}
+            dashboard-e2e: ${{ steps.plan-tests.outputs.dashboard-e2e }}
+            e2e-sqljs: ${{ steps.plan-tests.outputs.e2e-sqljs }}
+            e2e-mariadb: ${{ steps.plan-tests.outputs.e2e-mariadb }}
+            e2e-mysql: ${{ steps.plan-tests.outputs.e2e-mysql }}
+            e2e-postgres: ${{ steps.plan-tests.outputs.e2e-postgres }}
         steps:
             - uses: actions/checkout@v7.0.1
               with:
@@ -58,13 +61,18 @@ jobs:
               if: steps.check.outputs.packages == 'true'
               with:
                   main-branch-name: ${{ github.base_ref || github.ref_name }}
-            # Selects the e2e jobs of each database: the core shards and one job for the other packages.
-            - name: Plan the e2e jobs
-              id: plan-e2e
+            # Selects the unit test parts and the e2e jobs of the affected projects. On a pull request
+            # to major, a change to spec files only runs those specs, and a change to CI files only
+            # runs the smoke plan (plan-tests.js). A push to major runs the full plan of the
+            # affected projects.
+            - name: Plan the test jobs
+              id: plan-tests
               if: steps.check.outputs.packages == 'true'
               env:
                   NX_COMMAND: ${{ steps.check.outputs.nx }}
-              run: node .github/workflows/scripts/plan-e2e.js "$NX_COMMAND"
+                  SELECT_TESTS: ${{ github.event_name == 'pull_request' && github.base_ref == 'major' }}
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              run: node .github/workflows/scripts/plan-tests.js "$NX_COMMAND"
     codegen:
         needs: detect-changes
         if: needs.detect-changes.outputs.packages == 'true'
@@ -148,7 +156,7 @@ jobs:
     unit-tests:
         name: unit tests (${{ matrix.node }}, ${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.packages == 'true'
+        if: needs.detect-changes.outputs.unit != '[]' && needs.detect-changes.outputs.unit != ''
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -157,13 +165,11 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                node: [22.x, 24.x]
-                # Core and the dashboard have the longest unit tests. Each runs alone in a job with
-                # more Vitest workers. `exclude` takes Nx project patterns.
-                part:
-                    - { id: core, exclude: '*,!@vendure/core', workers: 3 }
-                    - { id: dashboard, exclude: '*,!@vendure/dashboard', workers: 3 }
-                    - { id: other, exclude: '@vendure/core,@vendure/dashboard', workers: 1 }
+                # Pull requests to major run the unit tests on Node 22 only. A push to major runs
+                # them on both versions.
+                node: ${{ github.event_name == 'pull_request' && github.base_ref == 'major' && fromJSON('["22.x"]') || fromJSON('["22.x", "24.x"]') }}
+                # The parts of the affected projects: core, the dashboard and the other packages.
+                part: ${{ fromJSON(needs.detect-changes.outputs.unit) }}
         steps:
             - uses: actions/checkout@v7.0.1
               with:
@@ -238,9 +244,11 @@ jobs:
               working-directory: packages/dashboard
               run: bun run lint
     dashboard-e2e:
-        name: dashboard e2e (${{ matrix.shard }})
+        name: dashboard e2e (${{ matrix.part.id }})
         needs: detect-changes
-        if: needs.detect-changes.outputs.dashboard == 'true'
+        if: >-
+            needs.detect-changes.outputs.dashboard == 'true'
+            && needs.detect-changes.outputs.dashboard-e2e != '[]' && needs.detect-changes.outputs.dashboard-e2e != ''
         # Pinned: `ubuntu-latest` now resolves to Ubuntu 26.04, which the locked
         # Playwright (1.58.2) has no Chromium build for. Go back to `ubuntu-latest`
         # once Playwright is upgraded to a version that supports it.
@@ -250,7 +258,9 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                shard: [1, 2, 3, 4]
+                # Each Playwright project has its own shards (dashboard-e2e-plan.js), or one job
+                # runs the changed specs.
+                part: ${{ fromJSON(needs.detect-changes.outputs.dashboard-e2e) }}
         steps:
             - uses: actions/checkout@v7.0.1
             - uses: $/.github/actions/setup
@@ -300,18 +310,32 @@ jobs:
             # library as one shared dependency (#4919). It needs the build above, so it runs here,
             # on one shard.
             - name: Dashboard bundle audit
-              if: matrix.shard == 1
+              if: strategy.job-index == 0
               run: bun run audit:bundle
               working-directory: packages/dashboard
+            # Fails when a Playwright project with tests is not in the plan of the shards.
+            - name: Check that the shards run every Dashboard e2e test
+              if: strategy.job-index == 0
+              run: node .github/workflows/scripts/dashboard-e2e-plan.js check
             - name: Dashboard e2e tests
-              run: bun run e2e:pw -- --shard=${{ matrix.shard }}/4
+              env:
+                  PROJECT: ${{ matrix.part.project }}
+                  SHARD: ${{ matrix.part.shard }}
+                  FILES: ${{ matrix.part.files }}
+              run: |
+                  if [[ -n "$FILES" ]]; then
+                      read -ra files <<< "$FILES"
+                      bun run e2e:pw -- "${files[@]}"
+                  else
+                      bun run e2e:pw -- --project="$PROJECT" --shard="$SHARD"
+                  fi
               working-directory: packages/dashboard
             # The screenshots, page snapshots and traces of the failed tests.
             - name: Upload the Dashboard e2e results
               if: failure()
               uses: actions/upload-artifact@v7.0.1
               with:
-                  name: dashboard-e2e-results-${{ matrix.shard }}
+                  name: dashboard-e2e-results-${{ matrix.part.id }}
                   path: packages/dashboard/test-results
                   retention-days: 7
     sonarqube:
@@ -398,8 +422,13 @@ jobs:
                   DB: sqljs
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
                   SHARD: ${{ matrix.part.shard }}
+                  PROJECT: ${{ matrix.part.project }}
+                  FILES: ${{ matrix.part.files }}
               run: |
-                  if [[ -n "$SHARD" ]]; then
+                  if [[ -n "$FILES" ]]; then
+                      read -ra files <<< "$FILES"
+                      bun run nx run "$PROJECT:e2e" --output-style=stream -- "${files[@]}"
+                  elif [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
                   else
                       bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
@@ -486,8 +515,13 @@ jobs:
                   DB: mariadb
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
                   SHARD: ${{ matrix.part.shard }}
+                  PROJECT: ${{ matrix.part.project }}
+                  FILES: ${{ matrix.part.files }}
               run: |
-                  if [[ -n "$SHARD" ]]; then
+                  if [[ -n "$FILES" ]]; then
+                      read -ra files <<< "$FILES"
+                      bun run nx run "$PROJECT:e2e" --output-style=stream -- "${files[@]}"
+                  elif [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
                   else
                       bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
@@ -585,8 +619,13 @@ jobs:
                   DB: mysql
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
                   SHARD: ${{ matrix.part.shard }}
+                  PROJECT: ${{ matrix.part.project }}
+                  FILES: ${{ matrix.part.files }}
               run: |
-                  if [[ -n "$SHARD" ]]; then
+                  if [[ -n "$FILES" ]]; then
+                      read -ra files <<< "$FILES"
+                      bun run nx run "$PROJECT:e2e" --output-style=stream -- "${files[@]}"
+                  elif [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
                   else
                       bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
@@ -667,8 +706,13 @@ jobs:
                   DB: postgres
                   NX_COMMAND: ${{ needs.detect-changes.outputs.nx }}
                   SHARD: ${{ matrix.part.shard }}
+                  PROJECT: ${{ matrix.part.project }}
+                  FILES: ${{ matrix.part.files }}
               run: |
-                  if [[ -n "$SHARD" ]]; then
+                  if [[ -n "$FILES" ]]; then
+                      read -ra files <<< "$FILES"
+                      bun run nx run "$PROJECT:e2e" --output-style=stream -- "${files[@]}"
+                  elif [[ -n "$SHARD" ]]; then
                       bun run nx run @vendure/core:e2e --shard="$SHARD" --output-style=stream
                   else
                       bun run nx "$NX_COMMAND" -t e2e --exclude=@vendure/core --parallel=4 --output-style=stream
@@ -701,4 +745,21 @@ jobs:
             - e2e-mysql
             - e2e-postgres
         steps:
-            - run: exit ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 1 || 0 }}
+            # The smoke plan passes only when each of its jobs ran and passed. The mysql jobs do
+            # not run for pull requests.
+            - env:
+                  FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+                  SMOKE: ${{ needs.detect-changes.outputs.smoke }}
+                  SMOKE_RESULTS: >-
+                      ${{ needs.unit-tests.result }} ${{ needs.dashboard-e2e.result }}
+                      ${{ needs.e2e-sqljs.result }} ${{ needs.e2e-mariadb.result }} ${{ needs.e2e-postgres.result }}
+              run: |
+                  [[ "$FAILED" == "false" ]] || exit 1
+                  if [[ "$SMOKE" == "true" ]]; then
+                      for result in $SMOKE_RESULTS; do
+                          if [[ "$result" != "success" ]]; then
+                              echo "A job of the smoke plan did not pass: $SMOKE_RESULTS"
+                              exit 1
+                          fi
+                      done
+                  fi

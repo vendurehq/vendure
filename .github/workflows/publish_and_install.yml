@@ -31,8 +31,33 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    # A pull request to major skips the jobs below when every changed file is an e2e test file
+    # that no package publishes (scripts/publish-scope.js). Other events and branches always run
+    # them, and so does a pull request when this check fails.
+    scope:
+        name: publish scope
+        if: github.event_name == 'pull_request' && github.base_ref == 'major'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            contents: read
+        outputs:
+            publish: ${{ steps.scope.outputs.publish }}
+        steps:
+            - uses: actions/checkout@v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - name: Check whether a changed file can reach a published package
+              id: scope
+              env:
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+              run: node .github/workflows/scripts/publish-scope.js "$BASE_SHA"
+
     # Job 1: Build all packages and publish to Verdaccio (runs once)
     build_and_publish:
+        needs: scope
+        if: ${{ !cancelled() && needs.scope.outputs.publish != 'false' }}
         runs-on: ubuntu-latest
         timeout-minutes: 30
         permissions:
@@ -101,6 +126,7 @@ jobs:
     # Job 2: Test installation on various OS/Node combinations
     test:
         needs: build_and_publish
+        if: ${{ !cancelled() && needs.build_and_publish.result == 'success' }}
         runs-on: ${{ matrix.os }}
         timeout-minutes: 45
         permissions:
@@ -299,6 +325,7 @@ jobs:
     # allowlists for pnpm 11 and yarn 4.14 (#4932) are not exercised against a real install.
     test_package_managers:
         needs: build_and_publish
+        if: ${{ !cancelled() && needs.build_and_publish.result == 'success' }}
         runs-on: ubuntu-latest
         timeout-minutes: 30
         permissions:
@@ -397,6 +424,7 @@ jobs:
     # project with a storefront.
     test_path_with_space:
         needs: build_and_publish
+        if: ${{ !cancelled() && needs.build_and_publish.result == 'success' }}
         runs-on: ubuntu-latest
         timeout-minutes: 45
         permissions:
