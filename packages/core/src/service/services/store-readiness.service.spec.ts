@@ -1,8 +1,15 @@
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { describe, expect, it, vi } from 'vitest';
 
+import { RequestContext } from '../../api/common/request-context';
 import { EntityNotFoundError, ForbiddenError } from '../../common/error/errors';
 import { Logger } from '../../config/logger/vendure-logger';
+import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
+    CachedSessionUser,
+} from '../../config/session-cache/session-cache-strategy';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
 
 import { StoreReadinessService } from './store-readiness.service';
 
@@ -174,29 +181,87 @@ describe('StoreReadinessService', () => {
         expect(deps.requestContextService.create).toHaveBeenCalledTimes(150);
     });
 
-    it('refuses a Seller context, a Store context without ReadSettings, and an active user with zero readable Stores', async () => {
-        const { service } = build();
-        await expect(
-            service.check({ isSellerContext: true, activeUserId: 1, userHasPermissions: () => true } as any),
-        ).rejects.toThrow(ForbiddenError);
+    function adminCtx(options: {
+        user?: Partial<CachedSessionUser>;
+        store?: Store;
+        seller?: Seller;
+        isGlobal?: boolean;
+    }): RequestContext {
+        return new RequestContext({
+            apiType: 'admin',
+            store: options.store,
+            seller: options.seller,
+            isGlobal: options.isGlobal ?? false,
+            isAuthorized: true,
+            authorizedAsOwnerOnly: false,
+            session: {
+                id: 's1',
+                token: 't1',
+                expires: new Date(Date.now() + 60_000),
+                cacheExpiry: 60_000,
+                user: {
+                    id: 1,
+                    identifier: 'admin',
+                    verified: true,
+                    shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                    globalPermissions: [],
+                    storePermissions: [],
+                    sellerPermissions: [],
+                    ...options.user,
+                },
+            },
+        });
+    }
 
-        const deniedStore = build({ roleService: { userHasPermissionOn: () => Promise.resolve(false) } });
-        await expect(
-            deniedStore.service.check({
-                activeUserId: 1,
-                store: { id: 1 },
-                isGlobal: false,
-                userHasPermissions: () => false,
-            } as any),
-        ).rejects.toThrow(ForbiddenError);
+    it('refuses a Seller context before querying any Stores', async () => {
+        const stores = vi.fn(() => [store]);
+        const { service } = build({ stores });
+        const sellerCtx = adminCtx({
+            seller: new Seller({ id: 7, name: 'Seller 7' }),
+            user: {
+                sellerPermissions: [{ sellerId: 7, permissions: [Permission.Authenticated] }],
+            },
+        });
+        await expect(service.check(sellerCtx)).rejects.toThrow(ForbiddenError);
+        expect(stores).not.toHaveBeenCalled();
+    });
 
-        await expect(
-            deniedStore.service.check({
-                activeUserId: 1,
-                isGlobal: false,
-                userHasPermissions: () => false,
-            } as any),
-        ).rejects.toThrow(ForbiddenError);
+    it('refuses a targeted Store context when the caller lacks ReadSettings on that Store', async () => {
+        const stores = vi.fn(() => [store]);
+        const { service } = build({
+            stores,
+            roleService: { userHasPermissionOn: () => Promise.resolve(false) },
+        });
+        const wrongStoreCtx = adminCtx({
+            store: new Store({ id: 1, code: 'default' }),
+            user: {
+                storePermissions: [
+                    { storeId: 1, permissions: [Permission.Authenticated, Permission.ReadCatalog] },
+                    { storeId: 2, permissions: [Permission.Authenticated, Permission.ReadSettings] },
+                ],
+            },
+        });
+        await expect(service.check(wrongStoreCtx)).rejects.toThrow(ForbiddenError);
+        expect(stores).not.toHaveBeenCalled();
+    });
+
+    it('refuses an unscoped caller with no ReadSettings anywhere before scanning Stores or probing storeIds', async () => {
+        const stores = vi.fn(() => [store]);
+        const { service } = build({
+            stores,
+            roleService: { userHasPermissionOn: () => Promise.resolve(false) },
+        });
+        const noSettingsCtx = adminCtx({
+            user: {
+                storePermissions: [
+                    { storeId: 1, permissions: [Permission.Authenticated, Permission.ReadCatalog] },
+                ],
+            },
+        });
+        await expect(service.check(noSettingsCtx)).rejects.toThrow(ForbiddenError);
+        // Must also refuse nonexistent storeIds with ForbiddenError rather than leaking EntityNotFoundError
+        await expect(service.check(noSettingsCtx, { storeIds: [999] })).rejects.toThrow(ForbiddenError);
+        expect(stores).not.toHaveBeenCalled();
     });
 
     it('skips unscoped global Zone and Tax checks when an active user lacks ReadSettings on the caller context', async () => {
@@ -207,12 +272,13 @@ describe('StoreReadinessService', () => {
             taxRateService: { findOverlappingZoneRates },
             roleService: { userHasPermissionOn: () => Promise.resolve(true) },
         });
-        const headerlessMultiStoreAdmin = {
-            activeUserId: 1,
-            isGlobal: false,
-            store: undefined,
-            userHasPermissions: () => false,
-        } as any;
+        const headerlessMultiStoreAdmin = adminCtx({
+            user: {
+                storePermissions: [
+                    { storeId: 1, permissions: [Permission.Authenticated, Permission.ReadSettings] },
+                ],
+            },
+        });
         await service.check(headerlessMultiStoreAdmin);
         // Called once for storeCtx inside the per-Store loop, NOT for the unscoped caller ctx
         expect(getAllWithMembers).toHaveBeenCalledTimes(1);

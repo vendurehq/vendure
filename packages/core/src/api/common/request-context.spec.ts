@@ -862,7 +862,23 @@ describe('RequestContext', () => {
             expect(globalCtxWithStoreOnlyUser.userHasAllPermissions([Permission.Authenticated])).toBe(false);
         });
 
-        it('evaluates remaining permissions in userHasAllPermissions when Store scope is covered', () => {
+        it('evaluates remaining permissions in userHasAllPermissions on an unscoped Admin context', () => {
+            // Hits the isUnscopedAdminAuthenticatedCheck `remaining` branch (withStore = false)
+            const unscoped = unscopedAdminCtx({
+                storePermissions: [
+                    { storeId: STORE_ID, permissions: [Permission.Authenticated, Permission.ReadOrder] },
+                ],
+            });
+            expect(unscoped.userHasAllPermissions([Permission.Authenticated])).toBe(true);
+            expect(unscoped.userHasAllPermissions([Permission.Authenticated, Permission.ReadOrder])).toBe(
+                false,
+            );
+            expect(unscoped.userHasAllPermissions([Permission.Authenticated, Permission.Authenticated])).toBe(
+                true,
+            );
+        });
+
+        it('evaluates all permissions on a covered Store context in userHasAllPermissions', () => {
             const store1Ctx = unscopedAdminCtx(
                 {
                     storePermissions: [

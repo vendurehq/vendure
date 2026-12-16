@@ -15,7 +15,8 @@ export class StoreReadinessResolver {
      * Checks every Store on which the active user holds `ReadSettings`, or only the given ones.
      * Gated on `Authenticated` so multi-Store administrators without a global role can call it
      * without a `vendure-store` header; `StoreReadinessService.check()` enforces `ReadSettings`
-     * authorization for the active scope and covered Stores.
+     * authorization (rejecting Seller contexts, targeted Stores without `ReadSettings`, callers
+     * with no `ReadSettings` anywhere, and uncovered `storeIds`).
      */
     @Query()
     @Allow(Permission.Authenticated)

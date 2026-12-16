@@ -6,7 +6,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../api/common/request-context';
 import { EntityNotFoundError, ForbiddenError } from '../../common/error/errors';
 import { ConfigService } from '../../config/config.service';
-import { Logger, LogLevel } from '../../config/logger/vendure-logger';
+import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { Store } from '../../entity/store/store.entity';
@@ -95,35 +95,33 @@ export class StoreReadinessService {
     /**
      * @description
      * Checks every Store on which the active user holds `ReadSettings`, or only the given Stores.
-     * A given Store that does not exist, or that the user may not read, is refused. A check that throws is reported as a `store.check.failed` finding, so one broken
-     * check does not hide the others.
+     *
+     * Authorization:
+     * - Seller contexts are always refused with {@link ForbiddenError}.
+     * - When a Store is targeted (`ctx.store` set and `!ctx.isGlobal`), the active user must hold
+     *   `ReadSettings` on that Store (even if they hold it on other Stores), or {@link ForbiddenError}
+     *   is thrown before querying any Stores.
+     * - When unscoped (e.g. a headerless multi-Store administrator without a global role), the
+     *   active user must hold `ReadSettings` on at least one Store, or {@link ForbiddenError} is
+     *   thrown before querying any Stores (avoiding full-table scans and `storeIds` existence probing).
+     * - Any Store requested by `options.storeIds` that does not exist throws {@link EntityNotFoundError},
+     *   and any that the user may not read throws {@link ForbiddenError}.
+     * - Unscoped global Zone and Tax overlap checks run only when the caller holds `ReadSettings`
+     *   in the active context (or has no active user, e.g. server-side/CLI).
+     *
+     * A check that throws is reported as a `store.check.failed` finding, so one broken check does
+     * not hide the others.
      */
     async check(ctx: RequestContext, options: { storeIds?: ID[] } = {}): Promise<StoreReadinessReport> {
-        if (ctx.isSellerContext) {
-            throw new ForbiddenError(LogLevel.Verbose);
-        }
-        // When a Store header targets a specific Store, require ReadSettings on that Store even
-        // if the user holds ReadSettings elsewhere.
+        await this.assertMayCheck(ctx);
+        const storesToCheck = await this.findStoresToCheck(ctx, options.storeIds);
         if (
             ctx.activeUserId != null &&
-            ctx.store != null &&
-            !ctx.isGlobal &&
-            !(await this.roleService.userHasPermissionOn(
-                ctx,
-                { storeId: ctx.store.id },
-                Permission.ReadSettings,
-            ))
+            !ctx.userHasPermissions([Permission.ReadSettings]) &&
+            options.storeIds == null &&
+            storesToCheck.length === 0
         ) {
-            throw new ForbiddenError(LogLevel.Verbose);
-        }
-        const storesToCheck = await this.findStoresToCheck(ctx, options.storeIds);
-        if (ctx.activeUserId != null && !ctx.userHasPermissions([Permission.ReadSettings])) {
-            const hasReadableStore =
-                storesToCheck.length > 0 ||
-                (options.storeIds != null && (await this.findReadableStores(ctx)).length > 0);
-            if (!hasReadableStore) {
-                throw new ForbiddenError(LogLevel.Verbose);
-            }
+            throw new ForbiddenError();
         }
 
         const findings: StoreReadinessFinding[] = [];
@@ -316,6 +314,43 @@ export class StoreReadinessService {
             ready: !findings.some(finding => finding.severity === StoreReadinessSeverity.ERROR),
             findings,
         };
+    }
+
+    /**
+     * Pre-check run before any Store query so unauthorized callers cannot trigger full-table Store
+     * scans or probe `storeIds` existence.
+     */
+    private async assertMayCheck(ctx: RequestContext): Promise<void> {
+        if (ctx.isSellerContext) {
+            throw new ForbiddenError();
+        }
+        if (ctx.activeUserId == null) {
+            return;
+        }
+        if (ctx.store != null && !ctx.isGlobal) {
+            if (
+                !(await this.roleService.userHasPermissionOn(
+                    ctx,
+                    { storeId: ctx.store.id },
+                    Permission.ReadSettings,
+                ))
+            ) {
+                throw new ForbiddenError();
+            }
+            return;
+        }
+        if (ctx.userHasPermissions([Permission.ReadSettings])) {
+            return;
+        }
+        const user = ctx.session?.user;
+        const hasStoreReadSettings =
+            user != null &&
+            user.storePermissions.some(entry =>
+                ctx.userHasPermissions([Permission.ReadSettings], { storeId: entry.storeId }),
+            );
+        if (!hasStoreReadSettings) {
+            throw new ForbiddenError();
+        }
     }
 
     /**

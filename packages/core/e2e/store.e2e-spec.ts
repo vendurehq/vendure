@@ -241,6 +241,9 @@ describe('Store Admin API', () => {
                     { name: 'internalNote', type: 'string', public: false },
                 ],
             },
+            settingsStoreFields: {
+                storeTest: [{ name: 'globalBanner' }],
+            },
         }),
     );
 
@@ -1077,9 +1080,49 @@ describe('Store Admin API', () => {
                 }
             }
         `;
-        const GET_SETTINGS_STORE_VALUES = gql`
+        const GET_SETTINGS_STORE_VALUE = gql`
+            query ($key: String!) {
+                getSettingsStoreValue(key: $key)
+            }
+        `;
+        const SET_SETTINGS_STORE_VALUE = gql`
+            mutation ($input: SettingsStoreInput!) {
+                setSettingsStoreValue(input: $input) {
+                    key
+                    result
+                    error
+                }
+            }
+        `;
+        const MARKET_CURRENCY_CODES_QUERY = gql`
             query {
-                getSettingsStoreValues(keys: [])
+                marketCurrencyCodes
+            }
+        `;
+        const ENTITY_DUPLICATORS_QUERY = gql`
+            query {
+                entityDuplicators {
+                    code
+                }
+            }
+        `;
+        const DUPLICATE_ENTITY_MUTATION = gql`
+            mutation ($input: DuplicateEntityInput!) {
+                duplicateEntity(input: $input) {
+                    ... on DuplicateEntitySuccess {
+                        newEntityId
+                    }
+                    ... on DuplicateEntityError {
+                        errorCode
+                        message
+                        duplicationError
+                    }
+                }
+            }
+        `;
+        const SLUG_FOR_ENTITY_QUERY = gql`
+            query ($input: SlugForEntityInput!) {
+                slugForEntity(input: $input)
             }
         `;
         const ORDERS_QUERY = gql`
@@ -1106,8 +1149,18 @@ describe('Store Admin API', () => {
             }
         `;
 
-        it('allows a multi-Store admin (no global role) to query Authenticated endpoints headerless while denying domain queries', async () => {
+        it('allows a multi-Store admin (no global role) to query Authenticated endpoints headerless while denying domain queries and unscoped slugForEntity', async () => {
             const { globalSettings: expectedGlobalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
+            const { stores: allStores } = await adminClient.query(storesDocument);
+            const uncoveredStoreId = allStores.items.find(
+                s => s.id !== storeA.storeId && s.id !== storeB.storeId,
+            )?.id;
+            expect(uncoveredStoreId).toBeDefined();
+
+            await adminClient.query(SET_SETTINGS_STORE_VALUE, {
+                input: { key: 'storeTest.globalBanner', value: 'hello-world' },
+            });
+
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
                     code: 'multi-store-ops',
@@ -1130,7 +1183,9 @@ describe('Store Admin API', () => {
 
             const { store: covered } = await adminClient.query(storeDocument, { id: storeA.storeId });
             expect(covered?.id).toBe(storeA.storeId);
-            const { store: uncovered } = await adminClient.query(storeDocument, { id: 'T_1' });
+            const { store: uncovered } = await adminClient.query(storeDocument, {
+                id: uncoveredStoreId as string,
+            });
             expect(uncovered).toBeNull();
 
             const { activeScope } = await adminClient.query(ACTIVE_SCOPE_QUERY);
@@ -1139,8 +1194,40 @@ describe('Store Admin API', () => {
             const { globalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
             expect(globalSettings.id).toBe(expectedGlobalSettings.id);
 
-            const { getSettingsStoreValues } = await adminClient.query(GET_SETTINGS_STORE_VALUES);
-            expect(getSettingsStoreValues).toEqual({});
+            const { getSettingsStoreValue } = await adminClient.query(GET_SETTINGS_STORE_VALUE, {
+                key: 'storeTest.globalBanner',
+            });
+            expect(getSettingsStoreValue).toBe('hello-world');
+
+            // Writing a global SettingsStore field without global permissions is refused
+            const { setSettingsStoreValue } = await adminClient.query(SET_SETTINGS_STORE_VALUE, {
+                input: { key: 'storeTest.globalBanner', value: 'tampered' },
+            });
+            expect(setSettingsStoreValue.result).toBe(false);
+
+            // Other @Allow(Permission.Authenticated) endpoints behave safely when unscoped
+            const { marketCurrencyCodes } = await adminClient.query(MARKET_CURRENCY_CODES_QUERY);
+            expect(marketCurrencyCodes).toEqual([]);
+
+            const { entityDuplicators } = await adminClient.query(ENTITY_DUPLICATORS_QUERY);
+            expect(Array.isArray(entityDuplicators)).toBe(true);
+            if (entityDuplicators.length > 0) {
+                const { duplicateEntity } = await adminClient.query(DUPLICATE_ENTITY_MUTATION, {
+                    input: {
+                        entityName: 'Product',
+                        entityId: 'T_1',
+                        duplicatorInput: { code: entityDuplicators[0].code, arguments: [] },
+                    },
+                });
+                expect(duplicateEntity.errorCode).toBe('DUPLICATE_ENTITY_ERROR');
+            }
+
+            // slugForEntity requires an active scope (global, Store, or Seller)
+            await expect(
+                adminClient.query(SLUG_FOR_ENTITY_QUERY, {
+                    input: { entityName: 'Product', fieldName: 'slug', inputValue: 'Test Product' },
+                }),
+            ).rejects.toThrow(NOT_AUTHORIZED);
 
             // Store-scoped domain queries and global mutations MUST still be denied headerless
             await expect(adminClient.query(ORDERS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
