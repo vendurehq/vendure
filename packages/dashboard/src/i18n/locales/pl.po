@@ -332,6 +332,13 @@ msgstr "Bieżący"
 msgid "New Store"
 msgstr ""
 
+#. placeholder {0}: row.list.name
+#. placeholder {1}: row.list.currencyCode
+#. placeholder {2}: row.minQuantity
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "{0} ({1}, minimum quantity {2})"
+msgstr "{0} ({1}, minimalna ilość {2})"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No fulfillments"
 msgstr "Brak realizacji"
@@ -655,6 +662,7 @@ msgstr "Brak widgetów do dodania"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -1090,13 +1098,6 @@ msgstr "Utwórz {enabledCount} wariantów"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
 msgstr "Płatność #{0} przeniesiono do {1}"
-
-#. placeholder {0}: list.name
-#. placeholder {1}: store?.code ?? list.code
-#. placeholder {2}: list.currencyCode
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "{label} for {0} ({1}, {2}), quantity {minQuantity}"
-msgstr "{label} dla {0} ({1}, {2}), ilość {minQuantity}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
@@ -2679,6 +2680,12 @@ msgstr "{rejected, plural, one {Nie udało się anulować {rejected} zadanie} fe
 msgid "{0, plural, one {Failed to upload # asset} other {Failed to upload # assets}}"
 msgstr "{0, plural, one {Nie udało się przesłać # zasobu} few {Nie udało się przesłać # zasobów} many {Nie udało się przesłać # zasobów} other {Nie udało się przesłać # zasobu}}"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Percentage off for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "Rabat procentowy dla {0} ({ownerCode}, {1}), ilość {minQuantity}"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "We couldn't load these metrics"
 msgstr "Nie udało się załadować tych metryk"
@@ -2894,10 +2901,6 @@ msgstr ""
 
 #~ msgid "selected collection"
 #~ msgstr "wybrana kolekcja"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "Tax basis varies by Market"
-msgstr "Zasady naliczania podatku zależą od rynku"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select asset"
@@ -3806,7 +3809,6 @@ msgid "Remove role"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Prices saved. Other variant changes are unsaved."
 msgstr "Zapisano ceny. Pozostałe zmiany wariantu nie zostały zapisane."
 
@@ -4698,6 +4700,10 @@ msgstr "Nowy produkt"
 msgid "New asset"
 msgstr "Nowy zasób"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Uses the Market’s tax setting"
+msgstr "Używa ustawienia podatku rynku"
+
 #: src/app/routes/_authenticated/index.tsx
 msgid "Tidy"
 msgstr "Uporządkuj"
@@ -5513,7 +5519,6 @@ msgstr "Czy na pewno chcesz opuścić tę stronę? Wszystkie niezapisane zmiany 
 msgid "Color 1"
 msgstr "Kolor 1"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -5624,6 +5629,12 @@ msgstr ""
 msgid "Failed to update option group"
 msgstr "Nie udało się zaktualizować grupy opcji"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "Cena dla {0} ({ownerCode}, {1}), ilość {minQuantity}"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Channel defaults"
 #~ msgstr "Domyślne ustawienia kanału"
@@ -5659,6 +5670,10 @@ msgstr "Produkt prosty"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "Kolejka zadań"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "More actions for {name}"
+msgstr "Więcej działań dla {name}"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "Please confirm you have saved the API key before closing."
@@ -6017,6 +6032,11 @@ msgstr "Nie znaleziono kwalifikujących się metod wysyłki dla tego zamówienia
 msgid "Add product option"
 msgstr "Dodaj opcję produktu"
 
+#. placeholder {0}: group.name
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices saved. Failed to create an option in group \"{0}\". Other variant changes are unsaved."
+msgstr "Zapisano ceny. Nie udało się utworzyć opcji w grupie „{0}”. Pozostałe zmiany wariantu nie zostały zapisane."
+
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -6242,7 +6262,6 @@ msgid "Shipping refunded"
 msgstr "Wysyłka zwrócona"
 
 #. placeholder {0}: group.name
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
 msgstr "Nie udało się utworzyć opcji w grupie „{0}”"
@@ -10748,7 +10767,6 @@ msgstr "Usuń grupę opcji {name}"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Minimum quantity"
 msgstr "Minimalna ilość"
 

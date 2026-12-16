@@ -329,6 +329,13 @@ msgstr "Curent"
 msgid "New Store"
 msgstr ""
 
+#. placeholder {0}: row.list.name
+#. placeholder {1}: row.list.currencyCode
+#. placeholder {2}: row.minQuantity
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "{0} ({1}, minimum quantity {2})"
+msgstr "{0} ({1}, cantitate minimă {2})"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No fulfillments"
 msgstr "Fără livrări"
@@ -640,6 +647,7 @@ msgstr "Niciun widget de adăugat"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -1072,13 +1080,6 @@ msgstr "Creează {enabledCount} variante"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
 msgstr "Plata #{0} a trecut la {1}"
-
-#. placeholder {0}: list.name
-#. placeholder {1}: store?.code ?? list.code
-#. placeholder {2}: list.currencyCode
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "{label} for {0} ({1}, {2}), quantity {minQuantity}"
-msgstr "{label} pentru {0} ({1}, {2}), cantitate {minQuantity}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
@@ -2646,6 +2647,12 @@ msgstr "{rejected, plural, one {Nu s-a putut anula {rejected} job} few {Nu s-au 
 msgid "{0, plural, one {Failed to upload # asset} other {Failed to upload # assets}}"
 msgstr "{0, plural, one {Încărcarea a # resursă a eșuat} few {Încărcarea a # resurse a eșuat} other {Încărcarea a # de resurse a eșuat}}"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Percentage off for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "Reducere procentuală pentru {0} ({ownerCode}, {1}), cantitate {minQuantity}"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "We couldn't load these metrics"
 msgstr "Nu s-au putut încărca aceste metrici"
@@ -2858,10 +2865,6 @@ msgstr ""
 
 #~ msgid "selected collection"
 #~ msgstr "colecția selectată"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "Tax basis varies by Market"
-msgstr "Regimul fiscal diferă în funcție de piață"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select asset"
@@ -3757,7 +3760,6 @@ msgid "Remove role"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Prices saved. Other variant changes are unsaved."
 msgstr "Prețurile au fost salvate. Celelalte modificări ale variantei nu au fost salvate."
 
@@ -4643,6 +4645,10 @@ msgstr "Produs Nou"
 msgid "New asset"
 msgstr "Resursă nouă"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Uses the Market’s tax setting"
+msgstr "Folosește setarea fiscală a pieței"
+
 #: src/app/routes/_authenticated/index.tsx
 msgid "Tidy"
 msgstr "Ordonează"
@@ -5445,7 +5451,6 @@ msgstr "Ești sigur că vrei să navighezi din această pagină? Orice modifică
 msgid "Color 1"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -5556,6 +5561,12 @@ msgstr ""
 msgid "Failed to update option group"
 msgstr "Nu s-a putut actualiza grupul de opțiuni"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "Preț pentru {0} ({ownerCode}, {1}), cantitate {minQuantity}"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Channel defaults"
 #~ msgstr "Valori implicite canal"
@@ -5591,6 +5602,10 @@ msgstr "Produs simplu"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "Coadă de joburi"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "More actions for {name}"
+msgstr "Mai multe acțiuni pentru {name}"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "Please confirm you have saved the API key before closing."
@@ -5949,6 +5964,11 @@ msgstr "Nu s-au găsit metode de livrare eligibile pentru această comandă."
 msgid "Add product option"
 msgstr "Adaugă opțiune produs"
 
+#. placeholder {0}: group.name
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices saved. Failed to create an option in group \"{0}\". Other variant changes are unsaved."
+msgstr "Prețurile au fost salvate. Nu s-a putut crea o opțiune în grupul „{0}”. Celelalte modificări ale variantei nu au fost salvate."
+
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -6171,7 +6191,6 @@ msgid "Shipping refunded"
 msgstr "Livrare rambursată"
 
 #. placeholder {0}: group.name
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
 msgstr ""
@@ -10599,7 +10618,6 @@ msgstr "Elimină grupul de opțiuni {name}"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Minimum quantity"
 msgstr "Cantitate minimă"
 

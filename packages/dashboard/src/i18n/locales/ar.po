@@ -332,6 +332,13 @@ msgstr "الحالي"
 msgid "New Store"
 msgstr ""
 
+#. placeholder {0}: row.list.name
+#. placeholder {1}: row.list.currencyCode
+#. placeholder {2}: row.minQuantity
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "{0} ({1}, minimum quantity {2})"
+msgstr "{0} ({1}، الحد الأدنى للكمية {2})"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No fulfillments"
 msgstr "لا توجد تنفيذات"
@@ -655,6 +662,7 @@ msgstr "لا توجد أدوات لإضافتها"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -1090,13 +1098,6 @@ msgstr "إنشاء {enabledCount} متغيرات"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
 msgstr "تم نقل الدفع #{0} إلى {1}"
-
-#. placeholder {0}: list.name
-#. placeholder {1}: store?.code ?? list.code
-#. placeholder {2}: list.currencyCode
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "{label} for {0} ({1}, {2}), quantity {minQuantity}"
-msgstr "{label} للقائمة {0} ({1}، {2})، الكمية {minQuantity}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
@@ -2679,6 +2680,12 @@ msgstr "{rejected, plural, one {فشل إلغاء مهمة واحدة} two {فش
 msgid "{0, plural, one {Failed to upload # asset} other {Failed to upload # assets}}"
 msgstr "{0, plural, one {فشل رفع ملف واحد} two {فشل رفع ملفين} few {فشل رفع # ملفات} other {فشل رفع # ملف}}"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Percentage off for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "نسبة الخصم للقائمة {0} ({ownerCode}، {1})، الكمية {minQuantity}"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "We couldn't load these metrics"
 msgstr "تعذّر علينا تحميل هذه المقاييس"
@@ -2894,10 +2901,6 @@ msgstr ""
 
 #~ msgid "selected collection"
 #~ msgstr "المجموعة المحددة"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "Tax basis varies by Market"
-msgstr "تختلف القاعدة الضريبية حسب السوق"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select asset"
@@ -3806,7 +3809,6 @@ msgid "Remove role"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Prices saved. Other variant changes are unsaved."
 msgstr "حُفظت الأسعار. لم تُحفظ التغييرات الأخرى على الخيار."
 
@@ -4698,6 +4700,10 @@ msgstr "منتج جديد"
 msgid "New asset"
 msgstr "ملف جديد"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Uses the Market’s tax setting"
+msgstr "يستخدم إعداد الضريبة الخاص بالسوق"
+
 #: src/app/routes/_authenticated/index.tsx
 msgid "Tidy"
 msgstr "ترتيب"
@@ -5513,7 +5519,6 @@ msgstr "هل أنت متأكد من مغادرة هذه الصفحة؟ سيتم 
 msgid "Color 1"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -5624,6 +5629,12 @@ msgstr ""
 msgid "Failed to update option group"
 msgstr "فشل في تحديث مجموعة الخيارات"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "السعر للقائمة {0} ({ownerCode}، {1})، الكمية {minQuantity}"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Channel defaults"
 #~ msgstr "الإعدادات الافتراضية للقناة"
@@ -5659,6 +5670,10 @@ msgstr "منتج بسيط"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "قائمة انتظار المهام"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "More actions for {name}"
+msgstr "المزيد من الإجراءات لـ {name}"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "Please confirm you have saved the API key before closing."
@@ -6017,6 +6032,11 @@ msgstr "لم يتم العثور على طرق شحن مؤهلة لهذا الط
 msgid "Add product option"
 msgstr "إضافة خيار منتج"
 
+#. placeholder {0}: group.name
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices saved. Failed to create an option in group \"{0}\". Other variant changes are unsaved."
+msgstr "حُفظت الأسعار. تعذّر إنشاء خيار في المجموعة \"{0}\". لم تُحفظ التغييرات الأخرى على الشكل."
+
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -6242,7 +6262,6 @@ msgid "Shipping refunded"
 msgstr "تم استرداد الشحن"
 
 #. placeholder {0}: group.name
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
 msgstr ""
@@ -10748,7 +10767,6 @@ msgstr "إزالة مجموعة الخيارات {name}"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Minimum quantity"
 msgstr "الحد الأدنى للكمية"
 

@@ -332,6 +332,13 @@ msgstr "Güncel"
 msgid "New Store"
 msgstr ""
 
+#. placeholder {0}: row.list.name
+#. placeholder {1}: row.list.currencyCode
+#. placeholder {2}: row.minQuantity
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "{0} ({1}, minimum quantity {2})"
+msgstr "{0} ({1}, minimum miktar {2})"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No fulfillments"
 msgstr "Teslimat yok"
@@ -655,6 +662,7 @@ msgstr "Eklenecek widget yok"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -1090,13 +1098,6 @@ msgstr "{enabledCount} varyant oluştur"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
 msgstr "Ödeme #{0}, {1} durumuna geçti"
-
-#. placeholder {0}: list.name
-#. placeholder {1}: store?.code ?? list.code
-#. placeholder {2}: list.currencyCode
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "{label} for {0} ({1}, {2}), quantity {minQuantity}"
-msgstr "{0} ({1}, {2}) için {label}, miktar {minQuantity}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
@@ -2679,6 +2680,12 @@ msgstr "{rejected, plural, one {{rejected} görev iptal edilemedi} other {{rejec
 msgid "{0, plural, one {Failed to upload # asset} other {Failed to upload # assets}}"
 msgstr "{0, plural, one {# varlık yüklenemedi} other {# varlık yüklenemedi}}"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Percentage off for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "{0} ({ownerCode}, {1}) için indirim yüzdesi, miktar {minQuantity}"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "We couldn't load these metrics"
 msgstr "Bu metrikler yüklenemedi"
@@ -2894,10 +2901,6 @@ msgstr ""
 
 #~ msgid "selected collection"
 #~ msgstr "seçilen koleksiyon"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "Tax basis varies by Market"
-msgstr "Vergi kuralı pazara göre değişir"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select asset"
@@ -3806,7 +3809,6 @@ msgid "Remove role"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Prices saved. Other variant changes are unsaved."
 msgstr "Fiyatlar kaydedildi. Varyanttaki diğer değişiklikler kaydedilmedi."
 
@@ -4698,6 +4700,10 @@ msgstr "Yeni Ürün"
 msgid "New asset"
 msgstr "Yeni varlık"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Uses the Market’s tax setting"
+msgstr "Pazarın vergi ayarını kullanır"
+
 #: src/app/routes/_authenticated/index.tsx
 msgid "Tidy"
 msgstr "Hizala"
@@ -5513,7 +5519,6 @@ msgstr "Bu sayfadan ayrılmak istediğinizden emin misiniz? Kaydedilmemiş deği
 msgid "Color 1"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -5624,6 +5629,12 @@ msgstr ""
 msgid "Failed to update option group"
 msgstr "Seçenek grubu güncellenemedi"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "{0} ({ownerCode}, {1}) için fiyat, miktar {minQuantity}"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Channel defaults"
 #~ msgstr "Kanal varsayılanları"
@@ -5659,6 +5670,10 @@ msgstr "Basit ürün"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "İş Kuyruğu"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "More actions for {name}"
+msgstr "{name} için diğer işlemler"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "Please confirm you have saved the API key before closing."
@@ -6017,6 +6032,11 @@ msgstr "Bu sipariş için uygun kargo yöntemi bulunamadı."
 msgid "Add product option"
 msgstr "Ürün seçeneği ekle"
 
+#. placeholder {0}: group.name
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices saved. Failed to create an option in group \"{0}\". Other variant changes are unsaved."
+msgstr "Fiyatlar kaydedildi. \"{0}\" grubunda seçenek oluşturulamadı. Varyanttaki diğer değişiklikler kaydedilmedi."
+
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -6242,7 +6262,6 @@ msgid "Shipping refunded"
 msgstr "Kargo iade edildi"
 
 #. placeholder {0}: group.name
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
 msgstr ""
@@ -10748,7 +10767,6 @@ msgstr "{name} seçenek grubunu kaldır"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Minimum quantity"
 msgstr "Minimum miktar"
 

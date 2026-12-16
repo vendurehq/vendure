@@ -332,6 +332,13 @@ msgstr "Corrente"
 msgid "New Store"
 msgstr ""
 
+#. placeholder {0}: row.list.name
+#. placeholder {1}: row.list.currencyCode
+#. placeholder {2}: row.minQuantity
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "{0} ({1}, minimum quantity {2})"
+msgstr "{0} ({1}, quantità minima {2})"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No fulfillments"
 msgstr "Nessuna evasione"
@@ -655,6 +662,7 @@ msgstr "Nessun widget da aggiungere"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -1090,13 +1098,6 @@ msgstr "Crea {enabledCount} varianti"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
 msgstr "Pagamento #{0} transitato a {1}"
-
-#. placeholder {0}: list.name
-#. placeholder {1}: store?.code ?? list.code
-#. placeholder {2}: list.currencyCode
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "{label} for {0} ({1}, {2}), quantity {minQuantity}"
-msgstr "{label} per {0} ({1}, {2}), quantità {minQuantity}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
@@ -2679,6 +2680,12 @@ msgstr "{rejected, plural, one {Impossibile annullare {rejected} processo} other
 msgid "{0, plural, one {Failed to upload # asset} other {Failed to upload # assets}}"
 msgstr "{0, plural, one {Caricamento di # risorsa non riuscito} other {Caricamento di # risorse non riuscito}}"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Percentage off for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "Sconto percentuale per {0} ({ownerCode}, {1}), quantità {minQuantity}"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "We couldn't load these metrics"
 msgstr "Impossibile caricare queste metriche"
@@ -2894,10 +2901,6 @@ msgstr ""
 
 #~ msgid "selected collection"
 #~ msgstr "collezione selezionata"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "Tax basis varies by Market"
-msgstr "Il regime fiscale varia in base al mercato"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select asset"
@@ -3806,7 +3809,6 @@ msgid "Remove role"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Prices saved. Other variant changes are unsaved."
 msgstr "Prezzi salvati. Le altre modifiche alla variante non sono state salvate."
 
@@ -4698,6 +4700,10 @@ msgstr "Nuovo prodotto"
 msgid "New asset"
 msgstr "Nuovo file"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Uses the Market’s tax setting"
+msgstr "Usa l'impostazione fiscale del mercato"
+
 #: src/app/routes/_authenticated/index.tsx
 msgid "Tidy"
 msgstr "Riordina"
@@ -5513,7 +5519,6 @@ msgstr "Sei sicuro di voler uscire da questa pagina? Tutte le modifiche non salv
 msgid "Color 1"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -5624,6 +5629,12 @@ msgstr ""
 msgid "Failed to update option group"
 msgstr "Impossibile aggiornare il gruppo di opzioni"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "Prezzo per {0} ({ownerCode}, {1}), quantità {minQuantity}"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Channel defaults"
 #~ msgstr "Impostazioni predefinite canale"
@@ -5659,6 +5670,10 @@ msgstr "Prodotto semplice"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "Coda lavori"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "More actions for {name}"
+msgstr "Altre azioni per {name}"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "Please confirm you have saved the API key before closing."
@@ -6017,6 +6032,11 @@ msgstr "Nessun metodo di spedizione idoneo trovato per questo ordine."
 msgid "Add product option"
 msgstr "Aggiungi opzione prodotto"
 
+#. placeholder {0}: group.name
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices saved. Failed to create an option in group \"{0}\". Other variant changes are unsaved."
+msgstr "Prezzi salvati. Impossibile creare un'opzione nel gruppo \"{0}\". Le altre modifiche alla variante non sono state salvate."
+
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -6242,7 +6262,6 @@ msgid "Shipping refunded"
 msgstr "Spedizione rimborsata"
 
 #. placeholder {0}: group.name
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
 msgstr ""
@@ -10748,7 +10767,6 @@ msgstr "Rimuovi gruppo di opzioni {name}"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Minimum quantity"
 msgstr "Quantità minima"
 
