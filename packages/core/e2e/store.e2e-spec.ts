@@ -1205,10 +1205,10 @@ describe('Store Admin API', () => {
             });
             expect(setSettingsStoreValue.result).toBe(false);
 
-            // Other @Allow(Permission.Authenticated) endpoints behave safely when unscoped
-            const { marketCurrencyCodes } = await adminClient.query(MARKET_CURRENCY_CODES_QUERY);
-            expect(marketCurrencyCodes).toEqual([]);
+            // marketCurrencyCodes and slugForEntity require an active scope (global, Store, or Seller)
+            await expect(adminClient.query(MARKET_CURRENCY_CODES_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
 
+            // Other @Allow(Permission.Authenticated) endpoints behave safely when unscoped
             const { entityDuplicators } = await adminClient.query(ENTITY_DUPLICATORS_QUERY);
             expect(entityDuplicators.map((d: { code: string }) => d.code)).toContain('product-duplicator');
             const { duplicateEntity } = await adminClient.query(DUPLICATE_ENTITY_MUTATION, {
@@ -1220,7 +1220,6 @@ describe('Store Admin API', () => {
             });
             expect(duplicateEntity.errorCode).toBe('DUPLICATE_ENTITY_ERROR');
 
-            // slugForEntity requires an active scope (global, Store, or Seller)
             await expect(
                 adminClient.query(SLUG_FOR_ENTITY_QUERY, {
                     input: { entityName: 'Product', fieldName: 'slug', inputValue: 'Test Product' },
