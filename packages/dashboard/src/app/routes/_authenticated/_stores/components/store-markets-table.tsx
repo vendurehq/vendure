@@ -1,74 +1,133 @@
-import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
-import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { DataTableRowLink } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { PlusIcon } from 'lucide-react';
 
-import { useCanCreateInStore } from '../../../../common/settings-store/settings-store.js';
-import { useStoreMarkets } from '../hooks/use-store-settings-lists.js';
+import { useStoreMarkets, useStoreSalesChannels } from '../hooks/use-store-settings-lists.js';
+import { allowsMarket } from '../utils/market-setup.js';
 
-/**
- * The Markets of a Store, each linking to its page.
- */
-export function StoreMarketsTable({ storeId }: Readonly<{ storeId: string }>) {
-    const canCreate = useCanCreateInStore(storeId);
-    const { data } = useStoreMarkets(storeId);
+import { StorePriceCoverage, StoreSettingsList } from './store-market-setup.js';
+
+export function StoreMarketsTable({
+    storeId,
+    defaultMarketId,
+    variantId,
+}: Readonly<{ storeId: string; defaultMarketId: string; variantId?: string }>) {
+    const { hasPermissions } = usePermissions();
+    const markets = useStoreMarkets(storeId);
+    const channels = useStoreSalesChannels(storeId);
+    const canCreate = markets.canRead && hasPermissions(['CreateSettings', 'CreateMarket']);
+    const canUpdate = markets.canRead && hasPermissions(['UpdateSettings', 'UpdateMarket']);
+
     return (
-        <div className="flex flex-col gap-2" data-testid="store-markets">
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>
-                            <Trans>Code</Trans>
-                        </TableHead>
-                        <TableHead>
-                            <Trans>Currency</Trans>
-                        </TableHead>
-                        <TableHead>
-                            <Trans>Prices include tax</Trans>
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {data?.items.map(market => (
-                        <TableRow key={market.id} className="group/row">
-                            <TableCell>
-                                <DataTableRowLink
-                                    render={
-                                        <Link to="/markets/$id" params={{ id: market.id }} preload={false} />
-                                    }
-                                >
-                                    {market.code}
-                                </DataTableRowLink>{' '}
-                                {market.isDefault ? (
-                                    <Badge variant="outline">
-                                        <Trans>Default</Trans>
-                                    </Badge>
-                                ) : null}
-                            </TableCell>
-                            <TableCell>{market.currencyCode}</TableCell>
-                            <TableCell>
-                                {market.pricesIncludeTax ? <Trans>Yes</Trans> : <Trans>No</Trans>}
-                            </TableCell>
+        <div className="flex flex-col gap-3 text-sm" data-testid="store-markets">
+            <StoreSettingsList
+                list={markets}
+                empty={<Trans>No Markets in this Store</Trans>}
+                restricted={<Trans>Ask a Store administrator to review country coverage and pricing.</Trans>}
+                failed={<Trans>Could not load Markets</Trans>}
+            >
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead><Trans>Market</Trans></TableHead>
+                            <TableHead><Trans>Countries</Trans></TableHead>
+                            <TableHead><Trans>Tax</Trans></TableHead>
+                            <TableHead><Trans>Sales channels</Trans></TableHead>
                         </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-            {canCreate && (
-                <PermissionGuard requires={['CreateSettings', 'CreateMarket']}>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-fit"
-                        render={<Link to="/markets/$id" params={{ id: 'new' }} search={{ storeId }} />}
-                    >
-                        <PlusIcon />
-                        <Trans>Add market</Trans>
-                    </Button>
-                </PermissionGuard>
+                    </TableHeader>
+                    <TableBody>
+                        {markets.items.map(market => {
+                            const connected = channels.items.filter(channel => allowsMarket(channel, market.id));
+                            return (
+                                <TableRow key={market.id} className="group/row">
+                                    <TableCell className="whitespace-normal wrap-anywhere">
+                                        <DataTableRowLink
+                                            render={
+                                                <Link to="/markets/$id" params={{ id: market.id }} search={{ variantId }} preload={false} />
+                                            }
+                                        >
+                                            {market.code}
+                                        </DataTableRowLink>
+                                        <div className="text-muted-foreground">
+                                            {market.currencyCode}
+                                            {market.id === defaultMarketId && <Trans> · Store default</Trans>}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="whitespace-normal wrap-anywhere">
+                                        {market.countries.length ? (
+                                            market.countries.map(country => country.name).join(', ')
+                                        ) : (
+                                            <Trans>All countries</Trans>
+                                        )}
+                                        {!market.defaultShippingZone && (
+                                            <div><Trans>No shipping zone</Trans></div>
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="whitespace-normal wrap-anywhere">
+                                        {market.pricesIncludeTax ? <Trans>Included</Trans> : <Trans>Excluded</Trans>}
+                                        {market.taxCountryCode && ` · ${market.taxCountryCode}`}
+                                        <div className="text-muted-foreground">
+                                            {market.defaultTaxZone?.name ?? <Trans>No tax zone</Trans>}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="whitespace-normal wrap-anywhere">
+                                        {connected.map(channel => channel.code).join(', ')}
+                                        {channels.complete ? (
+                                            !connected.length && <Trans>No channel allows this Market</Trans>
+                                        ) : (
+                                            <div className="text-muted-foreground">
+                                                {channels.loading || channels.fetching ? (
+                                                    <Trans>Checking…</Trans>
+                                                ) : channels.hasMore && !channels.error ? (
+                                                    <Trans>More channels to check</Trans>
+                                                ) : (
+                                                    <Trans>Connections unavailable</Trans>
+                                                )}
+                                            </div>
+                                        )}
+                                    </TableCell>
+                                </TableRow>
+                            );
+                        })}
+                    </TableBody>
+                </Table>
+            </StoreSettingsList>
+            {markets.canRead && (
+                <>
+                    <p className="text-foreground-secondary">
+                        {canUpdate ? (
+                            <Trans>Open a Market to add countries that share its prices and settings.</Trans>
+                        ) : (
+                            <Trans>Countries in one Market share its prices and settings.</Trans>
+                        )}{' '}
+                        {canCreate ? (
+                            <Trans>Add a separate Market to set a different local price, even in the same currency.</Trans>
+                        ) : (
+                            <Trans>Ask a Store administrator to create a separate Market for a different local price.</Trans>
+                        )}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                        {canCreate && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                render={<Link to="/markets/$id" params={{ id: 'new' }} search={{ storeId, variantId }} />}
+                            >
+                                <PlusIcon />
+                                <Trans>Add market</Trans>
+                            </Button>
+                        )}
+                        <TextLink render={<Link to="/markets" search={{ storeId }} />}>
+                            <Trans>All markets</Trans>
+                        </TextLink>
+                    </div>
+                    <StorePriceCoverage storeId={storeId} />
+                </>
             )}
         </div>
     );

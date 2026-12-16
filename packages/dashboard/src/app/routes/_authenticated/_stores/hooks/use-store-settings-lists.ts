@@ -1,45 +1,98 @@
 import { api } from '@/vdb/graphql/api.js';
-import { useQuery } from '@tanstack/react-query';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useInfiniteQuery } from '@tanstack/react-query';
 
-import { marketListQuery } from '../../_markets/markets.graphql.js';
-import { salesChannelListQuery } from '../../_sales-channels/sales-channels.graphql.js';
+import { useCanCreateInStore } from '../../../../common/settings-store/settings-store.js';
+import { channelMarketOptionsQuery, storeMarketsQuery, storeSalesChannelsQuery } from '../stores.graphql.js';
 
-/**
- * A Store has a handful of Markets and SalesChannels, so its page lists them on one page.
- */
-const STORE_SETTINGS_LIST_SIZE = 100;
-
-/**
- * The Markets of a Store, for the Store page.
- */
-export function useStoreMarkets(storeId: string) {
-    return useQuery({
-        // Not 'storeMarkets': the Market picker caches another shape under that key
-        queryKey: ['storePageMarkets', storeId],
-        queryFn: () =>
-            api.query(marketListQuery, {
-                storeId,
-                options: { take: STORE_SETTINGS_LIST_SIZE, sort: { code: 'ASC' } },
-            }),
-        select: data => data.markets,
-        enabled: !!storeId,
+function useStoreSettingsList<T extends { id: string }>(
+    key: string,
+    storeId: string,
+    permissions: string[],
+    fetchPage: (options: { skip: number; take: number; sort: { code: 'ASC' } }) => Promise<{
+        items: T[];
+        totalItems: number;
+    }>,
+    take = 10,
+) {
+    const { scope } = useScope();
+    const { permissionsLoaded, hasPermissions } = usePermissions();
+    const inScope = useCanCreateInStore(storeId) && scope?.kind !== 'SELLER';
+    const canRead = inScope && hasPermissions(permissions);
+    const query = useInfiniteQuery({
+        queryKey: [key, storeId, scope],
+        queryFn: ({ pageParam }) => fetchPage({ skip: pageParam, take, sort: { code: 'ASC' } }),
+        initialPageParam: 0,
+        getNextPageParam: (last, _pages, skip) => {
+            const next = skip + last.items.length;
+            return last.items.length && next < last.totalItems ? next : undefined;
+        },
+        enabled: !!storeId && canRead,
         placeholderData: undefined,
+        retry: false,
     });
+
+    const pages = canRead ? query.data?.pages : undefined;
+    // A concurrent edit can move a row across pages. Don't count it twice or
+    // conclude that a Market has no channel from an incomplete result.
+    const rows = pages?.flatMap(page => page.items) ?? [];
+    const items = [...new Map(rows.map(row => [row.id, row])).values()];
+    const total = pages?.at(-1)?.totalItems;
+    return {
+        items,
+        total,
+        complete: query.isSuccess && !query.isFetching && items.length === total,
+        inScope,
+        canRead,
+        loading: !permissionsLoaded || !scope || (canRead && query.isPending),
+        error: query.error,
+        retry: () => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch()),
+        hasMore: query.hasNextPage,
+        fetching: query.isFetching,
+        loadMore: () => void query.fetchNextPage(),
+    };
 }
 
-/**
- * The SalesChannels of a Store, for the Store page.
- */
+export function useChannelMarketOptions(storeId: string) {
+    return useStoreSettingsList(
+        'channelMarketOptions',
+        storeId,
+        [],
+        async options => {
+            const { store } = await api.query(channelMarketOptionsQuery, { id: storeId, options });
+            if (!store) {
+                throw new Error('Store not found');
+            }
+            return store.markets;
+        },
+        100,
+    );
+}
+
+export function useStoreMarkets(storeId: string) {
+    return useStoreSettingsList(
+        'storePageMarkets',
+        storeId,
+        ['ReadSettings', 'ReadMarket'],
+        async options => (await api.query(storeMarketsQuery, { storeId, options })).markets,
+    );
+}
+
 export function useStoreSalesChannels(storeId: string) {
-    return useQuery({
-        queryKey: ['storePageSalesChannels', storeId],
-        queryFn: () =>
-            api.query(salesChannelListQuery, {
-                storeId,
-                options: { take: STORE_SETTINGS_LIST_SIZE, sort: { code: 'ASC' } },
-            }),
-        select: data => data.salesChannels,
-        enabled: !!storeId,
-        placeholderData: undefined,
-    });
+    return useStoreSettingsList(
+        'storePageSalesChannels',
+        storeId,
+        ['ReadSettings', 'ReadSalesChannel'],
+        async options => {
+            const { salesChannels, store } = await api.query(storeSalesChannelsQuery, { storeId, options });
+            return {
+                ...salesChannels,
+                items: salesChannels.items.map(channel => ({
+                    ...channel,
+                    isDefault: channel.id === store?.defaultSalesChannel.id,
+                })),
+            };
+        },
+    );
 }

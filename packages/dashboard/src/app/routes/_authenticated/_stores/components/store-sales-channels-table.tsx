@@ -1,80 +1,103 @@
-import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
-import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { DataTableRowLink } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { PlusIcon } from 'lucide-react';
 
-import { useCanCreateInStore } from '../../../../common/settings-store/settings-store.js';
 import { AssortmentLabel } from '../../_sales-channels/components/assortment-label.js';
 import { useStoreSalesChannels } from '../hooks/use-store-settings-lists.js';
+import { channelDefault } from '../utils/market-setup.js';
 
-/**
- * The SalesChannels of a Store, each linking to its page.
- */
-export function StoreSalesChannelsTable({ storeId }: Readonly<{ storeId: string }>) {
-    const canCreate = useCanCreateInStore(storeId);
-    const { data } = useStoreSalesChannels(storeId);
+import { StorefrontCheck, StoreSettingsList } from './store-market-setup.js';
+
+export function StoreSalesChannelsTable({
+    storeId,
+    defaultMarket,
+    variantId,
+}: Readonly<{ storeId: string; defaultMarket: { id: string; code: string }; variantId?: string }>) {
+    const { hasPermissions } = usePermissions();
+    const channels = useStoreSalesChannels(storeId);
+    const canCreate = channels.canRead && hasPermissions(['CreateSettings', 'CreateSalesChannel']);
+
     return (
-        <div className="flex flex-col gap-2" data-testid="store-sales-channels">
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>
-                            <Trans>Code</Trans>
-                        </TableHead>
-                        <TableHead>
-                            <Trans>Token</Trans>
-                        </TableHead>
-                        <TableHead>
-                            <Trans>Assortment</Trans>
-                        </TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {data?.items.map(salesChannel => (
-                        <TableRow key={salesChannel.id} className="group/row">
-                            <TableCell>
-                                <DataTableRowLink
-                                    render={
-                                        <Link
-                                            to="/sales-channels/$id"
-                                            params={{ id: salesChannel.id }}
-                                            preload={false}
-                                        />
-                                    }
-                                >
-                                    {salesChannel.code}
-                                </DataTableRowLink>{' '}
-                                {salesChannel.isDefault ? (
-                                    <Badge variant="outline">
-                                        <Trans>Default</Trans>
-                                    </Badge>
-                                ) : null}
-                            </TableCell>
-                            <TableCell>{salesChannel.token}</TableCell>
-                            <TableCell>
-                                <AssortmentLabel assortment={salesChannel.assortment} />
-                            </TableCell>
+        <div className="flex flex-col gap-3 text-sm" data-testid="store-sales-channels">
+            <StoreSettingsList
+                list={channels}
+                empty={<Trans>No sales channels in this Store</Trans>}
+                restricted={<Trans>Ask a Store administrator to check the allowed and default Markets.</Trans>}
+                failed={<Trans>Could not load sales channels</Trans>}
+            >
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead><Trans>Channel</Trans></TableHead>
+                            <TableHead><Trans>Default market</Trans></TableHead>
+                            <TableHead><Trans>Allowed markets</Trans></TableHead>
+                            <TableHead><Trans>Assortment</Trans></TableHead>
                         </TableRow>
-                    ))}
-                </TableBody>
-            </Table>
-            {canCreate && (
-                <PermissionGuard requires={['CreateSettings', 'CreateSalesChannel']}>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-fit"
-                        render={<Link to="/sales-channels/$id" params={{ id: 'new' }} search={{ storeId }} />}
-                    >
-                        <PlusIcon />
-                        <Trans>Add sales channel</Trans>
-                    </Button>
-                </PermissionGuard>
+                    </TableHeader>
+                    <TableBody>
+                        {channels.items.map(channel => (
+                            <TableRow key={channel.id} className="group/row">
+                                <TableCell className="whitespace-normal wrap-anywhere">
+                                    <DataTableRowLink
+                                        render={
+                                            <Link to="/sales-channels/$id" params={{ id: channel.id }} search={{ variantId }} preload={false} />
+                                        }
+                                    >
+                                        {channel.code}
+                                    </DataTableRowLink>
+                                    {channel.isDefault && (
+                                        <div className="text-muted-foreground"><Trans>Store default</Trans></div>
+                                    )}
+                                </TableCell>
+                                <TableCell className="whitespace-normal wrap-anywhere">
+                                    {channelDefault(channel, defaultMarket)?.code ?? <Trans>First allowed Market</Trans>}
+                                </TableCell>
+                                <TableCell className="whitespace-normal wrap-anywhere">
+                                    {channel.allowedMarkets.length ? (
+                                        channel.allowedMarkets.map(market => market.code).join(', ')
+                                    ) : (
+                                        <Trans>All markets</Trans>
+                                    )}
+                                </TableCell>
+                                <TableCell className="whitespace-normal">
+                                    <AssortmentLabel assortment={channel.assortment} />
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </StoreSettingsList>
+            {channels.canRead && (
+                <>
+                    <p className="text-foreground-secondary">
+                        <Trans>
+                            By default, the storefront must select an allowed Market by code. Without a code,
+                            the channel's default applies, regardless of the buyer's country.
+                        </Trans>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                        {canCreate && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                render={<Link to="/sales-channels/$id" params={{ id: 'new' }} search={{ storeId, variantId }} />}
+                            >
+                                <PlusIcon />
+                                <Trans>Add sales channel</Trans>
+                            </Button>
+                        )}
+                        <TextLink render={<Link to="/sales-channels" search={{ storeId }} />}>
+                            <Trans>All sales channels</Trans>
+                        </TextLink>
+                    </div>
+                </>
             )}
+            <StorefrontCheck />
         </div>
     );
 }

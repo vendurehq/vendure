@@ -8,7 +8,7 @@ import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
-import { useStoreMarkets } from '../../_stores/hooks/use-store-settings-lists.js';
+import { useChannelMarketOptions } from '../../_stores/hooks/use-store-settings-lists.js';
 import {
     addToSalesChannelAssortmentDocument,
     createSalesChannelDocument,
@@ -23,7 +23,7 @@ export const SALES_CHANNEL_DETAIL_PAGE_ID = 'sales-channel-detail';
  * The form, the mutations, the Store's Markets and the permission checks of the SalesChannel
  * detail page. A new SalesChannel is created in the Store given by `storeId`, or in the active Store.
  */
-export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefined) {
+export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefined, variantId?: string) {
     const navigate = useNavigate();
     const { t } = useLingui();
     const { store } = useScope();
@@ -64,7 +64,7 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
             );
             detail.resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: '/sales-channels/$id', params: { id: data.id } });
+                await navigate({ to: '/sales-channels/$id', params: { id: data.id }, search: { variantId } });
             }
         },
         onError: err => {
@@ -78,14 +78,15 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
     });
 
     const storeId = detail.entity?.storeId ?? storeIdOfNew ?? store?.id ?? '';
-    const markets = useStoreMarkets(storeId);
+    const markets = useChannelMarketOptions(storeId);
     const salesChannelId = detail.entity?.id;
 
     return {
         ...detail,
         creatingNewEntity,
         storeId,
-        marketOptions: (markets.data?.items ?? []).map(market => ({ value: market.id, label: market.code })),
+        markets,
+        marketOptions: markets.items.map(market => ({ value: market.id, label: market.code })),
         canUpdate: hasPermissions(['UpdateSettings', 'UpdateSalesChannel']),
         assortmentLists: {
             storeId,
