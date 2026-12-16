@@ -326,6 +326,53 @@ describe('ModifyOrderPage', () => {
             expect(previewButton().disabled).toBe(true);
         });
 
+        // OSS-2023 — each coupon code: saved before, kept here, saved by the refetch. The refetch
+        // also adds OTHER, and spells X in lower case.
+        it.each([
+            { before: [], change: null, refreshed: [], input: ['OTHER'], previewable: false },
+            { before: [], change: null, refreshed: ['x'], input: ['x', 'OTHER'], previewable: false },
+            { before: [], change: 'apply', refreshed: [], input: ['OTHER', 'X'], previewable: true },
+            { before: [], change: 'apply', refreshed: ['x'], input: ['x', 'OTHER'], previewable: false },
+            { before: ['X'], change: null, refreshed: [], input: ['OTHER'], previewable: false },
+            { before: ['X'], change: null, refreshed: ['x'], input: ['x', 'OTHER'], previewable: false },
+            { before: ['X'], change: 'remove', refreshed: [], input: ['OTHER'], previewable: false },
+            { before: ['X'], change: 'remove', refreshed: ['x'], input: ['OTHER'], previewable: true },
+        ])(
+            'saved $before, change $change, refetch $refreshed: input $input',
+            async ({ before, change, refreshed, input, previewable }) => {
+                await refetch(orderA(1, before));
+                if (change === 'apply') {
+                    act(() => mocks.orderTableProps.onApplyCouponCode({ couponCode: 'X' }));
+                } else if (change === 'remove') {
+                    act(() => mocks.orderTableProps.onRemoveCouponCode({ couponCode: 'X' }));
+                }
+
+                await refetch(orderA(1, [...refreshed, 'OTHER']));
+
+                expect(mocks.summaryProps.modifyOrderInput.couponCodes).toEqual(input);
+                expect(previewButton().disabled).toBe(!previewable);
+            },
+        );
+
+        it('closes the preview when the refetch saved the same coupon change, spelled differently', async () => {
+            await refetch(orderA(1, ['SAVE']));
+            act(() => mocks.orderTableProps.onRemoveCouponCode({ couponCode: 'SAVE' }));
+            act(() => mocks.orderTableProps.onApplyCouponCode({ couponCode: 'NEW' }));
+            openPreview();
+            expect(mocks.previewDialogProps.open).toBe(true);
+
+            await refetch(orderA(1, ['new']));
+
+            expect(mocks.previewDialogProps.open).toBe(false);
+            expect(previewButton().disabled).toBe(true);
+            expect(mocks.summaryProps.modifyOrderInput.couponCodes).toEqual(['new']);
+            // Later refetches bring back neither change
+            await refetch(orderA(1, ['new']));
+            await refetch(orderA(1, ['new', 'OTHER']));
+            expect(mocks.summaryProps.modifyOrderInput.couponCodes).toEqual(['new', 'OTHER']);
+            expect(previewButton().disabled).toBe(true);
+        });
+
         it('keeps the preview and its modification for a refetch of the same order', async () => {
             await refetch(orderA(1));
             adjustShirt(12);

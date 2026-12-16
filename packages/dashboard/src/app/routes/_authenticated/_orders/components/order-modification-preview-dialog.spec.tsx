@@ -240,6 +240,10 @@ function renderPreview(saved: Order, { divergent = false } = {}) {
         edit: (lineId: keyof Quantities, quantity: number) =>
             act(() => modify?.adjustLine({ lineId, quantity, customFields: undefined })),
         applyCouponCode: (couponCode: string) => act(() => modify?.applyCouponCode({ couponCode })),
+        removeCouponCode: (couponCode: string) => act(() => modify?.removeCouponCode({ couponCode })),
+        hasModifications: () => modify?.hasModifications,
+        /** The coupon codes of each request sent */
+        couponCodesSent: () => server.requests.map(r => r.input.couponCodes),
         /** The requests sent, once every mutation started so far has sent its request */
         requests: async () => {
             const started = () => queryClient.getMutationCache().getAll().length;
@@ -517,4 +521,85 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         expect(view.preview()).toMatch(/from request 3$/);
         expect(view.confirmEnabled()).toBe(true);
     });
+
+    // OSS-2023 — removing the last coupon code here also removed a code which a refetch had added
+    describe.each([{ openFirst: false }, { openFirst: true }])(
+        'a coupon code change with a refetch of other codes, preview opened first: $openFirst',
+        ({ openFirst }) => {
+            type View = ReturnType<typeof renderPreview>;
+            const shirtTo12 = (view: View) => view.edit('shirt', 12);
+            const noLineChange = () => undefined;
+            const removeSave = (view: View) => view.removeCouponCode('SAVE');
+            const addLocal = (view: View) => view.applyCouponCode('LOCAL');
+            it.each([
+                {
+                    label: 'removes SAVE, with the shirt at 12',
+                    editLine: shirtTo12,
+                    editCoupons: removeSave,
+                    lines: 'shirt=12',
+                    refreshed: ['SAVE', 'NEW'],
+                    before: [],
+                    expected: ['NEW'],
+                },
+                {
+                    label: 'adds LOCAL, with the shirt at 12',
+                    editLine: shirtTo12,
+                    editCoupons: addLocal,
+                    lines: 'shirt=12',
+                    refreshed: [],
+                    before: ['SAVE', 'LOCAL'],
+                    expected: ['LOCAL'],
+                },
+                // The only change here
+                {
+                    label: 'removes SAVE',
+                    editLine: noLineChange,
+                    editCoupons: removeSave,
+                    lines: '',
+                    refreshed: ['SAVE', 'NEW'],
+                    before: [],
+                    expected: ['NEW'],
+                },
+            ])(
+                '$label: confirms $expected',
+                async ({ editLine, editCoupons, lines, refreshed, before, expected }) => {
+                    const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }, { couponCodes: ['SAVE'] }));
+                    editLine(view);
+                    editCoupons(view);
+                    let start = view.shownCount();
+                    if (openFirst) {
+                        view.render({ open: true });
+                        await view.release(0);
+                        expect(view.confirmEnabled()).toBe(true);
+                        start = view.shownCount();
+                    }
+
+                    view.render({ order: savedOrder({ shirt: 1, mug: 2 }, { couponCodes: refreshed }) });
+                    expect(view.hasModifications()).toBe(true);
+                    view.render({ open: true });
+
+                    // The new preview is open and waiting. No commit shows the preview before the refetch.
+                    expect(getByRole(view.container, 'dialog')).toBeDefined();
+                    expect(view.shownSince(start)).toEqual([]);
+                    expect(view.preview()).toBe(null);
+                    expect(view.confirmEnabled()).toBe(false);
+                    const previews = openFirst
+                        ? [`preview ${lines}`, `preview ${lines}`]
+                        : [`preview ${lines}`];
+                    expect(await view.requests()).toEqual(previews);
+                    expect(view.couponCodesSent()).toEqual(openFirst ? [before, expected] : [expected]);
+
+                    await view.release(previews.length - 1);
+                    expect(view.shownSince(start).length).toBeGreaterThan(0);
+                    expect(view.shownSince(start).every(request => request === previews.length - 1)).toBe(
+                        true,
+                    );
+                    expect(view.confirmEnabled()).toBe(true);
+                    view.confirm();
+                    expect(await view.requests()).toEqual([...previews, `confirm ${lines}`]);
+                    expect(view.couponCodesSent().at(-1)).toEqual(expected);
+                },
+            );
+        },
+    );
 });

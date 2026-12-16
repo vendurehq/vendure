@@ -88,8 +88,9 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
     // A refetch of the same order can save a change already. Each line or kit change which the
     // refreshed order matches is dropped while rendering it, so no commit shows the refreshed order
     // with that change still pending, and the preview cannot confirm it again. A change matches the
-    // order only after a refetch: the handlers below never record one. The coupon codes follow a
-    // saved coupon change unless they were changed here, so a newly saved code is not removed.
+    // order only after a refetch: the handlers below never record one. When the refetch saved other
+    // coupon codes, the coupon codes added or removed here are applied to the saved ones, so the
+    // input never removes a code added elsewhere, or adds back one removed elsewhere.
     // After the modification is confirmed, the order leaves the Modifying state and is refetched
     // while the preview is still open. Its input must not change then, or the preview runs again.
     if (order && order.id === changesOrderId && order.state === 'Modifying') {
@@ -98,12 +99,19 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
         if (couponCodesSaved) {
             setSavedCouponCodes(orderCouponCodes);
         }
-        const followSavedCouponCodes =
-            couponCodesSaved && !couponCodesChanged(savedCouponCodes, modifyOrderInput.couponCodes);
         const withoutSaved = withoutSavedChanges(modifyOrderInput, order);
-        if (withoutSaved !== modifyOrderInput || followSavedCouponCodes) {
+        if (withoutSaved !== modifyOrderInput || couponCodesSaved) {
             setModifyOrderInput(
-                followSavedCouponCodes ? { ...withoutSaved, couponCodes: orderCouponCodes } : withoutSaved,
+                couponCodesSaved
+                    ? {
+                          ...withoutSaved,
+                          couponCodes: withCouponCodeEdits(
+                              orderCouponCodes,
+                              savedCouponCodes,
+                              modifyOrderInput.couponCodes ?? [],
+                          ),
+                      }
+                    : withoutSaved,
             );
         }
     }
@@ -479,6 +487,24 @@ function matchesSavedLine(
         savedLine.quantity === change.quantity &&
         JSON.stringify(change.customFields) === JSON.stringify(savedLine.customFields)
     );
+}
+
+/**
+ * The coupon codes of a refreshed order, with the codes added or removed in the input since the
+ * codes saved before applied. The refreshed codes keep their spelling and order, the added codes
+ * follow in the order they were added. Codes are compared ignoring case, as the server does.
+ */
+function withCouponCodeEdits(refreshed: string[], savedBefore: string[], input: string[]): string[] {
+    const has = (codes: string[], code: string) => codes.some(c => c.toLowerCase() === code.toLowerCase());
+    const result: string[] = [];
+    const kept = refreshed.filter(code => !has(savedBefore, code) || has(input, code));
+    const added = input.filter(code => !has(savedBefore, code));
+    for (const code of [...kept, ...added]) {
+        if (!has(result, code)) {
+            result.push(code);
+        }
+    }
+    return result;
 }
 
 /**
