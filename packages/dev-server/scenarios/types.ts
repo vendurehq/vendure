@@ -46,7 +46,5 @@ export interface DevScenario {
     configNote?: string;
     /** Optional config customizer applied on top of base devConfig */
     customizeConfig?: (config: VendureConfig) => VendureConfig;
-    /** Set when `seed()` already runs `reindexAndSettleSearch`, skipping the post-seed reindex */
-    settlesSearchInSeed?: boolean;
     seed: (ctx: ScenarioContext) => Promise<ScenarioReport>;
 }

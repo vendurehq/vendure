@@ -49,7 +49,6 @@ export const readinessAndScaleScenario: DevScenario = {
     title: 'Store Readiness Gaps & High-Cardinality Scale',
     description:
         'Combines misconfigured Stores (broken-store ERRORs/WARNINGs + warning-only-store WARNINGs) for StoreReadinessService testing with 21 Stores, 3 CustomerPools, and 12 Sellers for ScopeSwitcher/table pagination.',
-    settlesSearchInSeed: true,
     seed: async scenario => {
         const storeService = scenario.app.get(StoreService);
         const marketService = scenario.app.get(MarketService);
