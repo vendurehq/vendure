@@ -1,3 +1,4 @@
+import { cn } from '@/vdb/lib/utils.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { FloatingMenu } from '@tiptap/extension-floating-menu';
@@ -263,8 +264,14 @@ export function RichTextEditor({
         // (which rounds the toolbar corners) does not clip them.
         // `bg-transparent` drops the field fill, so the editor shows the
         // surface it sits on, as before. InputGroup has no variant without it.
+        // While the editor is editable, `overflow-anchor: none` stops the page from
+        // scroll-anchoring on its text: when a mark changes the size of that text, the page
+        // would scroll to follow it and move the editor and everything around it by a pixel or two.
         <InputGroup
-            className="static h-auto flex-col items-stretch overflow-hidden bg-transparent"
+            className={cn(
+                'static h-auto flex-col items-stretch overflow-hidden bg-transparent',
+                !disabled && '[overflow-anchor:none]',
+            )}
             data-testid="rich-text-editor"
             onKeyDown={event => {
                 // The app sidebar toggles on a window-level mod+B listener; keep

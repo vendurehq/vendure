@@ -276,6 +276,36 @@ async function stateAfterFocus(content: Locator): Promise<ViewState> {
     return state;
 }
 
+/**
+ * The scroll positions that `watchView` reads, in the same order, once in each of the next
+ * `frames` frames. Every frame is kept, so a change that comes and goes still shows.
+ */
+function scrollsInNextFrames(content: Locator, frames: number): Promise<number[][]> {
+    return content.evaluate(
+        (element: Element, frames) =>
+            new Promise<number[][]>(resolve => {
+                const read = () => {
+                    const scrolls: number[] = [];
+                    for (const node of [...element.querySelectorAll('.tableWrapper')]) {
+                        scrolls.push(Math.round(node.scrollLeft));
+                    }
+                    for (let node: Element | null = element; node; node = node.parentElement) {
+                        scrolls.push(Math.round(node.scrollTop), Math.round(node.scrollLeft));
+                    }
+                    return scrolls;
+                };
+                const seen: number[][] = [];
+                const next = () => {
+                    seen.push(read());
+                    if (seen.length < frames) requestAnimationFrame(next);
+                    else resolve(seen);
+                };
+                requestAnimationFrame(next);
+            }),
+        frames,
+    );
+}
+
 /** The toolbar's own button, not the one of the selection menu. */
 function toolbarButton(page: Page, editor: Locator, name: string) {
     return editor
@@ -636,6 +666,39 @@ test.describe('Rich text formatting of a selection', () => {
                 for (let step = 0; step < MARKS.length; step++) {
                     await page.keyboard.press('ControlOrMeta+z');
                 }
+                await expect
+                    .poll(() => content.evaluate((element: any) => element.editor.getHTML()))
+                    .toBe(LONG_DESCRIPTION);
+            });
+        }
+
+        // OSS-2022: a few frames after the editor gets the focus back, Inline code used to make the
+        // page scroll anchoring move the editor and the page by a pixel or two
+        for (const from of ['selection menu', 'toolbar'] as const) {
+            test(`keeps the page still after Inline code in the ${from} at ${width}x${height}`, async ({
+                page,
+            }) => {
+                await page.setViewportSize({ width, height });
+                const { editor, content, menu } = await openEditor(page, LONG_DESCRIPTION);
+                await selectBelowToolbar(content, 'long');
+                await expect(menu).toBeVisible();
+
+                const before = await watchView(content);
+                expect(before.anchor, 'a forward selection').toBeLessThan(before.head);
+                expect(before.selectionInView, 'selected text is in view').toBe(true);
+                expect(before.headInView, 'the end of the selection is out of view').toBe(false);
+                await clickMark(page, editor, from, 'Inline code');
+
+                const after = await stateAfterFocus(content);
+                expect(after, 'Inline code').toEqual({ ...before, marks: expect.arrayContaining(['code']) });
+                await expect(content).toBeFocused();
+                const frames = 10;
+                expect(
+                    await scrollsInNextFrames(content, frames),
+                    'the scroll positions in each later frame',
+                ).toEqual(Array.from({ length: frames }, () => before.scrolls));
+
+                await page.keyboard.press('ControlOrMeta+z');
                 await expect
                     .poll(() => content.evaluate((element: any) => element.editor.getHTML()))
                     .toBe(LONG_DESCRIPTION);

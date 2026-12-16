@@ -59,12 +59,12 @@ export function getVisibleContent(editor: Editor, area = getVisibleArea(editor))
 }
 
 /**
- * Whether any line of the selected text is in view. A box that scrolls sideways inside the
- * editor, such as a wide table, cuts off what it scrolls out.
+ * The selected text as a DOM range, and the part of the editor content where it can be seen. A box
+ * that scrolls sideways inside the editor, such as a wide table, cuts off what it scrolls out.
  */
-function isSelectionInView(editor: Editor) {
+export function getSelectionView(editor: Editor, content = getVisibleContent(editor)) {
     const { view, state } = editor;
-    const visible = getVisibleContent(editor);
+    const visible = { ...content };
     const start = view.domAtPos(state.selection.from);
     const end = view.domAtPos(state.selection.to);
     const range = document.createRange();
@@ -79,6 +79,11 @@ function isSelectionInView(editor: Editor) {
         }
         box = box.parentNode;
     }
+    return { range, visible };
+}
+
+/** Whether any line of the selected text is in view. */
+export function isRangeInView({ range, visible }: ReturnType<typeof getSelectionView>) {
     // Without layout, as in jsdom, there are no boxes, and Tiptap scrolls as usual
     return [...(range.getClientRects?.() ?? [])].some(
         rect =>
@@ -87,6 +92,10 @@ function isSelectionInView(editor: Editor) {
             Math.min(rect.right, visible.right) > Math.max(rect.left, visible.left) &&
             Math.min(rect.bottom, visible.bottom) > Math.max(rect.top, visible.top),
     );
+}
+
+function isSelectionInView(editor: Editor) {
+    return isRangeInView(getSelectionView(editor));
 }
 
 /**
