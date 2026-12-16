@@ -270,6 +270,7 @@ msgid "Enter custom reason..."
 msgstr "Introdu motiv personalizat..."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Type"
 msgstr "Tip"
@@ -331,6 +332,13 @@ msgstr "Curent"
 msgid "New Store"
 msgstr ""
 
+#. placeholder {0}: row.list.name
+#. placeholder {1}: row.list.currencyCode
+#. placeholder {2}: row.minQuantity
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "{0} ({1}, minimum quantity {2})"
+msgstr "{0} ({1}, cantitate minimă {2})"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No fulfillments"
 msgstr "Fără livrări"
@@ -372,6 +380,10 @@ msgstr "Comandă ciornă finalizată"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Tracking at {stockLocationName}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "No matching Markets"
+msgstr "Nicio piață corespunzătoare"
 
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -525,6 +537,12 @@ msgstr "{0, plural, one {Se mută # colecție în colecția selectată} few {Se 
 #~ msgid "Dismiss"
 #~ msgstr ""
 
+#. placeholder {0}: formatCurrency(inherited, list.currencyCode)
+#. placeholder {1}: source.list.name
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Catalog inherits {0} from {1}"
+msgstr "Catalogul preia prețul {0} din {1}"
+
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
@@ -554,6 +572,7 @@ msgstr "Nu s-a putut crea administratorul"
 msgid "No"
 msgstr "Nu"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Successfully updated product variant"
 msgstr "Varianta produsului a fost actualizată cu succes"
@@ -632,6 +651,7 @@ msgstr "Niciun widget de adăugat"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -702,11 +722,12 @@ msgstr ""
 msgid "More"
 msgstr "Mai multe"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Global"
-msgstr ""
+msgstr "Global"
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -733,8 +754,10 @@ msgstr "Rol Nou"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Percentage off"
-msgstr ""
+msgstr "Reducere procentuală"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete assets: {message}"
@@ -846,6 +869,11 @@ msgstr "Ciorna comenzii nu este gata pentru finalizare"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select facet values"
 msgstr "Selectează valorile atributelor"
+
+#. placeholder {0}: formatDate(list.validFrom)
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Scheduled for {0}"
+msgstr "Programată pentru {0}"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
@@ -1304,7 +1332,7 @@ msgstr "Ciorna comenzii este gata pentru finalizare"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Markets"
-msgstr ""
+msgstr "Piețe"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Show fewer"
@@ -1514,9 +1542,11 @@ msgstr "Afișează parola"
 msgid "Remove stock locations from Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Public"
-msgstr ""
+msgstr "Public"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Defaults to the default pool."
@@ -1672,6 +1702,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer"
 msgstr "Client"
 
@@ -1822,6 +1853,10 @@ msgstr "Parolă"
 msgid "This is a shared role. It can be assigned in every Store and for every Seller."
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Remove at quantity {minQuantity} on update."
+msgstr "La actualizare se va elimina prețul pentru cantitatea {minQuantity}."
+
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Failed to create customer pool"
 msgstr ""
@@ -1878,6 +1913,10 @@ msgstr "Nu s-au găsit produse"
 msgid "Configure available languages for your Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Set Store price"
+msgstr "Setează prețul magazinului"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
 msgstr ""
@@ -1899,6 +1938,7 @@ msgctxt "date-range"
 msgid "This month"
 msgstr "Luna aceasta"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
 msgstr "Anulează"
@@ -2016,6 +2056,11 @@ msgstr ""
 msgid "Scope"
 msgstr "Domeniu"
 
+#. placeholder {0}: -adjustment
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{0}% markup across the list"
+msgstr "Adaos de {0}% pe întreaga listă"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 #~ msgid "Applies to <0/> only. Each channel has its own value."
 #~ msgstr ""
@@ -2052,7 +2097,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Price lists"
 msgstr ""
 
@@ -2267,6 +2311,10 @@ msgstr "Cotă de taxă nouă"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment transitioned"
 msgstr "Status plată schimbat"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Excludes tax"
+msgstr "Fără taxe"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Remaining:"
@@ -2618,6 +2666,12 @@ msgstr "{rejected, plural, one {Nu s-a putut anula {rejected} job} few {Nu s-au 
 msgid "{0, plural, one {Failed to upload # asset} other {Failed to upload # assets}}"
 msgstr "{0, plural, one {Încărcarea a # resursă a eșuat} few {Încărcarea a # resurse a eșuat} other {Încărcarea a # de resurse a eșuat}}"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Percentage off for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "Reducere procentuală pentru {0} ({ownerCode}, {1}), cantitate {minQuantity}"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "We couldn't load these metrics"
 msgstr "Nu s-au putut încărca aceste metrici"
@@ -2966,7 +3020,6 @@ msgid "New product option"
 msgstr "Opțiune produs nouă"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Every Market"
 msgstr ""
 
@@ -2989,13 +3042,18 @@ msgstr ""
 msgid "Only the listed items"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{adjustment}% off across the list"
+msgstr "Reducere de {adjustment}% pe întreaga listă"
+
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
 msgstr "Inserează tabel de {row} pe {col}"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Search price lists..."
-msgstr ""
+msgstr "Caută liste de prețuri…"
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
@@ -3012,6 +3070,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
@@ -3226,6 +3285,8 @@ msgstr ""
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -3241,6 +3302,10 @@ msgstr "Dezactivat"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "New promotion"
 msgstr "Promoție nouă"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Check list settings for exact coverage."
+msgstr "Verifică în setările listei unde se aplică exact."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -3392,6 +3457,12 @@ msgstr "Comandă plasată"
 msgid "Showing the first {0} matching variants"
 msgstr ""
 
+#. placeholder {0}: formatCurrency(fallback, list.currencyCode)
+#. placeholder {1}: inherited.list.name
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "The catalog will inherit {0} from {1}."
+msgstr "Catalogul va prelua prețul {0} din {1}."
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
 msgstr "Profilul a fost actualizat cu succes"
@@ -3451,8 +3522,9 @@ msgstr "Selectează cantitățile de onorat și configurează handler-ul de onor
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Sales channel"
-msgstr ""
+msgstr "Canal de vânzări"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address unset for order"
@@ -3479,6 +3551,10 @@ msgstr "Selectează grupul de clienți"
 #: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "Fără rezultate"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Not saved. {failed}"
+msgstr "Nu s-a salvat. {failed}"
 
 #: src/lib/components/data-table/data-table-view-options.tsx
 #: src/lib/components/data-table/data-table-view-options.tsx
@@ -3702,6 +3778,10 @@ msgstr "Deconectare"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices saved. Other variant changes are unsaved."
+msgstr "Prețurile au fost salvate. Celelalte modificări ale variantei nu au fost salvate."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
@@ -4314,8 +4394,9 @@ msgid "Delete this item?"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to delete the price"
-msgstr ""
+msgstr "Nu s-a putut șterge prețul"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
@@ -4339,6 +4420,10 @@ msgstr "Caută țări..."
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Granted by {0}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price list access is required to add prices."
+msgstr "Pentru a adăuga prețuri ai nevoie de acces la listele de prețuri."
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -4557,6 +4642,10 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "Au fost eliminate cu succes {successCount} atribute din canal"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "From {minQuantity}"
+msgstr "De la {minQuantity}"
+
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
 
@@ -4576,6 +4665,10 @@ msgstr "Produs Nou"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "New asset"
 msgstr "Resursă nouă"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Uses the Market’s tax setting"
+msgstr "Folosește setarea fiscală a pieței"
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "Tidy"
@@ -4721,6 +4814,11 @@ msgstr "Copiază"
 msgid "Amount"
 msgstr "Sumă"
 
+#. placeholder {0}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "No {0} base price at quantity one"
+msgstr "Lipsește prețul de bază în {0} pentru o unitate"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Phone Number"
@@ -4855,8 +4953,9 @@ msgid "Select product variants"
 msgstr "Selectează variantele de produs"
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to save the price"
-msgstr ""
+msgstr "Nu s-a putut salva prețul"
 
 #: src/lib/providers/format-messages.ts
 msgid "Loading time"
@@ -5046,8 +5145,9 @@ msgid "Adding {0} surcharge(s)"
 msgstr "Se adaugă suprataxa ({0})"
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer group"
-msgstr ""
+msgstr "Grup de clienți"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
@@ -5056,10 +5156,8 @@ msgstr "Setează criteriile de filtrare pentru coloana {columnName}"
 #~ msgid "Link href"
 #~ msgstr "Link"
 
-#. placeholder {0}: entry.percentage
 #. placeholder {0}: row.original.percentage
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{0}% off"
 msgstr ""
 
@@ -5071,6 +5169,10 @@ msgstr "Alternativă: {value}"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order history"
 msgstr "Istoric comandă"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+msgid "Estimated <0/> including {taxRate}% tax"
+msgstr "Estimare de <0/>, inclusiv taxa de {taxRate}%"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Override"
@@ -5095,6 +5197,14 @@ msgstr "+{hiddenCount} în plus"
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 msgid "Failed to update store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "This tier already exists. Choose another quantity."
+msgstr "Acest prag există deja. Alege altă cantitate."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Includes tax"
+msgstr "Cu taxe"
 
 #~ msgid "Transaction ID is required"
 #~ msgstr "ID-ul tranzacției este obligatoriu"
@@ -5255,6 +5365,10 @@ msgstr "Selectează valoarea"
 msgid "Remove asset"
 msgstr "Elimină resursa"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Market coverage unknown"
+msgstr "Nu se cunosc piețele acoperite"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5274,6 +5388,10 @@ msgstr "Zonă Nouă"
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Failed to update collection position"
 msgstr "Nu s-a putut actualiza poziția colecției"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Shared default"
+msgstr "Preț implicit comun"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund"
@@ -5469,6 +5587,12 @@ msgstr ""
 msgid "Failed to update option group"
 msgstr "Nu s-a putut actualiza grupul de opțiuni"
 
+#. placeholder {0}: list.name
+#. placeholder {1}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price for {0} ({ownerCode}, {1}), quantity {minQuantity}"
+msgstr "Preț pentru {0} ({ownerCode}, {1}), cantitate {minQuantity}"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Channel defaults"
 #~ msgstr "Valori implicite canal"
@@ -5504,6 +5628,10 @@ msgstr "Produs simplu"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "Coadă de joburi"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "More actions for {name}"
+msgstr "Mai multe acțiuni pentru {name}"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Apt 4B (optional)"
@@ -5667,6 +5795,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Category"
 msgstr "Categorie"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Some prices could not be displayed"
+msgstr "Unele prețuri nu au putut fi afișate"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Moving..."
@@ -5867,6 +5999,11 @@ msgstr "Nu s-au găsit metode de livrare eligibile pentru această comandă."
 msgid "Add product option"
 msgstr "Adaugă opțiune produs"
 
+#. placeholder {0}: group.name
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices saved. Failed to create an option in group \"{0}\". Other variant changes are unsaved."
+msgstr "Prețurile au fost salvate. Nu s-a putut crea o opțiune în grupul „{0}”. Celelalte modificări ale variantei nu au fost salvate."
+
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
@@ -6019,6 +6156,10 @@ msgstr ""
 msgid "Collection contents for {collectionName}"
 msgstr "Conținut colecție pentru {collectionName}"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Tax basis unknown"
+msgstr "Regim fiscal necunoscut"
+
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Failed to update market"
 msgstr ""
@@ -6056,6 +6197,10 @@ msgstr ""
 #: src/lib/providers/format-messages.ts
 msgid "More pages"
 msgstr "Mai multe pagini"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Could not load Markets"
+msgstr "Nu s-au putut încărca piețele"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
@@ -6095,6 +6240,10 @@ msgstr "Locație Stoc Nouă"
 
 #~ msgid "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 #~ msgstr "{successfulRefundCount} plată(ți) rambursată(e) înainte de eșec. Verifică istoricul comenzii pentru detalii."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Enter a valid amount of zero or more."
+msgstr "Introdu o sumă validă mai mare sau egală cu zero."
 
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
@@ -6182,18 +6331,27 @@ msgstr "Parolele nu se potrivesc"
 msgid "Pick a date and time"
 msgstr "Alege data și ora"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Some prices and the variant changes are unsaved."
+msgstr "Unele prețuri și modificările variantei nu au fost salvate."
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
-msgstr ""
+msgstr "Preț lipsă"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Add price"
-msgstr ""
+msgstr "Adaugă preț"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This field is invalid"
@@ -6235,6 +6393,10 @@ msgstr "Selectează comenzile"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
 msgstr "Creează o variantă nouă de produs cu opțiuni, prețuri și stoc"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "List settings unavailable in this scope."
+msgstr "Setările listei nu sunt disponibile în acest context."
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Private facets are not visible in the shop"
@@ -6306,6 +6468,10 @@ msgstr "Total taxe"
 msgid "Draft order status"
 msgstr "Starea ciornei comenzii"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Expired"
+msgstr "Expirată"
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
@@ -6371,6 +6537,10 @@ msgstr ""
 #: src/lib/components/shared/currency-selector.tsx
 #~ msgid "Search currencies..."
 #~ msgstr "Caută monede..."
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Some prices are unsaved."
+msgstr "Unele prețuri nu au fost salvate."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
@@ -6491,6 +6661,10 @@ msgstr ""
 msgid "Unsaved view"
 msgstr "Vizualizare nesalvată"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Discard price"
+msgstr "Renunță la preț"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select facet value"
 msgstr "Selectează valoarea atributului"
@@ -6557,9 +6731,10 @@ msgstr "Nu s-a putut crea grupul de clienți"
 #~ msgid "stock locations"
 #~ msgstr "locații de stoc"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 msgid "No results found."
-msgstr ""
+msgstr "Nu s-au găsit rezultate."
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -6917,7 +7092,6 @@ msgstr "{0, plural, one {# proprietate} few {# proprietăți} other {# de propri
 #~ msgstr "Editează layout"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Base"
 msgstr ""
 
@@ -7294,6 +7468,10 @@ msgstr ""
 msgid "Tags"
 msgstr "Etichete"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Remove price"
+msgstr "Elimină prețul"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"
 msgstr ""
@@ -7512,6 +7690,10 @@ msgstr "Model de planificare"
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Show granted only"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Could not load prices"
+msgstr "Nu s-au putut încărca prețurile"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
@@ -7742,7 +7924,6 @@ msgstr "Coduri cupon eliminate"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -7842,6 +8023,10 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Vizualizare ștearsă cu succes"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{value}% off"
+msgstr "{value}% reducere"
+
 #: src/lib/components/data-input/combination-mode-input.tsx
 msgid "OR"
 msgstr "SAU"
@@ -7899,6 +8084,10 @@ msgstr "{entityIdsLength, plural, one {Valorile atributelor au fost actualizate 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
 msgstr "Nu s-a putut actualiza valoarea atributului"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Discard price changes"
+msgstr "Renunță la modificările de preț"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Nothing to sell"
@@ -8021,6 +8210,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Ended {0} impersonation sessions"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Edit shared price"
+msgstr "Editează prețul comun"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Sets the stock level at which a variant is considered to be out of stock in this Store. Using a negative value enables backorder support. Product variants can override this."
@@ -8199,6 +8392,11 @@ msgstr "URL-ul linkului"
 msgid "Roles"
 msgstr "Roluri"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Could not load price lists"
+msgstr "Nu s-au putut încărca listele de prețuri"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Additional payment required"
 msgstr "Plată suplimentară necesară"
@@ -8353,6 +8551,7 @@ msgstr ""
 msgid "ID"
 msgstr "ID"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/lib/components/shared/error-page.tsx
 #: src/lib/components/shared/error-page.tsx
 msgid "Access denied"
@@ -8411,6 +8610,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
 msgstr "{selectedCount} selectate"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Enter a discount above 0 and up to 100%."
+msgstr "Introdu o reducere mai mare de 0 și de cel mult 100%."
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
@@ -8480,6 +8683,10 @@ msgstr "Bun venit la Vendure"
 msgid "Shipping Methods"
 msgstr "Metode de livrare"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "% off"
+msgstr "% reducere"
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxRefundable} refundable)"
 msgstr "({maxRefundable} rambursabil)"
@@ -8493,8 +8700,8 @@ msgstr ""
 #~ msgstr "grup de opțiuni"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Prices in other price lists"
-msgstr ""
+#~ msgid "Prices in other price lists"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
@@ -8572,9 +8779,9 @@ msgstr "Resetare parolă solicitată"
 msgid "Show JSON"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Price list"
-msgstr ""
+msgstr "Listă de prețuri"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Add tags..."
@@ -9214,6 +9421,12 @@ msgstr "Ai uitat parola?"
 msgid "Clear selection on this page"
 msgstr "Șterge selecția de pe această pagină"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Read only"
+msgstr "Doar citire"
+
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
 msgstr "Tranziție la statusul selectat"
@@ -9244,6 +9457,10 @@ msgstr "{selected} din {total} selectate"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "The server did not confirm every price."
+msgstr "Serverul nu a confirmat toate prețurile."
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -9417,10 +9634,9 @@ msgstr "Introdu ID-ul {entityName}"
 msgid "Tax category"
 msgstr "Categorie de taxă"
 
-#. placeholder {0}: entries.length
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "Showing {0} of {totalItems} prices."
-msgstr ""
+#~ msgid "Showing {0} of {totalItems} prices."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
@@ -9627,6 +9843,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update verified"
 msgstr "Actualizare email verificată"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+msgid "Tax estimate unavailable"
+msgstr "Estimarea taxelor nu este disponibilă"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Tax and zones"
@@ -9905,6 +10125,10 @@ msgstr "Dată medie"
 msgid "Invalid number"
 msgstr "Număr invalid"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Discounts use the base price’s tax basis"
+msgstr "Reducerile folosesc regimul fiscal al prețului de bază"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "You haven't saved any views yet."
 msgstr "Nu ați salvat încă nicio vizualizare."
@@ -10031,6 +10255,10 @@ msgstr ""
 msgid "Clear"
 msgstr "Șterge"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Override for this variant"
+msgstr "Înlocuiește pentru această variantă"
+
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Orders Summary"
 msgstr "Rezumat comenzi"
@@ -10076,6 +10304,10 @@ msgstr "Mesaj eroare"
 #~ msgid "Add stock level for another location"
 #~ msgstr "Adaugă nivel de stoc pentru altă locație"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Cancel price changes"
+msgstr "Anulează modificările de preț"
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Delete Address"
 msgstr "Șterge adresa"
@@ -10109,8 +10341,9 @@ msgid "Edit Address"
 msgstr "Editează adresă"
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Edit custom fields"
-msgstr ""
+msgstr "Editează câmpurile personalizate"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #~ msgid "Failed to remove facet from channel: {message}"
@@ -10226,8 +10459,8 @@ msgid "Saving..."
 msgstr "Se salvează..."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-msgid "<0/> including {taxRate}% tax"
-msgstr ""
+#~ msgid "<0/> including {taxRate}% tax"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
@@ -10421,6 +10654,10 @@ msgstr ""
 msgid "You don't have permission to view global language settings"
 msgstr "Nu aveți permisiunea de a vizualiza setările globale ale limbii"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Return to the previous scope to finish your price changes."
+msgstr "Revino la contextul anterior pentru a termina modificările de preț."
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "None means every Market of the Store."
 msgstr ""
@@ -10442,9 +10679,9 @@ msgid "Remove option group {name}"
 msgstr "Elimină grupul de opțiuni {name}"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Minimum quantity"
-msgstr ""
+msgstr "Cantitate minimă"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
@@ -10470,6 +10707,7 @@ msgstr "Baza de taxare"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -10565,7 +10803,6 @@ msgstr "Subliniat"
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
-#: src/lib/components/ui/dialog.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Close"
@@ -10656,8 +10893,9 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Fixed price"
-msgstr ""
+msgstr "Preț fix"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
 msgid "Add location"

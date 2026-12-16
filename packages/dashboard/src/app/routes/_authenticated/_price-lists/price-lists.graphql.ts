@@ -147,31 +147,3 @@ export const priceListSalesChannelsDocument = graphql(`
         }
     }
 `);
-
-export const variantPriceListEntriesDocument = graphql(`
-    query VariantPriceListEntries($id: ID!, $options: PriceListEntryListOptions) {
-        productVariant(id: $id) {
-            id
-            priceListEntries(options: $options) {
-                items {
-                    id
-                    type
-                    price
-                    percentage
-                    minQuantity
-                    priceList {
-                        id
-                        name
-                        code
-                        currencyCode
-                        marketIds
-                        isBase
-                        priority
-                        enabled
-                    }
-                }
-                totalItems
-            }
-        }
-    }
-`);
