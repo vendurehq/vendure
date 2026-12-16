@@ -18,7 +18,7 @@ import { PlusIcon } from 'lucide-react';
 
 import { DeleteStoresBulkAction } from './components/store-bulk-actions.js';
 import { useStoreList } from './hooks/use-store-list.js';
-import { soleStoreId } from './store-entry.js';
+import { soleStoreId } from './utils/store-entry.js';
 import { storeListQuery } from './stores.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_stores/stores')({
