@@ -43,6 +43,11 @@ vi.mock('../channel-assignment/store-catalog-membership', async importOriginal =
     ...(await importOriginal<typeof import('../channel-assignment/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
+// The Market exclusions too: they read the junction tables from the connection's metadata
+vi.mock('../channel-enabled-checker/catalog-gates', async importOriginal => ({
+    ...(await importOriginal<typeof import('../channel-enabled-checker/catalog-gates')>()),
+    catalogGateFailsCondition: vi.fn(() => '1 = 0'),
+}));
 
 const ctx = {} as any;
 /** The context each sample order gets, so a cached tax zone does not carry over. */
@@ -791,6 +796,14 @@ describe('checkPrices', () => {
                 code: 'store.market.missing-prices',
                 severity: 'ERROR',
                 storeId: 1,
+                // The Market and count as data, so no client reads them from the message
+                missingPrices: {
+                    storeId: 1,
+                    marketId: 2,
+                    marketCode: 'main',
+                    currencyCode: CurrencyCode.EUR,
+                    totalItems: 2,
+                },
             }),
         ]);
         expect(findings[0].message).toMatch(/^2 product variant\(s\) .* in EUR in market "main"/);
