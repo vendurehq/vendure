@@ -26,13 +26,63 @@ function commitId(value, name) {
     return value;
 }
 
-/** @param {string[]} args */
-function git(args) {
+/**
+ * Runs git with fixed options and commit IDs. A value from the command line goes to git only on
+ * standard input (`input`), so git cannot read it as an option.
+ * @param {string[]} args
+ * @param {string} [input]
+ */
+function git(args, input) {
     const executable = GIT_PATHS.find(file => fs.existsSync(file));
     if (!executable) {
         throw new Error(`Cannot find git in ${GIT_PATHS.join(', ')}.`);
     }
-    return execFileSync(executable, args, { cwd: root, encoding: 'utf8' });
+    return execFileSync(executable, args, { cwd: root, encoding: 'utf8', input });
+}
+
+/**
+ * @param {string} ref A branch, a tag, a commit ID or another revision, such as `origin/major`.
+ * @returns {string} The ID of the commit that the ref names.
+ */
+function resolveCommit(ref) {
+    // git reads one revision from each line of standard input.
+    if (typeof ref !== 'string' || !ref || /\s/.test(ref)) {
+        throw new Error(`"${ref}" is not a ref name that the script accepts.`);
+    }
+    const [id, type] = git(['cat-file', '--batch-check=%(objectname) %(objecttype)'], `${ref}^{commit}\n`)
+        .trim()
+        .split(' ');
+    if (type !== 'commit') {
+        throw new Error(`"${ref}" names no commit.`);
+    }
+    return commitId(id, ref);
+}
+
+/** @returns {string} The second parent of HEAD: the head of the pull request in a merge commit. */
+function secondParent() {
+    return commitId(git(['rev-parse', '--verify', '--quiet', 'HEAD^2^{commit}']).trim(), 'HEAD^2');
+}
+
+/**
+ * Reads the output of `git diff --name-status -z`: a status and a path for each file, each one
+ * followed by a NUL byte. `--no-renames` makes sure that no entry has two paths.
+ * @param {string} output
+ * @returns {Array<{ status: string, file: string }>}
+ */
+function parseNameStatus(output) {
+    const fields = output.split('\0');
+    if (fields.pop() !== '' || fields.length % 2) {
+        throw new Error('git diff gave output that is not a list of statuses and paths.');
+    }
+    const changes = [];
+    for (let i = 0; i < fields.length; i += 2) {
+        const [status, file] = [fields[i], fields[i + 1]];
+        if (!/^[ADMT]$/.test(status) || !file) {
+            throw new Error(`git diff gave the unknown entry "${status}" "${file}".`);
+        }
+        changes.push({ status, file });
+    }
+    return changes;
 }
 
 /**
@@ -44,21 +94,7 @@ function listChanges(base) {
         git(['merge-base', commitId(base, 'The base commit'), 'HEAD']).trim(),
         'The merge base',
     );
-    return git(['diff', '--name-status', '--no-renames', mergeBase, 'HEAD'])
-        .split('\n')
-        .filter(Boolean)
-        .map(line => {
-            const [status, file] = line.split('\t');
-            return { status, file };
-        });
+    return parseNameStatus(git(['diff', '--name-status', '--no-renames', '-z', mergeBase, 'HEAD']));
 }
 
-/**
- * @param {string} dir A folder from the repository root.
- * @returns {string[]} The files that git tracks in the folder.
- */
-function listTrackedFiles(dir) {
-    return git(['ls-files', '-z', '--', dir]).split('\0').filter(Boolean);
-}
-
-module.exports = { commitId, listChanges, listTrackedFiles };
+module.exports = { commitId, listChanges, parseNameStatus, resolveCommit, secondParent };
