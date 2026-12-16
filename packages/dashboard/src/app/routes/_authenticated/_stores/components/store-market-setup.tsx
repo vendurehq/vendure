@@ -4,6 +4,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/vdb/compo
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { api } from '@/vdb/graphql/api.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -31,7 +32,7 @@ export function StoreSettingsList({
     if (list.loading) {
         return <LoadingState rows={2} />;
     }
-    if (!list.canRead || isForbiddenError(list.error)) {
+    if (!list.canRead) {
         return (
             <EmptyState
                 size="sm"
@@ -41,9 +42,10 @@ export function StoreSettingsList({
         );
     }
     if (list.error || (!list.hasMore && !list.fetching && !list.complete)) {
-        return (
-            <ErrorState size="sm" icon={<TriangleAlert />} title={failed} onRetry={list.retry} />
-        );
+        return <ErrorState size="sm" icon={<TriangleAlert />} title={failed} onRetry={list.retry} />;
+    }
+    if (!list.items.length && list.fetching) {
+        return <LoadingState rows={2} />;
     }
     if (!list.items.length) {
         return <EmptyState size="sm" icon={<Globe />} title={empty} />;
@@ -56,7 +58,13 @@ export function StoreSettingsList({
             {list.hasMore && (
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
                     <Trans>Showing {shown} of {total}</Trans>
-                    <Button type="button" variant="outline" size="sm" disabled={list.fetching} onClick={list.loadMore}>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={list.fetching}
+                        onClick={list.loadMore}
+                    >
                         <Trans>Load more</Trans>
                     </Button>
                 </div>
@@ -107,18 +115,23 @@ export function ReturnToVariant({ variantId }: Readonly<{ variantId?: string }>)
 // The server names the Market in its message but supplies no Market id to join on.
 export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
     const { hasPermissions } = usePermissions();
-    const canCheck = hasPermissions(['ReadSettings']);
+    const { scope } = useScope();
+    const allowed = hasPermissions(['ReadSettings']);
     const check = useQuery({
-        queryKey: ['storePriceCoverage', storeId],
+        queryKey: ['storePriceCoverage', storeId, scope, allowed],
         queryFn: () => api.query(storeReadinessDocument, { storeIds: [storeId] }),
         enabled: false,
         placeholderData: undefined,
         gcTime: 0,
         retry: false,
     });
-    const findings = check.data?.storeReadiness.findings;
-    const missing = findings?.filter(finding => finding.code === 'store.market.missing-prices');
-    const failed = check.isError || findings?.some(finding => finding.code === 'store.check.failed');
+    const canCheck = allowed && !isForbiddenError(check.error);
+    const findings = check.isSuccess ? check.data.storeReadiness.findings : [];
+    const storeGaps = findings.filter(
+        finding => finding.code === 'store.market.missing-prices' || finding.code === 'store.no-market',
+    );
+    const sellerGaps = findings.filter(finding => finding.code === 'store.seller-listings-missing-prices');
+    const failed = check.isError || findings.some(finding => finding.code === 'store.check.failed');
     return (
         <>
             <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -128,7 +141,13 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
                     </TextLink>
                 </PermissionGuard>
                 {canCheck ? (
-                    <Button type="button" variant="ghost" size="sm" disabled={check.isFetching} onClick={() => void check.refetch()}>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={check.isFetching}
+                        onClick={() => void check.refetch()}
+                    >
                         <Trans>Check for missing prices</Trans>
                     </Button>
                 ) : (
@@ -137,22 +156,36 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
                     </span>
                 )}
             </div>
-            {canCheck && (
+            {canCheck && (check.isFetching || check.isFetchedAfterMount) && (
                 <div aria-live="polite" className="space-y-2 text-sm text-foreground-secondary">
                     {check.isFetching ? (
                         <LoadingState variant="spinner" label={<Trans>Checking prices…</Trans>} />
-                    ) : failed ? (
-                        <ErrorState
-                            size="sm"
-                            icon={<TriangleAlert />}
-                            title={<Trans>Could not check price coverage</Trans>}
-                            onRetry={isForbiddenError(check.error) ? undefined : () => void check.refetch()}
-                        />
-                    ) : missing?.length ? (
-                        missing.map(finding => <p key={finding.message}>{finding.message}</p>)
-                    ) : findings ? (
-                        <Trans>No missing public prices reported for this Store.</Trans>
-                    ) : null}
+                    ) : (
+                        <>
+                            {storeGaps.length > 0 && (
+                                <div>
+                                    <p className="font-medium"><Trans>Store prices</Trans></p>
+                                    {storeGaps.map(finding => <p key={finding.message}>{finding.message}</p>)}
+                                </div>
+                            )}
+                            {sellerGaps.length > 0 && (
+                                <div>
+                                    <p className="font-medium"><Trans>Seller offers</Trans></p>
+                                    {sellerGaps.map(finding => <p key={finding.message}>{finding.message}</p>)}
+                                </div>
+                            )}
+                            {failed ? (
+                                <ErrorState
+                                    size="sm"
+                                    icon={<TriangleAlert />}
+                                    title={<Trans>Could not check price coverage</Trans>}
+                                    onRetry={() => void check.refetch()}
+                                />
+                            ) : !storeGaps.length && !sellerGaps.length ? (
+                                <Trans>No missing prices reported for this Store.</Trans>
+                            ) : null}
+                        </>
+                    )}
                 </div>
             )}
         </>

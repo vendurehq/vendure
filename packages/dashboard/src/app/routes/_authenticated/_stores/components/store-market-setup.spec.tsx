@@ -6,6 +6,7 @@ import {
     createRootRoute,
     createRoute,
     createRouter,
+    defaultParseSearch,
     RouterContextProvider,
 } from '@tanstack/react-router';
 import { screen, within } from '@testing-library/dom';
@@ -14,6 +15,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ReturnToVariant, StorePriceCoverage } from './store-market-setup.js';
 import { StoreMarketsTable } from './store-markets-table.js';
 import { StoreSalesChannelsTable } from './store-sales-channels-table.js';
 
@@ -85,6 +87,7 @@ describe('Store Market and channel settings', () => {
                         <I18nProvider i18n={i18n}>
                             <StoreMarketsTable storeId="7" defaultMarketId={de.id} variantId="42" />
                             <StoreSalesChannelsTable storeId="7" defaultMarket={de} variantId="42" />
+                            <ReturnToVariant variantId="42" />
                         </I18nProvider>
                     </QueryClientProvider>
                 </RouterContextProvider>,
@@ -95,6 +98,7 @@ describe('Store Market and channel settings', () => {
 
     it('shows combined country coverage, the actual channel default and an unverified storefront', async () => {
         permissions.add('CreateMarket');
+        permissions.add('ReadProduct');
         query.mockResolvedValue({
             store,
             markets: { items: [market], totalItems: 1 },
@@ -105,9 +109,15 @@ describe('Store Market and channel settings', () => {
         expect(markets.getByText('Germany, Austria')).toBeTruthy();
         expect(markets.getByText('Europe')).toBeTruthy();
         expect(markets.getByText('Web')).toBeTruthy();
-        const add = markets.getByRole('link', { name: 'Add market' });
-        expect(add.getAttribute('href')).toBe('/markets/new?storeId=7&variantId=42');
-        expect(markets.getByRole('link', { name: 'DE' }).getAttribute('href')).toBe('/markets/1?variantId=42');
+        const add = markets.getByRole<HTMLAnchorElement>('link', { name: 'Add market' });
+        expect(add.pathname).toBe('/markets/new');
+        expect(defaultParseSearch(add.search)).toEqual({ storeId: '7', variantId: '42' });
+        const open = markets.getByRole<HTMLAnchorElement>('link', { name: 'DE' });
+        expect(open.pathname).toBe('/markets/1');
+        expect(defaultParseSearch(open.search)).toEqual({ variantId: '42' });
+        expect(screen.getByRole('link', { name: 'Return to variant' }).getAttribute('href')).toBe(
+            '/product-variants/42',
+        );
         const channels = within(screen.getByTestId('store-sales-channels'));
         expect(channels.getByText('All markets')).toBeTruthy();
         expect(channels.getByText('DE')).toBeTruthy();
@@ -137,6 +147,46 @@ describe('Store Market and channel settings', () => {
         expect(query).toHaveBeenCalledTimes(3);
     });
 
+    it('shows a channel default that differs from the Store default and keeps the storefront unverified', async () => {
+        query.mockResolvedValue({
+            store,
+            markets: {
+                items: [{ ...market, countries: [germany] }, { ...market, ...at, countries: [austria] }],
+                totalItems: 2,
+            },
+            salesChannels: { items: [{ ...web, defaultMarket: at }], totalItems: 1 },
+        });
+        await render();
+        const channels = within(screen.getByTestId('store-sales-channels'));
+        expect(channels.getByText('AT')).toBeTruthy();
+        expect(channels.queryByText('DE')).toBeNull();
+        expect(channels.getByText('Storefront unverified')).toBeTruthy();
+    });
+
+    it('keeps coverage unknown on a failed channel request and retries without reloading Markets', async () => {
+        let offline = true;
+        query.mockImplementation(document => {
+            if (offline && print(document).includes('salesChannels(')) {
+                throw new Error('Offline');
+            }
+            return {
+                store,
+                markets: { items: [market], totalItems: 1 },
+                salesChannels: { items: [web], totalItems: 1 },
+            };
+        });
+        await render();
+        const markets = within(screen.getByTestId('store-markets'));
+        expect(markets.getByText('Connections unavailable')).toBeTruthy();
+        expect(markets.queryByText('No channel allows this Market')).toBeNull();
+        expect(screen.getByText('Could not load sales channels')).toBeTruthy();
+        offline = false;
+        await act(async () => screen.getByRole('button', { name: 'Try again' }).click());
+        await flush();
+        expect(markets.getByText('Web')).toBeTruthy();
+        expect(query).toHaveBeenCalledTimes(3);
+    });
+
     it('preserves Market access without making a forbidden channel request or offering edits', async () => {
         permissions.clear();
         permissions.add('ReadMarket');
@@ -146,8 +196,48 @@ describe('Store Market and channel settings', () => {
         expect(screen.getByText('Connections unavailable')).toBeTruthy();
         expect(screen.getByText(/Ask a Store administrator to create a separate Market/)).toBeTruthy();
         expect(screen.queryByRole('link', { name: 'Add market' })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Return to variant' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Check for missing prices' })).toBeNull();
         expect(query).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a Seller-only gap and clears it when the permission or selected Store changes', async () => {
+        async function renderPrices(storeId: string) {
+            await act(async () => {
+                root.render(
+                    <QueryClientProvider client={client}>
+                        <I18nProvider i18n={i18n}>
+                            <StorePriceCoverage storeId={storeId} />
+                        </I18nProvider>
+                    </QueryClientProvider>,
+                );
+            });
+        }
+        const message = '2 approved listings have no EUR price in the seller’s price lists.';
+        query.mockResolvedValue({
+            storeReadiness: { findings: [{ code: 'store.seller-listings-missing-prices', message }] },
+        });
+        await renderPrices('7');
+        expect(query).not.toHaveBeenCalled();
+        async function check() {
+            await act(async () => screen.getByRole('button', { name: 'Check for missing prices' }).click());
+            await flush();
+            expect(screen.getByText('Seller offers')).toBeTruthy();
+            expect(screen.getByText(message)).toBeTruthy();
+            expect(screen.queryByText('Store prices')).toBeNull();
+            expect(screen.queryByText(/No missing prices/)).toBeNull();
+        }
+        await check();
+        permissions.clear();
+        await renderPrices('7');
+        expect(screen.queryByText(message)).toBeNull();
+        permissions.add('ReadSettings');
+        await renderPrices('7');
+        expect(screen.queryByText(message)).toBeNull();
+        await check();
+        await renderPrices('8');
+        expect(screen.queryByText(message)).toBeNull();
+        expect(query).toHaveBeenCalledTimes(2);
     });
 
     it('uses the single Store readiness report on request and treats failed checks as unknown', async () => {
@@ -159,7 +249,9 @@ describe('Store Market and channel settings', () => {
         await render();
         const check = screen.getByRole('button', { name: 'Check for missing prices' });
         const message = '2 variants in the AT Market have no EUR price.';
-        query.mockResolvedValueOnce({ storeReadiness: { findings: [{ code: 'store.market.missing-prices', message }] } });
+        query.mockResolvedValueOnce({
+            storeReadiness: { findings: [{ code: 'store.market.missing-prices', message }] },
+        });
         await act(async () => check.click());
         await flush();
         expect(query).toHaveBeenLastCalledWith(expect.anything(), { storeIds: ['7'] });
@@ -168,6 +260,6 @@ describe('Store Market and channel settings', () => {
         await act(async () => check.click());
         await flush();
         expect(screen.getByText('Could not check price coverage')).toBeTruthy();
-        expect(screen.queryByText(/No missing public prices/)).toBeNull();
+        expect(screen.queryByText(/No missing prices/)).toBeNull();
     });
 });
