@@ -81,6 +81,7 @@ function build(overrides: Record<string, unknown> = {}) {
         roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
         priceListResolver: {},
+        productVariantService: {},
         ...overrides,
     };
     const service = new StoreReadinessService(
@@ -96,6 +97,7 @@ function build(overrides: Record<string, unknown> = {}) {
         deps.roleService,
         deps.passwordCipher,
         deps.priceListResolver,
+        deps.productVariantService,
     );
     return { service, deps };
 }

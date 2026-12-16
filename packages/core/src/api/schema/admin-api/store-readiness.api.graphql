@@ -4,6 +4,24 @@ type Query {
     active user holds ReadSettings, or only the given ones. It writes nothing.
     """
     storeReadiness(storeIds: [ID!]): StoreReadinessReport!
+    """
+    The product variants that a store.market.missing-prices finding counts: those the Market's
+    Store lists without a catalog price in the Market's currency, by Product, then by ID. The count
+    and the list come from the same query. A converted price or another price from the
+    ProductVariantBuyerPriceStrategy is not a catalog price: previewBuyerPrices shows it. Needs
+    ReadSettings, and ReadCatalog or ReadProduct, on the Market's Store. It writes nothing.
+    """
+    storeReadinessMissingPrices(
+        marketId: ID!
+        options: StoreReadinessMissingPricesOptions
+    ): StoreReadinessMissingPriceList!
+}
+
+input StoreReadinessMissingPricesOptions {
+    "Skips the first n variants."
+    skip: Int
+    "Takes n variants, at most 100. Defaults to 25."
+    take: Int
 }
 
 enum StoreReadinessSeverity {
@@ -29,6 +47,20 @@ type StoreReadinessFinding {
     fixes: [StoreReadinessFix!]!
     "A Dashboard path where a person can fix the finding, such as /shipping-methods."
     dashboardUrl: String
+    "The Market and the count of a store.market.missing-prices finding."
+    missingPrices: StoreReadinessMissingPrices
+}
+
+"""
+The listed variants without a catalog price in one Market. storeReadinessMissingPrices lists them.
+"""
+type StoreReadinessMissingPrices {
+    storeId: ID!
+    marketId: ID!
+    marketCode: String!
+    currencyCode: CurrencyCode!
+    "How many listed variants have no catalog price in the Market."
+    totalItems: Int!
 }
 
 """
@@ -41,4 +73,14 @@ type StoreReadinessFix {
     path: [String!]!
     input: JSON!
     description: String!
+}
+
+"A page of the variants without a catalog price in one Market, and the Market."
+type StoreReadinessMissingPriceList {
+    items: [ProductVariant!]!
+    totalItems: Int!
+    storeId: ID!
+    marketId: ID!
+    marketCode: String!
+    currencyCode: CurrencyCode!
 }
