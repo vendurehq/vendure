@@ -5,6 +5,12 @@ type Query {
     priceList(id: ID!): PriceList
     "Lists the entries of a PriceList. Since 4.0.0"
     priceListEntries(priceListId: ID!, options: PriceListEntryListOptions): PriceListEntryList!
+    """
+    Checks changes to the entries of one or more PriceLists as savePriceListEntryChanges does, and
+    saves nothing. The entries can change before a save, which checks everything again.
+    Since 4.0.0
+    """
+    validatePriceListEntryChanges(input: PriceListEntryChangesInput!): PriceListEntryChangesValidation!
 }
 
 type Mutation {
@@ -23,6 +29,12 @@ type Mutation {
     upsertPriceListEntries(priceListId: ID!, entries: [CreatePriceListEntryInput!]!): [PriceListEntry!]!
     "Delete entries of a PriceList. Since 4.0.0"
     deletePriceListEntries(priceListId: ID!, ids: [ID!]!): DeletionResponse!
+    """
+    Saves changes to the entries of one or more PriceLists together: every change, or none. Each
+    change states the entry it is based on, and nothing is saved if that entry has changed since.
+    Since 4.0.0
+    """
+    savePriceListEntryChanges(input: PriceListEntryChangesInput!): PriceListEntryChangesResult!
 }
 
 """
@@ -176,4 +188,117 @@ input CreatePriceListEntryInput {
     percentage: Float
     "Defaults to 1"
     minQuantity: Int
+}
+
+"""
+Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
+`minQuantity`, and each entry may be changed once. At most 50 changes in total.
+
+@since 4.0.0
+"""
+input PriceListEntryChangesInput {
+    upserts: [PriceListEntryUpsertChangeInput!]
+    removals: [PriceListEntryRemovalChangeInput!]
+}
+
+"""
+Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
+
+@since 4.0.0
+"""
+input PriceListEntryUpsertChangeInput {
+    priceListId: ID!
+    entry: CreatePriceListEntryInput!
+    expected: PriceListEntryExpectationInput!
+}
+
+"""
+Removes an existing entry.
+
+@since 4.0.0
+"""
+input PriceListEntryRemovalChangeInput {
+    priceListId: ID!
+    productVariantId: ID!
+    minQuantity: Int! = 1
+    expected: PriceListEntryExpectationInput!
+}
+
+"""
+The entry which a change is based on, as it was read. `exists` is false if the list had no entry for
+the variant and `minQuantity`. Otherwise `id` and `updatedAt` are those of the entry.
+
+@since 4.0.0
+"""
+input PriceListEntryExpectationInput {
+    exists: Boolean!
+    id: ID
+    updatedAt: DateTime
+}
+
+"""
+@since 4.0.0
+"""
+enum PriceListEntryChangeKind {
+    UPSERT
+    REMOVAL
+}
+
+"""
+Why a change to a PriceListEntry cannot be saved.
+
+@since 4.0.0
+"""
+enum PriceListEntryChangeFailureCode {
+    "Another change of the request changes the same entry"
+    DUPLICATE_CHANGE
+    "The entry breaks a rule of its list, or one of its custom fields is invalid"
+    INVALID_ENTRY
+    "The expectation lacks the id or updatedAt of an existing entry, or a removal expects no entry"
+    INVALID_EXPECTATION
+    "The list's owner cannot price the variant"
+    VARIANT_NOT_ALLOWED
+    "No entry was expected, but the list has one"
+    ENTRY_EXISTS
+    "An entry was expected, but the list has none"
+    ENTRY_MISSING
+    "The entry was removed and created again after it was read"
+    ENTRY_REPLACED
+    "The entry was changed after it was read"
+    ENTRY_CHANGED
+}
+
+"""
+A change which cannot be saved. `index` is the position of the change in `upserts` or `removals`.
+
+@since 4.0.0
+"""
+type PriceListEntryChangeFailure {
+    kind: PriceListEntryChangeKind!
+    index: Int!
+    priceListId: ID!
+    productVariantId: ID!
+    minQuantity: Int!
+    code: PriceListEntryChangeFailureCode!
+    message: String!
+}
+
+"""
+@since 4.0.0
+"""
+type PriceListEntryChangesValidation {
+    "True if no change fails"
+    valid: Boolean!
+    failures: [PriceListEntryChangeFailure!]!
+}
+
+"""
+@since 4.0.0
+"""
+type PriceListEntryChangesResult {
+    "True if every change was saved. False if none was, because of the failures."
+    saved: Boolean!
+    "The saved entries, in the order of the upserts. Empty if nothing was saved."
+    entries: [PriceListEntry!]!
+    failures: [PriceListEntryChangeFailure!]!
 }

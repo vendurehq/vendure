@@ -5,13 +5,18 @@ import {
     DeletionResponse,
     DeletionResult,
     Permission,
+    PriceListEntryChangeFailure,
+    PriceListEntryChangeFailureCode,
+    PriceListEntryChangeKind,
+    PriceListEntryChangesInput,
+    PriceListEntryExpectationInput,
     PriceListEntryType,
     PriceListTargetInput,
     UpdatePriceListInput,
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import DataLoader from 'dataloader';
-import { In, IsNull, Repository } from 'typeorm';
+import { Brackets, EntityManager, In, IsNull, Repository } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -20,6 +25,7 @@ import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import { getDatabaseType } from '../../connection/database-type';
 import { applyOwnerFilter } from '../../connection/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
@@ -39,6 +45,7 @@ import {
     isGlobalDefaultPriceList,
 } from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
+import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
 import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
@@ -52,6 +59,91 @@ const UPSERT_ENTRIES_MAX_CHUNK_SIZE = 200;
 const UPSERT_ENTRIES_MAX_PARAMS = 2000;
 /** Maximum IDs per `IN (...)` query. */
 const ID_CHUNK_SIZE = 500;
+/** Maximum changes which `saveEntryChanges()` checks and saves together, as a buyer price preview does. */
+const MAX_ENTRY_CHANGES = 50;
+/**
+ * The databases on which `saveEntryChanges()` locks the entries it changes, as
+ * `TransactionalConnection.lockRow()` does. SQLite and sql.js support no row locks, and run every
+ * write on a single connection.
+ */
+const ROW_LOCKING_DB_TYPES: string[] = ['postgres', 'aurora-postgres', 'mysql', 'mariadb', 'aurora-mysql'];
+
+/**
+ * @description
+ * Checks the custom fields of an entry which `PriceListService.saveEntryChanges()` writes, as the
+ * Admin API checks them for `upsertPriceListEntries`. Throws a `UserInputError` for an invalid value.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+export type PriceListEntryCustomFieldsValidator = (entry: CreatePriceListEntryInput) => Promise<void>;
+
+/**
+ * @description
+ * The result of `PriceListService.validateEntryChanges()`.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+export interface ValidatedPriceListEntryChanges {
+    valid: boolean;
+    failures: PriceListEntryChangeFailure[];
+}
+
+/**
+ * @description
+ * The result of `PriceListService.saveEntryChanges()`. `saved` is false, and `entries` empty, if
+ * nothing was saved because of the failures.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+export interface SavedPriceListEntryChanges {
+    saved: boolean;
+    entries: PriceListEntry[];
+    failures: PriceListEntryChangeFailure[];
+}
+
+/** A change of `PriceListEntryChangesInput`, with its position and the cell which it changes. */
+interface EntryChange {
+    kind: PriceListEntryChangeKind;
+    index: number;
+    priceListId: ID;
+    productVariantId: ID;
+    minQuantity: number;
+    /** Only for an upsert */
+    entry?: CreatePriceListEntryInput & { minQuantity: number };
+    expected: PriceListEntryExpectationInput;
+}
+
+interface CheckedEntryChanges {
+    changes: EntryChange[];
+    lists: Map<string, PriceList>;
+    /** The entries which the changes' cells hold now, by cell key */
+    current: Map<string, PriceListEntry>;
+    failures: PriceListEntryChangeFailure[];
+}
+
+/** Rolls back a save which has failures. It never leaves the PriceListService. */
+class EntryChangesRejected extends Error {
+    constructor(readonly failures: PriceListEntryChangeFailure[]) {
+        super('The PriceList entry changes were rejected');
+    }
+}
+
+/**
+ * Rolls back a save whose insert hit an existing entry. It never leaves the PriceListService. The
+ * entry is looked up after the rollback, because Postgres refuses any statement of a transaction
+ * after a unique violation.
+ */
+class EntryInsertConflict extends Error {
+    constructor(
+        readonly change: EntryChange,
+        readonly error: unknown,
+    ) {
+        super('A PriceList entry insert conflicted with an existing entry');
+    }
+}
 
 /**
  * @description
@@ -544,6 +636,360 @@ export class PriceListService {
         return { result: DeletionResult.DELETED };
     }
 
+    /**
+     * @description
+     * Checks changes to the entries of one or more lists as `saveEntryChanges()` does, and writes
+     * and publishes nothing. Like `saveEntryChanges()`, it throws if the context may not edit one of
+     * the lists. A later save checks everything again, because the entries can change in between.
+     *
+     * @since 4.0.0
+     */
+    async validateEntryChanges(
+        ctx: RequestContext,
+        input: PriceListEntryChangesInput,
+        validateCustomFields?: PriceListEntryCustomFieldsValidator,
+    ): Promise<ValidatedPriceListEntryChanges> {
+        const { failures } = await this.checkEntryChanges(ctx, input, validateCustomFields, false);
+        return { valid: failures.length === 0, failures };
+    }
+
+    /**
+     * @description
+     * Saves changes to the entries of one or more lists together: every change, or none. There
+     * are at most 50 changes, each to another entry, which is identified by its list, variant and
+     * `minQuantity`. An upsert writes the entry's type and amount, and the custom fields which it
+     * gives. A removal deletes the entry.
+     *
+     * Each change states the entry it is based on: none, or the `id` and `updatedAt` of the entry
+     * as it was read. The entries are locked and checked in the transaction which writes them. If
+     * a change breaks a rule of its list, or an entry differs from what its change expects, nothing
+     * is saved and the failures are returned. An insert never overwrites an entry which another
+     * transaction created after the check: it fails, and nothing is saved.
+     *
+     * It throws, and saves nothing, if the context may not edit one of the lists. Once everything
+     * is written, it publishes a {@link PriceListEntryEvent} with the upserted entries of each list,
+     * and another with its removed entries.
+     *
+     * @since 4.0.0
+     */
+    async saveEntryChanges(
+        ctx: RequestContext,
+        input: PriceListEntryChangesInput,
+        validateCustomFields?: PriceListEntryCustomFieldsValidator,
+    ): Promise<SavedPriceListEntryChanges> {
+        try {
+            // Its own transaction, or a savepoint of the caller's, so that a rejected save rolls
+            // back only its own writes
+            return await this.connection.withTransaction(ctx, txCtx =>
+                this.applyEntryChanges(txCtx, input, validateCustomFields),
+            );
+        } catch (e) {
+            if (e instanceof EntryChangesRejected) {
+                return { saved: false, entries: [], failures: e.failures };
+            }
+            if (e instanceof EntryInsertConflict) {
+                const { priceListId, productVariantId, minQuantity } = e.change;
+                const exists = await this.connection
+                    .getRepository(ctx, PriceListEntry)
+                    .exists({ where: { priceListId, productVariantId, minQuantity } });
+                if (exists) {
+                    return {
+                        saved: false,
+                        entries: [],
+                        failures: [
+                            toFailure(ctx, e.change, PriceListEntryChangeFailureCode.ENTRY_EXISTS),
+                        ],
+                    };
+                }
+                throw e.error;
+            }
+            throw e;
+        }
+    }
+
+    private async applyEntryChanges(
+        ctx: RequestContext,
+        input: PriceListEntryChangesInput,
+        validateCustomFields: PriceListEntryCustomFieldsValidator | undefined,
+    ): Promise<SavedPriceListEntryChanges> {
+        const { changes, lists, current, failures } = await this.checkEntryChanges(
+            ctx,
+            input,
+            validateCustomFields,
+            true,
+        );
+        if (failures.length) {
+            throw new EntryChangesRejected(failures);
+        }
+        const repository = this.connection.getRepository(ctx, PriceListEntry);
+        const removed = new Map<string, PriceListEntry[]>();
+        for (const change of changes) {
+            if (change.kind !== PriceListEntryChangeKind.REMOVAL) {
+                continue;
+            }
+            // The check found an entry for every removal
+            const entry = current.get(cellKey(change)) as PriceListEntry;
+            const listEntries = removed.get(String(change.priceListId)) ?? [];
+            listEntries.push(new PriceListEntry(entry));
+            removed.set(String(change.priceListId), listEntries);
+            await repository.remove(entry);
+        }
+
+        const scalarCustomFieldColumns = getScalarCustomFieldColumns(repository);
+        const now = new Date();
+        const upserts = changes.filter(change => change.entry);
+        const savedIds: ID[] = [];
+        for (const change of upserts) {
+            const entry = change.entry as CreatePriceListEntryInput & { minQuantity: number };
+            const isFixed = entry.type === PriceListEntryType.FIXED_PRICE;
+            const values: DeepPartial<PriceListEntry> = {
+                type: entry.type,
+                price: isFixed ? entry.price : null,
+                percentage: isFixed ? null : entry.percentage,
+            };
+            // Only the custom fields which the input gives: the others keep their values
+            const customFields = pickScalarCustomFields(scalarCustomFieldColumns, entry.customFields);
+            if (customFields) {
+                values.customFields = customFields;
+            }
+            const existing = current.get(cellKey(change));
+            if (existing) {
+                await repository.update(
+                    { id: existing.id },
+                    { ...values, updatedAt: laterThan(existing.updatedAt, now) } as any,
+                );
+                savedIds.push(existing.id);
+            } else {
+                savedIds.push(
+                    await this.insertEntry(repository, change, {
+                        ...values,
+                        priceListId: change.priceListId,
+                        productVariantId: change.productVariantId,
+                        minQuantity: change.minQuantity,
+                        updatedAt: now,
+                    }),
+                );
+            }
+        }
+
+        const savedById = new Map<string, PriceListEntry>();
+        for (const idChunk of chunkArray(savedIds, ID_CHUNK_SIZE)) {
+            for (const entry of await repository.find({ where: { id: In(idChunk) } })) {
+                savedById.set(String(entry.id), entry);
+            }
+        }
+        const saved = savedIds.map(id => savedById.get(String(id)) as PriceListEntry);
+        for (const [i, change] of upserts.entries()) {
+            if (change.entry?.customFields) {
+                await this.customFieldRelationService.updateRelations(
+                    ctx,
+                    PriceListEntry,
+                    change.entry,
+                    saved[i],
+                );
+            }
+        }
+
+        // Only now that every write has succeeded: blocking event handlers run straight away
+        for (const list of lists.values()) {
+            const upserted = saved.filter(entry => idsAreEqual(entry.priceListId, list.id));
+            if (upserted.length) {
+                await this.eventBus.publish(new PriceListEntryEvent(ctx, list, upserted, 'upserted'));
+            }
+            const deleted = removed.get(String(list.id));
+            if (deleted?.length) {
+                await this.eventBus.publish(new PriceListEntryEvent(ctx, list, deleted, 'deleted'));
+            }
+        }
+        return { saved: true, entries: await this.withVariants(ctx, saved), failures: [] };
+    }
+
+    /**
+     * Inserts the entry of a cell which held none when it was checked. A plain insert, rather than
+     * an upsert, so that the unique index of the cell refuses an entry which another transaction
+     * created since, rather than this one overwriting it.
+     */
+    private async insertEntry(
+        repository: Repository<PriceListEntry>,
+        change: EntryChange,
+        values: DeepPartial<PriceListEntry>,
+    ): Promise<ID> {
+        try {
+            const result = await repository.insert(values as any);
+            return result.identifiers[0].id;
+        } catch (e) {
+            if (isUniqueConstraintViolationError(e)) {
+                throw new EntryInsertConflict(change, e);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Checks the changes. It throws for the request as a whole: if there are too many changes, or
+     * the context may not edit a list. Every other problem is a failure of its change, and the first
+     * problem of a change is the only one reported for it. With `lock`, the entries of the changes'
+     * cells are locked until the transaction ends.
+     */
+    private async checkEntryChanges(
+        ctx: RequestContext,
+        input: PriceListEntryChangesInput,
+        validateCustomFields: PriceListEntryCustomFieldsValidator | undefined,
+        lock: boolean,
+    ): Promise<CheckedEntryChanges> {
+        const changes = toEntryChanges(input);
+        const lists = new Map<string, PriceList>();
+        // Every list is authorized before any of its entries is read
+        for (const id of deduplicateIds(changes.map(change => change.priceListId)).sort(compareIds)) {
+            lists.set(String(id), await this.getEditableOrThrow(ctx, id));
+        }
+
+        const failures: PriceListEntryChangeFailure[] = [];
+        let pending: EntryChange[] = [];
+        const seen = new Set<string>();
+        for (const change of changes) {
+            const list = lists.get(String(change.priceListId)) as PriceList;
+            const failure = await this.getInputFailure(ctx, change, list, seen, validateCustomFields);
+            if (failure) {
+                failures.push(failure);
+            } else {
+                pending.push(change);
+            }
+        }
+
+        for (const list of lists.values()) {
+            const variantIds = pending
+                .filter(change => change.entry && idsAreEqual(change.priceListId, list.id))
+                .map(change => change.productVariantId);
+            const notAllowed = new Set(
+                (await this.getVariantsNotAllowed(ctx, list, deduplicateIds(variantIds), true)).map(String),
+            );
+            if (!notAllowed.size) {
+                continue;
+            }
+            pending = pending.filter(change => {
+                const isNotAllowed =
+                    change.entry != null &&
+                    idsAreEqual(change.priceListId, list.id) &&
+                    notAllowed.has(String(change.productVariantId));
+                if (isNotAllowed) {
+                    failures.push(
+                        toFailure(ctx, change, PriceListEntryChangeFailureCode.VARIANT_NOT_ALLOWED, {
+                            message: 'error.price-list-entry-variant-not-allowed',
+                            variables: { productVariantId: change.productVariantId },
+                        }),
+                    );
+                }
+                return !isNotAllowed;
+            });
+        }
+
+        // A save which already fails takes no locks
+        const current = await this.findCellEntries(ctx, pending, lock && failures.length === 0);
+        for (const change of pending) {
+            const code = getExpectationConflict(change.expected, current.get(cellKey(change)));
+            if (code) {
+                failures.push(toFailure(ctx, change, code));
+            }
+        }
+        failures.sort(
+            (a, b) =>
+                (a.kind === b.kind ? 0 : a.kind === PriceListEntryChangeKind.UPSERT ? -1 : 1) ||
+                a.index - b.index,
+        );
+        return { changes, lists, current, failures };
+    }
+
+    /** The failure of a change which its input alone shows, if any. */
+    private async getInputFailure(
+        ctx: RequestContext,
+        change: EntryChange,
+        list: PriceList,
+        seen: Set<string>,
+        validateCustomFields: PriceListEntryCustomFieldsValidator | undefined,
+    ): Promise<PriceListEntryChangeFailure | undefined> {
+        const key = cellKey(change);
+        if (seen.has(key)) {
+            return toFailure(ctx, change, PriceListEntryChangeFailureCode.DUPLICATE_CHANGE, {
+                message: 'error.price-list-entry-duplicate',
+                variables: { productVariantId: change.productVariantId, minQuantity: change.minQuantity },
+            });
+        }
+        seen.add(key);
+        if (!isValidExpectation(change)) {
+            return toFailure(ctx, change, PriceListEntryChangeFailureCode.INVALID_EXPECTATION);
+        }
+        try {
+            if (change.entry) {
+                assertPriceListEntryRules({ isBase: list.isBase, isGlobal: isGlobalList(list) }, [
+                    change.entry,
+                ]);
+                await validateCustomFields?.(change.entry);
+            } else if (!Number.isInteger(change.minQuantity) || change.minQuantity < 1) {
+                throw new UserInputError('error.price-list-entry-min-quantity');
+            }
+        } catch (e) {
+            if (e instanceof UserInputError) {
+                return toFailure(ctx, change, PriceListEntryChangeFailureCode.INVALID_ENTRY, e);
+            }
+            throw e;
+        }
+        return undefined;
+    }
+
+    /**
+     * Returns the entries which the cells of the changes hold, by cell key. With `lock`, it locks
+     * them until the transaction ends, in ascending id order. The rows are read by the same
+     * statement which locks them, so that the check sees the entries as the last writer committed
+     * them, also where the transaction would otherwise read an older snapshot.
+     *
+     * It reads through the transaction's own repository, as `TransactionalConnection.lockRow()`
+     * does, because an EntityAccessControlStrategy could add joins or filters to a locking query.
+     */
+    private async findCellEntries(
+        ctx: RequestContext,
+        changes: EntryChange[],
+        lock: boolean,
+    ): Promise<Map<string, PriceListEntry>> {
+        const byKey = new Map<string, PriceListEntry>();
+        if (!changes.length) {
+            return byKey;
+        }
+        const manager = this.connection.getRepository(ctx, PriceListEntry).manager;
+        const qb = manager
+            .getRepository(PriceListEntry)
+            .createQueryBuilder('entry')
+            .where(
+                new Brackets(where => {
+                    changes.forEach((change, i) => {
+                        where.orWhere(
+                            `(entry.priceListId = :list${i} AND entry.productVariantId = :variant${i} AND entry.minQuantity = :quantity${i})`,
+                            {
+                                [`list${i}`]: change.priceListId,
+                                [`variant${i}`]: change.productVariantId,
+                                [`quantity${i}`]: change.minQuantity,
+                            },
+                        );
+                    });
+                }),
+            )
+            .orderBy('entry.id', 'ASC');
+        if (lock && this.locksRows(manager)) {
+            qb.setLock('pessimistic_write');
+        }
+        for (const entry of await qb.getMany()) {
+            byKey.set(cellKey(entry), entry);
+        }
+        return byKey;
+    }
+
+    private locksRows(manager: EntityManager): boolean {
+        return (
+            ROW_LOCKING_DB_TYPES.includes(getDatabaseType(this.connection.rawConnection)) &&
+            manager.queryRunner?.isTransactionActive === true
+        );
+    }
+
     private async findEntriesByVariantIds(
         repository: Repository<PriceListEntry>,
         priceListId: ID,
@@ -742,10 +1188,32 @@ export class PriceListService {
     }
 
     private async assertVariantsAllowed(ctx: RequestContext, list: PriceList, variantIds: ID[]) {
-        if (!variantIds.length) {
-            return;
+        const [notAllowed] = await this.getVariantsNotAllowed(ctx, list, variantIds, false);
+        if (notAllowed != null) {
+            throw new UserInputError('error.price-list-entry-variant-not-allowed', {
+                productVariantId: notAllowed,
+            });
         }
-        const variantsById = new Map<string, { id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
+    }
+
+    /**
+     * Returns the variants, in the given order, which the list's owner may not price: ones which do
+     * not exist or are deleted, or which are outside the owner's reach. With `requireLiveProduct`,
+     * also those of a deleted Product.
+     */
+    private async getVariantsNotAllowed(
+        ctx: RequestContext,
+        list: PriceList,
+        variantIds: ID[],
+        requireLiveProduct: boolean,
+    ): Promise<ID[]> {
+        if (!variantIds.length) {
+            return [];
+        }
+        const variantsById = new Map<
+            string,
+            { id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null; productDeletedAt: Date | null }
+        >();
         for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
             const variants = await this.connection
                 .getRepository(ctx, ProductVariant)
@@ -754,9 +1222,15 @@ export class PriceListService {
                 .select('variant.id', 'id')
                 .addSelect('product.ownerStoreId', 'ownerStoreId')
                 .addSelect('product.ownerSellerId', 'ownerSellerId')
+                .addSelect('product.deletedAt', 'productDeletedAt')
                 .where('variant.id IN (:...ids)', { ids: idChunk })
                 .andWhere('variant.deletedAt IS NULL')
-                .getRawMany<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
+                .getRawMany<{
+                    id: ID;
+                    ownerStoreId: ID | null;
+                    ownerSellerId: ID | null;
+                    productDeletedAt: Date | null;
+                }>();
             for (const variant of variants) {
                 variantsById.set(String(variant.id), variant);
             }
@@ -765,19 +1239,16 @@ export class PriceListService {
             list.ownerSellerId == null
                 ? new Set<string>()
                 : await this.getVariantIdsListedBySeller(ctx, list.ownerSellerId, variantIds);
-        for (const id of variantIds) {
+        return variantIds.filter(id => {
             const variant = variantsById.get(String(id));
             const allowed =
                 variant != null &&
+                (!requireLiveProduct || variant.productDeletedAt == null) &&
                 (list.ownerSellerId == null
                     ? isVisibleInStore(variant, list.ownerStoreId)
                     : canSellerPrice(variant, list.ownerSellerId, listedBySeller.has(String(id))));
-            if (!allowed) {
-                throw new UserInputError('error.price-list-entry-variant-not-allowed', {
-                    productVariantId: id,
-                });
-            }
-        }
+            return !allowed;
+        });
     }
 }
 
@@ -816,6 +1287,140 @@ function mergeTargets(current: PriceListTarget[], next: PriceListTarget[]): Pric
     return next.map(
         target => current.find(c => c.type === target.type && c.targetId === target.targetId) ?? target,
     );
+}
+
+/** Turns the input into changes, upserts first. Throws if there are more than `MAX_ENTRY_CHANGES`. */
+function toEntryChanges(input: PriceListEntryChangesInput): EntryChange[] {
+    const upserts = input.upserts ?? [];
+    const removals = input.removals ?? [];
+    if (upserts.length + removals.length > MAX_ENTRY_CHANGES) {
+        throw new UserInputError('error.list-query-limit-exceeded', { limit: MAX_ENTRY_CHANGES });
+    }
+    return [
+        ...upserts.map((upsert, index) => {
+            const minQuantity = upsert.entry.minQuantity ?? 1;
+            return {
+                kind: PriceListEntryChangeKind.UPSERT,
+                index,
+                priceListId: upsert.priceListId,
+                productVariantId: upsert.entry.productVariantId,
+                minQuantity,
+                entry: { ...upsert.entry, minQuantity },
+                expected: upsert.expected,
+            };
+        }),
+        ...removals.map((removal, index) => ({
+            kind: PriceListEntryChangeKind.REMOVAL,
+            index,
+            priceListId: removal.priceListId,
+            productVariantId: removal.productVariantId,
+            minQuantity: removal.minQuantity ?? 1,
+            expected: removal.expected,
+        })),
+    ];
+}
+
+/** The cell of an entry or a change: its list, variant and minimum quantity. */
+function cellKey(cell: { priceListId: ID; productVariantId: ID; minQuantity: number }): string {
+    return JSON.stringify([String(cell.priceListId), String(cell.productVariantId), cell.minQuantity]);
+}
+
+/** Orders numeric ids numerically, and other ids by their text. */
+function compareIds(a: ID, b: ID): number {
+    const [x, y] = [String(a), String(b)];
+    return x.length - y.length || x.localeCompare(y);
+}
+
+/**
+ * An addition expects no entry and gives neither id nor updatedAt. An edit or a removal expects an
+ * entry and gives both.
+ */
+function isValidExpectation(change: EntryChange): boolean {
+    const { exists, id, updatedAt } = change.expected;
+    if (!exists) {
+        return change.kind === PriceListEntryChangeKind.UPSERT && id == null && updatedAt == null;
+    }
+    return id != null && updatedAt != null && !Number.isNaN(new Date(updatedAt).getTime());
+}
+
+/** How the entry of a cell differs from what its change expects, if it does. */
+function getExpectationConflict(
+    expected: PriceListEntryExpectationInput,
+    entry: PriceListEntry | undefined,
+): PriceListEntryChangeFailureCode | undefined {
+    if (!expected.exists) {
+        return entry ? PriceListEntryChangeFailureCode.ENTRY_EXISTS : undefined;
+    }
+    if (!entry) {
+        return PriceListEntryChangeFailureCode.ENTRY_MISSING;
+    }
+    if (expected.id == null || !idsAreEqual(entry.id, expected.id)) {
+        return PriceListEntryChangeFailureCode.ENTRY_REPLACED;
+    }
+    // In milliseconds, the precision of the API's DateTime and of a JavaScript Date. A database may
+    // store more (Postgres, MySQL) or less (SQLite, for a timestamp which it sets itself).
+    if (expected.updatedAt == null || entry.updatedAt.getTime() !== new Date(expected.updatedAt).getTime()) {
+        return PriceListEntryChangeFailureCode.ENTRY_CHANGED;
+    }
+    return undefined;
+}
+
+const FAILURE_MESSAGES: Partial<Record<PriceListEntryChangeFailureCode, string>> = {
+    [PriceListEntryChangeFailureCode.INVALID_EXPECTATION]: 'error.price-list-entry-expectation-invalid',
+    [PriceListEntryChangeFailureCode.ENTRY_EXISTS]: 'error.price-list-entry-exists',
+    [PriceListEntryChangeFailureCode.ENTRY_MISSING]: 'error.price-list-entry-missing',
+    [PriceListEntryChangeFailureCode.ENTRY_REPLACED]: 'error.price-list-entry-replaced',
+    [PriceListEntryChangeFailureCode.ENTRY_CHANGED]: 'error.price-list-entry-changed',
+};
+
+function toFailure(
+    ctx: RequestContext,
+    change: EntryChange,
+    code: PriceListEntryChangeFailureCode,
+    error?: { message: string; variables?: { [key: string]: any } },
+): PriceListEntryChangeFailure {
+    const { kind, index, priceListId, productVariantId, minQuantity } = change;
+    const message = error?.message ?? FAILURE_MESSAGES[code] ?? code;
+    const variables = error?.variables ?? { productVariantId, minQuantity };
+    return {
+        kind,
+        index,
+        priceListId,
+        productVariantId,
+        minQuantity,
+        code,
+        message: ctx.translate(message, variables),
+    };
+}
+
+/**
+ * The updatedAt of an entry which is written again: now, but always later than its previous
+ * value, so that a reader who saw the previous value notices the change even within a millisecond.
+ */
+function laterThan(previous: Date, now: Date): Date {
+    return now.getTime() > previous.getTime() ? now : new Date(previous.getTime() + 1);
+}
+
+/**
+ * The scalar custom fields which the input gives a value or null. Relation custom fields are set
+ * by `CustomFieldRelationService`.
+ */
+function pickScalarCustomFields(
+    scalarColumns: Array<{ propertyName: string }>,
+    inputCf: Record<string, any> | null | undefined,
+): Record<string, any> | undefined {
+    if (!inputCf) {
+        return undefined;
+    }
+    const picked: Record<string, any> = {};
+    let hasValue = false;
+    for (const { propertyName } of scalarColumns) {
+        if (Object.prototype.hasOwnProperty.call(inputCf, propertyName) && inputCf[propertyName] !== undefined) {
+            picked[propertyName] = inputCf[propertyName];
+            hasValue = true;
+        }
+    }
+    return hasValue ? picked : undefined;
 }
 
 function entryKey(productVariantId: ID, minQuantity: number): string {
