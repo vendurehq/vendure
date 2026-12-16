@@ -1,9 +1,10 @@
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
-import { useCanCreateInStore } from '../../../../common/settings-store/settings-store.js';
+import { isStoreInScope } from '../../../../common/settings-store/settings-store.js';
 
 import { ReturnToVariant } from './store-market-setup.js';
 
@@ -17,8 +18,9 @@ export interface StoreDefaultMarketProps {
  * The Store's default Market, whose currency, tax and language settings are edited on its own page.
  */
 export function StoreDefaultMarket({ market, storeId, variantId }: Readonly<StoreDefaultMarketProps>) {
+    const { scope } = useScope();
     const { hasPermissions } = usePermissions();
-    const canOpen = useCanCreateInStore(storeId) && hasPermissions(['ReadSettings', 'ReadMarket']);
+    const canOpen = isStoreInScope(scope, storeId) && hasPermissions(['ReadSettings', 'ReadMarket']);
     return (
         <div className="flex flex-col gap-2 text-sm" data-testid="store-default-market">
             <p>

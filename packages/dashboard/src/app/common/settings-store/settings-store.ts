@@ -43,12 +43,19 @@ export function useSettingsStore(pickedStoreId: string | undefined): SettingsSto
 }
 
 /**
+ * True when the scope covers the given Store: the All Stores scope, or a scope in that Store.
+ */
+export function isStoreInScope(scope: DashboardScope | undefined, storeId: string): boolean {
+    return scope?.kind === 'GLOBAL' || scope?.storeId === storeId;
+}
+
+/**
  * True when a Market or SalesChannel can be created in the given Store from the current scope:
  * in the All Stores scope, where the new page takes the Store from the URL, or in that Store's
  * own scope. In another Store's scope the new page would use the active Store instead.
  */
 export function canCreateInStore(scope: DashboardScope | undefined, storeId: string): boolean {
-    return scope?.kind === 'GLOBAL' || scope?.storeId === storeId;
+    return isStoreInScope(scope, storeId);
 }
 
 /**

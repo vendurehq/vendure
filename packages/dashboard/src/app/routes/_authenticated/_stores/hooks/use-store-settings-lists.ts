@@ -4,7 +4,7 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
-import { useCanCreateInStore } from '../../../../common/settings-store/settings-store.js';
+import { isStoreInScope } from '../../../../common/settings-store/settings-store.js';
 import { channelMarketOptionsQuery, storeMarketsQuery, storeSalesChannelsQuery } from '../stores.graphql.js';
 
 function useStoreSettingsList<T extends { id: string }>(
@@ -19,7 +19,7 @@ function useStoreSettingsList<T extends { id: string }>(
 ) {
     const { scope } = useScope();
     const { permissionsLoaded, hasPermissions } = usePermissions();
-    const inScope = useCanCreateInStore(storeId) && scope?.kind !== 'SELLER';
+    const inScope = isStoreInScope(scope, storeId) && scope?.kind !== 'SELLER';
     const enabled = !!storeId && inScope && permissionsLoaded && hasPermissions(permissions);
     const query = useInfiniteQuery({
         queryKey: [key, storeId, scope, enabled],

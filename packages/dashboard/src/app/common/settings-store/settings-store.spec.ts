@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { canCreateInStore, resolveSettingsStore, validateStoreIdSearch } from './settings-store.js';
+import {
+    canCreateInStore,
+    isStoreInScope,
+    resolveSettingsStore,
+    validateStoreIdSearch,
+} from './settings-store.js';
 
 describe('resolveSettingsStore', () => {
     it('leaves the Store to the server in a Store scope', () => {
@@ -56,6 +61,15 @@ describe('validateStoreIdSearch', () => {
     it('reads the Store id as a string and keeps the other parameters', () => {
         expect(validateStoreIdSearch({ storeId: 2, page: 3 })).toEqual({ storeId: '2', page: 3 });
         expect(validateStoreIdSearch({ sort: 'code' })).toEqual({ sort: 'code', storeId: undefined });
+    });
+});
+
+describe('isStoreInScope', () => {
+    it("covers a Store from the All Stores scope or from that Store's scope only", () => {
+        expect(isStoreInScope({ kind: 'GLOBAL' }, '3')).toBe(true);
+        expect(isStoreInScope({ kind: 'STORE', storeId: '3' }, '3')).toBe(true);
+        expect(isStoreInScope({ kind: 'STORE', storeId: '1' }, '3')).toBe(false);
+        expect(isStoreInScope(undefined, '3')).toBe(false);
     });
 });
 
