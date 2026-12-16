@@ -1,9 +1,17 @@
 import { PriceListEntryType } from '@vendure/common/lib/generated-types';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
-import { groupSelections } from './price-preview';
+import { ensureConfigLoaded } from '../../../config/config-helpers';
 
 describe('buyer price preview limits', () => {
+    let groupSelections: typeof import('./price-preview').groupSelections;
+
+    beforeAll(async () => {
+        // The default strategies reference services which themselves load the config.
+        await ensureConfigLoaded();
+        ({ groupSelections } = await import('./price-preview.js'));
+    });
+
     const selection = {
         productVariantId: 'v:1',
         storeId: 's:1',

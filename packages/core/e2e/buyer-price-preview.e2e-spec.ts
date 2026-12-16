@@ -15,8 +15,11 @@ import {
     CacheService,
     ConfigService,
     defaultBuyerTargetStrategies,
+    EventBus,
+    getRequestId,
     mergeConfig,
     PriceListEntry,
+    PriceListEvent,
     RequestContext,
     TransactionalConnection,
 } from '@vendure/core';
@@ -30,6 +33,7 @@ import {
 import { randomUUID } from 'crypto';
 import gql from 'graphql-tag';
 import path from 'path';
+import { filter, firstValueFrom, timeout } from 'rxjs';
 import { Logger as TypeOrmLogger } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -104,9 +108,15 @@ describe('Admin buyer price preview', () => {
         }
         return String(await buyer.getCustomerId()) === customerId?.slice(2) ? [71] : [];
     });
+    const measuredRequestId = randomUUID();
     const queries: string[] = [];
     const logger: TypeOrmLogger = {
-        logQuery: sql => queries.push(sql),
+        logQuery: sql => {
+            // Collection jobs from fixture creation also run SQL while the preview is pending.
+            if (getRequestId() === measuredRequestId) {
+                queries.push(sql);
+            }
+        },
         logQueryError: () => undefined,
         logQuerySlow: () => undefined,
         logSchemaBuild: () => undefined,
@@ -144,7 +154,27 @@ describe('Admin buyer price preview', () => {
         });
         return previewBuyerPrices;
     }
+    async function measurePreview(selections: object[], changes: object) {
+        queries.length = 0;
+        adminClient.setHeader('x-request-id', measuredRequestId);
+        try {
+            const rows = await preview(selections, changes);
+            expect(queries.length).toBeGreaterThan(0);
+            expect(queries.filter(sql => /^\s*(INSERT|UPDATE|DELETE|BEGIN|START TRANSACTION|ROLLBACK)\b/i.test(sql))).toEqual([]);
+            return rows;
+        } finally {
+            adminClient.setHeader('x-request-id', null);
+        }
+    }
     async function storeList(code: string, priority: number, options = {}) {
+        // The default buyer strategy invalidates its active target types on the post-commit
+        // event. The mutation response can arrive before that event is delivered.
+        const created = firstValueFrom(
+            server.app.get(EventBus).ofType(PriceListEvent).pipe(
+                filter(event => event.entity.code === code),
+                timeout(5000),
+            ),
+        );
         const { createPriceList } = await adminClient.query(createPriceListDocument, {
             input: {
                 name: code,
@@ -156,6 +186,7 @@ describe('Admin buyer price preview', () => {
                 ...options,
             },
         });
+        await created;
         return createPriceList.id;
     }
 
@@ -163,6 +194,7 @@ describe('Admin buyer price preview', () => {
         await server.init({
             initialData: {
                 ...initialData,
+                collections: [],
                 countries: [...initialData.countries, { name: 'Germany', code: 'DE', zone: 'Europe' }],
             },
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
@@ -216,9 +248,7 @@ describe('Admin buyer price preview', () => {
         const newMarketPrices = [{ storeId, marketId: at, productVariantId: 'T_1', price: 10900, pricesIncludeTax: true }];
         const entries = server.app.get(TransactionalConnection).rawConnection.getRepository(PriceListEntry);
         const count = await entries.count();
-        queries.length = 0;
-        const rows = await preview(selections, { newMarketPrices });
-        expect(queries.filter(sql => /^\s*(INSERT|UPDATE|DELETE|BEGIN|START TRANSACTION|ROLLBACK)\b/i.test(sql))).toEqual([]);
+        const rows = await measurePreview(selections, { newMarketPrices });
         expect(rows.map((r: { marketId: string }) => r.marketId)).toEqual([de, at, at, ch]);
         expect(rows[0].proposed).toEqual(rows[0].current);
         expect(rows[1].current).toMatchObject({
@@ -258,7 +288,7 @@ describe('Admin buyer price preview', () => {
             { ...selection(de), buyer: { customerId } },
             { ...selection(at), buyer: { customerId } },
         ];
-        const edited = await preview(selectionsWithBuyer, { upserts: [edit] });
+        const edited = await measurePreview(selectionsWithBuyer, { upserts: [edit] });
         expect(edited.map((r: { proposed: { amount: number } }) => r.proposed.amount)).toEqual([12000, 10900, 9600, 9600]);
         expect(edited[2].proposed).toMatchObject({
             source: 'PRICE_LIST_ADJUSTMENT', priceListId: wholesale, minQuantity: null,
@@ -268,7 +298,7 @@ describe('Admin buyer price preview', () => {
         for (const [i, row] of after.entries()) {
             expect(row.current).toEqual(edited[i].proposed);
         }
-        const [removal] = await preview([selection(at)], {
+        const [removal] = await measurePreview([selection(at)], {
             removals: [{ priceListId: atListId, productVariantId: 'T_1' }],
         });
         expect(removal.proposed).toMatchObject({ priceListId: baseId, amount: 12000 });
@@ -447,8 +477,7 @@ describe('Admin buyer price preview', () => {
         const count = async (rows: object[]) => {
             const changes = { upserts: [{ priceListId: baseId, entry: amount('T_1', 42) }] };
             await preview(rows, changes);
-            queries.length = 0;
-            await preview(rows, changes);
+            await measurePreview(rows, changes);
             return queries.length;
         };
         const one = await count([{ ...selection(de), quantity: 6 }]);
@@ -597,7 +626,7 @@ describe('Admin buyer price preview', () => {
         await adminClient.query(gql`
             mutation ($input: SetTestBuyerCatalogInput!) { setTestBuyerCatalog(input: $input) { id } }
         `, { input: {
-            name: 'Restricted buyer', productVariantIds: ['T_2'],
+            name: 'Restricted buyer', productVariantIds: ['T_3'],
             targets: [{ type: 'customer', targetId: otherCustomerId.slice(2) }],
         } });
         const cache = server.app.get(CacheService);
@@ -608,13 +637,13 @@ describe('Admin buyer price preview', () => {
         try {
             const buyer = { customerId: otherCustomerId };
             const selections = [
-                selection(de),
-                selection(at),
-                { ...selection(de), buyer },
-                { ...selection(at), buyer },
-                { ...selection(de), buyer, salesChannelId: channel.id },
+                selection(de, 'T_2'),
+                selection(at, 'T_2'),
+                { ...selection(de, 'T_2'), buyer },
+                { ...selection(at, 'T_2'), buyer },
+                { ...selection(de, 'T_2'), buyer, salesChannelId: channel.id },
             ];
-            const edits = { upserts: [{ priceListId: baseId, entry: amount('T_1', 14000) }] };
+            const edits = { upserts: [{ priceListId: baseId, entry: amount('T_2', 14000) }] };
             const first = await preview(selections, edits);
             const reverse = await preview([...selections].reverse(), edits);
             expect(reverse).toEqual([...first].reverse());
