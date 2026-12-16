@@ -187,7 +187,13 @@ export async function reindexAndSettleSearch(
 ): Promise<void> {
     const timeoutMs = options?.timeoutMs ?? DEFAULT_SETTLE_TIMEOUT_MS;
     const startTime = Date.now();
-    const remainingTimeout = () => Math.max(1000, timeoutMs - (Date.now() - startTime));
+    const remainingTimeout = () => {
+        const remaining = timeoutMs - (Date.now() - startTime);
+        if (remaining <= 0) {
+            throw new Error(`Timed out after ${timeoutMs}ms waiting for scenario search reindex to settle`);
+        }
+        return remaining;
+    };
 
     await waitForQueuesToSettle(scenario.app, {
         queueNames: ['apply-collection-filters'],

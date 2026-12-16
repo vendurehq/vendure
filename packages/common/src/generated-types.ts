@@ -3441,9 +3441,13 @@ export type Mutation = {
   /** Create a new Country */
   createCountry: Country;
   /**
-   * Create a new Customer. A new User is always created and linked to the Customer
-   * (immediately verified if a `password` is provided; otherwise unverified until verified
-   * via email).
+   * Create a new Customer, or link an existing Customer from the active Store's CustomerPool.
+   *
+   * - For a new email address in the pool, creates the Customer with a linked User (immediately
+   *   verified if a `password` is provided; otherwise unverified until verified via email).
+   * - If a Customer with that email already exists in the active Store's CustomerPool and is not yet
+   *   linked to this Store (and the administrator has `ReadPoolCustomers` permission), links and
+   *   returns that existing Customer without creating a new User or overwriting its profile.
    */
   createCustomer: CreateCustomerResult;
   /** Create a new Address and associate it with the Customer specified by customerId */

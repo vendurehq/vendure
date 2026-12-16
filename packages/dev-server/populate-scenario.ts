@@ -108,7 +108,9 @@ async function main() {
 
     try {
         const report = await scenario.seed(ctx);
-        await reindexAndSettleSearch(ctx);
+        if (!scenario.settlesSearchInSeed) {
+            await reindexAndSettleSearch(ctx);
+        }
         printScenarioReport(scenario, report);
     } finally {
         await ctx.app.close();

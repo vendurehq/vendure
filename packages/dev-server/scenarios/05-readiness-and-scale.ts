@@ -49,6 +49,7 @@ export const readinessAndScaleScenario: DevScenario = {
     title: 'Store Readiness Gaps & High-Cardinality Scale',
     description:
         'Combines misconfigured Stores (broken-store ERRORs/WARNINGs + warning-only-store WARNINGs) for StoreReadinessService testing with 21 Stores, 3 CustomerPools, and 12 Sellers for ScopeSwitcher/table pagination.',
+    settlesSearchInSeed: true,
     seed: async scenario => {
         const storeService = scenario.app.get(StoreService);
         const marketService = scenario.app.get(MarketService);
@@ -70,6 +71,8 @@ export const readinessAndScaleScenario: DevScenario = {
         if (!chCountry) {
             throw new Error('Expected country CH to exist for broken-store readiness check');
         }
+        // Intentionally load all non-deleted global variants so ALL-catalog regional stores price
+        // the full seed catalog across both Markets.
         const variants = await connection.rawConnection
             .getRepository(ProductVariant)
             .createQueryBuilder('variant')
@@ -274,7 +277,6 @@ export const readinessAndScaleScenario: DevScenario = {
             sellerId: clashSeller.id,
         });
         await listingService.setStatus(warningCtx, warnSellerListing.id, ListingStatus.APPROVED);
-        await reindexAndSettleSearch(scenario, { requestCtx: warningCtx });
 
         // 3. Scale: 2 extra CustomerPools, 18 additional healthy Stores (21 total) with 2 Markets + 2 SalesChannels each
         const emeaPool = await customerPoolService.create(scenario.globalCtx, { code: 'emea-pool' });
