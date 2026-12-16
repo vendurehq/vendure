@@ -223,7 +223,7 @@ describe('Multi-vendor orders', () => {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: bobsParts.variantIds[0],
-            quantity: 1,
+            quantity: 2,
             sellerId: bobsParts.sellerId,
         });
         await shopClient.query(addItemToOrderDocument, {
@@ -400,15 +400,15 @@ describe('Multi-vendor orders', () => {
             await adminClient.asSuperAdmin();
         }
 
-        async function fulfillAndShip(sellerOrder: typeof bobSellerOrder) {
+        async function fulfillAndShip(sellerOrder: typeof bobSellerOrder, quantity = 1, trackingSuffix = '') {
             const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
                 input: {
-                    lines: sellerOrder.lines.map(l => ({ orderLineId: l.id, quantity: 1 })),
+                    lines: sellerOrder.lines.map(l => ({ orderLineId: l.id, quantity })),
                     handler: {
                         code: manualFulfillmentHandler.code,
                         arguments: [
                             { name: 'method', value: 'Parcel' },
-                            { name: 'trackingCode', value: `TRACK-${sellerOrder.id}` },
+                            { name: 'trackingCode', value: `TRACK-${sellerOrder.id}${trackingSuffix}` },
                         ],
                     },
                 },
@@ -424,20 +424,40 @@ describe('Multi-vendor orders', () => {
             return fulfillmentId;
         }
 
+        async function markDelivered(fulfillmentId: string) {
+            const { transitionFulfillmentToState } = await adminClient.query(transitFulfillmentDocument, {
+                id: fulfillmentId,
+                state: 'Delivered',
+            });
+            fulfillmentGuard.assertSuccess(transitionFulfillmentToState);
+            expect(transitionFulfillmentToState.state).toBe('Delivered');
+        }
+
         try {
-            // Bob fulfills and ships his SellerOrder as a Seller-scoped admin
+            // Bob partially fulfills and ships 1 of 2 units as a Seller-scoped admin
+            // -> Bob's SellerOrder becomes PartiallyShipped and Aggregate becomes PartiallyShipped
             await asSellerAdmin('bob@example.com', bobsParts.sellerId);
-            const firstFulfillmentId = await fulfillAndShip(bobSellerOrder);
+            const bobFirstFulfillmentId = await fulfillAndShip(bobSellerOrder, 1, '-1');
 
             await asSuperAdmin();
-            const { order: afterFirstShip } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+            const { order: afterPartialShip } = await adminClient.query(getOrderWithSellerOrdersDocument, {
                 id: orderId,
             });
-            expect(afterFirstShip?.state).toBe('PartiallyShipped');
+            expect(afterPartialShip?.state).toBe('PartiallyShipped');
 
-            // Alice fulfills and ships her SellerOrder as a Seller-scoped admin
+            // Bob fulfills and ships the remaining unit -> Bob's SellerOrder becomes Shipped, Aggregate stays PartiallyShipped
+            await asSellerAdmin('bob@example.com', bobsParts.sellerId);
+            const bobSecondFulfillmentId = await fulfillAndShip(bobSellerOrder, 1, '-2');
+
+            await asSuperAdmin();
+            const { order: afterBobFullShip } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+                id: orderId,
+            });
+            expect(afterBobFullShip?.state).toBe('PartiallyShipped');
+
+            // Alice fulfills and ships her SellerOrder as a Seller-scoped admin -> Aggregate becomes Shipped
             await asSellerAdmin('alice@example.com', alicesWares.sellerId);
-            const secondFulfillmentId = await fulfillAndShip(aliceSellerOrder);
+            const aliceFulfillmentId = await fulfillAndShip(aliceSellerOrder, 1);
 
             await asSuperAdmin();
             const { order: afterAllShip } = await adminClient.query(getOrderWithSellerOrdersDocument, {
@@ -445,35 +465,30 @@ describe('Multi-vendor orders', () => {
             });
             expect(afterAllShip?.state).toBe('Shipped');
 
-            // Bob marks his Fulfillment Delivered as Seller admin
+            // Bob marks only his first Fulfillment Delivered -> Bob's SellerOrder becomes PartiallyDelivered
+            // and Aggregate becomes PartiallyDelivered
             await asSellerAdmin('bob@example.com', bobsParts.sellerId);
-            const { transitionFulfillmentToState: firstDelivered } = await adminClient.query(
-                transitFulfillmentDocument,
-                {
-                    id: firstFulfillmentId,
-                    state: 'Delivered',
-                },
-            );
-            fulfillmentGuard.assertSuccess(firstDelivered);
-            expect(firstDelivered.state).toBe('Delivered');
+            await markDelivered(bobFirstFulfillmentId);
 
             await asSuperAdmin();
-            const { order: afterFirstDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+            const { order: afterPartialDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
                 id: orderId,
             });
-            expect(afterFirstDeliver?.state).toBe('PartiallyDelivered');
+            expect(afterPartialDeliver?.state).toBe('PartiallyDelivered');
 
-            // Alice marks her Fulfillment Delivered as Seller admin
+            // Bob marks his second Fulfillment Delivered -> Bob's SellerOrder becomes Delivered, Aggregate stays PartiallyDelivered
+            await asSellerAdmin('bob@example.com', bobsParts.sellerId);
+            await markDelivered(bobSecondFulfillmentId);
+
+            await asSuperAdmin();
+            const { order: afterBobFullDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+                id: orderId,
+            });
+            expect(afterBobFullDeliver?.state).toBe('PartiallyDelivered');
+
+            // Alice marks her Fulfillment Delivered as Seller admin -> Aggregate becomes Delivered
             await asSellerAdmin('alice@example.com', alicesWares.sellerId);
-            const { transitionFulfillmentToState: secondDelivered } = await adminClient.query(
-                transitFulfillmentDocument,
-                {
-                    id: secondFulfillmentId,
-                    state: 'Delivered',
-                },
-            );
-            fulfillmentGuard.assertSuccess(secondDelivered);
-            expect(secondDelivered.state).toBe('Delivered');
+            await markDelivered(aliceFulfillmentId);
 
             await asSuperAdmin();
             const { order: afterAllDeliver } = await adminClient.query(getOrderWithSellerOrdersDocument, {
@@ -513,11 +528,10 @@ describe('Multi-vendor orders', () => {
                 .stockOnHand,
         };
 
-        const setAbsoluteStockOnHand = async (
+        const restoreStockOnHand = async (
             variantNumericId: number,
             locationId: number | string,
             target: number,
-            assert = true,
         ) => {
             const current = (await stockLevelService.getStockLevel(ctx, variantNumericId, locationId))
                 .stockOnHand;
@@ -530,13 +544,20 @@ describe('Multi-vendor orders', () => {
                     delta,
                 );
             }
-            if (assert) {
-                const updated = (await stockLevelService.getStockLevel(ctx, variantNumericId, locationId))
-                    .stockOnHand;
-                expect(updated).toBe(target);
-            }
         };
 
+        const setAbsoluteStockOnHand = async (
+            variantNumericId: number,
+            locationId: number | string,
+            target: number,
+        ) => {
+            await restoreStockOnHand(variantNumericId, locationId, target);
+            const updated = (await stockLevelService.getStockLevel(ctx, variantNumericId, locationId))
+                .stockOnHand;
+            expect(updated).toBe(target);
+        };
+
+        const cleanupErrors: unknown[] = [];
         try {
             // (a) Seller-exclusive stock: Store has 0 stock, Bob has 5
             await setAbsoluteStockOnHand(sellerOnlyVariantNumericId, storeLocation.id, 0);
@@ -620,31 +641,36 @@ describe('Multi-vendor orders', () => {
             orderResultGuard.assertSuccess(mixedPayment!);
             expect(mixedPayment.state).toBe('ArrangingPayment');
         } finally {
-            await Promise.allSettled([
-                (async () => {
-                    await shopClient.query(transitionToStateDocument, { state: 'AddingItems' });
-                    await shopClient.query(removeAllOrderLinesDocument);
-                })(),
-                setAbsoluteStockOnHand(
+            const runCleanup = async (fn: () => Promise<unknown>) => {
+                try {
+                    await fn();
+                } catch (err) {
+                    cleanupErrors.push(err);
+                }
+            };
+            await runCleanup(async () => {
+                await shopClient.query(transitionToStateDocument, { state: 'AddingItems' });
+                await shopClient.query(removeAllOrderLinesDocument);
+            });
+            await runCleanup(() =>
+                restoreStockOnHand(
                     sellerOnlyVariantNumericId,
                     storeLocation.id,
                     originalStock.sellerOnlyStore,
-                    false,
                 ),
-                setAbsoluteStockOnHand(
-                    sellerOnlyVariantNumericId,
-                    bobLocationId,
-                    originalStock.sellerOnlyBob,
-                    false,
-                ),
-                setAbsoluteStockOnHand(
-                    mixedVariantNumericId,
-                    storeLocation.id,
-                    originalStock.mixedStore,
-                    false,
-                ),
-                setAbsoluteStockOnHand(mixedVariantNumericId, bobLocationId, originalStock.mixedBob, false),
-            ]);
+            );
+            await runCleanup(() =>
+                restoreStockOnHand(sellerOnlyVariantNumericId, bobLocationId, originalStock.sellerOnlyBob),
+            );
+            await runCleanup(() =>
+                restoreStockOnHand(mixedVariantNumericId, storeLocation.id, originalStock.mixedStore),
+            );
+            await runCleanup(() =>
+                restoreStockOnHand(mixedVariantNumericId, bobLocationId, originalStock.mixedBob),
+            );
+        }
+        if (cleanupErrors.length > 0) {
+            throw new AggregateError(cleanupErrors, 'Cleanup failed after stock isolation test');
         }
     });
 

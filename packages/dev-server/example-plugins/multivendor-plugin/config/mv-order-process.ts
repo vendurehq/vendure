@@ -56,13 +56,23 @@ export const multivendorOrderProcess: OrderProcess<any> = {
 
                 const sellerOrderStates = [...otherSellerOrders.map(so => so.state), toState];
                 let targetState: OrderState | undefined;
-                if (sellerOrderStates.every(state => state === 'Shipped')) {
-                    targetState = 'Shipped';
-                } else if (sellerOrderStates.every(state => state === 'Delivered')) {
+                if (sellerOrderStates.every(state => state === 'Delivered')) {
                     targetState = 'Delivered';
-                } else if (sellerOrderStates.some(state => state === 'Delivered')) {
+                } else if (
+                    sellerOrderStates.some(state => state === 'Delivered' || state === 'PartiallyDelivered')
+                ) {
                     targetState = 'PartiallyDelivered';
-                } else if (sellerOrderStates.some(state => state === 'Shipped')) {
+                } else if (sellerOrderStates.every(state => state === 'Shipped' || state === 'Delivered')) {
+                    targetState = 'Shipped';
+                } else if (
+                    sellerOrderStates.some(
+                        state =>
+                            state === 'PartiallyShipped' ||
+                            state === 'Shipped' ||
+                            state === 'PartiallyDelivered' ||
+                            state === 'Delivered',
+                    )
+                ) {
                     targetState = 'PartiallyShipped';
                 }
                 if (targetState && targetState !== aggregateOrder.state) {

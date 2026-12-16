@@ -455,36 +455,28 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     // (variant + Seller, or null for the Store's own offer).
                     const quantityByOffer = new Map<
                         string,
-                        Map<string | null, { variant: ProductVariant; sellerId: ID | null; quantity: number }>
+                        { variant: ProductVariant; sellerId: ID | null; quantity: number }
                     >();
                     for (const line of order.lines) {
-                        const variantKey = String(line.productVariantId);
                         const sellerId = line.sellerId ?? null;
-                        const sellerKey = sellerId == null ? null : String(sellerId);
-                        let bySeller = quantityByOffer.get(variantKey);
-                        if (!bySeller) {
-                            bySeller = new Map();
-                            quantityByOffer.set(variantKey, bySeller);
-                        }
-                        const entry = bySeller.get(sellerKey);
-                        bySeller.set(sellerKey, {
+                        const key = `${String(line.productVariantId)}:${String(sellerId ?? '')}`;
+                        const entry = quantityByOffer.get(key);
+                        quantityByOffer.set(key, {
                             variant: line.productVariant,
                             sellerId,
                             quantity: (entry?.quantity ?? 0) + line.quantity,
                         });
                     }
                     const variantsWithInsufficientSaleableStock: ProductVariant[] = [];
-                    for (const bySeller of quantityByOffer.values()) {
-                        for (const { variant, sellerId, quantity } of bySeller.values()) {
-                            const availableStock = await productVariantService.getSaleableStockLevel(
-                                stockCtx,
-                                variant,
-                                // The Order's own stock reservations do not compete with it
-                                { lockStockLevels, orderId: order.id, sellerId },
-                            );
-                            if (quantity > availableStock) {
-                                variantsWithInsufficientSaleableStock.push(variant);
-                            }
+                    for (const { variant, sellerId, quantity } of quantityByOffer.values()) {
+                        const availableStock = await productVariantService.getSaleableStockLevel(
+                            stockCtx,
+                            variant,
+                            // The Order's own stock reservations do not compete with it
+                            { lockStockLevels, orderId: order.id, sellerId },
+                        );
+                        if (quantity > availableStock) {
+                            variantsWithInsufficientSaleableStock.push(variant);
                         }
                     }
                     if (variantsWithInsufficientSaleableStock.length) {
