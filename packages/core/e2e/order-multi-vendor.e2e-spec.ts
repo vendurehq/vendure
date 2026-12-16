@@ -2,11 +2,18 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { ListingStatus, Permission } from '@vendure/common/lib/generated-types';
+import { ErrorCode, ListingStatus, OrderType, Permission } from '@vendure/common/lib/generated-types';
 import {
+    Injector,
+    Logger,
     manualFulfillmentHandler,
     mergeConfig,
+    Order,
+    OrderService,
+    OrderState,
+    OrderStateTransitionError,
     PriceList,
+    RequestContext,
     RequestContextService,
     ShippingMethod,
     StockLevelService,
@@ -20,11 +27,12 @@ import {
     E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
+import { multivendorOrderProcess } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-process';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 import gql from 'graphql-tag';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { getOrderWithSellerOrdersDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
@@ -716,5 +724,226 @@ describe('Multi-vendor orders', () => {
             await new Promise(resolve => setTimeout(resolve, 50));
         } while (Date.now() < deadline);
         expect(variant?.offers.find(o => o.sellerId === sellerId)?.price).toBe(variant?.price);
+    });
+});
+
+describe('mvOrderProcess onTransitionEnd', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    async function runOnTransitionEnd(options: {
+        toState: OrderState;
+        aggregateState: OrderState;
+        otherSellerStates: OrderState[];
+        transitionResult?: Order | OrderStateTransitionError;
+    }) {
+        const aggregateOrder = new Order({
+            id: 100,
+            type: OrderType.Aggregate,
+            state: options.aggregateState,
+            storeId: 1,
+            marketId: 2,
+        });
+        const sellerOrder = new Order({
+            id: 101,
+            type: OrderType.Seller,
+            state: options.toState,
+            aggregateOrderId: aggregateOrder.id,
+            storeId: 1,
+            marketId: 2,
+        });
+        const otherSellerOrders = options.otherSellerStates.map(
+            (state, index) =>
+                new Order({
+                    id: 102 + index,
+                    type: OrderType.Seller,
+                    state,
+                    aggregateOrderId: aggregateOrder.id,
+                    storeId: 1,
+                }),
+        );
+
+        const sourceCtx = new RequestContext({
+            apiType: 'admin',
+            isAuthorized: true,
+            authorizedAsOwnerOnly: false,
+            session: {
+                id: 'sess-1',
+                token: 'tok-1',
+                expires: new Date(Date.now() + 60_000),
+                cacheExpiry: Date.now() + 60_000,
+            },
+        });
+        const storeCtx = RequestContext.empty();
+        const marketCtx = RequestContext.empty();
+        expect(storeCtx).not.toBe(marketCtx);
+
+        const transitionToState = vi.fn(() => Promise.resolve(options.transitionResult ?? aggregateOrder));
+        const requestContextService = {
+            create: vi.fn(() => Promise.resolve(storeCtx)),
+            forOrderMarket: vi.fn(() => Promise.resolve(marketCtx)),
+        };
+        const orderService = {
+            getAggregateOrder: vi.fn(() => Promise.resolve(aggregateOrder)),
+            getSellerOrders: vi.fn(() => Promise.resolve([sellerOrder, ...otherSellerOrders])),
+            transitionToState,
+        };
+        const injector = {
+            get: (token: unknown) => {
+                if (token === OrderService) {
+                    return orderService;
+                }
+                if (token === RequestContextService) {
+                    return requestContextService;
+                }
+                return {};
+            },
+        } as unknown as Injector;
+
+        await multivendorOrderProcess.init?.(injector);
+        await multivendorOrderProcess.onTransitionEnd?.('PaymentSettled', options.toState, {
+            ctx: sourceCtx,
+            order: sellerOrder,
+        });
+
+        return {
+            sourceCtx,
+            storeCtx,
+            marketCtx,
+            sellerOrder,
+            aggregateOrder,
+            requestContextService,
+            orderService,
+            transitionToState,
+        };
+    }
+
+    it.each<{
+        label: string;
+        toState: OrderState;
+        otherSellerStates: OrderState[];
+        aggregateState: OrderState;
+        expectedTarget: OrderState;
+    }>([
+        {
+            label: 'PartiallyShipped + PaymentSettled -> PartiallyShipped',
+            toState: 'PartiallyShipped',
+            otherSellerStates: ['PaymentSettled'],
+            aggregateState: 'PaymentSettled',
+            expectedTarget: 'PartiallyShipped',
+        },
+        {
+            label: 'Shipped + PaymentSettled -> PartiallyShipped',
+            toState: 'Shipped',
+            otherSellerStates: ['PaymentSettled'],
+            aggregateState: 'PaymentSettled',
+            expectedTarget: 'PartiallyShipped',
+        },
+        {
+            label: 'Shipped + Shipped -> Shipped',
+            toState: 'Shipped',
+            otherSellerStates: ['Shipped'],
+            aggregateState: 'PartiallyShipped',
+            expectedTarget: 'Shipped',
+        },
+        {
+            label: 'PartiallyDelivered + Shipped -> PartiallyDelivered',
+            toState: 'PartiallyDelivered',
+            otherSellerStates: ['Shipped'],
+            aggregateState: 'Shipped',
+            expectedTarget: 'PartiallyDelivered',
+        },
+        {
+            label: 'Delivered + Shipped -> PartiallyDelivered',
+            toState: 'Delivered',
+            otherSellerStates: ['Shipped'],
+            aggregateState: 'Shipped',
+            expectedTarget: 'PartiallyDelivered',
+        },
+        {
+            label: 'Delivered + Delivered -> Delivered',
+            toState: 'Delivered',
+            otherSellerStates: ['Delivered'],
+            aggregateState: 'PartiallyDelivered',
+            expectedTarget: 'Delivered',
+        },
+    ])(
+        'computes aggregate state and scopes contexts for $label',
+        async ({ toState, otherSellerStates, aggregateState, expectedTarget }) => {
+            const {
+                sourceCtx,
+                storeCtx,
+                marketCtx,
+                sellerOrder,
+                aggregateOrder,
+                requestContextService,
+                orderService,
+                transitionToState,
+            } = await runOnTransitionEnd({
+                toState,
+                otherSellerStates,
+                aggregateState,
+            });
+
+            expect(requestContextService.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    apiType: 'admin',
+                    store: sellerOrder.storeId,
+                    ctx: sourceCtx,
+                    session: sourceCtx.session,
+                }),
+            );
+            expect(orderService.getAggregateOrder).toHaveBeenCalledWith(storeCtx, sellerOrder);
+            expect(requestContextService.forOrderMarket).toHaveBeenCalledWith(storeCtx, aggregateOrder);
+            expect(orderService.getSellerOrders).toHaveBeenCalledWith(marketCtx, aggregateOrder);
+            expect(transitionToState).toHaveBeenCalledTimes(1);
+            expect(transitionToState).toHaveBeenCalledWith(marketCtx, aggregateOrder.id, expectedTarget);
+        },
+    );
+
+    it('skips transitionToState when targetState equals aggregateOrder.state', async () => {
+        const { transitionToState } = await runOnTransitionEnd({
+            toState: 'Shipped',
+            otherSellerStates: ['PaymentSettled'],
+            aggregateState: 'PartiallyShipped',
+        });
+
+        expect(transitionToState).not.toHaveBeenCalled();
+    });
+
+    it('skips transitionToState for non-fulfillment SellerOrder transitions (e.g. Cancelled)', async () => {
+        const { transitionToState } = await runOnTransitionEnd({
+            toState: 'Cancelled',
+            otherSellerStates: ['PaymentSettled'],
+            aggregateState: 'PaymentSettled',
+        });
+
+        expect(transitionToState).not.toHaveBeenCalled();
+    });
+
+    it('logs via Logger.error and does not throw when transitionToState returns an ErrorResult', async () => {
+        const errorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+        const transitionError = new OrderStateTransitionError({
+            transitionError: 'Cannot transition from Cancelled to Shipped',
+            fromState: 'Cancelled',
+            toState: 'Shipped',
+        });
+        expect(transitionError.errorCode).toBe(ErrorCode.ORDER_STATE_TRANSITION_ERROR);
+
+        await expect(
+            runOnTransitionEnd({
+                toState: 'Shipped',
+                otherSellerStates: ['Shipped'],
+                aggregateState: 'Cancelled',
+                transitionResult: transitionError,
+            }),
+        ).resolves.toBeDefined();
+
+        expect(errorSpy).toHaveBeenCalledTimes(1);
+        expect(errorSpy).toHaveBeenCalledWith(
+            expect.stringContaining('Failed to transition aggregate Order 100 from "Cancelled" to "Shipped"'),
+            'MultivendorOrderProcess',
+        );
     });
 });

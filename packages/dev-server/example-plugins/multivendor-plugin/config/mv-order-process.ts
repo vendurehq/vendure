@@ -62,16 +62,10 @@ export const multivendorOrderProcess: OrderProcess<any> = {
                     sellerOrderStates.some(state => state === 'Delivered' || state === 'PartiallyDelivered')
                 ) {
                     targetState = 'PartiallyDelivered';
-                } else if (sellerOrderStates.every(state => state === 'Shipped' || state === 'Delivered')) {
+                } else if (sellerOrderStates.every(state => state === 'Shipped')) {
                     targetState = 'Shipped';
                 } else if (
-                    sellerOrderStates.some(
-                        state =>
-                            state === 'PartiallyShipped' ||
-                            state === 'Shipped' ||
-                            state === 'PartiallyDelivered' ||
-                            state === 'Delivered',
-                    )
+                    sellerOrderStates.some(state => state === 'PartiallyShipped' || state === 'Shipped')
                 ) {
                     targetState = 'PartiallyShipped';
                 }
