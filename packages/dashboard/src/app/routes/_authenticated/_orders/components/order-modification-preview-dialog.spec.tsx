@@ -2,6 +2,7 @@ import { type Messages, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, getByLabelText, getByRole, getByText } from '@testing-library/dom';
+import { userEvent } from '@testing-library/user-event';
 import { act, cloneElement, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -559,8 +560,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
 
         await view.settle(2, { result: insufficientStock });
 
-        // OSS-2027 — the error result answers the changes before the refetch: it does not move the
-        // order on, and is not shown with the preview of the remaining change
+        // The rejection belongs to the previous preview
         expect(view.onResolve).not.toHaveBeenCalled();
         expect((await view.requests()).slice(3)).toEqual(['preview mug=7', 'preview mug=7']);
         await view.release(3, 4);
@@ -601,8 +601,21 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         expect(view.confirmEnabled()).toBe(true);
     });
 
-    // OSS-2027 — an error result of the confirmation was treated as a modified order
     describe('a confirmation which returns an error result', () => {
+        /** Reduces the shirt and the mug, enters a refund of 4500, and confirms it to a stock error */
+        async function rejectedRefund() {
+            const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
+            view.edit('shirt', 1);
+            view.edit('mug', 1);
+            view.render({ open: true });
+            await view.release(0, 1);
+            const refund = getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
+            act(() => fireEvent.change(refund, { target: { value: '4500' } }));
+            view.confirm();
+            await view.settle(2, { result: insufficientStock });
+            return view;
+        }
+
         it('does not move the order on, shows the error and keeps the preview to confirm again', async () => {
             const view = await previewOfBoth();
             const confirmed = view.confirm();
@@ -686,16 +699,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         });
 
         it('keeps the refunds and sends them again', async () => {
-            const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
-            view.edit('shirt', 1);
-            view.edit('mug', 1);
-            view.render({ open: true });
-            await view.release(0, 1);
-            const refund = getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
-            act(() => fireEvent.change(refund, { target: { value: '4500' } }));
-            view.confirm();
-
-            await view.settle(2, { result: insufficientStock });
+            const view = await rejectedRefund();
 
             expect(view.onResolve).not.toHaveBeenCalled();
             expect(view.rejection()).toContain(notEnoughStock);
@@ -708,15 +712,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         });
 
         it('shows no error or refunds of the changes before a refetch', async () => {
-            const view = renderPreview(savedOrder({ shirt: 5, mug: 2 }, { payments: [payment] }));
-            view.edit('shirt', 1);
-            view.edit('mug', 1);
-            view.render({ open: true });
-            await view.release(0, 1);
-            const refund = getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
-            act(() => fireEvent.change(refund, { target: { value: '4500' } }));
-            view.confirm();
-            await view.settle(2, { result: insufficientStock });
+            const view = await rejectedRefund();
             expect(view.rejection()).toContain(notEnoughStock);
 
             // The refetch saved the shirt change: the error answers both changes
@@ -738,7 +734,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         it('scrolls the dialog to each error result', async () => {
             const view = await previewOfBoth();
             const region = view.container.querySelector('[data-testid=preview]')?.parentElement;
-            expect(region).toBeDefined();
+            expect(region).toBeInstanceOf(HTMLElement);
             // The region starts 100px down the viewport and is scrolled 500px down, to Confirm. The error
             // is at the start of its content, so above the visible area.
             let scrollTop = 500;
@@ -806,8 +802,6 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             expect(view.confirmButton()?.hasAttribute('aria-disabled')).toBe(false);
         });
 
-        // OSS-2027 — Confirm lost the focus to the page when a refetch replaced the preview while
-        // the modification was sent
         describe('when a refetch replaces the preview while the modification is sent', () => {
             const title = (view: { container: HTMLElement }) =>
                 getByRole(view.container, 'heading', { name: 'Preview order modifications' });
@@ -832,7 +826,8 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
                 expect(document.activeElement).toBe(heading);
                 // Out of the tab order, and Enter on it sends nothing
                 expect(heading.tabIndex).toBe(-1);
-                act(() => fireEvent.keyDown(heading, { key: 'Enter' }));
+                await userEvent.setup().keyboard('{Enter}');
+                expect(document.activeElement).toBe(heading);
                 expect(await view.requests()).toHaveLength(3);
 
                 await view.settle(2, { result: insufficientStock });
@@ -1095,7 +1090,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
 // The dialog relies on this: the design-system button, disabled with focusableWhenDisabled, keeps the
 // focus and ignores clicks and keys.
 describe('Button disabled with focusableWhenDisabled', () => {
-    it('keeps the focus and does nothing on a click, Enter or Space', async () => {
+    async function renderButton(props: { disabled?: boolean; focusableWhenDisabled?: boolean }) {
         const { Button } = await vi.importActual<typeof import('@/vdb/components/ui/button.js')>(
             '@/vdb/components/ui/button.js',
         );
@@ -1110,23 +1105,46 @@ describe('Button disabled with focusableWhenDisabled', () => {
         const onClick = vi.fn();
         act(() =>
             root.render(
-                <Button type="button" onClick={onClick} disabled focusableWhenDisabled>
+                <Button type="button" onClick={onClick} {...props}>
                     Confirm
                 </Button>,
             ),
         );
         const button = getByRole(container, 'button');
         act(() => button.focus());
+        return { button, onClick };
+    }
 
-        act(() => {
-            fireEvent.click(button);
-            fireEvent.keyDown(button, { key: 'Enter' });
-            fireEvent.keyUp(button, { key: ' ' });
-        });
+    it('keeps the focus and does nothing on Enter, Space or a click', async () => {
+        const { button, onClick } = await renderButton({ disabled: true, focusableWhenDisabled: true });
+        const user = userEvent.setup();
 
+        await user.keyboard('{Enter}');
+        expect(onClick).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(button);
+
+        await user.keyboard('[Space]');
+        expect(onClick).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(button);
+
+        await user.click(button);
         expect(onClick).not.toHaveBeenCalled();
         expect(document.activeElement).toBe(button);
         expect(button.getAttribute('aria-disabled')).toBe('true');
         expect(button.tabIndex).toBe(0);
+    });
+
+    // The same keys click the button when it is enabled, so the test above can tell the two apart
+    it('clicks once on each Enter and Space when enabled', async () => {
+        const { button, onClick } = await renderButton({});
+        const user = userEvent.setup();
+        expect(document.activeElement).toBe(button);
+
+        await user.keyboard('{Enter}');
+        expect(onClick).toHaveBeenCalledTimes(1);
+
+        await user.keyboard('[Space]');
+        expect(onClick).toHaveBeenCalledTimes(2);
+        expect(document.activeElement).toBe(button);
     });
 });
