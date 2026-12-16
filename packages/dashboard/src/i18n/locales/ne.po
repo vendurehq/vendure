@@ -270,6 +270,7 @@ msgid "Enter custom reason..."
 msgstr "अनुकूलित कारण लेख्नुहोस्..."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Type"
 msgstr "प्रकार"
@@ -375,6 +376,10 @@ msgstr "मस्यौदा अर्डर पूरा भयो"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Tracking at {stockLocationName}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "No matching Markets"
+msgstr "मिल्ने बजार छैन"
 
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -534,6 +539,12 @@ msgstr "{0, plural, one {# संग्रह चयन गरिएको स�
 #~ msgid "Dismiss"
 #~ msgstr ""
 
+#. placeholder {0}: formatCurrency(inherited, list.currencyCode)
+#. placeholder {1}: source.list.name
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Catalog inherits {0} from {1}"
+msgstr "क्याटलगले {1} बाट {0} मूल्य लिन्छ"
+
 #~ msgid "All resources are up and running"
 #~ msgstr "सबै स्रोतहरू चलिरहेका छन्"
 
@@ -566,6 +577,7 @@ msgstr "प्रशासक सिर्जना गर्न असफल"
 msgid "No"
 msgstr "होइन"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Successfully updated product variant"
 msgstr "उत्पादन भेरियन्ट सफलतापूर्वक अपडेट गरियो"
@@ -713,11 +725,12 @@ msgstr ""
 msgid "More"
 msgstr "थप"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Global"
-msgstr ""
+msgstr "विश्वव्यापी"
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -744,8 +757,10 @@ msgstr "नयाँ भूमिका"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Percentage off"
-msgstr ""
+msgstr "छुट प्रतिशत"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete assets: {message}"
@@ -860,6 +875,11 @@ msgstr "अर्डर ड्राफ्ट पूरा गर्न तय�
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select facet values"
 msgstr "विशेषता मानहरू चयन गर्नुहोस्"
+
+#. placeholder {0}: formatDate(list.validFrom)
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Scheduled for {0}"
+msgstr "{0} का लागि तय गरिएको"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
@@ -1070,6 +1090,13 @@ msgstr "{enabledCount} भेरियन्टहरू सिर्जना �
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
 msgstr "भुक्तानी #{0} {1} मा संक्रमण भयो"
+
+#. placeholder {0}: list.name
+#. placeholder {1}: store?.code ?? list.code
+#. placeholder {2}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{label} for {0} ({1}, {2}), quantity {minQuantity}"
+msgstr "{0} ({1}, {2}) को {label}, परिमाण {minQuantity}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
@@ -1313,7 +1340,7 @@ msgstr "अर्डर ड्राफ्ट पूरा गर्न तय�
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Markets"
-msgstr ""
+msgstr "बजारहरू"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Show fewer"
@@ -1522,9 +1549,11 @@ msgstr "पासवर्ड देखाउनुहोस्"
 msgid "Remove stock locations from Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Public"
-msgstr ""
+msgstr "सार्वजनिक"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Defaults to the default pool."
@@ -1680,6 +1709,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer"
 msgstr "ग्राहक"
 
@@ -1830,6 +1860,10 @@ msgstr "पासवर्ड"
 msgid "This is a shared role. It can be assigned in every Store and for every Seller."
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Remove at quantity {minQuantity} on update."
+msgstr "अद्यावधिक गर्दा {minQuantity} एकाइको मूल्य हटाउनुहोस्।"
+
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Failed to create customer pool"
 msgstr ""
@@ -1886,6 +1920,10 @@ msgstr "कुनै उत्पादन भेटिएन"
 msgid "Configure available languages for your Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Set Store price"
+msgstr "पसलको मूल्य तोक्नुहोस्"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
 msgstr ""
@@ -1907,6 +1945,7 @@ msgctxt "date-range"
 msgid "This month"
 msgstr "यो महिना"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
 msgstr "अन्डु गर्नुहोस्"
@@ -2026,6 +2065,11 @@ msgstr ""
 msgid "Scope"
 msgstr "दायरा"
 
+#. placeholder {0}: -adjustment
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{0}% markup across the list"
+msgstr "सम्पूर्ण सूचीमा {0}% मूल्य वृद्धि"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 #~ msgid "Applies to <0/> only. Each channel has its own value."
 #~ msgstr ""
@@ -2062,7 +2106,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Price lists"
 msgstr ""
 
@@ -2280,6 +2323,10 @@ msgstr "नयाँ कर दर"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment transitioned"
 msgstr "भुक्तानी संक्रमण भयो"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Excludes tax"
+msgstr "करबाहेक"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Remaining:"
@@ -2848,6 +2895,10 @@ msgstr ""
 #~ msgid "selected collection"
 #~ msgstr "चयन गरिएको संग्रह"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Tax basis varies by Market"
+msgstr "करको आधार बजारअनुसार फरक हुन्छ"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select asset"
 msgstr "सम्पत्ति चयन गर्नुहोस्"
@@ -2983,7 +3034,6 @@ msgid "New product option"
 msgstr "नयाँ उत्पादन विकल्प"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Every Market"
 msgstr ""
 
@@ -3006,13 +3056,18 @@ msgstr ""
 msgid "Only the listed items"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{adjustment}% off across the list"
+msgstr "सम्पूर्ण सूचीमा {adjustment}% छुट"
+
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
 msgstr "{row} x {col} तालिका सम्मिलित गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Search price lists..."
-msgstr ""
+msgstr "मूल्यसूची खोज्नुहोस्…"
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
@@ -3029,6 +3084,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
@@ -3248,6 +3304,8 @@ msgstr ""
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -3263,6 +3321,10 @@ msgstr "असक्षम"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "New promotion"
 msgstr "नयाँ प्रमोशन"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Check list settings for exact coverage."
+msgstr "कहाँ लागू हुन्छ भनेर यकिन गर्न सूचीका सेटिङ हेर्नुहोस्।"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -3414,6 +3476,12 @@ msgstr "अर्डर राखियो"
 msgid "Showing the first {0} matching variants"
 msgstr ""
 
+#. placeholder {0}: formatCurrency(fallback, list.currencyCode)
+#. placeholder {1}: inherited.list.name
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "The catalog will inherit {0} from {1}."
+msgstr "क्याटलगले {1} बाट {0} मूल्य लिनेछ।"
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
 msgstr "प्रोफाइल सफलतापूर्वक अपडेट गरियो"
@@ -3480,8 +3548,9 @@ msgstr "पूरा गर्न मात्राहरू चयन गर�
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Sales channel"
-msgstr ""
+msgstr "बिक्री च्यानल"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address unset for order"
@@ -3508,6 +3577,10 @@ msgstr "ग्राहक समूह चयन गर्नुहोस्"
 #: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "कुनै परिणामहरू छैनन्"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Not saved. {failed}"
+msgstr "सुरक्षित भएन। {failed}"
 
 #: src/lib/components/data-table/data-table-view-options.tsx
 #: src/lib/components/data-table/data-table-view-options.tsx
@@ -3731,6 +3804,11 @@ msgstr "लग आउट"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices saved. Other variant changes are unsaved."
+msgstr "मूल्यहरू सुरक्षित भए। भेरियन्टका अन्य परिवर्तन सुरक्षित भएनन्।"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
@@ -4343,8 +4421,9 @@ msgid "Delete this item?"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to delete the price"
-msgstr ""
+msgstr "मूल्य मेटाउन सकिएन"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
@@ -4368,6 +4447,10 @@ msgstr "देशहरू खोज्नुहोस्..."
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Granted by {0}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price list access is required to add prices."
+msgstr "मूल्य थप्न मूल्यसूचीमा पहुँच चाहिन्छ।"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -4591,6 +4674,10 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "च्यानलबाट {successCount} विशेषताहरू सफलतापूर्वक हटाइयो"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "From {minQuantity}"
+msgstr "{minQuantity} बाट"
+
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
 
@@ -4762,6 +4849,11 @@ msgstr "प्रतिलिपि गर्नुहोस्"
 msgid "Amount"
 msgstr "रकम"
 
+#. placeholder {0}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "No {0} base price at quantity one"
+msgstr "एक एकाइका लागि {0} मा आधार मूल्य छैन"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Phone Number"
@@ -4895,8 +4987,9 @@ msgid "Select product variants"
 msgstr "उत्पादन भेरियन्टहरू चयन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to save the price"
-msgstr ""
+msgstr "मूल्य सुरक्षित गर्न सकिएन"
 
 #: src/lib/providers/format-messages.ts
 msgid "Loading time"
@@ -5089,8 +5182,9 @@ msgid "Adding {0} surcharge(s)"
 msgstr "{0} अतिरिक्त शुल्क(हरू) थप्दै"
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer group"
-msgstr ""
+msgstr "ग्राहक समूह"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
@@ -5099,10 +5193,8 @@ msgstr "{columnName} स्तम्भका लागि फिल्टर �
 #~ msgid "Link href"
 #~ msgstr "लिङ्क href"
 
-#. placeholder {0}: entry.percentage
 #. placeholder {0}: row.original.percentage
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{0}% off"
 msgstr ""
 
@@ -5114,6 +5206,10 @@ msgstr "फलब्याक: {value}"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order history"
 msgstr "अर्डर इतिहास"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+msgid "Estimated <0/> including {taxRate}% tax"
+msgstr "{taxRate}% करसहित अनुमानित रकम <0/>"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Override"
@@ -5138,6 +5234,14 @@ msgstr "+{hiddenCount} थप"
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 msgid "Failed to update store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "This tier already exists. Choose another quantity."
+msgstr "यो परिमाण तह पहिले नै छ। अर्को परिमाण छान्नुहोस्।"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Includes tax"
+msgstr "करसहित"
 
 #~ msgid "Transaction ID is required"
 #~ msgstr "लेनदेन ID आवश्यक छ"
@@ -5297,6 +5401,10 @@ msgstr "मान चयन गर्नुहोस्"
 msgid "Remove asset"
 msgstr "सम्पत्ति हटाउनुहोस्"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Market coverage unknown"
+msgstr "कुन बजारमा लागू हुन्छ भन्ने थाहा छैन"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5316,6 +5424,10 @@ msgstr "नयाँ क्षेत्र"
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Failed to update collection position"
 msgstr "संग्रह स्थिति अपडेट गर्न असफल"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Shared default"
+msgstr "साझा पूर्वनिर्धारित मूल्य"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund"
@@ -5401,6 +5513,7 @@ msgstr "के तपाईं निश्चित हुनुहुन्छ
 msgid "Color 1"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -5701,6 +5814,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Category"
 msgstr "श्रेणी"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Some prices could not be displayed"
+msgstr "केही मूल्य देखाउन सकिएन"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Moving..."
@@ -6052,6 +6169,10 @@ msgstr ""
 msgid "Collection contents for {collectionName}"
 msgstr "{collectionName} को संग्रह सामग्री"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Tax basis unknown"
+msgstr "करको आधार अज्ञात छ"
+
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Failed to update market"
 msgstr ""
@@ -6093,6 +6214,10 @@ msgstr ""
 msgid "More pages"
 msgstr "थप पृष्ठहरू"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Could not load Markets"
+msgstr "बजारहरू लोड गर्न सकिएन"
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "कुनै जाँचकर्ताहरू फेला परेनन्"
@@ -6118,6 +6243,7 @@ msgstr "शिपिङ फिर्ता गरियो"
 
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
 msgstr ""
 
@@ -6131,6 +6257,10 @@ msgstr "नयाँ स्टक स्थान"
 
 #~ msgid "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 #~ msgstr "असफलता अघि {successfulRefundCount} भुक्तानी(हरू) फिर्ता गरियो। विवरणको लागि अर्डर इतिहास जाँच गर्नुहोस्।"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Enter a valid amount of zero or more."
+msgstr "शून्य वा सोभन्दा बढीको मान्य रकम प्रविष्ट गर्नुहोस्।"
 
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
@@ -6221,18 +6351,27 @@ msgstr "पासवर्डहरू मेल खाँदैनन्"
 msgid "Pick a date and time"
 msgstr "मिति र समय छान्नुहोस्"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Some prices and the variant changes are unsaved."
+msgstr "केही मूल्य र भेरियन्टका परिवर्तन सुरक्षित भएनन्।"
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
-msgstr ""
+msgstr "मूल्य छैन"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Add price"
-msgstr ""
+msgstr "मूल्य थप्नुहोस्"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This field is invalid"
@@ -6274,6 +6413,10 @@ msgstr "अर्डरहरू चयन गर्नुहोस्"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
 msgstr "विकल्पहरू, मूल्य निर्धारण, र स्टकसहित नयाँ उत्पादन भेरियन्ट सिर्जना गर्नुहोस्"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "List settings unavailable in this scope."
+msgstr "यस दायरामा सूचीका सेटिङ उपलब्ध छैनन्।"
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Private facets are not visible in the shop"
@@ -6345,6 +6488,10 @@ msgstr "कर कुल"
 msgid "Draft order status"
 msgstr "ड्राफ्ट अर्डर स्थिति"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Expired"
+msgstr "म्याद सकियो"
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
@@ -6413,6 +6560,10 @@ msgstr ""
 #: src/lib/components/shared/currency-selector.tsx
 #~ msgid "Search currencies..."
 #~ msgstr "मुद्राहरू खोज्नुहोस्..."
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Some prices are unsaved."
+msgstr "केही मूल्य सुरक्षित भएनन्।"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
@@ -6533,6 +6684,10 @@ msgstr ""
 msgid "Unsaved view"
 msgstr "सुरक्षित नगरिएको दृश्य"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Discard price"
+msgstr "मूल्य त्याग्नुहोस्"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select facet value"
 msgstr "विशेषता मान चयन गर्नुहोस्"
@@ -6599,9 +6754,10 @@ msgstr "ग्राहक समूह सिर्जना गर्न अ�
 #~ msgid "stock locations"
 #~ msgstr "स्टक स्थानहरू"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 msgid "No results found."
-msgstr ""
+msgstr "कुनै नतिजा फेला परेन।"
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -6953,7 +7109,6 @@ msgstr "{0, plural, one {# गुण} other {# गुणहरू}}"
 #~ msgstr "लेआउट सम्पादन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Base"
 msgstr ""
 
@@ -7341,6 +7496,10 @@ msgstr ""
 msgid "Tags"
 msgstr "ट्यागहरू"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Remove price"
+msgstr "मूल्य हटाउनुहोस्"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"
 msgstr ""
@@ -7562,6 +7721,10 @@ msgstr "तालिका ढाँचा"
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Show granted only"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Could not load prices"
+msgstr "मूल्यहरू लोड गर्न सकिएन"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
@@ -7798,7 +7961,6 @@ msgstr "कुपन कोडहरू हटाइयो"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -7900,6 +8062,10 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "दृश्य सफलतापूर्वक मेटियो"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{value}% off"
+msgstr "{value}% छुट"
+
 #~ msgid "Option group {0}"
 #~ msgstr "विकल्प समूह {0}"
 
@@ -7963,6 +8129,10 @@ msgstr "विशेषता मान अपडेट गर्न असफ�
 
 #~ msgid "Remove group"
 #~ msgstr "समूह हटाउनुहोस्"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Discard price changes"
+msgstr "मूल्यका परिवर्तन त्याग्नुहोस्"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Nothing to sell"
@@ -8085,6 +8255,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Ended {0} impersonation sessions"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Edit shared price"
+msgstr "साझा मूल्य सम्पादन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Sets the stock level at which a variant is considered to be out of stock in this Store. Using a negative value enables backorder support. Product variants can override this."
@@ -8263,6 +8437,11 @@ msgstr "लिङ्क URL"
 msgid "Roles"
 msgstr "भूमिकाहरू"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Could not load price lists"
+msgstr "मूल्यसूचीहरू लोड गर्न सकिएन"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Additional payment required"
 msgstr "थप भुक्तानी आवश्यक"
@@ -8417,6 +8596,7 @@ msgstr ""
 msgid "ID"
 msgstr "ID"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/lib/components/shared/error-page.tsx
 #: src/lib/components/shared/error-page.tsx
 msgid "Access denied"
@@ -8475,6 +8655,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
 msgstr "{selectedCount} चयन गरिएको"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Enter a discount above 0 and up to 100%."
+msgstr "० भन्दा बढी र १००% सम्मको छुट प्रविष्ट गर्नुहोस्।"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
@@ -8544,6 +8728,10 @@ msgstr "Vendure मा स्वागत छ"
 msgid "Shipping Methods"
 msgstr "ढुवानी विधिहरू"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "% off"
+msgstr "% छुट"
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxRefundable} refundable)"
 msgstr "({maxRefundable} फिर्ता गर्न मिल्ने)"
@@ -8557,8 +8745,8 @@ msgstr ""
 #~ msgstr "विकल्प समूह"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Prices in other price lists"
-msgstr ""
+#~ msgid "Prices in other price lists"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
@@ -8639,9 +8827,9 @@ msgstr "पासवर्ड रिसेट अनुरोध गरियो
 msgid "Show JSON"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Price list"
-msgstr ""
+msgstr "मूल्यसूची"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Add tags..."
@@ -9293,6 +9481,12 @@ msgstr "पासवर्ड बिर्सनुभयो?"
 msgid "Clear selection on this page"
 msgstr "यस पृष्ठको चयन खाली गर्नुहोस्"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Read only"
+msgstr "पढ्न मात्र मिल्ने"
+
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
 msgstr "चयन गरिएको स्थितिमा संक्रमण गर्नुहोस्"
@@ -9323,6 +9517,10 @@ msgstr "{total} मध्ये {selected} चयन गरिएको"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "The server did not confirm every price."
+msgstr "सर्भरले सबै मूल्य पुष्टि गरेन।"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -9496,10 +9694,9 @@ msgstr "{entityName} ID प्रविष्ट गर्नुहोस्"
 msgid "Tax category"
 msgstr "कर वर्ग"
 
-#. placeholder {0}: entries.length
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "Showing {0} of {totalItems} prices."
-msgstr ""
+#~ msgid "Showing {0} of {totalItems} prices."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
@@ -9709,6 +9906,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update verified"
 msgstr "इमेल अपडेट प्रमाणित गरियो"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+msgid "Tax estimate unavailable"
+msgstr "करको अनुमान उपलब्ध छैन"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Tax and zones"
@@ -9990,6 +10191,10 @@ msgstr "मध्यम मिति"
 msgid "Invalid number"
 msgstr "अमान्य संख्या"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Discounts use the base price’s tax basis"
+msgstr "छुटमा आधार मूल्यकै कर नियम लागू हुन्छ"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "You haven't saved any views yet."
 msgstr "तपाईंले अझै कुनै दृश्यहरू सुरक्षित गर्नुभएको छैन।"
@@ -10115,6 +10320,10 @@ msgstr ""
 msgid "Clear"
 msgstr "खाली गर्नुहोस्"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Override for this variant"
+msgstr "यो भेरियन्टका लागि छुट्टै मूल्य राख्नुहोस्"
+
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Orders Summary"
 msgstr "अर्डर सारांश"
@@ -10160,6 +10369,10 @@ msgstr "त्रुटि सन्देश"
 #~ msgid "Add stock level for another location"
 #~ msgstr "अर्को स्थानको लागि स्टक स्तर थप्नुहोस्"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Cancel price changes"
+msgstr "मूल्यका परिवर्तन रद्द गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Delete Address"
 msgstr "ठेगाना मेट्नुहोस्"
@@ -10193,8 +10406,9 @@ msgid "Edit Address"
 msgstr "ठेगाना सम्पादन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Edit custom fields"
-msgstr ""
+msgstr "अनुकूलित फिल्डहरू सम्पादन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #~ msgid "Failed to remove facet from channel: {message}"
@@ -10312,8 +10526,8 @@ msgid "Saving..."
 msgstr "सुरक्षित गर्दै..."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-msgid "<0/> including {taxRate}% tax"
-msgstr ""
+#~ msgid "<0/> including {taxRate}% tax"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
@@ -10508,6 +10722,10 @@ msgstr ""
 msgid "You don't have permission to view global language settings"
 msgstr "तपाईंसँग ग्लोबल भाषा सेटिङहरू हेर्ने अनुमति छैन"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Return to the previous scope to finish your price changes."
+msgstr "मूल्य परिवर्तन पूरा गर्न अघिल्लो दायरामा फर्कनुहोस्।"
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "None means every Market of the Store."
 msgstr ""
@@ -10529,9 +10747,10 @@ msgid "Remove option group {name}"
 msgstr "विकल्प समूह {name} हटाउनुहोस्"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Minimum quantity"
-msgstr ""
+msgstr "न्यूनतम परिमाण"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
@@ -10557,6 +10776,7 @@ msgstr "कर आधार"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -10744,8 +10964,9 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Fixed price"
-msgstr ""
+msgstr "निश्चित मूल्य"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
 msgid "Add location"

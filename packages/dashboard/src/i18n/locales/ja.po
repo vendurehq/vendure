@@ -270,6 +270,7 @@ msgid "Enter custom reason..."
 msgstr "カスタム理由を入力..."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Type"
 msgstr "タイプ"
@@ -375,6 +376,10 @@ msgstr "下書き注文を完了しました"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Tracking at {stockLocationName}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "No matching Markets"
+msgstr "一致するマーケットはありません"
 
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -534,6 +539,12 @@ msgstr "{0, plural, other {# 件のコレクションを選択したコレクシ
 #~ msgid "Dismiss"
 #~ msgstr ""
 
+#. placeholder {0}: formatCurrency(inherited, list.currencyCode)
+#. placeholder {1}: source.list.name
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Catalog inherits {0} from {1}"
+msgstr "カタログは {1} の価格 {0} を継承します"
+
 #~ msgid "All resources are up and running"
 #~ msgstr "すべてのリソースが稼働中です"
 
@@ -566,6 +577,7 @@ msgstr "管理者の作成に失敗しました"
 msgid "No"
 msgstr "いいえ"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Successfully updated product variant"
 msgstr "商品バリエーションを更新しました"
@@ -713,11 +725,12 @@ msgstr ""
 msgid "More"
 msgstr "その他"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Global"
-msgstr ""
+msgstr "グローバル"
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -744,8 +757,10 @@ msgstr "新しいロール"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Percentage off"
-msgstr ""
+msgstr "割引率"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete assets: {message}"
@@ -860,6 +875,11 @@ msgstr "注文の下書きは完了準備ができていません"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select facet values"
 msgstr "ファセット値を選択"
+
+#. placeholder {0}: formatDate(list.validFrom)
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Scheduled for {0}"
+msgstr "{0} に開始予定"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
@@ -1070,6 +1090,13 @@ msgstr "{enabledCount} 件のバリエーションを作成"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
 msgstr "支払い#{0}を{1}に遷移しました"
+
+#. placeholder {0}: list.name
+#. placeholder {1}: store?.code ?? list.code
+#. placeholder {2}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{label} for {0} ({1}, {2}), quantity {minQuantity}"
+msgstr "{0}（{1}、{2}）の{label}、数量 {minQuantity}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
@@ -1313,7 +1340,7 @@ msgstr "注文の下書きは完了準備ができています"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Markets"
-msgstr ""
+msgstr "マーケット"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Show fewer"
@@ -1522,9 +1549,11 @@ msgstr "パスワードを表示"
 msgid "Remove stock locations from Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Public"
-msgstr ""
+msgstr "公開"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Defaults to the default pool."
@@ -1680,6 +1709,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer"
 msgstr "顧客"
 
@@ -1830,6 +1860,10 @@ msgstr "パスワード"
 msgid "This is a shared role. It can be assigned in every Store and for every Seller."
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Remove at quantity {minQuantity} on update."
+msgstr "更新時に数量 {minQuantity} の価格を削除します。"
+
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Failed to create customer pool"
 msgstr ""
@@ -1886,6 +1920,10 @@ msgstr "商品が見つかりません"
 msgid "Configure available languages for your Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Set Store price"
+msgstr "ストアの価格を設定"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
 msgstr ""
@@ -1907,6 +1945,7 @@ msgctxt "date-range"
 msgid "This month"
 msgstr "今月"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
 msgstr "元に戻す"
@@ -2026,6 +2065,11 @@ msgstr ""
 msgid "Scope"
 msgstr "スコープ"
 
+#. placeholder {0}: -adjustment
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{0}% markup across the list"
+msgstr "価格表全体に {0}% 上乗せ"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 #~ msgid "Applies to <0/> only. Each channel has its own value."
 #~ msgstr ""
@@ -2062,7 +2106,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Price lists"
 msgstr ""
 
@@ -2280,6 +2323,10 @@ msgstr "新しい税率"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment transitioned"
 msgstr "支払いを遷移しました"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Excludes tax"
+msgstr "税抜き"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Remaining:"
@@ -2848,6 +2895,10 @@ msgstr ""
 #~ msgid "selected collection"
 #~ msgstr "選択したコレクション"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Tax basis varies by Market"
+msgstr "課税方式はマーケットによって異なります"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select asset"
 msgstr "アセットを選択"
@@ -2983,7 +3034,6 @@ msgid "New product option"
 msgstr "新しい商品オプション"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Every Market"
 msgstr ""
 
@@ -3006,13 +3056,18 @@ msgstr ""
 msgid "Only the listed items"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{adjustment}% off across the list"
+msgstr "価格表全体が {adjustment}% 引き"
+
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
 msgstr "{row}×{col}の表を挿入"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Search price lists..."
-msgstr ""
+msgstr "価格表を検索…"
 
 #: src/app/common/duplicate-entity-dialog.tsx
 #: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
@@ -3029,6 +3084,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
@@ -3248,6 +3304,8 @@ msgstr ""
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -3263,6 +3321,10 @@ msgstr "無効"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "New promotion"
 msgstr "新しいプロモーション"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Check list settings for exact coverage."
+msgstr "正確な適用範囲は価格表の設定で確認してください。"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store"
@@ -3414,6 +3476,12 @@ msgstr "注文を確定しました"
 msgid "Showing the first {0} matching variants"
 msgstr ""
 
+#. placeholder {0}: formatCurrency(fallback, list.currencyCode)
+#. placeholder {1}: inherited.list.name
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "The catalog will inherit {0} from {1}."
+msgstr "カタログは {1} の価格 {0} を継承するようになります。"
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
 msgstr "プロフィールを更新しました"
@@ -3480,8 +3548,9 @@ msgstr "フルフィルメントする数量を選択し、フルフィルメン
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Sales channel"
-msgstr ""
+msgstr "販売チャネル"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address unset for order"
@@ -3508,6 +3577,10 @@ msgstr "顧客グループを選択"
 #: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "結果なし"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Not saved. {failed}"
+msgstr "保存できませんでした。{failed}"
 
 #: src/lib/components/data-table/data-table-view-options.tsx
 #: src/lib/components/data-table/data-table-view-options.tsx
@@ -3731,6 +3804,11 @@ msgstr "ログアウト"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices saved. Other variant changes are unsaved."
+msgstr "価格を保存しました。バリエーションの他の変更は未保存です。"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
@@ -4343,8 +4421,9 @@ msgid "Delete this item?"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to delete the price"
-msgstr ""
+msgstr "価格を削除できませんでした"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
@@ -4368,6 +4447,10 @@ msgstr "国を検索..."
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Granted by {0}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price list access is required to add prices."
+msgstr "価格を追加するには価格表へのアクセス権が必要です。"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -4591,6 +4674,10 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "チャネルから{successCount}個のファセットを削除しました"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "From {minQuantity}"
+msgstr "{minQuantity} 個から"
+
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
 
@@ -4762,6 +4849,11 @@ msgstr "コピー"
 msgid "Amount"
 msgstr "金額"
 
+#. placeholder {0}: list.currencyCode
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "No {0} base price at quantity one"
+msgstr "数量 1 の場合の基本価格（{0}）がありません"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Phone Number"
@@ -4895,8 +4987,9 @@ msgid "Select product variants"
 msgstr "商品バリエーションを選択"
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to save the price"
-msgstr ""
+msgstr "価格を保存できませんでした"
 
 #: src/lib/providers/format-messages.ts
 msgid "Loading time"
@@ -5089,8 +5182,9 @@ msgid "Adding {0} surcharge(s)"
 msgstr "{0}件の追加料金を追加中"
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer group"
-msgstr ""
+msgstr "顧客グループ"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Set filter criteria for the {columnName} column"
@@ -5099,10 +5193,8 @@ msgstr "{columnName}列のフィルター条件を設定"
 #~ msgid "Link href"
 #~ msgstr "リンクURL"
 
-#. placeholder {0}: entry.percentage
 #. placeholder {0}: row.original.percentage
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{0}% off"
 msgstr ""
 
@@ -5114,6 +5206,10 @@ msgstr "フォールバック: {value}"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order history"
 msgstr "注文履歴"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+msgid "Estimated <0/> including {taxRate}% tax"
+msgstr "概算 <0/>（税率 {taxRate}% の税込額）"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Override"
@@ -5138,6 +5234,14 @@ msgstr "他 {hiddenCount} 件"
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 msgid "Failed to update store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+msgid "This tier already exists. Choose another quantity."
+msgstr "この数量の価格は既にあります。別の数量を選択してください。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Includes tax"
+msgstr "税込み"
 
 #~ msgid "Transaction ID is required"
 #~ msgstr "取引IDは必須です"
@@ -5297,6 +5401,10 @@ msgstr "値を選択"
 msgid "Remove asset"
 msgstr "アセットを外す"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Market coverage unknown"
+msgstr "対象マーケットが不明です"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
@@ -5316,6 +5424,10 @@ msgstr "新しいゾーン"
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Failed to update collection position"
 msgstr "コレクションの位置の更新に失敗しました"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Shared default"
+msgstr "共有のデフォルト価格"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund"
@@ -5401,6 +5513,7 @@ msgstr "このページから移動してもよろしいですか？保存され
 msgid "Color 1"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
 #: src/lib/framework/layout-engine/page-layout.tsx
@@ -5701,6 +5814,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Category"
 msgstr "カテゴリ"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Some prices could not be displayed"
+msgstr "一部の価格を表示できませんでした"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Moving..."
@@ -6052,6 +6169,10 @@ msgstr ""
 msgid "Collection contents for {collectionName}"
 msgstr "{collectionName}のコレクション内容"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Tax basis unknown"
+msgstr "課税方式が不明です"
+
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Failed to update market"
 msgstr ""
@@ -6093,6 +6214,10 @@ msgstr ""
 msgid "More pages"
 msgstr "その他のページ"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Could not load Markets"
+msgstr "マーケットを読み込めませんでした"
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
 msgstr "チェッカーが見つかりません"
@@ -6118,6 +6243,7 @@ msgstr "送料返金済み"
 
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to create option in group \"{0}\""
 msgstr ""
 
@@ -6131,6 +6257,10 @@ msgstr "新しい在庫ロケーション"
 
 #~ msgid "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 #~ msgstr "失敗前に{successfulRefundCount}件の支払いが返金されました。詳細は注文履歴をご確認ください。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Enter a valid amount of zero or more."
+msgstr "0 以上の有効な金額を入力してください。"
 
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
@@ -6221,18 +6351,27 @@ msgstr "パスワードが一致しません"
 msgid "Pick a date and time"
 msgstr "日時を選択"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Some prices and the variant changes are unsaved."
+msgstr "一部の価格とバリエーションの変更は未保存です。"
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
-msgstr ""
+msgstr "価格未設定"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Add price"
-msgstr ""
+msgstr "価格を追加"
 
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This field is invalid"
@@ -6274,6 +6413,10 @@ msgstr "注文を選択"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
 msgstr "オプション、価格、在庫を指定して新しい商品バリエーションを作成"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "List settings unavailable in this scope."
+msgstr "現在の範囲では価格表の設定を利用できません。"
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Private facets are not visible in the shop"
@@ -6345,6 +6488,10 @@ msgstr "税合計"
 msgid "Draft order status"
 msgstr "下書き注文のステータス"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Expired"
+msgstr "期限切れ"
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
@@ -6413,6 +6560,10 @@ msgstr ""
 #: src/lib/components/shared/currency-selector.tsx
 #~ msgid "Search currencies..."
 #~ msgstr "通貨を検索..."
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Some prices are unsaved."
+msgstr "一部の価格は未保存です。"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
@@ -6533,6 +6684,10 @@ msgstr ""
 msgid "Unsaved view"
 msgstr "未保存のビュー"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Discard price"
+msgstr "価格を破棄"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select facet value"
 msgstr "ファセット値を選択"
@@ -6599,9 +6754,10 @@ msgstr "顧客グループの作成に失敗しました"
 #~ msgid "stock locations"
 #~ msgstr "在庫ロケーション"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 msgid "No results found."
-msgstr ""
+msgstr "結果が見つかりませんでした。"
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
@@ -6953,7 +7109,6 @@ msgstr "{0, plural, other {# 件のプロパティ}}"
 #~ msgstr "レイアウトを編集"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Base"
 msgstr ""
 
@@ -7341,6 +7496,10 @@ msgstr ""
 msgid "Tags"
 msgstr "タグ"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Remove price"
+msgstr "価格を削除"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"
 msgstr ""
@@ -7562,6 +7721,10 @@ msgstr "スケジュールパターン"
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Show granted only"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Could not load prices"
+msgstr "価格を読み込めませんでした"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
@@ -7798,7 +7961,6 @@ msgstr "クーポンコードを削除しました"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -7900,6 +8062,10 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "ビューを削除しました"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{value}% off"
+msgstr "{value}% 引き"
+
 #~ msgid "Option group {0}"
 #~ msgstr "オプショングループ{0}"
 
@@ -7963,6 +8129,10 @@ msgstr "ファセット値の更新に失敗しました"
 
 #~ msgid "Remove group"
 #~ msgstr "グループを削除"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Discard price changes"
+msgstr "価格の変更を破棄"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Nothing to sell"
@@ -8085,6 +8255,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Ended {0} impersonation sessions"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Edit shared price"
+msgstr "共有価格を編集"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Sets the stock level at which a variant is considered to be out of stock in this Store. Using a negative value enables backorder support. Product variants can override this."
@@ -8263,6 +8437,11 @@ msgstr "リンクURL"
 msgid "Roles"
 msgstr "ロール"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Could not load price lists"
+msgstr "価格表を読み込めませんでした"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Additional payment required"
 msgstr "追加の支払いが必要です"
@@ -8417,6 +8596,7 @@ msgstr ""
 msgid "ID"
 msgstr "ID"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/lib/components/shared/error-page.tsx
 #: src/lib/components/shared/error-page.tsx
 msgid "Access denied"
@@ -8475,6 +8655,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
 msgstr "{selectedCount}件選択中"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Enter a discount above 0 and up to 100%."
+msgstr "0 より大きく 100% 以下の割引率を入力してください。"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
@@ -8544,6 +8728,10 @@ msgstr "Vendureへようこそ"
 msgid "Shipping Methods"
 msgstr "配送方法"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "% off"
+msgstr "% 引き"
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxRefundable} refundable)"
 msgstr "({maxRefundable} 返金可能)"
@@ -8557,8 +8745,8 @@ msgstr ""
 #~ msgstr "オプショングループ"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Prices in other price lists"
-msgstr ""
+#~ msgid "Prices in other price lists"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
@@ -8639,9 +8827,9 @@ msgstr "パスワードリセットをリクエストしました"
 msgid "Show JSON"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Price list"
-msgstr ""
+msgstr "価格表"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Add tags..."
@@ -9293,6 +9481,12 @@ msgstr "パスワードをお忘れですか？"
 msgid "Clear selection on this page"
 msgstr "このページの選択を解除"
 
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Read only"
+msgstr "読み取り専用"
+
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
 msgstr "選択した状態に遷移"
@@ -9323,6 +9517,10 @@ msgstr "{total} 件中 {selected} 件を選択"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "The server did not confirm every price."
+msgstr "一部の価格をサーバーで確認できませんでした。"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -9496,10 +9694,9 @@ msgstr "{entityName} IDを入力"
 msgid "Tax category"
 msgstr "税カテゴリ"
 
-#. placeholder {0}: entries.length
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
-msgid "Showing {0} of {totalItems} prices."
-msgstr ""
+#~ msgid "Showing {0} of {totalItems} prices."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
@@ -9709,6 +9906,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update verified"
 msgstr "メールアドレスの更新を確認しました"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+msgid "Tax estimate unavailable"
+msgstr "税額を見積もれません"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Tax and zones"
@@ -9990,6 +10191,10 @@ msgstr "中程度の日付"
 msgid "Invalid number"
 msgstr "無効な数値"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Discounts use the base price’s tax basis"
+msgstr "割引には基本価格と同じ課税方式が適用されます"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "You haven't saved any views yet."
 msgstr "まだビューを保存していません。"
@@ -10115,6 +10320,10 @@ msgstr ""
 msgid "Clear"
 msgstr "クリア"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Override for this variant"
+msgstr "このバリエーションの価格を上書き"
+
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Orders Summary"
 msgstr "注文サマリー"
@@ -10160,6 +10369,10 @@ msgstr "エラーメッセージ"
 #~ msgid "Add stock level for another location"
 #~ msgstr "別のロケーションの在庫レベルを追加"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Cancel price changes"
+msgstr "価格の変更をキャンセル"
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Delete Address"
 msgstr "住所を削除"
@@ -10193,8 +10406,9 @@ msgid "Edit Address"
 msgstr "住所を編集"
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Edit custom fields"
-msgstr ""
+msgstr "カスタムフィールドを編集"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #~ msgid "Failed to remove facet from channel: {message}"
@@ -10312,8 +10526,8 @@ msgid "Saving..."
 msgstr "保存中..."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-msgid "<0/> including {taxRate}% tax"
-msgstr ""
+#~ msgid "<0/> including {taxRate}% tax"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
@@ -10508,6 +10722,10 @@ msgstr ""
 msgid "You don't have permission to view global language settings"
 msgstr "グローバル言語設定を表示する権限がありません"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Return to the previous scope to finish your price changes."
+msgstr "価格の変更を完了するには元の範囲に戻ってください。"
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "None means every Market of the Store."
 msgstr ""
@@ -10529,9 +10747,10 @@ msgid "Remove option group {name}"
 msgstr "オプショングループ{name}を削除"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Minimum quantity"
-msgstr ""
+msgstr "最小数量"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
@@ -10557,6 +10776,7 @@ msgstr "課税標準"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -10744,8 +10964,9 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Fixed price"
-msgstr ""
+msgstr "固定価格"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
 msgid "Add location"
