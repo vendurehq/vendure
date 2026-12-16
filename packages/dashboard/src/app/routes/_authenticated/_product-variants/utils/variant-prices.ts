@@ -1,7 +1,11 @@
 import { formatMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 
-import type { PriceStores, VariantPriceEntry, VariantPriceList } from '../../_price-lists/hooks/use-variant-price-lists.js';
+import type {
+    PriceStores,
+    VariantPriceEntry,
+    VariantPriceList,
+} from '../../_price-lists/hooks/use-variant-price-lists.js';
 import {
     canEditPriceList,
     GLOBAL_DEFAULT_CODE_PREFIX,
@@ -23,14 +27,22 @@ export function priceKey(row: PriceRow) {
 }
 
 export function isSharedDefault(list: VariantPriceList) {
-    return !list.isBase && list.owner?.kind === 'GLOBAL' &&
-        list.code === GLOBAL_DEFAULT_CODE_PREFIX + list.currencyCode.toLowerCase();
+    return (
+        !list.isBase &&
+        list.owner?.kind === 'GLOBAL' &&
+        list.code === GLOBAL_DEFAULT_CODE_PREFIX + list.currencyCode.toLowerCase()
+    );
 }
 
 export function comparePrices(a: VariantPriceList, b: VariantPriceList) {
-    const rank = (list: VariantPriceList) => isSharedDefault(list) ? 0 : list.isBase ? 1 : 2;
-    return a.currencyCode.localeCompare(b.currencyCode) || rank(a) - rank(b) ||
-        b.priority - a.priority || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+    const rank = (list: VariantPriceList) => (isSharedDefault(list) ? 0 : list.isBase ? 1 : 2);
+    return (
+        a.currencyCode.localeCompare(b.currencyCode) ||
+        rank(a) - rank(b) ||
+        b.priority - a.priority ||
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id)
+    );
 }
 
 export function priceValue(entry: VariantPriceEntry, precision: number) {
@@ -56,23 +68,37 @@ export function parsePrice(row: PriceRow, precision: number, toMinorUnits: (pric
 }
 
 /** A Seller may also price a Store product it lists. Don't assume that listing exists. */
-export function canPriceProduct(list: VariantPriceList, product: PriceListOwner | null | undefined, stores?: PriceStores) {
+export function canPriceProduct(
+    list: VariantPriceList,
+    product: PriceListOwner | null | undefined,
+    stores?: PriceStores,
+) {
     if (!list.owner || !product) {
         return false;
     }
     if (product.kind === 'STORE' && list.owner.kind === 'SELLER') {
-        return !!stores?.items.some(item => item.sellerListings.some(offer => offer.sellerId === list.owner?.sellerId));
+        return !!stores?.items.some(item =>
+            item.sellerListings.some(offer => offer.sellerId === list.owner?.sellerId),
+        );
     }
-    return product.kind === 'GLOBAL' || (product.kind === list.owner.kind &&
-        (product.kind === 'STORE' ? product.storeId === list.owner.storeId : product.sellerId === list.owner.sellerId));
+    return (
+        product.kind === 'GLOBAL' ||
+        (product.kind === list.owner.kind &&
+            (product.kind === 'STORE'
+                ? product.storeId === list.owner.storeId
+                : product.sellerId === list.owner.sellerId))
+    );
 }
 
 export function readableList(list: VariantPriceList, scope: DashboardScope | undefined) {
     if (!scope || !list.owner) {
         return false;
     }
-    return scope.kind === 'GLOBAL' || (scope.kind === 'STORE' && list.owner.kind === 'GLOBAL') ||
-        canEditPriceList(list.owner, scope, false);
+    return (
+        scope.kind === 'GLOBAL' ||
+        (scope.kind === 'STORE' && list.owner.kind === 'GLOBAL') ||
+        canEditPriceList(list.owner, scope, false)
+    );
 }
 
 export interface PriceAccess {
@@ -98,7 +124,11 @@ export function priceTarget(list: VariantPriceList, quantity: number, access: Pr
     if (local && access.updateLists && access.scope) {
         return { kind: 'list', scope: access.scope } as const;
     }
-    if (quantity !== 1 || (!list.isBase && !isSharedDefault(list)) || !canPriceProduct(list, access.product)) {
+    if (
+        quantity !== 1 ||
+        (!list.isBase && !isSharedDefault(list)) ||
+        !canPriceProduct(list, access.product)
+    ) {
         return;
     }
     // On a global product the variant mutation targets a Store or the global
@@ -107,32 +137,71 @@ export function priceTarget(list: VariantPriceList, quantity: number, access: Pr
         return;
     }
     if (access.globalProducts || (local && access.updateProducts)) {
-        const scope = { kind: owner.kind, storeId: owner.storeId ?? undefined, sellerId: owner.sellerId ?? undefined };
+        const scope = {
+            kind: owner.kind,
+            storeId: owner.storeId ?? undefined,
+            sellerId: owner.sellerId ?? undefined,
+        };
         return { kind: 'variant', scope } as const;
     }
 }
 
-export function marketReach(list: VariantPriceList, stores: PriceStores | undefined, global: boolean, rows: PriceRow[] = []) {
+export function marketReach(
+    list: VariantPriceList,
+    stores: PriceStores | undefined,
+    global: boolean,
+    rows: PriceRow[] = [],
+) {
     const owner = list.owner;
-    const copies = new Set(isSharedDefault(list) ? rows.flatMap(row =>
-        row.list.isBase && row.minQuantity === 1 && row.list.currencyCode === list.currencyCode &&
-        !row.remove && row.list.owner?.storeId ? [row.list.owner.storeId] : [],
-    ) : []);
-    const visible = stores?.items.flatMap(({store, status, sellerListings}) => {
-        if (owner?.kind === 'SELLER') {
-            return sellerListings.some(offer => offer.status === 'APPROVED' && offer.sellerId === owner.sellerId) ? [store] : [];
-        }
-        return status === 'LISTED' && !copies.has(store.id) &&
-            (owner?.kind === 'GLOBAL' || owner?.storeId === store.id) ? [store] : [];
-    }) ?? [];
-    const names = visible.flatMap(store => store.markets.items.filter(market =>
-        market.currencyCode === list.currencyCode && (!list.marketIds.length || list.marketIds.includes(market.id)),
-    ).map(market => visible.length > 1 ? `${store.code} · ${market.code}` : market.code));
+    const copies = new Set(
+        isSharedDefault(list)
+            ? rows.flatMap(row =>
+                  row.list.isBase &&
+                  row.minQuantity === 1 &&
+                  row.list.currencyCode === list.currencyCode &&
+                  !row.remove &&
+                  row.list.owner?.storeId
+                      ? [row.list.owner.storeId]
+                      : [],
+              )
+            : [],
+    );
+    const visible =
+        stores?.items.flatMap(({ store, status, sellerListings }) => {
+            if (owner?.kind === 'SELLER') {
+                return sellerListings.some(
+                    offer => offer.status === 'APPROVED' && offer.sellerId === owner.sellerId,
+                )
+                    ? [store]
+                    : [];
+            }
+            return status === 'LISTED' &&
+                !copies.has(store.id) &&
+                (owner?.kind === 'GLOBAL' || owner?.storeId === store.id)
+                ? [store]
+                : [];
+        }) ?? [];
+    const names = visible.flatMap(store =>
+        store.markets.items
+            .filter(
+                market =>
+                    market.currencyCode === list.currencyCode &&
+                    (!list.marketIds.length || list.marketIds.includes(market.id)),
+            )
+            .map(market => (visible.length > 1 ? `${store.code} · ${market.code}` : market.code)),
+    );
     const complete = list.marketIds.length
         ? names.length === list.marketIds.length
-        : visible.length > 0 && visible.every(store => store.markets.items.length === store.markets.totalItems) &&
+        : visible.length > 0 &&
+          visible.every(store => store.markets.items.length === store.markets.totalItems) &&
           (owner?.kind === 'STORE' || (global && stores?.items.length === stores?.totalItems));
     return { names, complete };
+}
+
+// A migration or retired currency can leave a Store base list behind. A
+// positive currency match is needed before we suggest filling a gap.
+export function needsBasePrice(list: VariantPriceList, stores: PriceStores | undefined) {
+    return list.isBase && marketReach(list, stores, false).names.length > 0;
 }
 
 export function inheritedPrice(list: VariantPriceList, rows: PriceRow[]) {
@@ -141,9 +210,15 @@ export function inheritedPrice(list: VariantPriceList, rows: PriceRow[]) {
     }
     // BasePriceService.getPrices uses the reserved code for the catalog fallback.
     // Other public lists may affect a buyer's price but never supply this default.
-    return rows.find(row =>
-        row.minQuantity === 1 && !row.remove && row.list.currencyCode === list.currencyCode &&
-        isSharedDefault(row.list) && row.list.enabled && !row.list.marketIds.length &&
-        !row.list.validFrom && !row.list.validUntil,
+    return rows.find(
+        row =>
+            row.minQuantity === 1 &&
+            !row.remove &&
+            row.list.currencyCode === list.currencyCode &&
+            isSharedDefault(row.list) &&
+            row.list.enabled &&
+            !row.list.marketIds.length &&
+            !row.list.validFrom &&
+            !row.list.validUntil,
     );
 }

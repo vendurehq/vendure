@@ -1,7 +1,12 @@
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { OwnerLabel } from '@/vdb/components/shared/owner-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/vdb/components/ui/dropdown-menu.js';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/vdb/components/ui/dropdown-menu.js';
 import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
@@ -20,8 +25,21 @@ import { MoreHorizontal, Tags, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Controller } from 'react-hook-form';
 
-import { usePriceAudiences, usePriceOptions, type VariantPriceList } from '../../_price-lists/hooks/use-variant-price-lists.js';
-import { canPriceProduct, comparePrices, inheritedPrice, isSharedDefault, marketReach, priceKey, readableList } from '../utils/variant-prices.js';
+import {
+    usePriceAudiences,
+    usePriceOptions,
+    type VariantPriceList,
+} from '../../_price-lists/hooks/use-variant-price-lists.js';
+import {
+    canPriceProduct,
+    comparePrices,
+    inheritedPrice,
+    isSharedDefault,
+    marketReach,
+    needsBasePrice,
+    priceKey,
+    readableList,
+} from '../utils/variant-prices.js';
 
 import { AddVariantPrice } from './add-variant-price.js';
 import type { VariantPriceEditor } from './use-variant-price-editor.js';
@@ -34,18 +52,34 @@ export function VariantPriceListsAnchor(_props: Readonly<Pick<PageBlockProps, 'c
 function ListStatus({ list }: Readonly<{ list: VariantPriceList }>) {
     const { formatDate } = useLocalFormat();
     if (!list.enabled) {
-        return <StatusBadge tone={commonStates.disabled.tone}><Trans>Disabled</Trans></StatusBadge>;
+        return (
+            <StatusBadge tone={commonStates.entries.disabled.tone}>
+                <Trans>Disabled</Trans>
+            </StatusBadge>
+        );
     }
     if (list.validFrom && Date.parse(list.validFrom) > Date.now()) {
-        return <StatusBadge tone={commonStates.pending.tone} icon={false}><Trans>Scheduled for {formatDate(list.validFrom)}</Trans></StatusBadge>;
+        return (
+            <StatusBadge tone={commonStates.entries.pending.tone} icon={false}>
+                <Trans>Scheduled for {formatDate(list.validFrom)}</Trans>
+            </StatusBadge>
+        );
     }
     if (list.validUntil && Date.parse(list.validUntil) <= Date.now()) {
-        return <StatusBadge tone={commonStates.expired.tone}><Trans>Expired</Trans></StatusBadge>;
+        return (
+            <StatusBadge tone={commonStates.entries.expired.tone}>
+                <Trans>Expired</Trans>
+            </StatusBadge>
+        );
     }
     return null;
 }
 
-function PriceField({ editor, index, shared }: Readonly<{ editor: VariantPriceEditor; index: number; shared: boolean }>) {
+function PriceField({
+    editor,
+    index,
+    shared,
+}: Readonly<{ editor: VariantPriceEditor; index: number; shared: boolean }>) {
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
     const [editing, setEditing] = useState(false);
@@ -57,12 +91,15 @@ function PriceField({ editor, index, shared }: Readonly<{ editor: VariantPriceEd
     const locked = shared && !!row.id && !editing;
     const fieldId = `variant-price-${index}`;
     const label = percent ? t`Percentage off` : t`Price`;
-    const store = editor.context.stores.data?.items.find(item => item.store.id === list.owner?.storeId)?.store;
+    const store = editor.context.stores.data?.items.find(
+        item => item.store.id === list.owner?.storeId,
+    )?.store;
     const name = t`${label} for ${list.name} (${store?.code ?? list.code}, ${list.currencyCode}), quantity ${minQuantity}`;
     const failed = editor.failed.get(priceKey(row));
     const inherited = row.remove && minQuantity === 1 && inheritedPrice(list, editor.rows);
     const fallback = inherited ? editor.amount(inherited) : undefined;
-    const update = (remove: boolean) => editor.form.setValue(`rows.${index}.remove`, remove, { shouldDirty: true, shouldValidate: true });
+    const update = (remove: boolean) =>
+        editor.form.setValue(`rows.${index}.remove`, remove, { shouldDirty: true, shouldValidate: true });
     const { setFocus } = editor.form;
     useEffect(() => {
         if (editing || !row.id) setFocus(`rows.${index}.value`, { shouldSelect: true });
@@ -73,8 +110,15 @@ function PriceField({ editor, index, shared }: Readonly<{ editor: VariantPriceEd
             {row.remove ? (
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     <Trans>Remove at quantity {minQuantity} on update.</Trans>
-                    {inherited && fallback != null && <Trans>The catalog will inherit {formatCurrency(fallback, list.currencyCode)} from {inherited.list.name}.</Trans>}
-                    <Button type="button" size="sm" variant="outline" onClick={() => update(false)}><Trans>Undo</Trans></Button>
+                    {inherited && fallback != null && (
+                        <Trans>
+                            The catalog will inherit {formatCurrency(fallback, list.currencyCode)} from{' '}
+                            {inherited.list.name}.
+                        </Trans>
+                    )}
+                    <Button type="button" size="sm" variant="outline" onClick={() => update(false)}>
+                        <Trans>Undo</Trans>
+                    </Button>
                 </div>
             ) : (
                 <Field data-invalid={value === undefined || !!failed || undefined}>
@@ -85,52 +129,124 @@ function PriceField({ editor, index, shared }: Readonly<{ editor: VariantPriceEd
                     <div className="flex items-center gap-2">
                         {!allowed || locked ? (
                             <output id={fieldId} className="text-sm font-medium tabular-nums">
-                                {value == null ? t`Missing price` : percent ? t`${value}% off` : formatCurrency(value, list.currencyCode)}
+                                {value == null
+                                    ? t`Missing price`
+                                    : percent
+                                      ? t`${value}% off`
+                                      : formatCurrency(value, list.currencyCode)}
                             </output>
                         ) : (
-                            <Controller control={editor.form.control} name={`rows.${index}.value`} render={({ field }) => (
-                                <OverriddenFormComponent
-                                    fieldName={`prices.${index}.price`}
-                                    field={{ ...field, name: `prices.${index}.price`, value, onChange: (next: number | null) => field.onChange(editor.formatValue(next, type)) }}
-                                >
-                                    <InputGroup>
-                                        <InputGroupInput {...field} id={fieldId} aria-label={name} inputMode="decimal" className="tabular-nums"
-                                            onBlur={() => {
-                                                if (value !== undefined) field.onChange(editor.formatValue(value, type));
-                                                field.onBlur();
-                                            }} />
-                                        <InputGroupAddon align="inline-end">{percent ? t`% off` : list.currencyCode}</InputGroupAddon>
-                                    </InputGroup>
-                                </OverriddenFormComponent>
-                            )} />
+                            <Controller
+                                control={editor.form.control}
+                                name={`rows.${index}.value`}
+                                render={({ field }) => (
+                                    <OverriddenFormComponent
+                                        fieldName={`prices.${index}.price`}
+                                        field={{
+                                            ...field,
+                                            name: `prices.${index}.price`,
+                                            value,
+                                            onChange: (next: number | null) =>
+                                                field.onChange(editor.formatValue(next, type)),
+                                        }}
+                                    >
+                                        <InputGroup>
+                                            <InputGroupInput
+                                                {...field}
+                                                id={fieldId}
+                                                aria-label={name}
+                                                inputMode="decimal"
+                                                className="tabular-nums"
+                                                onBlur={() => {
+                                                    if (value !== undefined)
+                                                        field.onChange(editor.formatValue(value, type));
+                                                    field.onBlur();
+                                                }}
+                                            />
+                                            <InputGroupAddon align="inline-end">
+                                                {percent ? t`% off` : list.currencyCode}
+                                            </InputGroupAddon>
+                                        </InputGroup>
+                                    </OverriddenFormComponent>
+                                )}
+                            />
                         )}
-                        {!allowed ? <span className="text-xs text-muted-foreground"><Trans>Read only</Trans></span> : locked ? (
-                            <Button type="button" size="sm" variant="outline" onClick={() => setEditing(true)}><Trans>Edit shared price</Trans></Button>
+                        {!allowed ? (
+                            <span className="text-xs text-muted-foreground">
+                                <Trans>Read only</Trans>
+                            </span>
+                        ) : locked ? (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setEditing(true)}
+                            >
+                                <Trans>Edit shared price</Trans>
+                            </Button>
                         ) : (
                             <DropdownMenu>
-                                <DropdownMenuTrigger render={<Button type="button" size="icon-sm" variant="ghost" aria-label={t`More for ${name}`} />}><MoreHorizontal /></DropdownMenuTrigger>
+                                <DropdownMenuTrigger
+                                    render={
+                                        <Button
+                                            type="button"
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            aria-label={t`More for ${name}`}
+                                        />
+                                    }
+                                >
+                                    <MoreHorizontal />
+                                </DropdownMenuTrigger>
                                 <DropdownMenuContent>
-                                    <DropdownMenuItem variant="destructive" onClick={() => row.id ? update(true) : editor.setRows(editor.rows.filter((_, i) => i !== index))}>
+                                    <DropdownMenuItem
+                                        variant="destructive"
+                                        onClick={() =>
+                                            row.id
+                                                ? update(true)
+                                                : editor.setRows(editor.rows.filter((_, i) => i !== index))
+                                        }
+                                    >
                                         {row.id ? <Trans>Remove price</Trans> : <Trans>Discard price</Trans>}
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
                         )}
                     </div>
-                    {value === undefined && <FieldError>{percent ? t`Enter a discount above 0 and up to 100%.` : t`Enter a valid amount of zero or more.`}</FieldError>}
+                    {value === undefined && (
+                        <FieldError>
+                            {percent
+                                ? t`Enter a discount above 0 and up to 100%.`
+                                : t`Enter a valid amount of zero or more.`}
+                        </FieldError>
+                    )}
                 </Field>
             )}
-            {failed && <FieldError><Trans>Not saved. {failed}</Trans></FieldError>}
+            {failed && (
+                <FieldError>
+                    <Trans>Not saved. {failed}</Trans>
+                </FieldError>
+            )}
             {!row.remove && editor.customFields.length > 0 && (
                 <Form {...editor.form}>
-                    <CustomFieldsForm entityType="PriceListEntry" control={editor.form.control} formPathPrefix={`rows.${index}`} disabled={!allowed || locked} />
+                    <CustomFieldsForm
+                        entityType="PriceListEntry"
+                        control={editor.form.control}
+                        formPathPrefix={`rows.${index}`}
+                        disabled={!allowed || locked}
+                    />
                 </Form>
             )}
         </div>
     );
 }
 
-function ListPrices({ list, editor, indexes, audiences }: Readonly<{
+function ListPrices({
+    list,
+    editor,
+    indexes,
+    audiences,
+}: Readonly<{
     list: VariantPriceList;
     editor: VariantPriceEditor;
     indexes: number[];
@@ -140,47 +256,93 @@ function ListPrices({ list, editor, indexes, audiences }: Readonly<{
     const { hasPermissions, hasGlobalPermissions } = usePermissions();
     const { formatCurrency } = useLocalFormat();
     const { context, rows } = editor;
-    const { names, complete } = marketReach(list, context.stores.data, hasGlobalPermissions(['ReadCatalog', 'ReadProduct']), rows);
+    const { names, complete } = marketReach(
+        list,
+        context.stores.data,
+        hasGlobalPermissions(['ReadCatalog', 'ReadProduct']),
+        rows,
+    );
     const shared = !complete || names.length > 1;
     const canLink = readableList(list, context.scope) && hasPermissions(['ReadCatalog', 'ReadPriceList']);
-    const entries = indexes.map(index => ({ row: rows[index], index }))
+    const entries = indexes
+        .map(index => ({ row: rows[index], index }))
         .sort((a, b) => a.row.minQuantity - b.row.minQuantity);
     const first = entries.find(({ row }) => row.minQuantity === 1);
-    const missing = list.isBase && !first;
-    const source = !first?.row.id && inheritedPrice(list, rows);
+    const missing = list.isBase && !first && names.length > 0;
+    const source = names.length > 0 && !first?.row.id && inheritedPrice(list, rows);
     const inherited = source ? editor.amount(source) : undefined;
     const adjustment = list.percentageAdjustment;
     const percentage = entries.some(({ row }) => row.type === 'PERCENTAGE_DISCOUNT') || adjustment != null;
     const fixed = !percentage || entries.some(({ row }) => row.type === 'FIXED_PRICE');
-    const audience = list.targets.map(({ type, targetId }) => {
-        if (type === 'public') return t`Public`;
-        if (type === 'customerGroup') return t`Customer group ${audiences.groups.get(targetId ?? '') ?? targetId}`;
-        if (type === 'customer') return t`Customer ${targetId}`;
-        if (type === 'salesChannel') return t`Sales channel ${audiences.channels.get(targetId ?? '') ?? targetId}`;
-        return `${type} ${targetId ?? ''}`;
-    }).join(', ');
+    const audience = list.targets
+        .map(({ type, targetId }) => {
+            if (type === 'public') return t`Public`;
+            if (type === 'customerGroup')
+                return t`Customer group ${audiences.groups.get(targetId ?? '') ?? targetId}`;
+            if (type === 'customer') return t`Customer ${targetId}`;
+            if (type === 'salesChannel')
+                return t`Sales channel ${audiences.channels.get(targetId ?? '') ?? targetId}`;
+            return `${type} ${targetId ?? ''}`;
+        })
+        .join(', ');
 
     return (
-        <section className="grid min-w-0 gap-3 @lg:grid-cols-2 @lg:gap-6 py-4 first:pt-0 last:pb-0" data-testid="variant-price-list">
+        <section
+            className="grid min-w-0 gap-3 @lg:grid-cols-2 @lg:gap-6 py-4 first:pt-0 last:pb-0"
+            data-testid="variant-price-list"
+        >
             <div className="min-w-0 space-y-1 text-sm break-words">
                 <div className="flex flex-wrap items-center gap-2 font-medium">
-                    {canLink ? <TextLink render={<Link to="/price-lists/$id" params={{ id: list.id }} />}>{list.name}</TextLink> : list.name}
+                    {canLink ? (
+                        <TextLink render={<Link to="/price-lists/$id" params={{ id: list.id }} />}>
+                            {list.name}
+                        </TextLink>
+                    ) : (
+                        list.name
+                    )}
                     <ListStatus list={list} />
                 </div>
                 <p className="text-foreground-secondary">
-                    {list.owner && <OwnerLabel owner={list.owner} globalLabel={isSharedDefault(list) ? t`Shared default` : t`Global`} />} · {audience}
+                    {list.owner && (
+                        <OwnerLabel
+                            owner={list.owner}
+                            globalLabel={isSharedDefault(list) ? t`Shared default` : t`Global`}
+                        />
+                    )}{' '}
+                    · {audience}
                 </p>
                 <p className="text-foreground-secondary">
-                    {names.length ? <Trans>Markets · {names.join(', ')}</Trans> : t`No matching Markets visible`}
+                    {names.length ? (
+                        <Trans>Markets · {names.join(', ')}</Trans>
+                    ) : complete ? (
+                        t`No matching Markets`
+                    ) : (
+                        t`Market coverage unknown`
+                    )}
                     {!complete && <Trans> · Check list settings for exact coverage.</Trans>}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                    {fixed && (list.pricesIncludeTax == null ? t`Tax basis varies by Market` : list.pricesIncludeTax ? t`Includes tax` : t`Excludes tax`)}
+                    {fixed &&
+                        (list.pricesIncludeTax == null
+                            ? t`Tax basis varies by Market`
+                            : list.pricesIncludeTax
+                              ? t`Includes tax`
+                              : t`Excludes tax`)}
                     {fixed && percentage && ' · '}
                     {percentage && <Trans>Discounts use the base price’s tax basis</Trans>}
                 </p>
-                {adjustment != null && <p>{adjustment < 0 ? t`${-adjustment}% markup across the list` : t`${adjustment}% off across the list`}</p>}
-                {!canLink && <p className="text-xs text-muted-foreground"><Trans>List settings unavailable in this scope.</Trans></p>}
+                {adjustment != null && (
+                    <p>
+                        {adjustment < 0
+                            ? t`${-adjustment}% markup across the list`
+                            : t`${adjustment}% off across the list`}
+                    </p>
+                )}
+                {!canLink && (
+                    <p className="text-xs text-muted-foreground">
+                        <Trans>List settings unavailable in this scope.</Trans>
+                    </p>
+                )}
             </div>
             <div className="min-w-0 space-y-3">
                 {(missing || source) && (
@@ -190,14 +352,28 @@ function ListPrices({ list, editor, indexes, audiences }: Readonly<{
                             : t`No ${list.currencyCode} base price at quantity one`}
                     </p>
                 )}
-                {(missing || (adjustment != null && !first)) && (
-                    editor.canEdit(list, 1)
-                        ? <Button type="button" size="sm" variant="outline" onClick={() => editor.add(list, 1)}>
-                            {adjustment != null ? t`Override for this variant` : source ? t`Set Store price` : t`Add ${list.currencyCode} price`}
-                          </Button>
-                        : <span className="text-sm text-muted-foreground"><Trans>Read only</Trans></span>
-                )}
-                {entries.map(({ row, index }) => <PriceField key={`${editor.revision}:${priceKey(row)}`} editor={editor} index={index} shared={shared} />)}
+                {(missing || (adjustment != null && !first)) &&
+                    (editor.canEdit(list, 1) ? (
+                        <Button type="button" size="sm" variant="outline" onClick={() => editor.add(list, 1)}>
+                            {adjustment != null
+                                ? t`Override for this variant`
+                                : source
+                                  ? t`Set Store price`
+                                  : t`Add ${list.currencyCode} price`}
+                        </Button>
+                    ) : (
+                        <span className="text-sm text-muted-foreground">
+                            <Trans>Read only</Trans>
+                        </span>
+                    ))}
+                {entries.map(({ row, index }) => (
+                    <PriceField
+                        key={`${editor.revision}:${priceKey(row)}`}
+                        editor={editor}
+                        index={index}
+                        shared={shared}
+                    />
+                ))}
             </div>
         </section>
     );
@@ -209,27 +385,60 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
     const { hasPermissions } = usePermissions();
     const { entries, canReadLists } = editor.context;
     const options = usePriceOptions(editor.context);
-    const audiences = usePriceAudiences(editor.context, editor.changedScope ? [] :
-        [...editor.rows.map(row => row.list), ...options.lists].filter(list => readableList(list, editor.context.scope)));
+    const audiences = usePriceAudiences(
+        editor.context,
+        editor.changedScope
+            ? []
+            : [...editor.rows.map(row => row.list), ...options.lists].filter(list =>
+                  readableList(list, editor.context.scope),
+              ),
+    );
     const replaced = getDashboardPageBlocks(page.pageId ?? '').some(block => {
         const { blockId, order } = block.location.position;
         const permissions = block.requiresPermission ?? [];
-        return blockId === 'variant-price-lists' && order === 'replace' && !!block.component &&
-            (typeof block.shouldRender !== 'function' || block.shouldRender(page)) && hasPermissions(Array.isArray(permissions) ? permissions : [permissions]);
+        return (
+            blockId === 'variant-price-lists' &&
+            order === 'replace' &&
+            !!block.component &&
+            (typeof block.shouldRender !== 'function' || block.shouldRender(page)) &&
+            hasPermissions(Array.isArray(permissions) ? permissions : [permissions])
+        );
     });
     if (replaced) return null;
     if (editor.changedScope && editor.isDirty) {
-        return <ErrorState size="sm" title={t`Return to the previous scope to finish your price changes.`}>
-            <Button type="button" variant="outline" onClick={editor.cancel}><Trans>Discard price changes</Trans></Button>
-        </ErrorState>;
+        return (
+            <ErrorState size="sm" title={t`Return to the previous scope to finish your price changes.`}>
+                <Button type="button" variant="outline" onClick={editor.cancel}>
+                    <Trans>Discard price changes</Trans>
+                </Button>
+            </ErrorState>
+        );
     }
     if (entries.isError && !entries.data) {
-        return <ErrorState size="sm" icon={<TriangleAlert />} title={t`Could not load prices`} onRetry={() => void entries.refetch()} />;
+        return (
+            <ErrorState
+                size="sm"
+                icon={<TriangleAlert />}
+                title={t`Could not load prices`}
+                onRetry={() => void entries.refetch()}
+            />
+        );
     }
     if (editor.changedScope || entries.isLoading) return <LoadingState variant="spinner" />;
-    const listed = new Set(editor.context.stores.data?.items.filter(item => item.status === 'LISTED').map(item => item.store.id));
-    const byId = new Map(options.lists.filter(list => canPriceProduct(list, editor.access.product, editor.context.stores.data) &&
-        (list.owner?.kind !== 'STORE' || listed.has(list.owner.storeId!))).map(list => [list.id, list]));
+    const listed = new Set(
+        editor.context.stores.data?.items.filter(item => item.status === 'LISTED').map(item => item.store.id),
+    );
+    const byId = new Map(
+        options.lists
+            .filter(
+                list =>
+                    canPriceProduct(list, editor.access.product, editor.context.stores.data) &&
+                    (list.isBase
+                        ? needsBasePrice(list, editor.context.stores.data)
+                        : list.owner?.kind !== 'STORE' || listed.has(list.owner.storeId!)),
+            )
+            .map(list => [list.id, list]),
+    );
     const indexes = new Map<string, number[]>();
     editor.rows.forEach(({ list }, index) => {
         byId.set(list.id, list);
@@ -242,24 +451,73 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
     const canAdd = canReadLists && (editor.access.updateLists || editor.access.updateProducts);
 
     return (
-        <fieldset id="variant-price-lists" data-testid="variant-price-lists" className="min-w-0 space-y-4" disabled={editor.saving}>
-            {!lists.length && !options.isLoading && <EmptyState size="sm" icon={<Tags />} title={t`No prices for this variant`} />}
+        <fieldset
+            id="variant-price-lists"
+            data-testid="variant-price-lists"
+            className="min-w-0 space-y-4"
+            disabled={editor.saving}
+        >
+            {!lists.length && !options.isLoading && (
+                <EmptyState size="sm" icon={<Tags />} title={t`No prices for this variant`} />
+            )}
             <div className="divide-y">
                 {lists.map((list, i) => (
                     <div key={list.id} className="py-4 first:pt-0 last:pb-0">
-                        {multipleCurrencies && lists[i-1]?.currencyCode !== list.currencyCode && <h4 className="mb-3 text-sm font-medium">{list.currencyCode}</h4>}
-                        <ListPrices list={list} editor={editor} indexes={indexes.get(list.id) ?? []} audiences={audiences} />
+                        {multipleCurrencies && lists[i - 1]?.currencyCode !== list.currencyCode && (
+                            <h4 className="mb-3 text-style-card-title">{list.currencyCode}</h4>
+                        )}
+                        <ListPrices
+                            list={list}
+                            editor={editor}
+                            indexes={indexes.get(list.id) ?? []}
+                            audiences={audiences}
+                        />
                     </div>
                 ))}
             </div>
-            {(entries.isError || entries.data?.some(row => !row.priceList)) && <ErrorState size="sm" title={t`Some prices could not be displayed`} onRetry={() => void entries.refetch()} />}
-            {editor.context.stores.isError && <ErrorState size="sm" title={t`Could not load Markets`} onRetry={() => void editor.context.stores.refetch()} />}
-            {options.isError && <ErrorState size="sm" title={t`Could not load base prices and rules`} onRetry={() => void options.refetch()} />}
-            {options.hasNextPage && <Button type="button" variant="ghost" disabled={options.isFetching} onClick={() => void options.fetchNextPage()}><Trans>Show more base prices and rules</Trans></Button>}
+            {(entries.isError || entries.data?.some(row => !row.priceList)) && (
+                <ErrorState
+                    size="sm"
+                    title={t`Some prices could not be displayed`}
+                    onRetry={() => void entries.refetch()}
+                />
+            )}
+            {editor.context.stores.isError && (
+                <ErrorState
+                    size="sm"
+                    title={t`Could not load Markets`}
+                    onRetry={() => void editor.context.stores.refetch()}
+                />
+            )}
+            {options.isError && (
+                <ErrorState
+                    size="sm"
+                    title={t`Could not load base prices and rules`}
+                    onRetry={() => void options.refetch()}
+                />
+            )}
+            {options.hasNextPage && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={options.isFetching}
+                    onClick={() => void options.fetchNextPage()}
+                >
+                    <Trans>Show more base prices and rules</Trans>
+                </Button>
+            )}
             <div className="flex flex-wrap items-center gap-2">
                 {canAdd && <AddVariantPrice editor={editor} />}
-                {!canReadLists && <span className="text-sm text-muted-foreground"><Trans>Price list access is required to add prices.</Trans></span>}
-                {editor.isDirty && <Button type="button" variant="ghost" onClick={editor.cancel}><Trans>Cancel price changes</Trans></Button>}
+                {!canReadLists && (
+                    <span className="text-sm text-muted-foreground">
+                        <Trans>Price list access is required to add prices.</Trans>
+                    </span>
+                )}
+                {editor.isDirty && (
+                    <Button type="button" variant="ghost" onClick={editor.cancel}>
+                        <Trans>Cancel price changes</Trans>
+                    </Button>
+                )}
             </div>
         </fieldset>
     );

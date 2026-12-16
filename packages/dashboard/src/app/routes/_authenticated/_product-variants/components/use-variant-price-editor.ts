@@ -1,8 +1,12 @@
 import { formatMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
 import { getOperationVariablesFields } from '@/vdb/framework/document-introspection/get-document-structure.js';
-import { createFormSchemaFromFields, getDefaultValuesFromFields } from '@/vdb/framework/form-engine/form-schema-tools.js';
+import {
+    createFormSchemaFromFields,
+    getDefaultValuesFromFields,
+} from '@/vdb/framework/form-engine/form-schema-tools.js';
 import { deepEqual, transformRelationFields } from '@/vdb/framework/form-engine/utils.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
+import type { VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
@@ -23,7 +27,10 @@ import {
     variantPriceListEntriesQueryKey,
     type VariantPriceList,
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
-import { deletePriceListEntriesDocument, upsertPriceListEntriesDocument } from '../../_price-lists/price-lists.graphql.js';
+import {
+    deletePriceListEntriesDocument,
+    upsertPriceListEntriesDocument,
+} from '../../_price-lists/price-lists.graphql.js';
 import type { PriceListOwner } from '../../_price-lists/utils/price-list-input.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 import { parsePrice, priceKey, priceTarget, priceValue, type PriceRow } from '../utils/variant-prices.js';
@@ -48,7 +55,10 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
     const customFields = useCustomFieldConfig('PriceListEntry');
     const fields = useMemo(() => getOperationVariablesFields(upsertPriceListEntriesDocument, 'entries'), []);
     const schema = useMemo(() => {
-        const custom = createFormSchemaFromFields(fields.filter(field => field.name === 'customFields'), customFields);
+        const custom = createFormSchemaFromFields(
+            fields.filter(field => field.name === 'customFields'),
+            customFields,
+        );
         const row = z.custom<PriceRow>().superRefine((price, ctx) => {
             if (price.remove) return;
             const result = custom.safeParse(price);
@@ -58,7 +68,7 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
         });
         return z.object({ rows: z.array(row) });
     }, [fields, customFields]);
-    const form = useForm<{rows: PriceRow[]}>({
+    const form = useForm<{ rows: PriceRow[] }>({
         defaultValues: { rows: [] },
         mode: 'onChange',
         resolver: zodResolver(schema, undefined, { raw: true }),
@@ -69,7 +79,11 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
     const [saving, setSaving] = useState(false);
     const [failed, setFailed] = useState(new Map<string, string>());
     const original = useRef<PriceRow[]>([]);
-    const identity = JSON.stringify([id, ...context.listKey, access.globalLists ? null : getScopeKey(context.scope)]);
+    const identity = JSON.stringify([
+        id,
+        ...context.listKey,
+        access.globalLists ? null : getScopeKey(context.scope),
+    ]);
     const [loaded, setLoaded] = useState('');
     const { data } = context.entries;
 
@@ -79,18 +93,24 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
         if (!data || isDirty || saving || context.entries.isRefetchError) {
             return;
         }
-        original.current = data.flatMap(entry => entry.priceList ? [{
-            list: entry.priceList,
-            id: entry.id,
-            minQuantity: entry.minQuantity,
-            type: entry.type,
-            value: priceValue(entry, precision),
-            customFields: transformRelationFields(fields, entry).customFields ?? {},
-            remove: false,
-        }] : []);
+        original.current = data.flatMap(entry =>
+            entry.priceList
+                ? [
+                      {
+                          list: entry.priceList,
+                          id: entry.id,
+                          minQuantity: entry.minQuantity,
+                          type: entry.type,
+                          value: priceValue(entry, precision),
+                          customFields: transformRelationFields(fields, entry).customFields ?? {},
+                          remove: false,
+                      },
+                  ]
+                : [],
+        );
         form.reset({ rows: original.current });
         setLoaded(identity);
-        setFailed(previous => previous.size ? new Map() : previous);
+        setFailed(previous => (previous.size ? new Map() : previous));
     }, [data, fields, form, identity, isDirty, precision, saving, context.entries.isRefetchError]);
 
     const changedScope = loaded !== identity;
@@ -98,12 +118,16 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
     const formatValue = (value: number | null, type: PriceRow['type']) =>
         value == null ? '' : type === 'FIXED_PRICE' ? formatMoneyInputValue(value, precision) : String(value);
     const canEdit = (list: VariantPriceList, quantity: number) => !!priceTarget(list, quantity, access);
-    const valid = !isDirty || (!changedScope && isValid &&
-        rows.every(row => row.remove || amount(row) !== undefined));
-    const setRows = (next: PriceRow[]) => form.setValue('rows', next, { shouldDirty: true, shouldValidate: true });
+    const valid =
+        !isDirty || (!changedScope && isValid && rows.every(row => row.remove || amount(row) !== undefined));
+    const setRows = (next: PriceRow[]) =>
+        form.setValue('rows', next, { shouldDirty: true, shouldValidate: true });
 
     function add(list: VariantPriceList, minQuantity: number, type: PriceRow['type'] = 'FIXED_PRICE') {
-        if (!canEdit(list, minQuantity) || rows.some(row => row.list.id === list.id && row.minQuantity === minQuantity)) {
+        if (
+            !canEdit(list, minQuantity) ||
+            rows.some(row => row.list.id === list.id && row.minQuantity === minQuantity)
+        ) {
             return;
         }
         const defaults = getDefaultValuesFromFields(fields, undefined, customFields);
@@ -143,31 +167,64 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
                     if (!target || group.some(row => !canEdit(list, row.minQuantity))) {
                         throw new Error(t`You cannot edit this price.`);
                     }
-                    const headers = target.scope.kind === 'GLOBAL' ? WITHOUT_SCOPE_HEADERS : getScopeHeaders(target.scope, uiConfig.api);
-                    const inputs = group.map(row => {
-                        const value = amount(row);
-                        const changed = !deepEqual(before.get(priceKey(row))?.customFields ?? {}, row.customFields);
-                        return {
-                            productVariantId: id,
-                            minQuantity: row.minQuantity,
-                            type: row.type,
-                            ...(row.type === 'FIXED_PRICE' ? { price: value } : { percentage: value }),
-                            ...(changed ? removeReadonlyAndLocalizedCustomFields({ customFields: row.customFields }, customFields) : {}),
-                        };
-                    });
+                    const headers =
+                        target.scope.kind === 'GLOBAL'
+                            ? WITHOUT_SCOPE_HEADERS
+                            : getScopeHeaders(target.scope, uiConfig.api);
+                    const inputs: VariablesOf<typeof upsertPriceListEntriesDocument>['entries'] = group.map(
+                        row => {
+                            const value = amount(row);
+                            const changed = !deepEqual(
+                                before.get(priceKey(row))?.customFields ?? {},
+                                row.customFields,
+                            );
+                            return {
+                                productVariantId: id,
+                                minQuantity: row.minQuantity,
+                                type: row.type,
+                                ...(row.type === 'FIXED_PRICE' ? { price: value } : { percentage: value }),
+                                ...(changed
+                                    ? removeReadonlyAndLocalizedCustomFields(
+                                          { customFields: row.customFields },
+                                          customFields,
+                                      )
+                                    : {}),
+                            };
+                        },
+                    );
                     if (target.kind === 'variant') {
                         const entry = remove ? before.get(priceKey(group[0]))! : group[0];
-                        const price = { currencyCode: list.currencyCode, price: amount(entry)!, delete: remove, customFields: inputs[0].customFields };
-                        await api.mutate(updateProductVariantDocument, { input: { id, prices: [price] } }, headers);
+                        const price = {
+                            currencyCode: list.currencyCode,
+                            price: amount(entry)!,
+                            delete: remove,
+                            customFields: inputs[0].customFields,
+                        };
+                        await api.mutate(
+                            updateProductVariantDocument,
+                            { input: { id, prices: [price] } },
+                            headers,
+                        );
                     } else if (remove) {
-                        const result = await api.mutate(deletePriceListEntriesDocument, {
-                            priceListId: list.id, ids: group.map(row => row.id!),
-                        }, headers);
+                        const result = await api.mutate(
+                            deletePriceListEntriesDocument,
+                            {
+                                priceListId: list.id,
+                                ids: group.map(row => row.id!),
+                            },
+                            headers,
+                        );
                         if (result.deletePriceListEntries.result !== 'DELETED') {
-                            throw new Error(result.deletePriceListEntries.message ?? t`Could not remove price.`);
+                            throw new Error(
+                                result.deletePriceListEntries.message ?? t`Could not remove price.`,
+                            );
                         }
                     } else {
-                        const result = await api.mutate(upsertPriceListEntriesDocument, { priceListId: list.id, entries: inputs }, headers);
+                        const result = await api.mutate(
+                            upsertPriceListEntriesDocument,
+                            { priceListId: list.id, entries: inputs },
+                            headers,
+                        );
                         if (result.upsertPriceListEntries.length !== group.length) {
                             throw new Error(t`The server did not confirm every price.`);
                         }
@@ -185,7 +242,10 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
                     void queryClient.invalidateQueries({ queryKey: priceListEntriesQueryKey(list.id) });
                 } catch (error) {
                     for (const row of group) {
-                        errors.set(priceKey(row), error instanceof Error ? error.message : t`Check this price and update again.`);
+                        errors.set(
+                            priceKey(row),
+                            error instanceof Error ? error.message : t`Check this price and update again.`,
+                        );
                     }
                 }
             }
@@ -199,10 +259,20 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
                 const unsaved = changes.filter(row => errors.has(priceKey(row)));
                 const drafts = new Map(saved);
                 for (const row of unsaved) drafts.set(priceKey(row), row);
-                setRows([...drafts.values()]);
-                toast.error(variantDirty ? t`Some prices and the variant changes are unsaved.` : t`Some prices are unsaved.`, {
-                    description: unsaved.map(row => t`${row.list.name} (${row.list.currencyCode}, quantity ${row.minQuantity})`).join(', '),
-                });
+                form.reset({ rows: [...drafts.values()] }, { keepDefaultValues: true });
+                toast.error(
+                    variantDirty
+                        ? t`Some prices and the variant changes are unsaved.`
+                        : t`Some prices are unsaved.`,
+                    {
+                        description: unsaved
+                            .map(
+                                row =>
+                                    t`${row.list.name} (${row.list.currencyCode}, quantity ${row.minQuantity})`,
+                            )
+                            .join(', '),
+                    },
+                );
             }
             await queryClient.invalidateQueries({ queryKey: variantPriceListEntriesQueryKey(id) });
             return !errors.size;
@@ -211,7 +281,26 @@ export function useVariantPriceEditor(id: string | undefined, product: PriceList
         }
     }
 
-    return { context, form, rows, revision, access, isDirty, saving, valid, failed, changedScope, amount, formatValue, canEdit, add, cancel, save, setRows, customFields };
+    return {
+        context,
+        form,
+        rows,
+        revision,
+        access,
+        isDirty,
+        saving,
+        valid,
+        failed,
+        changedScope,
+        amount,
+        formatValue,
+        canEdit,
+        add,
+        cancel,
+        save,
+        setRows,
+        customFields,
+    };
 }
 
 export type VariantPriceEditor = ReturnType<typeof useVariantPriceEditor>;

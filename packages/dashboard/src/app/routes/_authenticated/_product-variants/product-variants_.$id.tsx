@@ -237,16 +237,21 @@ function ProductVariantForm() {
         },
         onError: err => {
             toast.error(
-                creatingNewEntity ? t`Failed to create product variant` : pricesSaved.current
-                    ? t`Prices saved. Other variant changes are unsaved.`
-                    : t`Failed to update product variant`,
+                creatingNewEntity
+                    ? t`Failed to create product variant`
+                    : pricesSaved.current
+                      ? t`Prices saved. Other variant changes are unsaved.`
+                      : t`Failed to update product variant`,
                 {
                     description: err instanceof Error ? err.message : 'Unknown error',
                 },
             );
         },
     });
-    const priceEditor = useVariantPriceEditor(creatingNewEntity ? undefined : params.id, entity?.product.owner);
+    const priceEditor = useVariantPriceEditor(
+        creatingNewEntity ? undefined : params.id,
+        entity?.product.owner,
+    );
     // A variant is owned by its Product. Others may set its per-Store values: prices and stock.
     const { isReadOnly: baseReadOnly, owner } = useEditableBaseData(entity?.product.owner, [
         'UpdateCatalog',
@@ -369,9 +374,14 @@ function ProductVariantForm() {
             });
             return result?.createProductOption ?? null;
         } catch (err) {
-            toast.error(pricesSaved.current ? t`Prices saved. Could not create the option in "${group.name}". Other variant changes are unsaved.` : t`Failed to create option in group "${group.name}"`, {
-                description: err instanceof Error ? err.message : t`Unknown error`,
-            });
+            toast.error(
+                pricesSaved.current
+                    ? t`Prices saved. Could not create the option in "${group.name}". Other variant changes are unsaved.`
+                    : t`Failed to create option in group "${group.name}"`,
+                {
+                    description: err instanceof Error ? err.message : t`Unknown error`,
+                },
+            );
             return null;
         }
     };
@@ -419,9 +429,17 @@ function ProductVariantForm() {
 
     const { isDirty, isValid } = form.formState;
     const variantDirty = isDirty || optionsDirty;
-    const canSubmit = (variantDirty || priceEditor.isDirty) && isValid && priceEditor.valid &&
-        (!variantDirty || canUpdateVariant) && !(optionsDirty && anyOptionEmpty) && !duplicateOptionsError &&
-        !optionCreatePermissionError && !isPending && !isSavingOptions && !priceEditor.saving;
+    const canSubmit =
+        (variantDirty || priceEditor.isDirty) &&
+        isValid &&
+        priceEditor.valid &&
+        (!variantDirty || canUpdateVariant) &&
+        !(optionsDirty && anyOptionEmpty) &&
+        !duplicateOptionsError &&
+        !optionCreatePermissionError &&
+        !isPending &&
+        !isSavingOptions &&
+        !priceEditor.saving;
 
     // Single save path shared by the Update button and the form's native submit (Enter),
     // so Enter can never persist a state the Update button would refuse. Resolves each
@@ -658,7 +676,14 @@ function ProductVariantForm() {
                 {creatingNewEntity ? <Trans>New product variant</Trans> : (entity?.name ?? '')}
             </PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="save-button" requiresPermission={creatingNewEntity ? ['UpdateProduct', 'UpdateCatalog'] : ['UpdateProduct', 'UpdateCatalog', 'UpdatePriceList']}>
+                <ActionBarItem
+                    itemId="save-button"
+                    requiresPermission={
+                        creatingNewEntity
+                            ? ['UpdateProduct', 'UpdateCatalog']
+                            : ['UpdateProduct', 'UpdateCatalog', 'UpdatePriceList']
+                    }
+                >
                     <div className="flex items-center gap-4">
                         <Controller
                             control={form.control}
@@ -686,10 +711,7 @@ function ProductVariantForm() {
                                 </div>
                             )}
                         />
-                        <Button
-                            type="submit"
-                            disabled={!canSubmit}
-                        >
+                        <Button type="submit" disabled={!canSubmit}>
                             {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                         </Button>
                     </div>
@@ -766,87 +788,97 @@ function ProductVariantForm() {
                 />
 
                 <PageBlock column="main" blockId="price-and-tax" title={<Trans>Price and tax</Trans>}>
-                    {creatingNewEntity ? <div>
-                        {activePrices.map((price, displayIndex) => {
-                            // Find the actual index in the full prices array
-                            const actualIndex = prices?.indexOf(price) ?? displayIndex;
-                            const priceName = `prices.${actualIndex}.price` as const;
-                            return (
-                                <div key={price.currencyCode}>
-                                    <DetailFormGrid>
-                                        <FormFieldWrapper
-                                            control={form.control}
-                                            name={priceName}
-                                            label={
-                                                <>
-                                                    {basePriceLabel}{' '}
-                                                    <span className="uppercase text-muted-foreground">
-                                                        {price.currencyCode}
-                                                    </span>
-                                                </>
-                                            }
-                                            description={
-                                                <VariantPriceDetail
-                                                    priceIncludesTax={pricesIncludeTax}
-                                                    price={price.price}
-                                                    currencyCode={price.currencyCode ?? defaultCurrencyCode}
-                                                    taxCategoryId={taxCategoryId}
-                                                />
-                                            }
-                                            renderFormControl={false}
-                                            render={({ field }) => (
-                                                <div className="flex items-center gap-1">
-                                                    <div className="min-w-0 flex-1">
-                                                        {/* The id links the input to the label, as FormFieldWrapper does for a bare control. */}
-                                                        {applyControlProps(
-                                                            <MoneyInput
-                                                                {...field}
-                                                                currency={price.currencyCode}
-                                                                suffix={
-                                                                    pricesIncludeTax == null ? t`Tax basis unknown` : pricesIncludeTax
-                                                                        ? t`incl. tax`
-                                                                        : t`excl. tax`
+                    {creatingNewEntity ? (
+                        <div>
+                            {activePrices.map((price, displayIndex) => {
+                                // Find the actual index in the full prices array
+                                const actualIndex = prices?.indexOf(price) ?? displayIndex;
+                                const priceName = `prices.${actualIndex}.price` as const;
+                                return (
+                                    <div key={price.currencyCode}>
+                                        <DetailFormGrid>
+                                            <FormFieldWrapper
+                                                control={form.control}
+                                                name={priceName}
+                                                label={
+                                                    <>
+                                                        {basePriceLabel}{' '}
+                                                        <span className="uppercase text-muted-foreground">
+                                                            {price.currencyCode}
+                                                        </span>
+                                                    </>
+                                                }
+                                                description={
+                                                    <VariantPriceDetail
+                                                        priceIncludesTax={pricesIncludeTax}
+                                                        price={price.price}
+                                                        currencyCode={
+                                                            price.currencyCode ?? defaultCurrencyCode
+                                                        }
+                                                        taxCategoryId={taxCategoryId}
+                                                    />
+                                                }
+                                                renderFormControl={false}
+                                                render={({ field }) => (
+                                                    <div className="flex items-center gap-1">
+                                                        <div className="min-w-0 flex-1">
+                                                            {/* The id links the input to the label, as FormFieldWrapper does for a bare control. */}
+                                                            {applyControlProps(
+                                                                <MoneyInput
+                                                                    {...field}
+                                                                    currency={price.currencyCode}
+                                                                    suffix={
+                                                                        pricesIncludeTax == null
+                                                                            ? t`Tax basis unknown`
+                                                                            : pricesIncludeTax
+                                                                              ? t`incl. tax`
+                                                                              : t`excl. tax`
+                                                                    }
+                                                                />,
+                                                                { id: `field-${priceName}` },
+                                                            )}
+                                                        </div>
+                                                        {activePrices.length > 1 && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                onClick={() =>
+                                                                    handleRemoveCurrency(actualIndex)
                                                                 }
-                                                            />,
-                                                            { id: `field-${priceName}` },
+                                                                aria-label={t`Remove ${price.currencyCode} price`}
+                                                            >
+                                                                <Trash />
+                                                            </Button>
                                                         )}
                                                     </div>
-                                                    {activePrices.length > 1 && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            onClick={() => handleRemoveCurrency(actualIndex)}
-                                                            aria-label={t`Remove ${price.currencyCode} price`}
-                                                        >
-                                                            <Trash />
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            )}
+                                                )}
+                                            />
+                                            {/* The tax category is per variant, so it shows once, beside the first price. */}
+                                            {displayIndex === 0 && taxCategoryField}
+                                        </DetailFormGrid>
+                                        {/* Custom fields for ProductVariantPrice */}
+                                        <CustomFieldsForm
+                                            entityType="ProductVariantPrice"
+                                            control={form.control}
+                                            formPathPrefix={`prices.${actualIndex}`}
                                         />
-                                        {/* The tax category is per variant, so it shows once, beside the first price. */}
-                                        {displayIndex === 0 && taxCategoryField}
-                                    </DetailFormGrid>
-                                    {/* Custom fields for ProductVariantPrice */}
-                                    <CustomFieldsForm
-                                        entityType="ProductVariantPrice"
-                                        control={form.control}
-                                        formPathPrefix={`prices.${actualIndex}`}
-                                    />
-                                </div>
-                            );
-                        })}
-                        {activePrices.length === 0 && <DetailFormGrid>{taxCategoryField}</DetailFormGrid>}
-                        {unusedCurrencies.length ? (
-                            <AddCurrencyDropdown
-                                onCurrencySelect={handleAddCurrency}
-                                unusedCurrencies={unusedCurrencies}
-                            />
-                        ) : null}
-                    </div> : (
+                                    </div>
+                                );
+                            })}
+                            {activePrices.length === 0 && <DetailFormGrid>{taxCategoryField}</DetailFormGrid>}
+                            {unusedCurrencies.length ? (
+                                <AddCurrencyDropdown
+                                    onCurrencySelect={handleAddCurrency}
+                                    unusedCurrencies={unusedCurrencies}
+                                />
+                            ) : null}
+                        </div>
+                    ) : (
                         <div className="space-y-6">
-                            {!form.formState.isDirty && priceEditor.isDirty && <NavigationConfirmation form={priceEditor.form} />}
+                            {!form.formState.isDirty && priceEditor.isDirty && (
+                                <NavigationConfirmation form={priceEditor.form} />
+                            )}
                             <VariantPriceLists editor={priceEditor} />
                             <DetailFormGrid>{taxCategoryField}</DetailFormGrid>
                         </div>

@@ -51,7 +51,7 @@ const rates = [
 function render(taxRates?: typeof rates, priceIncludesTax = false) {
     const queryClient = new QueryClient();
     if (taxRates) {
-        queryClient.setQueryData([...TAX_RATES_QUERY_KEY, undefined], { taxRates: { items: taxRates } });
+        queryClient.setQueryDefaults(TAX_RATES_QUERY_KEY, { initialData: { taxRates: { items: taxRates } } });
     }
     return renderToStaticMarkup(
         <QueryClientProvider client={queryClient}>

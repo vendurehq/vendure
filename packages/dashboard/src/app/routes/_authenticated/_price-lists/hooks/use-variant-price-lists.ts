@@ -8,7 +8,11 @@ import { getScopeHeaders, getScopeKey } from '@/vdb/utils/scope.js';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
-import { priceListFragment, priceListListDocument, priceListSalesChannelsDocument } from '../price-lists.graphql.js';
+import {
+    priceListFragment,
+    priceListListDocument,
+    priceListSalesChannelsDocument,
+} from '../price-lists.graphql.js';
 
 const entryFragment = graphql(
     `
@@ -80,38 +84,61 @@ export type PriceStores = ResultOf<typeof marketsDocument>['productVariantStoreL
 const groupsDocument = graphql(`
     query VariantPriceGroups($options: CustomerGroupListOptions) {
         customerGroups(options: $options) {
-            items { id name }
+            items {
+                id
+                name
+            }
         }
     }
 `);
 
 // Resolve only the audience ids in view. Keep the ids when the role cannot
 // read those records. Individual customers' details stay on the list page.
-export function usePriceAudiences(context: ReturnType<typeof useVariantPriceLists>, lists: VariantPriceList[]) {
+export function usePriceAudiences(
+    context: ReturnType<typeof useVariantPriceLists>,
+    lists: VariantPriceList[],
+) {
     const { hasPermissions } = usePermissions();
     const { scope } = context;
     const headers = scope?.kind === 'GLOBAL' ? WITHOUT_SCOPE_HEADERS : getScopeHeaders(scope, uiConfig.api);
     const targets = lists.flatMap(list => list.targets);
-    const ids = (kind: string) => [...new Set(targets.flatMap(target =>
-        target.type === kind && target.targetId ? [target.targetId] : [],
-    ))].slice(0, 50);
+    const ids = (kind: string) =>
+        [
+            ...new Set(
+                targets.flatMap(target => (target.type === kind && target.targetId ? [target.targetId] : [])),
+            ),
+        ].slice(0, 50);
     const groups = ids('customerGroup');
     const channels = ids('salesChannel');
     const key = ['variantPriceAudiences', ...context.listKey, getScopeKey(scope)];
     const groupNames = useQuery({
         queryKey: [...key, 'groups', groups],
         enabled: !!scope && !!groups.length && hasPermissions(['ReadCustomer', 'ReadCustomerGroup']),
-        queryFn: async () => (await api.query(groupsDocument, {
-            options: { take: groups.length, filter: { id: { in: groups } } },
-        }, headers)).customerGroups.items,
+        queryFn: async () =>
+            (
+                await api.query(
+                    groupsDocument,
+                    {
+                        options: { take: groups.length, filter: { id: { in: groups } } },
+                    },
+                    headers,
+                )
+            ).customerGroups.items,
         placeholderData: undefined,
     });
     const channelNames = useQuery({
         queryKey: [...key, 'channels', channels],
         enabled: !!scope && !!channels.length && hasPermissions(['ReadSettings', 'ReadSalesChannel']),
-        queryFn: async () => (await api.query(priceListSalesChannelsDocument, {
-            options: { take: channels.length, filter: { id: { in: channels } } },
-        }, headers)).salesChannels.items,
+        queryFn: async () =>
+            (
+                await api.query(
+                    priceListSalesChannelsDocument,
+                    {
+                        options: { take: channels.length, filter: { id: { in: channels } } },
+                    },
+                    headers,
+                )
+            ).salesChannels.items,
         placeholderData: undefined,
     });
     return {
@@ -130,7 +157,11 @@ export async function loadVariantPrices(id: string, headers: HeadersInit) {
     const seen = new Set<string>();
     // The server adds the entry id as a tie-breaker, including across quantity breaks.
     for (;;) {
-        const { productVariant } = await api.query(document, { id, options: { skip: entries.length, take: 50 } }, headers);
+        const { productVariant } = await api.query(
+            document,
+            { id, options: { skip: entries.length, take: 50 } },
+            headers,
+        );
         const page = productVariant?.priceListEntries;
         if (!page || (!page.items.length && entries.length < page.totalItems)) {
             throw new Error('Incomplete variant price list');
@@ -155,9 +186,14 @@ export function useVariantPriceLists(productVariantId: string | undefined) {
     // Global access to some unrelated setting does not grant global product access.
     const global = hasGlobalPermissions(['ReadProduct', 'ReadCatalog']);
     const readScope = global ? { kind: 'GLOBAL' as const } : scope;
-    const headers = readScope?.kind === 'GLOBAL' ? WITHOUT_SCOPE_HEADERS : getScopeHeaders(readScope, uiConfig.api);
+    const headers =
+        readScope?.kind === 'GLOBAL' ? WITHOUT_SCOPE_HEADERS : getScopeHeaders(readScope, uiConfig.api);
     const identity = [user?.id, scopes, getScopeKey(readScope)];
-    const enabled = !!productVariantId && !isLoading && permissionsLoaded && !!readScope &&
+    const enabled =
+        !!productVariantId &&
+        !isLoading &&
+        permissionsLoaded &&
+        !!readScope &&
         (global || hasPermissions(['ReadProduct', 'ReadCatalog']));
     const entries = useQuery({
         queryKey: [...variantPriceListEntriesQueryKey(productVariantId), ...identity],
@@ -167,7 +203,9 @@ export function useVariantPriceLists(productVariantId: string | undefined) {
     });
     const stores = useQuery({
         queryKey: ['variantPriceMarkets', productVariantId, ...identity],
-        queryFn: async () => (await api.query(marketsDocument, { id: productVariantId! }, headers)).productVariantStoreListings,
+        queryFn: async () =>
+            (await api.query(marketsDocument, { id: productVariantId! }, headers))
+                .productVariantStoreListings,
         enabled,
         placeholderData: undefined,
     });
@@ -178,7 +216,10 @@ export function useVariantPriceLists(productVariantId: string | undefined) {
         stores,
         scope,
         canReadLists: globalLists || hasPermissions(readLists),
-        listHeaders: globalLists || scope?.kind === 'GLOBAL' ? WITHOUT_SCOPE_HEADERS : getScopeHeaders(scope, uiConfig.api),
+        listHeaders:
+            globalLists || scope?.kind === 'GLOBAL'
+                ? WITHOUT_SCOPE_HEADERS
+                : getScopeHeaders(scope, uiConfig.api),
         listKey: ['variantPriceOptions', ...identity, globalLists ? 'GLOBAL' : getScopeKey(scope)],
     };
 }
@@ -193,12 +234,18 @@ export function usePriceOptions(
         queryKey: [...context.listKey, search ?? null],
         initialPageParam: 0,
         queryFn: async ({ pageParam }) => {
-            const filter = search === undefined
-                ? { _or: [{ isBase: { eq: true } }, { percentageAdjustment: { isNull: false } }] }
-                : search
-                  ? { _or: [{ name: { contains: search } }, { code: { contains: search } }] }
-                  : undefined;
-            const options = { filter, skip: pageParam, take: 50, sort: { isBase: 'DESC', id: 'ASC' } } as const;
+            const filter =
+                search === undefined
+                    ? { _or: [{ isBase: { eq: true } }, { percentageAdjustment: { isNull: false } }] }
+                    : search
+                      ? { _or: [{ name: { contains: search } }, { code: { contains: search } }] }
+                      : undefined;
+            const options = {
+                filter,
+                skip: pageParam,
+                take: 50,
+                sort: { isBase: 'DESC', id: 'ASC' },
+            } as const;
             return (await api.query(priceListListDocument, { options }, context.listHeaders)).priceLists;
         },
         enabled: enabled && context.canReadLists && !!context.entries.data,

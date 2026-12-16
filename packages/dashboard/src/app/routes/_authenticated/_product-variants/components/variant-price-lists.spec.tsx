@@ -1,13 +1,19 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, screen, within } from '@testing-library/dom';
+import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { loadVariantPrices, type VariantPriceList } from '../../_price-lists/hooks/use-variant-price-lists.js';
-import { deletePriceListEntriesDocument, upsertPriceListEntriesDocument } from '../../_price-lists/price-lists.graphql.js';
+import {
+    loadVariantPrices,
+    type VariantPriceList,
+} from '../../_price-lists/hooks/use-variant-price-lists.js';
+import {
+    deletePriceListEntriesDocument,
+    upsertPriceListEntriesDocument,
+} from '../../_price-lists/price-lists.graphql.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 
 import { useVariantPriceEditor, type VariantPriceEditor } from './use-variant-price-editor.js';
@@ -34,9 +40,10 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({
         permissionsLoaded: true,
-        hasPermissions: (names: string[]) => role.productOnly
-            ? names.some(name => ['ReadProduct', 'UpdateProduct'].includes(name))
-            : role.update || names.some(name => name.startsWith('Read')),
+        hasPermissions: (names: string[]) =>
+            role.productOnly
+                ? names.some(name => ['ReadProduct', 'UpdateProduct'].includes(name))
+                : role.update || names.some(name => name.startsWith('Read')),
         hasGlobalPermissions: () => role.global,
     }),
 }));
@@ -46,17 +53,28 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
 vi.mock('@/vdb/hooks/use-server-config.js', () => ({
     useServerConfig: () => ({
         moneyStrategyPrecision: 2,
-        entityCustomFields: role.customFields ? [{
-            entityName: 'PriceListEntry',
-            customFields: [{ name: 'note', type: 'string', nullable: true }, { name: 'audit', type: 'string', readonly: true, nullable: true }],
-        }] : [],
+        entityCustomFields: role.customFields
+            ? [
+                  {
+                      entityName: 'PriceListEntry',
+                      customFields: [
+                          { name: 'note', type: 'string', nullable: true },
+                          { name: 'audit', type: 'string', readonly: true, nullable: true },
+                      ],
+                  },
+              ]
+            : [],
     }),
 }));
 vi.mock('@/vdb/components/shared/custom-fields-form.js', async () => {
     const { useFormContext } = await import('react-hook-form');
     return {
         CustomFieldsForm: ({ formPathPrefix, disabled }: { formPathPrefix: string; disabled: boolean }) => (
-            <input aria-label="Note" disabled={disabled} {...useFormContext().register(formPathPrefix + '.customFields.note')} />
+            <input
+                aria-label="Note"
+                disabled={disabled}
+                {...useFormContext().register(formPathPrefix + '.customFields.note')}
+            />
         ),
     };
 });
@@ -73,10 +91,22 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 const product = { kind: 'GLOBAL', storeId: null, sellerId: null } as const;
 const base: VariantPriceList = {
-    createdAt: '', updatedAt: '', id: 'base', name: 'Regular', code: 'base-eur', currencyCode: 'EUR',
-    owner: { kind: 'STORE', storeId: 'eu', sellerId: null }, marketIds: [], pricesIncludeTax: true,
-    targets: [{ type: 'public', targetId: null }], priority: 0, enabled: true, isBase: true,
-    validFrom: null, validUntil: null, percentageAdjustment: null,
+    createdAt: '',
+    updatedAt: '',
+    id: 'base',
+    name: 'Regular',
+    code: 'base-eur',
+    currencyCode: 'EUR',
+    owner: { kind: 'STORE', storeId: 'eu', sellerId: null },
+    marketIds: [],
+    pricesIncludeTax: true,
+    targets: [{ type: 'public', targetId: null }],
+    priority: 0,
+    enabled: true,
+    isBase: true,
+    validFrom: null,
+    validUntil: null,
+    percentageAdjustment: null,
 };
 const shared = { ...base, id: 'shared', name: 'Default', code: 'default-eur', owner: product, isBase: false };
 const local = { ...base, id: 'at', name: 'Austria', code: 'austria', marketIds: ['at'], isBase: false };
@@ -86,8 +116,13 @@ const markets = [
 ];
 function entry(priceList: VariantPriceList, price: number, minQuantity = 1) {
     return {
-        id: priceList.id + '-' + minQuantity, priceList, price, type: 'FIXED_PRICE', minQuantity,
-        percentage: null, customFields: { note: 'retained' },
+        id: priceList.id + '-' + minQuantity,
+        priceList,
+        price,
+        type: 'FIXED_PRICE',
+        minQuantity,
+        percentage: null,
+        customFields: { note: 'retained' },
     };
 }
 
@@ -99,12 +134,20 @@ describe('variant price editor', () => {
 
     beforeEach(() => {
         vi.resetAllMocks();
-        Object.assign(role, { global: true, update: true, storeId: 'eu', customFields: false, productOnly: false });
+        Object.assign(role, {
+            global: true,
+            update: true,
+            storeId: 'eu',
+            customFields: false,
+            productOnly: false,
+        });
         container = document.createElement('div');
         document.body.append(container);
         root = createRoot(container);
         client = new QueryClient({
-            defaultOptions: { queries: { retry: false, staleTime: Infinity, placeholderData: keepPreviousData } },
+            defaultOptions: {
+                queries: { retry: false, staleTime: Infinity, placeholderData: keepPreviousData },
+            },
         });
     });
 
@@ -122,7 +165,13 @@ describe('variant price editor', () => {
     async function render(entries: ReturnType<typeof entry>[], lists = [base], reach = markets) {
         const stores = {
             totalItems: 1,
-            items: [{ status: 'LISTED', sellerListings: [], store: { id: 'eu', code: 'Europe', markets: { totalItems: reach.length, items: reach } } }],
+            items: [
+                {
+                    status: 'LISTED',
+                    sellerListings: [],
+                    store: { id: 'eu', code: 'Europe', markets: { totalItems: reach.length, items: reach } },
+                },
+            ],
         };
         client.setQueryDefaults(['variantPriceListEntries'], { initialData: entries });
         client.setQueryDefaults(['variantPriceMarkets'], { initialData: stores });
@@ -137,7 +186,9 @@ describe('variant price editor', () => {
         await act(async () => {
             root.render(
                 <QueryClientProvider client={client}>
-                    <I18nProvider i18n={i18n}><Editor /></I18nProvider>
+                    <I18nProvider i18n={i18n}>
+                        <Editor />
+                    </I18nProvider>
                 </QueryClientProvider>,
             );
         });
@@ -164,7 +215,9 @@ describe('variant price editor', () => {
         await save(false);
         await enter(/Price for Regular/, '0');
         expect(editor.valid).toBe(true);
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Cancel price changes' })); });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Cancel price changes' }));
+        });
         expect(editor.isDirty).toBe(false);
         expect(screen.getByRole('textbox')).toHaveProperty('value', '100.00');
         expect(mutate).not.toHaveBeenCalled();
@@ -177,18 +230,24 @@ describe('variant price editor', () => {
         expect(section.textContent).toContain('DE, AT');
         expect(within(section).queryByRole('textbox')).toBeNull();
         expect(screen.getByText(/Catalog inherits .* from Default/)).toBeTruthy();
-        await act(async () => { fireEvent.click(within(section).getByRole('button', { name: 'Edit shared price' })); });
-        expect(within(section).getByRole('textbox')).toBe(document.activeElement);
+        await act(async () => {
+            fireEvent.click(within(section).getByRole('button', { name: 'Edit shared price' }));
+        });
+        await waitFor(() => expect(within(section).getByRole('textbox')).toBe(document.activeElement));
         await enter(/Price for Default/, '120');
         mutate.mockImplementationOnce(async () => {
             entries[0].price = 12000;
             return { upsertPriceListEntries: [{ id: entries[0].id }] };
         });
         await save();
-        expect(mutate).toHaveBeenCalledExactlyOnceWith(upsertPriceListEntriesDocument, {
-            priceListId: 'shared',
-            entries: [{ productVariantId: 'variant', minQuantity: 1, type: 'FIXED_PRICE', price: 12000 }],
-        }, { global: '1' });
+        expect(mutate).toHaveBeenCalledExactlyOnceWith(
+            upsertPriceListEntriesDocument,
+            {
+                priceListId: 'shared',
+                entries: [{ productVariantId: 'variant', minQuantity: 1, type: 'FIXED_PRICE', price: 12000 }],
+            },
+            { global: '1' },
+        );
         expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '109.00');
         expect(editor.isDirty).toBe(false);
     });
@@ -197,7 +256,9 @@ describe('variant price editor', () => {
         role.global = false;
         await render([entry(shared, 10000)]);
         expect(screen.queryByRole('button', { name: 'Edit shared price' })).toBeNull();
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Set Store price' })); });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Set Store price' }));
+        });
         const input = screen.getByRole('textbox', { name: /Price for Regular/ });
         expect(input).toHaveProperty('value', '');
         await enter(/Price for Regular/, '0');
@@ -213,12 +274,15 @@ describe('variant price editor', () => {
         await render(entries, [base], [markets[1]]);
         await enter(/Price for Regular/, '120');
         await enter(/Price for Austria/, '110');
-        mutate.mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'base-1' }] })
+        mutate
+            .mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'base-1' }] })
             .mockRejectedValueOnce(new Error('Invalid price'));
         await save(false);
         expect(screen.getByText(/Not saved. Invalid price/)).toBeTruthy();
         expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '110');
-        expect(error).toHaveBeenCalledWith(expect.anything(), { description: expect.stringContaining('Austria') });
+        expect(error).toHaveBeenCalledWith(expect.anything(), {
+            description: expect.stringContaining('Austria'),
+        });
         mutate.mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'at-1' }] });
         await save();
         expect(mutate.mock.calls.map(([, variables]) => variables.priceListId)).toEqual(['base', 'at', 'at']);
@@ -233,7 +297,9 @@ describe('variant price editor', () => {
         await act(async () => {
             editor.form.setValue('rows.0.customFields.audit', 'cannot change', { shouldDirty: true });
         });
-        await act(async () => { editor.add(wholesale, 10, 'PERCENTAGE_DISCOUNT'); });
+        await act(async () => {
+            editor.add(wholesale, 10, 'PERCENTAGE_DISCOUNT');
+        });
         await enter(/Percentage off.*quantity 10/, '20');
         mutate.mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'at-1' }, { id: 'at-10' }] });
         await save();
@@ -246,14 +312,25 @@ describe('variant price editor', () => {
 
     it('keeps a failed removal explicit and does not send zero or repeat the other tiers', async () => {
         await render([entry(local, 10900), entry(local, 9000, 10)], []);
-        await act(async () => { editor.form.setValue('rows.1.remove', true, { shouldDirty: true }); });
-        mutate.mockResolvedValueOnce({ deletePriceListEntries: { result: 'NOT_DELETED', message: 'In use' } });
+        await act(async () => {
+            editor.form.setValue('rows.1.remove', true, { shouldDirty: true });
+        });
+        mutate.mockResolvedValueOnce({
+            deletePriceListEntries: { result: 'NOT_DELETED', message: 'In use' },
+        });
         await save(false);
-        expect(mutate).toHaveBeenCalledExactlyOnceWith(deletePriceListEntriesDocument, {
-            priceListId: 'at', ids: ['at-10'],
-        }, { global: '1' });
+        expect(mutate).toHaveBeenCalledExactlyOnceWith(
+            deletePriceListEntriesDocument,
+            {
+                priceListId: 'at',
+                ids: ['at-10'],
+            },
+            { global: '1' },
+        );
         expect(screen.getByText(/Not saved. In use/)).toBeTruthy();
-        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Undo' })); });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+        });
         expect(editor.isDirty).toBe(false);
     });
 
@@ -279,10 +356,27 @@ describe('variant price editor', () => {
         await enter(/Price for Regular/, '120');
         mutate.mockResolvedValueOnce({ updateProductVariants: [{ id: 'variant' }] });
         await save();
-        expect(mutate).toHaveBeenCalledExactlyOnceWith(updateProductVariantDocument, {
-            input: { id: 'variant', prices: [{ currencyCode: 'EUR', price: 12000, delete: false }] },
-        }, expect.anything());
+        expect(mutate).toHaveBeenCalledExactlyOnceWith(
+            updateProductVariantDocument,
+            {
+                input: { id: 'variant', prices: [{ currencyCode: 'EUR', price: 12000, delete: false }] },
+            },
+            expect.anything(),
+        );
         expect(Object.values(mutate.mock.calls[0][2])).toEqual(['eu']);
+    });
+
+    it('retains a retired currency tier without suggesting a missing regular price for it', async () => {
+        const retired = { ...base, id: 'legacy', name: 'Legacy prices', currencyCode: 'USD' as const };
+        await render([entry(retired, 7500, 10)], [retired]);
+        expect(screen.getByText('Legacy prices')).toBeTruthy();
+        expect(screen.getByText('No matching Markets')).toBeTruthy();
+        expect(screen.getByRole('textbox', { name: /Legacy prices.*quantity 10/ })).toHaveProperty(
+            'value',
+            '75.00',
+        );
+        expect(screen.queryByText(/No USD base price/)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Add USD price' })).toBeNull();
     });
 
     it('labels disabled lists and leaves all prices read-only without update permission', async () => {
@@ -296,11 +390,16 @@ describe('variant price editor', () => {
 
     it('loads all tiers with the same headers and refuses a stalled or overlapping page', async () => {
         const items = Array.from({ length: 51 }, (_, index) => entry(base, 10000, index + 1));
-        const page = (rows: typeof items) => ({ productVariant: { priceListEntries: { items: rows, totalItems: 51 } } });
+        const page = (rows: typeof items) => ({
+            productVariant: { priceListEntries: { items: rows, totalItems: 51 } },
+        });
         query.mockResolvedValueOnce(page(items.slice(0, 50))).mockResolvedValueOnce(page(items.slice(50)));
         const headers = { store: 'eu' };
         expect(await loadVariantPrices('variant', headers)).toEqual(items);
-        expect(query.mock.calls.map(([, { options }, scope]) => [options.skip, scope])).toEqual([[0, headers], [50, headers]]);
+        expect(query.mock.calls.map(([, { options }, scope]) => [options.skip, scope])).toEqual([
+            [0, headers],
+            [50, headers],
+        ]);
         for (const invalid of [[], items.slice(0, 1)]) {
             query.mockResolvedValueOnce(page(items.slice(0, 50))).mockResolvedValueOnce(page(invalid));
             await expect(loadVariantPrices('variant', headers)).rejects.toThrow();

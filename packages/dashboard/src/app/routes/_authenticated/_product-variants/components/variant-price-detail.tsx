@@ -65,11 +65,21 @@ export function VariantPriceDetail({
     }
     const activeMarket = market ?? store?.defaultMarket;
     const zoneId = activeMarket?.defaultTaxZone?.id;
-    const matches = taxRatesData?.taxRates.items.filter(rate =>
-        rate.enabled && !rate.customerGroup && rate.zone?.id === zoneId && rate.category.id === taxCategoryId,
+    const matches = taxRatesData?.taxRates.items.filter(
+        rate =>
+            rate.enabled &&
+            !rate.customerGroup &&
+            rate.zone?.id === zoneId &&
+            rate.category.id === taxCategoryId,
     );
-    if (isError || !zoneId || matches?.length !== 1 || price == null || priceIncludesTax == null ||
-        currencyCode !== activeMarket?.currencyCode) {
+    if (
+        isError ||
+        !zoneId ||
+        matches?.length !== 1 ||
+        price == null ||
+        priceIncludesTax == null ||
+        currencyCode !== activeMarket?.currencyCode
+    ) {
         return <Trans>Tax estimate unavailable</Trans>;
     }
     const taxRate = matches[0].value;
