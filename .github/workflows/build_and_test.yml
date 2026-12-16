@@ -35,6 +35,7 @@ jobs:
             packages: ${{ steps.check.outputs.packages }}
             dashboard: ${{ steps.check.outputs.dashboard }}
             nx: ${{ steps.check.outputs.nx }}
+            smoke: ${{ steps.plan-tests.outputs.smoke }}
             unit: ${{ steps.plan-tests.outputs.unit }}
             dashboard-e2e: ${{ steps.plan-tests.outputs.dashboard-e2e }}
             e2e-sqljs: ${{ steps.plan-tests.outputs.e2e-sqljs }}
@@ -61,8 +62,9 @@ jobs:
               with:
                   main-branch-name: ${{ github.base_ref || github.ref_name }}
             # Selects the unit test parts and the e2e jobs of the affected projects. On a pull request
-            # to major, a change to spec files only runs those specs (plan-tests.js). A push to
-            # major runs the full plan of the affected projects.
+            # to major, a change to spec files only runs those specs, and a change to CI files only
+            # runs the smoke plan (plan-tests.js). A push to major runs the full plan of the
+            # affected projects.
             - name: Plan the test jobs
               id: plan-tests
               if: steps.check.outputs.packages == 'true'
@@ -743,4 +745,21 @@ jobs:
             - e2e-mysql
             - e2e-postgres
         steps:
-            - run: exit ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 1 || 0 }}
+            # The smoke plan passes only when each of its jobs ran and passed. The mysql jobs do
+            # not run for pull requests.
+            - env:
+                  FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+                  SMOKE: ${{ needs.detect-changes.outputs.smoke }}
+                  SMOKE_RESULTS: >-
+                      ${{ needs.unit-tests.result }} ${{ needs.dashboard-e2e.result }}
+                      ${{ needs.e2e-sqljs.result }} ${{ needs.e2e-mariadb.result }} ${{ needs.e2e-postgres.result }}
+              run: |
+                  [[ "$FAILED" == "false" ]] || exit 1
+                  if [[ "$SMOKE" == "true" ]]; then
+                      for result in $SMOKE_RESULTS; do
+                          if [[ "$result" != "success" ]]; then
+                              echo "A job of the smoke plan did not pass: $SMOKE_RESULTS"
+                              exit 1
+                          fi
+                      done
+                  fi

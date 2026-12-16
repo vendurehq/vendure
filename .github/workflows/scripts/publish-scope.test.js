@@ -153,3 +153,19 @@ test('the script fails and writes no output when git cannot find the base commit
     assert.notEqual(result.status, 0);
     assert.equal(fs.existsSync(output), false);
 });
+
+test('the script fails and writes no output for a base that is not a commit ID', () => {
+    const output = path.join(
+        fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-publish-scope-')),
+        'github-output',
+    );
+    for (const base of [[], ['--output=/tmp/x'], ['HEAD~1']]) {
+        const result = spawnSync(process.execPath, [path.join(__dirname, 'publish-scope.js'), ...base], {
+            env: { ...process.env, GITHUB_OUTPUT: output },
+            encoding: 'utf8',
+        });
+        assert.notEqual(result.status, 0, base.join());
+        assert.match(result.stderr, /must be a full commit ID/);
+    }
+    assert.equal(fs.existsSync(output), false);
+});

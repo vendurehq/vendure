@@ -18,7 +18,7 @@ const SHARDS = {
 };
 
 /** The projects that run only as a dependency of the projects in `SHARDS`. */
-const DEPENDENCY_PROJECTS = ['setup'];
+const DEPENDENCY_PROJECTS = new Set(['setup']);
 
 /** @returns {Array<{ id: string, project: string, shard: string }>} */
 function planDashboardE2e() {
@@ -50,7 +50,7 @@ function checkPlan(report) {
     };
     (report.suites ?? []).forEach(visit);
     for (const project of counts.keys()) {
-        if (!(project in SHARDS) && !DEPENDENCY_PROJECTS.includes(project)) {
+        if (!(project in SHARDS) && !DEPENDENCY_PROJECTS.has(project)) {
             problems.push(`The Playwright project "${project}" has tests, but no job runs it.`);
         }
     }

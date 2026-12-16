@@ -31,6 +31,23 @@ function packageE2eFile(file) {
 }
 
 /**
+ * @returns {string} The npm CLI that comes with the Node.js that runs this script. The script runs
+ * it with that Node.js, so that it does not search PATH for npm.
+ */
+function npmCli() {
+    const nodeDir = path.dirname(process.execPath);
+    const candidates = [
+        path.join(nodeDir, '../lib/node_modules/npm/bin/npm-cli.js'),
+        path.join(nodeDir, 'node_modules/npm/bin/npm-cli.js'),
+    ];
+    const cli = candidates.find(file => fs.existsSync(file));
+    if (!cli) {
+        throw new Error(`Cannot find the npm CLI of ${process.execPath} in ${candidates.join(', ')}.`);
+    }
+    return cli;
+}
+
+/**
  * @param {string} packageDir
  * @returns {Set<string>} The paths in the package that `npm pack` publishes, from the package root.
  */
@@ -42,7 +59,7 @@ function packedFiles(packageDir) {
     // npm 10 and 11 print an array with one entry, npm 12 an object keyed by the package name.
     const [result] = Object.values(
         JSON.parse(
-            execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
+            execFileSync(process.execPath, [npmCli(), 'pack', '--dry-run', '--json', '--ignore-scripts'], {
                 cwd: path.join(root, packageDir),
                 encoding: 'utf8',
             }),
@@ -80,11 +97,7 @@ function publishScope(changes, packed = packedFiles) {
 }
 
 if (require.main === module) {
-    const base = process.argv[2];
-    if (!base) {
-        throw new Error('Give the base commit of the pull request.');
-    }
-    const { publish, reason } = publishScope(listChanges(base));
+    const { publish, reason } = publishScope(listChanges(process.argv[2]));
     console.log(reason);
     if (process.env.GITHUB_OUTPUT) {
         fs.appendFileSync(process.env.GITHUB_OUTPUT, `publish=${publish}\n`);
