@@ -120,7 +120,7 @@ export function PromotionFreezeChoice({
                         const id = `promotion-freeze-${option.value}`;
                         return (
                             <FieldLabel key={option.value} htmlFor={id}>
-                                <Field orientation="horizontal">
+                                <Field orientation="horizontal" data-disabled={disabled || undefined}>
                                     <FieldContent>
                                         <FieldTitle>{option.title}</FieldTitle>
                                         <FieldDescription>

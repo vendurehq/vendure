@@ -1597,6 +1597,10 @@ describe('PromotionFreezeChoice', () => {
     it('reports the choice', async () => {
         const { radios, onChange } = await renderChoice(false);
         expect(radios).toHaveLength(2);
+        expect(radios.map(r => r.closest('[data-slot="field"]')?.hasAttribute('data-disabled'))).toEqual([
+            false,
+            false,
+        ]);
         await userEvent.setup().click(radios[1]);
         expect(onChange).toHaveBeenCalledWith('reapply');
     });
@@ -1605,6 +1609,11 @@ describe('PromotionFreezeChoice', () => {
         const { radios, onChange } = await renderChoice(true);
         const user = userEvent.setup();
         expect(radios.map(r => r.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+        // The cards take the disabled look of the design system
+        expect(radios.map(r => r.closest('[data-slot="field"]')?.getAttribute('data-disabled'))).toEqual([
+            'true',
+            'true',
+        ]);
 
         await user.click(radios[1]);
         act(() => radios[0].focus());
