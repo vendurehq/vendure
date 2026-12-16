@@ -234,6 +234,10 @@ msgstr "모바일 사이드바를 표시합니다."
 #~ msgid "Global out of stock threshold"
 #~ msgstr "전역 품절 임계값"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "상품을 찾을 수 없습니다"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "행 작업"
@@ -1387,7 +1391,6 @@ msgid "Metadata"
 msgstr "메타데이터"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -9624,8 +9627,8 @@ msgid "Okay"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-msgid "Could not load product options"
-msgstr "상품 옵션을 불러오지 못했습니다"
+#~ msgid "Could not load product options"
+#~ msgstr "상품 옵션을 불러오지 못했습니다"
 
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
@@ -11139,6 +11142,10 @@ msgstr "결제가 완료되었습니다"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add products"
 msgstr "상품 추가"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "재고 위치가 변경되어 입력한 재고를 지웠습니다."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."

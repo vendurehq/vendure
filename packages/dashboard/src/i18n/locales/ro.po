@@ -234,6 +234,10 @@ msgstr "Afișează bara laterală pentru mobil."
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Prag global stoc epuizat"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "Produs negăsit"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Acțiuni pentru rând"
@@ -1378,7 +1382,6 @@ msgid "Metadata"
 msgstr "Metadate"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -9542,8 +9545,8 @@ msgid "Okay"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-msgid "Could not load product options"
-msgstr "Nu s-au putut încărca opțiunile produsului"
+#~ msgid "Could not load product options"
+#~ msgstr "Nu s-au putut încărca opțiunile produsului"
 
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
@@ -11048,6 +11051,10 @@ msgstr "Plată soluționată"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add products"
 msgstr "Adaugă produse"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "Stocul a fost șters deoarece locația stocului s-a schimbat."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."

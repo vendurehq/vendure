@@ -234,6 +234,10 @@ msgstr "Mobil yon panelni ko'rsatadi."
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Global zaxira tugashi chegarasi"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "Mahsulot topilmadi"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Qator amallari"
@@ -1378,7 +1382,6 @@ msgid "Metadata"
 msgstr "Metama'lumotlar"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -9542,8 +9545,8 @@ msgid "Okay"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-msgid "Could not load product options"
-msgstr "Mahsulot parametrlarini yuklab bo‘lmadi"
+#~ msgid "Could not load product options"
+#~ msgstr "Mahsulot parametrlarini yuklab bo‘lmadi"
 
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
@@ -11048,6 +11051,10 @@ msgstr "To'lov hisoblashildi"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add products"
 msgstr "Mahsulot qo‘shish"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "Zaxira joylashuvi o‘zgargani uchun zaxira tozalandi."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."

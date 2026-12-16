@@ -234,6 +234,10 @@ msgstr "Wyświetla mobilny pasek boczny."
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Globalny próg braku w magazynie"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "Nie znaleziono produktu"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Działania wiersza"
@@ -1396,7 +1400,6 @@ msgid "Metadata"
 msgstr "Metadane"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -9673,8 +9676,8 @@ msgid "Okay"
 msgstr "OK"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-msgid "Could not load product options"
-msgstr "Nie udało się wczytać opcji produktu"
+#~ msgid "Could not load product options"
+#~ msgstr "Nie udało się wczytać opcji produktu"
 
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
@@ -11197,6 +11200,10 @@ msgstr "Rozliczono płatność"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add products"
 msgstr "Dodaj produkty"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "Wyczyszczono stan magazynowy z powodu zmiany lokalizacji magazynowej."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."

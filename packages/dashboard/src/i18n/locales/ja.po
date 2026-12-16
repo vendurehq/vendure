@@ -234,6 +234,10 @@ msgstr "モバイル用のサイドバーを表示します。"
 #~ msgid "Global out of stock threshold"
 #~ msgstr "グローバル在庫切れしきい値"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "商品が見つかりません"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "行のアクション"
@@ -1396,7 +1400,6 @@ msgid "Metadata"
 msgstr "メタデータ"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -9673,8 +9676,8 @@ msgid "Okay"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-msgid "Could not load product options"
-msgstr "商品オプションを読み込めませんでした"
+#~ msgid "Could not load product options"
+#~ msgstr "商品オプションを読み込めませんでした"
 
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
@@ -11197,6 +11200,10 @@ msgstr "支払いを決済しました"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add products"
 msgstr "商品を追加"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "在庫場所が変更されたため、入力した在庫数を消去しました。"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."

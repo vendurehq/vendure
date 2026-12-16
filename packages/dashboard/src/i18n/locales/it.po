@@ -234,6 +234,10 @@ msgstr "Mostra la barra laterale mobile."
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Soglia globale esaurimento scorte"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "Prodotto non trovato"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Azioni della riga"
@@ -1396,7 +1400,6 @@ msgid "Metadata"
 msgstr "Metadati"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -9673,8 +9676,8 @@ msgid "Okay"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-msgid "Could not load product options"
-msgstr "Impossibile caricare le opzioni del prodotto"
+#~ msgid "Could not load product options"
+#~ msgstr "Impossibile caricare le opzioni del prodotto"
 
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
@@ -11197,6 +11200,10 @@ msgstr "Pagamento completato"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add products"
 msgstr "Aggiungi prodotti"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "Le scorte sono state cancellate perché l'ubicazione delle scorte è cambiata."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
