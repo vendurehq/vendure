@@ -4805,6 +4805,10 @@ msgstr "Успешно създаден администратор"
 #~ msgid "variants"
 #~ msgstr "варианти"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "There is not enough stock for the requested quantity."
+msgstr "Няма достатъчна наличност за заявеното количество."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -5574,6 +5578,7 @@ msgstr ""
 #~ msgstr "Потвърдете изтриването"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Неуспешна промяна на поръчката"
 

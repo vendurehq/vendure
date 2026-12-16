@@ -4790,6 +4790,10 @@ msgstr "管理者を正常に作成しました"
 #~ msgid "variants"
 #~ msgstr "バリエーション"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "There is not enough stock for the requested quantity."
+msgstr "要求された数量に対して在庫が不足しています。"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -5556,6 +5560,7 @@ msgstr ""
 #~ msgstr "削除を確認"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "注文の変更に失敗しました"
 

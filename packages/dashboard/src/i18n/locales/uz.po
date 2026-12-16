@@ -4728,6 +4728,10 @@ msgstr "Administrator yaratildi"
 #~ msgid "variants"
 #~ msgstr "variant"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "There is not enough stock for the requested quantity."
+msgstr "So'ralgan miqdor uchun zaxira yetarli emas."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -5488,6 +5492,7 @@ msgstr ""
 #~ msgstr "O'chirishni tasdiqlang"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Buyurtmani o'zgartirib bo'lmadi"
 

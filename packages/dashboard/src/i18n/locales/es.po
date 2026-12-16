@@ -4790,6 +4790,10 @@ msgstr "Administrador creado correctamente"
 #~ msgid "variants"
 #~ msgstr "variantes"
 
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+msgid "There is not enough stock for the requested quantity."
+msgstr "No hay suficiente stock para la cantidad solicitada."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -5556,6 +5560,7 @@ msgstr ""
 #~ msgstr "Confirmar eliminación"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Error al modificar pedido"
 
