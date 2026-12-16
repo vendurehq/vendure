@@ -18,11 +18,15 @@ import { PlusIcon } from 'lucide-react';
 
 import { DeleteStoresBulkAction } from './components/store-bulk-actions.js';
 import { useStoreList } from './hooks/use-store-list.js';
-import { soleStoreId } from './utils/store-entry.js';
 import { storeListQuery } from './stores.graphql.js';
+import { soleStoreId } from './utils/store-entry.js';
 
 export const Route = createFileRoute('/_authenticated/_stores/stores')({
     component: StoreListPage,
+    validateSearch: (search: Record<string, unknown>): { list?: boolean } => ({
+        ...search,
+        list: search.list === true ? true : undefined,
+    }),
     loader: () => ({ breadcrumb: () => <Trans>Stores</Trans> }),
 });
 
@@ -30,19 +34,19 @@ function StoreListPage() {
     const { scope, stores, isLoading } = useScope();
     const { settings, settingsReady } = useUserSettings();
     const { permissionsLoaded, hasPermissions } = usePermissions();
-    const hasListState = useLocation({
-        select: location => !!location.searchStr || !!location.hash,
+    const ordinaryEntry = useLocation({
+        select: location => /\/stores\/?$/.test(location.pathname) && !location.searchStr && !location.hash,
     });
     const headers = useStoreListHeaders();
     const filters = settings.tableSettings?.['store-list']?.columnFilters;
     const ready = settingsReady && permissionsLoaded && !isLoading && !stores.isLoading;
     const candidate =
-        ready && !hasListState && !filters?.length && hasPermissions(['ReadStore'])
+        ready && ordinaryEntry && !filters?.length && hasPermissions(['ReadStore'])
             ? soleStoreId(stores, scope)
             : undefined;
 
-    // The scope switcher may still hold yesterday's result. Confirm a single Store on
-    // entry, before ListPage records its defaults or the user starts a search.
+    // Confirm the scope switcher's cached total before ListPage records its
+    // defaults or the user starts a search.
     const check = useQuery({
         queryKey: ['soleStore', headers, candidate],
         queryFn: () => api.query(scopeStoreOptionsDocument, { options: { take: 2 } }, headers),
@@ -51,7 +55,7 @@ function StoreListPage() {
         refetchOnMount: 'always',
         retry: false,
     });
-    if (!hasListState && !ready) {
+    if (ordinaryEntry && !ready) {
         return <LoadingState rows={2} />;
     }
     if (candidate) {

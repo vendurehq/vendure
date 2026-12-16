@@ -35,8 +35,8 @@ import { StoreDefaultMarket } from './components/store-default-market.js';
 import { StoreMarketsTable } from './components/store-markets-table.js';
 import { StoreSalesChannelsTable } from './components/store-sales-channels-table.js';
 import { STORE_DETAIL_PAGE_ID, useStoreDetail } from './hooks/use-store-detail.js';
-import { validateSetupSearch } from './utils/market-setup.js';
 import { storeDetailDocument } from './stores.graphql.js';
+import { validateSetupSearch } from './utils/market-setup.js';
 
 // A literal, so the skeleton check can read it; the type keeps it equal to the hook's
 const pageId: typeof STORE_DETAIL_PAGE_ID = 'store-detail';
