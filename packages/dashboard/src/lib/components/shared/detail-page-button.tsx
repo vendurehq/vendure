@@ -60,12 +60,24 @@ export function DetailPageButton({
         if (disabled) {
             return <span className={className}>{label}</span>;
         }
+        // While rows are selected the name draws its focus ring, and a cell cut to its column
+        // clips it. The text gets a box as wide as the cell, so the ring fits the room the cell
+        // keeps for it. A custom label and a link the caller lays out, such as a wrapping name, keep
+        // their own layout.
+        const fittedLabel =
+            typeof label === 'string' && !className ? (
+                <span className="[[data-click-selects]_[data-slot=fit-to-column]_&]:inline-block [[data-click-selects]_[data-slot=fit-to-column]_&]:max-w-full [[data-click-selects]_[data-slot=fit-to-column]_&]:overflow-hidden [[data-click-selects]_[data-slot=fit-to-column]_&]:text-ellipsis [[data-click-selects]_[data-slot=fit-to-column]_&]:align-top">
+                    {label}
+                </span>
+            ) : (
+                label
+            );
         return (
             <DataTableRowLink
                 render={<Link to={href ?? `./${id}`} search={search ?? {}} preload={false} />}
                 className={className}
             >
-                {label}
+                {fittedLabel}
             </DataTableRowLink>
         );
     }

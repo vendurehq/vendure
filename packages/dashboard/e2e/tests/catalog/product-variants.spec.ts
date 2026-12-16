@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, Locator, test } from '@playwright/test';
 
 import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
@@ -801,6 +801,76 @@ test.describe('product variants list parent product column', () => {
     });
 });
 
+/**
+ * How a focused link draws its focus ring, and how far each side of the ring reaches past the
+ * area that ancestors clipping their overflow leave visible. Read while the link holds focus.
+ */
+function readFocusRing(link: Locator) {
+    return link.evaluate(element => {
+        const style = getComputedStyle(element);
+        const extent = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        // The link's own box. A child box in the flow, such as a label box that is taller than
+        // the link's line, counts too: the ring goes around it. Boxes out of the flow (the
+        // chevrons) and boxes with no size do not.
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        const box = { left, top, right, bottom };
+        for (const child of Array.from(element.children)) {
+            const childStyle = getComputedStyle(child);
+            if (childStyle.position === 'absolute' || childStyle.position === 'fixed') continue;
+            const partBox = child.getBoundingClientRect();
+            if (partBox.width === 0 || partBox.height === 0) continue;
+            box.left = Math.min(box.left, partBox.left);
+            box.top = Math.min(box.top, partBox.top);
+            box.right = Math.max(box.right, partBox.right);
+            box.bottom = Math.max(box.bottom, partBox.bottom);
+        }
+        // The area that ancestors clipping their overflow leave visible, per clipping axis.
+        const clip = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+            const parentStyle = getComputedStyle(parent);
+            const parentBox = parent.getBoundingClientRect();
+            if (parentStyle.overflowX !== 'visible') {
+                clip.left = Math.max(clip.left, parentBox.left + parseFloat(parentStyle.borderLeftWidth));
+                clip.right = Math.min(clip.right, parentBox.right - parseFloat(parentStyle.borderRightWidth));
+            }
+            if (parentStyle.overflowY !== 'visible') {
+                clip.top = Math.max(clip.top, parentBox.top + parseFloat(parentStyle.borderTopWidth));
+                clip.bottom = Math.min(
+                    clip.bottom,
+                    parentBox.bottom - parseFloat(parentStyle.borderBottomWidth),
+                );
+            }
+        }
+        // Layout positions are whole multiples of 1/64px: round off floating-point noise only.
+        const layoutUnits = (value: number) => Math.round(value * 64) / 64;
+        return {
+            focusVisible: element.matches(':focus-visible'),
+            style: style.outlineStyle,
+            width: parseFloat(style.outlineWidth),
+            color: style.outlineColor,
+            // How far each side of the ring reaches past the visible area.
+            cut: {
+                left: layoutUnits(clip.left - (box.left - extent)),
+                top: layoutUnits(clip.top - (box.top - extent)),
+                right: layoutUnits(box.right + extent - clip.right),
+                bottom: layoutUnits(box.bottom + extent - clip.bottom),
+            },
+        };
+    });
+}
+
+/** Checks that a focused link draws its whole focus ring: visible, and cut off on no side. */
+function expectWholeFocusRing(ring: Awaited<ReturnType<typeof readFocusRing>>) {
+    expect(ring.focusVisible).toBe(true);
+    expect(ring.style).not.toBe('none');
+    expect(ring.width).toBeGreaterThan(0);
+    // Not fully transparent: `transparent`, `rgba(…, 0)` or a `/ 0` alpha.
+    expect(ring.color).not.toMatch(/^transparent$|^rgba\(.*,\s*0(\.0+)?\)$|\/\s*0(\.0+)?\)$/);
+    for (const [side, overflow] of Object.entries(ring.cut)) {
+        expect.soft(overflow, `focus ring cut off on the ${side}`).toBeLessThanOrEqual(0);
+    }
+}
+
 // OSS-1993 — while a row is selected, the variant name link draws its focus ring around the
 // name; the cell that cuts long names off used to cut the ring off too, leaving only one edge.
 test.describe('product variants list selected row focus ring', () => {
@@ -826,55 +896,138 @@ test.describe('product variants list selected row focus ring', () => {
         await page.keyboard.press('Tab');
         await expect(link).toBeFocused();
 
-        // Read while the link holds focus.
-        const ring = await link.evaluate(element => {
-            const style = getComputedStyle(element);
-            const extent = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-            const box = element.getBoundingClientRect();
-            // The area that ancestors clipping their overflow leave visible, per clipping axis.
-            const clip = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
-            for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-                const parentStyle = getComputedStyle(parent);
-                const parentBox = parent.getBoundingClientRect();
-                if (parentStyle.overflowX !== 'visible') {
-                    clip.left = Math.max(clip.left, parentBox.left + parseFloat(parentStyle.borderLeftWidth));
-                    clip.right = Math.min(
-                        clip.right,
-                        parentBox.right - parseFloat(parentStyle.borderRightWidth),
-                    );
-                }
-                if (parentStyle.overflowY !== 'visible') {
-                    clip.top = Math.max(clip.top, parentBox.top + parseFloat(parentStyle.borderTopWidth));
-                    clip.bottom = Math.min(
-                        clip.bottom,
-                        parentBox.bottom - parseFloat(parentStyle.borderBottomWidth),
-                    );
-                }
-            }
-            // Layout positions are whole multiples of 1/64px: round off floating-point noise only.
-            const layoutUnits = (value: number) => Math.round(value * 64) / 64;
-            return {
-                focusVisible: element.matches(':focus-visible'),
-                style: style.outlineStyle,
-                width: parseFloat(style.outlineWidth),
-                color: style.outlineColor,
-                // How far each side of the ring reaches past the visible area.
-                cut: {
-                    left: layoutUnits(clip.left - (box.left - extent)),
-                    top: layoutUnits(clip.top - (box.top - extent)),
-                    right: layoutUnits(box.right + extent - clip.right),
-                    bottom: layoutUnits(box.bottom + extent - clip.bottom),
-                },
-            };
-        });
+        expectWholeFocusRing(await readFocusRing(link));
+    });
+});
 
-        expect(ring.focusVisible).toBe(true);
-        expect(ring.style).not.toBe('none');
-        expect(ring.width).toBeGreaterThan(0);
-        // Not fully transparent: `transparent`, `rgba(…, 0)` or a `/ 0` alpha.
-        expect(ring.color).not.toMatch(/^transparent$|^rgba\(.*,\s*0(\.0+)?\)$|\/\s*0(\.0+)?\)$/);
-        for (const [side, overflow] of Object.entries(ring.cut)) {
-            expect.soft(overflow, `focus ring cut off on the ${side}`).toBeLessThanOrEqual(0);
+// OSS-2019 — while a row is selected, a product name cut off to the Product column draws its
+// focus ring around the visible name; the end of the ring fell outside the cell, past the cut.
+test.describe('product variants list selected row cut product link focus ring', () => {
+    // Longer than any seed product name, so the 10rem Product column cuts it off.
+    const productName = 'E2E Product Link With A Name Far Too Long For Its Column';
+    const variantName = 'E2E Cut Product Link Variant';
+    let productId: string;
+
+    test.beforeAll(async ({ browser }) => {
+        const page = await browser.newPage();
+        try {
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const product = await client.gql(
+                `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+                {
+                    input: {
+                        translations: [
+                            {
+                                languageCode: 'en',
+                                name: productName,
+                                slug: 'e2e-product-link-name-too-long',
+                                description: '',
+                            },
+                        ],
+                    },
+                },
+            );
+            productId = product.createProduct.id;
+            await client.gql(
+                `mutation ($input: [CreateProductVariantInput!]!) {
+                    createProductVariants(input: $input) { ... on ProductVariant { id } }
+                }`,
+                {
+                    input: [
+                        {
+                            productId,
+                            sku: 'E2E-CUT-PRODUCT-LINK',
+                            prices: [{ currencyCode: 'USD', price: 1000 }],
+                            optionIds: [],
+                            translations: [{ languageCode: 'en', name: variantName }],
+                        },
+                    ],
+                },
+            );
+        } finally {
+            await page.close();
+        }
+    });
+
+    test('shows the whole focus ring on a cut product name in a selected row', async ({ page }) => {
+        await page.goto('/product-variants');
+        await expect(page.getByRole('heading', { name: 'Product Variants' })).toBeVisible({
+            timeout: 10_000,
+        });
+        await page
+            .getByRole('textbox', { name: /^Search(?: .+)?\.\.\.$/ })
+            .first()
+            .fill(variantName);
+
+        // The variant name is the row's primary link; the Product cell links to the product.
+        const variantLink = page.getByRole('link', { name: variantName, exact: true });
+        const row = page.getByRole('row').filter({ has: variantLink });
+        await expect(row).toHaveCount(1);
+        await expect(variantLink).toHaveAttribute('href', /\/product-variants\/[^/]+$/);
+        const productLink = row.getByRole('link', { name: productName, exact: true });
+        await expect(productLink).toHaveAttribute('href', `/products/${productId}`);
+
+        // The whole name is one text in the link, wider than the cell's content box: the cell cuts
+        // it off. The link's cell is in the Product column.
+        const readCut = () =>
+            productLink.evaluate((element, name) => {
+                const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+                let text: Node | null = walker.nextNode();
+                while (text && text.textContent !== name) text = walker.nextNode();
+                const cell = element.closest<HTMLElement>('[data-slot="fit-to-column"]');
+                const column = element.closest('td');
+                const headers = Array.from(column?.closest('table')?.querySelectorAll('thead th') ?? []);
+                if (!text || !cell || !column) return null;
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                const cellStyle = getComputedStyle(cell);
+                return {
+                    textWidth: range.getBoundingClientRect().width,
+                    contentWidth:
+                        cell.clientWidth -
+                        parseFloat(cellStyle.paddingLeft) -
+                        parseFloat(cellStyle.paddingRight),
+                    column: headers[column.cellIndex]?.textContent?.trim(),
+                };
+            }, productName);
+        const expectCut = async () => {
+            const cut = await readCut();
+            expect(cut, 'the full product name is one text in the link, in a table cell').not.toBeNull();
+            if (!cut) return;
+            expect(cut.textWidth).toBeGreaterThan(cut.contentWidth);
+            return cut;
+        };
+        await expectCut();
+
+        const checkbox = row.getByRole('checkbox');
+        await checkbox.focus();
+        await page.keyboard.press('Space');
+        await expect(checkbox).toBeChecked();
+        await expectCut();
+        await page.keyboard.press('Tab');
+        await expect(variantLink).toBeFocused();
+        // The SKU's copy chip sits between the name and the Product column.
+        await page.keyboard.press('Tab');
+        await expect(row.getByRole('button', { name: 'Copy E2E-CUT-PRODUCT-LINK' })).toBeFocused();
+        await page.keyboard.press('Tab');
+        await expect(productLink).toBeFocused();
+
+        expect((await expectCut())?.column).toBe('Product');
+        expectWholeFocusRing(await readFocusRing(productLink));
+    });
+
+    test.afterAll(async ({ browser }) => {
+        if (!productId) return;
+        const page = await browser.newPage();
+        try {
+            const client = new VendureAdminClient(page);
+            await client.login();
+            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, {
+                id: productId,
+            });
+        } finally {
+            await page.close();
         }
     });
 });
