@@ -76,7 +76,10 @@ export interface AvailabilityRow {
  * The Stores to check: the first few that have the variant, listed or paused, and those the
  * merchant opened. A Store without the variant has nothing to check.
  */
-export function storesToCheck(stores: Array<{ id: string; status: ListingStatus }>, opened: ReadonlySet<string>) {
+export function storesToCheck(
+    stores: Array<{ id: string; status: ListingStatus }>,
+    opened: ReadonlySet<string>,
+) {
     return new Set(
         stores
             .filter(store => store.status !== 'NOT_LISTED')

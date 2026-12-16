@@ -1217,7 +1217,9 @@ function ProductVariantForm() {
                         blockId="variant-availability"
                         title={<Trans>Availability</Trans>}
                         description={
-                            <Trans>Whether a guest can buy this variant in each Market, and what to fix.</Trans>
+                            <Trans>
+                                Whether a guest can buy this variant in each Market, and what to fix.
+                            </Trans>
                         }
                     >
                         <VariantAvailability

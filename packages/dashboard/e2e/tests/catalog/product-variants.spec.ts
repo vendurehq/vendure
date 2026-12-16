@@ -1999,10 +1999,9 @@ test.describe('purchasable status of variants', () => {
                 );
 
                 await expect(row(`gbp-${stamp}`)).toHaveAttribute('data-outcome', 'no-sales-channel');
-                await expect(row(`gbp-${stamp}`).getByRole('link', { name: 'Open the Store' })).toHaveAttribute(
-                    'href',
-                    new RegExp(`/stores/${storeId}\\?variantId=${variantId}$`),
-                );
+                await expect(
+                    row(`gbp-${stamp}`).getByRole('link', { name: 'Open the Store' }),
+                ).toHaveAttribute('href', new RegExp(`/stores/${storeId}\\?variantId=${variantId}$`));
 
                 await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
                 await saveScreenshot(page, 'oss-2004-variant-availability');

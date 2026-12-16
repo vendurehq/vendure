@@ -144,7 +144,8 @@ describe('availabilityRows', () => {
 describe('storesToCheck', () => {
     const stores = Array.from({ length: 21 }, (_, i) => ({
         id: `s${i}`,
-        status: i % 4 === 3 ? ('NOT_LISTED' as const) : i % 4 === 2 ? ('PAUSED' as const) : ('LISTED' as const),
+        status:
+            i % 4 === 3 ? ('NOT_LISTED' as const) : i % 4 === 2 ? ('PAUSED' as const) : ('LISTED' as const),
     }));
 
     it('checks at most 5 Stores that have the variant when the card opens', () => {

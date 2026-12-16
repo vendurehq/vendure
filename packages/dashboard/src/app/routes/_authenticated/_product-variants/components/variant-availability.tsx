@@ -17,7 +17,11 @@ import { LockKeyhole, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { useVariantAvailability, type StoreAvailability } from './use-variant-availability.js';
-import type { AvailabilityOutcome, AvailabilityRow, AvailabilityStore } from './variant-availability-model.js';
+import type {
+    AvailabilityOutcome,
+    AvailabilityRow,
+    AvailabilityStore,
+} from './variant-availability-model.js';
 
 /** The ids of the cards on the variant page that fix a reason here. */
 export const VARIANT_PRICES_ANCHOR = 'variant-prices';
@@ -37,7 +41,12 @@ export interface VariantAvailabilityProps {
  * Whether a guest can buy the variant in each Market of each Store, and, when not, why and where
  * to fix it. Every answer is the server's previewBuyerPrices for the saved variant.
  */
-export function VariantAvailability({ variantId, productId, revision, unsaved }: Readonly<VariantAvailabilityProps>) {
+export function VariantAvailability({
+    variantId,
+    productId,
+    revision,
+    unsaved,
+}: Readonly<VariantAvailabilityProps>) {
     const availability = useVariantAvailability(variantId, revision);
     if (availability.unavailable) {
         return (
@@ -48,7 +57,8 @@ export function VariantAvailability({ variantId, productId, revision, unsaved }:
                 description={
                     availability.unavailable === 'permissions' ? (
                         <Trans>
-                            The check needs permission to read Stores, Markets, sales channels and price lists.
+                            The check needs permission to read Stores, Markets, sales channels and price
+                            lists.
                         </Trans>
                     ) : undefined
                 }
@@ -86,7 +96,12 @@ export function VariantAvailability({ variantId, productId, revision, unsaved }:
             )}
             <AvailabilityList>
                 {stores.map(store => (
-                    <StoreGroup key={store.id} availability={store} variantId={variantId} productId={productId} />
+                    <StoreGroup
+                        key={store.id}
+                        availability={store}
+                        variantId={variantId}
+                        productId={productId}
+                    />
                 ))}
                 {notListed.length > 0 && <NotListed stores={notListed} variantId={variantId} />}
             </AvailabilityList>
@@ -125,7 +140,13 @@ function StoreGroup({
                         </ListRowTitle>
                     </ListRowContent>
                     <ListRowTrailing>
-                        <Button type="button" variant="outline" size="sm" aria-label={t`Check ${code}`} onClick={check}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            aria-label={t`Check ${code}`}
+                            onClick={check}
+                        >
                             <Trans>Check</Trans>
                         </Button>
                     </ListRowTrailing>
@@ -188,7 +209,9 @@ function NotListed({
                     <p className="text-sm text-foreground-secondary">
                         <Trans>
                             The variant is not in these Stores.{' '}
-                            <TextLink render={<PageLink anchor={VARIANT_STORES_ANCHOR} variantId={variantId} />}>
+                            <TextLink
+                                render={<PageLink anchor={VARIANT_STORES_ANCHOR} variantId={variantId} />}
+                            >
                                 List it under Stores
                             </TextLink>
                             .
@@ -207,7 +230,10 @@ function NotListed({
 
 function MorePages({ store, variantId }: Readonly<{ store: AvailabilityStore; variantId: string }>) {
     const { markets, salesChannels } = store;
-    if (markets.totalItems <= markets.items.length && salesChannels.totalItems <= salesChannels.items.length) {
+    if (
+        markets.totalItems <= markets.items.length &&
+        salesChannels.totalItems <= salesChannels.items.length
+    ) {
         return null;
     }
     const shownMarkets = markets.items.length;
@@ -288,11 +314,7 @@ function OutcomeBadge({ outcome }: Readonly<{ outcome: AvailabilityOutcome }>) {
         }
     })();
     const tone =
-        outcome.kind === 'purchasable'
-            ? 'success'
-            : outcome.kind === 'unknown'
-              ? 'neutral'
-              : 'warning';
+        outcome.kind === 'purchasable' ? 'success' : outcome.kind === 'unknown' ? 'neutral' : 'warning';
     return (
         <StatusBadge appearance="icon" tone={tone}>
             {label}
@@ -358,9 +380,7 @@ function Explanation({
                             <Trans>
                                 The variant or its product is disabled, or the variant has no price in this
                                 Store. Check the{' '}
-                                <TextLink
-                                    render={<Link to="/products/$id" params={{ id: productId }} />}
-                                >
+                                <TextLink render={<Link to="/products/$id" params={{ id: productId }} />}>
                                     product
                                 </TextLink>{' '}
                                 and the{' '}

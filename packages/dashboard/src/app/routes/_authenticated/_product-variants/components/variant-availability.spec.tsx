@@ -175,7 +175,9 @@ describe('VariantAvailability', () => {
                 })),
             },
             {
-                selections: [{ productVariantId: 'v1', storeId: 'no', marketId: 'se', salesChannelId: 'web' }],
+                selections: [
+                    { productVariantId: 'v1', storeId: 'no', marketId: 'se', salesChannelId: 'web' },
+                ],
             },
         ]);
         expect(row('availability-row-europe-france').dataset.outcome).toBe('purchasable');
@@ -247,7 +249,9 @@ describe('VariantAvailability', () => {
         expect(row('availability-unchecked-store-6')).toBeTruthy();
 
         await act(async () => {
-            fireEvent.click(within(row('availability-unchecked-store-6')).getByRole('button', { name: 'Check store-6' }));
+            fireEvent.click(
+                within(row('availability-unchecked-store-6')).getByRole('button', { name: 'Check store-6' }),
+            );
         });
         await waitFor(() => expect(row('availability-row-store-6-sweden')).toBeTruthy());
         expect(calls(variantAvailabilityStoreDocument).map(([, variables]) => variables.id)).toEqual([
@@ -288,6 +292,8 @@ describe('VariantAvailability', () => {
     it('says when the page holds changes the answers do not include', async () => {
         await render(true);
         await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());
-        expect(screen.getByText('This shows the saved variant. Save your changes to check them.')).toBeTruthy();
+        expect(
+            screen.getByText('This shows the saved variant. Save your changes to check them.'),
+        ).toBeTruthy();
     });
 });
