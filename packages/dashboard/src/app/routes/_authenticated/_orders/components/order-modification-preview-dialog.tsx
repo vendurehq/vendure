@@ -63,8 +63,6 @@ interface OrderModificationPreviewDialogProps {
 }
 
 export interface SavedModification {
-    /** The price difference between the order snapshot and the preview order which was confirmed */
-    priceDifference: number;
     /** The modification as given in `modifyOrderInput` when it was confirmed */
     input: ModifyOrderInput;
     /** The order as the server returned it with the modification saved */
@@ -312,7 +310,7 @@ export function OrderModificationPreviewDialog({
         // Only a modified order moves the order on. An error result is shown in the dialog, and a
         // failed request keeps the preview, so either can be confirmed again.
         if (result.modifyOrder.__typename === 'Order') {
-            onResolve({ priceDifference, input: previewed, order: result.modifyOrder });
+            onResolve({ input: previewed, order: result.modifyOrder });
         } else {
             notSaved();
         }

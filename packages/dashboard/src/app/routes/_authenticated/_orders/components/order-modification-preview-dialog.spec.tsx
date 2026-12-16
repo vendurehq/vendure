@@ -592,7 +592,6 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             'confirm shirt=12 mug=7',
         ]);
         expect(view.onResolve).toHaveBeenCalledWith({
-            priceDifference: 15500 - 2000,
             input: previewed,
             order: expect.objectContaining({ __typename: 'Order', request: 2 }),
         });
@@ -668,7 +667,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         expect(view.confirmEnabled()).toBe(true);
     });
 
-    // OSS-2028 — the later change was sent with the saved changes
+    // After a saved modification, the next preview holds only the changes made since
     it('previews only a later change when the preview opens again after a confirmation', async () => {
         const view = renderPreview(savedOrder({ shirt: 1, mug: 2 }), { discardOnSave: true });
         view.edit('shirt', 12);
@@ -692,7 +691,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         expect((await view.requests()).slice(5)).toEqual(['confirm mug=9']);
     });
 
-    // OSS-2028 — a saved modification could be confirmed again from the same preview
+    // From Confirm until the page closes it, the preview sends its modification once
     describe('a confirmation which saved the modification', () => {
         it('confirms nothing more while the page moves the order on', async () => {
             const view = await previewOfBoth();
@@ -700,7 +699,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             await view.release(2);
             expect(view.onResolve).toHaveBeenCalledTimes(1);
 
-            // The page keeps the preview open until the order moved on and was refetched
+            // The page keeps the preview open until it leaves for the order
             expect(view.preview()).toBe('15500 from request 0');
             expect(view.confirmEnabled()).toBe(false);
             expect(view.confirm()).toBeUndefined();
@@ -832,13 +831,13 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         });
     });
 
-    // OSS-2028 — Cancel, Escape or the backdrop left the page editable while the modification was sent
+    // From Confirm until the result, Cancel, Escape and the backdrop do not close the preview
     describe('dismissal from Confirm until the result', () => {
         const cancelOf = (view: ReturnType<typeof renderPreview>) =>
             getByText(view.container, 'Cancel').closest('button')!;
         const escape = () => userEvent.setup().keyboard('{Escape}');
 
-        it('cancels and closes as before when no modification is sent', async () => {
+        it('cancels and closes when no modification is sent', async () => {
             const view = await previewOfBoth();
             const cancel = cancelOf(view);
             act(() => cancel.focus());
@@ -880,7 +879,6 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             // Saved: the page moves the order on, and the dialog stays until the page closes it
             await view.release(2);
             expect(view.onResolve).toHaveBeenCalledTimes(1);
-            expect(view.onResolve.mock.calls[0][0].priceDifference).toBe(13500);
             await escape();
             act(() => cancel.click());
             expect(view.onResolve).toHaveBeenCalledTimes(1);
@@ -934,7 +932,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         it.each([
             { outcome: 'an error result', settle: { result: insufficientStock } },
             { outcome: 'a failed request', settle: { error: new Error('Network error') } },
-        ])('can be dismissed again after $outcome', async ({ settle }) => {
+        ])('can be dismissed after $outcome', async ({ settle }) => {
             const view = await previewOfBoth();
             const cancel = cancelOf(view);
             const confirmed = view.confirm() as Promise<unknown>;
@@ -949,7 +947,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             expect(view.onResolve).toHaveBeenCalledWith(undefined);
         });
 
-        it('can be dismissed again when it opens after a saved modification', async () => {
+        it('can be dismissed when it opens after a saved modification', async () => {
             const view = await previewOfBoth();
             view.confirm();
             await view.release(2);
@@ -964,7 +962,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         });
     });
 
-    // OSS-2028 — the discount choice and the refunds stayed editable while the modification was sent
+    // From Confirm until the result, the discount choice and the refunds cannot change
     describe('the approved choices from Confirm until the result', () => {
         const refundInput = (view: ReturnType<typeof renderPreview>) =>
             getByLabelText<HTMLInputElement>(view.container, 'Refund amount');
@@ -1129,7 +1127,6 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
             expect(view.onResolve).toHaveBeenCalledTimes(1);
             expect(view.onResolve).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    priceDifference: 15500 - 2000,
                     order: expect.objectContaining({ request: 3 }),
                 }),
             );
@@ -1547,7 +1544,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
     );
 });
 
-// OSS-2028 — the dialog disables the discount choice from Confirm until the result
+// The dialog disables the discount choice from Confirm until the result
 describe('PromotionFreezeChoice', () => {
     async function renderChoice(disabled: boolean) {
         const { PromotionFreezeChoice } = await vi.importActual<
