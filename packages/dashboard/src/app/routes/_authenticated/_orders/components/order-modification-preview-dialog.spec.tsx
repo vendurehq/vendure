@@ -546,7 +546,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
         view.render({ open: true });
         await view.release(0, 1);
         // No preview until the administrator chooses
-        expect(view.preview()).toBe(null);
+        expect(view.preview()).toBeNull();
         expect(view.confirmEnabled()).toBe(false);
 
         act(() => fireEvent.click(getByText(view.container, 'Re-apply the promotions')));
@@ -795,7 +795,7 @@ describe('OrderModificationPreviewDialog after a refetch of the order', () => {
                 'preview shirt=12 mug=7',
             ]);
             await view.release(3, 4);
-            expect(view.preview()).toBe(null);
+            expect(view.preview()).toBeNull();
             expect(view.confirmEnabled()).toBe(false);
             act(() => fireEvent.click(getByText(view.container, 'Keep the discounts')));
             expect(view.preview()).toBe('15400 from request 4');
