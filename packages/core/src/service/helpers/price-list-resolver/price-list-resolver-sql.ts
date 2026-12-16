@@ -50,6 +50,10 @@ export interface PriceListResolutionSqlInput {
      * Sellers' offers without another query. Needs the parameter `approved`.
      */
     withSellerListings?: boolean;
+    /** One flag per changed entry: true for an upsert, false for a removal. */
+    changes?: boolean[];
+    /** New public Store prices for the selected Market. */
+    newMarketPriceCount?: number;
 }
 
 /**
@@ -121,6 +125,29 @@ export function buildPriceListResolutionSql(input: PriceListResolutionSqlInput):
     const l = (column: string) => `l.${c('priceList', column)}`;
     const e = (column: string) => `e.${c('priceListEntry', column)}`;
     const plm = (column: string) => `plm.${c('priceListMarket', column)}`;
+    const { changes = [], newMarketPriceCount = 0 } = input;
+    // Replace just the affected entry keys *before* selecting the highest eligible
+    // tier. Join the new rows to pl and items so the same owner, target, time,
+    // Market and quantity filters apply, including for opaque primary keys.
+    const omitChanged = changes.map(
+        (_, n) =>
+            `AND NOT (${e('priceListId')} = :editList${n} AND ${e('productVariantId')} = :editVariant${n} AND ${e('minQuantity')} = :editMin${n})`,
+    );
+    const replacements = changes.map((upsert, n) =>
+        upsert
+            ? `UNION ALL
+    SELECT p.list_id, i.qty, i.variant_id, :editKind${n}, CAST(:editPrice${n} AS ${int}),
+      ${scaled(`CAST(:editPercentage${n} AS DECIMAL(8,4))`)}, CAST(:editMin${n} AS ${int})
+    FROM items i JOIN pl p ON p.list_id = :editList${n}
+    WHERE i.variant_id = :editVariant${n} AND i.qty >= :editMin${n}`
+            : '',
+    );
+    // A first exception has no persisted list. It competes after existing lists
+    // on an exact tie and never participates in the base of a percentage.
+    const marketPrices = Array.from({ length: newMarketPriceCount }, (_, n) => `
+  UNION ALL
+  SELECT i.qty, i.variant_id, 1, CAST(:marketPrice${n} AS ${int}), :now, NULL, NULL, :marketPit${n}, 1
+  FROM items i WHERE i.variant_id = :marketVariant${n}`).join('');
 
     return `
 WITH items AS ${mat}(${items}
@@ -148,24 +175,27 @@ pl AS ${mat}(
         WHERE ${plm('priceListId')} = ${l('id')} AND ${plm('marketId')} = :marketId))
 ),
 ent AS ${mat}(
-  SELECT list_id, qty, variant_id, kind, price, pct4 FROM (
+  SELECT list_id, qty, variant_id, kind, price, pct4, min_qty FROM (
+    SELECT entries.*, ROW_NUMBER() OVER (PARTITION BY list_id, qty, variant_id
+                                         ORDER BY min_qty DESC) AS rn FROM (
     SELECT ${e('priceListId')} AS list_id, i.qty, i.variant_id, ${e('type')} AS kind, ${e('price')} AS price,
-      ${scaled(e('percentage'))} AS pct4,
-      ROW_NUMBER() OVER (PARTITION BY ${e('priceListId')}, i.qty, i.variant_id
-                         ORDER BY ${e('minQuantity')} DESC) AS rn
+      ${scaled(e('percentage'))} AS pct4, ${e('minQuantity')} AS min_qty
     FROM ${t('priceListEntry')} e
     JOIN items i ON i.variant_id = ${e('productVariantId')} AND ${e('minQuantity')} <= i.qty
     WHERE ${e('priceListId')} IN (SELECT list_id FROM pl)
       AND ${e('productVariantId')} IN (:...allVariantIds)
+      ${omitChanged.join('\n      ')}
+    ${replacements.join('\n    ')}
+    ) entries
   ) x WHERE rn = 1
 ),
 pe AS ${mat}(
   SELECT p.list_id, p.list_code, p.priority, p.is_base, p.created_at, p.pit, p.own,
-    n.qty, n.variant_id, n.kind, n.price, n.pct4
+    n.qty, n.variant_id, n.kind, n.price, n.pct4, n.min_qty
   FROM pl p JOIN ent n ON n.list_id = p.list_id
 ),
 gp AS ${mat}(
-  SELECT qty, variant_id, price, list_id, list_code, created_at, pit FROM (
+  SELECT qty, variant_id, price, list_id, list_code, created_at, pit, min_qty FROM (
     SELECT pe.*, ROW_NUMBER() OVER (PARTITION BY qty, variant_id
                                     ORDER BY priority DESC, price, created_at, list_id) AS rn
     FROM pe WHERE own = 0 AND kind = :fixed
@@ -177,18 +207,19 @@ base AS ${mat}(
     CASE WHEN sb.price IS NOT NULL THEN sb.list_id WHEN i.is_global = 1 THEN g.list_id END AS list_id,
     CASE WHEN sb.price IS NOT NULL THEN sb.list_code WHEN i.is_global = 1 THEN g.list_code END AS list_code,
     CASE WHEN sb.price IS NOT NULL THEN sb.created_at WHEN i.is_global = 1 THEN g.created_at END AS created_at,
-    CASE WHEN sb.price IS NOT NULL THEN sb.pit WHEN i.is_global = 1 THEN g.pit END AS pit
+    CASE WHEN sb.price IS NOT NULL THEN sb.pit WHEN i.is_global = 1 THEN g.pit END AS pit,
+    CASE WHEN sb.price IS NOT NULL THEN sb.min_qty WHEN i.is_global = 1 THEN g.min_qty END AS min_qty
   FROM items i
   LEFT JOIN pe sb ON sb.qty = i.qty AND sb.variant_id = i.variant_id AND sb.own = 1
     AND sb.is_base = :yes AND sb.kind = :fixed
   LEFT JOIN gp g ON g.qty = i.qty AND g.variant_id = i.variant_id
 ),
-${candidates(percentOf, false)}
-SELECT qty, variant_id, price, list_id, list_code, pit AS prices_include_tax${
+${candidates(percentOf, false, marketPrices)}
+SELECT qty, variant_id, price, list_id, list_code, pit AS prices_include_tax, min_qty${
         withSellerListings ? ', NULL AS seller_id' : ''
     } FROM (
   SELECT cand.*, ROW_NUMBER() OVER (PARTITION BY qty, variant_id
-                                    ORDER BY priority DESC, price, created_at, list_id) AS rn
+                                    ORDER BY priority DESC, price, ${marketPrices ? 'CASE WHEN list_id IS NULL THEN 1 ELSE 0 END, ' : ''}created_at, list_id) AS rn
   FROM cand
 ) x WHERE rn = 1${withSellerListings ? sellerListingRows(c, t) : ''}`;
 }
@@ -303,31 +334,31 @@ SELECT qty, seller_id, variant_id, price, list_id, list_code, pit AS prices_incl
  * entry for the variant. Entries and list-level percentages are two branches, so that a fixed-price
  * list is only read through its entries, and never joined to every base row.
  */
-function candidates(percentOf: (base: string, pct4: string) => string, multiSeller: boolean): string {
+function candidates(percentOf: (base: string, pct4: string) => string, multiSeller: boolean, marketPrices = ''): string {
     const seller = multiSeller ? 'seller_id, ' : '';
     const bSeller = multiSeller ? 'b.seller_id, ' : '';
     const ownEntry = multiSeller ? 'b.seller_id = n.seller_id' : 'n.own = 1';
     const ownList = multiSeller ? 'p.seller_id = b.seller_id' : 'p.own = 1';
     return `cand AS (
-  SELECT qty, ${seller}variant_id, 0 AS priority, price, created_at, list_id, list_code, pit
+  SELECT qty, ${seller}variant_id, 0 AS priority, price, created_at, list_id, list_code, pit${multiSeller ? '' : ', min_qty'}
   FROM base WHERE price IS NOT NULL
   UNION ALL
   SELECT b.qty, ${bSeller}b.variant_id, n.priority,
     CASE WHEN n.kind = :fixed THEN n.price ELSE ${percentOf('b.price', 'n.pct4')} END,
     n.created_at, n.list_id, n.list_code,
-    CASE WHEN n.kind = :fixed THEN n.pit ELSE b.pit END
+    CASE WHEN n.kind = :fixed THEN n.pit ELSE b.pit END${multiSeller ? '' : ', n.min_qty'}
   FROM pe n
   JOIN base b ON b.qty = n.qty AND b.variant_id = n.variant_id AND ${ownEntry}
   WHERE n.is_base = :no
     AND (n.kind = :fixed OR (n.kind = :percentage AND b.price IS NOT NULL))
   UNION ALL
   SELECT b.qty, ${bSeller}b.variant_id, p.priority, ${percentOf('b.price', 'p.pct4')},
-    p.created_at, p.list_id, p.list_code, b.pit
+    p.created_at, p.list_id, p.list_code, b.pit${multiSeller ? '' : ', NULL'}
   FROM base b
   JOIN pl p ON ${ownList} AND p.is_base = :no AND p.pct4 IS NOT NULL
   WHERE b.price IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM ent n
-      WHERE n.list_id = p.list_id AND n.qty = b.qty AND n.variant_id = b.variant_id)
+      WHERE n.list_id = p.list_id AND n.qty = b.qty AND n.variant_id = b.variant_id)${marketPrices}
 )`;
 }
 
@@ -342,7 +373,7 @@ function sellerListingRows(
     const ls = (column: string) => `ls.${c('listing', column)}`;
     return `
 UNION ALL
-SELECT 0, ${ls('productVariantId')}, NULL, ${ls('id')}, NULL, NULL, ${ls('sellerId')}
+SELECT 0, ${ls('productVariantId')}, NULL, ${ls('id')}, NULL, NULL, NULL, ${ls('sellerId')}
 FROM ${t('listing')} ls
 WHERE ${ls('productVariantId')} IN (:...allVariantIds)
   AND ${ls('storeId')} = :storeId
