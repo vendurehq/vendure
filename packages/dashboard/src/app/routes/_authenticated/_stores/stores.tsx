@@ -1,15 +1,24 @@
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
+import { api } from '@/vdb/graphql/api.js';
+import { scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
+import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { createFileRoute, Link, Navigate, useLocation } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
 import { DeleteStoresBulkAction } from './components/store-bulk-actions.js';
 import { useStoreList } from './hooks/use-store-list.js';
+import { soleStoreId } from './store-entry.js';
 import { storeListQuery } from './stores.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_stores/stores')({
@@ -18,9 +27,50 @@ export const Route = createFileRoute('/_authenticated/_stores/stores')({
 });
 
 function StoreListPage() {
+    const { scope, stores, isLoading } = useScope();
+    const { settings, settingsReady } = useUserSettings();
+    const { permissionsLoaded, hasPermissions } = usePermissions();
+    const hasListState = useLocation({
+        select: location => !!location.searchStr || !!location.hash,
+    });
+    const headers = useStoreListHeaders();
+    const filters = settings.tableSettings?.['store-list']?.columnFilters;
+    const ready = settingsReady && permissionsLoaded && !isLoading && !stores.isLoading;
+    const candidate =
+        ready && !hasListState && !filters?.length && hasPermissions(['ReadStore'])
+            ? soleStoreId(stores, scope)
+            : undefined;
+
+    // The scope switcher may still hold yesterday's result. Confirm a single Store on
+    // entry, before ListPage records its defaults or the user starts a search.
+    const check = useQuery({
+        queryKey: ['soleStore', headers, candidate],
+        queryFn: () => api.query(scopeStoreOptionsDocument, { options: { take: 2 } }, headers),
+        enabled: !!candidate,
+        placeholderData: undefined,
+        refetchOnMount: 'always',
+        retry: false,
+    });
+    if (!hasListState && !ready) {
+        return <LoadingState rows={2} />;
+    }
+    if (candidate) {
+        if (check.isPending || check.fetchStatus !== 'idle') {
+            return <LoadingState rows={2} />;
+        }
+        if (check.isSuccess && soleStoreId(check.data.stores, scope) === candidate) {
+            return <Navigate to="/stores/$id" params={{ id: candidate }} replace />;
+        }
+    }
+    return <Stores />;
+}
+
+function Stores() {
     const { t } = useLingui();
     const { formatLanguageName } = useLocalFormat();
     const { canCreate, transformVariables } = useStoreList();
+    const { hasPermissions } = usePermissions();
+    const { scope } = useScope();
     return (
         <ListPage
             pageId="store-list"
@@ -28,6 +78,7 @@ function StoreListPage() {
             listQuery={storeListQuery}
             route={Route}
             transformVariables={transformVariables}
+            transformQueryKey={key => [...key, scope]}
             defaultVisibility={{
                 code: true,
                 pool: true,
@@ -53,7 +104,10 @@ function StoreListPage() {
                     cell: ({ row }) =>
                         `${row.original.defaultMarket.code} (${row.original.defaultMarket.currencyCode})`,
                 },
-                defaultSalesChannel: { cell: ({ row }) => row.original.defaultSalesChannel.code },
+                defaultSalesChannel: {
+                    meta: { disabled: !hasPermissions(['ReadSettings', 'ReadSalesChannel']) },
+                    cell: ({ row }) => row.original.defaultSalesChannel.code,
+                },
                 defaultLanguageCode: {
                     cell: ({ row }) => formatLanguageName(row.original.defaultLanguageCode),
                 },

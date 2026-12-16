@@ -22,7 +22,7 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 
 import { EnumSelect } from '../../../common/enum-select.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
@@ -81,6 +81,11 @@ function StoreDetailPage() {
                 {creatingNewEntity ? <Trans>New store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />}
             </PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-list">
+                    <Button variant="outline" render={<Link to="/stores" search={{ list: true }} />}>
+                        <Trans>Store list</Trans>
+                    </Button>
+                </ActionBarItem>
                 <ActionBarItem
                     itemId="save-button"
                     requiresPermission={creatingNewEntity ? ['CreateStore'] : ['UpdateStore']}
@@ -104,7 +109,13 @@ function StoreDetailPage() {
                             control={form.control}
                             name="token"
                             label={<Trans>Token</Trans>}
-                            description={<Trans>The token of the Store's default sales channel.</Trans>}
+                            description={
+                                creatingNewEntity ? (
+                                    <Trans>The token of the Store's default sales channel.</Trans>
+                                ) : (
+                                    <Trans>Leave blank to keep the default sales channel's token.</Trans>
+                                )
+                            }
                             render={({ field }) => <Input {...field} />}
                         />
                         <FormFieldWrapper

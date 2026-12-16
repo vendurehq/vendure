@@ -19,11 +19,6 @@ export const storeItemFragment = graphql(`
             code
             currencyCode
         }
-        defaultSalesChannel {
-            id
-            code
-            token
-        }
     }
 `);
 
@@ -33,6 +28,9 @@ export const storeListQuery = graphql(
             stores(options: $options) {
                 items {
                     ...StoreItem
+                    defaultSalesChannel {
+                        code
+                    }
                 }
                 totalItems
             }
