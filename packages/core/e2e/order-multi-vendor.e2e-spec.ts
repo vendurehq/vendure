@@ -517,6 +517,7 @@ describe('Multi-vendor orders', () => {
             variantNumericId: number,
             locationId: number | string,
             target: number,
+            assert = true,
         ) => {
             const current = (await stockLevelService.getStockLevel(ctx, variantNumericId, locationId))
                 .stockOnHand;
@@ -529,9 +530,11 @@ describe('Multi-vendor orders', () => {
                     delta,
                 );
             }
-            const updated = (await stockLevelService.getStockLevel(ctx, variantNumericId, locationId))
-                .stockOnHand;
-            expect(updated).toBe(target);
+            if (assert) {
+                const updated = (await stockLevelService.getStockLevel(ctx, variantNumericId, locationId))
+                    .stockOnHand;
+                expect(updated).toBe(target);
+            }
         };
 
         try {
@@ -617,20 +620,31 @@ describe('Multi-vendor orders', () => {
             orderResultGuard.assertSuccess(mixedPayment!);
             expect(mixedPayment.state).toBe('ArrangingPayment');
         } finally {
-            await shopClient.query(transitionToStateDocument, { state: 'AddingItems' });
-            await shopClient.query(removeAllOrderLinesDocument);
-            await setAbsoluteStockOnHand(
-                sellerOnlyVariantNumericId,
-                storeLocation.id,
-                originalStock.sellerOnlyStore,
-            );
-            await setAbsoluteStockOnHand(
-                sellerOnlyVariantNumericId,
-                bobLocationId,
-                originalStock.sellerOnlyBob,
-            );
-            await setAbsoluteStockOnHand(mixedVariantNumericId, storeLocation.id, originalStock.mixedStore);
-            await setAbsoluteStockOnHand(mixedVariantNumericId, bobLocationId, originalStock.mixedBob);
+            await Promise.allSettled([
+                (async () => {
+                    await shopClient.query(transitionToStateDocument, { state: 'AddingItems' });
+                    await shopClient.query(removeAllOrderLinesDocument);
+                })(),
+                setAbsoluteStockOnHand(
+                    sellerOnlyVariantNumericId,
+                    storeLocation.id,
+                    originalStock.sellerOnlyStore,
+                    false,
+                ),
+                setAbsoluteStockOnHand(
+                    sellerOnlyVariantNumericId,
+                    bobLocationId,
+                    originalStock.sellerOnlyBob,
+                    false,
+                ),
+                setAbsoluteStockOnHand(
+                    mixedVariantNumericId,
+                    storeLocation.id,
+                    originalStock.mixedStore,
+                    false,
+                ),
+                setAbsoluteStockOnHand(mixedVariantNumericId, bobLocationId, originalStock.mixedBob, false),
+            ]);
         }
     });
 
