@@ -1,4 +1,4 @@
-import { expect, Locator, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
@@ -975,10 +975,12 @@ test.describe('product variants list selected row cut product link focus ring', 
                 const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
                 let text: Node | null = walker.nextNode();
                 while (text && text.textContent !== name) text = walker.nextNode();
+                if (!text) throw new Error(`The product link has no single text node "${name}"`);
                 const cell = element.closest<HTMLElement>('[data-slot="fit-to-column"]');
+                if (!cell) throw new Error('The product link is not in a fit-to-column cell');
                 const column = element.closest('td');
-                const headers = Array.from(column?.closest('table')?.querySelectorAll('thead th') ?? []);
-                if (!text || !cell || !column) return null;
+                if (!column) throw new Error('The product link is not in a table cell');
+                const headers = Array.from(column.closest('table')?.querySelectorAll('thead th') ?? []);
                 const range = document.createRange();
                 range.selectNodeContents(text);
                 const cellStyle = getComputedStyle(cell);
@@ -993,8 +995,6 @@ test.describe('product variants list selected row cut product link focus ring', 
             }, productName);
         const expectCut = async () => {
             const cut = await readCut();
-            expect(cut, 'the full product name is one text in the link, in a table cell').not.toBeNull();
-            if (!cut) return;
             expect(cut.textWidth).toBeGreaterThan(cut.contentWidth);
             return cut;
         };
@@ -1013,7 +1013,7 @@ test.describe('product variants list selected row cut product link focus ring', 
         await page.keyboard.press('Tab');
         await expect(productLink).toBeFocused();
 
-        expect((await expectCut())?.column).toBe('Product');
+        expect((await expectCut()).column).toBe('Product');
         expectWholeFocusRing(await readFocusRing(productLink));
     });
 

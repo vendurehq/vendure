@@ -84,6 +84,8 @@ const renderValue = (context: CellContext<any, any>) => context.renderValue()?.t
  * end (`--fit-ring`), and pulls back by the same amount: the text, the
  * ellipsis and the row height do not move. A link without a visible name
  * draws its ring around the row-end chevron slot, outside this box.
+ * `DetailPageButton` puts a plain text name in its own ellipsis box, no wider
+ * than this one, so a cut name's ring stays inside that room too.
  */
 const FIT_TO_COLUMN_CLASS =
     '[--fit-gutter:calc(var(--spacing)*2+var(--column-indent,0px))] -ms-(--fit-gutter) ps-(--fit-gutter) ' +

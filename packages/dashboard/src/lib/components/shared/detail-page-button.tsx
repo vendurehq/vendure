@@ -61,7 +61,7 @@ export function DetailPageButton({
             return <span className={className}>{label}</span>;
         }
         // While rows are selected the name draws its focus ring, and a cell cut to its column
-        // clips it. The text gets a box as wide as the cell, so the ring fits the room the cell
+        // clips it. The text gets a box no wider than the cell, so the ring fits the room the cell
         // keeps for it. A custom label and a link the caller lays out, such as a wrapping name, keep
         // their own layout.
         const fittedLabel =
