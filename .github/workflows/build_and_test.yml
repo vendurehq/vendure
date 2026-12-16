@@ -422,12 +422,18 @@ jobs:
                   path: ~/.cache/ms-playwright
                   # The same key as dashboard-e2e.
                   key: playwright-v2-${{ runner.os }}-${{ hashFiles('**/bun.lock') }}
+            # These steps run the Playwright CLI of the workspace, at the version of bun.lock. The
+            # step fails when Node cannot find it.
             - name: Install Playwright browsers
               if: steps.playwright-cache.outputs.cache-hit != 'true'
-              run: bunx playwright install chromium chromium-headless-shell
+              run: |
+                  cli=$(node -p "require.resolve('@playwright/test/cli')")
+                  node "$cli" install chromium chromium-headless-shell
               working-directory: packages/dashboard
             - name: Install Playwright system deps
-              run: bunx playwright install-deps chromium
+              run: |
+                  cli=$(node -p "require.resolve('@playwright/test/cli')")
+                  node "$cli" install-deps chromium
               working-directory: packages/dashboard
             # Playwright fails when a filter finds no test.
             - name: Dashboard e2e tests

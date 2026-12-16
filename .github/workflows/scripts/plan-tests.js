@@ -23,7 +23,7 @@ const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const { commitId, git, listChanges } = require('./changed-files');
+const { commitId, listChanges, resolveCommit, secondParent } = require('./changed-files');
 const { planDashboardE2e } = require('./dashboard-e2e-plan');
 
 const root = path.join(__dirname, '../../..');
@@ -55,13 +55,93 @@ const UNIT_PARTS = [
 ];
 
 /**
- * The existing specs that the focused plan runs when a change has no spec of its own. Each one
- * starts the app and goes through a main flow: the shop checkout of core and the Dashboard login.
+ * The existing specs that the focused plan runs when a change selects no other spec of its
+ * project. Each one starts the app and goes through a main flow: the shop checkout of core and the
+ * Dashboard login.
  */
 const SMOKE = {
     core: 'e2e/shop-order.e2e-spec.ts',
     playwright: 'e2e/tests/auth/login.spec.ts',
 };
+
+/**
+ * The core areas that have an e2e spec with the same name, `e2e/<area>.e2e-spec.ts`. A change to
+ * the service, the entity folder or the Admin API resolver of an area runs that spec. A change to
+ * another core file runs the smoke spec, when the change selects no other core spec.
+ */
+const CORE_AREAS = [
+    'administrator',
+    'api-key',
+    'asset',
+    'auth',
+    'collection',
+    'country',
+    'customer',
+    'customer-group',
+    'customer-pool',
+    'facet',
+    'global-settings',
+    'listing',
+    'market',
+    'order',
+    'payment-method',
+    'price-list',
+    'product',
+    'product-option',
+    'promotion',
+    'role',
+    'sales-channel',
+    'shipping-method',
+    'stock-location',
+    'store',
+    'tag',
+    'tax-category',
+    'tax-rate',
+    'zone',
+];
+/** The paths of a core area, from the package folder. The groups capture the area. */
+const CORE_AREA_PATH =
+    /^src\/(?:service\/services\/([\w-]+)\.service\.ts|entity\/([\w-]+)\/[^/]+|api\/resolvers\/admin\/([\w-]+)\.resolver\.ts)$/;
+
+/**
+ * The Dashboard route folders (`src/app/routes/_authenticated/_<area>/`) and the Playwright specs
+ * (from `e2e/tests`) that test their pages. A change to another Dashboard file runs the smoke spec,
+ * when the change selects no other Playwright spec.
+ */
+const DASHBOARD_AREAS = {
+    administrators: ['settings/administrators'],
+    'api-keys': ['settings/api-keys'],
+    assets: ['catalog/assets'],
+    collections: ['catalog/collections'],
+    countries: ['settings/countries'],
+    'customer-groups': ['settings/customer-groups'],
+    'customer-pools': ['settings/customer-pools'],
+    customers: ['customers/customers'],
+    facets: ['catalog/facets'],
+    'global-settings': ['settings/global-settings'],
+    listings: ['catalog/listings'],
+    markets: ['settings/markets'],
+    'option-groups': ['catalog/option-groups'],
+    orders: ['sales/orders'],
+    'payment-methods': ['settings/payment-methods'],
+    'price-lists': ['catalog/price-lists'],
+    'product-variants': ['catalog/product-variants'],
+    products: ['catalog/products', 'catalog/product-list'],
+    profile: ['settings/profile'],
+    promotions: ['marketing/promotions'],
+    roles: ['settings/roles'],
+    'sales-channels': ['settings/sales-channels'],
+    sellers: ['settings/sellers'],
+    'shipping-methods': ['settings/shipping-methods'],
+    'stock-locations': ['settings/stock-locations'],
+    stores: ['settings/stores'],
+    system: ['system/job-queue', 'system/scheduled-tasks'],
+    'tax-categories': ['settings/tax-categories'],
+    'tax-rates': ['settings/tax-rates'],
+    zones: ['settings/zones'],
+};
+/** A file in a Dashboard route folder, from the package folder. The group captures the area. */
+const DASHBOARD_AREA_PATH = /^src\/app\/routes\/_authenticated\/_([\w-]+)\//;
 
 /**
  * Files that change no product code and no test: CI files, documentation, and the Markdown files
@@ -80,6 +160,31 @@ const ROOT_INPUTS = /^(?:bun\.lock|package\.json|bunfig\.toml|tsconfig\.json)$/;
 const CORE_INPUTS = /^(?:packages\/(?:common|testing)\/|tools\/e2e\/)/;
 /** A Dashboard Playwright spec, from the package folder. */
 const PLAYWRIGHT_SPEC = /^e2e\/(?:tests|layout-stability)\/.+\.spec\.ts$/;
+/** The key of the Dashboard Playwright specs in the selections of `planFocused`. */
+const PLAYWRIGHT = `${DASHBOARD} Playwright`;
+
+/**
+ * @param {string} inPackage A path in packages/core.
+ * @returns {string[]} The e2e spec of the core area of the path, or none.
+ */
+function coreAreaSpecs(inPackage) {
+    const match = CORE_AREA_PATH.exec(inPackage);
+    const area = match && (match[1] ?? match[2] ?? match[3]);
+    return CORE_AREAS.includes(area) ? [`e2e/${area}.e2e-spec.ts`] : [];
+}
+
+/**
+ * @param {string} inPackage A path in packages/dashboard.
+ * @returns {string[]} The Playwright specs of the route folder of the path, or none.
+ */
+function dashboardAreaSpecs(inPackage) {
+    const area = DASHBOARD_AREA_PATH.exec(inPackage)?.[1];
+    return Object.hasOwn(DASHBOARD_AREAS, area)
+        ? DASHBOARD_AREAS[area].map(spec => `e2e/tests/${spec}.spec.ts`)
+        : [];
+}
+
+const byName = (a, b) => a.localeCompare(b);
 
 /**
  * @param {string[]} projects The projects with a test target that CI must test.
@@ -126,12 +231,15 @@ function planE2e(projects) {
  *   that depend on them. A unit test file or an e2e file only adds the unit tests of its own
  *   package. The files of `INERT` add nothing.
  * - e2e on sqljs: a changed e2e spec runs that spec. Another change in a package with an e2e
- *   target runs the whole target of the package, except core: its target has more than 250 specs,
- *   so a change to core, to the packages that core builds on or to the root files runs the core
- *   smoke spec. A deleted spec runs nothing.
- * - Dashboard Playwright: a changed spec runs that spec. A change to the Dashboard app, its other
+ *   target runs the whole target of the package, except core: its target has more than 250 specs.
+ *   A change to a core area of `CORE_AREAS` runs the spec of that area. Another change to core, to
+ *   the packages that core builds on or to the root files runs the core smoke spec.
+ * - Dashboard Playwright: a changed spec runs that spec. A change to a route folder of
+ *   `DASHBOARD_AREAS` runs the specs of that area. Another change to the Dashboard app, its other
  *   e2e files or the root files runs the Dashboard smoke spec. A change to the Dashboard plugin
  *   runs the Dashboard e2e target, which tests the plugin.
+ * - The smoke spec of a project runs only when the change selects no other spec of that project.
+ *   A deleted spec runs nothing, and an area spec that the change deletes is not selected.
  *
  * @param {Array<{ status: string, file: string }>} changes
  * @param {{
@@ -146,23 +254,21 @@ function planE2e(projects) {
 function planFocused(changes, { affected, e2eProjects, testProjects, projectName }) {
     const productFiles = [];
     const unit = new Set();
-    /** @type {Map<string, Set<string> | 'all'>} The specs to run for each project. */
-    const e2e = new Map();
-    const playwright = new Set();
+    /**
+     * The e2e tests to run for each project, and for the Dashboard Playwright specs (`PLAYWRIGHT`):
+     * the whole target or the selected specs. A key with neither runs the smoke spec.
+     * @type {Map<string, { all: boolean, specs: Set<string> }>}
+     */
+    const selections = new Map();
+    const select = key => {
+        if (!selections.has(key)) {
+            selections.set(key, { all: false, specs: new Set() });
+        }
+        return selections.get(key);
+    };
     /** The projects whose e2e tests the change can alter, with the projects that depend on them. */
     const e2eAffected = new Set();
     const unmapped = [];
-    const addE2e = (project, file) => {
-        const current = e2e.get(project);
-        if (current === 'all') {
-            return;
-        }
-        if (file === 'all') {
-            e2e.set(project, 'all');
-        } else {
-            e2e.set(project, (current ?? new Set()).add(file));
-        }
-    };
     // The jobs give a spec path to Vitest or Playwright as a filter, so it may contain only
     // letters, digits, `_`, `.`, `-` and `/`.
     const checkPath = file => {
@@ -171,21 +277,27 @@ function planFocused(changes, { affected, e2eProjects, testProjects, projectName
         }
         return file;
     };
+    // An area spec runs only when the checkout has it. The change can delete or rename it.
+    const selectArea = (key, packageDir, specs) => {
+        const { specs: selected } = select(key);
+        specs
+            .filter(spec => fs.existsSync(path.join(root, packageDir, spec)))
+            .forEach(spec => selected.add(spec));
+    };
 
     for (const { status, file } of changes) {
         if (INERT.test(file)) {
             continue;
         }
-        const [, packageDir, inPackage] = /^(packages\/[^/]+)\/(.+)$/.exec(file) ?? [];
+        const [, packageDir = '', inPackage = ''] = /^(packages\/[^/]+)\/(.+)$/.exec(file) ?? [];
         const name =
             packageDir && fs.existsSync(path.join(root, packageDir, 'package.json'))
                 ? projectName(packageDir)
                 : undefined;
-        const unitSpec =
-            inPackage !== undefined && !inPackage.startsWith('e2e/') && UNIT_SPEC.test(inPackage);
+        const unitSpec = Boolean(inPackage) && !inPackage.startsWith('e2e/') && UNIT_SPEC.test(inPackage);
         const testFile =
-            inPackage !== undefined &&
-            (unitSpec || inPackage.startsWith('e2e/') || inPackage.endsWith('.e2e-spec.ts'));
+            unitSpec ||
+            (Boolean(inPackage) && (inPackage.startsWith('e2e/') || inPackage.endsWith('.e2e-spec.ts')));
         if (!testFile) {
             productFiles.push(file);
         } else if (testProjects.includes(name)) {
@@ -200,33 +312,33 @@ function planFocused(changes, { affected, e2eProjects, testProjects, projectName
 
         const deleted = status === 'D';
         if (ROOT_INPUTS.test(file)) {
-            addE2e(CORE, SMOKE.core);
-            playwright.add(SMOKE.playwright);
+            select(CORE);
+            select(PLAYWRIGHT);
         } else if (CORE_INPUTS.test(file)) {
-            addE2e(CORE, SMOKE.core);
+            select(CORE);
         } else if (name === DASHBOARD) {
             if (PLAYWRIGHT_SPEC.test(inPackage)) {
                 if (deleted) {
                     unmapped.push(file);
                 } else {
-                    playwright.add(checkPath(inPackage));
+                    select(PLAYWRIGHT).specs.add(checkPath(inPackage));
                 }
             } else if (inPackage.startsWith('plugin/')) {
-                addE2e(DASHBOARD, 'all');
+                select(DASHBOARD).all = true;
             } else {
-                playwright.add(SMOKE.playwright);
+                selectArea(PLAYWRIGHT, packageDir, dashboardAreaSpecs(inPackage));
             }
         } else if (e2eProjects.includes(name)) {
             if (inPackage.endsWith('.e2e-spec.ts')) {
                 if (deleted) {
                     unmapped.push(file);
                 } else {
-                    addE2e(name, checkPath(inPackage));
+                    select(name).specs.add(checkPath(inPackage));
                 }
             } else if (name === CORE) {
-                addE2e(CORE, SMOKE.core);
+                selectArea(CORE, packageDir, coreAreaSpecs(inPackage));
             } else {
-                addE2e(name, 'all');
+                select(name).all = true;
             }
         } else {
             unmapped.push(file);
@@ -237,21 +349,29 @@ function planFocused(changes, { affected, e2eProjects, testProjects, projectName
         affected(productFiles, 'test').forEach(project => unit.add(project));
         affected(productFiles, 'e2e').forEach(project => e2eAffected.add(project));
     }
+    const specsOf = (key, smoke) => {
+        const { specs } = selections.get(key);
+        return specs.size ? [...specs] : [smoke];
+    };
+    const e2e = [];
+    for (const [project, { all }] of selections) {
+        if (project !== PLAYWRIGHT) {
+            e2e.push({ project, files: all ? '' : specsOf(project, SMOKE.core).join(' ') });
+        }
+    }
+    const playwright = selections.has(PLAYWRIGHT) ? specsOf(PLAYWRIGHT, SMOKE.playwright) : [];
     const deferred = [...e2eAffected]
-        .filter(project => e2e.get(project) !== 'all')
-        .sort()
+        .filter(project => !selections.get(project)?.all)
+        .sort(byName)
         .map(project => `${project}:e2e`);
-    if (e2eAffected.has(DASHBOARD) || playwright.size) {
-        deferred.push(`${DASHBOARD} Playwright`);
+    if (e2eAffected.has(DASHBOARD) || playwright.length) {
+        deferred.push(PLAYWRIGHT);
     }
     return {
         build: productFiles.length ? affected(productFiles, 'build') : [],
-        unit: [...unit].sort(),
-        e2e: [...e2e].map(([project, files]) => ({
-            project,
-            files: files === 'all' ? '' : [...files].join(' '),
-        })),
-        playwright: [...playwright],
+        unit: [...unit].sort(byName),
+        e2e,
+        playwright,
         deferred,
         unmapped,
     };
@@ -375,7 +495,7 @@ if (require.main === module) {
     if (process.argv[2] === 'explain') {
         // Prints the focused plan of the commits since a base, by default origin/major. It runs no
         // tests and needs no build.
-        const base = git(['rev-parse', '--verify', `${process.argv[3] ?? 'origin/major'}^{commit}`]).trim();
+        const base = resolveCommit(process.argv[3] ?? 'origin/major');
         console.log(describeFocused(focusedPlan(listChanges(base), listProjects, readProjectName)));
         process.exit(0);
     }
@@ -384,7 +504,7 @@ if (require.main === module) {
         // The run tests the merge commit of the pull request. Its second parent must be the head
         // that the run reports on, so that the diff below is the diff of that head.
         const head = commitId(process.env.HEAD_SHA, 'HEAD_SHA');
-        const tested = git(['rev-parse', 'HEAD^2']).trim();
+        const tested = secondParent();
         if (tested !== head) {
             throw new Error(`The checkout tests ${tested}, not the head ${head} of the pull request.`);
         }
@@ -402,4 +522,14 @@ if (require.main === module) {
     console.log(lines.join('\n'));
 }
 
-module.exports = { describeFocused, planE2e, planFocused, planTests, planUnit, CORE_SHARDS, SMOKE };
+module.exports = {
+    describeFocused,
+    planE2e,
+    planFocused,
+    planTests,
+    planUnit,
+    CORE_AREAS,
+    CORE_SHARDS,
+    DASHBOARD_AREAS,
+    SMOKE,
+};

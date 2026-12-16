@@ -6,9 +6,11 @@ const path = require('node:path');
 const test = require('node:test');
 
 const { checkPlan, planDashboardE2e } = require('./dashboard-e2e-plan');
-const { commitId } = require('./changed-files');
+const { commitId, listChanges, parseNameStatus, resolveCommit } = require('./changed-files');
 const {
+    CORE_AREAS,
     CORE_SHARDS,
+    DASHBOARD_AREAS,
     describeFocused,
     planE2e,
     planFocused,
@@ -286,9 +288,11 @@ test('a changed core e2e spec runs that spec on sqljs and the core unit tests on
     assert.deepEqual(nxCalls, []);
 });
 
-test('a change to core, its base packages or the e2e setup runs the core smoke spec', () => {
+test('a change to a core file outside the areas, its base packages or the e2e setup runs the core smoke spec', () => {
     for (const file of [
-        'packages/core/src/service/services/order.service.ts',
+        'packages/core/src/config/default-config.ts',
+        'packages/core/src/service/services/product-variant.service.ts',
+        'packages/core/src/api/resolvers/shop/shop-order.resolver.ts',
         'packages/core/e2e/utils/test-order-utils.ts',
         'packages/common/src/shared-types.ts',
         'packages/testing/src/test-server.ts',
@@ -300,7 +304,7 @@ test('a change to core, its base packages or the e2e setup runs the core smoke s
             file,
         );
     }
-    const plan = planFocused(changed('packages/core/src/service/services/order.service.ts'), nx);
+    const plan = planFocused(changed('packages/core/src/config/default-config.ts'), nx);
     assert.deepEqual(plan.build, ['@vendure/core', '@vendure/dashboard', '@vendure/cli']);
     assert.deepEqual(plan.unit, ['@vendure/cli', '@vendure/core', '@vendure/dashboard']);
     assert.deepEqual(plan.playwright, []);
@@ -415,10 +419,89 @@ test('a mixed change joins the specs of each project in one entry', () => {
         nx,
     );
     assert.deepEqual(plan.e2e, [
-        { project: '@vendure/core', files: `${SMOKE.core} e2e/order-split.e2e-spec.ts` },
+        { project: '@vendure/core', files: 'e2e/order.e2e-spec.ts e2e/order-split.e2e-spec.ts' },
         { project: '@vendure/harden-plugin', files: '' },
     ]);
-    assert.deepEqual(plan.playwright, [SMOKE.playwright, 'e2e/tests/sales/orders.spec.ts']);
+    assert.deepEqual(plan.playwright, ['e2e/tests/sales/orders.spec.ts']);
+});
+
+test('a change to a core area runs the e2e spec of that area', () => {
+    const cases = {
+        'packages/core/src/service/services/order.service.ts': 'e2e/order.e2e-spec.ts',
+        'packages/core/src/entity/product/product-translation.entity.ts': 'e2e/product.e2e-spec.ts',
+        'packages/core/src/entity/tax-rate/tax-rate.entity.ts': 'e2e/tax-rate.e2e-spec.ts',
+        'packages/core/src/api/resolvers/admin/customer-group.resolver.ts': 'e2e/customer-group.e2e-spec.ts',
+    };
+    for (const [file, spec] of Object.entries(cases)) {
+        assert.deepEqual(
+            planFocused(changed(file), nx).e2e,
+            [{ project: '@vendure/core', files: spec }],
+            file,
+        );
+    }
+    assert.deepEqual(
+        planFocused(
+            changed(
+                'packages/core/src/service/services/order.service.ts',
+                'packages/core/src/entity/order/order.entity.ts',
+            ),
+            nx,
+        ).e2e,
+        [{ project: '@vendure/core', files: 'e2e/order.e2e-spec.ts' }],
+    );
+});
+
+test('a change to a Dashboard route folder runs the Playwright specs of that area', () => {
+    const cases = {
+        'packages/dashboard/src/app/routes/_authenticated/_orders/orders_.$id.tsx': [
+            'e2e/tests/sales/orders.spec.ts',
+        ],
+        'packages/dashboard/src/app/routes/_authenticated/_products/products.tsx': [
+            'e2e/tests/catalog/products.spec.ts',
+            'e2e/tests/catalog/product-list.spec.ts',
+        ],
+        'packages/dashboard/src/app/routes/_authenticated/_system/components/x.tsx': [
+            'e2e/tests/system/job-queue.spec.ts',
+            'e2e/tests/system/scheduled-tasks.spec.ts',
+        ],
+        'packages/dashboard/src/app/routes/_authenticated/index.tsx': [SMOKE.playwright],
+        'packages/dashboard/src/lib/components/data-table/data-table.tsx': [SMOKE.playwright],
+    };
+    for (const [file, specs] of Object.entries(cases)) {
+        assert.deepEqual(planFocused(changed(file), nx).playwright, specs, file);
+    }
+});
+
+test('the smoke spec runs only when the change selects no other spec of the project', () => {
+    const core = planFocused(
+        changed('packages/common/src/shared-types.ts', 'packages/core/src/service/services/zone.service.ts'),
+        nx,
+    );
+    assert.deepEqual(core.e2e, [{ project: '@vendure/core', files: 'e2e/zone.e2e-spec.ts' }]);
+    const spec = planFocused(changed('packages/core/src/index.ts', 'packages/core/e2e/zone.e2e-spec.ts'), nx);
+    assert.deepEqual(spec.e2e, [{ project: '@vendure/core', files: 'e2e/zone.e2e-spec.ts' }]);
+    const dashboard = planFocused(
+        changed('package.json', 'packages/dashboard/src/app/routes/_authenticated/_zones/zones.tsx'),
+        nx,
+    );
+    assert.deepEqual(dashboard.e2e, [{ project: '@vendure/core', files: SMOKE.core }]);
+    assert.deepEqual(dashboard.playwright, ['e2e/tests/settings/zones.spec.ts']);
+    assert.deepEqual(dashboard.deferred.at(-1), '@vendure/dashboard Playwright');
+});
+
+test('every area maps to existing paths and specs', () => {
+    const core = path.join(root, 'packages/core');
+    for (const area of CORE_AREAS) {
+        assert.ok(fs.existsSync(path.join(core, `e2e/${area}.e2e-spec.ts`)), area);
+        assert.ok(fs.existsSync(path.join(core, `src/service/services/${area}.service.ts`)), area);
+    }
+    const dashboard = path.join(root, 'packages/dashboard');
+    for (const [area, specs] of Object.entries(DASHBOARD_AREAS)) {
+        assert.ok(fs.existsSync(path.join(dashboard, `src/app/routes/_authenticated/_${area}`)), area);
+        for (const spec of specs) {
+            assert.ok(fs.existsSync(path.join(dashboard, `e2e/tests/${spec}.spec.ts`)), spec);
+        }
+    }
 });
 
 test('a spec path that a test runner cannot take as a filter fails the plan', () => {
@@ -785,4 +868,37 @@ test('commitId accepts only full commit IDs', () => {
     ]) {
         assert.throws(() => commitId(invalid, 'id'), /must be a full commit ID/, String(invalid));
     }
+});
+
+test('resolveCommit takes only ref names that git cannot read as an option', () => {
+    assert.match(resolveCommit('HEAD'), /^[0-9a-f]{40}$/);
+    assert.equal(
+        resolveCommit('HEAD~1'),
+        execFileSync('git', ['rev-parse', 'HEAD~1'], { encoding: 'utf8' }).trim(),
+    );
+    for (const invalid of ['', '-h', '--output=/tmp/x', '--all', 'HEAD..HEAD~1', 'a b', '@{-1}', undefined]) {
+        assert.throws(() => resolveCommit(invalid), /is not a ref name/, String(invalid));
+    }
+});
+
+test('the changed files come from NUL separated output, also for paths with tabs or newlines', () => {
+    assert.deepEqual(parseNameStatus(''), []);
+    assert.deepEqual(parseNameStatus('M\0a b.ts\0D\0tab\there.ts\0A\0new\nline.ts\0'), [
+        { status: 'M', file: 'a b.ts' },
+        { status: 'D', file: 'tab\there.ts' },
+        { status: 'A', file: 'new\nline.ts' },
+    ]);
+    for (const invalid of ['M\0a.ts', 'M\0a.ts\0D\0', 'R100\0a.ts\0b.ts\0', 'M\0\0', 'M\ta.ts\n']) {
+        assert.throws(() => parseNameStatus(invalid), /git diff gave/, JSON.stringify(invalid));
+    }
+    const base = execFileSync('git', ['rev-parse', 'HEAD~1'], { encoding: 'utf8' }).trim();
+    const expected = execFileSync('git', ['diff', '--name-only', '--no-renames', base, 'HEAD'], {
+        encoding: 'utf8',
+    })
+        .split('\n')
+        .filter(Boolean);
+    assert.deepEqual(
+        listChanges(base).map(change => change.file),
+        expected,
+    );
 });
