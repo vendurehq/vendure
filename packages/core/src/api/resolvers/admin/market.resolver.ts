@@ -1,5 +1,6 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
+    CurrencyCode,
     DeletionResponse,
     MutationAddMarketExclusionsArgs,
     MutationCreateMarketArgs,
@@ -52,6 +53,12 @@ export class MarketResolver {
             );
         }
         return this.marketService.findAll(ctx, args.storeId, args.options || undefined, relations);
+    }
+
+    @Query()
+    @Allow(Permission.Authenticated)
+    marketCurrencyCodes(@Ctx() ctx: RequestContext): Promise<CurrencyCode[]> {
+        return this.marketService.getCurrencyCodes(ctx);
     }
 
     @Query()
