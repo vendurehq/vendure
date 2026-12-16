@@ -1081,6 +1081,12 @@ export type CreateProductOptionInput = {
 
 export type CreateProductVariantInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /**
+   * By default, listing the new variant in the Stores of its Product also copies prices to
+   * their base lists. Set this to `false` to write only the supplied `price` or `prices` and
+   * keep the same Store listings. Omitting it or passing `null` keeps the default behaviour.
+   */
+  copyPricesToListedStores?: InputMaybe<Scalars['Boolean']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
   /** Sets whether it is enabled in the active Store. Defaults to `true`. */
@@ -7145,6 +7151,12 @@ export type Query = {
   listings: ListingList;
   /** Since 4.0.0 */
   market?: Maybe<Market>;
+  /**
+   * The distinct currencies of the current Store's Markets, in ascending code order. In a global
+   * context this includes all Stores the administrator covers. A Seller context returns an empty
+   * list. Since 4.0.0
+   */
+  marketCurrencyCodes: Array<CurrencyCode>;
   /**
    * Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
    * Store.

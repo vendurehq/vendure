@@ -1,9 +1,7 @@
 import { Input } from '@/vdb/components/ui/input.js';
-import { Select, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
-import { SelectContent } from '@/vdb/components/ui/select.js';
-import { useEffect, useState } from 'react';
-
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { HumanReadableOperator } from '../human-readable-operator.js';
+import { useTextFilterState } from './use-text-filter-state.js';
 
 export interface DataTableIdFilterProps {
     value: Record<string, any> | undefined;
@@ -12,32 +10,8 @@ export interface DataTableIdFilterProps {
 
 export const ID_OPERATORS = ['eq', 'notEq', 'in', 'notIn', 'isNull'] as const;
 
-/** The ID field's text for a saved filter value: the IDs of a list, one ID, or the `true` of "isNull". */
-function toInputText(value: unknown) {
-    if (Array.isArray(value)) return value.join(', ');
-    return value == null || typeof value === 'boolean' ? '' : String(value);
-}
-
 export function DataTableIdFilter({ value: incomingValue, onChange }: Readonly<DataTableIdFilterProps>) {
-    const initialOperator = incomingValue ? Object.keys(incomingValue)[0] : 'eq';
-    const initialValue = incomingValue ? Object.values(incomingValue)[0] : undefined;
-    const [operator, setOperator] = useState<string>(initialOperator ?? 'eq');
-    const [value, setValue] = useState(() => toInputText(initialValue));
-
-    useEffect(() => {
-        if (operator === 'isNull') {
-            onChange({ [operator]: true });
-        } else if (operator === 'in' || operator === 'notIn') {
-            // Split by comma and trim whitespace
-            const values = value
-                .split(',')
-                .map(v => v.trim())
-                .filter(v => v);
-            onChange({ [operator]: values });
-        } else {
-            onChange({ [operator]: value });
-        }
-    }, [operator, value]);
+    const { operator, setOperator, value, setValue } = useTextFilterState(incomingValue, 'eq', onChange);
 
     return (
         <div className="flex flex-col md:flex-row gap-2">

@@ -89,7 +89,7 @@ function AdministratorListPage() {
             <ActionBarItem itemId="create-button" requiresPermission={['CreateAdministrator']}>
                 <Button render={<Link to="./new" />}>
                     <PlusIcon />
-                    New Administrator
+                    <Trans>New Administrator</Trans>
                 </Button>
             </ActionBarItem>
         </ListPage>

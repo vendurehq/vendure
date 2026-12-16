@@ -1,7 +1,7 @@
 {
   "id": "core",
   "name": "Vendure Framework Documentation",
-  "version": "3.8.2",
+  "version": "3.8.3",
   "vendureVersion": "v3",
   "navigation": [
     {
@@ -1304,7 +1304,7 @@
                   "title": "CurrencyCode",
                   "slug": "currency-code",
                   "file": "docs/reference/typescript-api/common/currency-code.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-16T14:40:15Z"
                 },
                 {
                   "title": "EntityRelationPaths",
@@ -1340,7 +1340,7 @@
                   "title": "JobState",
                   "slug": "job-state",
                   "file": "docs/reference/typescript-api/common/job-state.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-16T14:40:15Z"
                 },
                 {
                   "title": "JsonCompatible",
@@ -1352,7 +1352,7 @@
                   "title": "LanguageCode",
                   "slug": "language-code",
                   "file": "docs/reference/typescript-api/common/language-code.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-16T14:40:15Z"
                 },
                 {
                   "title": "Middleware",
@@ -1370,7 +1370,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-16T14:40:15Z"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -5914,7 +5914,7 @@
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/admin/input-types.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-16T14:40:15Z"
                 },
                 {
                   "title": "Mutations",
@@ -6009,7 +6009,7 @@
                   "title": "ConfigurableOperationSentence",
                   "slug": "configurable-operation-sentence",
                   "file": "docs/reference/dashboard/components/configurable-operation-sentence.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-16T12:18:35Z"
                 },
                 {
                   "title": "ContentLanguageMenu",

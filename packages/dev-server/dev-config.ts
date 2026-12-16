@@ -25,6 +25,7 @@ import { createRequire } from 'node:module';
 import path from 'path';
 import { DataSourceOptions } from 'typeorm';
 
+import { DEV_SCENARIOS, getScenarioById } from './scenarios';
 import { NavModifierPlugin } from './test-plugins/nav-modifier-plugin/nav-modifier-plugin';
 // import { FieldTestPlugin } from './test-plugins/field-test/field-test-plugin';
 import { InsightsTestPlugin } from './test-plugins/insights-test/insights-test-plugin';
@@ -33,6 +34,7 @@ import { InsightsTestPlugin } from './test-plugins/insights-test/insights-test-p
 const IS_INSTRUMENTED = process.env.IS_INSTRUMENTED === 'true';
 const SERVE_GRAPHIQL = process.env.VENDURE_SERVE_GRAPHIQL !== 'false';
 const SERVE_STATIC_DASHBOARD = process.env.VENDURE_SERVE_STATIC_DASHBOARD !== 'false';
+const ACTIVE_SCENARIO = process.env.VENDURE_SCENARIO?.trim() || undefined;
 const loadPackage = createRequire(__filename);
 const dashboardUrl = process.env.VENDURE_DASHBOARD_URL || 'http://localhost:3000/dashboard';
 const dashboardAppDir =
@@ -69,10 +71,7 @@ class ReadonlySettingsTestPlugin implements OnApplicationBootstrap {
     }
 }
 
-/**
- * Config settings used during development
- */
-export const devConfig: VendureConfig = {
+const baseDevConfig: VendureConfig = {
     apiOptions: {
         port: Number(process.env.PORT) || Number(process.env.API_PORT) || API_PORT,
         trustProxy: process.env.VENDURE_TRUST_PROXY === 'true',
@@ -91,16 +90,22 @@ export const devConfig: VendureConfig = {
         tokenMethod: ['bearer', 'cookie', 'api-key'] as const,
         requireVerification: true,
         // The populated test customers use the password 'test'.
-        passwordValidationStrategy: new DefaultPasswordValidationStrategy({ minLength: 4, maxLength: 72 }),
+        passwordValidationStrategy: new DefaultPasswordValidationStrategy({
+            minLength: 4,
+            maxLength: 72,
+        }),
         customPermissions: [],
         cookieOptions: {
             secret: 'abc',
+        },
+        customerImpersonation: {
+            getStorefrontUrl: (_ctx, { code }) => `${dashboardUrl}/impersonate#code=${code}`,
         },
     },
     dbConnectionOptions: {
         synchronize: false,
         logging: false,
-        ...getDbConfig(),
+        ...getDbConfig(ACTIVE_SCENARIO),
     },
     paymentOptions: {
         paymentMethodHandlers: [dummyPaymentHandler],
@@ -169,7 +174,34 @@ export const devConfig: VendureConfig = {
     ],
 };
 
-function getDbConfig(): DataSourceOptions {
+export function getDevConfig(scenarioId?: string): VendureConfig {
+    const activeScenarioId = scenarioId?.trim() || ACTIVE_SCENARIO;
+    if (!activeScenarioId) {
+        return baseDevConfig;
+    }
+    const scenario = getScenarioById(activeScenarioId);
+    if (!scenario) {
+        throw new Error(
+            `Unknown VENDURE_SCENARIO="${activeScenarioId}". Available scenarios: ${DEV_SCENARIOS.map(s => s.id).join(', ')}`,
+        );
+    }
+    const config: VendureConfig = {
+        ...baseDevConfig,
+        dbConnectionOptions: {
+            synchronize: false,
+            logging: false,
+            ...getDbConfig(scenario.id),
+        },
+    };
+    return scenario.customizeConfig ? scenario.customizeConfig(config) : config;
+}
+
+/**
+ * Config settings used during development
+ */
+export const devConfig: VendureConfig = getDevConfig();
+
+function getDbConfig(activeScenario?: string): DataSourceOptions {
     const dbType = process.env.DB || 'mysql';
     switch (dbType) {
         case 'postgres':
@@ -184,13 +216,17 @@ function getDbConfig(): DataSourceOptions {
                 database: process.env.DB_NAME || 'vendure-dev',
                 schema: process.env.DB_SCHEMA || 'public',
             };
-        case 'sqlite':
-            console.log('Using sqlite connection');
+        case 'sqlite': {
+            const sqliteFile =
+                process.env.VENDURE_SQLITE_DB ||
+                (activeScenario ? `vendure-${activeScenario}.sqlite` : 'vendure.sqlite');
+            const sqlitePath = path.isAbsolute(sqliteFile) ? sqliteFile : path.join(__dirname, sqliteFile);
             return {
                 synchronize: true,
                 type: 'better-sqlite3',
-                database: path.join(__dirname, 'vendure.sqlite'),
+                database: sqlitePath,
             };
+        }
         case 'sqljs':
             console.log('Using sql.js connection');
             return {

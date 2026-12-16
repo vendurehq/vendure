@@ -2,7 +2,13 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
+import {
+    CurrencyCode,
+    LanguageCode,
+    OwnerKind,
+    StoreGlobalCatalog,
+    StoreListingStatus,
+} from '@vendure/common/lib/generated-types';
 import {
     createErrorResultGuard,
     createMarket,
@@ -12,8 +18,9 @@ import {
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { testCreateStockLocationDocument } from './graphql/admin-definitions';
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     createProductDocument,
@@ -332,6 +339,242 @@ describe('Product prices', () => {
                 [2100, 2520],
                 [3100, 3720],
             ]);
+        });
+    });
+
+    describe('automatic Store listings when creating variants', () => {
+        let vienna: Awaited<ReturnType<typeof storeWithLocation>>;
+        let us: Awaited<ReturnType<typeof storeWithLocation>>;
+        let productId: string;
+
+        // The shared variant fragment requests a tax rate, which a global request has no Market for.
+        const createVariants = graphql(`
+            mutation CreateVariantsForListedProduct($input: [CreateProductVariantInput!]!) {
+                createProductVariants(input: $input) {
+                    id
+                    sku
+                }
+            }
+        `);
+        const updatePrices = graphql(`
+            mutation UpdateSharedPrice($input: [UpdateProductVariantInput!]!) {
+                updateProductVariants(input: $input) {
+                    id
+                }
+            }
+        `);
+        const storedPrices = graphql(`
+            query StoredVariantPrices($id: ID!) {
+                productVariant(id: $id) {
+                    priceListEntries {
+                        items {
+                            price
+                            priceList {
+                                code
+                                currencyCode
+                                owner {
+                                    kind
+                                    storeId
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        `);
+        const storeVariant = graphql(`
+            query VariantInListedStore($id: ID!) {
+                productVariant(id: $id) {
+                    price
+                    priceWithTax
+                    enabledInChannel
+                    product {
+                        enabledInChannel
+                    }
+                    stockLevels {
+                        stockLocationId
+                        stockOnHand
+                    }
+                }
+            }
+        `);
+
+        async function storeWithLocation(code: string, currencyCode: CurrencyCode) {
+            const { storeId } = await createStore(adminClient, {
+                code,
+                currencyCode,
+                globalCatalog: StoreGlobalCatalog.SELECTED,
+            });
+            const { createStockLocation } = await adminClient.query(testCreateStockLocationDocument, {
+                input: { name: code, owner: { kind: OwnerKind.STORE, storeId } },
+            });
+            return { storeId, stockLocationId: createStockLocation.id };
+        }
+
+        async function newProduct(slug: string, storeId?: string) {
+            const { createProduct } = await adminClient.query(createProductDocument, {
+                input: {
+                    owner: storeId ? { kind: OwnerKind.STORE, storeId } : { kind: OwnerKind.GLOBAL },
+                    translations: [{ languageCode: LanguageCode.en, name: slug, slug, description: '' }],
+                },
+            });
+            return createProduct.id;
+        }
+
+        const variant = (sku: string, id = productId) => ({
+            productId: id,
+            sku,
+            translations: [{ languageCode: LanguageCode.en, name: sku }],
+        });
+        const euros = (price: number) => [{ currencyCode: CurrencyCode.EUR, price }];
+        const entry = (price: number, currencyCode: CurrencyCode, storeId: string | null = null) => ({
+            price,
+            priceList: {
+                code: `${storeId ? 'base' : 'default'}-${currencyCode.toLowerCase()}`,
+                currencyCode,
+                owner: { kind: storeId ? OwnerKind.STORE : OwnerKind.GLOBAL, storeId },
+            },
+        });
+
+        async function entries(id: string) {
+            // Read every list, including any unintended copies outside the Store that set the price.
+            adminClient.setStoreHeader(undefined);
+            const { productVariant } = await adminClient.query(storedPrices, { id });
+            return productVariant!.priceListEntries.items;
+        }
+
+        async function inStore(id: string, storeId: string) {
+            adminClient.setStoreHeader(storeId);
+            const { productVariant } = await adminClient.query(storeVariant, { id });
+            return productVariant;
+        }
+
+        beforeAll(async () => {
+            adminClient.setSalesChannelToken(null);
+            vienna = await storeWithLocation('vienna', CurrencyCode.EUR);
+            us = await storeWithLocation('us', CurrencyCode.USD);
+            productId = await newProduct('shared-product');
+            await listProductsInStores(adminClient, [productId], [vienna.storeId, us.storeId]);
+        });
+
+        afterEach(() => adminClient.setStoreHeader(undefined));
+        afterAll(() => adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN));
+
+        it('can skip the Store price copy without changing the pause or stock in either Store', async () => {
+            adminClient.setStoreHeader(vienna.storeId);
+            const input = {
+                ...variant('STORE-EUR'),
+                price: 7990,
+                enabledInChannel: false,
+                stockLevels: [{ stockLocationId: vienna.stockLocationId, stockOnHand: 5 }],
+            };
+            const { createProductVariants } = await adminClient.query(createVariants, {
+                input: [
+                    { ...input, copyPricesToListedStores: false },
+                    { ...input, sku: 'STORE-EUR-LEGACY' },
+                ],
+            });
+            const { id } = createProductVariants.find(v => v?.sku === input.sku)!;
+            const legacy = createProductVariants.find(v => v?.sku === 'STORE-EUR-LEGACY')!;
+            expect(await entries(id)).toEqual([entry(7990, CurrencyCode.EUR, vienna.storeId)]);
+            const legacyEntries = await entries(legacy.id);
+            expect(legacyEntries).toHaveLength(2);
+            expect(legacyEntries).toContainEqual(entry(7990, CurrencyCode.EUR, vienna.storeId));
+            expect(legacyEntries).toContainEqual(entry(7990, CurrencyCode.USD, us.storeId));
+            for (const variantId of [id, legacy.id]) {
+                expect(await inStore(variantId, vienna.storeId)).toMatchObject({
+                    price: 7990,
+                    priceWithTax: 9588,
+                    enabledInChannel: false,
+                    stockLevels: input.stockLevels,
+                });
+                // The new Listing still copies the pause from the active Store.
+                expect(await inStore(variantId, us.storeId)).toMatchObject({
+                    price: variantId === id ? null : 7990,
+                    priceWithTax: variantId === id ? null : 9588,
+                    enabledInChannel: false,
+                    stockLevels: [{ stockLocationId: us.stockLocationId, stockOnHand: 0 }],
+                });
+            }
+        });
+
+        it('inherits later shared price changes in the same currency and leaves other currencies missing', async () => {
+            const { createProductVariants } = await adminClient.query(createVariants, {
+                input: [{ ...variant('SHARED-EUR'), prices: euros(3995), copyPricesToListedStores: false }],
+            });
+            const { id } = createProductVariants[0]!;
+            expect(await entries(id)).toEqual([entry(3995, CurrencyCode.EUR)]);
+            expect(await inStore(id, vienna.storeId)).toMatchObject({ price: 3995, enabledInChannel: true });
+            expect(await inStore(id, us.storeId)).toMatchObject({ price: null, enabledInChannel: true });
+
+            adminClient.setStoreHeader(undefined);
+            await adminClient.query(updatePrices, { input: [{ id, prices: euros(4250) }] });
+            expect(await entries(id)).toEqual([entry(4250, CurrencyCode.EUR)]);
+            expect((await inStore(id, vienna.storeId))?.price).toBe(4250);
+            expect((await inStore(id, us.storeId))?.price).toBeNull();
+        });
+
+        it('honours the option per variant in a batch and distinguishes zero from a missing price', async () => {
+            const { createProductVariants } = await adminClient.query(createVariants, {
+                input: [
+                    { ...variant('FREE'), prices: euros(0), copyPricesToListedStores: false },
+                    { ...variant('OMITTED'), prices: euros(1000) },
+                    { ...variant('UNPRICED'), copyPricesToListedStores: false },
+                    { ...variant('NULL'), prices: euros(1000), copyPricesToListedStores: null },
+                    { ...variant('TRUE'), prices: euros(1000), copyPricesToListedStores: true },
+                ],
+            });
+            const ids = new Map(createProductVariants.map(v => [v!.sku, v!.id]));
+            expect(await entries(ids.get('FREE')!)).toEqual([entry(0, CurrencyCode.EUR)]);
+            expect(await entries(ids.get('UNPRICED')!)).toEqual([]);
+            for (const sku of ['OMITTED', 'NULL', 'TRUE']) {
+                const prices = await entries(ids.get(sku)!);
+                expect(prices).toHaveLength(3);
+                expect(prices).toContainEqual(entry(1000, CurrencyCode.EUR));
+                expect(prices).toContainEqual(entry(1000, CurrencyCode.EUR, vienna.storeId));
+                expect(prices).toContainEqual(entry(1000, CurrencyCode.USD, us.storeId));
+            }
+            expect((await inStore(ids.get('FREE')!, vienna.storeId))?.price).toBe(0);
+            expect((await inStore(ids.get('UNPRICED')!, vienna.storeId))?.price).toBeNull();
+        });
+
+        it("writes a global admin's plain price to the owner Store and keeps the Product paused elsewhere", async () => {
+            const ownedId = await newProduct('vienna-product', vienna.storeId);
+            await listProductsInStores(adminClient, [ownedId], [us.storeId], StoreListingStatus.PAUSED);
+            const { createProductVariants } = await adminClient.query(createVariants, {
+                input: [{ ...variant('OWNED', ownedId), price: 2500, copyPricesToListedStores: false }],
+            });
+            const { id } = createProductVariants[0]!;
+            expect(await entries(id)).toEqual([entry(2500, CurrencyCode.EUR, vienna.storeId)]);
+            expect((await inStore(id, vienna.storeId))?.price).toBe(2500);
+            expect(await inStore(id, us.storeId)).toMatchObject({
+                price: null,
+                product: { enabledInChannel: false },
+            });
+        });
+
+        it('keeps implicit ALL listings free of price copies with or without the option', async () => {
+            const { storeId } = await createStore(adminClient, {
+                code: 'all-eur',
+                currencyCode: CurrencyCode.EUR,
+                globalCatalog: StoreGlobalCatalog.ALL,
+            });
+            const implicitId = await newProduct('implicit-product');
+            const { createProductVariants } = await adminClient.query(createVariants, {
+                input: [
+                    { ...variant('IMPLICIT', implicitId), prices: euros(3995) },
+                    {
+                        ...variant('IMPLICIT-FALSE', implicitId),
+                        prices: euros(3995),
+                        copyPricesToListedStores: false,
+                    },
+                ],
+            });
+            for (const created of createProductVariants) {
+                expect(await entries(created!.id)).toEqual([entry(3995, CurrencyCode.EUR)]);
+                expect((await inStore(created!.id, storeId))?.price).toBe(3995);
+                expect((await inStore(created!.id, 'T_1'))?.price).toBeNull();
+            }
         });
     });
 

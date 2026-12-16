@@ -11,9 +11,14 @@ import { getTaxRate } from '../utils/tax-rate.js';
 const taxRatesDocument = graphql(`
     query TaxRates($options: TaxRateListOptions) {
         taxRates(options: $options) {
+            totalItems
             items {
                 id
                 value
+                enabled
+                customerGroup {
+                    id
+                }
                 zone {
                     id
                 }
@@ -28,7 +33,7 @@ const taxRatesDocument = graphql(`
 export const TAX_RATES_QUERY_KEY = ['taxRates'];
 
 interface VariantPriceDetailProps {
-    priceIncludesTax: boolean;
+    priceIncludesTax: boolean | undefined;
     price: number | undefined;
     currencyCode: string | undefined;
     taxCategoryId: string | undefined;
@@ -41,32 +46,27 @@ export function VariantPriceDetail({
     taxCategoryId,
 }: VariantPriceDetailProps) {
     const { t } = useLingui();
-    const { market, store, isLoading: scopeLoading } = useScope();
+    const { market, store, scope, isLoading: scopeLoading } = useScope();
 
-    const { data: taxRatesData, isError } = useQuery({
-        queryKey: TAX_RATES_QUERY_KEY,
+    const activeMarket = market ?? store?.defaultMarket;
+    const matchesMarket =
+        !!activeMarket &&
+        currencyCode === activeMarket.currencyCode &&
+        (!scope?.marketCode || scope.marketCode === activeMarket.code) &&
+        (!scope?.storeId || scope.storeId === store?.id);
+    const {
+        data: taxRatesData,
+        isError,
+        isPending,
+    } = useQuery({
+        queryKey: [...TAX_RATES_QUERY_KEY, scope, activeMarket?.id],
+        enabled: !scopeLoading && matchesMarket,
+        // A scope change must not reuse the previous Market's rates while loading.
+        placeholderData: undefined,
         queryFn: () => api.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
     });
 
-    // The rate is unknown until the tax rates and the scope have loaded. Until then the line
-    // shows as a skeleton, not as 0% and the net price. If the tax rates
-    // cannot load, the rate falls back to 0%, as the stock labels fall back to their plain text.
-    // The tax zone is the active Market's, or the Store's default Market's.
-    const taxRate = getTaxRate(
-        taxRatesData?.taxRates.items ?? (isError ? [] : undefined),
-        scopeLoading
-            ? undefined
-            : { defaultTaxZone: market?.defaultTaxZone ?? store?.defaultMarket?.defaultTaxZone },
-        taxCategoryId,
-    );
-    const grossPrice =
-        taxRate === undefined
-            ? undefined
-            : priceIncludesTax
-              ? (price ?? 0)
-              : Math.round((price ?? 0) * ((100 + taxRate) / 100));
-
-    if (grossPrice === undefined) {
+    if (scopeLoading || (matchesMarket && isPending)) {
         return (
             <>
                 <Skeleton
@@ -78,9 +78,14 @@ export function VariantPriceDetail({
             </>
         );
     }
+    const taxRate = getTaxRate(taxRatesData?.taxRates, activeMarket?.defaultTaxZone?.id, taxCategoryId);
+    if (isError || !matchesMarket || taxRate == null || price == null || priceIncludesTax == null) {
+        return <Trans>Tax estimate unavailable</Trans>;
+    }
+    const grossPrice = priceIncludesTax ? price : Math.round(price * ((100 + taxRate) / 100));
     return (
         <Trans>
-            <Money value={grossPrice} currency={currencyCode} /> including {taxRate}% tax
+            Estimated <Money value={grossPrice} currency={currencyCode} /> including {taxRate}% tax
         </Trans>
     );
 }

@@ -1,5 +1,5 @@
 import { z, zodResolver } from '@/vdb/lib/zod.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Controller, useForm } from 'react-hook-form';
 
 import { Button } from '../ui/button.js';
@@ -56,6 +56,7 @@ export function CustomerAddressForm<T>({
     hideDefaultAddressFlags = false,
     submitLabel,
 }: CustomerAddressFormProps<T>) {
+    const { t } = useLingui();
     const form = useForm<AddressFormValues>({
         resolver: zodResolver(addressFormSchema),
         defaultValues: {
@@ -92,7 +93,7 @@ export function CustomerAddressForm<T>({
                         name="fullName"
                         label={<Trans>Full Name</Trans>}
                         render={({ field }) => (
-                            <Input placeholder="John Doe" {...field} value={field.value || ''} />
+                            <Input placeholder={t`John Doe`} {...field} value={field.value || ''} />
                         )}
                     />
 
@@ -102,7 +103,7 @@ export function CustomerAddressForm<T>({
                         name="company"
                         label={<Trans>Company</Trans>}
                         render={({ field }) => (
-                            <Input placeholder="Company (optional)" {...field} value={field.value || ''} />
+                            <Input placeholder={t`Company (optional)`} {...field} value={field.value || ''} />
                         )}
                     />
 
@@ -112,7 +113,13 @@ export function CustomerAddressForm<T>({
                         name="streetLine1"
                         label={<Trans>Street Address</Trans>}
                         render={({ field }) => (
-                            <Input placeholder="123 Main St" {...field} value={field.value || ''} />
+                            <Input
+                                dir="auto"
+                                className="rtl:text-right"
+                                placeholder={t`123 Main St`}
+                                {...field}
+                                value={field.value || ''}
+                            />
                         )}
                     />
 
@@ -122,7 +129,13 @@ export function CustomerAddressForm<T>({
                         name="streetLine2"
                         label={<Trans>Apartment, suite, etc.</Trans>}
                         render={({ field }) => (
-                            <Input placeholder="Apt 4B (optional)" {...field} value={field.value || ''} />
+                            <Input
+                                dir="auto"
+                                className="rtl:text-right"
+                                placeholder={t`Apt 4B (optional)`}
+                                {...field}
+                                value={field.value || ''}
+                            />
                         )}
                     />
 
@@ -132,7 +145,7 @@ export function CustomerAddressForm<T>({
                         name="city"
                         label={<Trans>City</Trans>}
                         render={({ field }) => (
-                            <Input placeholder="City" {...field} value={field.value || ''} />
+                            <Input placeholder={t`City`} {...field} value={field.value || ''} />
                         )}
                     />
 
@@ -143,7 +156,7 @@ export function CustomerAddressForm<T>({
                         label={<Trans>State/Province</Trans>}
                         render={({ field }) => (
                             <Input
-                                placeholder="State/Province (optional)"
+                                placeholder={t`State/Province (optional)`}
                                 {...field}
                                 value={field.value || ''}
                             />
@@ -157,7 +170,9 @@ export function CustomerAddressForm<T>({
                         label={<Trans>Postal Code</Trans>}
                         render={({ field }) => (
                             <Input
-                                placeholder="Postal Code (optional)"
+                                dir={field.value ? 'ltr' : undefined}
+                                className="text-left rtl:text-right"
+                                placeholder={t`Postal Code (optional)`}
                                 {...field}
                                 value={field.value || ''}
                             />
@@ -181,7 +196,7 @@ export function CustomerAddressForm<T>({
                         name="phoneNumber"
                         label={<Trans>Phone Number</Trans>}
                         render={({ field }) => (
-                            <Input placeholder="Phone (optional)" {...field} value={field.value || ''} />
+                            <Input type="tel" dir="ltr" className="text-left rtl:text-right" placeholder={t`Phone (optional)`} {...field} value={field.value || ''} />
                         )}
                     />
                 </div>
