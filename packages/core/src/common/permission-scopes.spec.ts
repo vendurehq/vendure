@@ -248,6 +248,6 @@ describe('allowedPermissionsAt()', () => {
             .filter(list => list.every(p => aggregate.test(p)))
             .map(list => list.join(','));
 
-        expect(alone).toEqual(['ReadSettings']);
+        expect(alone).toEqual([]);
     });
 });

@@ -29,7 +29,9 @@ type CheckStoreInput = z.infer<typeof checkStoreInput>;
         'find configuration problems',
         'can this store take orders',
     ],
-    permissions: [Permission.ReadSettings],
+    // StoreReadinessService checks ReadSettings per Store (and on any targeted Store) inside the call,
+    // allowing multi-Store administrators without a global role to run check_store headerless.
+    permissions: [Permission.Authenticated],
     behavior: 'readonly',
     inputSchema: checkStoreInput,
 })
