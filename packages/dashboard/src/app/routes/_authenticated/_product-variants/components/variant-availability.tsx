@@ -116,6 +116,13 @@ export function VariantAvailability({
     );
 }
 
+/**
+ * A row whose sentence takes a line of its own under the name and the status, so that it keeps the
+ * full width of the card on a phone.
+ */
+const SENTENCE_ROW = 'flex-wrap gap-y-1 py-2.5';
+const SENTENCE = 'basis-full text-sm text-foreground-secondary';
+
 function AvailabilityList({ children }: Readonly<{ children: ReactNode }>) {
     return <div className="-ms-(--card-ps) -me-(--card-px)">{children}</div>;
 }
@@ -200,22 +207,11 @@ function NotListed({
     return (
         <>
             <ListRowGroupHeading render={<h3 />}>{t`Other Stores`}</ListRowGroupHeading>
-            <ListRow data-testid="availability-not-listed">
+            <ListRow className={SENTENCE_ROW} data-testid="availability-not-listed">
                 <ListRowContent>
                     {/* Every code, wrapped: a title would cut the list off. */}
                     <p className="text-sm font-medium break-words text-foreground">
                         {stores.map(store => store.code).join(', ')}
-                    </p>
-                    <p className="text-sm text-foreground-secondary">
-                        <Trans>
-                            The variant is not in these Stores.{' '}
-                            <TextLink
-                                render={<PageLink anchor={VARIANT_STORES_ANCHOR} variantId={variantId} />}
-                            >
-                                List it under Stores
-                            </TextLink>
-                            .
-                        </Trans>
                     </p>
                 </ListRowContent>
                 <ListRowTrailing>
@@ -223,6 +219,15 @@ function NotListed({
                         {t`Not listed`}
                     </StatusBadge>
                 </ListRowTrailing>
+                <p className={SENTENCE}>
+                    <Trans>
+                        The variant is not in these Stores.{' '}
+                        <TextLink render={<PageLink anchor={VARIANT_STORES_ANCHOR} variantId={variantId} />}>
+                            List it under Stores
+                        </TextLink>
+                        .
+                    </Trans>
+                </p>
             </ListRow>
         </>
     );
@@ -272,17 +277,18 @@ function AvailabilityListRow({
         : undefined;
     return (
         <ListRow
+            className={SENTENCE_ROW}
             data-testid={`availability-row-${store.code}-${row.market?.code ?? 'store'}`}
             data-outcome={reason ?? row.outcome.kind}
         >
             <ListRowContent>
                 <ListRowTitle>{row.market?.code ?? t`All Markets`}</ListRowTitle>
-                {meta && <ListRowMeta>{meta}</ListRowMeta>}
-                <Explanation row={row} store={store} variantId={variantId} productId={productId} />
+                {meta && <ListRowMeta className="whitespace-normal">{meta}</ListRowMeta>}
             </ListRowContent>
             <ListRowTrailing>
                 <OutcomeBadge outcome={row.outcome} />
             </ListRowTrailing>
+            <Explanation row={row} store={store} variantId={variantId} productId={productId} />
         </ListRow>
     );
 }
@@ -463,7 +469,7 @@ function Explanation({
                 }
         }
     })();
-    return sentence ? <p className="text-sm text-foreground-secondary">{sentence}</p> : null;
+    return sentence ? <p className={SENTENCE}>{sentence}</p> : null;
 }
 
 function PageLink({
