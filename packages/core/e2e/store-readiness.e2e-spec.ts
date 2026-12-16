@@ -1383,6 +1383,10 @@ describe('storeReadiness', () => {
                 `,
                 { input: { marketId: chf.id, productVariantIds: ['T_4'] } },
             );
+            // OSS-2002 — the finding leaves the excluded variant out of its count, as the list does
+            expect((await missingPrices()).items.map(v => v.id)).toEqual(['T_2', 'T_3']);
+            expect((await chfFinding())?.missingPrices?.totalItems).toBe(2);
+
             // A price that a global list gives, which the Store inherits, is a price
             adminClient.setSalesChannelToken(null);
             const { createPriceList: globalList } = await adminClient.query(CREATE_PRICE_LIST, {
