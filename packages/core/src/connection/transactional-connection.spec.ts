@@ -106,8 +106,8 @@ describe('TransactionalConnection', () => {
                 },
                 where: () => queryBuilder,
                 orderBy: () => queryBuilder,
-                getOne: async () => undefined,
-                getMany: async () => [],
+                getOne: () => Promise.resolve(undefined),
+                getMany: () => Promise.resolve([]),
             };
             const manager = {
                 queryRunner: {
