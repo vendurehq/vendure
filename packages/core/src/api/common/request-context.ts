@@ -716,6 +716,19 @@ export class RequestContext {
 
     /**
      * @description
+     * Returns `true` when this context has no active scope: it is not global, has no Store,
+     * and is not a Seller context. On the Admin API this occurs when a multi-Store or
+     * multi-Seller administrator without a global role omits scope headers (`vendure-store` /
+     * `vendure-seller`).
+     *
+     * @since 4.0.0
+     */
+    get isUnscoped(): boolean {
+        return !this._isGlobal && this._store == null && !this.isSellerContext;
+    }
+
+    /**
+     * @description
      * The target a permission check of this context is about when it names none: its Seller in a
      * Seller context, the global scope in a global context, else the context's Store. A global
      * context which has a Store, as under the single-Store rule, checks the global scope, which
@@ -749,9 +762,7 @@ export class RequestContext {
         return (
             target == null &&
             this._apiType === 'admin' &&
-            !this._isGlobal &&
-            this._store == null &&
-            !this.isSellerContext &&
+            this.isUnscoped &&
             permissions.includes(Permission.Authenticated)
         );
     }

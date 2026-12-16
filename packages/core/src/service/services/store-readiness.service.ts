@@ -115,14 +115,6 @@ export class StoreReadinessService {
     async check(ctx: RequestContext, options: { storeIds?: ID[] } = {}): Promise<StoreReadinessReport> {
         await this.assertMayCheck(ctx);
         const storesToCheck = await this.findStoresToCheck(ctx, options.storeIds);
-        if (
-            ctx.activeUserId != null &&
-            !ctx.userHasPermissions([Permission.ReadSettings]) &&
-            options.storeIds == null &&
-            storesToCheck.length === 0
-        ) {
-            throw new ForbiddenError();
-        }
 
         const findings: StoreReadinessFinding[] = [];
         const run = async (check: string, fn: () => Promise<StoreReadinessFinding[]>, store?: Store) => {

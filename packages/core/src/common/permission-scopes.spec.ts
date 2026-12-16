@@ -241,10 +241,9 @@ describe('allowedPermissionsAt()', () => {
         expect(at(['SuperAdmin', 'UpdateCatalog'], 'seller')).toEqual(['UpdateCatalog']);
     });
 
-    // Aggregate-only @Allow() lists are limited only by the aggregate's own scope tags. Currently
-    // no resolver is guarded by an aggregate alone (storeReadiness uses @Allow(Authenticated) and
-    // enforces per-Store ReadSettings inside StoreReadinessService). Any new aggregate-only @Allow
-    // will fail this check so its Store and Seller scope behaviour is explicitly audited.
+    // Aggregate-only @Allow() lists are limited only by the aggregate's own scope tags, so no
+    // resolver should rely on an aggregate permission alone without explicit scope review. Any new
+    // aggregate-only @Allow() fails this test so its Store and Seller scope behaviour is audited.
     it('lists the operations guarded by an aggregate alone', () => {
         const alone = listsWithAggregate
             .filter(list => list.every(p => aggregate.test(p)))

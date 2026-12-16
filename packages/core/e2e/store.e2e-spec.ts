@@ -1210,17 +1210,15 @@ describe('Store Admin API', () => {
             expect(marketCurrencyCodes).toEqual([]);
 
             const { entityDuplicators } = await adminClient.query(ENTITY_DUPLICATORS_QUERY);
-            expect(Array.isArray(entityDuplicators)).toBe(true);
-            if (entityDuplicators.length > 0) {
-                const { duplicateEntity } = await adminClient.query(DUPLICATE_ENTITY_MUTATION, {
-                    input: {
-                        entityName: 'Product',
-                        entityId: 'T_1',
-                        duplicatorInput: { code: entityDuplicators[0].code, arguments: [] },
-                    },
-                });
-                expect(duplicateEntity.errorCode).toBe('DUPLICATE_ENTITY_ERROR');
-            }
+            expect(entityDuplicators.map((d: { code: string }) => d.code)).toContain('product-duplicator');
+            const { duplicateEntity } = await adminClient.query(DUPLICATE_ENTITY_MUTATION, {
+                input: {
+                    entityName: 'Product',
+                    entityId: 'T_1',
+                    duplicatorInput: { code: 'product-duplicator', arguments: [] },
+                },
+            });
+            expect(duplicateEntity.errorCode).toBe('DUPLICATE_ENTITY_ERROR');
 
             // slugForEntity requires an active scope (global, Store, or Seller)
             await expect(

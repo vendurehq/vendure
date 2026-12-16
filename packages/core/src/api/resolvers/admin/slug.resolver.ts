@@ -14,7 +14,7 @@ export class SlugResolver {
     @Query()
     @Allow(Permission.Authenticated)
     async slugForEntity(@Ctx() ctx: RequestContext, @Args() args: QuerySlugForEntityArgs): Promise<string> {
-        if (!ctx.isGlobal && !ctx.store && !ctx.isSellerContext) {
+        if (ctx.isUnscoped) {
             throw new ForbiddenError();
         }
         return this.entitySlugService.generateSlugFromInput(ctx, args.input);

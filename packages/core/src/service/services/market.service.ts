@@ -127,7 +127,7 @@ export class MarketService {
      * @since 4.0.0
      */
     async getCurrencyCodes(ctx: RequestContext): Promise<CurrencyCode[]> {
-        if (ctx.isSellerContext || (!ctx.isGlobal && !ctx.store)) {
+        if (ctx.isSellerContext || ctx.isUnscoped) {
             return [];
         }
         const storeIds = await this.storeService.getCoveredStoreIds(ctx, { contextStoreOnly: true });

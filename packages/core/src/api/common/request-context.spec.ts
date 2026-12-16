@@ -862,8 +862,30 @@ describe('RequestContext', () => {
             expect(globalCtxWithStoreOnlyUser.userHasAllPermissions([Permission.Authenticated])).toBe(false);
         });
 
+        it('exposes isUnscoped accurately across global, Store, Seller, and unscoped contexts', () => {
+            expect(unscopedAdminCtx({}).isUnscoped).toBe(true);
+            expect(unscopedAdminCtx({}, true).isUnscoped).toBe(false);
+            expect(
+                new RequestContext({
+                    apiType: 'admin',
+                    isGlobal: true,
+                    isAuthorized: true,
+                    authorizedAsOwnerOnly: false,
+                }).isUnscoped,
+            ).toBe(false);
+            expect(
+                new RequestContext({
+                    apiType: 'admin',
+                    seller: new Seller({ id: '7', name: 'Seller 7' }),
+                    isAuthorized: true,
+                    authorizedAsOwnerOnly: false,
+                }).isUnscoped,
+            ).toBe(false);
+        });
+
         it('evaluates remaining permissions in userHasAllPermissions on an unscoped Admin context', () => {
-            // Hits the isUnscopedAdminAuthenticatedCheck `remaining` branch (withStore = false)
+            // On an unscoped Admin context, Authenticated is satisfied while any additional
+            // permission still requires a matching scope.
             const unscoped = unscopedAdminCtx({
                 storePermissions: [
                     { storeId: STORE_ID, permissions: [Permission.Authenticated, Permission.ReadOrder] },
