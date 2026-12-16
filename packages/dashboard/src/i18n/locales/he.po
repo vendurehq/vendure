@@ -31,6 +31,10 @@ msgstr "בחר פריטים"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr "מנהל חדש"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -131,7 +135,6 @@ msgstr "הוסף מוצרים ליצירת הזמנת בדיקה"
 msgid "Failed to create address"
 msgstr "יצירת הכתובת נכשלה"
 
-#: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
 #: src/app/routes/_authenticated/_roles/components/permissions-table-grid.tsx
 msgid "Toggle all"
 msgstr "החלף הכל"
@@ -547,7 +550,7 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Open"
-msgstr ""
+msgstr "פתח"
 
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -687,6 +690,7 @@ msgid "Refund total cannot be negative"
 msgstr "סך ההחזר לא יכול להיות שלילי"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "View details"
 msgstr "צפה בפרטים"
@@ -911,6 +915,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "עיר"
 
@@ -966,6 +971,10 @@ msgstr "הסר קישור"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "שדה זה הוא לקריאה בלבד"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr "מדינה או מחוז (לא חובה)"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -1078,7 +1087,7 @@ msgstr "שגיאה בטעינת היסטוריית לקוח: {0}"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Profile picture"
-msgstr ""
+msgstr "תמונת פרופיל"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "Successfully removed {selectionLength} {entityType} from channel"
@@ -1493,6 +1502,7 @@ msgstr "הזן את מזהה העסקה לסילוק החזר זה"
 msgid "Are you sure you want to delete this draft order?"
 msgstr "האם אתה בטוח שברצונך למחוק הזמנת טיוטה זו?"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup"
 msgstr "הגדרת החנות"
@@ -1995,6 +2005,7 @@ msgstr "האוסף נוצר בהצלחה"
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
 msgstr "מחיר"
@@ -2337,6 +2348,10 @@ msgstr "בדוק את שיטות המשלוח שלך על ידי סימולצי�
 msgid "No items selected"
 msgstr "לא נבחרו פריטים"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr "טלפון (לא חובה)"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store (Do not track)"
 msgstr ""
@@ -2362,9 +2377,13 @@ msgstr ""
 msgid "No countries found"
 msgstr "לא נמצאו מדינות"
 
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
-msgstr "הצג או הסתר סרגל צדדי"
+msgstr "פתיחה או סגירה של סרגל הצד"
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
@@ -2650,7 +2669,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "The source file remains unchanged. Keep the original extension or omit it."
-msgstr ""
+msgstr "קובץ המקור נשאר ללא שינוי. אפשר לשמור את הסיומת המקורית או להשמיט אותה."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Fulfillment details"
@@ -3099,6 +3118,7 @@ msgstr "החזר משיטה זו"
 msgid "Postal Code"
 msgstr "מיקוד"
 
+#: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Inc. Tax"
 msgstr "כולל מס"
@@ -4371,6 +4391,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Stock on Hand"
 msgstr "מלאי זמין"
 
@@ -4890,6 +4911,7 @@ msgstr ""
 msgid "Delete table"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select product variants"
 msgstr "בחר גרסאות מוצר"
@@ -4917,7 +4939,7 @@ msgstr "כתובת החיוב השתנתה"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Manage option groups"
-msgstr ""
+msgstr "ניהול קבוצות אפשרויות"
 
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "We couldn't load the orders summary"
@@ -5273,6 +5295,10 @@ msgstr "שמור שינויים"
 msgid "Search products..."
 msgstr "חיפוש מוצרים..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr "הוסף הערה..."
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "מוצר לא ידוע"
@@ -5547,6 +5573,10 @@ msgstr "מוצר פשוט"
 msgid "Job Queue"
 msgstr "תור משימות"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr "דירה 4ב׳ (לא חובה)"
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #~ msgid "Please confirm you have saved the API key before closing."
 #~ msgstr "אנא אשר ששמרת את מפתח ה-API לפני הסגירה."
@@ -5660,6 +5690,10 @@ msgstr ""
 msgid "Processing..."
 msgstr "מעבד..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr "רחוב הרצל 123"
+
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Set as featured asset"
 msgstr "הגדר כקובץ מומלץ"
@@ -5747,6 +5781,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -6459,7 +6494,7 @@ msgstr "בחר מוכר"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
-msgstr ""
+msgstr "התמונה נחתכת לפי גודל המקום שבו היא מוצגת."
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -6664,6 +6699,7 @@ msgstr "הכתובת נוצרה"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel can take orders. These items are worth a look."
 msgstr "ערוץ זה יכול לקבל הזמנות. כדאי לבדוק את הפריטים האלה."
 
@@ -6757,6 +6793,10 @@ msgstr "אין פריטים התואמים למסננים הנוכחיים של�
 msgid "Filter variants..."
 msgstr "סינון וריאנטים..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr "הוסף הערה"
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "הוסף מחיר במטבע אחר"
@@ -6786,6 +6826,10 @@ msgstr "כותרת 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "עדכון מיקום המלאי נכשל"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr "{range} מתוך {total}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -7282,6 +7326,7 @@ msgid "This cannot be saved until the following are fixed:"
 msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix these before this channel can take orders."
 msgstr "תקן את הפריטים האלה כדי שערוץ זה יוכל לקבל הזמנות."
 
@@ -7519,7 +7564,7 @@ msgstr "שינוי שם התצוגה הגלובלית נכשל"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Display name"
-msgstr ""
+msgstr "שם תצוגה"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Height"
@@ -7799,6 +7844,7 @@ msgstr "קודי קופון שהוסרו"
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -8992,6 +9038,10 @@ msgstr ""
 msgid "{0} per kit"
 msgstr ""
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr "חברה (לא חובה)"
+
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select a locale"
 msgstr "בחר הגדרות אזוריות"
@@ -9015,6 +9065,7 @@ msgstr ""
 
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/asset/asset-preview-dialog.tsx
+#: src/lib/components/shared/entity-assets.tsx
 msgid "Preview of {0}"
 msgstr "תצוגה מקדימה של {0}"
 
@@ -9096,6 +9147,10 @@ msgstr "הקלד ולחץ Enter או פסיק להוספה..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "ערוך הערה"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr "ישראל ישראלי"
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "לא נמצאו קבצים. נסה לשנות את המסננים שלך."
@@ -10033,6 +10088,10 @@ msgstr "הוסף מסננים לתצוגה מקדימה של תכני האוסף
 msgid "Subtotal"
 msgstr "סכום ביניים"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr "מיקוד (לא חובה)"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "קטן מ"
@@ -10231,6 +10290,7 @@ msgstr "חיפוש קטגוריות מס..."
 msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/money-gross-net.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ex. Tax"
 msgstr "ללא מס"
@@ -10361,6 +10421,7 @@ msgstr ""
 
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
 msgstr "הוסף קובץ"
@@ -10425,6 +10486,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "SKU"
@@ -10652,11 +10714,13 @@ msgstr "קו תחתון"
 #: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 #: src/lib/providers/format-messages.ts
 #: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "סגירה"
 
+#: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Link"

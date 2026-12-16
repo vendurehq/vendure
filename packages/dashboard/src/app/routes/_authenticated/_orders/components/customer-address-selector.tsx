@@ -205,18 +205,26 @@ export function CustomerAddressSelector({
                                                     <ChoiceCardTitle>{address.fullName}</ChoiceCardTitle>
                                                     <ChoiceCardDescription className="flex flex-col gap-1 text-foreground">
                                                         {address.company && <span>{address.company}</span>}
-                                                        <span>{address.streetLine1}</span>
+                                                        <span>
+                                                            <bdi>{address.streetLine1}</bdi>
+                                                        </span>
                                                         {address.streetLine2 && (
-                                                            <span>{address.streetLine2}</span>
+                                                            <span>
+                                                                <bdi>{address.streetLine2}</bdi>
+                                                            </span>
                                                         )}
                                                         <span>
                                                             {address.city}
                                                             {address.province && `, ${address.province}`}
                                                         </span>
-                                                        <span>{address.postalCode}</span>
+                                                        <span>
+                                                            <bdi>{address.postalCode}</bdi>
+                                                        </span>
                                                         <span>{address.country.name}</span>
                                                         {address.phoneNumber && (
-                                                            <span>{address.phoneNumber}</span>
+                                                            <span>
+                                                                <bdi dir="ltr">{address.phoneNumber}</bdi>
+                                                            </span>
                                                         )}
                                                     </ChoiceCardDescription>
                                                 </ChoiceCardContent>

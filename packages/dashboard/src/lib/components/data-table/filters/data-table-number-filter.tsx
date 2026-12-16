@@ -6,6 +6,7 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useEffect, useState } from 'react';
 
 import { HumanReadableOperator } from '../human-readable-operator.js';
+import { parseNumberFilter } from './filter-input-values.js';
 
 export interface DataTableNumberFilterProps {
     mode: 'number' | 'money';
@@ -21,12 +22,11 @@ export function DataTableNumberFilter({
     onChange,
 }: Readonly<DataTableNumberFilterProps>) {
     const { market, store } = useScope();
-    const initialOperator = incomingValue ? Object.keys(incomingValue)[0] : 'eq';
-    const initialValue = incomingValue ? Object.values(incomingValue)[0] : 0;
-    const [operator, setOperator] = useState<string>(initialOperator ?? 'eq');
-    const [value, setValue] = useState<string>(initialValue?.toString() ?? '');
-    const [minValue, setMinValue] = useState<string>('');
-    const [maxValue, setMaxValue] = useState<string>('');
+    const parsed = parseNumberFilter(incomingValue);
+    const [operator, setOperator] = useState(parsed.operator);
+    const [value, setValue] = useState(parsed.value);
+    const [minValue, setMinValue] = useState(parsed.minValue);
+    const [maxValue, setMaxValue] = useState(parsed.maxValue);
     const [error, setError] = useState<string>('');
 
     useEffect(() => {
