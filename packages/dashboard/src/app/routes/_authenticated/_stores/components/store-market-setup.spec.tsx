@@ -231,8 +231,8 @@ describe('Store Market and channel settings', () => {
             await act(async () => screen.getByRole('button', { name: 'Check for missing prices' }).click());
             await flush();
             expect(screen.getByText('Seller offers')).toBeTruthy();
-            // The English server message takes its direction from its text in a right-to-left UI
-            expect(screen.getByText(message).className).toContain('[unicode-bidi:plaintext]');
+            // The English server message keeps its own direction in a right-to-left UI
+            expect(screen.getByText(message).getAttribute('dir')).toBe('auto');
             expect(screen.queryByText('Store prices')).toBeNull();
             expect(screen.queryByText(/No missing prices/)).toBeNull();
         }
