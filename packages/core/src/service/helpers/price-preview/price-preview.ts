@@ -41,7 +41,7 @@ import { findInCatalogOfRead } from '../utils/owner-assignment';
 import { isReadableOwned, isVisibleInStore } from '../utils/owner-scope';
 import { canAccessStore } from '../utils/store-of-input';
 
-import { EntryChange, PricePreviewContext } from './preview-context';
+import { EntryChange, PreviewChange, PricePreviewContext } from './preview-context';
 
 const MAX_SELECTIONS = 100;
 const MAX_CONTEXTS = 10;
@@ -420,7 +420,7 @@ export class PricePreview {
     private async evaluate(
         group: PreviewGroup,
         now: Date,
-        changes: PricePreviewContext['preview']['changes'],
+        changes: PreviewChange[],
         marketPrices: NonNullable<BuyerPricePreviewInput['newMarketPrices']>,
     ) {
         const { store, market, salesChannel, listings, selections } = group;
@@ -467,12 +467,8 @@ export class PricePreview {
             return { variant, quantity: quantity ?? 1 };
         });
         const offers = await this.productVariantService.previewOffers(ctx, inputs, identity);
-        const sources = ctx.preview.sources;
-        await this.loadLists(
-            group.caller,
-            [group],
-            [...sources.values()].flatMap(s => s.priceListId ?? []),
-        );
+        const { overlay } = ctx;
+        await this.loadLists(group.caller, [group], overlay.sourceListIds());
         for (const [index, item] of items.entries()) {
             const key = itemKey(item);
             const offer = offers[index];
@@ -497,7 +493,7 @@ export class PricePreview {
             if (!buyerPrice) {
                 continue;
             }
-            const source = knownSource && sources.get(key);
+            const source = knownSource && overlay.sourceOf(key);
             if (source) {
                 result.source =
                     source.priceListId == null
@@ -510,7 +506,7 @@ export class PricePreview {
                 result.amount = source.price;
                 result.pricesIncludeTax = source.pricesIncludeTax ?? market.pricesIncludeTax;
             }
-            const tax = ctx.preview.taxes.get(String(item.productVariantId));
+            const tax = overlay.taxOf(item.productVariantId);
             if (!tax) {
                 continue;
             }

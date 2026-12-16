@@ -56,7 +56,11 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { priceScopeOf } from '../helpers/price-list-resolver/price-scope';
 import { BasePrice, BasePriceService } from '../helpers/price-list/base-price.service';
-import { PreviewTaxUnavailableError, PricePreviewContext } from '../helpers/price-preview/preview-context';
+import {
+    PreviewTaxUnavailableError,
+    PricePreviewContext,
+    previewOverlayOf,
+} from '../helpers/price-preview/preview-context';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
@@ -1448,7 +1452,7 @@ export class ProductVariantService {
         items: Array<{ variant: ProductVariant; quantity: number }>,
         buyer: Buyer,
     ): Promise<Array<{ purchasable: PurchasableStatus; buyerPrice?: BuyerPriceResult } | undefined>> {
-        const sellerId = ctx.preview.sellerId ?? null;
+        const { sellerId } = ctx.overlay;
         const variants = new Map(items.map(({ variant }) => [String(variant.id), variant]));
         const reasons = new Map<string, NotPurchasableReason>();
         await Promise.all(
@@ -1583,11 +1587,12 @@ export class ProductVariantService {
             return 'NOT_LISTED';
         }
         // A Seller's offer is listed by the Seller's own Listing in the Store, whatever the shop's
+        const overlay = previewOverlayOf(ctx);
         const listed =
             sellerId == null
                 ? await this.isAvailableInActiveChannel(ctx, variant)
-                : ctx instanceof PricePreviewContext
-                  ? ctx.preview.listings.has(String(variant.id))
+                : overlay
+                  ? overlay.isSellerOfferListed(variant.id)
                   : await this.listingService.isSellerOfferListed(ctx, {
                         productVariantId: variant.id,
                         storeId: ctx.storeId,

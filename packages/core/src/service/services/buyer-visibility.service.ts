@@ -28,7 +28,7 @@ import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibil
 import { CustomerEvent } from '../../event-bus/events/customer-event';
 import { CustomerGroupChangeEvent } from '../../event-bus/events/customer-group-change-event';
 import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
-import { PricePreviewContext } from '../helpers/price-preview/preview-context';
+import { previewOverlayOf } from '../helpers/price-preview/preview-context';
 
 import { BuyerIdentityService } from './buyer-identity.service';
 
@@ -249,7 +249,7 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         }
         const identity = await this.getIdentity(ctx, input);
         const requestKey = `BuyerVisibilityService.visibility(${identity.cacheKey})`;
-        if (ctx instanceof PricePreviewContext) {
+        if (previewOverlayOf(ctx)) {
             // A sessionless preview must neither consume nor populate the Shop's shared
             // visibility, even when a caller asks for fresh keys.
             return this.requestCache.get(ctx, requestKey, () => this.resolve(ctx, input));

@@ -7,7 +7,7 @@ import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { sellerPriceListCondition, storePriceListCondition } from '../price-list/store-price-lists';
-import { PricePreviewContext } from '../price-preview/preview-context';
+import { previewOverlayOf } from '../price-preview/preview-context';
 
 // A ProductVariant is on sale in a Store only with an entry in a PriceList that can price it there:
 // an enabled list of the Store, or a global list (which prices only global variants), in any
@@ -98,43 +98,12 @@ export async function getIdsPricedInStore(
         .select('entry.productVariantId', 'variantId')
         .distinct(true)
         .where('entry.productVariantId IN (:...variantIds)', { variantIds: [...variantIds] });
-    // Existence is Store-wide, even when the edited tier would not win in this Market,
-    // currency or quantity. Removing the last entry must also remove the listing gate's
-    // evidence of a price. Replacements on the same key cannot change existence.
-    const preview = ctx instanceof PricePreviewContext ? ctx.preview : undefined;
-    preview?.changes.forEach((change, i) => {
-        if (!change.entry) {
-            qb.andWhere(
-                `NOT (entry.priceListId = :list${i} AND entry.productVariantId = :variant${i} AND entry.minQuantity = :tier${i})`,
-                {
-                    [`list${i}`]: change.priceListId,
-                    [`variant${i}`]: change.productVariantId,
-                    [`tier${i}`]: change.minQuantity,
-                },
-            );
-        }
-    });
-    const rows = await qb
-        .andWhere(storePriceListCondition(qb, 'list', storeId))
-        .getRawMany<{ variantId: ID }>();
-    const priced = new Set(rows.map(row => String(row.variantId)));
-    if (preview) {
-        const requested = new Set(variantIds.map(String));
-        for (const { list, entry } of preview.changes) {
-            if (
-                entry &&
-                list.enabled &&
-                list.ownerSellerId == null &&
-                requested.has(String(entry.productVariantId))
-            ) {
-                priced.add(String(entry.productVariantId));
-            }
-        }
-        for (const price of preview.marketPrices) {
-            if (requested.has(String(price.productVariantId))) {
-                priced.add(String(price.productVariantId));
-            }
-        }
-    }
-    return priced;
+    const load = async () => {
+        const rows = await qb
+            .andWhere(storePriceListCondition(qb, 'list', storeId))
+            .getRawMany<{ variantId: ID }>();
+        return new Set(rows.map(row => String(row.variantId)));
+    };
+    const overlay = previewOverlayOf(ctx);
+    return overlay ? overlay.existsInStore(qb, 'entry', variantIds, load) : load();
 }
