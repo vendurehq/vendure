@@ -41,7 +41,7 @@ import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { useCanEditInPriceEditor } from '../_price-lists/components/price-editor/edit-prices-bulk-action.js';
+import { useCanEditInPriceEditor } from '../_price-lists/hooks/use-can-edit-in-price-editor.js';
 import { priceEditorLink } from '../_price-lists/utils/price-editor-search.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 

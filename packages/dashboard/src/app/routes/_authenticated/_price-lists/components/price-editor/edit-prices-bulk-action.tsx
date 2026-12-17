@@ -1,22 +1,11 @@
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { Table2Icon } from 'lucide-react';
 import { ReactNode } from 'react';
 
-import {
-    canEditPrices,
-    canOpenPriceEditor,
-    MAX_SOURCE_IDS,
-    priceEditorLink,
-} from '../../utils/price-editor-search.js';
-
-/** Whether the active role can open the price editor and change prices in it. */
-export function useCanEditInPriceEditor() {
-    const { hasPermissions } = usePermissions();
-    return canOpenPriceEditor(hasPermissions) && canEditPrices(hasPermissions);
-}
+import { useCanEditInPriceEditor } from '../../hooks/use-can-edit-in-price-editor.js';
+import { MAX_SOURCE_IDS, priceEditorLink } from '../../utils/price-editor-search.js';
 
 interface EditPricesBulkActionItemProps {
     kind: 'products' | 'variants';
