@@ -1340,6 +1340,10 @@ msgstr "Legger til..."
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "Angi et heltall på 2 eller mer."
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
 msgstr "Når du har lagret, kan du tildele et delt lagersted eller opprette et for butikken under <0>Lagersteder</0>."
@@ -10214,7 +10218,6 @@ msgstr ""
 msgid "Select items to refund and optionally return to stock"
 msgstr "Velg varer å refundere og eventuelt returnere til lager"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
 msgstr "Angi et heltall på 1 eller mer."

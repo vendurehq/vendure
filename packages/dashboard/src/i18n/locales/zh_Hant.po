@@ -1340,6 +1340,10 @@ msgstr "正在新增..."
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "請輸入大於或等於 2 的整數。"
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
 msgstr "儲存後，請指派共用位置，或在<0>庫存位置</0>中為此商店建立位置。"
@@ -10214,7 +10218,6 @@ msgstr ""
 msgid "Select items to refund and optionally return to stock"
 msgstr "選擇要退款的商品，可選擇退回庫存"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
 msgstr "請輸入大於或等於 1 的整數。"

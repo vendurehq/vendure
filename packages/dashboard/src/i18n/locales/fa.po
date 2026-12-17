@@ -1340,6 +1340,10 @@ msgstr "در حال افزودن..."
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "یک عدد صحیح 2 یا بیشتر وارد کنید."
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
 msgstr "پس از ذخیره، یک محل مشترک اختصاص دهید یا برای این فروشگاه در <0>محل‌های انبار</0> یک محل ایجاد کنید."
@@ -10214,7 +10218,6 @@ msgstr ""
 msgid "Select items to refund and optionally return to stock"
 msgstr "اقلام را برای بازپرداخت انتخاب کنید و به صورت اختیاری به انبار برگردانید"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
 msgstr "یک عدد صحیح 1 یا بیشتر وارد کنید."

@@ -1340,6 +1340,10 @@ msgstr "Додавання..."
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "Введіть ціле число, не менше за 2."
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
 msgstr "Після збереження призначте спільне місце зберігання або створіть його для цього магазину в розділі <0>Місця зберігання</0>."
@@ -10214,7 +10218,6 @@ msgstr ""
 msgid "Select items to refund and optionally return to stock"
 msgstr "Виберіть позиції для повернення та за бажанням поверніть на склад"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
 msgstr "Введіть ціле число, не менше за 1."

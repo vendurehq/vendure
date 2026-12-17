@@ -1331,6 +1331,10 @@ msgstr "추가 중..."
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "2 이상의 정수를 입력하세요."
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
 msgstr "저장한 후 공유 위치를 지정하거나 <0>재고 위치</0>에서 이 스토어의 위치를 만드세요."
@@ -10174,7 +10178,6 @@ msgstr ""
 msgid "Select items to refund and optionally return to stock"
 msgstr "환불할 항목을 선택하고 필요하면 재고로 반환하세요"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
 msgstr "1 이상의 정수를 입력하세요."

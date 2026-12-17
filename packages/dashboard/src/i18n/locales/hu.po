@@ -1340,6 +1340,10 @@ msgstr "Hozzáadás folyamatban..."
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "Adjon meg egy legalább 2 értékű egész számot."
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
 msgstr "Mentés után rendeljen hozzá egy közös helyet, vagy hozzon létre egyet ehhez az áruházhoz a <0>Raktárhelyek</0> menüpontban."
@@ -10204,7 +10208,6 @@ msgstr ""
 msgid "Select items to refund and optionally return to stock"
 msgstr "Válassza ki a visszatérítendő elemeket, és szükség esetén adja vissza őket a készletbe"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Enter a whole number of 1 or more."
 msgstr "Adjon meg egy legalább 1 értékű egész számot."
