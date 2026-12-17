@@ -673,7 +673,7 @@
               "title": "Insights Widgets",
               "slug": "insights-widgets",
               "file": "docs/guides/extending-the-dashboard/customizing-pages/insights-widgets.mdx",
-              "lastModified": "2026-12-12T23:46:50+01:00"
+              "lastModified": "2026-12-17T22:56:23+01:00"
             },
             {
               "title": "History Entries",
@@ -6111,7 +6111,7 @@
                   "title": "LocalScopeProvider",
                   "slug": "local-scope-provider",
                   "file": "docs/reference/dashboard/components/local-scope-provider.mdx",
-                  "lastModified": "2026-12-17T14:48:02Z"
+                  "lastModified": "2026-12-17T22:56:23+01:00"
                 },
                 {
                   "title": "MarketPicker",
@@ -6476,6 +6476,12 @@
                   "slug": "use-grantable-roles",
                   "file": "docs/reference/dashboard/hooks/use-grantable-roles.mdx",
                   "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "UseInsightsWidgetScope",
+                  "slug": "use-insights-widget-scope",
+                  "file": "docs/reference/dashboard/hooks/use-insights-widget-scope.mdx",
+                  "lastModified": "2026-12-17T22:56:23+01:00"
                 },
                 {
                   "title": "UseIsServerConfigLoaded",
@@ -6923,7 +6929,7 @@
         }
       ],
       "hidden": true,
-      "lastModified": "2026-11-05T13:13:02+01:00"
+      "lastModified": "2026-12-17T22:56:23+01:00"
     }
   ],
   "github": {
