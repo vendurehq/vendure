@@ -1029,6 +1029,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Задаване на данъчна зона"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the Markets could not be loaded"
+msgstr "Не е проверено: пазарите не можаха да се заредят"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "Не успяхме да заредим складовите наличности"
@@ -1084,6 +1088,10 @@ msgstr "Добавяне на роля"
 #: src/lib/components/shared/channel-chip.tsx
 #~ msgid "Remove from {channelName}"
 #~ msgstr "Премахване от {channelName}"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Save {count} price changes in {parts} parts"
+msgstr "Запази {count} промени на цени в {parts} части"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
@@ -2217,6 +2225,10 @@ msgstr "Неизвестна данъчна държава"
 msgid "{maxKits} of {0} kits available to fulfill"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Save # price change} other {Save # price changes}}"
+msgstr "{count, plural, one {Запази # промяна на цена} other {Запази # промени на цени}}"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "На всеки 5 секунди"
@@ -2394,10 +2406,6 @@ msgstr "Изображения"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
-
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "Review changes"
-msgstr "Преглед на промените"
 
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
@@ -4757,6 +4765,10 @@ msgstr "Регистриран"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "Неуспешно задаване на адрес за доставка за поръчката: {0}"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer prices checked"
+msgstr "Няма проверени цени за купувачи"
+
 #. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
@@ -5697,6 +5709,7 @@ msgid "Home"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
 msgstr "{count, plural, one {Преглед на # промяна на цена} other {Преглед на # промени на цени}}"
 
@@ -10104,10 +10117,6 @@ msgstr "Изберете артикули за възстановяване и �
 msgid "Enter a whole number of 1 or more."
 msgstr "Въведете цяло число, 1 или повече."
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{count, plural, one {Save # price} other {Save # prices}}"
-msgstr "{count, plural, one {Запази # цена} other {Запази # цени}}"
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -10414,6 +10423,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Click \"Run Test\" to test this shipping method."
 msgstr "Щракнете върху „Изпълни тест“, за да тествате този метод на доставка."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "None of the changes applies in a Market that the review can check."
+msgstr "Нито една от промените не важи за пазар, който прегледът може да провери."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price"
@@ -11002,10 +11015,6 @@ msgstr ""
 msgid "Loading date"
 msgstr "Зареждане на датата"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "Save {count} prices in {parts} parts"
-msgstr "Запази {count} цени в {parts} части"
-
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -11066,8 +11075,8 @@ msgstr ""
 #~ msgstr "Възникна неизвестна грешка"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "{count, plural, one {Review # change} other {Review # changes}}"
-msgstr "{count, plural, one {Преглед на # промяна} other {Преглед на # промени}}"
+msgid "Review price changes"
+msgstr "Преглед на промените на цени"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx

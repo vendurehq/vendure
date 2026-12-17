@@ -1023,6 +1023,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "कर क्षेत्र तोक्नुहोस्"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the Markets could not be loaded"
+msgstr "जाँच गरिएन: बजारहरू लोड गर्न सकिएन"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "हामीले स्टक स्तरहरू लोड गर्न सकेनौं"
@@ -1078,6 +1082,10 @@ msgstr "भूमिका थप्नुहोस्"
 #: src/lib/components/shared/channel-chip.tsx
 #~ msgid "Remove from {channelName}"
 #~ msgstr "{channelName} बाट हटाउनुहोस्"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Save {count} price changes in {parts} parts"
+msgstr "{count} मूल्य परिवर्तनहरू {parts} भागमा सुरक्षित गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
@@ -2211,6 +2219,10 @@ msgstr "अज्ञात कर देश"
 msgid "{maxKits} of {0} kits available to fulfill"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Save # price change} other {Save # price changes}}"
+msgstr "{count, plural, one {# मूल्य परिवर्तन सुरक्षित गर्नुहोस्} other {# मूल्य परिवर्तनहरू सुरक्षित गर्नुहोस्}}"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "प्रत्येक ५ सेकेन्ड"
@@ -2388,10 +2400,6 @@ msgstr "छविहरू"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
-
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "Review changes"
-msgstr "परिवर्तनहरू समीक्षा गर्नुहोस्"
 
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
@@ -4742,6 +4750,10 @@ msgstr "दर्ता गरिएको"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "अर्डरका लागि ढुवानी ठेगाना सेट गर्न असफल भयो: {0}"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer prices checked"
+msgstr "कुनै पनि खरिदकर्ता मूल्य जाँच गरिएन"
+
 #. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
@@ -5679,6 +5691,7 @@ msgid "Home"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
 msgstr "{count, plural, one {# मूल्य परिवर्तन समीक्षा गर्नुहोस्} other {# मूल्य परिवर्तनहरू समीक्षा गर्नुहोस्}}"
 
@@ -10077,10 +10090,6 @@ msgstr "फिर्ताको लागि वस्तुहरू छान
 msgid "Enter a whole number of 1 or more."
 msgstr "१ वा सोभन्दा बढीको पूर्ण संख्या प्रविष्ट गर्नुहोस्।"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{count, plural, one {Save # price} other {Save # prices}}"
-msgstr "{count, plural, one {# मूल्य सुरक्षित गर्नुहोस्} other {# मूल्यहरू सुरक्षित गर्नुहोस्}}"
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -10387,6 +10396,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Click \"Run Test\" to test this shipping method."
 msgstr "यो ढुवानी विधि परीक्षण गर्न \"परीक्षण चलाउनुहोस्\" क्लिक गर्नुहोस्।"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "None of the changes applies in a Market that the review can check."
+msgstr "कुनै पनि परिवर्तन समीक्षाले जाँच गर्न सक्ने बजारमा लागू हुँदैन।"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price"
@@ -10972,10 +10985,6 @@ msgstr ""
 msgid "Loading date"
 msgstr "मिति लोड हुँदै"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "Save {count} prices in {parts} parts"
-msgstr "{count} मूल्यहरू {parts} भागमा सुरक्षित गर्नुहोस्"
-
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -11036,8 +11045,8 @@ msgstr ""
 #~ msgstr "अज्ञात त्रुटि भयो"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "{count, plural, one {Review # change} other {Review # changes}}"
-msgstr "{count, plural, one {# परिवर्तन समीक्षा गर्नुहोस्} other {# परिवर्तनहरू समीक्षा गर्नुहोस्}}"
+msgid "Review price changes"
+msgstr "मूल्य परिवर्तनहरू समीक्षा गर्नुहोस्"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx

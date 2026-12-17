@@ -1023,6 +1023,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Adózóna beállítása"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the Markets could not be loaded"
+msgstr "Nincs ellenőrizve: a piacokat nem sikerült betölteni"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "Nem sikerült betölteni a készletszinteket"
@@ -1078,6 +1082,10 @@ msgstr "Szerepkör hozzáadása"
 #: src/lib/components/shared/channel-chip.tsx
 #~ msgid "Remove from {channelName}"
 #~ msgstr "Eltávolítás innen: {channelName}"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Save {count} price changes in {parts} parts"
+msgstr "{count} ármódosítás mentése {parts} részben"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
@@ -2211,6 +2219,10 @@ msgstr "Ismeretlen adózási ország"
 msgid "{maxKits} of {0} kits available to fulfill"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Save # price change} other {Save # price changes}}"
+msgstr "{count, plural, one {# ármódosítás mentése} other {# ármódosítás mentése}}"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "Minden 5 másodpercben"
@@ -2388,10 +2400,6 @@ msgstr "Képek"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
-
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "Review changes"
-msgstr "Módosítások áttekintése"
 
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
@@ -4735,6 +4743,10 @@ msgstr "Regisztrált"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "Nem sikerült beállítani a szállítási címet a megrendeléshez: {0}"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer prices checked"
+msgstr "Nincs ellenőrzött vevői ár"
+
 #. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
@@ -5669,6 +5681,7 @@ msgid "Home"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
 msgstr "{count, plural, one {# ármódosítás áttekintése} other {# ármódosítás áttekintése}}"
 
@@ -10067,10 +10080,6 @@ msgstr "Válassza ki a visszatérítendő elemeket, és szükség esetén adja v
 msgid "Enter a whole number of 1 or more."
 msgstr "Adjon meg egy legalább 1 értékű egész számot."
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{count, plural, one {Save # price} other {Save # prices}}"
-msgstr "{count, plural, one {# ár mentése} other {# ár mentése}}"
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -10377,6 +10386,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Click \"Run Test\" to test this shipping method."
 msgstr "Kattintson a \"Teszt futtatása\" gombra a szállítási mód teszteléséhez."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "None of the changes applies in a Market that the review can check."
+msgstr "Egyik módosítás sem érvényes olyan piacon, amelyet az áttekintés ellenőrizni tud."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price"
@@ -10962,10 +10975,6 @@ msgstr ""
 msgid "Loading date"
 msgstr "Dátum betöltése"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "Save {count} prices in {parts} parts"
-msgstr "{count} ár mentése {parts} részben"
-
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -11026,8 +11035,8 @@ msgstr ""
 #~ msgstr "Ismeretlen hiba történt"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "{count, plural, one {Review # change} other {Review # changes}}"
-msgstr "{count, plural, one {# módosítás áttekintése} other {# módosítás áttekintése}}"
+msgid "Review price changes"
+msgstr "Ármódosítások áttekintése"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
