@@ -104,9 +104,9 @@ export function duplicateInCurrencyInput(
     };
 }
 
-/** The currencies a list can be copied to: those of the owner's Markets, but its own. */
-export function duplicateCurrencies(currentCurrency: string, ownerMarkets: DuplicateMarket[]): string[] {
-    return Array.from(new Set(ownerMarkets.map(m => m.currencyCode)))
+/** The currencies a list can be copied to: those it can have, but its own. */
+export function duplicateCurrencies(currentCurrency: string, currencies: string[]): string[] {
+    return Array.from(new Set(currencies))
         .filter(code => code !== currentCurrency)
         .sort((a, b) => a.localeCompare(b));
 }

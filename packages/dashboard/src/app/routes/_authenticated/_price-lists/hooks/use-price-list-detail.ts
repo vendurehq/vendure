@@ -100,16 +100,11 @@ export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
 
     // An administrator who can't pick the owner creates the list in the page's scope
     const owner = isNew ? (newOwner.owner ?? ownerFromActiveScope(scope, isGlobal)) : detail.entity?.owner;
-    const { markets, currencyMarkets } = usePriceListMarkets(owner);
+    const { markets, currencies } = usePriceListMarkets(owner);
     const { form } = detail;
     const currencyCode: string | undefined = isNew
         ? form.watch('currencyCode' as any)
         : detail.entity?.currencyCode;
-    const currencies = useMemo(
-        () =>
-            Array.from(new Set(currencyMarkets.map(m => m.currencyCode))).sort((a, b) => a.localeCompare(b)),
-        [currencyMarkets],
-    );
     const ownerKind = owner?.kind;
     const isBase = !!detail.entity?.isBase;
     const code = detail.entity?.code;

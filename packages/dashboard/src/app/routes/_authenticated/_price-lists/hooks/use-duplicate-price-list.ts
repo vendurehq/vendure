@@ -1,10 +1,11 @@
-import { api } from '@/vdb/graphql/api.js';
 import { VariablesOf } from '@/vdb/graphql/graphql.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
+import { validateStoreSearch } from '../../../../common/store-search.js';
 import { createPriceListDocument } from '../price-lists.graphql.js';
 import {
     DuplicatableList,
@@ -24,17 +25,24 @@ export function useDuplicatePriceList(
 ) {
     const { t } = useLingui();
     const navigate = useNavigate();
-    const { markets, currencyMarkets } = usePriceListMarkets(list?.owner);
+    // The copy is created in the page's scope, and opens in it
+    const scopedApi = useScopedApi();
+    const { store } = validateStoreSearch(useSearch({ strict: false }));
+    const { markets, currencies } = usePriceListMarkets(list?.owner);
     const mutation = useMutation({
         mutationFn: (currencyCode: string) =>
-            api.mutate(createPriceListDocument, {
+            scopedApi.mutate(createPriceListDocument, {
                 input: duplicateInCurrencyInput(list!, currencyCode, markets) as VariablesOf<
                     typeof createPriceListDocument
                 >['input'],
             }),
         onSuccess: async data => {
             toast.success(t`Created a copy of the price list`);
-            await navigate({ to: '/price-lists/$id', params: { id: data.createPriceList.id } });
+            await navigate({
+                to: '/price-lists/$id',
+                params: { id: data.createPriceList.id },
+                search: store ? { store } : {},
+            });
         },
         onError: error => {
             toast.error(t`Failed to copy the price list`, {
@@ -43,7 +51,7 @@ export function useDuplicatePriceList(
         },
     });
     return {
-        currencies: list ? duplicateCurrencies(list.currencyCode, currencyMarkets) : [],
+        currencies: list ? duplicateCurrencies(list.currencyCode, currencies) : [],
         duplicate: mutation.mutate,
         isPending: mutation.isPending,
     };

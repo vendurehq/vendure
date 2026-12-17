@@ -119,9 +119,15 @@ describe('useNewEntityOwner()', () => {
         owner.unmount();
     });
 
-    it('asks for the Store when the link names an owner the record cannot have', () => {
+    it("ignores a link owner the record cannot have, and defaults to the Dashboard's Store", () => {
+        mocks.scope = { kind: 'STORE', storeId: '2' };
+        mocks.isGlobal = false;
         const owner = renderOwner(true, 'all');
-        expect(owner.current()).toMatchObject({ owner: { kind: 'STORE' }, isComplete: false });
+        expect(owner.current()).toMatchObject({
+            owner: { kind: 'STORE', storeId: '2' },
+            isComplete: true,
+            pageScope: { kind: 'STORE', storeId: '2' },
+        });
         owner.unmount();
     });
 

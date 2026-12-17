@@ -3,7 +3,12 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
-import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
+import {
+    ScopeFixtures,
+    setDashboardScope,
+    startInAllStores,
+    startInDefaultStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -363,6 +368,22 @@ test.describe('price lists', () => {
             )
             .toEqual(['EUR', 'USD']);
         await saveScreenshot(page, 'oss-2005-3b-price-list-owner-store');
+    });
+
+    // OSS-2005 — a shared new list can have the currencies of every Store, also with the Dashboard
+    // on one Store, whose Markets it doesn't read
+    test('offers a shared new list the currencies of every Store, with the Dashboard on a Store', async ({
+        page,
+        browser,
+    }) => {
+        await startInDefaultStore(page, browser);
+        await page.goto('/price-lists/new');
+        await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+        await page.getByRole('combobox', { name: 'Owner' }).selectOption('GLOBAL');
+        // EUR is the currency of this run's Store only
+        const currency = page.getByLabel('Currency', { exact: true });
+        await expect(currency.locator('option[value="EUR"]')).toHaveCount(1);
+        await expect(currency.locator('option[value="USD"]')).toHaveCount(1);
     });
 });
 

@@ -37,15 +37,21 @@ export function useNewEntityOwner({
     isNew: boolean;
     /**
      * The page's `store` search param. On a new record's page it is the default owner, such as the
-     * Store a list was filtered by.
+     * Store a list was filtered by, when the record can have that owner.
      */
     store?: string;
 }) {
     const { scope, isGlobal, canUseGlobal, stores } = useScope();
     const onlyStoreId = stores.totalItems === 1 ? stores.items[0]?.id : undefined;
     const defaultOwner = useMemo(() => {
+        // A link owner the record can't have, such as `?store=all` on a Promotion, is ignored
         const linkOwner = isNew ? ownerFromStoreSearch(store) : undefined;
-        return getDefaultNewOwner(kinds, linkOwner ?? ownerFromActiveScope(scope, isGlobal), onlyStoreId);
+        const usableLinkOwner = linkOwner && kinds.includes(linkOwner.kind) ? linkOwner : undefined;
+        return getDefaultNewOwner(
+            kinds,
+            usableLinkOwner ?? ownerFromActiveScope(scope, isGlobal),
+            onlyStoreId,
+        );
     }, [kinds, isNew, store, scope, isGlobal, onlyStoreId]);
     const [picked, setPicked] = useState<RoleScope | undefined>();
     const canPickOwner = isNew && canUseGlobal;

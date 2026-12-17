@@ -64,8 +64,13 @@ describe('duplicateInCurrencyInput', () => {
 });
 
 describe('duplicateCurrencies', () => {
-    it("lists the other currencies of the owner's Markets once", () => {
-        expect(duplicateCurrencies('USD', markets)).toEqual(['CHF', 'EUR']);
+    it('lists the other currencies once', () => {
+        expect(
+            duplicateCurrencies(
+                'USD',
+                markets.map(m => m.currencyCode),
+            ),
+        ).toEqual(['CHF', 'EUR']);
     });
 });
 
