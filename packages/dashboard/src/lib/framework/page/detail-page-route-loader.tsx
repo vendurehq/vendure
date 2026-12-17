@@ -1,5 +1,5 @@
 import { PageBreadcrumb } from '@/vdb/components/layout/generated-breadcrumbs.js';
-import { getLocalScopeRequest } from '@/vdb/components/shared/local-scope-provider.js';
+import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js';
 import { NotFoundError } from '@/vdb/components/shared/not-found-error.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { extendDetailFormQuery } from '@/vdb/framework/document-extension/extend-detail-form-query.js';
@@ -62,11 +62,14 @@ export function detailPageRouteLoader<T extends TypedDocumentNode<any, any>>({
             addCustomFields(resolvedQueryDocument),
             pageId,
         );
-        // The same scope as the page's LocalScopeProvider: the role assignments are those of the
-        // signed-in administrator, which the _authenticated route requires
-        const scopeRequest = getLocalScopeRequest(
+        // The same scope as the page's LocalScopeProvider, without what the server refuses, such as
+        // a deleted Store. The role assignments are those of the signed-in administrator, which
+        // the _authenticated route requires.
+        const scopeRequest = await loadLocalScope(
+            context.queryClient,
             localScope?.(location),
             getScopeCoverage(context.auth?.scopes),
+            !!context.auth?.isAuthenticated,
         );
         const result = isNew
             ? null

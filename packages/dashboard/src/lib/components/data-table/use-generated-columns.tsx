@@ -14,6 +14,7 @@ import {
 } from '@/vdb/framework/extension-api/display-component-extensions.js';
 import { BulkActionGroup, BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
 import { api } from '@/vdb/graphql/api.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { usePageBlock } from '@/vdb/hooks/use-page-block.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
@@ -537,8 +538,11 @@ function DeleteMutationRowAction({
     const mutationVariables = getOperationVariablesFields(deleteMutation);
     const hasIdsParameter = mutationVariables.some(field => field.name === 'ids');
 
+    // Inside a LocalScopeProvider, the row is deleted in the scope the list reads
+    const requestHeaders = useLocalScope()?.requestHeaders;
     const { mutate: deleteMutationFn } = useMutation({
-        mutationFn: api.mutate(deleteMutation),
+        mutationFn: (variables: Record<string, unknown>) =>
+            api.mutate(deleteMutation, variables, requestHeaders),
         onSuccess: (result: {
             [key: string]:
                 | { result: 'DELETED' | 'NOT_DELETED'; message: string }

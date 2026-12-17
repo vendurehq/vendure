@@ -11,7 +11,7 @@ import {
     isScopeCovered,
     ScopeCoverage,
 } from '@/vdb/utils/scope.js';
-import { useQuery } from '@tanstack/react-query';
+import { QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
@@ -102,6 +102,82 @@ export function getLocalScopeRequest(
 }
 
 /**
+ * The query of a scope's Store, Market and Seller. It has the same key as the query of the
+ * Dashboard's own scope, as the result is the same for the same scope.
+ */
+function scopeQueryOptions(
+    scope: DashboardScope | undefined,
+    requestHeaders: Record<string, string> | undefined,
+    isAuthenticated: boolean,
+) {
+    return queryOptions({
+        queryKey: ['activeScope', getScopeKey(scope), isAuthenticated],
+        queryFn: () => api.query(activeScopeDocument, {}, requestHeaders).then(result => result.activeScope),
+        retry: false,
+    });
+}
+
+/**
+ * What the server refused of a scope, as the query cache holds it once a route loader or the
+ * provider asked for the scope: its Store or Seller, or its Market.
+ */
+function getCachedRefusal(
+    queryClient: QueryClient,
+    scope: DashboardScope,
+    isAuthenticated: boolean,
+): ScopeRefusal | undefined {
+    const refusalOf = (candidate: DashboardScope): ScopeRefusal | undefined => {
+        const error = queryClient.getQueryState(
+            scopeQueryOptions(candidate, undefined, isAuthenticated).queryKey,
+        )?.error;
+        const kind = error ? getScopeRefusal(error, candidate) : undefined;
+        return kind ? { kind, error } : undefined;
+    };
+    // After a refused Market, the scope without it may be refused too
+    const storeRefusal = scope.marketCode ? refusalOf({ ...scope, marketCode: undefined }) : undefined;
+    return storeRefusal?.kind === 'scope' ? storeRefusal : refusalOf(scope);
+}
+
+/**
+ * @description
+ * Loads a page's scope before the page renders, for a route loader, and returns how the page will
+ * send its requests, as {@link LocalScopeProvider} then does. A Store or Seller which the server
+ * refuses, such as a deleted Store, gives undefined: the page works in the Dashboard's scope. A
+ * refused Market is left out.
+ *
+ * @docsCategory components
+ * @docsPage LocalScopeProvider
+ * @since 4.0.0
+ */
+export async function loadLocalScope(
+    queryClient: QueryClient,
+    scope: DashboardScope | undefined,
+    coverage: ScopeCoverage,
+    isAuthenticated: boolean,
+): Promise<LocalScopeRequest | undefined> {
+    const request = getLocalScopeRequest(scope, coverage);
+    if (!scope || !request) {
+        return undefined;
+    }
+    try {
+        await queryClient.ensureQueryData(scopeQueryOptions(scope, request.requestHeaders, isAuthenticated));
+        return request;
+    } catch (error) {
+        const kind = getScopeRefusal(error, scope);
+        if (kind === 'market') {
+            return loadLocalScope(
+                queryClient,
+                { ...scope, marketCode: undefined },
+                coverage,
+                isAuthenticated,
+            );
+        }
+        // Another error, such as a network error, keeps the scope, as the provider does
+        return kind === 'scope' ? undefined : request;
+    }
+}
+
+/**
  * @description
  * The props of {@link LocalScopeProvider}.
  *
@@ -168,46 +244,45 @@ function useStableScope(scope: DashboardScope | undefined): DashboardScope | und
 export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<LocalScopeProviderProps>) {
     const outer = useScope();
     const { isAuthenticated } = useAuth();
+    const queryClient = useQueryClient();
     const requested = useStableScope(scope);
-    // The scopes of this page which the server refused, by the key of the requested scope
+    // What the server refused of the requested scope, as the provider or a route loader asked for it
     const [refusals, setRefusals] = React.useState<Record<string, ScopeRefusal>>({});
-    const refusal = requested ? refusals[getScopeKey(requested)] : undefined;
-    // The requested scope without what the server refused
+    const requestedKey = getScopeKey(requested);
+    const pinned = requested ? refusals[requestedKey] : undefined;
+    const cached =
+        requested && pinned?.kind !== 'scope'
+            ? getCachedRefusal(queryClient, requested, isAuthenticated)
+            : undefined;
+    const refusal = cached ?? pinned;
+    // A refused query leaves the cache once nothing reads it, so the provider keeps what it said
+    React.useEffect(() => {
+        if (cached && cached.kind !== pinned?.kind) {
+            setRefusals(previous => ({ ...previous, [requestedKey]: cached }));
+        }
+    }, [cached, pinned, requestedKey]);
+    const refusalKind = refusal?.kind;
+    // The requested scope without what the server refused: a refused Store or Seller leaves the page
+    // in the Dashboard's scope, and a refused Market is left out, as the Dashboard's own scope does
+
     const candidate = React.useMemo(() => {
-        if (!requested || refusal?.kind === 'scope') {
+        if (!requested || refusalKind === 'scope') {
             return undefined;
         }
-        return refusal?.kind === 'market' ? { ...requested, marketCode: undefined } : requested;
-    }, [requested, refusal]);
+        return refusalKind === 'market' ? { ...requested, marketCode: undefined } : requested;
+    }, [requested, refusalKind]);
     const request = React.useMemo(
         () => getLocalScopeRequest(candidate, outer.coverage),
         [candidate, outer.coverage],
     );
     const activeScope = request ? candidate : undefined;
 
-    // The same query and key as the Dashboard's own scope: the result is the same for the same scope
     const resolved = useQuery({
-        queryKey: ['activeScope', getScopeKey(activeScope), isAuthenticated],
-        queryFn: () =>
-            api.query(activeScopeDocument, {}, request?.requestHeaders).then(result => result.activeScope),
+        ...scopeQueryOptions(activeScope, request?.requestHeaders, isAuthenticated),
         enabled: isAuthenticated && !!activeScope,
-        retry: false,
-        placeholderData: undefined,
     });
 
-    // A Store or Seller the server refuses, such as a deleted Store, leaves the page in the
-    // Dashboard's scope. A refused Market is left out, as the Dashboard's own scope does.
     const scopeError = resolved.error;
-    React.useEffect(() => {
-        if (!scopeError || !requested || !activeScope) {
-            return;
-        }
-        const kind = getScopeRefusal(scopeError, activeScope);
-        if (kind) {
-            const key = getScopeKey(requested);
-            setRefusals(previous => ({ ...previous, [key]: { kind, error: scopeError } }));
-        }
-    }, [scopeError, requested, activeScope]);
 
     const local = React.useMemo<LocalScopeContextValue | undefined>(
         () =>
@@ -221,7 +296,8 @@ export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<
         [requested, request, refusal, scopeError],
     );
 
-    // Inside the page, a change of scope changes the page's scope, never the Dashboard's
+    // Inside the page, a change of scope changes the page's scope, never the Dashboard's, also
+    // while the page works in the Dashboard's scope because its own was refused
     const setScope = React.useCallback(
         (next: DashboardScope) => {
             if (onScopeChange) {
@@ -235,13 +311,14 @@ export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<
         },
         [onScopeChange],
     );
+    const pageScope = requested ?? outer.scope;
     const setMarket = React.useCallback(
         (marketCode: string | undefined) => {
-            if (activeScope?.storeId) {
-                setScope({ ...activeScope, marketCode: marketCode || undefined });
+            if (pageScope?.storeId) {
+                setScope({ ...pageScope, marketCode: marketCode || undefined });
             }
         },
-        [activeScope, setScope],
+        [pageScope, setScope],
     );
 
     const data = resolved.data;
@@ -260,7 +337,7 @@ export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<
                       setMarket,
                       isLoading: isPending,
                   }
-                : outer,
+                : { ...outer, setScope, setMarket },
         [outer, activeScope, data, setScope, setMarket, isPending],
     );
 

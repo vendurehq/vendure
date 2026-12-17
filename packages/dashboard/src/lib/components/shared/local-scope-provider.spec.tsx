@@ -25,7 +25,12 @@ import { useScope } from '../../hooks/use-scope.js';
 import { ScopeContext, ScopeContextValue } from '../../providers/scope-provider.js';
 import { getScopeCoverage } from '../../utils/scope.js';
 
-import { getLocalScopeRequest, LocalScopeContextValue, LocalScopeProvider } from './local-scope-provider.js';
+import {
+    getLocalScopeRequest,
+    loadLocalScope,
+    LocalScopeContextValue,
+    LocalScopeProvider,
+} from './local-scope-provider.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -140,11 +145,22 @@ describe('LocalScopeProvider', () => {
         await act(() => vi.waitFor(() => expect(seen?.scope.isLoading).toBe(false)));
     }
 
+    /** The page works in the Dashboard's scope, but sets its own scope, never the Dashboard's. */
+    function expectDashboardScopeWithPageSetters() {
+        expect(seen?.scope).toEqual({
+            ...outer,
+            setScope: expect.any(Function),
+            setMarket: expect.any(Function),
+        });
+        expect(seen?.scope.setScope).not.toBe(outer.setScope);
+        expect(seen?.scope.setMarket).not.toBe(outer.setMarket);
+    }
+
     it("keeps the Dashboard's scope without a page scope", async () => {
         await render({ scope: undefined });
 
         expect(seen?.local).toBeUndefined();
-        expect(seen?.scope).toBe(outer);
+        expectDashboardScopeWithPageSetters();
         expect(apiQueryMock).not.toHaveBeenCalled();
     });
 
@@ -215,7 +231,7 @@ describe('LocalScopeProvider', () => {
             requestHeaders: undefined,
             queryKey: undefined,
         });
-        expect(seen?.scope).toBe(outer);
+        expectDashboardScopeWithPageSetters();
         expect(apiQueryMock).not.toHaveBeenCalled();
     });
 
@@ -233,7 +249,7 @@ describe('LocalScopeProvider', () => {
             queryKey: undefined,
             error: refusal,
         });
-        expect(seen?.scope).toBe(outer);
+        expectDashboardScopeWithPageSetters();
         expect(apiQueryMock).toHaveBeenCalledOnce();
     });
 
@@ -265,11 +281,67 @@ describe('LocalScopeProvider', () => {
         expect(seen?.scope.scope).toEqual({ kind: 'STORE', storeId: '1' });
     });
 
+    // OSS-2005 — a PickAStorePrompt on a page whose Store was refused fixes the page's URL, not the Dashboard's scope
+    it("sets the page's scope, not the Dashboard's, while its own scope is refused", async () => {
+        apiQueryMock.mockRejectedValue({ message: 'No Store 1', extensions: { code: 'ENTITY_NOT_FOUND' } });
+        const onScopeChange = vi.fn();
+        await render({ scope: { kind: 'STORE', storeId: '1' }, onScopeChange });
+        await act(() => vi.waitFor(() => expect(seen?.local?.isCovered).toBe(false)));
+
+        act(() => seen?.scope.setScope({ kind: 'STORE', storeId: '2' }));
+        act(() => seen?.scope.setMarket('ch'));
+
+        expect(onScopeChange).toHaveBeenNthCalledWith(1, { kind: 'STORE', storeId: '2' });
+        expect(onScopeChange).toHaveBeenNthCalledWith(2, { kind: 'STORE', storeId: '1', marketCode: 'ch' });
+        expect(outer.setScope).not.toHaveBeenCalled();
+        expect(outer.setMarket).not.toHaveBeenCalled();
+    });
+
+    it("sets a Market on the Dashboard's Store as the page's scope without a page scope", async () => {
+        const onScopeChange = vi.fn();
+        await render({ scope: undefined, onScopeChange });
+
+        act(() => seen?.scope.setMarket('ch'));
+
+        expect(onScopeChange).toHaveBeenCalledWith({ kind: 'STORE', storeId: '2', marketCode: 'ch' });
+        expect(outer.setMarket).not.toHaveBeenCalled();
+    });
+
+    // OSS-2005 — the page starts in the scope its route loader settled on, without a request of its own
+    it('uses a refusal which a route loader found before the page rendered', async () => {
+        apiQueryMock.mockRejectedValue({ message: 'No Store 1', extensions: { code: 'ENTITY_NOT_FOUND' } });
+        // The Dashboard's query client keeps an unused query for minutes, which this test's client does not
+        const loaderClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const request = await loadLocalScope(
+            loaderClient,
+            { kind: 'STORE', storeId: '1' },
+            getScopeCoverage(twoStoreAdmin),
+            true,
+        );
+        expect(request).toBeUndefined();
+
+        const renders: Array<boolean | undefined> = [];
+        await act(async () => {
+            root.render(
+                <QueryClientProvider client={loaderClient}>
+                    <ScopeContext.Provider value={outer}>
+                        <LocalScopeProvider scope={{ kind: 'STORE', storeId: '1' }}>
+                            <Probe onRender={s => renders.push(s.local?.isCovered)} />
+                        </LocalScopeProvider>
+                    </ScopeContext.Provider>
+                </QueryClientProvider>,
+            );
+        });
+
+        expect(renders.every(isCovered => isCovered === false)).toBe(true);
+        expect(apiQueryMock).toHaveBeenCalledOnce();
+    });
+
     it('never treats the role assignments of several Stores as global', async () => {
         await render({ scope: { kind: 'GLOBAL' } });
 
         expect(seen?.local?.isCovered).toBe(false);
-        expect(seen?.scope).toBe(outer);
+        expectDashboardScopeWithPageSetters();
     });
 
     it("checks permissions in the page's Store", async () => {
@@ -320,5 +392,49 @@ describe('getLocalScopeRequest()', () => {
         expect(getLocalScopeRequest(undefined, coverage)).toBeUndefined();
         expect(getLocalScopeRequest({ kind: 'STORE', storeId: '9' }, coverage)).toBeUndefined();
         expect(getLocalScopeRequest({ kind: 'GLOBAL' }, coverage)).toBeUndefined();
+    });
+});
+
+describe('loadLocalScope()', () => {
+    const coverage = getScopeCoverage(twoStoreAdmin);
+    let queryClient: QueryClient;
+
+    beforeEach(() => {
+        queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        apiQueryMock
+            .mockReset()
+            .mockResolvedValue({ activeScope: { isGlobal: false, store: null, market: null, seller: null } });
+    });
+
+    it('gives the request of a scope the server accepts', async () => {
+        expect(await loadLocalScope(queryClient, { kind: 'STORE', storeId: '1' }, coverage, true)).toEqual(
+            getLocalScopeRequest({ kind: 'STORE', storeId: '1' }, coverage),
+        );
+    });
+
+    it('leaves out a Market the server refuses', async () => {
+        apiQueryMock.mockRejectedValueOnce({ extensions: { vendureCode: 'core.market-code-not-found' } });
+        expect(
+            await loadLocalScope(
+                queryClient,
+                { kind: 'STORE', storeId: '1', marketCode: 'xx' },
+                coverage,
+                true,
+            ),
+        ).toEqual(getLocalScopeRequest({ kind: 'STORE', storeId: '1' }, coverage));
+    });
+
+    it('keeps the scope when its query fails for another reason', async () => {
+        apiQueryMock.mockRejectedValueOnce(new Error('Network error'));
+        expect(await loadLocalScope(queryClient, { kind: 'STORE', storeId: '1' }, coverage, true)).toEqual(
+            getLocalScopeRequest({ kind: 'STORE', storeId: '1' }, coverage),
+        );
+    });
+
+    it('sends nothing for a scope the role assignments do not cover', async () => {
+        expect(
+            await loadLocalScope(queryClient, { kind: 'STORE', storeId: '9' }, coverage, true),
+        ).toBeUndefined();
+        expect(apiQueryMock).not.toHaveBeenCalled();
     });
 });

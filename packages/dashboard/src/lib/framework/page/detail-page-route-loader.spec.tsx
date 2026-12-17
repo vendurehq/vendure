@@ -19,20 +19,34 @@ import { detailPageRouteLoader } from './detail-page-route-loader.js';
 
 const { storeHeaderKey } = uiConfig.api;
 const queryDocument = parse('query Thing($id: ID!) { thing(id: $id) { id name } }');
-const storeOneAdmin = { global: [], stores: [{ storeId: '1', permissions: ['ReadThing'] }], sellers: [] };
+const storeOneAdmin = {
+    global: [],
+    stores: [
+        { storeId: '1', permissions: ['ReadThing'] },
+        { storeId: '4', permissions: ['ReadThing'] },
+    ],
+    sellers: [],
+};
 
 describe('detailPageRouteLoader()', () => {
     let queryClient: QueryClient;
 
     beforeEach(() => {
         queryClient = new QueryClient();
-        apiQuery.mockReset().mockResolvedValue({ thing: { id: '5', name: 'Fern' } });
+        // The page's scope query and the entity's query
+        apiQuery
+            .mockReset()
+            .mockImplementation(async (document: unknown) =>
+                document === queryDocument
+                    ? { thing: { id: '5', name: 'Fern' } }
+                    : { activeScope: { isGlobal: false, store: null, market: null, seller: null } },
+            );
     });
 
     function load(localScope?: Parameters<typeof detailPageRouteLoader>[0]['localScope'], store?: string) {
         const loader = detailPageRouteLoader({ queryDocument, breadcrumb: () => [], localScope }) as any;
         return loader({
-            context: { queryClient, auth: { scopes: storeOneAdmin } },
+            context: { queryClient, auth: { scopes: storeOneAdmin, isAuthenticated: true } },
             params: { id: '5' },
             location: { search: { store } },
         });
@@ -50,8 +64,27 @@ describe('detailPageRouteLoader()', () => {
             queryClient
                 .getQueryCache()
                 .getAll()
-                .map(entry => entry.queryKey),
+                .map(entry => entry.queryKey)
+                .filter(key => key[0] === 'DetailPage'),
         ).toEqual([['DetailPage', 'thing', { id: '5' }, 'local-scope:STORE:1::']]);
+    });
+
+    // OSS-2005 — a link to a deleted Store opens the page in the Dashboard's scope, as the provider does
+    it("prefetches in the Dashboard's scope when the server refuses the page's Store", async () => {
+        apiQuery.mockImplementation(async (document: unknown, _variables: unknown, headers?: object) => {
+            if (headers && storeHeaderKey in headers) {
+                throw { message: 'No Store 4', extensions: { code: 'ENTITY_NOT_FOUND' } };
+            }
+            return document === queryDocument ? { thing: { id: '5', name: 'Fern' } } : { activeScope: {} };
+        });
+
+        await expect(load(storeFromSearch as any, '4')).resolves.toBeDefined();
+
+        expect(apiQuery).toHaveBeenCalledWith(queryDocument, { id: '5' }, undefined);
+        expect(apiQuery).not.toHaveBeenCalledWith(queryDocument, expect.anything(), {
+            [storeHeaderKey]: '4',
+        });
+        expect(queryClient.getQueryData(['DetailPage', 'thing', { id: '5' }])).toBeDefined();
     });
 
     it("prefetches in the Dashboard's scope for a Store the role assignments don't cover", async () => {
@@ -62,7 +95,8 @@ describe('detailPageRouteLoader()', () => {
             queryClient
                 .getQueryCache()
                 .getAll()
-                .map(entry => entry.queryKey),
+                .map(entry => entry.queryKey)
+                .filter(key => key[0] === 'DetailPage'),
         ).toEqual([['DetailPage', 'thing', { id: '5' }]]);
     });
 
@@ -74,7 +108,8 @@ describe('detailPageRouteLoader()', () => {
             queryClient
                 .getQueryCache()
                 .getAll()
-                .map(entry => entry.queryKey),
+                .map(entry => entry.queryKey)
+                .filter(key => key[0] === 'DetailPage'),
         ).toEqual([['DetailPage', 'thing', { id: '5' }]]);
     });
 });
