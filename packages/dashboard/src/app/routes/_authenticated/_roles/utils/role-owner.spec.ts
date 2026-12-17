@@ -1,11 +1,16 @@
+import type { PermissionScopesByName, UserScopes } from '@/vdb/utils/permissions-in-store.js';
 import { describe, expect, it } from 'vitest';
 
 import {
+    canChooseRoleOwner,
     creationScopeForOwner,
+    getDefaultRoleOwner,
+    getRoleOwnerChoices,
     isCompleteOwner,
     ownerForKind,
     ownerFromActiveScope,
     permissionsForOwner,
+    roleOwnerKinds,
 } from './role-owner.js';
 
 describe('ownerFromActiveScope', () => {
@@ -69,5 +74,68 @@ describe('ownerForKind', () => {
         expect(ownerForKind('STORE', active)).toBeUndefined();
         expect(ownerForKind('SELLER', active)).toEqual({ kind: 'SELLER' });
         expect(ownerForKind('GLOBAL', active)).toEqual({ kind: 'GLOBAL' });
+    });
+});
+
+// OSS-2005 — the owner of a new Role never comes from the Dashboard's scope
+describe('the owner of a new Role', () => {
+    const scopesByName: PermissionScopesByName = new Map([['CreateRole', ['GLOBAL', 'STORE', 'SELLER']]]);
+    const ownerFor = (scopes: UserScopes) => {
+        const choices = getRoleOwnerChoices(scopes, scopesByName);
+        return {
+            kinds: roleOwnerKinds(choices),
+            canChoose: canChooseRoleOwner(choices),
+            owner: getDefaultRoleOwner(choices),
+            choices,
+        };
+    };
+
+    it('is shared by default for an administrator who may create shared Roles, as before', () => {
+        const { kinds, canChoose, owner, choices } = ownerFor({
+            global: ['CreateRole'],
+            stores: [{ storeId: '2', permissions: [] }],
+        });
+        expect(owner).toEqual({ kind: 'GLOBAL' });
+        expect(canChoose).toBe(true);
+        expect(kinds).toEqual(['GLOBAL', 'STORE', 'SELLER']);
+        expect(choices).toEqual({ shared: true, storeIds: 'ALL', sellerIds: 'ALL' });
+    });
+
+    it('is the only Store where the administrator may create Roles, with nothing to choose', () => {
+        const { kinds, canChoose, owner } = ownerFor({
+            global: [],
+            stores: [
+                { storeId: '2', permissions: ['CreateRole'] },
+                { storeId: '3', permissions: ['ReadOrder'] },
+            ],
+        });
+        expect(owner).toEqual({ kind: 'STORE', storeId: '2' });
+        expect(canChoose).toBe(false);
+        expect(kinds).toEqual(['STORE']);
+    });
+
+    it('is picked by an administrator who may create Roles in several Stores, among those only', () => {
+        const { kinds, canChoose, owner, choices } = ownerFor({
+            global: ['ReadOrder'],
+            stores: [
+                { storeId: '2', permissions: ['CreateRole'] },
+                { storeId: '3', permissions: ['CreateRole'] },
+                { storeId: '4', permissions: ['ReadOrder'] },
+            ],
+            sellers: [{ sellerId: '9', permissions: ['CreateRole'] }],
+        });
+        expect(owner).toBeUndefined();
+        expect(canChoose).toBe(true);
+        expect(kinds).toEqual(['STORE', 'SELLER']);
+        expect(choices).toEqual({ shared: false, storeIds: ['2', '3'], sellerIds: ['9'] });
+    });
+
+    it('offers nothing to an administrator who may not create Roles', () => {
+        const { kinds, owner } = ownerFor({
+            global: [],
+            stores: [{ storeId: '2', permissions: ['ReadOrder'] }],
+        });
+        expect(kinds).toEqual([]);
+        expect(owner).toBeUndefined();
     });
 });
