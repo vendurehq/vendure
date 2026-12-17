@@ -15,7 +15,7 @@ A scope which the administrator's role assignments don't cover is not used: the 
 the Dashboard's scope, and [useLocalScope](/reference/dashboard/hooks/use-local-scope#uselocalscope) returns `isCovered: false`.
 
 Requests which a component sends itself with `api.query()` or `api.mutate()` use the Dashboard's
-scope unless they pass the `requestHeaders` of [useLocalScope](/reference/dashboard/hooks/use-local-scope#uselocalscope).
+scope. Send them with [useScopedApi](/reference/dashboard/hooks/use-scoped-api#usescopedapi) to use the page's scope.
 
 *Example*
 
