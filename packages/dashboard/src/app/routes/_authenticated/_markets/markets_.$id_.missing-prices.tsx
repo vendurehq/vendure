@@ -59,6 +59,9 @@ function missingPricesQuery(marketId: string, page: number) {
             }),
         staleTime: 0,
         retry: false,
+        // The previous page stays on screen while the next one loads, but never another Market's list
+        placeholderData: (previous, previousQuery) =>
+            previousQuery?.queryKey[1] === marketId ? previous : undefined,
     });
 }
 
@@ -203,6 +206,7 @@ function useBuyerPreview(result: MissingPrices | undefined) {
         queryFn: () => api.query(missingPricesSalesChannelsDocument, { storeId: storeId! }),
         enabled: canPreview && !!storeId,
         retry: false,
+        placeholderData: undefined,
     });
     const channel =
         marketId && channels.data
@@ -224,12 +228,13 @@ function useBuyerPreview(result: MissingPrices | undefined) {
             }),
         enabled: !!channel && variantIds.length > 0,
         retry: false,
+        // A preview of other rows or another context must never show against these rows
+        placeholderData: undefined,
     });
-    // Results come back in input order
-    const byVariant = new Map<string, Preview>();
-    previews.data?.previewBuyerPrices.forEach((item, index) => {
-        byVariant.set(variantIds[index], item);
-    });
+    // One selection per variant, so the variant id identifies each result
+    const byVariant = new Map<string, Preview>(
+        previews.data?.previewBuyerPrices.map(item => [item.productVariantId, item]),
+    );
     const forbidden = isForbiddenError(channels.error) || isForbiddenError(previews.error);
     return {
         channelCode: channel?.code,
