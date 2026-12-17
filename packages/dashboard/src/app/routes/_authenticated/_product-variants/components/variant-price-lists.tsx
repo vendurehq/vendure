@@ -21,10 +21,14 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { MoreHorizontal, Tags, TriangleAlert } from 'lucide-react';
-import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Controller, useFormState } from 'react-hook-form';
 
-import { PriceListStatus, PriceListTaxBasis } from '../../_price-lists/components/price-list-labels.js';
+import {
+    PriceListAudience,
+    PriceListStatus,
+    PriceListTaxBasis,
+} from '../../_price-lists/components/price-list-labels.js';
 import {
     usePriceAudiences,
     usePriceOptions,
@@ -363,29 +367,6 @@ function ListPrices({
     const adjustment = list.percentageAdjustment;
     const percentage = entries.some(({ row }) => row.type === 'PERCENTAGE_DISCOUNT') || adjustment != null;
     const fixed = !percentage || entries.some(({ row }) => row.type === 'FIXED_PRICE');
-    const audience = list.targets.map(({ type, targetId }, index) => {
-        const id = targetId ?? '';
-        const value =
-            type === 'customerGroup'
-                ? (audiences.groups.get(id) ?? id)
-                : type === 'salesChannel'
-                  ? (audiences.channels.get(id) ?? id)
-                  : id;
-        const labels: Record<string, string> = {
-            public: t`Public`,
-            customerGroup: t`Customer group`,
-            customer: t`Customer`,
-            salesChannel: t`Sales channel`,
-        };
-        return (
-            <Fragment key={`${type}:${id}`}>
-                {index > 0 && ', '}
-                {labels[type] ?? type}
-                {value && <> · {value}</>}
-            </Fragment>
-        );
-    });
-
     return (
         <section
             className="grid min-w-0 gap-3 @lg:grid-cols-2 @lg:gap-6 py-4 first:pt-0 last:pb-0"
@@ -409,7 +390,7 @@ function ListPrices({
                             globalLabel={isSharedDefault(list) ? t`Shared default` : t`Global`}
                         />
                     )}{' '}
-                    · {audience}
+                    · <PriceListAudience list={list} audiences={audiences} />
                 </p>
                 <p className="text-foreground-secondary">
                     {names.length ? (

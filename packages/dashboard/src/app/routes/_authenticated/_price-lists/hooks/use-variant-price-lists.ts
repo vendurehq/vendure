@@ -102,7 +102,7 @@ export const noPreviousData = { placeholderData: undefined };
 // Resolve only the audience ids in view. Keep the ids when the role cannot
 // read those records. Individual customers' details stay on the list page.
 export function usePriceAudiences(
-    context: ReturnType<typeof useVariantPriceLists>,
+    context: Pick<ReturnType<typeof useVariantPriceLists>, 'scope'> & { listKey: readonly unknown[] },
     lists: VariantPriceList[],
 ) {
     const { hasPermissions } = usePermissions();
