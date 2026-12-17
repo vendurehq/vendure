@@ -6863,7 +6863,7 @@
           "title": "Promotions",
           "slug": "promotions",
           "file": "docs/user-guide/promotions/index.mdx",
-          "lastModified": "2026-02-12T16:47:03+01:00"
+          "lastModified": "2026-12-17T18:23:40+01:00"
         },
         {
           "title": "Settings",
@@ -6898,19 +6898,19 @@
               "title": "Payment Methods",
               "slug": "payment-methods",
               "file": "docs/user-guide/settings/payment-methods.mdx",
-              "lastModified": "2026-02-12T16:47:03+01:00"
+              "lastModified": "2026-12-17T18:23:40+01:00"
             },
             {
               "title": "Shipping Methods",
               "slug": "shipping-methods",
               "file": "docs/user-guide/settings/shipping-methods.mdx",
-              "lastModified": "2026-11-05T13:13:02+01:00"
+              "lastModified": "2026-12-17T18:23:40+01:00"
             },
             {
               "title": "Taxes",
               "slug": "taxes",
               "file": "docs/user-guide/settings/taxes.mdx",
-              "lastModified": "2026-02-12T16:47:03+01:00"
+              "lastModified": "2026-12-17T18:23:40+01:00"
             }
           ],
           "lastModified": "2026-02-12T16:47:03+01:00"
