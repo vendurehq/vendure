@@ -23,7 +23,13 @@ import {
     rangeOf,
     type GridSelection,
 } from '../../utils/grid-navigation.js';
-import { adjustedChange, adjustPrice, adjustTargets, type Adjustment } from '../../utils/price-adjust.js';
+import {
+    adjustedChange,
+    adjustPrice,
+    adjustTargets,
+    type Adjustment,
+    type AdjustTargets,
+} from '../../utils/price-adjust.js';
 import {
     columnCells,
     columnReach,
@@ -99,9 +105,7 @@ export function PriceEditor({
     const [selection, setSelection] = useState<GridSelection>(firstCell);
     // The variants checked on a phone, where there is no range to select.
     const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
-    const [adjust, setAdjust] = useState<
-        { open: boolean } & ReturnType<typeof adjustTargets<SelectedCell>>
-    >();
+    const [adjust, setAdjust] = useState<{ open: boolean } & AdjustTargets<SelectedCell>>();
     const { t } = useLingui();
     const { formatNumber } = useLocalFormat();
     const messageOf = useValueErrorMessage();
@@ -373,15 +377,7 @@ export function PriceEditor({
             <AdjustPricesDialog
                 open={!!adjust?.open}
                 onOpenChange={open => setAdjust(current => current && { ...current, open })}
-                selection={
-                    adjust && {
-                        targets: adjust.targets.map(({ cell, price }) => ({
-                            price,
-                            currencyCode: cell.column.list.currencyCode,
-                        })),
-                        skipped: adjust.skipped,
-                    }
-                }
+                targets={adjust}
                 precision={precision}
                 onAdjust={applyAdjustment}
             />

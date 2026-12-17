@@ -120,6 +120,19 @@ export interface AdjustCell {
     list: VariantPriceList;
 }
 
+/** A fixed price that Adjust prices changes: its cell, its price in minor units and its currency. */
+export interface AdjustTarget<T> {
+    cell: T;
+    price: number;
+    currencyCode: string;
+}
+
+/** The fixed prices among the selected cells, and how many selected cells are skipped. */
+export interface AdjustTargets<T = unknown> {
+    targets: Array<AdjustTarget<T>>;
+    skipped: number;
+}
+
 /**
  * The fixed prices among the selected cells, in minor units, and how many cells are skipped: a
  * cell without a price of its own, a discount, a removal, a value that is not a price, or a cell
@@ -129,8 +142,8 @@ export function adjustTargets<T>(
     cells: T[],
     cellOf: (cell: T) => AdjustCell,
     precision: number,
-): { targets: Array<{ cell: T; price: number }>; skipped: number } {
-    const targets: Array<{ cell: T; price: number }> = [];
+): AdjustTargets<T> {
+    const targets: Array<AdjustTarget<T>> = [];
     let skipped = 0;
     for (const cell of cells) {
         const { editable, content, list } = cellOf(cell);
@@ -139,7 +152,7 @@ export function adjustTargets<T>(
                 ? parseValue(content, list, precision)
                 : undefined;
         if (parsed?.ok) {
-            targets.push({ cell, price: parsed.amount });
+            targets.push({ cell, price: parsed.amount, currencyCode: list.currencyCode });
         } else {
             skipped++;
         }

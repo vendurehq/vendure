@@ -139,8 +139,8 @@ describe('adjustTargets', () => {
     it('takes the fixed prices, and counts every other cell as skipped', () => {
         const { targets, skipped } = adjustTargets(Object.keys(cells), key => cells[key], 2);
         expect(targets).toEqual([
-            { cell: 'stored', price: 1999 },
-            { cell: 'draft', price: 123450 },
+            { cell: 'stored', price: 1999, currencyCode: 'EUR' },
+            { cell: 'draft', price: 123450, currencyCode: 'EUR' },
         ]);
         expect(skipped).toBe(5);
     });

@@ -17,13 +17,13 @@ import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 
-import { adjustPrice, readAdjustment, type Adjustment, type AdjustMode } from '../../utils/price-adjust.js';
-
-/** The fixed prices that Adjust prices changes, and the selected cells it skips. */
-export interface AdjustSelection {
-    targets: Array<{ price: number; currencyCode: string }>;
-    skipped: number;
-}
+import {
+    adjustPrice,
+    readAdjustment,
+    type Adjustment,
+    type AdjustMode,
+    type AdjustTargets,
+} from '../../utils/price-adjust.js';
 
 /**
  * Adjust prices: raises or lowers the selected fixed prices by a percentage or an amount. The new
@@ -33,23 +33,23 @@ export interface AdjustSelection {
 export function AdjustPricesDialog({
     open,
     onOpenChange,
-    selection,
+    targets,
     precision,
     onAdjust,
 }: Readonly<{
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** Read when the dialog opens. Undefined while it is closed. */
-    selection: AdjustSelection | undefined;
+    /** The fixed prices to change, read when the dialog opens. Undefined until the dialog first opens. */
+    targets: AdjustTargets | undefined;
     precision: number;
     onAdjust: (adjustment: Adjustment) => void;
 }>) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent data-testid="adjust-prices-dialog">
-                {selection && (
+                {targets && (
                     <AdjustPricesForm
-                        selection={selection}
+                        targets={targets}
                         precision={precision}
                         onAdjust={adjustment => {
                             onAdjust(adjustment);
@@ -64,11 +64,11 @@ export function AdjustPricesDialog({
 
 /** The dialog's content. It mounts with the dialog, so each opening starts empty. */
 function AdjustPricesForm({
-    selection: { targets, skipped },
+    targets: { targets, skipped },
     precision,
     onAdjust,
 }: Readonly<{
-    selection: AdjustSelection;
+    targets: AdjustTargets;
     precision: number;
     onAdjust: (adjustment: Adjustment) => void;
 }>) {
