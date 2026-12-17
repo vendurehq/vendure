@@ -32,7 +32,13 @@ function noChanges(): RangeChanges {
     return { changes: [], prices: 0, invalid: 0, readOnly: 0, dropped: 0 };
 }
 
-function add(result: RangeChanges, at: GridPosition, cell: RangeCell, change: DraftChange, precision: number) {
+function add(
+    result: RangeChanges,
+    at: GridPosition,
+    cell: RangeCell,
+    change: DraftChange,
+    precision: number,
+) {
     if (!cell.editable) {
         result.readOnly++;
         return;

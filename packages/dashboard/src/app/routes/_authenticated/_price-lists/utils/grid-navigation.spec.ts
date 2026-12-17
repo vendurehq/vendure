@@ -12,7 +12,14 @@ describe('gridCommand', () => {
     it('moves one cell with the arrows, and stops at the edges', () => {
         expect(command('ArrowUp')).toEqual({ kind: 'move', to: { row: 0, column: 1 } });
         expect(command('ArrowRight')).toEqual({ kind: 'move', to: { row: 1, column: 2 } });
-        expect(gridCommand({ key: 'ArrowDown' }, { active: { row: 2, column: 0 }, extent: { row: 2, column: 0 } }, size, false)).toEqual({
+        expect(
+            gridCommand(
+                { key: 'ArrowDown' },
+                { active: { row: 2, column: 0 }, extent: { row: 2, column: 0 } },
+                size,
+                false,
+            ),
+        ).toEqual({
             kind: 'move',
             to: { row: 2, column: 0 },
         });

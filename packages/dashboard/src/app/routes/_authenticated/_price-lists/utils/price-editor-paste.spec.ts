@@ -70,9 +70,9 @@ describe('copyText', () => {
     });
 
     it('pastes back into the same cells', () => {
-        const values = readClipboard(copyText(range(0, 0, 0, 1), ({ column }) =>
-            column === 0 ? fixed('12.50') : discount('20'),
-        ));
+        const values = readClipboard(
+            copyText(range(0, 0, 0, 1), ({ column }) => (column === 0 ? fixed('12.50') : discount('20'))),
+        );
         expect(pasteChanges(values, range(1, 0), size, editable, 2).changes).toEqual([
             { row: 1, column: 0, change: fixed('12.50') },
             { row: 1, column: 1, change: discount('20') },
@@ -82,7 +82,16 @@ describe('copyText', () => {
 
 describe('pasteChanges', () => {
     it('starts at the first cell of the range, and a value takes the type of its cell', () => {
-        const result = pasteChanges([['0', '15'], ['9.99', '5%']], range(1, 0), size, editable, 2);
+        const result = pasteChanges(
+            [
+                ['0', '15'],
+                ['9.99', '5%'],
+            ],
+            range(1, 0),
+            size,
+            editable,
+            2,
+        );
         expect(result.changes).toEqual([
             { row: 1, column: 0, change: fixed('0') },
             { row: 1, column: 1, change: discount('15') },
@@ -101,7 +110,16 @@ describe('pasteChanges', () => {
     });
 
     it('skips blank values, and keeps a value that is not a price', () => {
-        const result = pasteChanges([['', 'abc'], ['12.345', '']], range(0, 0), size, editable, 2);
+        const result = pasteChanges(
+            [
+                ['', 'abc'],
+                ['12.345', ''],
+            ],
+            range(0, 0),
+            size,
+            editable,
+            2,
+        );
         expect(result.changes).toEqual([
             { row: 0, column: 1, change: discount('abc') },
             { row: 1, column: 0, change: fixed('12.345') },
@@ -161,7 +179,10 @@ describe('fillChanges', () => {
     });
 
     it('counts read-only cells, and an invalid value stays invalid', () => {
-        const readOnlyLastRow = (at: GridPosition): RangeCell => ({ ...editable(at), editable: at.row !== 2 });
+        const readOnlyLastRow = (at: GridPosition): RangeCell => ({
+            ...editable(at),
+            editable: at.row !== 2,
+        });
         const result = fillChanges(range(0, 0, 2, 0), 'down', () => fixed('1.234'), readOnlyLastRow, 2);
         expect(result.changes).toEqual([{ row: 1, column: 0, change: fixed('1.234') }]);
         expect(result).toMatchObject({ prices: 0, invalid: 1, readOnly: 1 });

@@ -91,7 +91,7 @@ export function gridCommand(
     const lastColumn = Math.max(size.columns - 1, 0);
     const shift = !!event.shiftKey;
     const at = shift ? selection.extent : selection.active;
-    const move = (to: GridPosition) => (shift ? { kind: 'extend', to } : { kind: 'move', to }) as const;
+    const move = (to: GridPosition): GridCommand => ({ kind: shift ? 'extend' : 'move', to });
     const right = rtl ? -1 : 1;
     const clamp = (column: number) => Math.min(Math.max(column, 0), lastColumn);
     if (control && !event.altKey) {
