@@ -158,6 +158,7 @@ const baseDevConfig: VendureConfig = {
                 passwordResetUrl: `${dashboardUrl}/reset-password`,
                 changeEmailAddressUrl: `${dashboardUrl}/change-email-address`,
                 adminPasswordResetUrl: `${dashboardUrl}/reset-password`,
+                adminInviteUrl: `${dashboardUrl}/accept-invite`,
             },
         }),
         // The Store MCP, which `vendure store check` and the MCP tools use. With no oauth block, the

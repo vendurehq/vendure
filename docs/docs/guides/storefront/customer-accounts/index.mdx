@@ -426,3 +426,20 @@ mutation ResetPassword($token: String! $password: String!) {
 
 </TabItem>
 </Tabs>
+
+### Password reset requested by an administrator
+
+Since v3.9.0, an administrator with the `UpdateCustomer` permission can send a Customer the password reset email.
+In the Dashboard, use the "Reset password" button on the customer detail page. In the Admin API, use the
+`requestCustomerPasswordReset` mutation with the Customer's ID.
+The mutation returns an error if the `shopAuthenticationStrategy` in your `authOptions` has no
+`NativeAuthenticationStrategy`, or if the Customer is a guest or has no native authentication method.
+
+The mutation sets a new reset token and publishes a `PasswordResetEvent`, the same event as the Shop API
+`requestPasswordReset` mutation. An email is only sent if a handler listens for that event, such as the
+`passwordResetHandler` of the EmailPlugin's default handlers. Without one, the mutation still succeeds but
+no email goes out.
+
+The link in the email is the `passwordResetUrl` from the EmailPlugin's `globalTemplateVars` with the token appended,
+so it leads to the same storefront page as the flow above. Each request replaces the token, so a second request makes
+the link from the first email invalid.

@@ -235,6 +235,10 @@ msgstr "Projects"
 msgid "New store"
 msgstr "New store"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
+msgstr "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
 msgstr "Updated"
@@ -602,6 +606,10 @@ msgstr "Stock Locations"
 msgid "Select Sellers"
 msgstr "Select Sellers"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
+msgstr "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Fulfillment handler"
@@ -781,6 +789,8 @@ msgstr "Not checked: the check failed"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -942,6 +952,10 @@ msgstr "removed"
 msgid "{count} filters"
 msgstr "{count} filters"
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Choose a password to finish setting up your administrator account."
+msgstr "Choose a password to finish setting up your administrator account."
+
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
 msgstr "Could not load orders"
@@ -1010,6 +1024,10 @@ msgstr "Tax rate"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove {0} from {1} scopes?"
 msgstr "Remove {0} from {1} scopes?"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
+msgstr "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -1265,6 +1283,10 @@ msgstr "Edit option group {name}"
 msgid "No matches"
 msgstr "No matches"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite expired"
+msgstr "Invite expired"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
 msgstr "Shipping address unset for order"
@@ -1338,6 +1360,10 @@ msgstr "is after"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "Successfully updated product option"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The previous link no longer works."
+msgstr "The previous link no longer works."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Stored discount off the base price, from quantity {minQuantity}"
@@ -1431,6 +1457,10 @@ msgstr "Sign in"
 #: src/lib/components/shared/table-cell/order-table-cell-components.tsx
 msgid "Order {code}"
 msgstr "Order {code}"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
+msgstr "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "List view"
@@ -1681,6 +1711,10 @@ msgstr "Confirm navigation"
 msgid "Complete draft"
 msgstr "Complete draft"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "This deletes the administrator. They can no longer use the invite link."
+msgstr "This deletes the administrator. They can no longer use the invite link."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Could not filter by purchasable status"
 msgstr "Could not filter by purchasable status"
@@ -1860,6 +1894,10 @@ msgstr "Discounts"
 msgid "Enter refund note"
 msgstr "Enter refund note"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite revoked"
+msgstr "Invite revoked"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
 msgstr "Order line removed"
@@ -1933,6 +1971,10 @@ msgstr "Each part saves fully or not at all. If a part fails, the parts before i
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
 msgstr "Stock: {stock}"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to resend the invite"
+msgstr "Failed to resend the invite"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Copy API key"
@@ -2098,10 +2140,13 @@ msgid "Saleable"
 msgstr "Saleable"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/login-form.tsx
 msgid "Password"
 msgstr "Password"
@@ -2276,6 +2321,10 @@ msgstr "Price of {variantName} in {listName}, from quantity {minQuantity}"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set coupon code for order: {0}"
 msgstr "Failed to set coupon code for order: {0}"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite?"
+msgstr "Revoke invite?"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Select what to do with remaining stock"
@@ -2547,6 +2596,7 @@ msgid "Not in this sales channel"
 msgstr "Not in this sales channel"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "Email address"
@@ -2951,6 +3001,10 @@ msgstr "Configure duplication settings for {0}s"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "No variants match the current filter."
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent by"
+msgstr "Sent by"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -3668,6 +3722,10 @@ msgstr "Removed when you save. Then:"
 msgid "Leave blank to keep the default sales channel's token."
 msgstr "Leave blank to keep the default sales channel's token."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invited"
+msgstr "Invited"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Unsaved. This list has no price for it yet."
 msgstr "Unsaved. This list has no price for it yet."
@@ -3762,6 +3820,10 @@ msgstr "Stored price, from quantity {minQuantity}"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
 msgstr "Units which carts and other holds reserve until they expire, at no particular stock location."
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "They choose their own password. The link works once."
+msgstr "They choose their own password. The link works once."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -4248,6 +4310,10 @@ msgstr "Failed to update asset"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select product"
 msgstr "Select product"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Active"
+msgstr "Active"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
@@ -5364,6 +5430,10 @@ msgstr "Assets"
 msgid "Uploading..."
 msgstr "Uploading..."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke"
+msgstr "Revoke"
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "This will remove all option groups from this product and return to the variant setup choice."
 msgstr "This will remove all option groups from this product and return to the variant setup choice."
@@ -5378,6 +5448,10 @@ msgstr "Billing address"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Add facet value"
 msgstr "Add facet value"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "How will they sign in?"
+msgstr "How will they sign in?"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
@@ -5406,6 +5480,10 @@ msgstr "Select a role"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order cancelled"
 msgstr "Order cancelled"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent"
+msgstr "Sent"
 
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Available in {channelName}"
@@ -5439,6 +5517,10 @@ msgstr "Only draft orders can be completed"
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to update product"
 msgstr "Failed to update product"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "For scripts, seeding, or shops without email set up."
+msgstr "For scripts, seeding, or shops without email set up."
 
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
@@ -5569,6 +5651,10 @@ msgstr "The Market price is {0} now."
 msgid "Remove {name}"
 msgstr "Remove {name}"
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set password and sign in"
+msgstr "Set password and sign in"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Creating..."
@@ -5691,6 +5777,10 @@ msgstr "Manage option groups"
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "We couldn't load the orders summary"
 msgstr "We couldn't load the orders summary"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Send invite"
+msgstr "Send invite"
 
 #: src/lib/components/data-input/select-with-options.tsx
 msgid "Select an option"
@@ -6380,6 +6470,11 @@ msgstr "Failed to update focal point"
 msgid "Successfully updated zone"
 msgstr "Successfully updated zone"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite"
+msgstr "Revoke invite"
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
 msgstr "State/Province"
@@ -6469,6 +6564,8 @@ msgstr "Tax"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Failed to modify order"
 
@@ -6506,6 +6603,10 @@ msgstr "Every administrator loses this selection. Prices do not change."
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {count} {entityName}"
 msgstr "Failed to delete {count} {entityName}"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
+msgstr "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
 msgid "Showing the first {shownStores} of {totalStores} Stores."
@@ -6791,6 +6892,7 @@ msgstr "Available languages"
 msgid "No price for this variant. The list-wide adjustment applies."
 msgstr "No price for this variant. The list-wide adjustment applies."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Expires"
 msgstr "Expires"
@@ -7232,6 +7334,8 @@ msgstr "Low Stock Widget"
 msgid "Search API keys..."
 msgstr "Search API keys..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Passwords do not match"
 msgstr "Passwords do not match"
@@ -7402,6 +7506,7 @@ msgstr "Tax total"
 msgid "Draft order status"
 msgstr "Draft order status"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "Expired"
@@ -7482,6 +7587,10 @@ msgstr "Retrying"
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Some prices are unsaved."
 msgstr "Some prices are unsaved."
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Invite"
+msgstr "Invite"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Tax basis"
@@ -7705,6 +7814,10 @@ msgstr "Priority {0} instead of {MARKET_PRICE_PRIORITY}"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "Failed to create customer group"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend"
+msgstr "Resend"
 
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 #~ msgid "stock locations"
@@ -8082,6 +8195,10 @@ msgstr "Every refund destination must draw from a payment"
 msgid "No Market"
 msgstr "No Market"
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Your password is set. Signing you in…"
+msgstr "Your password is set. Signing you in…"
+
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -8097,6 +8214,7 @@ msgstr "More channels to check"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 #: src/lib/providers/format-messages.ts
@@ -8928,6 +9046,11 @@ msgstr "Save a view as \"Global\" to make it available to all users."
 msgid "Search tags..."
 msgstr "Search tags..."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to revoke the invite"
+msgstr "Failed to revoke the invite"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Failed to create variants"
@@ -9093,6 +9216,7 @@ msgstr "New option group"
 #~ msgid "Last updated {0}"
 #~ msgstr "Last updated {0}"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
@@ -10282,6 +10406,10 @@ msgstr "Failed to remove customers from group"
 msgid "Change state"
 msgstr "Change state"
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set up your account"
+msgstr "Set up your account"
+
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
 msgid "Failed to create listing"
 msgstr "Failed to create listing"
@@ -10412,6 +10540,7 @@ msgstr "Exists"
 msgid "Log in as customer"
 msgstr "Log in as customer"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -10490,6 +10619,10 @@ msgstr "Search collections..."
 #: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Use a shared color marker to make Stores easier to recognize."
 msgstr "Use a shared color marker to make Stores easier to recognize."
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "This invite link is invalid or has expired"
+msgstr "This invite link is invalid or has expired"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
@@ -10672,6 +10805,7 @@ msgstr "Failed to delete global view"
 msgid "Default language"
 msgstr "Default language"
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -11140,6 +11274,10 @@ msgstr "Choose a Store to set its price."
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Could not load the variants"
 msgstr "Could not load the variants"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Email them an invite link"
+msgstr "Email them an invite link"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -11961,6 +12099,11 @@ msgstr "Select facets"
 msgid "{0} listed, {1} paused, {2} not listed"
 msgstr "{0} listed, {1} paused, {2} not listed"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Confirm password"
+msgstr "Confirm password"
+
 #~ msgid "Set link"
 #~ msgstr "Set link"
 
@@ -12295,6 +12438,11 @@ msgstr "For"
 msgid "Search..."
 msgstr "Search..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite sent to {emailAddress}"
+msgstr "Invite sent to {emailAddress}"
+
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Language: {0}"
 #~ msgstr "Language: {0}"
@@ -12390,6 +12538,11 @@ msgstr "Could not copy. The error is in the browser console."
 msgid "Saved the price"
 msgstr "Saved the price"
 
+#. placeholder {0}: daysLeft(invite.expiresAt)
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "{0, plural, one {# day left} other {# days left}}"
+msgstr "{0, plural, one {# day left} other {# days left}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
 msgstr "Refund settled"
@@ -12413,6 +12566,10 @@ msgstr "View Project"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
 msgstr "New Option Group"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Set a password now"
+msgstr "Set a password now"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -12720,6 +12877,10 @@ msgstr "Option"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
 msgid "Up to {max} price lists. Remove one to add another."
 msgstr "Up to {max} price lists. Remove one to add another."
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend invite"
+msgstr "Resend invite"
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

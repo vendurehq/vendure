@@ -44,7 +44,7 @@ describe('ConfigurableOperationCodec', () => {
 
             const [result] = codec.encodeConfigurableOperationIds(PromotionCondition, [
                 { code: 'test_condition', args: [{ name: 'singleId', value: '1' }] },
-            ] as any);
+            ]);
 
             // bare '1', NOT '"1"'
             expect(result.args[0].value).toBe('1');
@@ -56,7 +56,7 @@ describe('ConfigurableOperationCodec', () => {
 
             const [result] = codec.encodeConfigurableOperationIds(PromotionCondition, [
                 { code: 'test_condition', args: [{ name: 'singleId', value: uuid }] },
-            ] as any);
+            ]);
 
             // bare uuid, NOT '"<uuid>"' — the pre-fix double-quoting also corrupted uuids
             expect(result.args[0].value).toBe(uuid);
@@ -67,7 +67,7 @@ describe('ConfigurableOperationCodec', () => {
 
             const [result] = codec.encodeConfigurableOperationIds(PromotionCondition, [
                 { code: 'test_condition', args: [{ name: 'manyIds', value: JSON.stringify(['1', '2']) }] },
-            ] as any);
+            ]);
 
             expect(result.args[0].value).toBe(JSON.stringify(['1', '2']));
         });
@@ -77,7 +77,7 @@ describe('ConfigurableOperationCodec', () => {
 
             const [result] = codec.encodeConfigurableOperationIds(PromotionCondition, [
                 { code: 'test_condition', args: [{ name: 'label', value: 'hello' }] },
-            ] as any);
+            ]);
 
             expect(result.args[0].value).toBe('hello');
         });
@@ -93,10 +93,10 @@ describe('ConfigurableOperationCodec', () => {
 
             const [encoded] = codec.encodeConfigurableOperationIds(PromotionCondition, [
                 { code: 'test_condition', args: [{ name: 'singleId', value: rawId }] },
-            ] as any);
+            ]);
             const [decoded] = codec.decodeConfigurableOperationIds(PromotionCondition, [
                 { code: 'test_condition', arguments: [{ name: 'singleId', value: encoded.args[0].value }] },
-            ] as any);
+            ]);
 
             return decoded.arguments[0].value;
         }

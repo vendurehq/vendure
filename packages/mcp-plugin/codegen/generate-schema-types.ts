@@ -37,13 +37,13 @@ const config: VendureConfig = {
 async function generate() {
     await setConfig(config);
     const runtimeConfig = await runPluginConfigurations(getConfig());
-    const sdl = (await getFinalVendureSchema({
+    const sdl = await getFinalVendureSchema({
         config: runtimeConfig,
         typePaths: VENDURE_ADMIN_API_TYPE_PATHS,
         typesLoader: new GraphQLTypesLoader(),
         apiType: 'admin',
         output: 'sdl',
-    })) as unknown as string;
+    });
 
     // gql.tada reads the schema from a file, so write it to a temp dir.
     const tempDir = join(tmpdir(), 'mcp-plugin-schema');

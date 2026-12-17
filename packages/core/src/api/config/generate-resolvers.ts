@@ -24,6 +24,7 @@ import { getPluginAPIExtensions } from '../../plugin/plugin-metadata';
 import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationResolverService } from '../common/custom-field-relation-resolver.service';
 import { ApiType } from '../common/get-api-type';
+import { normalizeStructCustomFieldValue } from '../common/normalize-struct-custom-field-value';
 import { internal_getRequestContext } from '../common/request-context';
 import { userHasPermissionsOnCustomField } from '../common/user-has-permissions-on-custom-field';
 
@@ -347,31 +348,7 @@ function generateCustomFieldResolvers(
                 };
             } else if (isStructType(fieldDef)) {
                 resolver = async (source: any) => {
-                    const fields = fieldDef.fields;
-                    function buildStructObject(valueFromDb: any) {
-                        const result: Record<string, any> = {};
-                        for (const structField of fields) {
-                            const value = valueFromDb?.[structField.name];
-                            if (structField.list === true) {
-                                const valueArray = Array.isArray(value) ? value : value ? [value] : [];
-                                result[structField.name] = valueArray;
-                            } else {
-                                result[structField.name] = value ?? null;
-                            }
-                        }
-                        return result;
-                    }
-                    if (fieldDef.list === true) {
-                        const structArray = Array.isArray(source[fieldDef.name])
-                            ? source[fieldDef.name]
-                            : source[fieldDef.name]
-                              ? [source[fieldDef.name]]
-                              : [];
-                        source[fieldDef.name] = structArray.map(buildStructObject);
-                    } else {
-                        source[fieldDef.name] = buildStructObject(source[fieldDef.name]);
-                    }
-
+                    source[fieldDef.name] = normalizeStructCustomFieldValue(fieldDef, source[fieldDef.name]);
                     return source[fieldDef.name];
                 };
                 adminResolvers[customFieldTypeName] = {

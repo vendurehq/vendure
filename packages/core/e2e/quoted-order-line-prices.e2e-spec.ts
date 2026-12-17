@@ -322,6 +322,54 @@ describe('quoted order line prices', () => {
         ]);
     });
 
+    it('refunds cancelled units for their recorded value after a modification removes the quote', async () => {
+        await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+        const { addItemToOrder } = await shopClient.query(addItemToOrderCustomFieldsDocument, {
+            productVariantId: variantId,
+            quantity: 20,
+            customFields: { giftWrap: true },
+        } as any);
+        orderGuard.assertSuccess(addItemToOrder);
+        const lineId = addItemToOrder.lines[0].id;
+        await proceedToArrangingPayment(shopClient, 0);
+        const paid = await addPaymentToOrder(shopClient, singleStageRefundablePaymentMethod);
+        const payment = paid.payments?.[0];
+        if (!payment) throw new Error('Expected a payment');
+        const cancelled = [{ orderLineId: lineId, quantity: 5 }];
+        await adminClient.query(cancelOrderDocument, { input: { orderId: paid.id, lines: cancelled } });
+
+        await adminClient.query(adminTransitionToStateDocument, { id: paid.id, state: 'Modifying' });
+        const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+            input: {
+                orderId: paid.id,
+                dryRun: false,
+                adjustOrderLines: [{ orderLineId: lineId, quantity: 15, customFields: { giftWrap: false } }],
+            },
+        } as any);
+        expect(modifyOrder).toMatchObject({
+            id: paid.id,
+            lines: [{ id: lineId, linePrice: 15 * Math.round(variantPrice / 2) }],
+        });
+        await adminClient.query(adminTransitionToStateDocument, {
+            id: paid.id,
+            state: 'ArrangingAdditionalPayment',
+        });
+
+        const { previewRefundLineTotal } = await adminClient.query(
+            graphql(`
+                query PreviewCancelledRefund($orderId: ID!, $lines: [OrderLineInput!]!) {
+                    previewRefundLineTotal(orderId: $orderId, lines: $lines)
+                }
+            `),
+            { orderId: paid.id, lines: cancelled },
+        );
+        expect(previewRefundLineTotal).toBe(4797);
+        const { refundOrder } = await adminClient.query(refundOrderDocument, {
+            input: { paymentId: payment.id, lines: cancelled },
+        });
+        expect(refundOrder).toMatchObject({ total: 4797 });
+    });
+
     it('reloads a placed quote after removing the hook and synchronizing the database', async () => {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         const { addItemToOrder } = await shopClient.query(addItemToOrderCustomFieldsDocument, {

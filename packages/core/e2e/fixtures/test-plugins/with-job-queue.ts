@@ -173,7 +173,7 @@ class TestController implements OnModuleInit {
             job.updates({ pollInterval: 50, timeoutMs: 10000 }).subscribe({
                 next: update => {
                     allUpdates.push({
-                        state: update.state as string,
+                        state: update.state,
                         progress: update.progress,
                         result: update.result,
                     });

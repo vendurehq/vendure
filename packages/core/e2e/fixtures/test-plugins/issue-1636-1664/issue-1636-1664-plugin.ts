@@ -168,7 +168,7 @@ export class TestPlugin1636_1664 implements OnApplicationBootstrap {
         // Create a Profile and assign it to all the products
         const stores = await this.connection.rawConnection.getRepository(Store).find();
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const store = stores[0]!;
+        const store = stores[0];
         const profile = await this.connection.rawConnection.getRepository(Profile).save(
             new Profile({
                 name: 'Test Profile',

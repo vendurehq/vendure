@@ -117,6 +117,34 @@ describe('SqlJobQueueStrategy next()', () => {
         return serverSupportsSkipLocked(String(version));
     }
 
+    async function createSingleConnectionStrategy() {
+        const singleConnection = new DataSource({
+            ...(connection.options as any),
+            entities: [connection.getMetadata('JobRecord').target],
+            subscribers: [],
+            migrations: [],
+            synchronize: false,
+            extra: { connectionLimit: 1 },
+        });
+        const StrategyClass = strategy.constructor as new () => PollingJobQueueStrategy;
+        const singleConnectionStrategy = new StrategyClass();
+        singleConnectionStrategy.init({ get: () => ({ rawConnection: singleConnection }) } as any);
+        await singleConnection.initialize();
+        return { singleConnection, singleConnectionStrategy };
+    }
+
+    async function enableSnapshotIsolation(dataSource: DataSource) {
+        if (!isMysqlFamily) {
+            return;
+        }
+        const rows: unknown[] = await dataSource.query("SHOW VARIABLES LIKE 'innodb_snapshot_isolation'");
+        if (rows.length) {
+            // With this on, MariaDB raises ER_CHECKREAD when a transaction locks a row that
+            // changed after its first plain read.
+            await dataSource.query('SET SESSION innodb_snapshot_isolation = ON');
+        }
+    }
+
     it('picks the oldest job across PENDING and RETRYING, skipping RETRYING jobs within their backoff', async () => {
         const queueName = 'test-next-order';
         await insertJobs([
@@ -149,11 +177,8 @@ describe('SqlJobQueueStrategy next()', () => {
         const job = await strategy.next(queueName);
         expect(job?.data.tag).toBe('only');
         expect(job?.state).toBe(JobState.RUNNING);
-        // next() resolves before its transaction has committed
-        await pollUntil(async () => {
-            const record = await connection.getRepository('JobRecord').findOneBy({ id: job?.id });
-            return record?.state === JobState.RUNNING;
-        });
+        const record = await connection.getRepository('JobRecord').findOneBy({ id: job?.id });
+        expect(record?.state).toBe(JobState.RUNNING);
 
         expect(await strategy.next(queueName)).toBeUndefined();
         expect(await strategy.next('test-next-no-such-queue')).toBeUndefined();
@@ -208,25 +233,8 @@ describe('SqlJobQueueStrategy next()', () => {
         it.runIf(isMysqlFamily)('reads a bounded number of rows per pick', async () => {
             // A pool with a single connection, so that the session counters see the queries
             // made by next(), and nothing else.
-            const singleConnection = new DataSource({
-                ...(connection.options as any),
-                entities: [connection.getMetadata('JobRecord').target],
-                subscribers: [],
-                migrations: [],
-                synchronize: false,
-                extra: { connectionLimit: 1 },
-            });
-            await singleConnection.initialize();
+            const { singleConnection, singleConnectionStrategy } = await createSingleConnectionStrategy();
             try {
-                const StrategyClass = strategy.constructor as new () => PollingJobQueueStrategy;
-                const singleConnectionStrategy = new StrategyClass();
-                singleConnectionStrategy.init({
-                    get: () => ({
-                        rawConnection: singleConnection,
-                        withRawTransaction: (work: any) =>
-                            singleConnection.transaction('READ COMMITTED', work),
-                    }),
-                } as any);
                 const handlerReads = async () => {
                     const rows: Array<{ Value: string }> = await singleConnection.query(
                         "SHOW SESSION STATUS LIKE 'Handler_read%'",
@@ -328,6 +336,45 @@ describe('SqlJobQueueStrategy next()', () => {
             expect(ids.length).toBe(jobCount);
             expect(new Set(ids).size).toBe(jobCount);
         });
+
+        it.skipIf(isSQLite)(
+            'moves on to the next job when another worker took the oldest one after it was looked up',
+            async () => {
+                const queueName = 'test-next-taken-after-lookup';
+                await insertJobs([
+                    { queueName, state: JobState.PENDING, tag: 'taken' },
+                    { queueName, state: JobState.PENDING, tag: 'free' },
+                ]);
+                const taken = await connection.getRepository('JobRecord').findOneOrFail({
+                    where: { queueName, state: JobState.PENDING },
+                    order: { createdAt: 'ASC' },
+                });
+
+                const { singleConnection, singleConnectionStrategy } = await createSingleConnectionStrategy();
+                try {
+                    await enableSnapshotIsolation(singleConnection);
+                    let hasTakenJob = false;
+                    singleConnection.subscribers.push({
+                        async afterLoad(entity: { id: unknown }) {
+                            if (hasTakenJob || String(entity.id) !== String(taken.id)) {
+                                return;
+                            }
+                            hasTakenJob = true;
+                            await connection
+                                .getRepository('JobRecord')
+                                .update({ id: taken.id }, { state: JobState.RUNNING });
+                        },
+                    });
+
+                    const job = await singleConnectionStrategy.next(queueName);
+
+                    expect(hasTakenJob).toBe(true);
+                    expect(job?.data.tag).toBe('free');
+                } finally {
+                    await singleConnection.destroy();
+                }
+            },
+        );
     });
 
     describe('with maxIdlePollInterval', () => {

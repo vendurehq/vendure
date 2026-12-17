@@ -114,6 +114,9 @@ export default async function globalSetup() {
     const { SellerOrderTestPlugin } = await importWithSwc<{
         SellerOrderTestPlugin: new (...args: any[]) => any;
     }>(path.join(__dirname, 'fixtures', 'seller-order-test-plugin.ts'));
+    const { AdminInviteMailboxPlugin } = await importWithSwc<{
+        AdminInviteMailboxPlugin: new (...args: any[]) => any;
+    }>(path.join(__dirname, 'fixtures', 'admin-invite-mailbox-plugin.ts'));
 
     const config = mergeConfig(defaultTestConfig, {
         apiOptions: {
@@ -146,6 +149,7 @@ export default async function globalSetup() {
             CustomHistoryEntryPlugin as any,
             PricingTestPlugin.init(PRICING_TEST_SKUS) as any,
             SellerOrderTestPlugin as any,
+            AdminInviteMailboxPlugin as any,
         ],
         customFields: e2eCustomFields,
         // mergeConfig replaces arrays, so keep the defaults explicitly.

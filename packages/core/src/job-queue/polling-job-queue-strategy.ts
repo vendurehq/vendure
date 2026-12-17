@@ -59,7 +59,7 @@ export interface PollingJobQueueStrategyConfig {
      *
      * By default this equals `pollInterval`, so the interval does not change.
      *
-     * @since 3.8.0
+     * @since 3.9.0
      * @default pollInterval
      */
     maxIdlePollInterval?: number | ((queueName: string) => number);

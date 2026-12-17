@@ -88,6 +88,7 @@ export * from './components/layout/nav-user.js';
 export * from './components/layout/navigation-shortcuts.js';
 export * from './components/layout/scope-switcher.js';
 export * from './components/layout/toolbar-item-wrapper.js';
+export * from './components/login/accept-invite-form.js';
 export * from './components/login/forgot-password-form.js';
 export * from './components/login/login-form.js';
 export * from './components/login/reset-password-form.js';
