@@ -462,10 +462,10 @@ describe('Refund destinations', () => {
             const partialPayment = order!.payments!.find(p => p.id === partialPaymentId)!;
             const refundablePayment = order!.payments!.find(p => p.id === refundablePaymentId)!;
 
-            const splitRefund = partialPayment.refunds!.find(r => r.total === 300)!;
+            const splitRefund = partialPayment.refunds.find(r => r.total === 300)!;
             expect(splitRefund.destination).toBeNull();
 
-            const storeCreditRefund = refundablePayment.refunds!.find(r => r.total === 700)!;
+            const storeCreditRefund = refundablePayment.refunds.find(r => r.total === 700)!;
             expect(storeCreditRefund.destination).toBe('store-credit');
             expect(storeCreditRefund.state).toBe('Settled');
         });

@@ -102,7 +102,7 @@ export class DefaultSchedulerStrategy implements SchedulerStrategy {
         let timeoutTimer: NodeJS.Timeout | undefined;
         try {
             this.runningTasks.push(task);
-            const timeout = task.options.timeout ?? (this.pluginOptions.defaultTimeout as number);
+            const timeout = task.options.timeout ?? (this.pluginOptions.defaultTimeout);
             const timeoutMs = typeof timeout === 'number' ? timeout : ms(timeout as StringValue);
 
             const timeoutPromise = new Promise((_, reject) => {

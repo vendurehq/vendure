@@ -1,0 +1,27 @@
+---
+title: "UserHasPermissionsOnCustomField"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/api/common/user-has-permissions-on-custom-field.ts" sourceLine="20" packageName="@vendure/core" since="3.9.0" />
+
+Returns `true` if the active User may access the given custom field, based on its
+`requiresPermission` and `public` settings. It does not check `readonly` or `internal`,
+which are enforced separately.
+
+It returns `true` if the field has no `requiresPermission`, if the User has at least one of the
+listed permissions on the active Channel, or if the request comes through the Shop API and the
+field is `public`.
+
+```ts title="Signature"
+function userHasPermissionsOnCustomField(ctx: RequestContext, fieldDef: CustomFieldConfig): void
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### fieldDef
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/custom-fields/custom-field-config#customfieldconfig'>CustomFieldConfig</a>`} />
+

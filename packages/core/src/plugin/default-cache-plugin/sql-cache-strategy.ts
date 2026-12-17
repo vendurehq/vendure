@@ -106,7 +106,7 @@ export class SqlCacheStrategy implements CacheStrategy {
                         {
                             tag,
                             item: item.identifiers[0],
-                        } as any,
+                        },
                         ['tag', 'itemId'],
                     );
                 } catch (e: any) {

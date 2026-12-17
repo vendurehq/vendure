@@ -1249,7 +1249,7 @@ describe('Store-scoped custom fields (#490)', () => {
                     channelFeaturedAsset: { id: 1 },
                     channelGallery: [{ id: 1 }, { id: 2 }],
                 },
-            } as any,
+            },
             ctxB,
         );
         const values = await server.app
@@ -1263,7 +1263,7 @@ describe('Store-scoped custom fields (#490)', () => {
         const withRelations: any = await product!.getChannelCustomFields(ctxB, {
             relations: ['channelGallery'] as any,
         });
-        expect((withRelations as any)?.channelFeaturedAssetId).toBe(1);
+        expect((withRelations)?.channelFeaturedAssetId).toBe(1);
         expect(withRelations?.channelGallery?.map((a: any) => a.id).sort()).toEqual([1, 2]);
         expect(server.app.get(ChannelAssignmentService).getMetadata(Product)?.dataProperties).toContain(
             'customFields',
@@ -1283,9 +1283,9 @@ describe('Store-scoped custom fields (#490)', () => {
             .rawConnection.getRepository(Product)
             .findOne({ where: { id: 1 } });
         const job = new Job({ queueName: 'test', data: { loaded, raw } as any });
-        expect((job.data as any).loaded.customFields.channelNote).toBe('B note');
-        expect((job.data as any).raw.customFields).not.toHaveProperty('channelNote');
-        expect((job.data as any).raw.customFields.globalNote).toBe('shared');
+        expect((job.data).loaded.customFields.channelNote).toBe('B note');
+        expect((job.data).raw.customFields).not.toHaveProperty('channelNote');
+        expect((job.data).raw.customFields.globalNote).toBe('shared');
     });
 
     it('createCustomer for a Customer registered in another channel saves its Store-scoped values', async () => {
@@ -1905,7 +1905,7 @@ describe('Store-scoped custom fields (#490)', () => {
             ]);
             (one as any).channelLabels.push('changed');
             expect((other as any).channelLabels).toEqual(['new']);
-            const config = server.app.get(ConfigService).customFields.Collection!;
+            const config = server.app.get(ConfigService).customFields.Collection;
             expect(config.find(f => f.name === 'channelLabels')?.defaultValue).toEqual(['new']);
         });
 

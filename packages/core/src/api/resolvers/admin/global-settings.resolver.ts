@@ -85,6 +85,12 @@ export class GlobalSettingsResolver {
             permissions,
             moneyStrategyPrecision: getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
             customerPoolCount: await this.customerPoolService.count(ctx),
+            adminAuthenticationStrategies: this.configService.authOptions.adminAuthenticationStrategy.map(
+                strategy => ({
+                    name: strategy.name,
+                    canInviteAdministrators: typeof strategy.inviteAdministrator === 'function',
+                }),
+            ),
         };
     }
 

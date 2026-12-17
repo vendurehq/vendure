@@ -282,7 +282,7 @@ describe('CustomerPool Admin API', () => {
         });
         expect(await storePoolCode(pooledStoreId)).toBe('default');
         await adminClient.query(updateStorePoolDocument, {
-            input: { id: pooledStoreId, poolId: poolId },
+            input: { id: pooledStoreId, poolId },
         });
         expect(await storePoolCode(pooledStoreId)).toBe('wholesale');
     });
@@ -296,7 +296,7 @@ describe('CustomerPool Admin API', () => {
         );
         await expect(
             adminClient.query(updateStorePoolDocument, {
-                input: { id: customerStoreId, poolId: poolId },
+                input: { id: customerStoreId, poolId },
             }),
         ).rejects.toThrow('the Store has 1 Customer and 0 Orders');
         // Naming the pool the Store is already on is not a change
@@ -311,7 +311,7 @@ describe('CustomerPool Admin API', () => {
         await inStoreContext('with-order', () => adminClient.query(createDraftOrderDocument));
         await expect(
             adminClient.query(updateStorePoolDocument, {
-                input: { id: orderStoreId, poolId: poolId },
+                input: { id: orderStoreId, poolId },
             }),
         ).rejects.toThrow('the Store has 0 Customers and 1 Order');
     });
@@ -332,7 +332,7 @@ describe('CustomerPool Admin API', () => {
             .save(new PriceListTarget({ priceListId: priceList.id, type: 'customerGroup', targetId: '1' }));
         await expect(
             adminClient.query(updateStorePoolDocument, {
-                input: { id: storeId, poolId: poolId },
+                input: { id: storeId, poolId },
             }),
         ).rejects.toThrow(
             'the Store still references accounts of its current CustomerPool in: price_list_target',
@@ -354,7 +354,7 @@ describe('CustomerPool Admin API', () => {
         await rawConnection.getRepository(Customer).update(inStore, { deletedAt: new Date() });
         await expect(
             adminClient.query(updateStorePoolDocument, {
-                input: { id: customerStoreId, poolId: poolId },
+                input: { id: customerStoreId, poolId },
             }),
         ).rejects.toThrow('the Store has 2 Customers and 0 Orders');
     });

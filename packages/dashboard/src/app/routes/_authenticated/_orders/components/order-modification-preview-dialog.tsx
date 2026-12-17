@@ -25,6 +25,7 @@ import { ResultOf, VariablesOf } from 'gql.tada';
 import { CheckIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 import { modifyOrderDocument, orderDetailDocument } from '../orders.graphql.js';
 import {
@@ -306,9 +307,12 @@ export function OrderModificationPreviewDialog({
         let result: Awaited<ReturnType<typeof confirmMutation.mutateAsync>>;
         try {
             result = await confirmMutation.mutateAsync(input);
-        } catch (error) {
+        } catch (err) {
             notSaved();
-            throw error;
+            toast.error(t`Failed to modify order`, {
+                description: err instanceof Error ? err.message : t`Unknown error`,
+            });
+            throw err;
         }
         // Only a modified order moves the order on. An error result is shown in the dialog, and a
         // failed request keeps the preview, so either can be confirmed again.
