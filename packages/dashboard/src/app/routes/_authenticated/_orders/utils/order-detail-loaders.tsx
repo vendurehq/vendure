@@ -4,6 +4,7 @@ import { getDetailQueryOptions } from '@/vdb/framework/page/use-detail-page.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { DashboardScope } from '@/vdb/utils/scope.js';
 import { Trans } from '@lingui/react/macro';
+import { hashKey } from '@tanstack/react-query';
 import { redirect } from '@tanstack/react-router';
 
 import { OrderDetail } from '../components/order-detail-shared.js';
@@ -12,6 +13,17 @@ import { orderDetailDocument } from '../orders.graphql.js';
 import { getOrderReadScope, getOrderScope, loadOrderScope } from './order-scope.js';
 
 type ScopeRequest = Awaited<ReturnType<typeof loadOrderScope>>;
+
+/** The detail query of an order's page, as the page's `useDetailPage` sends it in the scope. */
+function getOrderQueryOptions(id: string, pageId: string, scopeRequest: ScopeRequest) {
+    const { extendedQuery } = extendDetailFormQuery(
+        addCustomFields(orderDetailDocument, {
+            includeNestedFragments: ['OrderLine', 'Fulfillment', 'OrderAddress'],
+        }),
+        pageId,
+    );
+    return getDetailQueryOptions(extendedQuery, { id }, {}, scopeRequest);
+}
 
 async function ensureOrderWithIdExists(
     context: any,
@@ -23,15 +35,8 @@ async function ensureOrderWithIdExists(
         throw new Error('ID param is required');
     }
 
-    const { extendedQuery } = extendDetailFormQuery(
-        addCustomFields(orderDetailDocument, {
-            includeNestedFragments: ['OrderLine', 'Fulfillment', 'OrderAddress'],
-        }),
-        pageId,
-    );
-
     const result: ResultOf<typeof orderDetailDocument> = await context.queryClient.ensureQueryData(
-        getDetailQueryOptions(extendedQuery, { id: params.id }, {}, scopeRequest),
+        getOrderQueryOptions(params.id, pageId, scopeRequest),
     );
 
     if (!result.order) {
@@ -53,18 +58,30 @@ function redirectSearch(store: string | undefined) {
 }
 
 /**
- * Reads the order in the scope its page works in, the order's Store and Market, so that the page
- * finds it in the cache, and returns that scope for the page's `LocalScopeProvider`.
+ * Returns the scope the order's page works in, the order's Store and Market, for the page's
+ * `LocalScopeProvider`. The page's detail query in that scope gets the order which the loader read,
+ * so that the page doesn't read it again: the order is the same in each scope which can read it.
  */
 async function loadOrderPageScope(
     context: any,
     params: { id: string },
-    order: OrderDetail,
     pageId: string,
+    read: { order: OrderDetail; scopeRequest: ScopeRequest },
     store: string | undefined,
 ): Promise<DashboardScope | undefined> {
-    const scope = getOrderScope(order, store);
-    await ensureOrderWithIdExists(context, params, pageId, await loadOrderScope(context, scope));
+    const scope = getOrderScope(read.order, store);
+    const readQueryKey = getOrderQueryOptions(params.id, pageId, read.scopeRequest).queryKey;
+    const pageQueryKey = getOrderQueryOptions(
+        params.id,
+        pageId,
+        await loadOrderScope(context, scope),
+    ).queryKey;
+    if (hashKey(pageQueryKey) !== hashKey(readQueryKey)) {
+        const readState = context.queryClient.getQueryState(readQueryKey);
+        context.queryClient.setQueryData(pageQueryKey, readState?.data, {
+            updatedAt: readState?.dataUpdatedAt,
+        });
+    }
     return scope;
 }
 
@@ -100,7 +117,7 @@ export async function loadRegularOrder(context: any, params: { id: string }, sto
 
     return {
         breadcrumb: [{ path: '/orders', label: <Trans>Orders</Trans> }, order.code],
-        scope: await loadOrderPageScope(context, params, order, 'order-detail', store),
+        scope: await loadOrderPageScope(context, params, 'order-detail', { order, scopeRequest }, store),
     };
 }
 
@@ -118,7 +135,7 @@ export async function loadDraftOrder(context: any, params: { id: string }, store
 
     return {
         breadcrumb: [{ path: '/orders', label: <Trans>Orders</Trans> }, order.code],
-        scope: await loadOrderPageScope(context, params, order, 'order-detail', store),
+        scope: await loadOrderPageScope(context, params, 'order-detail', { order, scopeRequest }, store),
     };
 }
 
@@ -138,7 +155,7 @@ export async function loadModifyingOrder(context: any, params: { id: string }, s
             order.code,
             { label: <Trans>Modify</Trans> },
         ],
-        scope: await loadOrderPageScope(context, params, order, 'order-modify', store),
+        scope: await loadOrderPageScope(context, params, 'order-modify', { order, scopeRequest }, store),
     };
 }
 
@@ -151,16 +168,9 @@ export async function loadSellerOrder(
         throw new Error('Both seller order ID and aggregate order ID params are required');
     }
 
-    const { extendedQuery } = extendDetailFormQuery(
-        addCustomFields(orderDetailDocument, {
-            includeNestedFragments: ['OrderLine', 'Fulfillment', 'OrderAddress'],
-        }),
-        'seller-order-detail',
-    );
-
     const scopeRequest = await loadOrderScope(context, getOrderReadScope(store));
     const result: ResultOf<typeof orderDetailDocument> = await context.queryClient.ensureQueryData(
-        getDetailQueryOptions(extendedQuery, { id: params.sellerOrderId }, {}, scopeRequest),
+        getOrderQueryOptions(params.sellerOrderId, 'seller-order-detail', scopeRequest),
     );
 
     if (!result.order) {
@@ -211,8 +221,8 @@ export async function loadSellerOrder(
         scope: await loadOrderPageScope(
             context,
             { id: params.sellerOrderId },
-            result.order,
             'seller-order-detail',
+            { order: result.order, scopeRequest },
             store,
         ),
     };
