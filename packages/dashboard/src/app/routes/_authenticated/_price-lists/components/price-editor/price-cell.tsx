@@ -8,6 +8,7 @@ import {
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Trash2 } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent } from 'react';
@@ -17,8 +18,8 @@ import type { PriceCell } from '../../utils/price-editor-cells.js';
 import type { Draft, EntryType, ValueError } from '../../utils/price-editor-drafts.js';
 
 /**
- * The value of a cell: a price, a discount, the first quantity tier, what buyers get without an
- * entry, or why none applies.
+ * The value of a cell: a price, a discount, the first quantity tier or the tier below, what buyers
+ * get without an entry, or why none applies.
  */
 export function PriceCellView({ cell, list }: Readonly<{ cell: PriceCell; list: VariantPriceList }>) {
     const { t } = useLingui();
@@ -30,12 +31,14 @@ export function PriceCellView({ cell, list }: Readonly<{ cell: PriceCell; list: 
             const value = cell.percentage;
             return <span className="tabular-nums">{t`${value}% off`}</span>;
         }
-        case 'tiered': {
+        case 'tiered':
+        case 'lowerTier': {
+            // A tier row without its own entry shows the tier below it, muted, as an inherited price.
             const { entry } = cell;
             const value = entry.percentage;
             const minQuantity = entry.minQuantity;
             return (
-                <span className="flex flex-col">
+                <span className={cn('flex flex-col', cell.kind === 'lowerTier' && 'text-muted-foreground')}>
                     <span className="tabular-nums">
                         {entry.type === 'PERCENTAGE_DISCOUNT'
                             ? t`${value}% off`

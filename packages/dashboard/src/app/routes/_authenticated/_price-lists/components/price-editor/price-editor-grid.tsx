@@ -1,3 +1,4 @@
+import { Button } from '@/vdb/components/ui/button.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
@@ -29,16 +30,20 @@ import {
     type RangeCell,
     type RangeChanges,
 } from '../../utils/price-editor-paste.js';
+import type { EditorRow } from '../../utils/price-editor-tiers.js';
 
 import { DraftCellView, PriceCellInput, type CommitKey } from './price-cell.js';
 import { PriceColumnHeader } from './price-column-header.js';
 
-/** A list in the editor with its reach, and the cell of each variant on the page. */
+/** A list in the editor with its reach, and the cell of each row on the page, by row key. */
 export interface PriceColumn {
     list: VariantPriceList;
     reach: ColumnReach;
     cells: Map<string, PriceCell>;
 }
+
+/** A row of the editor: a variant at quantity 1, or one of its quantity tiers. */
+export type PriceEditorRow = EditorRow<PriceEditorVariant>;
 
 /**
  * The variant's name and SKU. A variant with more entries than the editor reads shows none of
@@ -56,6 +61,59 @@ export function VariantName({ variant }: Readonly<{ variant: PriceEditorVariant 
                 </StatusBadge>
             )}
         </div>
+    );
+}
+
+/**
+ * Shows or hides the quantity tiers of a variant under its row. It names how many tiers the
+ * variant has, shown or not.
+ */
+export function TierToggle({
+    row,
+    shown,
+    onToggle,
+}: Readonly<{ row: PriceEditorRow; shown: boolean; onToggle: () => void }>) {
+    const count = row.tiers.length;
+    const variantName = row.variant.name;
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="shrink-0 tabular-nums"
+            aria-expanded={shown}
+            aria-label={
+                shown
+                    ? plural(count, {
+                          one: `Hide # quantity tier of ${variantName}`,
+                          other: `Hide # quantity tiers of ${variantName}`,
+                      })
+                    : plural(count, {
+                          one: `Show # quantity tier of ${variantName}`,
+                          other: `Show # quantity tiers of ${variantName}`,
+                      })
+            }
+            onClick={onToggle}
+        >
+            +{count}
+        </Button>
+    );
+}
+
+/**
+ * The name of a tier row: the quantity it starts at. In the grid, screen readers hear the variant
+ * first. `plain` is the name alone, for a line that names the variant already.
+ */
+export function TierName({ row, plain = false }: Readonly<{ row: PriceEditorRow; plain?: boolean }>) {
+    const minQuantity = row.minQuantity;
+    if (plain) {
+        return <Trans>{minQuantity} or more</Trans>;
+    }
+    return (
+        <span className="block ps-4 text-sm text-muted-foreground tabular-nums">
+            <span className="sr-only">{row.variant.name} · </span>
+            <Trans>{minQuantity} or more</Trans>
+        </span>
     );
 }
 
@@ -102,29 +160,29 @@ function hiddenHeads(container: HTMLElement) {
 
 /** What the grid and the cards need to edit a cell. The editor builds it from the drafts. */
 export interface CellEditing {
-    draft: (variant: PriceEditorVariant, column: PriceColumn) => Draft | undefined;
+    draft: (row: PriceEditorRow, column: PriceColumn) => Draft | undefined;
     /** Why the cell can't be saved: the save's failure, or why its value is not a price. */
-    problem: (variant: PriceEditorVariant, column: PriceColumn) => string | undefined;
+    problem: (row: PriceEditorRow, column: PriceColumn) => string | undefined;
     /** Whether the draft's value is not a price, so the cell shows it as typed. */
-    invalid: (variant: PriceEditorVariant, column: PriceColumn) => boolean;
-    editable: (variant: PriceEditorVariant, column: PriceColumn) => boolean;
+    invalid: (row: PriceEditorRow, column: PriceColumn) => boolean;
+    editable: (row: PriceEditorRow, column: PriceColumn) => boolean;
     /** The value an edit starts with, and the type that a value without `%` keeps. */
-    value: (variant: PriceEditorVariant, column: PriceColumn) => { text: string; type: EntryType };
+    value: (row: PriceEditorRow, column: PriceColumn) => { text: string; type: EntryType };
     /** Whether the cell has a stored entry that a removal would drop. */
-    removable: (variant: PriceEditorVariant, column: PriceColumn) => boolean;
+    removable: (row: PriceEditorRow, column: PriceColumn) => boolean;
     /**
      * What the cell holds itself: its draft's change, or its stored entry as a value. Undefined
      * when it shows an inherited price or none.
      */
-    content: (variant: PriceEditorVariant, column: PriceColumn) => DraftChange | undefined;
-    commit: (variant: PriceEditorVariant, column: PriceColumn, text: string) => void;
-    remove: (variant: PriceEditorVariant, column: PriceColumn) => void;
+    content: (row: PriceEditorRow, column: PriceColumn) => DraftChange | undefined;
+    commit: (row: PriceEditorRow, column: PriceColumn, text: string) => void;
+    remove: (row: PriceEditorRow, column: PriceColumn) => void;
     /**
      * Changes many cells as one undo step. Returns the new draft of each cell that changed:
      * undefined for a cell that is back at its stored price.
      */
     apply: (
-        changes: Array<{ variant: PriceEditorVariant; column: PriceColumn; change: DraftChange }>,
+        changes: Array<{ row: PriceEditorRow; column: PriceColumn; change: DraftChange }>,
     ) => Array<Draft | undefined>;
     /** A save is running, so no cell takes a change. */
     busy: boolean;
@@ -135,14 +193,14 @@ export interface CellEditing {
 }
 
 /**
- * The desktop grid: one row per variant, one column per list. The variant column stays in place
- * while the lists scroll under it. The cells form an ARIA grid with one tab stop: the arrow keys
- * move between them, Enter or a digit edits one, and the status line under the grid describes
- * the focused one. Shift with an arrow or a click spans a range, which Delete, copy, paste and
- * fill act on.
+ * The desktop grid: one row per variant, and under it a row per quantity tier when its tiers
+ * show; one column per list. The variant column stays in place while the lists scroll under it.
+ * The cells form an ARIA grid with one tab stop: the arrow keys move between them, Enter or a
+ * digit edits one, and the status line under the grid describes the focused one. Shift with an
+ * arrow or a click spans a range, which Delete, copy, paste and fill act on.
  */
 export function PriceEditorGrid({
-    variants,
+    rows,
     columns,
     audiences,
     tableRef,
@@ -150,8 +208,10 @@ export function PriceEditorGrid({
     selection,
     onSelectionChange,
     onFocusCell,
+    tiersShown,
+    onToggleTiers,
 }: Readonly<{
-    variants: PriceEditorVariant[];
+    rows: PriceEditorRow[];
     columns: PriceColumn[];
     audiences: ReturnType<typeof usePriceAudiences>;
     tableRef: RefObject<HTMLTableElement | null>;
@@ -159,11 +219,14 @@ export function PriceEditorGrid({
     /** The focused cell and the range it spans. The editor keeps it, so Adjust prices can read it. */
     selection: GridSelection;
     onSelectionChange: (selection: GridSelection) => void;
-    onFocusCell: (focused: { variantId: string; listId: string }) => void;
+    onFocusCell: (focused: { rowKey: string; listId: string }) => void;
+    /** Whether the tier rows of a variant show. */
+    tiersShown: (variantId: string) => boolean;
+    onToggleTiers: (variantId: string) => void;
 }>) {
     const { t } = useLingui();
     const [edit, setEdit] = useState<GridPosition & { initial: string }>();
-    const size = { rows: variants.length, columns: columns.length };
+    const size = { rows: rows.length, columns: columns.length };
     const { active, extent } = clampSelection(selection, size);
     const range = rangeOf({ active, extent });
     const spans = range.top !== range.bottom || range.left !== range.right;
@@ -192,10 +255,10 @@ export function PriceEditorGrid({
     };
 
     const rangeCell = ({ row, column }: GridPosition): RangeCell => ({
-        editable: editing.editable(variants[row], columns[column]),
-        type: editing.value(variants[row], columns[column]).type,
+        editable: editing.editable(rows[row], columns[column]),
+        type: editing.value(rows[row], columns[column]).type,
     });
-    const contentAt = ({ row, column }: GridPosition) => editing.content(variants[row], columns[column]);
+    const contentAt = ({ row, column }: GridPosition) => editing.content(rows[row], columns[column]);
     /**
      * Says what a paste, a fill or a removal did. A paste says how many prices it changed and what
      * it left out. A fill or a removal of a range speaks only when it changed nothing because the
@@ -248,7 +311,7 @@ export function PriceEditorGrid({
     const applyRange = (result: RangeChanges, action: RangeAction) => {
         const applied = editing.apply(
             result.changes.map(({ row, column, change }) => ({
-                variant: variants[row],
+                row: rows[row],
                 column: columns[column],
                 change,
             })),
@@ -272,9 +335,9 @@ export function PriceEditorGrid({
         }
         const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
         const command = gridCommand(event, { active, extent }, size, rtl);
-        const variant = variants[active.row];
+        const row = rows[active.row];
         const priceColumn = columns[active.column];
-        if (!command || !variant || !priceColumn) {
+        if (!command || !row || !priceColumn) {
             return;
         }
         // A held key acts on the range once. Focus is back on the cell after a copy or a paste, so
@@ -310,9 +373,9 @@ export function PriceEditorGrid({
                 );
             case 'edit':
             case 'type':
-                if (editing.editable(variant, priceColumn)) {
+                if (editing.editable(row, priceColumn)) {
                     const initial =
-                        command.kind === 'type' ? command.text : editing.value(variant, priceColumn).text;
+                        command.kind === 'type' ? command.text : editing.value(row, priceColumn).text;
                     setEdit({ ...active, initial });
                 }
         }
@@ -322,11 +385,11 @@ export function PriceEditorGrid({
      * Commits the edit and moves to the next cell. Returns whether it moved: past the end of a row,
      * Tab keeps its default and leaves the grid from the edited cell.
      */
-    const commit = (variant: PriceEditorVariant, priceColumn: PriceColumn, text: string, key: CommitKey) => {
+    const commit = (row: PriceEditorRow, priceColumn: PriceColumn, text: string, key: CommitKey) => {
         if (!edit) {
             return false;
         }
-        editing.commit(variant, priceColumn, text);
+        editing.commit(row, priceColumn, text);
         setEdit(undefined);
         if (key === 'blur') {
             return false;
@@ -342,7 +405,7 @@ export function PriceEditorGrid({
             pinFirstColumn
             role="grid"
             aria-label={t`Prices`}
-            aria-rowcount={variants.length + 1}
+            aria-rowcount={rows.length + 1}
             aria-colcount={columns.length + 1}
             aria-multiselectable
             className="table-fixed"
@@ -364,22 +427,36 @@ export function PriceEditorGrid({
                 </TableRow>
             </TableHeader>
             <TableBody onKeyDown={onKeyDown}>
-                {variants.map((variant, rowIndex) => (
-                    <TableRow key={variant.id} className="hover:bg-transparent">
+                {rows.map((row, rowIndex) => (
+                    <TableRow key={row.key} className="hover:bg-transparent" data-row={row.key}>
                         <TableCell role="rowheader" className="max-w-56">
-                            <VariantName variant={variant} />
+                            {row.minQuantity === 1 ? (
+                                <div className="flex items-start justify-between gap-2">
+                                    <VariantName variant={row.variant} />
+                                    {row.tiers.length > 0 && (
+                                        <TierToggle
+                                            row={row}
+                                            shown={tiersShown(row.variant.id)}
+                                            onToggle={() => onToggleTiers(row.variant.id)}
+                                        />
+                                    )}
+                                </div>
+                            ) : (
+                                <TierName row={row} />
+                            )}
                         </TableCell>
                         {columns.map((priceColumn, columnIndex) => {
-                            const cell = priceColumn.cells.get(variant.id);
+                            const cell = priceColumn.cells.get(row.key);
                             const position = { row: rowIndex, column: columnIndex };
                             const current = rowIndex === active.row && columnIndex === active.column;
                             const selected = spans && inRange(range, rowIndex, columnIndex);
-                            const draft = editing.draft(variant, priceColumn);
-                            const problem = editing.problem(variant, priceColumn);
-                            const editable = editing.editable(variant, priceColumn);
+                            const draft = editing.draft(row, priceColumn);
+                            const problem = editing.problem(row, priceColumn);
+                            const editable = editing.editable(row, priceColumn);
                             const editingThis = edit?.row === rowIndex && edit.column === columnIndex;
-                            const variantName = variant.name;
+                            const variantName = row.variant.name;
                             const listName = priceColumn.list.name;
+                            const minQuantity = row.minQuantity;
                             return (
                                 <TableCell
                                     key={priceColumn.list.id}
@@ -421,14 +498,11 @@ export function PriceEditorGrid({
                                         if (!current) {
                                             onSelectionChange({ active: position, extent: position });
                                         }
-                                        onFocusCell({
-                                            variantId: variant.id,
-                                            listId: priceColumn.list.id,
-                                        });
+                                        onFocusCell({ rowKey: row.key, listId: priceColumn.list.id });
                                     }}
                                     onDoubleClick={() => {
                                         if (editable && !editingThis) {
-                                            const initial = editing.value(variant, priceColumn).text;
+                                            const initial = editing.value(row, priceColumn).text;
                                             setEdit({ ...position, initial });
                                         }
                                     }}
@@ -436,10 +510,14 @@ export function PriceEditorGrid({
                                     {editingThis ? (
                                         <PriceCellInput
                                             initial={edit.initial}
-                                            type={editing.value(variant, priceColumn).type}
+                                            type={editing.value(row, priceColumn).type}
                                             list={priceColumn.list}
-                                            label={t`Price of ${variantName} in ${listName}`}
-                                            onCommit={(text, key) => commit(variant, priceColumn, text, key)}
+                                            label={
+                                                minQuantity === 1
+                                                    ? t`Price of ${variantName} in ${listName}`
+                                                    : t`Price of ${variantName} in ${listName}, from quantity ${minQuantity}`
+                                            }
+                                            onCommit={(text, key) => commit(row, priceColumn, text, key)}
                                             onCancel={() => {
                                                 setEdit(undefined);
                                                 focus(edit);
@@ -451,7 +529,7 @@ export function PriceEditorGrid({
                                                 cell={cell}
                                                 list={priceColumn.list}
                                                 draft={draft}
-                                                invalid={editing.invalid(variant, priceColumn)}
+                                                invalid={editing.invalid(row, priceColumn)}
                                             />
                                         )
                                     )}

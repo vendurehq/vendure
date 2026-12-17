@@ -90,6 +90,10 @@ msgstr "ग्राहक · {id}"
 msgid "Product options"
 msgstr "उत्पादन विकल्पहरू"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Buyers who order at least this many of {variantName} get the tier's prices. Type them in the new row."
+msgstr "{variantName} कम्तीमा यति मात्रामा अर्डर गर्ने खरिदकर्ताहरूले यो तहको मूल्य तिर्छन्। तिनलाई नयाँ पङ्क्तिमा टाइप गर्नुहोस्।"
+
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "New Tax Rate"
 msgstr "नयाँ कर दर"
@@ -296,6 +300,10 @@ msgstr "सफलतापूर्वक मेटियो"
 
 #~ msgid "Remove from current channel"
 #~ msgstr "हालको च्यानलबाट हटाउनुहोस्"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price from quantity {minQuantity} in this list. Buyers get the next list that applies."
+msgstr "यो सूचीमा मात्रा {minQuantity} देखि मूल्य छैन। खरिदकर्ताहरूले लागू हुने अर्को सूची पाउँछन्।"
 
 #: src/app/common/delete-bulk-action.tsx
 msgid "Delete {count} {entityName}?"
@@ -740,6 +748,12 @@ msgstr ""
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to add"
 msgstr "थप्नका लागि कुनै विजेटहरू छैनन्"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{minQuantity} or more"
+msgstr "{minQuantity} वा बढी"
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Seller offers"
@@ -1304,6 +1318,10 @@ msgstr "पछि छ"
 msgid "Successfully updated product option"
 msgstr "उत्पादन विकल्प सफलतापूर्वक अद्यावधिक गरियो"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored discount off the base price, from quantity {minQuantity}"
+msgstr "आधार मूल्यमा सुरक्षित छुट, मात्रा {minQuantity} देखि"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
 msgstr "{dropped, plural, one {# मान अटाएन र हटाइयो} other {# मानहरू अटाएनन् र हटाइए}}"
@@ -1321,6 +1339,10 @@ msgstr "थप्दै..."
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "२ वा सोभन्दा बढीको पूर्ण संख्या प्रविष्ट गर्नुहोस्।"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
@@ -2070,6 +2092,10 @@ msgstr ""
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "अद्यावधिक गर्दा {minQuantity} एकाइको मूल्य हटाउनुहोस्।"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
+msgstr "{count, plural, one {{variantName} का # परिमाण तह देखाउनुहोस्} other {{variantName} का # परिमाण तहहरू देखाउनुहोस्}}"
+
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Failed to create customer pool"
 msgstr ""
@@ -2211,6 +2237,11 @@ msgstr "लेनदेन ID"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Allocated"
 msgstr "आवंटित"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
+msgstr "{listName} मा {variantName} को मूल्य, मात्रा {minQuantity} देखि"
 
 #~ msgid "Add another option group"
 #~ msgstr "अर्को विकल्प समूह थप्नुहोस्"
@@ -2651,8 +2682,8 @@ msgid "Open the Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Stored price, from quantity 1"
-msgstr "सुरक्षित मूल्य, मात्रा १ देखि"
+#~ msgid "Stored price, from quantity 1"
+#~ msgstr "सुरक्षित मूल्य, मात्रा १ देखि"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -3469,6 +3500,7 @@ msgstr "मूल्यसूची खोज्नुहोस्…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
@@ -3680,6 +3712,10 @@ msgstr "कारण:"
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Update view"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored price, from quantity {minQuantity}"
+msgstr "सुरक्षित मूल्य, मात्रा {minQuantity} देखि"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
@@ -5856,6 +5892,7 @@ msgstr "+{hiddenCount} थप"
 msgid "Failed to update store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "This tier already exists. Choose another quantity."
 msgstr "यो परिमाण तह पहिले नै छ। अर्को परिमाण छान्नुहोस्।"
@@ -8670,8 +8707,8 @@ msgid "Show granted only"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Stored discount off the base price, from quantity 1"
-msgstr "आधार मूल्यमा सुरक्षित छुट, मात्रा १ देखि"
+#~ msgid "Stored discount off the base price, from quantity 1"
+#~ msgstr "आधार मूल्यमा सुरक्षित छुट, मात्रा १ देखि"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Could not load prices"
@@ -9743,6 +9780,11 @@ msgstr ""
 msgid "Pause in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Remove tier"
+msgstr "परिमाण तह हटाउनुहोस्"
+
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
 msgstr "{selectedCount} चयन गरिएको"
@@ -10641,6 +10683,10 @@ msgstr "अपरिवर्तित"
 msgid "New Market"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Show all tiers"
+msgstr "सबै परिमाण तहहरू देखाउनुहोस्"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "A discount is above 0% and at most 100%."
 msgstr "छुट 0% भन्दा बढी र बढीमा 100% हुन्छ।"
@@ -11115,6 +11161,10 @@ msgstr "यो भेरियन्टका स्टोरहरू लोड
 msgid "Missing"
 msgstr "छुटेको"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price from quantity {minQuantity}. Buyers get the price from quantity {from}."
+msgstr "मात्रा {minQuantity} देखि मूल्य छैन। खरिदकर्ताहरूले मात्रा {from} देखिको मूल्य पाउँछन्।"
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
 msgstr ""
@@ -11254,6 +11304,10 @@ msgstr "ढुवानी विधि सिर्जना गर्न अ�
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "They stay in the other channels they are assigned to."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{count, plural, one {Hide # quantity tier of {variantName}} other {Hide # quantity tiers of {variantName}}}"
+msgstr "{count, plural, one {{variantName} का # परिमाण तह लुकाउनुहोस्} other {{variantName} का # परिमाण तहहरू लुकाउनुहोस्}}"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "New registrations in the selected period"
@@ -11707,6 +11761,13 @@ msgstr "जारी राख्नुहोस्"
 msgid "Promotions"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Add quantity tier"
+msgstr "परिमाण तह थप्नुहोस्"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Pick a Store to see stock"
@@ -12146,6 +12207,7 @@ msgstr "{0, plural, one {# उत्पादन} other {# उत्पादन
 msgid "Remove option group {name}"
 msgstr "विकल्प समूह {name} हटाउनुहोस्"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Minimum quantity"

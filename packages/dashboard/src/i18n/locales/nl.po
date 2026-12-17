@@ -90,6 +90,10 @@ msgstr "Klant · {id}"
 msgid "Product options"
 msgstr "Productopties"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Buyers who order at least this many of {variantName} get the tier's prices. Type them in the new row."
+msgstr "Kopers die minstens dit aantal van {variantName} bestellen, krijgen de prijzen van de staffel. Vul ze in de nieuwe rij in."
+
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "New Tax Rate"
 msgstr "Nieuw belastingtarief"
@@ -296,6 +300,10 @@ msgstr "Succesvol verwijderd"
 
 #~ msgid "Remove from current channel"
 #~ msgstr "Verwijderen uit huidig kanaal"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price from quantity {minQuantity} in this list. Buyers get the next list that applies."
+msgstr "Geen prijs vanaf aantal {minQuantity} in deze lijst. Kopers krijgen de volgende lijst die van toepassing is."
 
 #: src/app/common/delete-bulk-action.tsx
 msgid "Delete {count} {entityName}?"
@@ -740,6 +748,12 @@ msgstr ""
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to add"
 msgstr "Geen widgets om toe te voegen"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{minQuantity} or more"
+msgstr "{minQuantity} of meer"
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Seller offers"
@@ -1304,6 +1318,10 @@ msgstr "is na"
 msgid "Successfully updated product option"
 msgstr "Productoptie succesvol bijgewerkt"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored discount off the base price, from quantity {minQuantity}"
+msgstr "Opgeslagen korting op de basisprijs, vanaf aantal {minQuantity}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
 msgstr "{dropped, plural, one {# waarde paste niet en is weggelaten} other {# waarden pasten niet en zijn weggelaten}}"
@@ -1321,6 +1339,10 @@ msgstr "Toevoegen..."
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+msgid "Enter a whole number of 2 or more."
+msgstr "Voer een geheel getal van 2 of hoger in."
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
@@ -2073,6 +2095,10 @@ msgstr ""
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "Verwijder bij het bijwerken de prijs voor aantal {minQuantity}."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{count, plural, one {Show # quantity tier of {variantName}} other {Show # quantity tiers of {variantName}}}"
+msgstr "{count, plural, one {# staffel van {variantName} tonen} other {# staffels van {variantName} tonen}}"
+
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Failed to create customer pool"
 msgstr ""
@@ -2214,6 +2240,11 @@ msgstr "Transactie-ID"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Allocated"
 msgstr "Toegewezen"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Price of {variantName} in {listName}, from quantity {minQuantity}"
+msgstr "Prijs van {variantName} in {listName}, vanaf aantal {minQuantity}"
 
 #~ msgid "Add another option group"
 #~ msgstr "Voeg nog een optiegroep toe"
@@ -2654,8 +2685,8 @@ msgid "Open the Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Stored price, from quantity 1"
-msgstr "Opgeslagen prijs, vanaf aantal 1"
+#~ msgid "Stored price, from quantity 1"
+#~ msgstr "Opgeslagen prijs, vanaf aantal 1"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -3472,6 +3503,7 @@ msgstr "Prijslijsten zoeken…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
@@ -3683,6 +3715,10 @@ msgstr "Reden:"
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Update view"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored price, from quantity {minQuantity}"
+msgstr "Opgeslagen prijs, vanaf aantal {minQuantity}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
@@ -5849,6 +5885,7 @@ msgstr "+{hiddenCount} meer"
 msgid "Failed to update store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "This tier already exists. Choose another quantity."
 msgstr "Deze staffel bestaat al. Kies een ander aantal."
@@ -8663,8 +8700,8 @@ msgid "Show granted only"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Stored discount off the base price, from quantity 1"
-msgstr "Opgeslagen korting op de basisprijs, vanaf aantal 1"
+#~ msgid "Stored discount off the base price, from quantity 1"
+#~ msgstr "Opgeslagen korting op de basisprijs, vanaf aantal 1"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Could not load prices"
@@ -9739,6 +9776,11 @@ msgstr ""
 msgid "Pause in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Remove tier"
+msgstr "Staffel verwijderen"
+
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "{selectedCount} selected"
 msgstr "{selectedCount} geselecteerd"
@@ -10637,6 +10679,10 @@ msgstr "Ongewijzigd"
 msgid "New Market"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Show all tiers"
+msgstr "Alle staffels tonen"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "A discount is above 0% and at most 100%."
 msgstr "Een korting ligt boven 0% en is hoogstens 100%."
@@ -11111,6 +11157,10 @@ msgstr "De winkels van deze variant konden niet worden geladen."
 msgid "Missing"
 msgstr "Ontbreekt"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price from quantity {minQuantity}. Buyers get the price from quantity {from}."
+msgstr "Geen prijs vanaf aantal {minQuantity}. Kopers krijgen de prijs vanaf aantal {from}."
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
 msgstr ""
@@ -11250,6 +11300,10 @@ msgstr "Aanmaken van verzendmethode mislukt"
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "They stay in the other channels they are assigned to."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{count, plural, one {Hide # quantity tier of {variantName}} other {Hide # quantity tiers of {variantName}}}"
+msgstr "{count, plural, one {# staffel van {variantName} verbergen} other {# staffels van {variantName} verbergen}}"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "New registrations in the selected period"
@@ -11703,6 +11757,13 @@ msgstr "Doorgaan"
 msgid "Promotions"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Add quantity tier"
+msgstr "Staffel toevoegen"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Pick a Store to see stock"
@@ -12142,6 +12203,7 @@ msgstr "{0, plural, one {# product} other {# producten}}"
 msgid "Remove option group {name}"
 msgstr "Optiegroep {name} verwijderen"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Minimum quantity"

@@ -40,7 +40,7 @@ import {
 import type { PriceEditorSave } from '../../hooks/use-price-editor-save.js';
 import type { VariantPriceList } from '../../hooks/use-variant-price-lists.js';
 import { priceListListDocument } from '../../price-lists.graphql.js';
-import { rowOutcome } from '../../utils/price-editor-review.js';
+import { rowOutcome, rowsByVariant } from '../../utils/price-editor-review.js';
 
 type Lists = Map<string, VariantPriceList>;
 
@@ -115,7 +115,8 @@ function ReviewPanel({
     };
     const title = <Plural value={count} one="Review # price change" other="Review # price changes" />;
     const description = <ReviewSummary review={review} parts={editor.parts} />;
-    const body = <ReviewBody review={review} lists={lists} isMobile={isMobile} />;
+    const variantIds = useMemo(() => data.variants.map(variant => variant.id), [data.variants]);
+    const body = <ReviewBody review={review} lists={lists} variantIds={variantIds} isMobile={isMobile} />;
     const actions = (
         <>
             <Button type="button" variant="outline" onClick={onClose}>
@@ -287,16 +288,20 @@ type Filter = 'changes' | 'all';
 function ReviewBody({
     review,
     lists,
+    variantIds,
     isMobile,
-}: Readonly<{ review: PriceEditorReview; lists: Lists; isMobile: boolean }>) {
+}: Readonly<{
+    review: PriceEditorReview;
+    lists: Lists;
+    /** The editor's variants in their order, which the review keeps. */
+    variantIds: readonly string[];
+    isMobile: boolean;
+}>) {
     const [filter, setFilter] = useState<Filter>('changes');
     const shown = review.rows.filter(
         row => filter === 'all' || !row.result || rowOutcome(row, row.result).kind === 'changed',
     );
-    const variants = new Map<string, ReviewRowState[]>();
-    for (const row of shown) {
-        variants.set(row.variant.id, [...(variants.get(row.variant.id) ?? []), row]);
-    }
+    const variants = rowsByVariant(shown, variantIds);
     const storeNames = new Set(review.rows.map(row => row.storeId)).size > 1;
     return (
         <div className="space-y-4 pb-4">
@@ -336,7 +341,7 @@ function ReviewBody({
                     }
                 />
             ) : (
-                [...variants.values()].map(rows => (
+                variants.map(rows => (
                     <section
                         key={rows[0].variant.id}
                         className="space-y-2"
@@ -355,8 +360,19 @@ function ReviewBody({
     );
 }
 
-function marketName(row: ReviewRowState, storeNames: boolean) {
-    return storeNames ? `${row.storeCode} · ${row.marketCode}` : row.marketCode;
+/** The Market of a row, with its Store when the review spans Stores, and the tier past quantity 1. */
+function MarketName({ row, storeNames }: Readonly<{ row: ReviewRowState; storeNames: boolean }>) {
+    const minQuantity = row.quantity;
+    return (
+        <>
+            {storeNames ? `${row.storeCode} · ${row.marketCode}` : row.marketCode}
+            {minQuantity > 1 && (
+                <span className="block text-xs font-normal text-muted-foreground tabular-nums">
+                    <Trans>{minQuantity} or more</Trans>
+                </span>
+            )}
+        </>
+    );
 }
 
 function ReviewTable({
@@ -384,7 +400,7 @@ function ReviewTable({
                 {rows.map(row => (
                     <TableRow key={row.key} {...rowAttributes(row)}>
                         <TableCell className="align-top font-medium whitespace-normal break-words">
-                            {marketName(row, storeNames)}
+                            <MarketName row={row} storeNames={storeNames} />
                         </TableCell>
                         {row.result ? (
                             <>
@@ -420,7 +436,9 @@ function ReviewList({
         <ul className="divide-y rounded-md border">
             {rows.map(row => (
                 <li key={row.key} className="space-y-2 p-3 text-sm" {...rowAttributes(row)}>
-                    <p className="font-medium">{marketName(row, storeNames)}</p>
+                    <p className="font-medium">
+                        <MarketName row={row} storeNames={storeNames} />
+                    </p>
                     {row.result ? (
                         <DescriptionList orientation="horizontal">
                             <DescriptionListItem label={<Trans>Now</Trans>}>
@@ -447,6 +465,7 @@ function rowAttributes(row: ReviewRowState) {
     return {
         'data-testid': 'price-review-row',
         'data-market': row.marketCode,
+        'data-quantity': row.quantity,
         'data-outcome': row.result ? rowOutcome(row, row.result).kind : row.notChecked,
     };
 }
