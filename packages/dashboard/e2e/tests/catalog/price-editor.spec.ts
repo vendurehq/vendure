@@ -2,6 +2,7 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { LoginPage } from '../../page-objects/login-page.js';
+import { serveSettingsStore } from '../../utils/saved-views.js';
 import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
@@ -856,32 +857,6 @@ test.describe('price editor', () => {
             );
         }
     };
-    const selectionPrefix = `E2E selection ${suffix}`;
-    /**
-     * Deletes this run's saved selections. They are saved views of the administrator, which outlive
-     * the run's Store.
-     */
-    const deleteSavedSelections = async () => {
-        const key = 'vendure.dashboard.userSavedViews';
-        const { getSettingsStoreValue: views } = await fixtures.gql(
-            `query ($key: String!) { getSettingsStoreValue(key: $key) }`,
-            { key },
-        );
-        const blocks: Record<string, Array<{ name: string }>> | undefined = views?.['price-editor'];
-        if (!blocks) {
-            return;
-        }
-        const kept = Object.fromEntries(
-            Object.entries(blocks).map(([block, list]) => [
-                block,
-                list.filter(view => !view.name.startsWith(selectionPrefix)),
-            ]),
-        );
-        await fixtures.gql(
-            `mutation ($input: SettingsStoreInput!) { setSettingsStoreValue(input: $input) { result } }`,
-            { input: { key, value: { ...views, 'price-editor': kept } } },
-        );
-    };
     const rowFilter = (page: Page) => page.getByRole('group', { name: 'Show rows' });
     const searchBox = (page: Page) => page.getByRole('searchbox', { name: 'Search by name or SKU' });
     const rowHeaders = (page: Page) => grid(page).getByRole('rowheader');
@@ -934,42 +909,70 @@ test.describe('price editor', () => {
         await expect(grid(page).locator('[data-draft]')).toHaveCount(1);
     });
 
-    // OSS-2003 — a saved selection keeps the rows, the columns, the filter and the search
+    /** Saves the current view as a selection from the "Saved selections" menu. */
+    const saveSelection = async (page: Page, name: string) => {
+        await savedSelections(page).click();
+        await page.getByRole('menuitem', { name: 'Save selection' }).click();
+        const dialog = page.getByTestId('save-selection-dialog');
+        await dialog.getByLabel('Name').fill(name);
+        await dialog.getByRole('button', { name: 'Save selection' }).click();
+        await expect(page.getByText(`Saved ${name}`)).toBeVisible();
+        await expect(dialog).toHaveCount(0);
+    };
+
+    // OSS-2003 — a saved selection keeps the rows, the columns, the filter and the search.
+    // The e2e server has no Dashboard settings store, so the page reads and writes one in memory.
     test('saves a selection, opens it and deletes it', async ({ page }) => {
-        const name = `${selectionPrefix} missing`;
-        try {
-            await openVariants(page, [eurBaseId, contractId]);
-            await rowFilter(page).getByRole('button', { name: 'Missing' }).click();
-            await expect(rowHeaders(page)).toHaveCount(2);
+        const store = await serveSettingsStore(page);
+        const name = 'Missing EUR prices';
+        await setPrices(eurBaseId, storeCode, [200000, 99950]);
+        await deletePrices(eurBaseId, variantIds.slice(2));
+        await openVariants(page, [eurBaseId, contractId]);
+        await rowFilter(page).getByRole('button', { name: 'Missing' }).click();
+        await searchBox(page).fill('L22');
+        await expect(page).toHaveURL(/q=L22/);
+        await expect(rowHeaders(page)).toHaveCount(2);
+        await saveSelection(page, name);
 
-            await savedSelections(page).click();
-            await page.getByRole('menuitem', { name: 'Save selection' }).click();
-            const dialog = page.getByTestId('save-selection-dialog');
-            await dialog.getByLabel('Name').fill(name);
-            await dialog.getByRole('button', { name: 'Save selection' }).click();
-            await expect(page.getByText(`Saved ${name}`)).toBeVisible();
+        // A second selection of the same name is refused, and nothing is saved
+        await savedSelections(page).click();
+        await page.getByRole('menuitem', { name: 'Save selection' }).click();
+        const dialog = page.getByTestId('save-selection-dialog');
+        await dialog.getByLabel('Name').fill(name);
+        await expect(dialog).toContainText('A selection with this name exists. Choose another name.');
+        await expect(dialog.getByRole('button', { name: 'Save selection' })).toBeDisabled();
+        // Only a role that manages global views may save one for every administrator
+        await expect(dialog.getByText('Every administrator')).toHaveCount(0);
+        await saveScreenshot(page, 'price-editor-save-selection-duplicate');
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        const saved = (store['vendure.dashboard.userSavedViews'] as any)['price-editor']['price-editor'];
+        expect(saved.map((view: { name: string }) => view.name)).toEqual([name]);
 
-            await openVariants(page, [eurBaseId]);
-            await savedSelections(page).click();
-            await page.getByRole('menuitem', { name }).click();
-            await expect(page).toHaveURL(/filter=missing/);
-            await expect(rowHeaders(page)).toHaveCount(2);
-            await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
+        await openVariants(page, [eurBaseId]);
+        await savedSelections(page).click();
+        await page.getByRole('menuitem', { name }).click();
+        await expect(page).toHaveURL(/filter=missing/);
+        await expect(searchBox(page)).toHaveValue('L22');
+        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
 
-            await savedSelections(page).click();
-            await page.getByRole('menuitem', { name: 'Delete' }).click();
-            await page.getByRole('menuitem', { name }).click();
-            await expect(page.getByText(`Deleted ${name}`)).toBeVisible();
-            await savedSelections(page).click();
-            await expect(page.getByRole('menuitem', { name })).toHaveCount(0);
-        } finally {
-            await deleteSavedSelections();
-        }
+        // The Delete submenu lists the selections. The keyboard opens it on its first item.
+        await savedSelections(page).click();
+        const remove = page.getByRole('menuitem', { name: 'Delete' });
+        await remove.press('ArrowRight');
+        await expect(
+            page.getByRole('menu', { name: 'Delete' }).getByRole('menuitem', { name }),
+        ).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(page.getByText(`Deleted ${name}`)).toBeVisible();
+        await savedSelections(page).click();
+        await expect(page.getByRole('menuitem', { name })).toHaveCount(0);
     });
 
     // OSS-2003 — a saved selection of a price list deleted since opens without an error
     test('opens a saved selection of a deleted price list', async ({ page }) => {
-        const name = `${selectionPrefix} deleted`;
+        await serveSettingsStore(page);
+        const name = 'Deleted list';
         const { createPriceList: temporary } = await fixtures.gql(
             `mutation ($input: CreatePriceListInput!) { createPriceList(input: $input) { id } }`,
             {
@@ -989,12 +992,7 @@ test.describe('price editor', () => {
             await setPrices(temporary.id, storeCode, [100]);
             await page.goto(`/price-lists/edit-prices?source=list:${temporary.id}`);
             await expect(rowHeaders(page)).toHaveCount(1);
-            await savedSelections(page).click();
-            await page.getByRole('menuitem', { name: 'Save selection' }).click();
-            const dialog = page.getByTestId('save-selection-dialog');
-            await dialog.getByLabel('Name').fill(name);
-            await dialog.getByRole('button', { name: 'Save selection' }).click();
-            await expect(page.getByText(`Saved ${name}`)).toBeVisible();
+            await saveSelection(page, name);
 
             await fixtures.gql(`mutation ($ids: [ID!]!) { deletePriceLists(ids: $ids) { result } }`, {
                 ids: [temporary.id],
@@ -1011,7 +1009,6 @@ test.describe('price editor', () => {
             await expect(page.getByText('Could not load the prices')).toHaveCount(0);
             await saveScreenshot(page, 'price-editor-deleted-selection');
         } finally {
-            await deleteSavedSelections();
             if (!deleted) {
                 await fixtures.gql(`mutation ($ids: [ID!]!) { deletePriceLists(ids: $ids) { result } }`, {
                     ids: [temporary.id],
