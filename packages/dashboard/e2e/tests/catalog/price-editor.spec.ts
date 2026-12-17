@@ -504,10 +504,14 @@ test.describe('price editor', () => {
         await page.keyboard.press('ControlOrMeta+c');
         await page.evaluate(() => document.querySelector('[data-e2e-clipboard]')?.remove());
     };
-    /** The title and the notes of the message that a paste, a fill or a removal shows. */
+    /**
+     * The message that a paste, a fill or a removal shows, its title and its notes. They match the
+     * whole text, so a message that closed on its own, or kept old notes, fails them.
+     */
     const rangeMessage = (page: Page) => ({
+        whole: page.locator('[data-sonner-toast]'),
         title: page.locator('[data-sonner-toast] [data-title]'),
-        notes: page.locator('[data-sonner-toast] [data-description]'),
+        notes: page.locator('[data-sonner-toast] [data-description] p'),
     });
 
     // OSS-2003 — Shift with an arrow spans a range; copy and paste move its prices, and undo takes the paste back in one step
@@ -524,8 +528,7 @@ test.describe('price editor', () => {
         await cell(page, 2, 1).click();
         await expect(cell(page, 1, 0)).toHaveAttribute('aria-selected', 'false');
         await page.keyboard.press('ControlOrMeta+v');
-        await expect(rangeMessage(page).title).toHaveText('Pasted 2 prices');
-        await expect(rangeMessage(page).notes).toHaveCount(0);
+        await expect(rangeMessage(page).whole).toHaveText('Pasted 2 prices');
         await expect(cell(page, 2, 1)).toHaveAttribute('data-draft', 'set');
         await expect(cell(page, 2, 1)).toContainText('2,000.00');
         await expect(cell(page, 3, 1)).toContainText('999.50');
@@ -550,9 +553,11 @@ test.describe('price editor', () => {
         await page.keyboard.press('ControlOrMeta+v');
         const message = rangeMessage(page);
         await expect(message.title).toHaveText('Pasted 3 prices');
-        await expect(message.notes).toContainText('2 cells were read-only');
-        await expect(message.notes).toContainText('1 value did not fit and was dropped');
-        await expect(message.notes).toContainText('1 value is not a price');
+        await expect(message.notes).toHaveText([
+            '2 cells were read-only',
+            '1 value did not fit and was dropped',
+            '1 value is not a price',
+        ]);
         await saveScreenshot(page, 'price-editor-paste');
 
         await expect(cell(page, unlisted - 2, 0)).toContainText('10.00');
@@ -565,16 +570,17 @@ test.describe('price editor', () => {
         // The same paste again changes nothing. Its message replaces the last one, notes included.
         await page.keyboard.press('ControlOrMeta+v');
         await expect(message.title).toHaveText('No prices changed');
-        await expect(message.notes).toContainText('2 cells were read-only');
-        await expect(message.notes).not.toContainText('not a price');
+        await expect(message.notes).toHaveText([
+            '2 cells were read-only',
+            '1 value did not fit and was dropped',
+        ]);
         await expect(grid(page).locator('[data-draft]')).toHaveCount(4);
 
         // Delete on a range of read-only cells changes nothing, and says why
         await cell(page, unlisted, 0).click();
         await page.keyboard.press('Shift+ArrowRight');
         await page.keyboard.press('Delete');
-        await expect(message.title).toHaveText('2 cells were read-only');
-        await expect(message.notes).toHaveCount(0);
+        await expect(message.whole).toHaveText('2 cells were read-only');
 
         await page.keyboard.press('ControlOrMeta+z');
         await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
