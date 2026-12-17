@@ -183,9 +183,9 @@ function ReviewButton({ editor, onReview }: Readonly<{ editor: PriceEditorSave; 
     return (
         <Button type="button" disabled={!count || editor.invalid > 0 || !!editor.progress} onClick={onReview}>
             {count ? (
-                <Plural value={count} one="Review # change" other="Review # changes" />
+                <Plural value={count} one="Review # price change" other="Review # price changes" />
             ) : (
-                <Trans>Review changes</Trans>
+                <Trans>Review price changes</Trans>
             )}
         </Button>
     );

@@ -173,11 +173,15 @@ function SaveLabel({ count, parts }: Readonly<{ count: number; parts: number }>)
     if (parts > 1) {
         return (
             <Trans>
-                Save {count} prices in {parts} parts
+                Save {count} price changes in {parts} parts
             </Trans>
         );
     }
-    return count ? <Plural value={count} one="Save # price" other="Save # prices" /> : <Trans>Save</Trans>;
+    return count ? (
+        <Plural value={count} one="Save # price change" other="Save # price changes" />
+    ) : (
+        <Trans>Save</Trans>
+    );
 }
 
 function ReviewSummary({ review, parts }: Readonly<{ review: PriceEditorReview; parts: number }>) {
