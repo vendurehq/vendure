@@ -242,12 +242,14 @@ describe('allowedPermissionsAt()', () => {
     });
 
     // These are limited only by their own tags. A new one needs a check that Store and Seller
-    // assignments may run the operation.
+    // assignments may run the operation. Both are Store readiness queries: `storeReadiness` checks
+    // each Store it reports on, and `storeReadinessMissingPrices` checks the Store of the Market and
+    // refuses a Seller context.
     it('lists the operations guarded by an aggregate alone', () => {
         const alone = listsWithAggregate
             .filter(list => list.every(p => aggregate.test(p)))
             .map(list => list.join(','));
 
-        expect(alone).toEqual(['ReadSettings']);
+        expect(alone).toEqual(['ReadSettings', 'ReadSettings']);
     });
 });
