@@ -22,7 +22,7 @@ const { query, useScope, useUserSettings, list, permissions } = vi.hoisted(() =>
     query: vi.fn(),
     useScope: vi.fn(),
     useUserSettings: vi.fn(),
-    list: { recordsDefaults: false, query: undefined as DocumentNode | undefined },
+    list: { recordsDefaults: false, mounts: 0, query: undefined as DocumentNode | undefined },
     permissions: { held: [] as string[] },
 }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
@@ -45,6 +45,9 @@ const one = { items: [{ id: '7' }], totalItems: 1 };
 function ListPage({ listQuery }: { listQuery: DocumentNode }) {
     list.query = listQuery;
     const navigate = useNavigate({ from: '/stores' });
+    useEffect(() => {
+        list.mounts += 1;
+    }, []);
     useEffect(() => {
         if (list.recordsDefaults) {
             void navigate({ search: (prev: object) => ({ ...prev, perPage: 10 }) as never, replace: true });
@@ -93,8 +96,25 @@ async function enter(path: string, { slowStore = false } = {}) {
             </QueryClientProvider>,
         );
     });
-    await act(() => new Promise<void>(resolve => setTimeout(resolve, 0)));
+    // The first load has ended when the router has a resolved location
+    await settle(() => expect(router.state.resolvedLocation).toBeDefined());
     return { history, router, container };
+}
+
+// Runs timers and renders inside act until the assertion holds. Every timer fires inside act, as in
+// a fixed wait, but the test goes on as soon as the outcome is there. A busy runner gets 5 seconds.
+async function settle(assertion: () => void) {
+    const deadline = Date.now() + 5000;
+    for (;;) {
+        await act(() => new Promise<void>(resolve => setTimeout(resolve, 5)));
+        try {
+            return assertion();
+        } catch (error) {
+            if (Date.now() > deadline) {
+                throw error;
+            }
+        }
+    }
 }
 
 describe('Stores navigation', () => {
@@ -107,12 +127,14 @@ describe('Stores navigation', () => {
         useUserSettings.mockReturnValue({ settingsReady: true, settings: {} });
         query.mockReset().mockResolvedValue({ stores: one });
         list.recordsDefaults = false;
+        list.mounts = 0;
         list.query = undefined;
         permissions.held = ['ReadStore', 'ReadSettings'];
     });
 
     it('replaces an ordinary visit for scoped staff so Back skips the redirect', async () => {
-        const { history } = await enter('/stores');
+        const { history, container } = await enter('/stores');
+        await settle(() => expect(container.textContent).toBe('Store'));
         expect(history.location.pathname).toBe('/stores/7');
         expect(history.length).toBe(2);
         await act(async () => history.back());
@@ -122,9 +144,19 @@ describe('Stores navigation', () => {
     it('keeps the redirect while the Store loads, before the list records its defaults', async () => {
         list.recordsDefaults = true;
         const { history, container } = await enter('/stores', { slowStore: true });
-        await act(() => new Promise<void>(resolve => setTimeout(resolve, 40)));
+        await settle(() => expect(container.textContent).toBe('Store'));
         expect(history.location.pathname).toBe('/stores/7');
-        expect(container.textContent).toBe('Store');
+        expect(list.mounts).toBe(0);
+    });
+
+    // Right after a client navigation the router's resolved location is still the previous page
+    it('redirects a client navigation to the Stores page', async () => {
+        list.recordsDefaults = true;
+        const { router, history, container } = await enter('/');
+        await act(async () => router.navigate({ to: '/stores' }));
+        await settle(() => expect(container.textContent).toBe('Store'));
+        expect(history.location.pathname).toBe('/stores/7');
+        expect(list.mounts).toBe(0);
     });
 
     it.each(['list=true', 'page=2', 'perPage=25', 'filters=[]', 'search=shop', 'sort=code'])(
@@ -167,14 +199,14 @@ describe('Stores navigation', () => {
         const { history, container } = await enter('/stores');
         expect(history.location.pathname).toBe('/stores');
         await act(async () => reject(new Error('Offline')));
-        await act(() => new Promise<void>(resolve => setTimeout(resolve, 0)));
-        expect(container.textContent).toBe('Store list');
+        await settle(() => expect(container.textContent).toBe('Store list'));
         expect(history.location.pathname).toBe('/stores');
     });
 
     it('rechecks the covered total before using a cached Store', async () => {
         query.mockResolvedValue({ stores: { items: [{ id: '7' }, { id: '8' }], totalItems: 2 } });
-        expect((await enter('/stores')).container.textContent).toBe('Store list');
+        const { container } = await enter('/stores');
+        await settle(() => expect(container.textContent).toBe('Store list'));
     });
 
     // The server refuses Store.defaultSalesChannel without ReadSettings or ReadSalesChannel in
