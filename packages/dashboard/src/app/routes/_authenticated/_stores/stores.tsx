@@ -36,12 +36,12 @@ function StoreListPage() {
     const { permissionsLoaded, hasPermissions } = usePermissions();
     // The router moves `location` as soon as a navigation starts, while this page is still
     // mounted. Deciding on it would mount the list during the redirect, and the list would
-    // replace the redirect when it records its default search. Use the resolved location.
+    // replace the redirect when it records its default search. Decide on the resolved location
+    // instead, and only once it is this page: it is not set before the first load ends, and right
+    // after a client navigation here it is still the previous page.
     const ordinaryEntry = useRouterState({
-        select: ({ location, resolvedLocation }) => {
-            const entry = resolvedLocation ?? location;
-            return /\/stores\/?$/.test(entry.pathname) && !entry.searchStr && !entry.hash;
-        },
+        select: ({ resolvedLocation: entry }) =>
+            entry && /\/stores\/?$/.test(entry.pathname) ? !entry.searchStr && !entry.hash : undefined,
     });
     const headers = useStoreListHeaders();
     const filters = settings.tableSettings?.['store-list']?.columnFilters;
@@ -61,7 +61,7 @@ function StoreListPage() {
         refetchOnMount: 'always',
         retry: false,
     });
-    if (ordinaryEntry && !ready) {
+    if (ordinaryEntry === undefined || (ordinaryEntry && !ready)) {
         return <LoadingState rows={2} />;
     }
     if (candidate) {
