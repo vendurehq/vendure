@@ -5,6 +5,9 @@
 
 export type OwnerKind = 'GLOBAL' | 'STORE' | 'SELLER';
 
+/** The most changes one `savePriceListEntryChanges` takes. The server rejects more. */
+export const MAX_ENTRY_CHANGES = 50;
+
 export interface PriceListOwner {
     kind: OwnerKind;
     storeId?: string | null;

@@ -32,7 +32,7 @@ import {
     savePriceListEntryChangesDocument,
     upsertPriceListEntriesDocument,
 } from '../../_price-lists/price-lists.graphql.js';
-import type { PriceListOwner } from '../../_price-lists/utils/price-list-input.js';
+import { MAX_ENTRY_CHANGES, type PriceListOwner } from '../../_price-lists/utils/price-list-input.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 import {
     allowsPercentage,
@@ -254,6 +254,14 @@ export function useVariantPriceEditor(
                             else saved.set(priceKey(row), row);
                         }
                         continue;
+                    }
+                    // The server saves all of these or none, and takes at most MAX_ENTRY_CHANGES.
+                    if (group.length > MAX_ENTRY_CHANGES) {
+                        const max = MAX_ENTRY_CHANGES;
+                        const count = group.length;
+                        throw new Error(
+                            t`Update can save at most ${max} prices at once, and you changed ${count}. Undo some changes, save, then make them again.`,
+                        );
                     }
                     const upserts = group.filter(row => !row.remove);
                     const removals = group.filter(row => row.remove);

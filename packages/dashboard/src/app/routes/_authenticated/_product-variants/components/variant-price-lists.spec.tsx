@@ -33,6 +33,7 @@ const { query, mutate, error, role, overrides } = vi.hoisted(() => ({
     overrides: [] as Override[],
     role: {
         global: true,
+        globalProducts: false,
         required: false,
         update: true,
         storeId: 'eu',
@@ -63,7 +64,8 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => ({
             role.productOnly
                 ? names.some(name => ['ReadProduct', 'UpdateProduct'].includes(name))
                 : role.update || names.some(name => name.startsWith('Read')),
-        hasGlobalPermissions: () => role.global,
+        hasGlobalPermissions: (names: string[]) =>
+            role.global || (role.globalProducts && names.includes('UpdateProduct')),
     }),
 }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
@@ -206,6 +208,7 @@ describe('variant price editor', () => {
         vi.resetAllMocks();
         Object.assign(role, {
             global: true,
+            globalProducts: false,
             required: false,
             update: true,
             storeId: 'eu',
@@ -445,7 +448,7 @@ describe('variant price editor', () => {
         expect(Object.values(headers)).toEqual(['eu']);
     });
 
-    // A change to two lists used to save one list and fail the other, leaving the variant half saved.
+    // All list prices of one Update go in one request, which saves all of them or none.
     it('saves the prices of several lists together, and keeps all of them as drafts when one fails', async () => {
         const entries = [entry(base, 10000), entry(local, 10900)];
         await render(entries, [base], [markets[1]]);
@@ -473,11 +476,63 @@ describe('variant price editor', () => {
         mutate.mockResolvedValueOnce(saved({ id: 'base-1', price: 12000 }, { id: 'at-1', price: 11000 }));
         await save();
         expect(mutate).toHaveBeenCalledTimes(2);
-        expect(mutate.mock.calls[1][1].input.upserts.map(({ priceListId }) => priceListId)).toEqual([
-            'base',
-            'at',
+        // The prices were read again and had not changed, so the retry expects the same entries.
+        expect(
+            mutate.mock.calls[1][1].input.upserts.map(({ priceListId, expected }) => [priceListId, expected]),
+        ).toEqual([
+            ['base', read('base-1', 10000)],
+            ['at', read('at-1', 10900)],
         ]);
         expect(editor.isDirty).toBe(false);
+    });
+
+    it('saves list prices and variant-only prices in two calls, so a failed list call keeps the variant price', async () => {
+        role.global = false;
+        role.globalProducts = true;
+        await render([entry(shared, 10000), entry(base, 9000)]);
+        for (const name of ['Default', 'Regular']) {
+            const section = screen.getByText(name).closest('section')!;
+            await act(async () => {
+                fireEvent.click(within(section).getByRole('button', { name: 'Edit shared price' }));
+            });
+        }
+        await enter(/Price for Default/, '120');
+        await enter(/Price for Regular/, '95');
+        mutate.mockImplementation(async document => {
+            if (document === updateProductVariantDocument) return {};
+            throw new Error('Server unavailable');
+        });
+        await save(false);
+        expect(mutate.mock.calls.map(([document]) => document)).toEqual([
+            updateProductVariantDocument,
+            savePriceListEntryChangesDocument,
+        ]);
+        expect(mutate.mock.calls[0][1].input.prices).toEqual([
+            { currencyCode: 'EUR', price: 12000, delete: false, customFields: undefined },
+        ]);
+        expect(screen.getByText(/Not saved. Server unavailable/)).toBeTruthy();
+        expect(screen.getAllByText(/Not saved/)).toHaveLength(1);
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '95');
+        expect(editor.isDirty).toBe(true);
+    });
+
+    it('does not send more list prices than one request takes', async () => {
+        const tiers = Array.from({ length: 51 }, (_, index) => entry(local, 10000, index + 1));
+        await render(tiers, []);
+        await act(async () => {
+            tiers.forEach((_, index) =>
+                editor.form.setValue(`rows.${index}.value`, '90', {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                }),
+            );
+        });
+        await save(false);
+        expect(mutate).not.toHaveBeenCalled();
+        expect(
+            screen.getAllByText(/Not saved. Update can save at most 50 prices at once, and you changed 51\./),
+        ).toHaveLength(51);
+        expect(editor.isDirty).toBe(true);
     });
 
     it('reads the prices again after someone else changed them, and retries the drafts against them', async () => {
