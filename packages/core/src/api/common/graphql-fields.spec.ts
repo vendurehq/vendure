@@ -23,7 +23,7 @@ function buildInfo(source: string, variableValues: Record<string, unknown> = {})
         doc.definitions
             .filter(d => d.kind === 'FragmentDefinition')
             .map(d => {
-                const f = d as FragmentDefinitionNode;
+                const f = d;
                 return [f.name.value, f];
             }),
     );

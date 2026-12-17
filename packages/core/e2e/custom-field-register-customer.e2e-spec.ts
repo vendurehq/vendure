@@ -22,7 +22,7 @@ const customConfig = mergeConfig(testConfig(), {
                 nullable: true,
                 validate: value => {
                     if (value !== 'valid') {
-                        return `The value ['${value as string}'] is not valid`;
+                        return `The value ['${value}'] is not valid`;
                     }
                 },
             },
@@ -33,7 +33,7 @@ const customConfig = mergeConfig(testConfig(), {
                 defaultValue: 'the-default',
             },
         ],
-    } as CustomFields,
+    },
 });
 
 const registerDocument = graphqlShop(`

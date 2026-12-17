@@ -21,6 +21,23 @@ generated: true
 }`}
 </GraphQLDoc>
 
+<a name="administratorinvitestatus"></a>
+
+## AdministratorInviteStatus
+
+<GraphQLDoc
+  type="enum"
+  typeName="AdministratorInviteStatus"
+  typeLinks={{}}
+>
+{`enum AdministratorInviteStatus {
+  """The invite link still works."""
+  PENDING
+  """The invite link has expired. Resend the invite to send a new one."""
+  EXPIRED
+}`}
+</GraphQLDoc>
+
 <a name="assettype"></a>
 
 ## AssetType
@@ -462,6 +479,8 @@ enum CustomFieldScope {
   MIME_TYPE_ERROR
   PASSWORD_RESET_TOKEN_INVALID_ERROR
   PASSWORD_RESET_TOKEN_EXPIRED_ERROR
+  ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR
+  ADMINISTRATOR_INVITE_TOKEN_EXPIRED_ERROR
   MISSING_PASSWORD_ERROR
   PASSWORD_VALIDATION_ERROR
   PASSWORD_ALREADY_SET_ERROR

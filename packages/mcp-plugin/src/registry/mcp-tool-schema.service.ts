@@ -206,11 +206,11 @@ export class McpToolSchemaService {
                 vendor: 'vendure-mcp',
                 validate,
                 jsonSchema: {
-                    input: () => wireJsonSchema as Record<string, unknown>,
-                    output: () => wireJsonSchema as Record<string, unknown>,
+                    input: () => wireJsonSchema,
+                    output: () => wireJsonSchema,
                 },
             },
-        } as StandardSchemaWithJSON;
+        };
     }
 
     /** Validates author input separately from the fields the registry adds. */

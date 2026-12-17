@@ -39,8 +39,8 @@ export function toTypeOrmFindOptions<T, O extends VendureFindManyOptions<T>>(
         }),
         ...(select !== undefined && {
             select: Array.isArray(select)
-                ? (findOptionsArrayToObject<T>(select) as FindOptionsSelect<T>)
+                ? (findOptionsArrayToObject<T>(select))
                 : select,
         }),
-    } as TypeOrmFindOptions<T, O>;
+    };
 }

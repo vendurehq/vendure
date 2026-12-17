@@ -1986,7 +1986,7 @@ describe('Custom field relations', () => {
             const result = await repository.findOne({
                 where: { id: 1 },
                 loadEagerRelations: false,
-                relations: { customFields: { single: true } } as any,
+                relations: { customFields: { single: true } },
             });
             expect((result?.customFields as any).singleId).toBe(3);
             expect((result?.customFields as any).single?.id).toBe(3);
