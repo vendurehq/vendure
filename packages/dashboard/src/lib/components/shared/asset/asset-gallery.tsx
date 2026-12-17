@@ -552,10 +552,10 @@ export function AssetGallery({
                                     onValueChange={next => onViewModeChange(next as AssetViewMode)}
                                     aria-label={t`View`}
                                 >
-                                    <SegmentedControlItem value="grid" aria-label={t`Grid view`}>
+                                    <SegmentedControlItem value="grid" iconOnly aria-label={t`Grid view`}>
                                         <LayoutGrid className="h-4 w-4" />
                                     </SegmentedControlItem>
-                                    <SegmentedControlItem value="list" aria-label={t`List view`}>
+                                    <SegmentedControlItem value="list" iconOnly aria-label={t`List view`}>
                                         <LayoutList className="h-4 w-4" />
                                     </SegmentedControlItem>
                                 </SegmentedControl>
