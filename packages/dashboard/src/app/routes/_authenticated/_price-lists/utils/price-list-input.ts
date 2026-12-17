@@ -143,6 +143,11 @@ export function toEntryInput(entry: PriceListEntryFormValue) {
 /** The code prefix of the global default lists, which no other global list may take. */
 export const GLOBAL_DEFAULT_CODE_PREFIX = 'default-';
 
+/** The code of the shared default list of a currency. */
+export function sharedDefaultCode(currencyCode: string) {
+    return GLOBAL_DEFAULT_CODE_PREFIX + currencyCode.toLowerCase();
+}
+
 /**
  * What the server lets a list set, by its kind. A base list (a Store's or a Seller's) always
  * applies: public, enabled, no Markets, no validity, priority 0 and no percentage. A global list
