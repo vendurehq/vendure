@@ -490,4 +490,98 @@ test.describe('price editor', () => {
         await dialog.getByRole('button', { name: 'Confirm' }).click();
         await expect(page).toHaveURL(/\/price-lists(\?|$)/);
     });
+
+    /** Puts text on the clipboard the way a spreadsheet does: copied from a text field. */
+    const copyToClipboard = async (page: Page, text: string) => {
+        await page.evaluate(value => {
+            const field = document.createElement('textarea');
+            field.dataset.e2eClipboard = '';
+            field.value = value;
+            document.body.append(field);
+            field.focus();
+            field.select();
+        }, text);
+        await page.keyboard.press('ControlOrMeta+c');
+        await page.evaluate(() => document.querySelector('[data-e2e-clipboard]')?.remove());
+    };
+    const toastOf = (page: Page, title: string) =>
+        page.locator('[data-sonner-toast]').filter({ hasText: title });
+
+    // OSS-2003 — Shift with an arrow spans a range; copy and paste move its prices, and undo takes the paste back in one step
+    test('copies a range and pastes it into other cells', async ({ page }) => {
+        await openVariants(page, [eurBaseId, contractId]);
+        await cell(page, 0, 0).click();
+        await page.keyboard.press('Shift+ArrowDown');
+        await expect(cell(page, 1, 0)).toHaveAttribute('aria-selected', 'true');
+        await expect(cell(page, 0, 0)).toBeFocused();
+        await saveScreenshot(page, 'price-editor-range');
+        await page.keyboard.press('ControlOrMeta+c');
+        await expect(cell(page, 0, 0)).toBeFocused();
+
+        await cell(page, 2, 1).click();
+        await expect(cell(page, 1, 0)).toHaveAttribute('aria-selected', 'false');
+        await page.keyboard.press('ControlOrMeta+v');
+        await expect(toastOf(page, 'Pasted 2 prices')).toBeVisible();
+        await expect(cell(page, 2, 1)).toHaveAttribute('data-draft', 'set');
+        await expect(cell(page, 2, 1)).toContainText('2,000.00');
+        await expect(cell(page, 3, 1)).toContainText('999.50');
+        await expect(cell(page, 2, 1)).toBeFocused();
+
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
+    });
+
+    // OSS-2003 — a paste skips read-only cells, drops what falls past the page and keeps what is not a price, and says so
+    test('pastes values from a spreadsheet, and says what it left out', async ({ page }) => {
+        // A variant that the Store does not list: its cells are read-only
+        const { variantId: unlistedId } = await fixtures.createProduct(`E2E editor unlisted ${suffix}`);
+        await page.goto(
+            `/price-lists/edit-prices?source=variants:${[...variantIds, unlistedId].join(',')}&lists=${eurBaseId},${contractId}`,
+        );
+        const unlisted = variantIds.length;
+        await expect(cell(page, unlisted, 0)).toHaveAttribute('data-cell-kind', 'notListed');
+
+        await copyToClipboard(page, '10\tabc\n0\t25%\n5\t6\t7\n');
+        await cell(page, unlisted - 2, 0).click();
+        await page.keyboard.press('ControlOrMeta+v');
+        const pasted = toastOf(page, 'Pasted 3 prices');
+        await expect(pasted).toContainText('2 cells were read-only');
+        await expect(pasted).toContainText('1 value did not fit and was dropped');
+        await expect(pasted).toContainText('1 value is not a price');
+        await saveScreenshot(page, 'price-editor-paste');
+
+        await expect(cell(page, unlisted - 2, 0)).toContainText('10.00');
+        await expect(cell(page, unlisted - 2, 1)).toHaveAttribute('aria-invalid', 'true');
+        await expect(cell(page, unlisted - 1, 0)).toContainText('0.00');
+        await expect(cell(page, unlisted - 1, 1)).toContainText('25% off');
+        await expect(cell(page, unlisted, 0)).not.toHaveAttribute('data-draft');
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(4);
+
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
+    });
+
+    // OSS-2003 — Ctrl+D fills the first row of a range down; Delete marks the stored prices of a range for removal
+    test('fills a price down a range, and removes the prices of a range', async ({ page }) => {
+        await openVariants(page, [eurBaseId, contractId]);
+        await cell(page, 0, 0).click();
+        await page.keyboard.press('Shift+ArrowDown');
+        await page.keyboard.press('Shift+ArrowDown');
+        await page.keyboard.press('ControlOrMeta+d');
+        await expect(cell(page, 1, 0)).toHaveAttribute('data-draft', 'set');
+        await expect(cell(page, 1, 0)).toContainText('2,000.00');
+        await expect(cell(page, 2, 0)).toContainText('2,000.00');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
+
+        // Shift and a click span the range. A cell without a stored price has nothing to remove.
+        await cell(page, 2, 0).click({ modifiers: ['Shift'] });
+        await expect(cell(page, 0, 0)).toBeFocused();
+        await page.keyboard.press('Delete');
+        await expect(cell(page, 0, 0)).toHaveAttribute('data-draft', 'remove');
+        await expect(cell(page, 1, 0)).toHaveAttribute('data-draft', 'remove');
+        await expect(cell(page, 2, 0)).not.toHaveAttribute('data-draft');
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
+    });
 });
