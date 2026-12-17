@@ -2026,10 +2026,15 @@ describe('Product resolver', () => {
                 const boxes = [
                     { sku: 'BOX-A', lengthMm: 400, widthMm: 300, heightMm: 200, packQty: 25 },
                     { sku: 'BOX-B', lengthMm: 410, widthMm: 305, heightMm: 205, packQty: 25 },
+                    { sku: 'BOX-F', lengthMm: 430, widthMm: 400, heightMm: 300, packQty: 20 },
                     { sku: 'BOX-C', lengthMm: 430, widthMm: 310, heightMm: 210, packQty: 25 },
                     { sku: 'BOX-D', lengthMm: 500, widthMm: 400, heightMm: 300, packQty: 20 },
+                    { sku: 'BOX-E', lengthMm: 455, widthMm: 333, heightMm: 222, packQty: 25 },
                 ];
                 let boxProductId: string;
+                let createdBoxes: Array<
+                    NonNullable<ResultOf<typeof createBoxVariantsDocument>['createProductVariants'][number]>
+                >;
                 const variantIdBySku = new Map<string, string>();
 
                 function boxVariantInput({ sku, ...customFields }: (typeof boxes)[number]) {
@@ -2058,33 +2063,31 @@ describe('Product resolver', () => {
                         },
                     });
                     boxProductId = createProduct.id;
-                });
 
-                it('stores the measurements of each variant in custom fields', async () => {
                     const { createProductVariants } = await adminClient.query(createBoxVariantsDocument, {
                         input: boxes.map(boxVariantInput),
                     });
-                    const created = createProductVariants.filter(notNullOrUndefined);
-
-                    for (const variant of created) {
+                    createdBoxes = createProductVariants.filter(notNullOrUndefined);
+                    for (const variant of createdBoxes) {
                         variantIdBySku.set(variant.sku, variant.id);
                     }
-                    expect(created.map(v => v.options)).toEqual([[], [], [], []]);
-                    expect(created.map(v => v.customFields)).toEqual(
+                });
+
+                it('stores the measurements of each variant in custom fields', () => {
+                    expect(createdBoxes.map(v => v.options)).toEqual(boxes.map(() => []));
+                    expect(createdBoxes.map(v => v.customFields)).toEqual(
                         boxes.map(({ sku, ...measurements }) => measurements),
                     );
                 });
 
                 it('adds a further size without creating any product options', async () => {
                     const { productOptions: before } = await adminClient.query(getProductOptionCountDocument);
-                    const extraBox = { sku: 'BOX-E', lengthMm: 455, widthMm: 333, heightMm: 222, packQty: 25 };
+                    const extraBox = { sku: 'BOX-G', lengthMm: 600, widthMm: 500, heightMm: 400, packQty: 10 };
 
                     const { createProductVariants } = await adminClient.query(createBoxVariantsDocument, {
                         input: [boxVariantInput(extraBox)],
                     });
-                    for (const variant of createProductVariants.filter(notNullOrUndefined)) {
-                        variantIdBySku.set(variant.sku, variant.id);
-                    }
+                    expect(createProductVariants.map(v => v?.sku)).toEqual(['BOX-G']);
 
                     const { productOptions: after } = await adminClient.query(getProductOptionCountDocument);
                     expect(after.totalItems).toBe(before.totalItems);
@@ -2118,7 +2121,11 @@ describe('Product resolver', () => {
                         slug: 'folding-box',
                         options: {
                             filter: { lengthMm: { gte: 420 }, widthMm: { gte: 300 }, heightMm: { gte: 200 } },
-                            sort: { lengthMm: SortOrder.ASC },
+                            sort: {
+                                lengthMm: SortOrder.ASC,
+                                widthMm: SortOrder.ASC,
+                                heightMm: SortOrder.ASC,
+                            },
                             take: 1,
                         },
                     });
@@ -2129,8 +2136,11 @@ describe('Product resolver', () => {
                 it('adds a chosen variant to the order by its id', async () => {
                     await shopClient.asAnonymousUser();
                     const boxCId = variantIdBySku.get('BOX-C');
+                    if (!boxCId) {
+                        throw new Error('BOX-C was not created');
+                    }
                     const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
-                        productVariantId: boxCId ?? '',
+                        productVariantId: boxCId,
                         quantity: 2,
                     });
                     orderGuard.assertSuccess(addItemToOrder);

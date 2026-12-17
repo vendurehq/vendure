@@ -105,7 +105,7 @@ With no options to tell the variants apart, the name and the SKU are what an adm
 
 ## Listing the variants in the storefront
 
-The custom fields appear on the `ProductVariant` type in the Shop API. To build a table of sizes, query the product's `variantList` and sort it by one of the fields:
+The custom fields appear on the `ProductVariant` type in the Shop API. To build a table of sizes, query the product's `variantList` and sort it by one of the fields. Here `folding-box-400-500` is the slug of the example product:
 
 ```graphql title="Shop API"
 query {
@@ -157,9 +157,9 @@ query {
 
 The same filters work on the `productVariants` query in the Admin API.
 
-## Finding the smallest variant that fits
+## Finding a variant that fits
 
-A configurator can let the customer type in the size they need, then look up a matching variant. To find the smallest box that holds an item of 420 x 300 x 200 mm, filter for variants that are at least that large, sort them, and take the first one:
+A configurator can let the customer type in the size they need, then look up a matching variant. To find a box that holds an item of 420 x 300 x 200 mm, filter for variants that are at least that large, sort them by their measurements, and take the first one:
 
 ```graphql title="Shop API"
 query {
@@ -171,7 +171,7 @@ query {
                     widthMm: { gte: 300 }
                     heightMm: { gte: 200 }
                 }
-                sort: { lengthMm: ASC }
+                sort: { lengthMm: ASC, widthMm: ASC, heightMm: ASC } # [!code highlight]
                 take: 1 # [!code highlight]
             }
         ) {
@@ -184,13 +184,13 @@ query {
 }
 ```
 
-This returns the shortest variant that fits. If you need the closest match in any direction, fetch the candidates and compare them in your storefront code.
+This orders the variants that fit by length first, then by width, then by height. It does not find the variant with the smallest volume. Vendure applies the sort fields in the order your config defines the custom fields, not the order you write them in the query. If you need the closest match in any direction, fetch the candidates and compare them in your storefront code.
 
 ## Telling the variants apart
 
 Without options, the variant name is the only text that tells one box from another in the Dashboard tables, on order lines and in `search` results. Custom fields do not appear there by default.
 
-- Put the measurements in each variant name, for example "Folding box 430 x 310 x 210". The `DefaultSearchPlugin` indexes the name, so a search for `430` then finds that variant.
+- Put the measurements in each variant name, for example "Folding box 430 x 310 x 210". The `DefaultSearchPlugin` indexes the name, so a search for `430` then finds that variant. With `groupByProduct: true`, the `search` query returns the product instead.
 - In the Dashboard, the **Simple product** button names its variant after the product. Rename it on the variant page before you add more sizes.
 - The **Add variant** dialog asks for a name, SKU, price and stock level only. Open the new variant afterwards to fill in its measurements.
 - The variant tables hide custom field columns by default. Administrators can turn them on in the table settings menu.
