@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+
+import { getStoreSearchScope, validateStoreSearch } from './store-search.js';
+
+// OSS-2005 — a page of an order or a customer reads its record in the Store of its link
+describe('validateStoreSearch', () => {
+    it('keeps a Store ID', () => {
+        expect(validateStoreSearch({ store: '2' })).toEqual({ store: '2' });
+        expect(validateStoreSearch({ store: 'a1b2' })).toEqual({ store: 'a1b2' });
+    });
+
+    it('keeps a numeric Store ID, which the router parses to a number', () => {
+        expect(validateStoreSearch({ store: 2 })).toEqual({ store: '2' });
+    });
+
+    it('drops an empty or malformed Store', () => {
+        expect(validateStoreSearch({ store: '' })).toEqual({});
+        expect(validateStoreSearch({ store: { id: '2' } })).toEqual({});
+        expect(validateStoreSearch({})).toEqual({});
+    });
+});
+
+describe('getStoreSearchScope', () => {
+    it('is the Store of the search param', () => {
+        expect(getStoreSearchScope('2')).toEqual({ kind: 'STORE', storeId: '2' });
+    });
+
+    it('is undefined without a Store, so the page uses the Dashboard scope', () => {
+        expect(getStoreSearchScope(undefined)).toBeUndefined();
+    });
+});
