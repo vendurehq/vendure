@@ -277,6 +277,8 @@ test.describe("Shipping method test in the method's Store", () => {
             await expect(testSheet.getByText('Shipping method is eligible for this order')).toBeVisible({
                 timeout: 10_000,
             });
+            // A run collapses the order and address sections
+            await expect(testSheet.getByText('Full Name')).toBeHidden();
             await saveScreenshot(page, 'oss-2005-3e-shipping-test-in-method-store');
         });
     });
