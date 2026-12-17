@@ -230,6 +230,7 @@ function StoreGroup({
                     {rows.map(row => (
                         <AvailabilityListRow
                             key={row.key}
+                            testId={rowTestId(store, row, rows)}
                             row={row}
                             store={store}
                             variantId={variantId}
@@ -318,12 +319,31 @@ function MorePages({ store, variantId }: Readonly<{ store: AvailabilityStore; va
     );
 }
 
+// A Market whose sales channels give different answers has a row for each answer, so the test id
+// of each of its rows names the sales channels of the row too.
+function rowTestId(store: AvailabilityStore, row: AvailabilityRow, rows: AvailabilityRow[]) {
+    const { market } = row;
+    if (!market) {
+        return `availability-no-market-${store.code}`;
+    }
+    const split = rows.filter(other => other.market?.id === market.id).length > 1;
+    const channels = split ? row.channels.map(channel => `-${channel.code}`).join('') : '';
+    return `availability-row-${store.code}-${market.code}${channels}`;
+}
+
 function AvailabilityListRow({
+    testId,
     row,
     store,
     variantId,
     productId,
-}: Readonly<{ row: AvailabilityRow; store: AvailabilityStore; variantId: string; productId: string }>) {
+}: Readonly<{
+    testId: string;
+    row: AvailabilityRow;
+    store: AvailabilityStore;
+    variantId: string;
+    productId: string;
+}>) {
     const { t } = useLingui();
     const reason = row.outcome.kind === 'reason' ? row.outcome.reason : undefined;
     const channelCodes = row.channels.map(channel => channel.code).join(', ');
@@ -334,11 +354,7 @@ function AvailabilityListRow({
             : row.market.currencyCode
         : undefined;
     return (
-        <ListRow
-            className={SENTENCE_ROW}
-            data-testid={`availability-row-${store.code}-${row.market?.code ?? 'store'}`}
-            data-outcome={reason ?? row.outcome.kind}
-        >
+        <ListRow className={SENTENCE_ROW} data-testid={testId} data-outcome={reason ?? row.outcome.kind}>
             <ListRowContent>
                 <ListRowTitle>{row.market?.code ?? t`All Markets`}</ListRowTitle>
                 {meta && <ListRowMeta className="whitespace-normal">{meta}</ListRowMeta>}
