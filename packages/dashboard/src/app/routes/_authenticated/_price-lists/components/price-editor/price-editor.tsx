@@ -58,7 +58,7 @@ export function PriceEditor({
     const { formatNumber } = useLocalFormat();
     const formatRange = data.pagesByEntry
         ? ({ start, end, total }: { start: number; end: number; total: number }) => {
-              const [from, to, of] = [start, end, total].map(formatNumber);
+              const [from, to, of] = [start, end, total].map(value => formatNumber(value));
               return t`Prices ${from}–${to} of ${of}`;
           }
         : undefined;
