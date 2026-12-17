@@ -13,7 +13,7 @@ import { uiConfig } from 'virtual:vendure-ui-config';
 
 import { createProductVariantsDocument } from '../products.graphql.js';
 
-type CreateProductVariantInput = VariablesOf<typeof createProductVariantsDocument>['input'][number];
+export type CreateProductVariantInput = VariablesOf<typeof createProductVariantsDocument>['input'][number];
 
 const variantOwnerDocument = graphql(`
     query VariantOwner($productId: ID!) {

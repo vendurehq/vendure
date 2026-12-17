@@ -5,7 +5,6 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { TableCell } from '@/vdb/components/ui/table.js';
-import { VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { DashboardScope, useScope } from '@/vdb/hooks/use-scope.js';
@@ -18,12 +17,14 @@ import { Control, Controller, useFormContext } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { StorePicker } from '../../../../common/settings-store/store-picker.js';
-import { createProductVariantsDocument } from '../products.graphql.js';
 import { GeneratedVariant } from '../utils/variant-combinations.js';
 
-import { useVariantPricing, type VariantPricing } from './use-variant-pricing.js';
+import {
+    type CreateProductVariantInput,
+    useVariantPricing,
+    type VariantPricing,
+} from './use-variant-pricing.js';
 
-type CreateProductVariantInput = VariablesOf<typeof createProductVariantsDocument>['input'][number];
 export type VariantTranslationLanguageCode = NonNullable<
     CreateProductVariantInput['translations']
 >[number]['languageCode'];
