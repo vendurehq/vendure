@@ -38,9 +38,11 @@ import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchang
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useMarketPicker } from '@/vdb/hooks/use-market-picker.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -50,6 +52,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { canPickScopeStore, ScopeStorePicker } from '../../../common/settings-store/scope-store-picker.js';
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 import { useVariantPricesSettled } from '../_price-lists/hooks/use-variant-price-lists.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
@@ -103,6 +108,7 @@ const pendingSkeleton: DetailPageSkeletonLayout = {
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants_/$id')({
     component: ProductVariantDetailPage,
+    ...storeSearchRouteOptions,
     staticData: {
         // OSS-1725: the trail while the variant loads. The breadcrumb of the loader fills in
         // the product and the variant.
@@ -114,6 +120,7 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
     },
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: () =>
             addCustomFields(productVariantDetailDocument, {
                 includeNestedFragments: ['ProductVariantPrice'],
@@ -140,8 +147,22 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
 
 type PriceInput = NonNullable<VariablesOf<typeof updateProductVariantDocument>['input']['prices']>[number];
 
+/**
+ * The variant page runs in the Store of its `store` search param, which its Store picker sets: the
+ * prices, stock, Store listings and availability are that Store's. Without one, the page works in
+ * the Dashboard's scope.
+ */
 function ProductVariantDetailPage() {
+    return (
+        <StoreSearchScope>
+            <ProductVariantPage />
+        </StoreSearchScope>
+    );
+}
+
+function ProductVariantPage() {
     const { id } = Route.useParams();
+    const { store } = Route.useSearch();
     // The price editor is in the Price and tax card, and its height depends on the prices.
     // Keep the skeleton until they load, so the cards below do not move when they arrive.
     // Once drawn, the page stays: a later reload of the prices shows in the editor.
@@ -153,7 +174,8 @@ function ProductVariantDetailPage() {
     if (!pricesSettled && drawn !== id) {
         return <DetailPageSkeleton layout={pendingSkeleton} />;
     }
-    return <ProductVariantForm key={id} />;
+    // Another Store is another form: its prices, stock and drafts
+    return <ProductVariantForm key={`${id}:${store ?? ''}`} />;
 }
 
 function ProductVariantForm() {
@@ -161,7 +183,7 @@ function ProductVariantForm() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { isGlobal, store, market, isLoading: isScopeLoading } = useScope();
+    const { isGlobal, store, market, scope, coverage, isLoading: isScopeLoading } = useScope();
     const { markets } = useMarketPicker();
     const { hasPermissions } = usePermissions();
     // Inline option creation calls createProductOption, which requires create permissions
@@ -169,9 +191,12 @@ function ProductVariantForm() {
     const canUpdateVariant = hasPermissions(['UpdateProduct', 'UpdateCatalog']);
     const canCreateOptions = hasPermissions(['CreateProduct', 'CreateCatalog']);
 
+    // The stock locations of the page's Store
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
     const { data: stockLocationsData } = useQuery({
-        queryKey: ['stockLocations'],
-        queryFn: () => api.query(stockLocationsQueryDocument, {}),
+        queryKey: ['stockLocations', localQueryKey],
+        queryFn: () => scopedApi.query(stockLocationsQueryDocument, {}),
     });
 
     // Free-text value per option group (the source of truth for the option comboboxes).
@@ -698,6 +723,11 @@ function ProductVariantForm() {
                 {creatingNewEntity ? <Trans>New product variant</Trans> : (entity?.name ?? '')}
             </PageTitle>
             <PageActionBar>
+                {canPickScopeStore(scope, coverage) ? (
+                    <ActionBarItem itemId="store-picker">
+                        <ScopeStorePicker />
+                    </ActionBarItem>
+                ) : null}
                 <ActionBarItem
                     itemId="save-button"
                     requiresPermission={

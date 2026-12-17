@@ -1,8 +1,8 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
-import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 
@@ -47,6 +47,8 @@ export function VariantPriceDetail({
 }: VariantPriceDetailProps) {
     const { t } = useLingui();
     const { market, store, scope, isLoading: scopeLoading } = useScope();
+    // The tax rates of the page's Market, such as the Market of the variant page's Store
+    const scopedApi = useScopedApi();
 
     const activeMarket = market ?? store?.defaultMarket;
     const matchesMarket =
@@ -63,7 +65,7 @@ export function VariantPriceDetail({
         enabled: !scopeLoading && matchesMarket,
         // A scope change must not reuse the previous Market's rates while loading.
         placeholderData: undefined,
-        queryFn: () => api.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
+        queryFn: () => scopedApi.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
     });
 
     if (scopeLoading || (matchesMarket && isPending)) {
