@@ -8,6 +8,8 @@ import { getInputComponent } from '@/vdb/framework/extension-api/input-component
 import { CustomFormComponent } from '@/vdb/framework/form-engine/custom-form-component.js';
 import { ConfigurableFieldDef } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { toRelationIdValue } from '@/vdb/framework/form-engine/relation-id-value.js';
+import { useTranslatedFieldInPageBlock } from '@/vdb/framework/layout-engine/page-block-provider.js';
+import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
@@ -55,6 +57,10 @@ export function CustomFieldsForm({
     const control = formControl as Control<any>;
     const { t } = useLingui();
     const customFields = useCustomFieldConfig(entityType);
+    // A tab that is not open unmounts its fields, so the block keeps its language select for them here
+    useTranslatedFieldInPageBlock(
+        customFields?.some(field => field.type === 'localeString' || field.type === 'localeText') ?? false,
+    );
 
     const getCustomFieldBaseName = (fieldDef: CustomFieldConfig) => {
         if (fieldDef.type !== 'relation') {
@@ -244,8 +250,10 @@ function CustomFieldItem({
     disabled,
 }: Readonly<CustomFieldItemProps>) {
     const {
-        settings: { displayLanguage, contentLanguage },
+        settings: { displayLanguage },
     } = useUserSettings();
+    // The page's content language, whose translation the locale fields edit
+    const { contentLanguage } = useContentLanguages();
     const { market, store } = useScope();
     const { watch } = useFormContext();
     const translations = watch('translations');
