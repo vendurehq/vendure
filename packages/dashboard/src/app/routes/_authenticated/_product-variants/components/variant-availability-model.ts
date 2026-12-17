@@ -54,13 +54,17 @@ export interface PreviewResult {
  * What the row says. `purchasable` and `unknown` come straight from the preview, as does every
  * server reason. `paused` is the server's NOT_LISTED in a Store whose listing of the variant is
  * paused, so the fix is to resume it. The others are about the Store's setup: no sales channel
- * sells into the Market, or the Store has no Market the administrator can read. A Market that no
- * loaded sales channel sells into is `unknown` with the cause `sales-channels-not-loaded` when
- * the Store has more sales channels than were loaded, since one of those may sell into it.
+ * sells into the Market, or the Store has no Market the administrator can read.
+ *
+ * An `unknown` outcome names its cause when one is known. `price-calculation` is the server's
+ * UNKNOWN status: it could not simulate the configured price calculation. A Market that no loaded
+ * sales channel sells into is `sales-channels-not-loaded` when the Store has more sales channels
+ * than were loaded, since one of those may sell into it. Without a cause, the preview gave no
+ * answer, or an answer without a reason.
  */
 export type AvailabilityOutcome =
     | { kind: 'purchasable' }
-    | { kind: 'unknown'; cause?: 'sales-channels-not-loaded' }
+    | { kind: 'unknown'; cause?: 'price-calculation' | 'sales-channels-not-loaded' }
     | { kind: 'paused' }
     | { kind: 'reason'; reason: NotPurchasableReason }
     | { kind: 'no-sales-channel' }
@@ -133,12 +137,7 @@ export function availabilityRows(store: AvailabilityStore, results: PreviewResul
         for (const channel of channels) {
             const result = results.find(r => r.marketId === market.id && r.salesChannelId === channel.id);
             const outcome = toOutcome(store, result);
-            const id =
-                outcome.kind === 'reason' && outcome.reason === 'NOT_IN_SALES_CHANNEL'
-                    ? `${outcome.reason}:${channel.id}`
-                    : outcome.kind === 'reason'
-                      ? outcome.reason
-                      : outcome.kind;
+            const id = groupId(outcome, channel);
             const row = groups.get(id) ?? { key: `${market.id}:${id}`, market, channels: [], outcome };
             row.channels.push(channel);
             groups.set(id, row);
@@ -148,9 +147,27 @@ export function availabilityRows(store: AvailabilityStore, results: PreviewResul
     return rows;
 }
 
+// The sales channels of a Market that share an answer share a row. A sales channel that does not
+// offer the variant has a row of its own, since each has its own fix.
+function groupId(outcome: AvailabilityOutcome, channel: AvailabilityChannel) {
+    switch (outcome.kind) {
+        case 'reason':
+            return outcome.reason === 'NOT_IN_SALES_CHANNEL'
+                ? `${outcome.reason}:${channel.id}`
+                : outcome.reason;
+        case 'unknown':
+            return `unknown:${outcome.cause ?? ''}`;
+        default:
+            return outcome.kind;
+    }
+}
+
 function toOutcome(store: AvailabilityStore, result: PreviewResult | undefined): AvailabilityOutcome {
     const current = result?.current;
-    if (!current || current.status === 'UNKNOWN' || current.isPurchasable == null) {
+    if (current?.status === 'UNKNOWN') {
+        return { kind: 'unknown', cause: 'price-calculation' };
+    }
+    if (!current || current.isPurchasable == null) {
         return { kind: 'unknown' };
     }
     if (current.isPurchasable) {

@@ -144,6 +144,37 @@ describe('availabilityRows', () => {
         expect(rows.map(row => row.outcome.kind)).toEqual(['unknown', 'unknown']);
     });
 
+    // NGL-3: only a result with the UNKNOWN status blames the price calculation
+    it('blames the price calculation only for an UNKNOWN status, and a missing answer for nothing', () => {
+        const eu = store({
+            markets: { items: [market('fr'), market('ch', 'CHF'), market('at')], totalItems: 3 },
+        });
+        const rows = availabilityRows(eu, [
+            result('fr', 'web', { status: 'UNKNOWN', isPurchasable: null }),
+            result('ch', 'web', { status: 'PRICED', isPurchasable: null }),
+        ]);
+        expect(rows.map(row => [row.market?.code, row.outcome])).toEqual([
+            ['fr', { kind: 'unknown', cause: 'price-calculation' }],
+            ['ch', { kind: 'unknown' }],
+            ['at', { kind: 'unknown' }],
+        ]);
+    });
+
+    it('does not join two unknown answers that have different causes', () => {
+        const eu = store({
+            markets: { items: [market('fr')], totalItems: 1 },
+            salesChannels: { items: [channel('web', [], true), channel('app')], totalItems: 2 },
+        });
+        const rows = availabilityRows(eu, [
+            result('fr', 'web', { status: 'UNKNOWN', isPurchasable: null }),
+            result('fr', 'app', { status: 'PRICED', isPurchasable: null }),
+        ]);
+        expect(rows.map(row => [row.channels.map(c => c.code), row.outcome])).toEqual([
+            [['web'], { kind: 'unknown', cause: 'price-calculation' }],
+            [['app'], { kind: 'unknown' }],
+        ]);
+    });
+
     it('shows one row for a Store that has no Market', () => {
         expect(
             availabilityRows(store({ markets: { items: [], totalItems: 0 } }), []).map(row => row.outcome),
