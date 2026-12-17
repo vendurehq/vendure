@@ -2,7 +2,8 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Promotions require ConfigurableOperationMultiSelectors for conditions and actions.
 // We use the simplest built-in operations:
@@ -274,6 +275,124 @@ test.describe('Promotion product picker across scopes', () => {
             }
         } finally {
             await fixtures.cleanUp();
+        }
+    });
+});
+
+// OSS-2005 — a global administrator picks the owner of a new Promotion on its page, not in the sidebar
+test.describe('The owner of a new Promotion', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    const stamp = Date.now();
+    const storeCode = `e2e-promo-owner-${stamp}`;
+    const sellerName = `E2E Promo Owner Seller ${stamp}`;
+    let fixtures: ScopeFixtures;
+    let storeId: string;
+    let sellerId: string;
+    const promotionIds: string[] = [];
+
+    const detailPage = (page: Page) =>
+        new BaseDetailPage(page, {
+            newPath: '/promotions/new',
+            pathPrefix: '/promotions/',
+            newTitle: 'New promotion',
+        });
+
+    async function fillPromotion(page: Page, name: string) {
+        const dp = detailPage(page);
+        await dp.gotoNew();
+        await dp.expectNewPageLoaded();
+        await dp.fillInput('Name', name);
+        await page.getByRole('button', { name: 'Add condition' }).click();
+        await page.getByRole('menuitem', { name: /order total is greater than/ }).click();
+        await page.getByRole('button', { name: 'Add action' }).click();
+        await page.getByRole('menuitem', { name: /Free shipping/ }).click();
+        return dp;
+    }
+
+    async function ownerOf(id: string) {
+        const { promotion } = await fixtures.gql(
+            `query ($id: ID!) { promotion(id: $id) { owner { kind storeId sellerId } } }`,
+            { id },
+        );
+        return promotion.owner;
+    }
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        storeId = await fixtures.createStore(storeCode);
+        sellerId = await fixtures.createSeller(sellerName);
+    });
+
+    test.afterAll(async () => {
+        if (promotionIds.length) {
+            await fixtures.gql(`mutation ($ids: [ID!]!) { deletePromotions(ids: $ids) { result } }`, {
+                ids: promotionIds,
+            });
+        }
+        await fixtures.cleanUp();
+    });
+
+    test('creates a Promotion in the Store picked', async ({ page }) => {
+        await startInAllStores(page);
+        const dp = await fillPromotion(page, `E2E Store-owned promotion ${stamp}`);
+
+        // With several Stores, Create waits for one
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
+        await expect(dp.createButton).toBeDisabled();
+        await saveScreenshot(page, 'oss-2005-3a-promotion-owner-store-pending');
+
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
+        await saveScreenshot(page, 'oss-2005-3a-promotion-owner-store-picked');
+
+        await dp.clickCreate();
+        await dp.expectSuccessToast(/Successfully created promotion/);
+        await dp.expectNavigatedToExisting();
+        const id = page.url().split('/').pop() as string;
+        promotionIds.push(id);
+        expect(await ownerOf(id)).toEqual({ kind: 'STORE', storeId, sellerId: null });
+    });
+
+    test('creates a Seller-owned Promotion', async ({ page }) => {
+        await startInAllStores(page);
+        const dp = await fillPromotion(page, `E2E Seller-owned promotion ${stamp}`);
+
+        await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveText(
+            'Pick a Seller to create this for.',
+        );
+        await expect(dp.createButton).toBeDisabled();
+        await saveScreenshot(page, 'oss-2005-3a-promotion-owner-seller-pending');
+
+        await page.getByRole('combobox', { name: 'Select Sellers' }).click();
+        await page.getByRole('option', { name: sellerName, exact: true }).click();
+        await expect(page.getByTestId('role-owner-picked')).toHaveText(sellerName);
+
+        await dp.clickCreate();
+        await dp.expectSuccessToast(/Successfully created promotion/);
+        await dp.expectNavigatedToExisting();
+        const id = page.url().split('/').pop() as string;
+        promotionIds.push(id);
+        expect(await ownerOf(id)).toEqual({ kind: 'SELLER', storeId: null, sellerId });
+    });
+
+    test('offers no owner to an administrator of one Store', async ({ browser }) => {
+        const email = await fixtures.createAdministratorWithRole(
+            `e2e-promo-owner-store-${stamp}`,
+            ['ReadPromotion', 'CreatePromotion', 'UpdatePromotion', 'ReadCatalog', 'ReadSettings'],
+            { kind: 'STORE', storeId },
+        );
+        const { page, close } = await fixtures.signIn(browser, email);
+        try {
+            const dp = await fillPromotion(page, `E2E Store admin promotion ${stamp}`);
+            await expect(page.getByTestId('role-owner-picker')).toHaveCount(0);
+            await expect(dp.createButton).toBeEnabled();
+            await saveScreenshot(page, 'oss-2005-3a-promotion-store-admin');
+        } finally {
+            await close();
         }
     });
 });

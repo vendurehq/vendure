@@ -2,6 +2,8 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 
 // `search()` returns on any admin-api 200, not on the filtered list. Another response can arrive first,
 // while the table still shows every payment method. Wait for the one filtered row before a bulk
@@ -206,5 +208,63 @@ test.describe('Payment method eligibility checker', () => {
         await expectOnlyRow(lp, renamedName);
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
+    });
+});
+
+// OSS-2005 — a global administrator picks the Store of a new payment method on its page
+test.describe('The Store of a new payment method', () => {
+    const stamp = Date.now();
+    const storeCode = `e2e-payment-owner-${stamp}`;
+    let fixtures: ScopeFixtures;
+    let storeId: string;
+    let paymentMethodId: string | undefined;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        storeId = await fixtures.createStore(storeCode);
+    });
+
+    test.afterAll(async () => {
+        if (paymentMethodId) {
+            await fixtures.gql(
+                `mutation ($id: ID!) { deletePaymentMethod(id: $id, force: true) { result } }`,
+                { id: paymentMethodId },
+                storeCode,
+            );
+        }
+        await fixtures.cleanUp();
+    });
+
+    test('creates a payment method in the Store picked', async ({ page }) => {
+        await startInAllStores(page);
+        const dp = new BaseDetailPage(page, {
+            newPath: '/payment-methods/new',
+            pathPrefix: '/payment-methods/',
+            newTitle: 'New payment method',
+        });
+        await dp.gotoNew();
+        await dp.expectNewPageLoaded();
+        await dp.fillInput('Name', `E2E Store payment ${stamp}`);
+        await dp.fillInput('Code', `e2e-store-payment-${stamp}`);
+        await page.getByRole('button', { name: 'Select Payment Handler' }).click();
+        await page.getByRole('menuitem', { name: /dummy payment/i }).click();
+
+        // A payment method is always owned by a Store, so only the Store is asked for
+        await expect(page.getByRole('combobox', { name: 'Owner' })).toHaveCount(0);
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
+        await expect(dp.createButton).toBeDisabled();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await saveScreenshot(page, 'oss-2005-3a-payment-method-owner-store-picked');
+
+        await dp.clickCreate();
+        await dp.expectSuccessToast(/Successfully created payment method/);
+        await dp.expectNavigatedToExisting();
+        paymentMethodId = page.url().split('/').pop() as string;
+        const { paymentMethod } = await fixtures.gql(
+            `query ($id: ID!) { paymentMethod(id: $id) { owner { kind storeId } } }`,
+            { id: paymentMethodId },
+        );
+        expect(paymentMethod.owner).toEqual({ kind: 'STORE', storeId });
     });
 });
