@@ -2,6 +2,9 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
+import { withOwnSession } from '../../utils/own-session.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 createCrudTestSuite({
@@ -279,4 +282,53 @@ test('should not add history entries when the customer list mounts', async ({ pa
     // One "back" leaves the list, because opening it added a single entry.
     await page.goBack();
     await expect(page).toHaveURL(homeUrl);
+});
+
+// OSS-2005 — a global administrator picks the Store of a new customer on its page, not in the sidebar
+test('should create a new customer in the Store picked on its page', async ({ browser }) => {
+    const stamp = Date.now();
+    const storeCode = `e2e-new-customer-store-${stamp}`;
+    const emailAddress = `new-customer-store-${stamp}@example.com`;
+    const fixtures = await ScopeFixtures.open(browser);
+    try {
+        const storeId = await fixtures.createStore(storeCode);
+        // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            await page.goto('/customers/new');
+            await page.getByLabel('First name').fill('Store');
+            await page.getByLabel('Last name').fill('Picked');
+            await page.getByLabel('Email address').fill(emailAddress);
+            // With several Stores, Create waits for one
+            await expect(page.getByTestId('new-entity-owner-note')).toHaveText(
+                'Pick a Store to create this in.',
+            );
+            await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
+
+            await page.getByRole('combobox', { name: 'Select Stores' }).click();
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+            await expect(page.getByRole('option', { name: storeCode, exact: true })).toBeHidden();
+            await saveScreenshot(page, 'oss-2005-3c-new-customer-store-picked');
+
+            await page.getByRole('button', { name: 'Create' }).click();
+            await expect(page.getByText('Successfully created customer')).toBeVisible();
+            await expect(page.getByRole('heading', { name: 'Store Picked' })).toBeVisible();
+            await expect(page).toHaveURL(new RegExp(`[?&]store=(%22)?${storeId}(%22)?(&|$)`));
+        });
+        // The customer is linked to the Store picked
+        const { customers } = await fixtures.gql(
+            `query ($email: String!) { customers(options: { filter: { emailAddress: { eq: $email } } }) { items { id } } }`,
+            { email: emailAddress },
+            storeCode,
+        );
+        expect(customers.items).toHaveLength(1);
+        await fixtures.gql(
+            `mutation ($id: ID!) { deleteCustomer(id: $id) { result } }`,
+            { id: customers.items[0].id },
+            storeCode,
+        );
+    } finally {
+        await fixtures.cleanUp();
+    }
 });
