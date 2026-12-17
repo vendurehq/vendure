@@ -5103,6 +5103,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "{successCount} attributi rimossi dal canale con successo"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "Da {minQuantity}"
@@ -8831,6 +8832,7 @@ msgid "View deleted successfully"
 msgstr "Vista eliminata con successo"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9188,6 +9190,10 @@ msgstr "Acquirente, quantità e canale di vendita della stima"
 msgid "Every 60 seconds"
 msgstr "Ogni 60 secondi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "This variant has more prices than the page reads. Open the variant to see them."
+msgstr "Questa variante ha più prezzi di quanti la pagina ne legga. Apri la variante per vederli."
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "Impossibile aggiornare gruppo clienti"
@@ -9416,6 +9422,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Buyers get a price"
 msgstr "Gli acquirenti ottengono un prezzo"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, buyers get the next list that applies."
+msgstr "Salvato dalla quantità {minQuantity}. Al di sotto, gli acquirenti ottengono il listino successivo applicabile."
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9799,6 +9809,10 @@ msgstr "Impossibile convertire vista globale in vista personale"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "The result of the job"
 msgstr "Il risultato del lavoro"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, this base list has no price to fall back to."
+msgstr "Salvato dalla quantità {minQuantity}. Al di sotto, questo listino base non ha un prezzo di riserva."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers everything the Store sells except these."
@@ -11880,6 +11894,10 @@ msgstr "Base imponibile"
 msgid "Load more"
 msgstr "Carica altro"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Loading"
+msgstr "Caricamento"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Could not copy. The error is in the browser console."
 msgstr ""
@@ -12139,6 +12157,10 @@ msgstr "Il metodo di pagamento è obbligatorio"
 msgid "Hotspot: {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Loading the prices of this list…"
+msgstr "Caricamento dei prezzi di questo listino…"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to add customer to group"
@@ -12204,6 +12226,10 @@ msgstr "Promozione creata con successo"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "Opzione"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Up to {max} price lists. Remove one to add another."
+msgstr "Fino a {max} listini prezzi. Rimuovine uno per aggiungerne un altro."
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

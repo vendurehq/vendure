@@ -5103,6 +5103,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "已成功從通路中移除 {successCount} 個屬性"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "{minQuantity} 件起"
@@ -8831,6 +8832,7 @@ msgid "View deleted successfully"
 msgstr "檢視已成功刪除"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9188,6 +9190,10 @@ msgstr "估算所用的買家、數量和銷售通路"
 msgid "Every 60 seconds"
 msgstr "每 60 秒"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "This variant has more prices than the page reads. Open the variant to see them."
+msgstr "此變體的價格多於頁面讀取的數量。開啟變體以查看它們。"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "更新客戶群組失敗"
@@ -9416,6 +9422,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Buyers get a price"
 msgstr "買家可獲得價格"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, buyers get the next list that applies."
+msgstr "從數量 {minQuantity} 起已儲存。低於該數量時，買家取得下一個適用的價格表。"
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9799,6 +9809,10 @@ msgstr "將全域檢視轉換為個人檢視失敗"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "The result of the job"
 msgstr "工作的結果"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, this base list has no price to fall back to."
+msgstr "從數量 {minQuantity} 起已儲存。低於該數量時，此基礎價格表沒有可回退的價格。"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers everything the Store sells except these."
@@ -11880,6 +11894,10 @@ msgstr "稅基"
 msgid "Load more"
 msgstr "載入更多"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Loading"
+msgstr "載入中"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Could not copy. The error is in the browser console."
 msgstr ""
@@ -12139,6 +12157,10 @@ msgstr "付款方式為必填欄位"
 msgid "Hotspot: {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Loading the prices of this list…"
+msgstr "正在載入此價格表的價格…"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to add customer to group"
@@ -12204,6 +12226,10 @@ msgstr "已成功建立促銷"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "選項"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Up to {max} price lists. Remove one to add another."
+msgstr "最多 {max} 個價格表。移除一個以新增另一個。"
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

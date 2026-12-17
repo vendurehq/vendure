@@ -5096,6 +5096,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "{successCount} facetten succesvol verwijderd uit kanaal"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "Vanaf {minQuantity}"
@@ -8824,6 +8825,7 @@ msgid "View deleted successfully"
 msgstr "Weergave succesvol verwijderd"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9181,6 +9183,10 @@ msgstr "Koper, aantal en verkoopkanaal van de schatting"
 msgid "Every 60 seconds"
 msgstr "Elke 60 seconden"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "This variant has more prices than the page reads. Open the variant to see them."
+msgstr "Deze variant heeft meer prijzen dan de pagina leest. Open de variant om ze te zien."
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "Klantengroep bijwerken mislukt"
@@ -9412,6 +9418,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Buyers get a price"
 msgstr "Kopers krijgen een prijs"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, buyers get the next list that applies."
+msgstr "Opgeslagen vanaf aantal {minQuantity}. Daaronder krijgen kopers de volgende lijst die van toepassing is."
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9795,6 +9805,10 @@ msgstr "Globale weergave converteren naar persoonlijke weergave mislukt"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "The result of the job"
 msgstr "Het resultaat van de taak"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, this base list has no price to fall back to."
+msgstr "Opgeslagen vanaf aantal {minQuantity}. Daaronder heeft deze basislijst geen prijs om op terug te vallen."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers everything the Store sells except these."
@@ -11876,6 +11890,10 @@ msgstr "Belastinggrondslag"
 msgid "Load more"
 msgstr "Meer laden"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Loading"
+msgstr "Laden"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Could not copy. The error is in the browser console."
 msgstr ""
@@ -12135,6 +12153,10 @@ msgstr "Betaalmethode is vereist"
 msgid "Hotspot: {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Loading the prices of this list…"
+msgstr "De prijzen van deze lijst worden geladen…"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to add customer to group"
@@ -12200,6 +12222,10 @@ msgstr "Promotie succesvol aangemaakt"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "Optie"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Up to {max} price lists. Remove one to add another."
+msgstr "Maximaal {max} prijslijsten. Verwijder er een om een andere toe te voegen."
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

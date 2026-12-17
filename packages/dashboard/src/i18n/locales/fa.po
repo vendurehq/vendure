@@ -5103,6 +5103,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "{successCount} ویژگی با موفقیت از کانال حذف شد"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "از {minQuantity} عدد"
@@ -8831,6 +8832,7 @@ msgid "View deleted successfully"
 msgstr "نما با موفقیت حذف شد"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9188,6 +9190,10 @@ msgstr "خریدار، تعداد و کانال فروش برآورد"
 msgid "Every 60 seconds"
 msgstr "هر ۶۰ ثانیه"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "This variant has more prices than the page reads. Open the variant to see them."
+msgstr "این گونه بیش از آنچه صفحه می‌خواند قیمت دارد. گونه را باز کنید تا آن‌ها را ببینید."
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "به‌روزرسانی گروه مشتری ناموفق بود"
@@ -9416,6 +9422,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Buyers get a price"
 msgstr "خریداران قیمتی دریافت می‌کنند"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, buyers get the next list that applies."
+msgstr "ذخیره‌شده از مقدار {minQuantity}. کمتر از آن، خریداران فهرست بعدی که اعمال می‌شود را دریافت می‌کنند."
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9799,6 +9809,10 @@ msgstr "تبدیل نمای عمومی به نمای شخصی ناموفق بو�
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "The result of the job"
 msgstr "نتیجه کار"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, this base list has no price to fall back to."
+msgstr "ذخیره‌شده از مقدار {minQuantity}. کمتر از آن، این فهرست پایه قیمتی برای بازگشت ندارد."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers everything the Store sells except these."
@@ -11880,6 +11894,10 @@ msgstr "پایه مالیاتی"
 msgid "Load more"
 msgstr "بارگذاری بیشتر"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Loading"
+msgstr "در حال بارگذاری"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Could not copy. The error is in the browser console."
 msgstr ""
@@ -12139,6 +12157,10 @@ msgstr "روش پرداخت الزامی است"
 msgid "Hotspot: {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Loading the prices of this list…"
+msgstr "در حال بارگذاری قیمت‌های این فهرست…"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to add customer to group"
@@ -12204,6 +12226,10 @@ msgstr "تبلیغات با موفقیت ایجاد شد"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "گزینه"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Up to {max} price lists. Remove one to add another."
+msgstr "حداکثر {max} فهرست قیمت. یکی را حذف کنید تا دیگری اضافه شود."
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

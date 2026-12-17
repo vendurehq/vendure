@@ -5048,6 +5048,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "Au fost eliminate cu succes {successCount} atribute din canal"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "De la {minQuantity}"
@@ -8727,6 +8728,7 @@ msgid "View deleted successfully"
 msgstr "Vizualizare ștearsă cu succes"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9078,6 +9080,10 @@ msgstr "Cumpărătorul, cantitatea și canalul de vânzări pentru estimare"
 msgid "Every 60 seconds"
 msgstr "La fiecare 60 de secunde"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "This variant has more prices than the page reads. Open the variant to see them."
+msgstr "Această variantă are mai multe prețuri decât citește pagina. Deschideți varianta pentru a le vedea."
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "Nu s-a putut actualiza grupul de clienți"
@@ -9306,6 +9312,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Buyers get a price"
 msgstr "Cumpărătorii primesc un preț"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, buyers get the next list that applies."
+msgstr "Salvat de la cantitatea {minQuantity}. Sub aceasta, cumpărătorii primesc următoarea listă aplicabilă."
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9680,6 +9690,10 @@ msgstr "Nu s-a putut converti vizualizarea globală la personală"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "The result of the job"
 msgstr "Rezultatul job-ului"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, this base list has no price to fall back to."
+msgstr "Salvat de la cantitatea {minQuantity}. Sub aceasta, această listă de bază nu are un preț de rezervă."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers everything the Store sells except these."
@@ -11731,6 +11745,10 @@ msgstr "Baza de taxare"
 msgid "Load more"
 msgstr "Încarcă mai multe"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Loading"
+msgstr "Se încarcă"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Could not copy. The error is in the browser console."
 msgstr ""
@@ -11987,6 +12005,10 @@ msgstr "Metoda de plată este obligatorie"
 msgid "Hotspot: {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Loading the prices of this list…"
+msgstr "Se încarcă prețurile acestei liste…"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to add customer to group"
@@ -12052,6 +12074,10 @@ msgstr "Promoția a fost creată cu succes"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "Opțiune"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Up to {max} price lists. Remove one to add another."
+msgstr "Până la {max} liste de prețuri. Eliminați una pentru a adăuga alta."
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

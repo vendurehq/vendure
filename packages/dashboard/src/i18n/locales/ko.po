@@ -5087,6 +5087,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "채널에서 {successCount}개 속성이 제거되었습니다"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "{minQuantity}개부터"
@@ -8797,6 +8798,7 @@ msgid "View deleted successfully"
 msgstr "뷰가 삭제되었습니다"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9154,6 +9156,10 @@ msgstr "예상 금액의 구매자, 수량, 판매 채널"
 msgid "Every 60 seconds"
 msgstr "60초마다"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "This variant has more prices than the page reads. Open the variant to see them."
+msgstr "이 변형에는 페이지가 읽는 것보다 많은 가격이 있습니다. 보려면 변형을 여세요."
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "고객 그룹 업데이트 실패"
@@ -9385,6 +9391,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Buyers get a price"
 msgstr "구매자에게 가격이 적용됩니다"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, buyers get the next list that applies."
+msgstr "수량 {minQuantity}부터 저장됨. 그 미만에서는 다음으로 적용되는 목록이 적용됩니다."
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9759,6 +9769,10 @@ msgstr "전역 뷰를 개인 뷰로 변환하는 데 실패했습니다"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "The result of the job"
 msgstr "작업 결과"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, this base list has no price to fall back to."
+msgstr "수량 {minQuantity}부터 저장됨. 그 미만에서는 이 기본 목록에 대체할 가격이 없습니다."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers everything the Store sells except these."
@@ -11822,6 +11836,10 @@ msgstr "과세 기준"
 msgid "Load more"
 msgstr "더 보기"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Loading"
+msgstr "불러오는 중"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Could not copy. The error is in the browser console."
 msgstr ""
@@ -12078,6 +12096,10 @@ msgstr "결제 방법은 필수입니다"
 msgid "Hotspot: {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Loading the prices of this list…"
+msgstr "이 목록의 가격을 불러오는 중…"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to add customer to group"
@@ -12143,6 +12165,10 @@ msgstr "프로모션이 생성되었습니다"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "옵션"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Up to {max} price lists. Remove one to add another."
+msgstr "가격 목록은 최대 {max}개입니다. 다른 목록을 추가하려면 하나를 제거하세요."
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

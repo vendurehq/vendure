@@ -5093,6 +5093,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "{successCount} tulajdonság sikeresen eltávolítva a csatornából"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "{minQuantity} darabtól"
@@ -8821,6 +8822,7 @@ msgid "View deleted successfully"
 msgstr "Nézet sikeresen törölve"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9178,6 +9180,10 @@ msgstr "A becslés vásárlója, mennyisége és értékesítési csatornája"
 msgid "Every 60 seconds"
 msgstr "Minden 60 másodpercben"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "This variant has more prices than the page reads. Open the variant to see them."
+msgstr "Ennek a változatnak több ára van, mint amennyit az oldal beolvas. Nyissa meg a változatot a megtekintésükhöz."
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "Vásárlói csoport frissítése sikertelen"
@@ -9406,6 +9412,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Buyers get a price"
 msgstr "A vásárlók kapnak árat"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, buyers get the next list that applies."
+msgstr "{minQuantity} mennyiségtől tárolva. Ez alatt a vevők a következő érvényes listát kapják."
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9789,6 +9799,10 @@ msgstr "Globális nézet személyes nézetté alakítása sikertelen"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "The result of the job"
 msgstr "A feladat eredménye"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, this base list has no price to fall back to."
+msgstr "{minQuantity} mennyiségtől tárolva. Ez alatt ennek az alaplistának nincs tartalék ára."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers everything the Store sells except these."
@@ -11867,6 +11881,10 @@ msgstr "Adóalap"
 msgid "Load more"
 msgstr "Több betöltése"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Loading"
+msgstr "Betöltés"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Could not copy. The error is in the browser console."
 msgstr ""
@@ -12126,6 +12144,10 @@ msgstr "Fizetési mód megadása kötelező"
 msgid "Hotspot: {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Loading the prices of this list…"
+msgstr "A lista árainak betöltése…"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to add customer to group"
@@ -12191,6 +12213,10 @@ msgstr "A promóció sikeresen létrehozva"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "Opció"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Up to {max} price lists. Remove one to add another."
+msgstr "Legfeljebb {max} árlista. Távolítson el egyet egy másik hozzáadásához."
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"
