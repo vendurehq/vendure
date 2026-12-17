@@ -103,8 +103,8 @@ function RoleDetailPage() {
         },
     });
 
-    // A new Role is owned by the active scope, or the owner a global admin picks; an existing
-    // one keeps its owner
+    // A new Role gets the owner picked on the page (see `useNewRoleOwner`); an existing one keeps
+    // its owner
     const owner: RoleScope | undefined = creatingNewEntity ? newOwner.owner : entity?.owner;
     const ownerKind = owner?.kind ?? 'GLOBAL';
 
@@ -112,22 +112,25 @@ function RoleDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New role</Trans> : (entity?.description ?? '')}</PageTitle>
             <PageActionBar>
-                <ActionBarItem
-                    itemId="save-button"
-                    requiresPermission={creatingNewEntity ? ['CreateRole'] : ['UpdateRole']}
-                >
-                    <Button
-                        type="submit"
-                        disabled={
-                            !form.formState.isDirty ||
-                            !form.formState.isValid ||
-                            isPending ||
-                            (creatingNewEntity && !newOwner.isComplete)
-                        }
+                {/* A new Role needs CreateRole for one of the owners offered, not in the Dashboard's scope */}
+                {(!creatingNewEntity || newOwner.canCreate) && (
+                    <ActionBarItem
+                        itemId="save-button"
+                        requiresPermission={creatingNewEntity ? undefined : ['UpdateRole']}
                     >
-                        {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
-                    </Button>
-                </ActionBarItem>
+                        <Button
+                            type="submit"
+                            disabled={
+                                !form.formState.isDirty ||
+                                !form.formState.isValid ||
+                                isPending ||
+                                (creatingNewEntity && !newOwner.isComplete)
+                            }
+                        >
+                            {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
+                        </Button>
+                    </ActionBarItem>
+                )}
             </PageActionBar>
             <PageLayout>
                 <PageBlock column="main" blockId="main-form">
@@ -151,6 +154,9 @@ function RoleDetailPage() {
                                 owner={newOwner.owner}
                                 onKindChange={newOwner.setOwnerKind}
                                 onChange={newOwner.setOwner}
+                                kinds={newOwner.kinds}
+                                storeIds={newOwner.storeIds}
+                                sellerIds={newOwner.sellerIds}
                             />
                         </div>
                     )}

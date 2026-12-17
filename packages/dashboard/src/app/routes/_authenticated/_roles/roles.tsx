@@ -11,6 +11,7 @@ import { PlusIcon } from 'lucide-react';
 import { ExpandablePermissions } from './components/expandable-permissions.js';
 import { DeleteRolesBulkAction } from './components/role-bulk-actions.js';
 import { RoleOwnerLabel } from './components/role-owner-label.js';
+import { useNewRoleOwner } from './hooks/use-new-role-owner.js';
 import { roleListQuery } from './roles.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_roles/roles')({
@@ -21,6 +22,8 @@ export const Route = createFileRoute('/_authenticated/_roles/roles')({
 const SYSTEM_ROLES = [SUPER_ADMIN_ROLE_CODE, ROLE_EDITOR_ROLE_CODE];
 
 function RoleListPage() {
+    // Shown when the user holds CreateRole anywhere, not only in the Dashboard's scope
+    const { canCreate } = useNewRoleOwner();
     return (
         <ListPage
             pageId="role-list"
@@ -70,12 +73,14 @@ function RoleListPage() {
                 },
             ]}
         >
-            <ActionBarItem itemId="create-button" requiresPermission={['CreateRole']}>
-                <Button render={<Link to="./new" />}>
-                    <PlusIcon className="mr-2 h-4 w-4" />
-                    <Trans>New Role</Trans>
-                </Button>
-            </ActionBarItem>
+            {canCreate && (
+                <ActionBarItem itemId="create-button">
+                    <Button render={<Link to="./new" />}>
+                        <PlusIcon className="mr-2 h-4 w-4" />
+                        <Trans>New Role</Trans>
+                    </Button>
+                </ActionBarItem>
+            )}
         </ListPage>
     );
 }

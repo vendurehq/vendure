@@ -6711,13 +6711,13 @@
                   "title": "DefaultGrantScopes",
                   "slug": "default-grant-scopes",
                   "file": "docs/reference/dashboard/utils/default-grant-scopes.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-17T21:25:38+01:00"
                 },
                 {
                   "title": "DefaultScopeKind",
                   "slug": "default-scope-kind",
                   "file": "docs/reference/dashboard/utils/default-scope-kind.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-17T21:25:38+01:00"
                 },
                 {
                   "title": "GrantableEntityIds",
@@ -6777,7 +6777,7 @@
                   "title": "ToRoleScope",
                   "slug": "to-role-scope",
                   "file": "docs/reference/dashboard/utils/to-role-scope.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-17T21:25:38+01:00"
                 }
               ],
               "lastModified": "2026-12-08T13:57:27+01:00"
@@ -6880,7 +6880,7 @@
               "title": "Administrators & Roles",
               "slug": "administrators-roles",
               "file": "docs/user-guide/settings/administrators-roles.mdx",
-              "lastModified": "2026-11-06T07:57:31Z"
+              "lastModified": "2026-12-17T21:25:38+01:00"
             },
             {
               "title": "Channels",
