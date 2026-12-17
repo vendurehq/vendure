@@ -312,7 +312,7 @@ test.describe('Administrator role assignments at scale', () => {
         await fixtures?.cleanUp();
     });
 
-    // In the default Store, a shared Role's scope picker starts on that Store
+    // The sidebar is on the default Store, which must not pick the scope of an assignment
     test.beforeEach(async ({ page, browser }) => {
         await startInDefaultStore(page, browser);
     });
@@ -356,6 +356,8 @@ test.describe('Administrator role assignments at scale', () => {
         await expect(page.getByRole('combobox', { name: 'Select a role' })).toHaveCount(0);
         await page.getByRole('button', { name: 'Add role', exact: true }).click();
         await pickRole(page, roleDescription);
+        // A shared role starts on all Stores for a global admin
+        await page.getByRole('combobox', { name: 'Scope' }).selectOption('STORE');
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         // The search goes to the server, so a Store past the first page is found
         await page.getByPlaceholder('Search Stores...').fill(storeCodes[STORE_COUNT - 1]);
@@ -412,7 +414,7 @@ test.describe('Administrator role assignment scopes', () => {
         await fixtures?.cleanUp();
     });
 
-    // In the default Store, a shared Role's scope picker starts on that Store
+    // The sidebar is on the default Store, which must not pick the scope of an assignment
     test.beforeEach(async ({ page, browser }) => {
         await startInDefaultStore(page, browser);
     });
@@ -446,9 +448,10 @@ test.describe('Administrator role assignment scopes', () => {
 
     test('assigns a role in a second Store', async ({ page }) => {
         await openAddRow(page);
-        // A shared role starts on the active Store, the default one
-        await expect(scopeSelect(page)).toHaveValue('STORE');
-        await page.getByRole('button', { name: 'Remove default-store' }).click();
+        // OSS-2005 — a shared role starts on all Stores for a global admin, not on the sidebar's Store
+        await expect(scopeSelect(page)).toHaveValue('GLOBAL');
+        await scopeSelect(page).selectOption('STORE');
+        await expect(page.getByRole('button', { name: 'Remove default-store' })).toHaveCount(0);
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await page.getByPlaceholder('Search Stores...').fill(storeCode);
         // The search is debounced, so wait for the unfiltered page of Stores to go
@@ -515,7 +518,9 @@ test.describe('Role assignment scopes for a Store administrator', () => {
     const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
     const storeA = `limited-a-${suffix}`;
     const storeB = `limited-b-${suffix}`;
+    const storeC = `limited-c-${suffix}`;
     const orderRole = `E2E order reader ${suffix}`;
+    const catalogRole = `E2E catalog reader ${suffix}`;
     const email = `limited-${suffix}@test.com`;
     let fixtures: ScopeFixtures;
     let targetId = '';
@@ -524,6 +529,8 @@ test.describe('Role assignment scopes for a Store administrator', () => {
         fixtures = await ScopeFixtures.open(browser);
         const storeAId = await fixtures.createStore(storeA);
         const storeBId = await fixtures.createStore(storeB);
+        // A Store the administrator has no role in
+        await fixtures.createStore(storeC);
         const toolsRoleId = await fixtures.createRole({
             code: `e2e-admin-tools-${suffix}`,
             description: `E2E admin tools ${suffix}`,
@@ -539,6 +546,12 @@ test.describe('Role assignment scopes for a Store administrator', () => {
             code: `e2e-order-reader-${suffix}`,
             description: orderRole,
             permissions: ['ReadCatalog', 'ReadOrder'],
+        });
+        // Grantable in Store A and Store B
+        await fixtures.createRole({
+            code: `e2e-catalog-reader-${suffix}`,
+            description: catalogRole,
+            permissions: ['ReadCatalog'],
         });
         await fixtures.createAdministrator(`limited-${suffix}`, [
             { roleId: toolsRoleId, scope: { kind: 'STORE', storeId: storeAId } },
@@ -575,6 +588,33 @@ test.describe('Role assignment scopes for a Store administrator', () => {
         await expect(refused).toHaveAttribute('aria-disabled', 'true');
         await expect(page.getByRole('option', { name: storeB, exact: true })).toBeVisible();
         await saveScreenshot(page, 'c1-scope-picker-refused');
+    });
+
+    // OSS-2005 — an administrator of two Stores picks the Store of an assignment, among their own
+    test('picks no Store for a role grantable in two Stores, and offers no other Store', async ({ page }) => {
+        await page.goto('/login');
+        await page.getByPlaceholder('Email').fill(email);
+        await page.getByPlaceholder('Password').fill('test-password');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
+
+        await page.goto(`/administrators/${targetId}`);
+        await page.getByRole('button', { name: 'Add role', exact: true }).click();
+        await pickRole(page, catalogRole);
+        const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
+        await expect(scopeSelect).toHaveValue('STORE');
+        await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
+        // Nothing is picked, whichever Store the sidebar is on
+        await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Assign role', exact: true })).toBeDisabled();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await expect(page.getByRole('option', { name: storeA, exact: true })).toBeVisible();
+        await expect(page.getByRole('option', { name: storeB, exact: true })).toBeVisible();
+        await expect(page.getByRole('option', { name: new RegExp(storeC) })).toHaveCount(0);
+        await saveScreenshot(page, 'oss-2005-4-assignment-scope-two-stores');
+        await page.getByRole('option', { name: storeB, exact: true }).click();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('button', { name: 'Assign role', exact: true })).toBeEnabled();
     });
 });
 
