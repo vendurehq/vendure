@@ -62,6 +62,8 @@ export function PriceEditor({
                     columns={lists}
                     listHeaders={data.listHeaders}
                     listKey={data.listKey}
+                    stores={data.stores}
+                    global={data.global}
                     onChange={onColumnsChange}
                 />
                 {hidden > 0 && (
