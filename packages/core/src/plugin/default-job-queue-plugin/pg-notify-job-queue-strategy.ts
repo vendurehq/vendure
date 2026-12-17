@@ -545,7 +545,7 @@ export class PgNotifyJobQueueStrategy extends SqlJobQueueStrategy {
             }
             this.listener = client;
             this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
-            Logger.info(`Job queue listening on "${CHANNEL}"`, loggerCtx);
+            Logger.verbose(`Job queue listening on "${CHANNEL}"`, loggerCtx);
         } catch (e: any) {
             void client.end().catch(() => undefined);
             Logger.warn(`Job queue listener could not connect: ${e.message as string}`, loggerCtx);

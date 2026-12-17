@@ -139,10 +139,6 @@ describe('SqlJobQueueStrategy next()', () => {
         };
         if ((await readSnapshotIsolation()) !== undefined) {
             await dataSource.query('SET SESSION innodb_snapshot_isolation = ON');
-        }
-        const [{ version }] = await dataSource.query('SELECT VERSION() AS version');
-        const [major, minor] = String(version).split('.').map(Number);
-        if (major > 11 || (major === 11 && minor >= 4)) {
             expect(await readSnapshotIsolation()).toBe('ON');
         }
     }

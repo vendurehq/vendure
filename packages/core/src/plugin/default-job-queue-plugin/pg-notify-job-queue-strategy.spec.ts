@@ -70,6 +70,11 @@ describe('PgNotifyJobQueueStrategy', () => {
         );
     });
 
+    it('accepts a safetyIntervalMs of 1 and of the longest delay a timer allows', () => {
+        expect(() => new PgNotifyJobQueueStrategy({ safetyIntervalMs: 1 })).not.toThrow();
+        expect(() => new PgNotifyJobQueueStrategy({ safetyIntervalMs: 2_147_483_647 })).not.toThrow();
+    });
+
     describe('on a database which cannot notify', () => {
         it('never parks, so the queue falls back to polling rather than stalling', async () => {
             vi.spyOn(SqlJobQueueStrategy.prototype, 'next').mockResolvedValue(undefined);
