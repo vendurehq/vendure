@@ -2,7 +2,6 @@ import { CustomerGroupChip } from '@/vdb/components/shared/customer-group-chip.j
 import { CustomerGroupSelector } from '@/vdb/components/shared/customer-group-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
-import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { Alert, AlertDescription } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -43,11 +42,10 @@ import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import {
-    getLocationStoreScope,
-    getStoreSearchScope,
-    storeSearchRouteOptions,
-} from '../../../common/store-search.js';
+import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
+import { NewEntityOwnerScope } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
 import { CustomerAddressCard } from './components/customer-address-card.js';
 import { CustomerAddressForm } from './components/customer-address-form.js';
@@ -117,16 +115,18 @@ export const Route = createFileRoute('/_authenticated/_customers/customers_/$id'
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/** A new Customer is created in a Store: it joins the Store's customer pool and is linked to it. */
+const CUSTOMER_STORE_KINDS = ['STORE'] as const;
+
 function CustomerDetailPage() {
-    const { store } = Route.useSearch();
     return (
-        <LocalScopeProvider scope={getStoreSearchScope(store)}>
-            <CustomerDetail />
-        </LocalScopeProvider>
+        <NewEntityOwnerScope kinds={CUSTOMER_STORE_KINDS}>
+            {newOwner => <CustomerDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
     );
 }
 
-function CustomerDetail() {
+function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
     const search = Route.useSearch();
     const scopedApi = useScopedApi();
@@ -135,9 +135,13 @@ function CustomerDetail() {
     const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
     const { store } = useScope();
     // With several customer pools, a Customer belongs to the pool of the Store it is created in.
-    // Creating one in the default Store is rarely what is meant.
+    // Creating one in the default Store is rarely what is meant. A global administrator picks the
+    // Store on the page instead.
     const creatingInDefaultCustomerBase =
-        creatingNewEntity && hasSeveralCustomerPools && store?.code === V3_DEFAULT_CHANNEL_CODE;
+        creatingNewEntity &&
+        !newOwner.canPickOwner &&
+        hasSeveralCustomerPools &&
+        store?.code === V3_DEFAULT_CHANNEL_CODE;
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [newAddressOpen, setNewAddressOpen] = useState(false);
@@ -176,7 +180,11 @@ function CustomerDetail() {
                 );
                 resetForm();
                 if (creatingNewEntity) {
-                    await navigate({ to: `../$id`, params: { id: data.id }, search });
+                    await navigate({
+                        to: `../$id`,
+                        params: { id: data.id },
+                        search: newOwner.createdSearch ?? search,
+                    });
                 } else {
                     await queryClient.invalidateQueries({ queryKey: customerHistoryQueryKey(data.id) });
                 }
@@ -255,13 +263,28 @@ function CustomerDetail() {
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateCustomer']}>
                     <Button
                         type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                        disabled={
+                            !newOwner.isComplete ||
+                            !form.formState.isDirty ||
+                            !form.formState.isValid ||
+                            isPending
+                        }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newOwner.showsOwnerBlock && (
+                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
+                        <NewEntityOwnerPicker newOwner={newOwner} />
+                        {hasSeveralCustomerPools && (
+                            <p className="text-sm text-muted-foreground mt-2">
+                                <Trans>The customer joins the customer pool of this Store.</Trans>
+                            </p>
+                        )}
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="main-form">
                     {creatingInDefaultCustomerBase && (
                         <Alert className="mb-4">
@@ -303,7 +326,9 @@ function CustomerDetail() {
                             control={form.control}
                             name="phoneNumber"
                             label={<Trans>Phone number</Trans>}
-                            render={({ field }) => <Input type="tel" dir="ltr" className="text-left rtl:text-right" {...field} />}
+                            render={({ field }) => (
+                                <Input type="tel" dir="ltr" className="text-left rtl:text-right" {...field} />
+                            )}
                         />
                         {/* Not a FormFieldWrapper: the generated form is built from
                             CreateCustomerInput, which has no password field. */}

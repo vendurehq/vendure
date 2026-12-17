@@ -1,7 +1,7 @@
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
 import { getMutationName } from '@/vdb/framework/document-introspection/get-document-structure.js';
-import { api } from '@/vdb/graphql/api.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { TrashIcon } from 'lucide-react';
@@ -99,6 +99,8 @@ export function DeleteBulkAction({
     const { refetchPaginatedList } = usePaginatedList();
     const { t } = useLingui();
     const queryClient = useQueryClient();
+    // On a page with a scope of its own, such as the customer pools' global one, delete there
+    const scopedApi = useScopedApi();
 
     const mutationResultFieldName = getMutationName(mutationDocument);
     const { mutate } = useMutation({
@@ -106,12 +108,12 @@ export function DeleteBulkAction({
             ? async ({ ids }: { ids: string[] }) => {
                   const results = [];
                   for (const id of ids) {
-                      const result: any = await api.mutate(mutationDocument, { id });
+                      const result: any = await scopedApi.mutate(mutationDocument, { id });
                       results.push(result[mutationResultFieldName]);
                   }
                   return { [mutationResultFieldName]: results };
               }
-            : api.mutate(mutationDocument),
+            : scopedApi.mutate(mutationDocument),
         onSuccess: (result: any) => {
             let deleted = 0;
             let failed = 0;

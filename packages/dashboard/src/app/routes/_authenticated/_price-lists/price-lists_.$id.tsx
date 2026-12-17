@@ -113,7 +113,7 @@ function PriceListDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                     />
                 </PageBlock>
                 <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
-                    {newOwner.canPickOwner && <NewEntityOwnerPicker newOwner={newOwner} />}
+                    {newOwner.showsOwnerBlock && <NewEntityOwnerPicker newOwner={newOwner} />}
                     {owner && !newOwner.canPickOwner && (
                         <p className="text-sm text-muted-foreground mt-2" data-testid="price-list-owner">
                             <OwnerLabel owner={owner} globalLabel={t`Shared`} />
