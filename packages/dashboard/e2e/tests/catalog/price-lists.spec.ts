@@ -230,6 +230,8 @@ test.describe('price lists', () => {
         await expect(row.getByRole('gridcell').nth(0)).toContainText('Not set');
         // The Store's USD base list holds a price of its own
         await expect(row.getByRole('gridcell').nth(1)).toHaveAttribute('data-cell-kind', 'price');
+        // A list's variants are paged by its entries, so the range counts prices
+        await expect(page.getByText('Prices 1–1 of 1')).toBeVisible();
     });
 
     test('duplicates the list in another currency', async ({ page }) => {

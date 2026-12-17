@@ -181,6 +181,8 @@ test.describe('price editor', () => {
         await expect(variants).toHaveCount(variantIds.length);
         await expect(grid(page)).toHaveCount(0);
         await expect(variants.first().locator('[data-cell-kind="percentage"]')).toContainText('15% off');
+        // The cards show every list, so no column is hidden
+        await expect(page.getByRole('button', { name: /more column/ })).toHaveCount(0);
         await saveScreenshot(page, 'price-editor-phone', { fullPage: false });
     });
 
