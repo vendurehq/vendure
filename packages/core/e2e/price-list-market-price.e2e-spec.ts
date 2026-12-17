@@ -7,13 +7,7 @@ import {
     OwnerKind,
     PriceListEntryType,
 } from '@vendure/common/lib/generated-types';
-import {
-    AddressBasedTaxZoneStrategy,
-    EventBus,
-    mergeConfig,
-    PriceListEvent,
-    TransactionalConnection,
-} from '@vendure/core';
+import { AddressBasedTaxZoneStrategy, EventBus, mergeConfig, PriceListEvent } from '@vendure/core';
 import { createMarket, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -30,7 +24,6 @@ import {
     getZonesDocument,
 } from './graphql/shared-definitions';
 import { createPriceListDocument, upsertEntriesDocument } from './utils/marketplace-fixture';
-import { findBaseList } from './utils/price-list-test-data';
 
 /**
  * The Dashboard sets one Market's price of a variant with a dedicated list of the Store: public,
@@ -138,6 +131,8 @@ const amount = (productVariantId: string, price: number) => ({
     type: PriceListEntryType.FIXED_PRICE,
 });
 
+// The tests run in order, like the operator's work: each one builds on the dedicated list and the
+// price that the tests before it created and saved.
 describe('A Market price in a dedicated Store list', () => {
     const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), { taxOptions: { taxZoneStrategy: new AddressBasedTaxZoneStrategy() } }),
@@ -148,6 +143,7 @@ describe('A Market price in a dedicated Store list', () => {
     let de: string;
     let at: string;
     let lamp: string;
+    let laptop: string;
     let sharedId: string;
     let marketListId: string;
     let firstPrice: Record<string, unknown>;
@@ -312,6 +308,20 @@ describe('A Market price in a dedicated Store list', () => {
             throw new Error('The variant was not created');
         }
         lamp = variant.id;
+        // A variant of the imported catalogue, without a price in the shared list.
+        const { productVariants } = await adminClient.query(
+            gql`
+                query ($sku: String!) {
+                    productVariants(options: { filter: { sku: { eq: $sku } } }) {
+                        items {
+                            id
+                        }
+                    }
+                }
+            `,
+            { sku: 'L2201308' },
+        );
+        laptop = productVariants.items[0].id;
         const event = created('shared-eur');
         const { createPriceList: shared } = await adminClient.query(createPriceListDocument, {
             input: {
@@ -453,71 +463,88 @@ describe('A Market price in a dedicated Store list', () => {
     });
 
     it('beats the Store base list too', async () => {
-        const dataSource = server.app.get(TransactionalConnection).rawConnection;
-        const baseId = `T_${(await findBaseList(dataSource, storeId.slice(2))).id}`;
+        const { priceLists } = await adminClient.query(listsDocument, {
+            options: { filter: { isBase: { eq: true }, currencyCode: { eq: CurrencyCode.EUR } } },
+        });
+        const base = priceLists.items.find(
+            (list: { owner: { kind: string; storeId: string | null } }) =>
+                list.owner.kind === 'STORE' && list.owner.storeId === storeId,
+        );
+        if (!base) {
+            throw new Error('The Store has no EUR base list');
+        }
+        const baseId = base.id;
         await adminClient.query(upsertEntriesDocument, {
             priceListId: baseId,
-            entries: [amount('T_1', 10000)],
+            entries: [amount(laptop, 10000)],
         });
-        const [, austria] = await preview([selection(de, 'T_1'), selection(at, 'T_1')], {
-            upserts: [{ priceListId: marketListId, entry: amount('T_1', 10900) }],
+        const [, austria] = await preview([selection(de, laptop), selection(at, laptop)], {
+            upserts: [{ priceListId: marketListId, entry: amount(laptop, 10900) }],
         });
         expect(austria.current).toMatchObject({ priceListId: baseId, amount: 10000 });
         expect(austria.proposed).toMatchObject({ priceListId: marketListId, amount: 10900 });
     });
 
     it('leaves a wholesale list and a running promotion in charge for their buyers', async () => {
-        const wholesale = await storeList('wholesale', 10, {
-            targets: [{ type: 'customer', targetId: customerId }],
-        });
-        await adminClient.query(upsertEntriesDocument, {
-            priceListId: wholesale,
-            entries: [amount(lamp, 9000)],
-        });
-        const buyer = { ...selection(at), buyer: { customerId } };
-        const [guest, customer] = await preview([selection(at), buyer]);
-        expect(guest.current).toMatchObject({ priceListId: marketListId, amount: 10900 });
-        expect(customer.current).toMatchObject({ priceListId: wholesale, amount: 9000 });
+        // Both lists beat the Market price. Delete them also when an assertion fails, so that the
+        // next tests do not fail for the wrong reason.
+        const extra: string[] = [];
+        try {
+            const wholesale = await storeList('wholesale', 10, {
+                targets: [{ type: 'customer', targetId: customerId }],
+            });
+            extra.push(wholesale);
+            await adminClient.query(upsertEntriesDocument, {
+                priceListId: wholesale,
+                entries: [amount(lamp, 9000)],
+            });
+            const buyer = { ...selection(at), buyer: { customerId } };
+            const [guest, customer] = await preview([selection(at), buyer]);
+            expect(guest.current).toMatchObject({ priceListId: marketListId, amount: 10900 });
+            expect(customer.current).toMatchObject({ priceListId: wholesale, amount: 9000 });
 
-        const promotion = await storeList('winter-sale', 5, {
-            validFrom: new Date(Date.now() - 86400000).toISOString(),
-            validUntil: new Date(Date.now() + 86400000).toISOString(),
-        });
-        await adminClient.query(upsertEntriesDocument, {
-            priceListId: promotion,
-            entries: [amount(lamp, 9500)],
-        });
-        const [during] = await preview([selection(at)]);
-        expect(during.current).toMatchObject({ priceListId: promotion, amount: 9500 });
+            const promotion = await storeList('winter-sale', 5, {
+                validFrom: new Date(Date.now() - 86400000).toISOString(),
+                validUntil: new Date(Date.now() + 86400000).toISOString(),
+            });
+            extra.push(promotion);
+            await adminClient.query(upsertEntriesDocument, {
+                priceListId: promotion,
+                entries: [amount(lamp, 9500)],
+            });
+            const [during] = await preview([selection(at)]);
+            expect(during.current).toMatchObject({ priceListId: promotion, amount: 9500 });
 
-        // A save of the Market price changes only its own entry, and never raises the list's priority.
-        const saved = await marketEntry();
-        const result = await save({
-            upserts: [{ priceListId: marketListId, entry: amount(lamp, 10800), expected: asRead(saved) }],
-        });
-        expect(result.saved).toBe(true);
-        const { priceLists } = await adminClient.query(listsDocument, {
-            options: {
-                filter: { id: { in: [marketListId, promotion, wholesale] } },
-                sort: { priority: 'ASC' },
-            },
-        });
-        expect(priceLists.items.map((list: { priority: number }) => list.priority)).toEqual([1, 5, 10]);
-        expect((await preview([selection(at)]))[0].current).toMatchObject({
-            priceListId: promotion,
-            amount: 9500,
-        });
-        for (const id of [promotion, wholesale]) {
-            await adminClient.query(
-                gql`
-                    mutation ($id: ID!) {
-                        deletePriceList(id: $id) {
-                            result
+            // A save of the Market price changes only its own entry, and never raises the list's priority.
+            const saved = await marketEntry();
+            const result = await save({
+                upserts: [{ priceListId: marketListId, entry: amount(lamp, 10800), expected: asRead(saved) }],
+            });
+            expect(result.saved).toBe(true);
+            const { priceLists } = await adminClient.query(listsDocument, {
+                options: {
+                    filter: { id: { in: [marketListId, promotion, wholesale] } },
+                    sort: { priority: 'ASC' },
+                },
+            });
+            expect(priceLists.items.map((list: { priority: number }) => list.priority)).toEqual([1, 5, 10]);
+            expect((await preview([selection(at)]))[0].current).toMatchObject({
+                priceListId: promotion,
+                amount: 9500,
+            });
+        } finally {
+            for (const id of extra) {
+                await adminClient.query(
+                    gql`
+                        mutation ($id: ID!) {
+                            deletePriceList(id: $id) {
+                                result
+                            }
                         }
-                    }
-                `,
-                { id },
-            );
+                    `,
+                    { id },
+                );
+            }
         }
     });
 
