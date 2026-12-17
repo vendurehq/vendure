@@ -1488,6 +1488,7 @@ msgstr ""
 msgid "Metadata"
 msgstr "Metadatos"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1587,7 +1588,6 @@ msgstr "Los datos que se han pasado al trabajo"
 msgid "Copied"
 msgstr "Copiado"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Confirm navigation"
 msgstr "Confirmar navegación"
@@ -1811,7 +1811,6 @@ msgid "Key"
 msgstr "Clave"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/providers/format-messages.ts
@@ -3407,7 +3406,6 @@ msgstr "Buscar listas de precios…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -6079,7 +6077,6 @@ msgstr "Se borraron los precios porque la moneda cambió de {previous} a {curren
 #~ msgid "payment methods"
 #~ msgstr "métodos de pago"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "¿Está seguro de que desea salir de esta página? Se perderán los cambios no guardados."
@@ -9483,6 +9480,10 @@ msgstr "Habilitado"
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "The role belongs to another Store or Seller"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Could not read the changed prices again. Your changes are kept."
+msgstr "No se pudieron volver a leer los precios modificados. Sus cambios se conservan."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/providers/format-messages.ts

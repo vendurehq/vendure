@@ -1488,6 +1488,7 @@ msgstr ""
 msgid "Metadata"
 msgstr "Metadata"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1587,7 +1588,6 @@ msgstr "De gegevens die aan de taak zijn doorgegeven"
 msgid "Copied"
 msgstr "Gekopieerd"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Confirm navigation"
 msgstr "Navigatie bevestigen"
@@ -1814,7 +1814,6 @@ msgstr "Sleutel"
 #~ msgstr "Gebruikersnaam"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/providers/format-messages.ts
@@ -3410,7 +3409,6 @@ msgstr "Prijslijsten zoeken…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -6072,7 +6070,6 @@ msgstr "De prijzen zijn gewist omdat de valuta is gewijzigd van {previous} naar 
 #~ msgid "payment methods"
 #~ msgstr "betaalmethoden"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "Weet u zeker dat u deze pagina wilt verlaten? Niet-opgeslagen wijzigingen gaan verloren."
@@ -9479,6 +9476,10 @@ msgstr "Ingeschakeld"
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "The role belongs to another Store or Seller"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Could not read the changed prices again. Your changes are kept."
+msgstr "De gewijzigde prijzen konden niet opnieuw worden gelezen. Je wijzigingen blijven bewaard."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/providers/format-messages.ts

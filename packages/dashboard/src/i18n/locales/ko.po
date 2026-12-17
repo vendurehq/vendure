@@ -1479,6 +1479,7 @@ msgstr ""
 msgid "Metadata"
 msgstr "메타데이터"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1578,7 +1579,6 @@ msgstr "작업에 전달된 데이터"
 msgid "Copied"
 msgstr "복사됨"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Confirm navigation"
 msgstr "이동 확인"
@@ -1805,7 +1805,6 @@ msgstr "키"
 #~ msgstr "사용자명"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/providers/format-messages.ts
@@ -3401,7 +3400,6 @@ msgstr "가격표 검색…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -6063,7 +6061,6 @@ msgstr "통화가 {previous}에서 {currencyCode}(으)로 변경되어 입력한
 #~ msgid "payment methods"
 #~ msgstr "결제 방법"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "이 페이지에서 나가시겠습니까? 저장하지 않은 변경사항은 손실됩니다."
@@ -9452,6 +9449,10 @@ msgstr "활성화됨"
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "The role belongs to another Store or Seller"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Could not read the changed prices again. Your changes are kept."
+msgstr "변경된 가격을 다시 읽을 수 없습니다. 변경 내용은 유지됩니다."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/providers/format-messages.ts
