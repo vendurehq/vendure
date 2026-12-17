@@ -715,104 +715,129 @@ test.describe('price editor', () => {
         await dialog.getByRole('button', { name: 'Adjust 1 price' }).click();
         await expect(variants.first().getByRole('textbox')).toHaveValue('1900.00');
     });
+
+    type TierEntry = { id: string; minQuantity: number; price: number };
+    /** The entries of the first variant in a list: one for each quantity tier. */
+    const firstVariantEntries = async (listId: string): Promise<TierEntry[]> => {
+        const { productVariant } = await fixtures.gql(
+            `query ($id: ID!, $listId: String!) { productVariant(id: $id) { priceListEntries(options: { filter: { priceListId: { eq: $listId } } }) { items { id minQuantity price } } } }`,
+            { id: variantIds[0], listId },
+            storeCode,
+        );
+        return productVariant.priceListEntries.items;
+    };
+    /** Deletes the quantity tiers of the first variant in a list, which the other suites share. */
+    const deleteTiers = async (listId: string) => {
+        const ids = (await firstVariantEntries(listId))
+            .filter(entry => entry.minQuantity > 1)
+            .map(entry => entry.id);
+        if (ids.length) {
+            await fixtures.gql(
+                `mutation ($id: ID!, $ids: [ID!]!) { deletePriceListEntries(priceListId: $id, ids: $ids) { result } }`,
+                { id: listId, ids },
+                storeCode,
+            );
+        }
+    };
+
     // OSS-2003 — quantity tiers: show a variant's tiers, add one, change them with a range, remove
     // one as one undo step, and review and save them
     test('edits the quantity tiers of a variant', async ({ page }) => {
+        // A run that stopped half way may have left tiers behind
+        await deleteTiers(eurBaseId);
         await setPrices(eurBaseId, storeCode, [200000, 99950]);
-        await fixtures.gql(
-            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
-            {
-                id: eurBaseId,
-                entries: [
-                    { productVariantId: variantIds[0], type: 'FIXED_PRICE', price: 190000, minQuantity: 10 },
-                ],
-            },
-            storeCode,
-        );
-        await openVariants(page, [eurBaseId]);
-        await expect(cell(page, 0, 0)).toContainText('2,000.00');
-        // Tiers are hidden at first, so the rows are the variants
-        await expect(grid(page).locator('tbody tr')).toHaveCount(variantIds.length);
-        await grid(page)
-            .getByRole('button', { name: /^Show 1 quantity tier of / })
-            .click();
-        await expect(grid(page).locator('tbody tr')).toHaveCount(variantIds.length + 1);
-        await expect(grid(page).getByRole('rowheader').nth(1)).toContainText('10 or more');
-        await expect(cell(page, 1, 0)).toContainText('1,900.00');
+        try {
+            await fixtures.gql(
+                `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
+                {
+                    id: eurBaseId,
+                    entries: [
+                        {
+                            productVariantId: variantIds[0],
+                            type: 'FIXED_PRICE',
+                            price: 190000,
+                            minQuantity: 10,
+                        },
+                    ],
+                },
+                storeCode,
+            );
+            await openVariants(page, [eurBaseId]);
+            await expect(cell(page, 0, 0)).toContainText('2,000.00');
+            // Tiers are hidden at first, so the rows are the variants
+            await expect(grid(page).locator('tbody tr')).toHaveCount(variantIds.length);
+            await grid(page)
+                .getByRole('button', { name: /^Show 1 quantity tier of / })
+                .click();
+            await expect(grid(page).locator('tbody tr')).toHaveCount(variantIds.length + 1);
+            await expect(grid(page).getByRole('rowheader').nth(1)).toContainText('10 or more');
+            await expect(cell(page, 1, 0)).toContainText('1,900.00');
 
-        // A tier that exists is refused, so a list never gets two entries at one quantity
-        await cell(page, 0, 0).click();
-        await page.getByRole('button', { name: 'Add quantity tier' }).click();
-        const dialog = page.getByTestId('add-tier-dialog');
-        await dialog.getByLabel('Minimum quantity').fill('10');
-        await expect(dialog).toContainText('This tier already exists. Choose another quantity.');
-        await expect(dialog.getByRole('button', { name: 'Add quantity tier' })).toBeDisabled();
-        await dialog.getByLabel('Minimum quantity').fill('50');
-        await dialog.getByRole('button', { name: 'Add quantity tier' }).click();
-        // The new tier has no price of its own yet: buyers get the tier below it
-        await expect(grid(page).getByRole('rowheader').nth(2)).toContainText('50 or more');
-        await expect(cell(page, 2, 0)).toHaveAttribute('data-cell-kind', 'lowerTier');
-        await expect(cell(page, 2, 0)).toContainText('1,900.00');
-        await expect(status(page)).toContainText(
-            'No price from quantity 50. Buyers get the price from quantity 10.',
-        );
-        await cell(page, 2, 0).click();
-        await page.keyboard.type('1800');
-        await page.keyboard.press('Enter');
-        await expect(cell(page, 2, 0)).toContainText('1,800.00');
+            // A tier that exists is refused, so a list never gets two entries at one quantity
+            await cell(page, 0, 0).click();
+            await page.getByRole('button', { name: 'Add quantity tier' }).click();
+            const dialog = page.getByTestId('add-tier-dialog');
+            await dialog.getByLabel('Minimum quantity').fill('10');
+            await expect(dialog).toContainText('This tier already exists. Choose another quantity.');
+            await expect(dialog.getByRole('button', { name: 'Add quantity tier' })).toBeDisabled();
+            await dialog.getByLabel('Minimum quantity').fill('50');
+            await dialog.getByRole('button', { name: 'Add quantity tier' }).click();
+            // The new tier has no price of its own yet: buyers get the tier below it
+            await expect(grid(page).getByRole('rowheader').nth(2)).toContainText('50 or more');
+            await expect(cell(page, 2, 0)).toHaveAttribute('data-cell-kind', 'lowerTier');
+            await expect(cell(page, 2, 0)).toContainText('1,900.00');
+            await expect(status(page)).toContainText(
+                'No price from quantity 50. Buyers get the price from quantity 10.',
+            );
+            await cell(page, 2, 0).click();
+            await page.keyboard.type('1800');
+            await page.keyboard.press('Enter');
+            await expect(cell(page, 2, 0)).toContainText('1,800.00');
 
-        // A range over the variant's rows takes in its tiers
-        await cell(page, 0, 0).click();
-        await cell(page, 2, 0).click({ modifiers: ['Shift'] });
-        await page.getByRole('button', { name: 'Adjust prices' }).click();
-        const adjust = adjustDialog(page);
-        await expect(adjust.getByRole('heading', { name: 'Adjust 3 prices' })).toBeVisible();
-        await adjust.getByLabel('Change').selectOption('decreasePercent');
-        await adjust.getByLabel('Percentage').fill('10');
-        await adjust.getByRole('button', { name: 'Adjust 3 prices' }).click();
-        await expect(cell(page, 0, 0)).toContainText('1,800.00');
-        await expect(cell(page, 1, 0)).toContainText('1,710.00');
-        await expect(cell(page, 2, 0)).toContainText('1,620.00');
+            // A range over the variant's rows takes in its tiers
+            await cell(page, 0, 0).click();
+            await cell(page, 2, 0).click({ modifiers: ['Shift'] });
+            await page.getByRole('button', { name: 'Adjust prices' }).click();
+            const adjust = adjustDialog(page);
+            await expect(adjust.getByRole('heading', { name: 'Adjust 3 prices' })).toBeVisible();
+            await adjust.getByLabel('Change').selectOption('decreasePercent');
+            await adjust.getByLabel('Percentage').fill('10');
+            await adjust.getByRole('button', { name: 'Adjust 3 prices' }).click();
+            await expect(cell(page, 0, 0)).toContainText('1,800.00');
+            await expect(cell(page, 1, 0)).toContainText('1,710.00');
+            await expect(cell(page, 2, 0)).toContainText('1,620.00');
 
-        // Removing a tier is one undo step
-        await cell(page, 1, 0).click();
-        await page.getByRole('button', { name: 'Remove tier' }).click();
-        await expect(cell(page, 1, 0)).toHaveAttribute('data-draft', 'remove');
-        await cell(page, 1, 0).click();
-        await page.keyboard.press('ControlOrMeta+z');
-        await expect(cell(page, 1, 0)).toHaveAttribute('data-draft', 'set');
-        await expect(cell(page, 1, 0)).toContainText('1,710.00');
-        await page.getByRole('button', { name: 'Remove tier' }).click();
-        await expect(cell(page, 1, 0)).toHaveAttribute('data-draft', 'remove');
+            // Removing a tier is one undo step
+            await cell(page, 1, 0).click();
+            await page.getByRole('button', { name: 'Remove tier' }).click();
+            await expect(cell(page, 1, 0)).toHaveAttribute('data-draft', 'remove');
+            await cell(page, 1, 0).click();
+            await page.keyboard.press('ControlOrMeta+z');
+            await expect(cell(page, 1, 0)).toHaveAttribute('data-draft', 'set');
+            await expect(cell(page, 1, 0)).toContainText('1,710.00');
+            await page.getByRole('button', { name: 'Remove tier' }).click();
+            await expect(cell(page, 1, 0)).toHaveAttribute('data-draft', 'remove');
 
-        // The review names the tier of each buyer price past quantity 1
-        await reviewButton(page).click();
-        const rows = review(page).getByTestId('price-review-row');
-        await expect(rows.and(page.locator('[data-quantity="50"]'))).toContainText('50 or more');
-        await expect(rows.and(page.locator('[data-quantity="10"]'))).toContainText('10 or more');
-        await expect(rows.and(page.locator('[data-quantity="1"]'))).not.toContainText('or more');
-        await saveScreenshot(page, 'price-editor-tiers-review');
-        await review(page).getByRole('button', { name: 'Back' }).click();
-        await saveFromReview(page, 'Save 3 price changes');
-        await expect(review(page)).toHaveCount(0);
+            // The review names the tier of each buyer price past quantity 1
+            await reviewButton(page).click();
+            const rows = review(page).getByTestId('price-review-row');
+            await expect(rows.and(page.locator('[data-quantity="50"]'))).toContainText('50 or more');
+            await expect(rows.and(page.locator('[data-quantity="10"]'))).toContainText('10 or more');
+            await expect(rows.and(page.locator('[data-quantity="1"]'))).not.toContainText('or more');
+            await saveScreenshot(page, 'price-editor-tiers-review');
+            await review(page).getByRole('button', { name: 'Back' }).click();
+            await saveFromReview(page, 'Save 3 price changes');
+            await expect(review(page)).toHaveCount(0);
 
-        const { productVariant } = await fixtures.gql(
-            `query ($id: ID!, $listId: String!) { productVariant(id: $id) { priceListEntries(options: { filter: { priceListId: { eq: $listId } } }) { items { id minQuantity price } } } }`,
-            { id: variantIds[0], listId: eurBaseId },
-            storeCode,
-        );
-        type SavedEntry = { id: string; minQuantity: number; price: number };
-        const entries: SavedEntry[] = productVariant.priceListEntries.items;
-        const saved = entries.map(item => [item.minQuantity, item.price]).sort((a, b) => a[0] - b[0]);
-        expect(saved).toEqual([
-            [1, 180000],
-            [50, 162000],
-        ]);
-        // The base list is shared with the other suites, so it keeps no tier
-        await fixtures.gql(
-            `mutation ($id: ID!, $ids: [ID!]!) { deletePriceListEntries(priceListId: $id, ids: $ids) { result } }`,
-            { id: eurBaseId, ids: entries.filter(item => item.minQuantity > 1).map(item => item.id) },
-            storeCode,
-        );
+            const saved = (await firstVariantEntries(eurBaseId))
+                .map(entry => [entry.minQuantity, entry.price])
+                .sort((a, b) => a[0] - b[0]);
+            expect(saved).toEqual([
+                [1, 180000],
+                [50, 162000],
+            ]);
+        } finally {
+            await deleteTiers(eurBaseId);
+        }
     });
 });
