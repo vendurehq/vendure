@@ -11,6 +11,7 @@ import {
     reviewRequests,
     rowBlocker,
     rowOutcome,
+    rowsByVariant,
     type PreviewResult,
     type PreviewRow,
     type ReviewChannel,
@@ -305,6 +306,26 @@ describe('rowOutcome() and reviewCounts()', () => {
 
         expect(reviewCounts([de, at], results)).toEqual({ checked: 2, markets: 2, otherListWins: 1 });
         expect(reviewCounts([de, at], new Map())).toEqual({ checked: 0, markets: 0, otherListWins: 0 });
+    });
+});
+
+describe('rowsByVariant()', () => {
+    const row = (variantId: string, quantity: number) => ({
+        key: `${variantId}:${quantity}`,
+        variant: { id: variantId },
+        quantity,
+    });
+    const keys = (groups: Array<Array<{ key: string }>>) => groups.map(group => group.map(item => item.key));
+
+    // #6467 review — a variant that changes only a tier price keeps its place in the editor's order
+    it('keeps the editor order of the variants, and sorts each variant by quantity', () => {
+        const rows = [row('a', 50), row('c', 1), row('b', 10), row('a', 1)];
+        expect(keys(rowsByVariant(rows, ['a', 'b', 'c']))).toEqual([['a:1', 'a:50'], ['b:10'], ['c:1']]);
+    });
+
+    it('puts a variant that is not on the page last, in the order of its first row', () => {
+        const rows = [row('x', 10), row('b', 1), row('y', 1), row('a', 1)];
+        expect(keys(rowsByVariant(rows, ['a', 'b']))).toEqual([['a:1'], ['b:1'], ['x:10'], ['y:1']]);
     });
 });
 

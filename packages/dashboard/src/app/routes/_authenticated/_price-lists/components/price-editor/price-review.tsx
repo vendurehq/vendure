@@ -40,7 +40,7 @@ import {
 import type { PriceEditorSave } from '../../hooks/use-price-editor-save.js';
 import type { VariantPriceList } from '../../hooks/use-variant-price-lists.js';
 import { priceListListDocument } from '../../price-lists.graphql.js';
-import { rowOutcome } from '../../utils/price-editor-review.js';
+import { rowOutcome, rowsByVariant } from '../../utils/price-editor-review.js';
 
 type Lists = Map<string, VariantPriceList>;
 
@@ -115,7 +115,8 @@ function ReviewPanel({
     };
     const title = <Plural value={count} one="Review # price change" other="Review # price changes" />;
     const description = <ReviewSummary review={review} parts={editor.parts} />;
-    const body = <ReviewBody review={review} lists={lists} isMobile={isMobile} />;
+    const variantIds = useMemo(() => data.variants.map(variant => variant.id), [data.variants]);
+    const body = <ReviewBody review={review} lists={lists} variantIds={variantIds} isMobile={isMobile} />;
     const actions = (
         <>
             <Button type="button" variant="outline" onClick={onClose}>
@@ -287,17 +288,20 @@ type Filter = 'changes' | 'all';
 function ReviewBody({
     review,
     lists,
+    variantIds,
     isMobile,
-}: Readonly<{ review: PriceEditorReview; lists: Lists; isMobile: boolean }>) {
+}: Readonly<{
+    review: PriceEditorReview;
+    lists: Lists;
+    /** The editor's variants in their order, which the review keeps. */
+    variantIds: readonly string[];
+    isMobile: boolean;
+}>) {
     const [filter, setFilter] = useState<Filter>('changes');
     const shown = review.rows.filter(
         row => filter === 'all' || !row.result || rowOutcome(row, row.result).kind === 'changed',
     );
-    // Each variant's buyer prices at quantity 1 come first, then those of each tier.
-    const variants = new Map<string, ReviewRowState[]>();
-    for (const row of [...shown].sort((a, b) => a.quantity - b.quantity)) {
-        variants.set(row.variant.id, [...(variants.get(row.variant.id) ?? []), row]);
-    }
+    const variants = rowsByVariant(shown, variantIds);
     const storeNames = new Set(review.rows.map(row => row.storeId)).size > 1;
     return (
         <div className="space-y-4 pb-4">
@@ -337,7 +341,7 @@ function ReviewBody({
                     }
                 />
             ) : (
-                [...variants.values()].map(rows => (
+                variants.map(rows => (
                     <section
                         key={rows[0].variant.id}
                         className="space-y-2"

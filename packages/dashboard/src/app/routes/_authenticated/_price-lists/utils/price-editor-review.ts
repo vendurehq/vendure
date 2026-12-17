@@ -153,6 +153,28 @@ export function reviewPlan(
     return { rows: [...rows.values()], sellerDrafts, unreached, notFullyChecked };
 }
 
+/**
+ * The review's rows grouped by variant. The variants follow the editor's order, and a variant
+ * that isn't on the page follows them in the order of its first row. Each variant's rows go from
+ * quantity 1 up, so a variant that changes only a tier keeps its place.
+ */
+export function rowsByVariant<R extends { variant: { id: string }; quantity: number }>(
+    rows: readonly R[],
+    variantIds: readonly string[],
+): R[][] {
+    const groups = new Map<string, R[]>();
+    for (const row of rows) {
+        const group = groups.get(row.variant.id) ?? [];
+        group.push(row);
+        groups.set(row.variant.id, group);
+    }
+    const position = new Map(variantIds.map((id, index) => [id, index]));
+    const rank = (id: string) => position.get(id) ?? variantIds.length;
+    return [...groups.entries()]
+        .sort(([a], [b]) => rank(a) - rank(b))
+        .map(([, group]) => group.sort((a, b) => a.quantity - b.quantity));
+}
+
 /** Why a row can't be checked before any request runs, if so. */
 export function rowBlocker(row: ReviewRow, channels: StoreChannels | undefined): NotChecked | undefined {
     if (!channels || channels.kind === 'loading') {
