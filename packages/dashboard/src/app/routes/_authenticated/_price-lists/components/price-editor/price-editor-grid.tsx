@@ -1,5 +1,6 @@
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
+import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useLayoutEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 
@@ -230,12 +231,14 @@ export function PriceEditorGrid({
                                     aria-readonly={!editable}
                                     aria-invalid={!!problem || undefined}
                                     tabIndex={current && !editingThis ? 0 : -1}
-                                    className={
-                                        'text-end outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring' +
-                                        (draft ? ' border-s-2 border-s-primary' : '') +
-                                        (problem ? ' outline-1 -outline-offset-1 outline-destructive' : '') +
-                                        (editingThis ? ' py-1' : '')
-                                    }
+                                    // Tailwind's outline width needs an outline style: `outline-none` sets none.
+                                    className={cn(
+                                        'text-end outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                                        draft && 'border-s-2 border-s-primary',
+                                        problem &&
+                                            'outline-solid outline-1 -outline-offset-1 outline-destructive',
+                                        editingThis && 'py-1',
+                                    )}
                                     onFocus={event => {
                                         if (event.target !== event.currentTarget) {
                                             return;
