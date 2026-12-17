@@ -34,6 +34,7 @@ const EXCLUDED_PATHS = [
     'components/shared/country-id-selector.tsx',
     'components/ui/issued-secret.tsx',
     'framework/dashboard-widget/widget-skeletons.tsx',
+    'framework/dashboard-widget/widget-scope.ts',
     'framework/layout-engine/page-actions-slot-context.ts',
     'framework/nav-menu/remembered-nav-menu.ts',
     'hooks/use-page-actions-slot.ts',

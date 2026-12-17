@@ -34,6 +34,21 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => {
     return { usePermissions: () => ({ hasPermissions }) };
 });
 
+// The admin of one Store: Home works in the Dashboard's Store and offers no Store select
+vi.mock('@/vdb/hooks/use-scope.js', () => {
+    const scope = {
+        scope: { kind: 'STORE', storeId: '1' },
+        stores: { items: [{ id: '1' }], isLoading: false },
+        coverage: { global: false, storeIds: ['1'], sellerIds: [] },
+        setScope: () => undefined,
+    };
+    return { useScope: () => scope };
+});
+
+vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
+    LocalScopeProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 vi.mock('@/vdb/hooks/use-insights-refresh.js', () => ({
     useInsightsRefresh: () => ({ refresh: () => undefined, isRefreshing: false }),
 }));
