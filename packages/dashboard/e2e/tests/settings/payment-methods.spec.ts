@@ -260,7 +260,9 @@ test.describe('The Store of a new payment method', () => {
         await dp.clickCreate();
         await dp.expectSuccessToast(/Successfully created payment method/);
         await dp.expectNavigatedToExisting();
-        paymentMethodId = page.url().split('/').pop() as string;
+        paymentMethodId = new URL(page.url()).pathname.split('/').pop() as string;
+        // The page reads it in its own Store
+        await expect(page).toHaveURL(new RegExp(`[?&]store=(%22)?${storeId}(%22)?(&|$)`));
         const { paymentMethod } = await fixtures.gql(
             `query ($id: ID!) { paymentMethod(id: $id) { owner { kind storeId } } }`,
             { id: paymentMethodId },

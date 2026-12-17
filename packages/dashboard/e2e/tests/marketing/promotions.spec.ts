@@ -2,7 +2,12 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
+import {
+    ScopeFixtures,
+    setDashboardScope,
+    startInAllStores,
+    startInDefaultStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Promotions require ConfigurableOperationMultiSelectors for conditions and actions.
@@ -310,6 +315,11 @@ test.describe('The owner of a new Promotion', () => {
         return dp;
     }
 
+    /** The id in the URL of a detail page, without its search params. */
+    const idOf = (page: Page) => new URL(page.url()).pathname.split('/').pop() as string;
+    /** The `store` search param of a Store, which the router quotes when it looks numeric. */
+    const storeSearch = (id: string) => new RegExp(`[?&]store=(%22)?${id}(%22)?(&|$)`);
+
     async function ownerOf(id: string) {
         const { promotion } = await fixtures.gql(
             `query ($id: ID!) { promotion(id: $id) { owner { kind storeId sellerId } } }`,
@@ -351,9 +361,32 @@ test.describe('The owner of a new Promotion', () => {
         await dp.clickCreate();
         await dp.expectSuccessToast(/Successfully created promotion/);
         await dp.expectNavigatedToExisting();
-        const id = page.url().split('/').pop() as string;
+        const id = idOf(page);
         promotionIds.push(id);
+        await expect(page).toHaveURL(storeSearch(storeId));
         expect(await ownerOf(id)).toEqual({ kind: 'STORE', storeId, sellerId: null });
+    });
+
+    test("opens a Promotion created in another Store than the Dashboard's", async ({ page, browser }) => {
+        await startInDefaultStore(page, browser);
+        const name = `E2E other-Store promotion ${stamp}`;
+        const dp = await fillPromotion(page, name);
+
+        // The Dashboard's Store is the default owner
+        await expect(page.getByTestId('role-owner-picked')).toHaveText('default-store');
+        await expect(dp.createButton).toBeEnabled();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+
+        await dp.clickCreate();
+        await dp.expectSuccessToast(/Successfully created promotion/);
+        await dp.expectNavigatedToExisting();
+        promotionIds.push(idOf(page));
+        // The default Store can't read it: the page reads it in its own Store
+        await expect(page).toHaveURL(storeSearch(storeId));
+        await expect(page.getByRole('heading', { name })).toBeVisible();
+        await saveScreenshot(page, 'oss-2005-3a-promotion-created-in-other-store');
     });
 
     test('creates a Seller-owned Promotion', async ({ page }) => {
@@ -374,8 +407,9 @@ test.describe('The owner of a new Promotion', () => {
         await dp.clickCreate();
         await dp.expectSuccessToast(/Successfully created promotion/);
         await dp.expectNavigatedToExisting();
-        const id = page.url().split('/').pop() as string;
+        const id = idOf(page);
         promotionIds.push(id);
+        await expect(page).toHaveURL(/[?&]store=all\b/);
         expect(await ownerOf(id)).toEqual({ kind: 'SELLER', storeId: null, sellerId });
     });
 
