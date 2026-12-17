@@ -648,7 +648,9 @@ test.describe('The owner of a new role for an administrator of two Stores', () =
             await expect(page.getByRole('option', { name: storeA, exact: true })).toBeVisible();
             await expect(page.getByRole('option', { name: storeB, exact: true })).toBeVisible();
             await expect(page.getByRole('option', { name: new RegExp(storeC) })).toHaveCount(0);
-            await saveScreenshot(page, 'oss-2005-4-role-owner-two-stores');
+            // The picker opens with an animation
+            await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
+            await saveScreenshot(page, 'oss-2005-4-role-owner-two-stores', { fullPage: false });
             await page.getByRole('option', { name: storeB, exact: true }).click();
             await expect(page.getByTestId('role-owner-picked')).toHaveText(storeB);
             await expect(page.getByTestId('role-owner-note')).toContainText(

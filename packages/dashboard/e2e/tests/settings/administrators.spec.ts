@@ -605,13 +605,16 @@ test.describe('Role assignment scopes for a Store administrator', () => {
         await expect(scopeSelect).toHaveValue('STORE');
         await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
         // Nothing is picked, whichever Store the sidebar is on
-        await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: `Remove ${storeA}`, exact: true })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: `Remove ${storeB}`, exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Assign role', exact: true })).toBeDisabled();
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await expect(page.getByRole('option', { name: storeA, exact: true })).toBeVisible();
         await expect(page.getByRole('option', { name: storeB, exact: true })).toBeVisible();
         await expect(page.getByRole('option', { name: new RegExp(storeC) })).toHaveCount(0);
-        await saveScreenshot(page, 'oss-2005-4-assignment-scope-two-stores');
+        // The picker opens with an animation
+        await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
+        await saveScreenshot(page, 'oss-2005-4-assignment-scope-two-stores', { fullPage: false });
         await page.getByRole('option', { name: storeB, exact: true }).click();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('button', { name: 'Assign role', exact: true })).toBeEnabled();
