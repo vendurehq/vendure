@@ -234,6 +234,10 @@ msgstr "Afișează bara laterală pentru mobil."
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Prag global stoc epuizat"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "Produs negăsit"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Acțiuni pentru rând"
@@ -306,6 +310,8 @@ msgstr "Adaugă mai multe ({0} selectate)"
 #~ msgid "View values"
 #~ msgstr "Vizualizează valorile"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
 msgstr "Prețuri lipsă"
@@ -665,9 +671,6 @@ msgstr "Ofertele vânzătorilor"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1066,6 +1069,7 @@ msgstr ""
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "Cele mai vândute produse din ultimele {ORDER_SAMPLE_SIZE} comenzi în {currencyCode} pentru perioada selectată"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr ""
@@ -1106,6 +1110,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
 msgstr "Adresa de livrare anulată pentru comandă"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No missing prices"
+msgstr "Nu lipsește niciun preț"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1362,6 +1370,7 @@ msgstr "Elimină formatarea"
 msgid "Order draft is ready to be completed"
 msgstr "Ciorna comenzii este gata pentru finalizare"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1381,6 +1390,7 @@ msgid "Metadata"
 msgstr "Metadate"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
@@ -1404,6 +1414,10 @@ msgstr "Valoare atribut nouă"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Choose the shared marker color used for this channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "It takes the settings and the catalog of this Market's Store. Ask a Store administrator for access."
+msgstr "Este nevoie de setările și de catalogul magazinului acestei piețe. Cereți acces unui administrator al magazinului."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Successfully updated channel"
@@ -1912,6 +1926,12 @@ msgstr "Sarcina planificată va fi executată"
 msgid "New stock location"
 msgstr "Locație stoc nouă"
 
+#. placeholder {0}: result.marketCode
+#. placeholder {1}: result.currencyCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Every variant this Store sells in {0} has a {1} price."
+msgstr "Fiecare variantă pe care acest magazin o vinde în {0} are un preț în {1}."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Track)"
 msgstr ""
@@ -2273,6 +2293,7 @@ msgstr ""
 msgid "Assets"
 msgstr "Resurse"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -2281,6 +2302,10 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "Adresă de email"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a base price list for this Seller first."
+msgstr "Configurați mai întâi o listă de prețuri de bază pentru acest vânzător."
 
 #: src/lib/components/shared/channel-selector.tsx
 #~ msgid "Select all ({0})"
@@ -2974,6 +2999,10 @@ msgstr "Selectează calculatorul de livrare"
 msgid "Sample Formatting"
 msgstr "Formatare exemplu"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr "Verificat pentru un vizitator în canalul de vânzări {channelCode}. Un rând arată un preț pentru cumpărător doar când strategia de prețuri oferă totuși unul, de exemplu un preț convertit. Nu este un preț din catalog."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
@@ -3216,6 +3245,7 @@ msgstr "Cod Poștal"
 msgid "Inc. Tax"
 msgstr "Cu taxă"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
@@ -3282,6 +3312,10 @@ msgstr "Nu s-au făcut modificări"
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Enabled, but hidden in {channelName}"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a Market with a currency first."
+msgstr "Configurați mai întâi o piață și moneda acesteia."
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -3450,6 +3484,10 @@ msgstr "Ultimele 30 de zile"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "Fără valori atribut"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+msgstr "Niciun canal de vânzări nu vinde pe această piață, deci nu există prețuri pentru cumpărători de verificat."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4412,6 +4450,10 @@ msgstr ""
 msgid "Zone"
 msgstr "Zonă"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Your role can't preview buyer prices, so a converted price would not show here."
+msgstr "Rolul dvs. nu poate previzualiza prețurile pentru cumpărători, deci un preț convertit nu ar apărea aici."
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/i18n/common-strings.ts
@@ -4997,6 +5039,10 @@ msgstr "Se creează..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "Ești sigur că vrei să ștergi această vizualizare globală? Această acțiune nu poate fi anulată și va afecta toți utilizatorii."
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price"
+msgstr "Prețul magazinului"
+
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 msgid "Remove {label}"
 msgstr ""
@@ -5159,6 +5205,10 @@ msgstr "Șterge vizualizarea globală"
 msgid "Create"
 msgstr "Creează"
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+msgid "Check the SKU, price and stock, then try again."
+msgstr "Verificați codul SKU, prețul și stocul, apoi încercați din nou."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 30 seconds"
 msgstr "La fiecare 30 de secunde"
@@ -5168,6 +5218,12 @@ msgstr "La fiecare 30 de secunde"
 msgid "New country"
 msgstr "Țară nouă"
 
+#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
+#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+msgid "Check the SKUs, prices and stock, then try again."
+msgstr "Verificați codurile SKU, prețurile și stocurile, apoi încercați din nou."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5586,6 +5642,10 @@ msgstr ""
 msgid "Failed to delete view"
 msgstr "Nu s-a putut șterge vizualizarea"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
+msgstr "Prețurile au fost șterse deoarece moneda s-a schimbat din {previous} în {currencyCode}."
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 #~ msgid "payment methods"
 #~ msgstr "metode de plată"
@@ -5676,6 +5736,7 @@ msgstr "Identificator-ul URL este setat"
 msgid "Restore {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -6191,6 +6252,7 @@ msgstr ""
 msgid "Select a country"
 msgstr "Selectează o țară"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -6268,10 +6330,15 @@ msgstr "sfârșit"
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "Selectează o monedă"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store"
+msgstr "Înapoi la magazin"
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Update the note content or visibility"
@@ -6483,6 +6550,7 @@ msgstr "Unele prețuri și modificările variantei nu au fost salvate."
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6579,6 +6647,7 @@ msgstr "Atribuit"
 msgid "Heading 1"
 msgstr "Heading 1"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
@@ -6889,6 +6958,7 @@ msgstr "Nu s-au găsit rezultate."
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -7592,6 +7662,10 @@ msgstr ""
 msgid "Manage my views"
 msgstr "Gestionează vizualizările mele"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Loading variants…"
+msgstr "Se încarcă variantele…"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
 msgstr "Total Comandă"
@@ -7862,6 +7936,10 @@ msgstr "Plată eșuată"
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
 msgid "Failed to create sales channel"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Save as"
+msgstr "Salvează ca"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #~ msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
@@ -8160,6 +8238,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "Colecția a fost actualizată cu succes"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "You can't see these variants"
+msgstr "Nu puteți vedea aceste variante"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not check the buyer prices"
+msgstr "Prețurile pentru cumpărători nu au putut fi verificate"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
@@ -8638,6 +8724,10 @@ msgstr "Nu urmări"
 #~ msgid "Remove {selectionLength} {entityType} from this channel?"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} excl. tax"
+msgstr "Cumpărătorii plătesc {amount} fără taxe"
+
 #. placeholder {0}: entry.data.fulfillmentId
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Fulfillment #{0} created"
@@ -8709,6 +8799,10 @@ msgstr "Stoc disponibil"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers get a price"
+msgstr "Cumpărătorii primesc un preț"
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -8951,8 +9045,16 @@ msgstr "Resetează-ți parola"
 msgid "Password reset requested"
 msgstr "Resetare parolă solicitată"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Show variants"
+msgstr "Afișați variantele"
+
 #~ msgid "Allocated payment amount must equal refund total"
 #~ msgstr "Suma alocată plății trebuie să fie egală cu totalul rambursării"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock at {locationName}"
+msgstr "Stoc la {locationName}"
 
 #~ msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
 #~ msgstr "Ești sigur că vrei să elimini {0} {entityType} din canalul curent?"
@@ -9506,6 +9608,10 @@ msgstr "Status"
 msgid "Okay"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+#~ msgid "Could not load product options"
+#~ msgstr "Nu s-au putut încărca opțiunile produsului"
+
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
 msgid "No options found"
@@ -9632,6 +9738,10 @@ msgstr "Doar citire"
 msgid "Transition to selected state"
 msgstr "Tranziție la statusul selectat"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "{totalItems, plural, one {# variant has no {currencyCode} price for {marketCode}, so it can't be bought there. Open it to add its price.} other {# variants have no {currencyCode} price for {marketCode}, so they can't be bought there. Open a variant to add its price.}}"
+msgstr "{totalItems, plural, one {# variantă nu are preț în {currencyCode} pentru {marketCode}, deci nu poate fi cumpărată acolo. Deschideți-o pentru a adăuga prețul.} few {# variante nu au preț în {currencyCode} pentru {marketCode}, deci nu pot fi cumpărate acolo. Deschideți o variantă pentru a adăuga prețul.} other {# de variante nu au preț în {currencyCode} pentru {marketCode}, deci nu pot fi cumpărate acolo. Deschideți o variantă pentru a adăuga prețul.}}"
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Entity information"
 msgstr ""
@@ -9654,6 +9764,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "{selected} of {total} selected"
 msgstr "{selected} din {total} selectate"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Ask an administrator for access to create variants and view prices."
+msgstr "Solicitați unui administrator permisiunea de a crea variante și de a vedea prețurile."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
@@ -9727,6 +9841,10 @@ msgstr "Client negăsit"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "SKU: {sku}"
 msgstr "SKU: {sku}"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Shared price"
+msgstr "Preț comun"
 
 #: src/lib/providers/format-messages.ts
 msgid "{start}–{end} of {total}"
@@ -9874,6 +9992,14 @@ msgstr "Canal de vânzare schimbat"
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "Valoarea duplicată \"{trimmed}\" există deja"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Choose a Store to set its price."
+msgstr "Alegeți un magazin pentru a-i seta prețul."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not load the variants"
+msgstr "Variantele nu au putut fi încărcate"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -10175,6 +10301,7 @@ msgstr "Adaugă adresă nouă"
 msgid "Successfully updated facet"
 msgstr "Atributul a fost actualizat cu succes"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
@@ -10384,6 +10511,10 @@ msgstr "Subtotal"
 msgid "Postal Code (optional)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyer price unknown"
+msgstr "Preț pentru cumpărător necunoscut"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "este mai mic decât"
@@ -10591,6 +10722,10 @@ msgstr "Paginare"
 msgid "New Seller"
 msgstr "Vânzător Nou"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to store setup"
+msgstr "Înapoi la configurarea magazinului"
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "Caută categorii de taxă..."
@@ -10732,6 +10867,10 @@ msgstr "Valoarea atributului a fost actualizată cu succes"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select variants"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Seller price for {label}"
+msgstr "Prețul vânzătorului {label}"
 
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
@@ -10910,6 +11049,12 @@ msgstr "Elimină grupul de opțiuni {name}"
 msgid "Minimum quantity"
 msgstr "Cantitate minimă"
 
+#. placeholder {0}: result.currencyCode
+#. placeholder {1}: result.marketCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Missing {0} prices in {1}"
+msgstr "Prețuri în {0} lipsă în {1}"
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
 msgstr "Heading 6"
@@ -10994,6 +11139,10 @@ msgstr "Plată soluționată"
 msgid "Add products"
 msgstr "Adaugă produse"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "Stocul a fost șters deoarece locația stocului s-a schimbat."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
@@ -11049,6 +11198,10 @@ msgstr ""
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} incl. tax"
+msgstr "Cumpărătorii plătesc {amount} cu taxe"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
@@ -11149,6 +11302,10 @@ msgstr ""
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Could not load pricing and stock"
+msgstr "Nu s-au putut încărca prețurile și stocurile"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
@@ -11279,6 +11436,10 @@ msgstr "Cheia API a fost actualizată cu succes"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price for {label}"
+msgstr "Prețul magazinului {label}"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Valid until"

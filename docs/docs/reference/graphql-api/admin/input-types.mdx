@@ -3498,6 +3498,71 @@ input OwnerInput {
 }`}
 </GraphQLDoc>
 
+<a name="pricelistentrychangesinput"></a>
+
+## PriceListEntryChangesInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryChangesInput"
+  typeLinks={{
+    PriceListEntryUpsertChangeInput: '/reference/graphql-api/admin/input-types#pricelistentryupsertchangeinput',
+    PriceListEntryRemovalChangeInput: '/reference/graphql-api/admin/input-types#pricelistentryremovalchangeinput',
+  }}
+>
+{`"""
+Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
+\`minQuantity\`, and each entry may be changed once. At most 50 changes in total.
+
+@since 4.0.0
+"""
+input PriceListEntryChangesInput {
+  upserts: [PriceListEntryUpsertChangeInput!]
+  removals: [PriceListEntryRemovalChangeInput!]
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentryexpectationinput"></a>
+
+## PriceListEntryExpectationInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryExpectationInput"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    PriceListEntryType: '/reference/graphql-api/admin/enums#pricelistentrytype',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    Float: '/reference/graphql-api/admin/object-types#float',
+  }}
+>
+{`"""
+The entry which a change is based on, as it was read. \`exists\` is false if the list had no entry for
+the variant and \`minQuantity\`, and the other fields are left out. Otherwise they are those of the
+entry: \`id\`, \`updatedAt\`, \`type\`, and \`price\` for a \`FIXED_PRICE\` entry or \`percentage\` for a
+\`PERCENTAGE_DISCOUNT\` entry.
+
+The values are compared too, because some databases store \`updatedAt\` in whole seconds, so two
+writes in the same second can leave it unchanged.
+
+@since 4.0.0
+"""
+input PriceListEntryExpectationInput {
+  exists: Boolean!
+  id: ID
+  """
+  Compared in milliseconds. On MySQL, MariaDB and SQLite a write may store it in whole seconds, so
+  a change to custom fields alone in the same second as the read is not detected.
+  """
+  updatedAt: DateTime
+  type: PriceListEntryType
+  price: Money
+  percentage: Float
+}`}
+</GraphQLDoc>
+
 <a name="pricelistentryfilterparameter"></a>
 
 ## PriceListEntryFilterParameter
@@ -3558,6 +3623,32 @@ input OwnerInput {
 }`}
 </GraphQLDoc>
 
+<a name="pricelistentryremovalchangeinput"></a>
+
+## PriceListEntryRemovalChangeInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryRemovalChangeInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    PriceListEntryExpectationInput: '/reference/graphql-api/admin/input-types#pricelistentryexpectationinput',
+  }}
+>
+{`"""
+Removes an existing entry.
+
+@since 4.0.0
+"""
+input PriceListEntryRemovalChangeInput {
+  priceListId: ID!
+  productVariantId: ID!
+  minQuantity: Int!
+  expected: PriceListEntryExpectationInput!
+}`}
+</GraphQLDoc>
+
 <a name="pricelistentrysortparameter"></a>
 
 ## PriceListEntrySortParameter
@@ -3580,6 +3671,31 @@ input OwnerInput {
   """The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price"""
   percentage: SortOrder
   minQuantity: SortOrder
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentryupsertchangeinput"></a>
+
+## PriceListEntryUpsertChangeInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryUpsertChangeInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    CreatePriceListEntryInput: '/reference/graphql-api/admin/input-types#createpricelistentryinput',
+    PriceListEntryExpectationInput: '/reference/graphql-api/admin/input-types#pricelistentryexpectationinput',
+  }}
+>
+{`"""
+Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
+
+@since 4.0.0
+"""
+input PriceListEntryUpsertChangeInput {
+  priceListId: ID!
+  entry: CreatePriceListEntryInput!
+  expected: PriceListEntryExpectationInput!
 }`}
 </GraphQLDoc>
 
@@ -5504,6 +5620,25 @@ input SellerTaxOriginInput {
   take: Int
   """Only the Stores whose code contains this text"""
   storeCode: String
+}`}
+</GraphQLDoc>
+
+<a name="storereadinessmissingpricesoptions"></a>
+
+## StoreReadinessMissingPricesOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="StoreReadinessMissingPricesOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`input StoreReadinessMissingPricesOptions {
+  """Skips the first n variants."""
+  skip: Int
+  """Takes n variants, at most 100. Defaults to 25."""
+  take: Int
 }`}
 </GraphQLDoc>
 

@@ -5,8 +5,8 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { api } from '@/vdb/graphql/api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -15,7 +15,6 @@ import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { createProductVariantsDocument } from '../products.graphql.js';
 import { generateVariantCombinations, OptionGroup } from '../utils/variant-combinations.js';
 
 import {
@@ -23,6 +22,7 @@ import {
     formatVariantOptionNames,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantDraftReset,
     VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
@@ -46,7 +46,7 @@ export function GenerateVariantsPanel({
 }>) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
-    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults(productId);
 
     const variants = useMemo(() => generateVariantCombinations(optionGroups), [optionGroups]);
 
@@ -70,10 +70,11 @@ export function GenerateVariantsPanel({
     });
 
     const createVariantsMutation = useMutation({
-        mutationFn: api.mutate(createProductVariantsDocument),
+        mutationFn: pricing.createVariants,
     });
 
     const handleCreateVariants = form.handleSubmit(async formValues => {
+        if (!pricing.canCreate || createVariantsMutation.isPending) return;
         const variantsToCreate = variants
             .filter(v => formValues.variants[v.id]?.enabled)
             .map(v =>
@@ -94,7 +95,8 @@ export function GenerateVariantsPanel({
             onSuccess?.();
         } catch (error) {
             toast.error(t`Failed to create variants`, {
-                description: error instanceof Error ? error.message : t`Unknown error`,
+                description:
+                    getUserFacingErrorMessage(error) ?? t`Check the SKUs, prices and stock, then try again.`,
             });
         }
     });
@@ -136,6 +138,7 @@ export function GenerateVariantsPanel({
     };
 
     const showVariantTools = variants.length > 1;
+    const columnCount = (showVariantTools ? 4 : 2) + (pricing.sendsStock ? 1 : 0);
     const isFiltered = debouncedFilter.length > 0;
 
     return (
@@ -202,15 +205,17 @@ export function GenerateVariantsPanel({
                             <TableHead>
                                 <Trans>Price</Trans>
                             </TableHead>
-                            <TableHead>
-                                <Trans>Stock on Hand</Trans>
-                            </TableHead>
+                            {pricing.sendsStock && (
+                                <TableHead>
+                                    <Trans>Stock on Hand</Trans>
+                                </TableHead>
+                            )}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {filteredVariants.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={showVariantTools ? 5 : 3}>
+                                <TableCell colSpan={columnCount}>
                                     <EmptyState
                                         size="sm"
                                         icon={<SearchX />}
@@ -248,7 +253,7 @@ export function GenerateVariantsPanel({
                                         variantId={variant.id}
                                         variantName={variantName}
                                         currency={currencyCode}
-                                        stockDisabled={!pricing.sendsStock}
+                                        showStock={pricing.sendsStock}
                                     />
                                 </TableRow>
                             );
@@ -295,6 +300,7 @@ export function GenerateVariantsPanel({
                     </Button>
                 </div>
             </div>
+            <VariantDraftReset pricing={pricing} />
         </Form>
     );
 }

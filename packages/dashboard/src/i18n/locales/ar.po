@@ -234,6 +234,10 @@ msgstr "يعرض الشريط الجانبي للجوال."
 #~ msgid "Global out of stock threshold"
 #~ msgstr "حد نفاد المخزون العام"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "لم يتم العثور على المنتج"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "إجراءات الصف"
@@ -309,6 +313,8 @@ msgstr "إضافة المزيد (تم تحديد {0})"
 #~ msgid "View values"
 #~ msgstr "عرض القيم"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
 msgstr "أسعار مفقودة"
@@ -680,9 +686,6 @@ msgstr "عروض البائعين"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1084,6 +1087,7 @@ msgstr ""
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "الأكثر مبيعًا من أحدث {ORDER_SAMPLE_SIZE} طلبًا بعملة {currencyCode} للفترة المحددة"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr ""
@@ -1124,6 +1128,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
 msgstr "تم إلغاء تعيين عنوان الشحن للطلب"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No missing prices"
+msgstr "لا توجد أسعار مفقودة"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1380,6 +1388,7 @@ msgstr "مسح التنسيق"
 msgid "Order draft is ready to be completed"
 msgstr "طلب المسودة جاهز للإكمال"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1399,6 +1408,7 @@ msgid "Metadata"
 msgstr "البيانات الوصفية"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
@@ -1422,6 +1432,10 @@ msgstr "قيمة خاصية جديدة"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Choose the shared marker color used for this channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "It takes the settings and the catalog of this Market's Store. Ask a Store administrator for access."
+msgstr "يتطلب ذلك الوصول إلى إعدادات متجر هذا السوق وكتالوجه. اطلب الوصول من مسؤول المتجر."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Successfully updated channel"
@@ -1930,6 +1944,12 @@ msgstr "سيتم تنفيذ المهمة المجدولة"
 msgid "New stock location"
 msgstr "موقع مخزون جديد"
 
+#. placeholder {0}: result.marketCode
+#. placeholder {1}: result.currencyCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Every variant this Store sells in {0} has a {1} price."
+msgstr "لكل شكل يبيعه هذا المتجر في {0} سعر بعملة {1}."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Track)"
 msgstr ""
@@ -2294,6 +2314,7 @@ msgstr ""
 msgid "Assets"
 msgstr "الملفات"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -2302,6 +2323,10 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "عنوان البريد الإلكتروني"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a base price list for this Seller first."
+msgstr "أعدّ أولاً قائمة أسعار أساسية لهذا البائع."
 
 #: src/lib/components/shared/channel-selector.tsx
 #~ msgid "Select all ({0})"
@@ -3010,6 +3035,10 @@ msgstr "اختيار حاسبة الشحن"
 msgid "Sample Formatting"
 msgstr "تنسيق نموذجي"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr "تم التحقق لزائر في قناة المبيعات {channelCode}. لا يعرض الصف سعرًا للمشتري إلا عندما تظل استراتيجية التسعير تعطي سعرًا، مثل السعر المحوَّل. هذا ليس سعرًا من الكتالوج."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
@@ -3252,6 +3281,7 @@ msgstr "الرمز البريدي"
 msgid "Inc. Tax"
 msgstr "شامل الضريبة"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
@@ -3324,6 +3354,10 @@ msgstr "لم يتم إجراء تعديلات"
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Enabled, but hidden in {channelName}"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a Market with a currency first."
+msgstr "أعدّ أولاً سوقًا وحدّد عملتها."
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -3492,6 +3526,10 @@ msgstr "آخر 30 يومًا"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "لا توجد قيم خصائص"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+msgstr "لا توجد قناة مبيعات تبيع في هذا السوق، لذا لا توجد أسعار للمشترين للتحقق منها."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4461,6 +4499,10 @@ msgstr ""
 msgid "Zone"
 msgstr "المنطقة"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Your role can't preview buyer prices, so a converted price would not show here."
+msgstr "لا يمكن لدورك معاينة أسعار المشترين، لذا لن يظهر السعر المحوَّل هنا."
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/i18n/common-strings.ts
@@ -5059,6 +5101,10 @@ msgstr "جارٍ الإنشاء..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "هل أنت متأكد من حذف هذا العرض العام؟ لا يمكن التراجع عن هذا الإجراء وسيؤثر على جميع المستخدمين."
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price"
+msgstr "سعر المتجر"
+
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 msgid "Remove {label}"
 msgstr ""
@@ -5221,6 +5267,10 @@ msgstr "حذف العرض العام"
 msgid "Create"
 msgstr "إنشاء"
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+msgid "Check the SKU, price and stock, then try again."
+msgstr "تحقّق من رمز SKU والسعر والمخزون، ثم أعد المحاولة."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 30 seconds"
 msgstr "كل 30 ثانية"
@@ -5230,6 +5280,12 @@ msgstr "كل 30 ثانية"
 msgid "New country"
 msgstr "بلد جديد"
 
+#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
+#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+msgid "Check the SKUs, prices and stock, then try again."
+msgstr "تحقّق من رموز SKU والأسعار والمخزون، ثم أعد المحاولة."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5654,6 +5710,10 @@ msgstr ""
 msgid "Failed to delete view"
 msgstr "فشل حذف العرض"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
+msgstr "مُسحت الأسعار لأن العملة تغيّرت من {previous} إلى {currencyCode}."
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 #~ msgid "payment methods"
 #~ msgstr "طرق دفع"
@@ -5744,6 +5804,7 @@ msgstr "تم تعيين الرابط المختصر"
 msgid "Restore {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -6259,6 +6320,7 @@ msgstr ""
 msgid "Select a country"
 msgstr "حدد بلدًا"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -6336,10 +6398,15 @@ msgstr ""
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "حدد عملة"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store"
+msgstr "العودة إلى المتجر"
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Update the note content or visibility"
@@ -6557,6 +6624,7 @@ msgstr "لم تُحفظ بعض الأسعار والتغييرات على الخ
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6653,6 +6721,7 @@ msgstr "معيّن"
 msgid "Heading 1"
 msgstr "عنوان 1"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
@@ -6966,6 +7035,7 @@ msgstr "لم يتم العثور على نتائج."
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -7684,6 +7754,10 @@ msgstr ""
 msgid "Manage my views"
 msgstr "إدارة طرق العرض الخاصة بي"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Loading variants…"
+msgstr "جارٍ تحميل الأشكال…"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
 msgstr "إجمالي الطلب"
@@ -7960,6 +8034,10 @@ msgstr ""
 
 #~ msgid "Failed to update product option group"
 #~ msgstr "فشل تحديث مجموعة خيارات المنتج"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Save as"
+msgstr "حفظ باسم"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #~ msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
@@ -8264,6 +8342,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "تم تحديث المجموعة بنجاح"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "You can't see these variants"
+msgstr "لا يمكنك رؤية هذه الأشكال"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not check the buyer prices"
+msgstr "تعذر التحقق من أسعار المشترين"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
@@ -8748,6 +8834,10 @@ msgstr "عدم التتبع"
 #~ msgid "Remove {selectionLength} {entityType} from this channel?"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} excl. tax"
+msgstr "يدفع المشترون {amount} غير شامل الضريبة"
+
 #. placeholder {0}: entry.data.fulfillmentId
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Fulfillment #{0} created"
@@ -8819,6 +8909,10 @@ msgstr "المخزون المتاح"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers get a price"
+msgstr "يحصل المشترون على سعر"
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9061,11 +9155,19 @@ msgstr "إعادة تعيين كلمة المرور الخاصة بك"
 msgid "Password reset requested"
 msgstr "تم طلب إعادة تعيين كلمة المرور"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Show variants"
+msgstr "عرض الأشكال"
+
 #~ msgid "Allocated payment amount must equal refund total"
 #~ msgstr "يجب أن يساوي مبلغ الدفع المخصص إجمالي الاسترداد"
 
 #~ msgid "e.g. Small"
 #~ msgstr "مثل صغير"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock at {locationName}"
+msgstr "المخزون في {locationName}"
 
 #~ msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
 #~ msgstr "هل أنت متأكد من إزالة {0} {entityType} من القناة الحالية؟"
@@ -9637,6 +9739,10 @@ msgstr "الحالة"
 msgid "Okay"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+#~ msgid "Could not load product options"
+#~ msgstr "تعذّر تحميل خيارات المنتج"
+
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
 msgid "No options found"
@@ -9766,6 +9872,10 @@ msgstr "للقراءة فقط"
 msgid "Transition to selected state"
 msgstr "الانتقال إلى الحالة المحددة"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "{totalItems, plural, one {# variant has no {currencyCode} price for {marketCode}, so it can't be bought there. Open it to add its price.} other {# variants have no {currencyCode} price for {marketCode}, so they can't be bought there. Open a variant to add its price.}}"
+msgstr "{totalItems, plural, zero {لا توجد أشكال بلا سعر بعملة {currencyCode} في {marketCode}.} one {شكل واحد ليس له سعر بعملة {currencyCode} في {marketCode}، لذا لا يمكن شراؤه هناك. افتحه لإضافة سعره.} two {شكلان ليس لهما سعر بعملة {currencyCode} في {marketCode}، لذا لا يمكن شراؤهما هناك. افتح شكلًا لإضافة سعره.} few {# أشكال ليس لها سعر بعملة {currencyCode} في {marketCode}، لذا لا يمكن شراؤها هناك. افتح شكلًا لإضافة سعره.} many {# شكلًا ليس لها سعر بعملة {currencyCode} في {marketCode}، لذا لا يمكن شراؤها هناك. افتح شكلًا لإضافة سعره.} other {# شكل ليس لها سعر بعملة {currencyCode} في {marketCode}، لذا لا يمكن شراؤها هناك. افتح شكلًا لإضافة سعره.}}"
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Entity information"
 msgstr ""
@@ -9788,6 +9898,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "{selected} of {total} selected"
 msgstr "{selected} من {total} محدد"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Ask an administrator for access to create variants and view prices."
+msgstr "اطلب من المسؤول إذنًا لإنشاء أشكال المنتج وعرض الأسعار."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
@@ -9861,6 +9975,10 @@ msgstr "لم يتم العثور على العميل"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "SKU: {sku}"
 msgstr "SKU: {sku}"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Shared price"
+msgstr "سعر مشترك"
 
 #: src/lib/providers/format-messages.ts
 msgid "{start}–{end} of {total}"
@@ -10008,6 +10126,14 @@ msgstr "تم تغيير قناة البيع"
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "القيمة المكررة \"{trimmed}\" موجودة بالفعل"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Choose a Store to set its price."
+msgstr "اختر متجرًا لتحديد سعره."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not load the variants"
+msgstr "تعذر تحميل الأشكال"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -10315,6 +10441,7 @@ msgstr "إضافة عنوان جديد"
 msgid "Successfully updated facet"
 msgstr "تم تحديث الخاصية بنجاح"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
@@ -10527,6 +10654,10 @@ msgstr "المجموع الفرعي"
 msgid "Postal Code (optional)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyer price unknown"
+msgstr "سعر المشتري غير معروف"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "أصغر من"
@@ -10734,6 +10865,10 @@ msgstr "ترقيم الصفحات"
 msgid "New Seller"
 msgstr "بائع جديد"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to store setup"
+msgstr "العودة إلى إعداد المتجر"
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "البحث في فئات الضريبة..."
@@ -10878,6 +11013,10 @@ msgstr "تم تحديث قيمة الخاصية بنجاح"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select variants"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Seller price for {label}"
+msgstr "سعر البائع {label}"
 
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
@@ -11059,6 +11198,12 @@ msgstr "إزالة مجموعة الخيارات {name}"
 msgid "Minimum quantity"
 msgstr "الحد الأدنى للكمية"
 
+#. placeholder {0}: result.currencyCode
+#. placeholder {1}: result.marketCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Missing {0} prices in {1}"
+msgstr "أسعار {0} المفقودة في {1}"
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
 msgstr "عنوان 6"
@@ -11143,6 +11288,10 @@ msgstr "تم تسوية الدفع"
 msgid "Add products"
 msgstr "إضافة منتجات"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "مُسح المخزون لأن موقع المخزون تغيّر."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
@@ -11198,6 +11347,10 @@ msgstr ""
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} incl. tax"
+msgstr "يدفع المشترون {amount} شاملًا الضريبة"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
@@ -11301,6 +11454,10 @@ msgstr ""
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Could not load pricing and stock"
+msgstr "تعذّر تحميل الأسعار والمخزون"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
@@ -11431,6 +11588,10 @@ msgstr "تم تحديث مفتاح API بنجاح"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price for {label}"
+msgstr "سعر متجر {label}"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Valid until"

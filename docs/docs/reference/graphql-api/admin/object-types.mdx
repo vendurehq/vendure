@@ -4359,6 +4359,80 @@ type PriceListEntry {
 }`}
 </GraphQLDoc>
 
+<a name="pricelistentrychangefailure"></a>
+
+## PriceListEntryChangeFailure
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntryChangeFailure"
+  typeLinks={{
+    PriceListEntryChangeKind: '/reference/graphql-api/admin/enums#pricelistentrychangekind',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    PriceListEntryChangeFailureCode: '/reference/graphql-api/admin/enums#pricelistentrychangefailurecode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+A change which cannot be saved. \`index\` is the position of the change in \`upserts\` or \`removals\`.
+
+@since 4.0.0
+"""
+type PriceListEntryChangeFailure {
+  kind: PriceListEntryChangeKind!
+  index: Int!
+  priceListId: ID!
+  productVariantId: ID!
+  minQuantity: Int!
+  code: PriceListEntryChangeFailureCode!
+  message: String!
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrychangesresult"></a>
+
+## PriceListEntryChangesResult
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntryChangesResult"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    PriceListEntry: '/reference/graphql-api/admin/object-types#pricelistentry',
+    PriceListEntryChangeFailure: '/reference/graphql-api/admin/object-types#pricelistentrychangefailure',
+  }}
+>
+{`"""@since 4.0.0"""
+type PriceListEntryChangesResult {
+  """True if every change was saved. False if none was, because of the failures."""
+  saved: Boolean!
+  """The saved entries, in the order of the upserts. Empty if nothing was saved."""
+  entries: [PriceListEntry!]!
+  failures: [PriceListEntryChangeFailure!]!
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrychangesvalidation"></a>
+
+## PriceListEntryChangesValidation
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntryChangesValidation"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    PriceListEntryChangeFailure: '/reference/graphql-api/admin/object-types#pricelistentrychangefailure',
+  }}
+>
+{`"""@since 4.0.0"""
+type PriceListEntryChangesValidation {
+  """True if no change fails"""
+  valid: Boolean!
+  failures: [PriceListEntryChangeFailure!]!
+}`}
+</GraphQLDoc>
+
 <a name="pricelistentrylist"></a>
 
 ## PriceListEntryList
@@ -6831,6 +6905,7 @@ type StoreListingVariantCounts {
     StoreReadinessSeverity: '/reference/graphql-api/admin/enums#storereadinessseverity',
     ID: '/reference/graphql-api/admin/object-types#id',
     StoreReadinessFix: '/reference/graphql-api/admin/object-types#storereadinessfix',
+    StoreReadinessMissingPrices: '/reference/graphql-api/admin/object-types#storereadinessmissingprices',
   }}
 >
 {`type StoreReadinessFinding {
@@ -6845,6 +6920,8 @@ type StoreListingVariantCounts {
   fixes: [StoreReadinessFix!]!
   """A Dashboard path where a person can fix the finding, such as /shipping-methods."""
   dashboardUrl: String
+  """The Market and the count of a store.market.missing-prices finding."""
+  missingPrices: StoreReadinessMissingPrices
 }`}
 </GraphQLDoc>
 
@@ -6870,6 +6947,57 @@ type StoreReadinessFix {
   path: [String!]!
   input: JSON!
   description: String!
+}`}
+</GraphQLDoc>
+
+<a name="storereadinessmissingpricelist"></a>
+
+## StoreReadinessMissingPriceList
+
+<GraphQLDoc
+  type="type"
+  typeName="StoreReadinessMissingPriceList"
+  typeLinks={{
+    ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+  }}
+>
+{`"""A page of the variants without a catalog price in one Market, and the Market."""
+type StoreReadinessMissingPriceList {
+  items: [ProductVariant!]!
+  totalItems: Int!
+  storeId: ID!
+  marketId: ID!
+  marketCode: String!
+  currencyCode: CurrencyCode!
+}`}
+</GraphQLDoc>
+
+<a name="storereadinessmissingprices"></a>
+
+## StoreReadinessMissingPrices
+
+<GraphQLDoc
+  type="type"
+  typeName="StoreReadinessMissingPrices"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`"""The listed variants without a catalog price in one Market. storeReadinessMissingPrices lists them."""
+type StoreReadinessMissingPrices {
+  storeId: ID!
+  marketId: ID!
+  marketCode: String!
+  currencyCode: CurrencyCode!
+  """How many listed variants have no catalog price in the Market."""
+  totalItems: Int!
 }`}
 </GraphQLDoc>
 
