@@ -193,6 +193,17 @@ describe('PaginatedListDataTable', () => {
         await renderTable();
         expect(query).toHaveBeenCalledTimes(3);
         expect(query.mock.lastCall![2]).toEqual({ 'vendure-store': '3' });
+
+        // One entry for the Dashboard's scope and one for each page scope, each under its own key
+        const scopeKeyParts = queryClient
+            .getQueryCache()
+            .getAll()
+            .map(entry => entry.queryKey.at(-1));
+        expect(scopeKeyParts).toHaveLength(3);
+        expect(scopeKeyParts).toEqual(
+            expect.arrayContaining(['local-scope:STORE:2::', 'local-scope:STORE:3::']),
+        );
+        expect(scopeKeyParts.filter(part => String(part).startsWith('local-scope:'))).toHaveLength(2);
     });
 
     // OSS-1960 — only a successful search can say there are no matches.
