@@ -5,11 +5,11 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { TableCell } from '@/vdb/components/ui/table.js';
+import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { DashboardScope, useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
-import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { z } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { type ReactNode, useId, useLayoutEffect, useRef } from 'react';
@@ -43,9 +43,8 @@ export function resolveVariantLanguageCode(input: {
 
 export function useVariantGenerationDefaults(productId: string) {
     const { market, store } = useScope();
-    const {
-        settings: { contentLanguage },
-    } = useUserSettings();
+    // The product page's content language, used when there is no Market or Store language
+    const { contentLanguage } = useContentLanguages();
     const serverConfig = useServerConfig();
     const defaultLanguageCode = resolveVariantLanguageCode({
         marketLanguageCode: market?.defaultLanguageCode,
