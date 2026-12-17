@@ -105,7 +105,7 @@
           "title": "Customers",
           "slug": "customers",
           "file": "docs/guides/core-concepts/customers/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-17T19:56:22+01:00"
         },
         {
           "title": "Orders",
@@ -6857,7 +6857,7 @@
           "title": "Customers",
           "slug": "customers",
           "file": "docs/user-guide/customers/index.mdx",
-          "lastModified": "2026-11-16T17:03:49+01:00"
+          "lastModified": "2026-12-17T19:56:22+01:00"
         },
         {
           "title": "Promotions",
