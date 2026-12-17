@@ -282,12 +282,23 @@ describe('useVariantPricing', () => {
         expect(pricing).toMatchObject({ target: store, currencyCode: undefined, canCreate: false });
     });
 
-    it('does not write stock for an ambiguous location or after stock access is lost', async () => {
+    it('leaves stock in several locations to the server and writes none without a location', async () => {
         owner = store;
-        locations.mockResolvedValue({ stockLocations: { totalItems: 2, items: [{ id: '5' }, { id: '6' }] } });
+        locations.mockResolvedValue({ stockLocations: { totalItems: 2, items: [{ id: '5' }] } });
         currencies.mockResolvedValue({ marketCurrencyCodes: ['EUR'] });
         await render();
+        expect(pricing).toMatchObject({ canCreate: true, sendsStock: true, stockLocation: undefined });
+        locations.mockResolvedValue({ stockLocations: { totalItems: 0, items: [] } });
+        await render('2');
         expect(pricing).toMatchObject({ canCreate: true, sendsStock: false });
+        expect(locations).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not write stock after stock access is lost', async () => {
+        owner = store;
+        currencies.mockResolvedValue({ marketCurrencyCodes: ['EUR'] });
+        await render();
+        expect(pricing.sendsStock).toBe(true);
         useAuth.mockReturnValue({ scopes: { global: permissions.slice(0, 3), stores: [] } });
         await render();
         expect(pricing.sendsStock).toBe(false);

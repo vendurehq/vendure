@@ -56,21 +56,29 @@ export function useVariantGenerationDefaults(productId: string) {
     return { defaultLanguageCode, currencyCode: pricing.currencyCode, pricing };
 }
 
-type VariantDestination = Pick<VariantPricing, 'currencyCode' | 'stockLocation'>;
+type VariantDestination = Pick<VariantPricing, 'currencyCode' | 'stockLocation' | 'sendsStock'>;
+
+function buildStockInput(stock: string, { stockLocation, sendsStock }: VariantDestination) {
+    if (!sendsStock || !stock.trim()) return {};
+    const stockOnHand = Number(stock);
+    // With several locations, the server records the stock in the default location of the
+    // Store or Seller.
+    return stockLocation
+        ? { stockLevels: [{ stockLocationId: stockLocation.id, stockOnHand }] }
+        : { stockOnHand };
+}
 
 export function buildVariantPriceAndStock(
     fields: { price: string; stock: string },
     pricing: VariantDestination,
-): Pick<CreateProductVariantInput, 'prices' | 'stockLevels' | 'copyPricesToListedStores'> {
-    const { currencyCode, stockLocation } = pricing;
+): Pick<CreateProductVariantInput, 'prices' | 'stockLevels' | 'stockOnHand' | 'copyPricesToListedStores'> {
+    const { currencyCode } = pricing;
     return {
         copyPricesToListedStores: false,
         ...(currencyCode && fields.price.trim()
             ? { prices: [{ currencyCode, price: Number(fields.price) }] }
             : {}),
-        ...(stockLocation && fields.stock.trim()
-            ? { stockLevels: [{ stockLocationId: stockLocation.id, stockOnHand: Number(fields.stock) }] }
-            : {}),
+        ...buildStockInput(fields.stock, pricing),
     };
 }
 
@@ -92,11 +100,13 @@ function PriceDestination({ target }: Readonly<{ target: DashboardScope }>) {
 // before the reset. All rows, including those outside the current filter, share a destination.
 export function VariantDraftReset({ pricing }: Readonly<{ pricing: VariantPricing }>) {
     const { t } = useLingui();
-    const { currencyCode, currencyCodes, loading, retry } = pricing;
+    const { target, currencyCode, currencyCodes, loading, retry, stockLocation, sendsStock } = pricing;
     const { getValues, resetField } = useFormContext();
     const previousCurrency = useRef<string>(undefined);
     const previousLocation = useRef<string>(undefined);
-    const locationId = pricing.stockLocation?.id;
+    // The single location, or else the default location of the Store or Seller.
+    const defaultLocation = `default:${target.sellerId ?? target.storeId ?? ''}`;
+    const locationId = sendsStock ? (stockLocation?.id ?? defaultLocation) : undefined;
     // A retry can temporarily remove the currency and location. Only reset a draft when
     // its next destination is known, before painting an old amount with a new currency.
     useLayoutEffect(() => {

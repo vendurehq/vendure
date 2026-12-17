@@ -14,6 +14,7 @@ import { uiConfig } from 'virtual:vendure-ui-config';
 import { createProductVariantsDocument } from '../products.graphql.js';
 
 type CreateProductVariantInput = VariablesOf<typeof createProductVariantsDocument>['input'][number];
+
 const variantOwnerDocument = graphql(`
     query VariantOwner($productId: ID!) {
         product(id: $productId) {
@@ -104,17 +105,21 @@ async function loadCurrencies(target: DashboardScope, signal: AbortSignal) {
     }
 }
 
-// Reads at most two locations: stock is written only when the target has exactly one.
-async function loadSingleStockLocation(target: DashboardScope, storeId: string | undefined) {
+/**
+ * The number of the target's own stock locations, and the first one. Stock goes to a single
+ * location by its ID. With several, the server puts it in the default location of the Store or
+ * Seller. Without one, no stock is written.
+ */
+async function loadStockLocations(target: DashboardScope, storeId: string | undefined) {
     const filter = target.sellerId
         ? { ownerSellerId: { eq: target.sellerId } }
         : { ownerStoreId: { eq: storeId } };
     const { stockLocations } = await api.query(
         variantStockLocationsDocument,
-        { options: { filter, take: 2 } },
+        { options: { filter, take: 1 } },
         requestHeaders(target),
     );
-    return stockLocations.totalItems === 1 ? stockLocations.items[0] : null;
+    return { count: stockLocations.totalItems, first: stockLocations.items[0] };
 }
 
 const freshOptions = {
@@ -258,7 +263,7 @@ export function useVariantPricing(productId: string) {
         ...freshOptions,
         queryKey: ['variantStockLocations', ...context, targetKey, storeId],
         enabled: checkStock,
-        queryFn: () => loadSingleStockLocation(target, storeId),
+        queryFn: () => loadStockLocations(target, storeId),
     });
     const queries = [
         [canUpdate, product],
@@ -268,7 +273,7 @@ export function useVariantPricing(productId: string) {
     const loading = !ready || isLoading(queries);
     const failed = firstFailed(queries);
     const settled = hasTarget && !loading && !failed;
-    const stockLocation = settled && checkStock && currencyCodes.length ? stock.data : undefined;
+    const locations = settled && checkStock && currencyCodes.length ? stock.data : undefined;
     const canCreate = settled && !!currencyCode;
     return {
         target,
@@ -284,8 +289,8 @@ export function useVariantPricing(productId: string) {
         missingProduct,
         denied: !canWrite || !canReadCurrencies,
         canCreate,
-        stockLocation,
-        sendsStock: !!stockLocation,
+        stockLocation: locations?.count === 1 ? locations.first : undefined,
+        sendsStock: !!locations?.count,
         createVariants: (variables: VariablesOf<typeof createProductVariantsDocument>) => {
             if (!canCreate) throw new Error('Variant pricing is not ready');
             return api.mutate(createProductVariantsDocument, variables, requestHeaders(target));
