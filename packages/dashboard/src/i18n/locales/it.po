@@ -2110,6 +2110,10 @@ msgstr "Password"
 msgid "This is a shared role. It can be assigned in every Store and for every Seller."
 msgstr ""
 
+#: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+msgid "Ranked by"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Remove at quantity {minQuantity} on update."
 msgstr "Rimuovi il prezzo per la quantità {minQuantity} al prossimo aggiornamento."
@@ -2575,6 +2579,10 @@ msgstr "Rigenera slug dal campo sorgente"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Failed to load listings"
+msgstr ""
+
+#: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
+msgid "Stock threshold"
 msgstr ""
 
 #~ msgid "Inherit from global settings"
@@ -11299,6 +11307,7 @@ msgstr "Rivedi le modifiche di prezzo"
 msgid "Could not load search results"
 msgstr "Impossibile caricare i risultati della ricerca"
 
+#: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Metrics"

@@ -246,6 +246,7 @@ export * from './components/ui/relative-time.js';
 export * from './components/ui/resizable.js';
 export * from './components/ui/scroll-area.js';
 export * from './components/ui/search-trigger.js';
+export * from './components/ui/segmented-control.js';
 export * from './components/ui/select.js';
 export * from './components/ui/separator.js';
 export * from './components/ui/sheet.js';
