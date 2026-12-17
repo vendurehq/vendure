@@ -11,6 +11,7 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/vdb/components/ui/field.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
+import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -72,8 +73,13 @@ function AdjustPricesForm({
     onAdjust: (adjustment: Adjustment) => void;
 }>) {
     const { t } = useLingui();
+    const { bcp47Tag } = useDisplayLocale();
     const { formatCurrency } = useLocalFormat();
     const [mode, setMode] = useState<AdjustMode>('increasePercent');
+    // An amount is added in each list's own currency, so it is offered only for one currency.
+    const currencies = [...new Set(targets.map(target => target.currencyCode))];
+    const mixed = currencies.length > 1;
+    const currencyList = new Intl.ListFormat(bcp47Tag, { type: 'conjunction' }).format(currencies);
     const [value, setValue] = useState('');
     const count = targets.length;
     const percent = mode === 'increasePercent' || mode === 'decreasePercent';
@@ -154,13 +160,20 @@ function AdjustPricesForm({
                                 <NativeSelectOption value="decreasePercent">
                                     {t`Decrease by a percentage`}
                                 </NativeSelectOption>
-                                <NativeSelectOption value="increaseAmount">
+                                <NativeSelectOption value="increaseAmount" disabled={mixed}>
                                     {t`Increase by an amount`}
                                 </NativeSelectOption>
-                                <NativeSelectOption value="decreaseAmount">
+                                <NativeSelectOption value="decreaseAmount" disabled={mixed}>
                                     {t`Decrease by an amount`}
                                 </NativeSelectOption>
                             </NativeSelect>
+                            {mixed && (
+                                <FieldDescription>
+                                    <Trans>
+                                        An amount needs prices in one currency. These are in {currencyList}.
+                                    </Trans>
+                                </FieldDescription>
+                            )}
                         </Field>
                         <Field data-invalid={!!error || undefined}>
                             <FieldLabel htmlFor="adjust-prices-value">

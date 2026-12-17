@@ -628,12 +628,13 @@ test.describe('price editor', () => {
         );
     const adjustDialog = (page: Page) => page.getByTestId('adjust-prices-dialog');
 
-    // OSS-2003 — Adjust prices raises the fixed prices of a range in two Stores by 5%, in whole cents, as one undo step
+    // OSS-2003 — Adjust prices raises the fixed prices of a range in two Stores by 5%, in whole cents, as one undo step.
+    // The range spans EUR and GBP, so an amount is not offered.
     test('adjusts the fixed prices of a range in two Stores', async ({ page }) => {
-        // A second Store with its own EUR base list. Both Stores show in the global scope.
+        // A second Store with its own GBP base list. Both Stores show in the global scope.
         const otherCode = `e2e-price-editor-other-${suffix}`;
         const otherStoreId = await fixtures.createStore(otherCode);
-        await fixtures.createMarket(otherCode, `${otherCode}-eur`, 'EUR');
+        await fixtures.createMarket(otherCode, `${otherCode}-gbp`, 'GBP');
         await fixtures.gql(
             `mutation ($input: SetProductsStoreListingInput!) {
                 setProductsStoreListing(input: $input) { storeId }
@@ -641,7 +642,7 @@ test.describe('price editor', () => {
             { input: { storeIds: [otherStoreId], productIds: [laptopId], status: 'LISTED' } },
         );
         const { priceLists } = await fixtures.gql(
-            `query { priceLists(options: { filter: { currencyCode: { eq: "EUR" }, isBase: { eq: true } } }) { items { id owner { storeId } } } }`,
+            `query { priceLists(options: { filter: { currencyCode: { eq: "GBP" }, isBase: { eq: true } } }) { items { id owner { storeId } } } }`,
             undefined,
             otherCode,
         );
@@ -667,6 +668,11 @@ test.describe('price editor', () => {
         const dialog = adjustDialog(page);
         await expect(dialog.getByRole('heading', { name: 'Adjust 4 prices' })).toBeVisible();
         await expect(dialog).toContainText('Only fixed prices change.');
+        await expect(dialog.getByRole('option', { name: 'Increase by an amount' })).toBeDisabled();
+        await expect(dialog.getByRole('option', { name: 'Decrease by an amount' })).toBeDisabled();
+        await expect(dialog).toContainText(
+            'An amount needs prices in one currency. These are in EUR and GBP.',
+        );
         await dialog.getByLabel('Percentage').fill('5');
         await expect(dialog).toContainText('2,000.00 becomes');
         await expect(dialog).toContainText('2,100.00');
