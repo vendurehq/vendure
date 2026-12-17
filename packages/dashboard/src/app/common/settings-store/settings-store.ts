@@ -1,19 +1,63 @@
+import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import type { DashboardScope } from '@/vdb/utils/scope.js';
+import { hasAllowedPermissionInScope, type UserScopes } from '@/vdb/utils/permissions-in-store.js';
+import { type DashboardScope, getScopeCoverage } from '@/vdb/utils/scope.js';
+
+/** The records of a settings page whose Store is picked on the page. */
+export type SettingsRecord = 'Market' | 'SalesChannel';
+
+/** The permissions a Markets or SalesChannels page uses: it reads, creates, updates and deletes. */
+function settingsPagePermissions(record: SettingsRecord): string[][] {
+    return ['Read', 'Create', 'Update', 'Delete'].map(action => [`${action}Settings`, `${action}${record}`]);
+}
 
 /**
- * The scope of the Markets and SalesChannels pages. The server reads and writes a Store's Markets
- * and SalesChannels in that Store's scope or in the global one, so an administrator of all Stores
- * works in the global scope and picks the Store on the page. The scope doesn't cover anyone else,
- * who keeps the Dashboard's scope.
+ * True when the global role assignments hold every permission a Markets or SalesChannels page uses.
+ * The global scope checks only those, so anyone else would lose the permissions their Store role
+ * assignments give them there.
  */
-export const SETTINGS_STORE_SCOPE: DashboardScope = { kind: 'GLOBAL' };
+export function hasGlobalSettingsPermissions(
+    scopes: UserScopes | undefined,
+    record: SettingsRecord,
+): boolean {
+    return settingsPagePermissions(record).every(allowList =>
+        hasAllowedPermissionInScope(scopes, undefined, allowList, new Map()),
+    );
+}
+
+/**
+ * The scope a Markets or SalesChannels page works in, for an administrator with a global role
+ * assignment, who picks the Store on the page. The server reads and writes a Store's records in
+ * that Store's scope or in the global one.
+ * - The global scope, when the global role assignments hold every permission the page uses. It
+ *   reads any Store's records, so the page doesn't depend on the Store in the URL.
+ * - Otherwise the scope of the Store in the URL, where the Store's role assignments add theirs,
+ *   such as `UpdateMarket` in one Store next to a global `ReadSettings`.
+ * - Undefined, the Dashboard's scope, without a Store in the URL or a global role assignment.
+ *
+ * The page and its route loader both call it, so that they work in the same scope.
+ */
+export function getSettingsPageScope(input: {
+    scopes: UserScopes | undefined;
+    record: SettingsRecord;
+    /** The `storeId` search parameter. */
+    storeId: string | undefined;
+}): DashboardScope | undefined {
+    const { scopes, record, storeId } = input;
+    if (!getScopeCoverage(scopes).global) {
+        return undefined;
+    }
+    if (hasGlobalSettingsPermissions(scopes, record)) {
+        return { kind: 'GLOBAL' };
+    }
+    return storeId ? { kind: 'STORE', storeId } : undefined;
+}
 
 /**
  * The Store whose Markets or SalesChannels a settings page lists or creates.
  */
 export interface SettingsStore {
-    /** True for an administrator of all Stores, who picks the Store on the page. */
+    /** True for an administrator with a global role assignment, who picks the Store on the page. */
     needsStore: boolean;
     /** The Store sent to the server, or undefined to let the server use the Store of the active scope. */
     storeId: string | undefined;
@@ -22,9 +66,9 @@ export interface SettingsStore {
 }
 
 /**
- * Resolves the Store of a settings page. An administrator of all Stores picks the Store on the
- * page, whatever the Dashboard's scope: the picked Store (such as the Store whose page links to
- * "Add market"), else the Store of the Dashboard's scope, else the first Store. Anyone else works
+ * Resolves the Store of a settings page. An administrator with a global role assignment picks the
+ * Store on the page, whatever the Dashboard's scope: the picked Store (such as the Store whose page
+ * links to "Add market"), else the Store of the Dashboard's scope, else the first Store. Anyone else works
  * in the active Store, which the server uses, and a Store picked in the URL is ignored: the page
  * shows no picker, so it must not list another Store's items.
  */
@@ -45,19 +89,25 @@ export function resolveSettingsStore(input: {
 }
 
 /**
- * The Store of a settings page: see {@link resolveSettingsStore}. `pickedStoreId` is the Store
- * picked on the page, normally the `storeId` search parameter. Call it outside the page's
- * {@link SETTINGS_STORE_SCOPE}, so that the Store of the Dashboard's scope is the default.
+ * The Store of a settings page: see {@link resolveSettingsStore}, and the scope the page works in:
+ * see {@link getSettingsPageScope}. `pickedStoreId` is the Store picked on the page, normally the
+ * `storeId` search parameter. Call it outside the page's `LocalScopeProvider`, so that the Store of
+ * the Dashboard's scope is the default.
  */
-export function useSettingsStore(pickedStoreId: string | undefined): SettingsStore {
+export function useSettingsStore(
+    record: SettingsRecord,
+    pickedStoreId: string | undefined,
+): SettingsStore & { pageScope: DashboardScope | undefined } {
+    const { scopes } = useAuth();
     const { scope, canUseGlobal, isLoading, stores } = useScope();
-    return resolveSettingsStore({
+    const settingsStore = resolveSettingsStore({
         scope,
         canUseGlobal,
         isLoading,
         pickedStoreId,
         firstStoreId: stores.items[0]?.id,
     });
+    return { ...settingsStore, pageScope: getSettingsPageScope({ scopes, record, storeId: pickedStoreId }) };
 }
 
 /**
@@ -65,23 +115,6 @@ export function useSettingsStore(pickedStoreId: string | undefined): SettingsSto
  */
 export function isStoreInScope(scope: DashboardScope | undefined, storeId: string): boolean {
     return scope?.kind === 'GLOBAL' || scope?.storeId === storeId;
-}
-
-/**
- * True when a Market or SalesChannel can be created in the given Store from the current scope:
- * in the All Stores scope, where the new page takes the Store from the URL, or in that Store's
- * own scope. In another Store's scope the new page would use the active Store instead.
- */
-export function canCreateInStore(scope: DashboardScope | undefined, storeId: string): boolean {
-    return isStoreInScope(scope, storeId);
-}
-
-/**
- * {@link canCreateInStore} for the active scope.
- */
-export function useCanCreateInStore(storeId: string): boolean {
-    const { scope } = useScope();
-    return canCreateInStore(scope, storeId);
 }
 
 /**

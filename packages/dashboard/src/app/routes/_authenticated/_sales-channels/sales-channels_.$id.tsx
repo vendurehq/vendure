@@ -25,7 +25,11 @@ import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-ite
 import { EnumSelect } from '../../../common/enum-select.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
 import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
-import { SETTINGS_STORE_SCOPE, SettingsStore } from '../../../common/settings-store/settings-store.js';
+import {
+    getSettingsPageScope,
+    SettingsStore,
+    validateStoreIdSearch,
+} from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
 import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
 import { validateSetupSearch } from '../_stores/utils/market-setup.js';
@@ -64,8 +68,13 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
     },
     loader: detailPageRouteLoader({
         pageId,
-        // An administrator of all Stores reads the record in the global scope, whatever its Store
-        localScope: () => SETTINGS_STORE_SCOPE,
+        // The scope of the page's SettingsStoreScope
+        localScope: (location, scopes) =>
+            getSettingsPageScope({
+                scopes,
+                record: 'SalesChannel',
+                storeId: validateStoreIdSearch(location.search).storeId,
+            }),
         queryDocument: salesChannelDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -80,7 +89,7 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
 function SalesChannelDetailPage() {
     const search = Route.useSearch();
     return (
-        <SettingsStoreScope pickedStoreId={search.storeId}>
+        <SettingsStoreScope record="SalesChannel" pickedStoreId={search.storeId}>
             {settingsStore => <SalesChannelDetail settingsStore={settingsStore} />}
         </SettingsStoreScope>
     );

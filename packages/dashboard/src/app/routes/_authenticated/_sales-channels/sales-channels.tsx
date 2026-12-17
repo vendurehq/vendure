@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_authenticated/_sales-channels/sales-chan
 function SalesChannelListPage() {
     const search = Route.useSearch();
     return (
-        <SettingsStoreScope pickedStoreId={search.storeId}>
+        <SettingsStoreScope record="SalesChannel" pickedStoreId={search.storeId}>
             {settingsStore => <SalesChannelList settingsStore={settingsStore} />}
         </SettingsStoreScope>
     );
@@ -59,7 +59,14 @@ function SalesChannelList({ settingsStore }: Readonly<{ settingsStore: SettingsS
             onSearchTermChange={searchTerm => ({ code: { contains: searchTerm } })}
             customizeColumns={{
                 code: {
-                    cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.code} />,
+                    // The Store keeps the record's page in the scope of this list
+                    cell: ({ row }) => (
+                        <DetailPageButton
+                            id={row.original.id}
+                            label={row.original.code}
+                            search={storeId ? { storeId } : undefined}
+                        />
+                    ),
                 },
                 assortment: { cell: ({ row }) => <AssortmentLabel assortment={row.original.assortment} /> },
                 defaultMarket: { cell: ({ row }) => row.original.defaultMarket?.code },

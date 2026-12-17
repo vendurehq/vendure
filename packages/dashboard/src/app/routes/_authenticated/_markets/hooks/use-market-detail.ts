@@ -96,7 +96,12 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
             refresh();
             detail.resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: '/markets/$id', params: { id: data.id }, search: { variantId } });
+                // The Store keeps the page in the scope it was created in
+                await navigate({
+                    to: '/markets/$id',
+                    params: { id: data.id },
+                    search: { variantId, storeId },
+                });
             }
         },
         onError: err => {

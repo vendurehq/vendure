@@ -66,7 +66,12 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
             );
             detail.resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: '/sales-channels/$id', params: { id: data.id }, search: { variantId } });
+                // The Store keeps the page in the scope it was created in
+                await navigate({
+                    to: '/sales-channels/$id',
+                    params: { id: data.id },
+                    search: { variantId, storeId: storeIdOfNew },
+                });
             }
         },
         onError: err => {

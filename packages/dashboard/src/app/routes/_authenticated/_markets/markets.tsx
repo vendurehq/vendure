@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_authenticated/_markets/markets')({
 function MarketListPage() {
     const search = Route.useSearch();
     return (
-        <SettingsStoreScope pickedStoreId={search.storeId}>
+        <SettingsStoreScope record="Market" pickedStoreId={search.storeId}>
             {settingsStore => <MarketList settingsStore={settingsStore} />}
         </SettingsStoreScope>
     );
@@ -64,7 +64,14 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
             onSearchTermChange={searchTerm => ({ code: { contains: searchTerm } })}
             customizeColumns={{
                 code: {
-                    cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.code} />,
+                    // The Store keeps the record's page in the scope of this list
+                    cell: ({ row }) => (
+                        <DetailPageButton
+                            id={row.original.id}
+                            label={row.original.code}
+                            search={storeId ? { storeId } : undefined}
+                        />
+                    ),
                 },
                 defaultLanguageCode: {
                     cell: ({ row }) => formatLanguageName(row.original.defaultLanguageCode),

@@ -242,4 +242,39 @@ test.describe('Markets with the Dashboard on a Store', () => {
             await expect(page.getByTestId('scope-switcher')).toContainText(`e2e-markets-crud-${suffix}`);
         });
     });
+
+    // OSS-2005 — the global scope checks only the global role assignments. With a global
+    // ReadSettings next to the Market writes of one Store, the page works in that Store's own
+    // scope, where the Store's role counts, so the administrator can still edit its Markets.
+    test('lets a global reader edit the Markets of a Store whose role gives the writes', async ({
+        browser,
+    }) => {
+        const name = `e2e-markets-reader-${suffix}`;
+        const readRole = await fixtures.createRole({
+            code: `${name}-read`,
+            description: name,
+            permissions: ['ReadSettings'],
+        });
+        const writeRole = await fixtures.createRole({
+            code: `${name}-write`,
+            description: name,
+            permissions: ['ReadMarket', 'CreateMarket', 'UpdateMarket', 'DeleteMarket'],
+        });
+        await fixtures.createAdministrator(name, [
+            { roleId: readRole, scope: { kind: 'GLOBAL' } },
+            { roleId: writeRole, scope: { kind: 'STORE', storeId } },
+        ]);
+        const { page, close } = await fixtures.signIn(browser, `${name}@test.com`);
+        try {
+            await page.goto(`/markets?storeId=${storeId}`);
+            const row = page.locator('tbody').getByRole('link', { name: storeCode, exact: true });
+            await expect(row).toBeVisible({ timeout: 10_000 });
+            await row.click();
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+            await expect(page.getByRole('button', { name: 'Update' })).toBeVisible();
+            await saveScreenshot(page, 'oss-2005-3d-market-global-reader-store-writer');
+        } finally {
+            await close();
+        }
+    });
 });

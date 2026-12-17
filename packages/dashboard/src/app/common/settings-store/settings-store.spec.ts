@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    canCreateInStore,
+    getSettingsPageScope,
+    hasGlobalSettingsPermissions,
     isStoreInScope,
     resolveSettingsStore,
     validateStoreIdSearch,
@@ -95,11 +96,50 @@ describe('isStoreInScope', () => {
     });
 });
 
-describe('canCreateInStore', () => {
-    it("creates in a Store from the All Stores scope or from that Store's scope only", () => {
-        expect(canCreateInStore({ kind: 'GLOBAL' }, '3')).toBe(true);
-        expect(canCreateInStore({ kind: 'STORE', storeId: '3' }, '3')).toBe(true);
-        expect(canCreateInStore({ kind: 'STORE', storeId: '1' }, '3')).toBe(false);
-        expect(canCreateInStore(undefined, '3')).toBe(false);
+const FULL_SETTINGS = ['ReadSettings', 'CreateSettings', 'UpdateSettings', 'DeleteSettings'];
+const MARKET_WRITES = ['CreateMarket', 'UpdateMarket', 'DeleteMarket'];
+
+// OSS-2005 — the global scope checks only the global role assignments, so a page works there only
+// when they hold every permission it uses
+describe('getSettingsPageScope', () => {
+    const pageScope = (
+        global: string[],
+        stores: Array<{ storeId: string; permissions: string[] }>,
+        storeId?: string,
+    ) => getSettingsPageScope({ scopes: { global, stores }, record: 'Market', storeId });
+
+    it('runs the page of an administrator with every permission globally in the global scope', () => {
+        expect(pageScope(FULL_SETTINGS, [], '3')).toEqual({ kind: 'GLOBAL' });
+        expect(pageScope(['ReadMarket', ...MARKET_WRITES], [])).toEqual({ kind: 'GLOBAL' });
+    });
+
+    it("runs the page of a global reader in the Store's own scope, where a Store role adds its writes", () => {
+        const stores = [{ storeId: '3', permissions: MARKET_WRITES }];
+        expect(pageScope(['ReadSettings'], stores, '3')).toEqual({ kind: 'STORE', storeId: '3' });
+        // Another Store's page is read-only, in that Store's scope
+        expect(pageScope(['ReadSettings'], stores, '4')).toEqual({ kind: 'STORE', storeId: '4' });
+    });
+
+    it("leaves a global reader without a Store in the URL in the Dashboard's scope", () => {
+        expect(pageScope(['ReadSettings'], [], undefined)).toBeUndefined();
+    });
+
+    it("leaves an administrator without a global role assignment in the Dashboard's scope", () => {
+        expect(pageScope([], [{ storeId: '3', permissions: FULL_SETTINGS }], '3')).toBeUndefined();
+    });
+});
+
+describe('hasGlobalSettingsPermissions', () => {
+    it('needs read, create, update and delete in the global role assignments', () => {
+        const scopes = (global: string[]) => ({ global, stores: [] });
+        expect(hasGlobalSettingsPermissions(scopes(FULL_SETTINGS), 'SalesChannel')).toBe(true);
+        expect(hasGlobalSettingsPermissions(scopes(['ReadSettings', 'UpdateSettings']), 'Market')).toBe(
+            false,
+        );
+        expect(hasGlobalSettingsPermissions(scopes(['ReadSettings', ...MARKET_WRITES]), 'Market')).toBe(true);
+        expect(hasGlobalSettingsPermissions(scopes(['ReadSettings', ...MARKET_WRITES]), 'SalesChannel')).toBe(
+            false,
+        );
+        expect(hasGlobalSettingsPermissions(undefined, 'Market')).toBe(false);
     });
 });
