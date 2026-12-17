@@ -57,6 +57,8 @@ export interface SaveOutcome {
     stale: boolean;
     /** A request that failed outright, such as a lost connection. */
     error?: string;
+    /** The changed prices could not be read again. Their drafts stay, and a retry reads them again. */
+    reloadError?: string;
 }
 
 /**
@@ -78,6 +80,7 @@ export function usePriceEditorSave(scope: DashboardScope | undefined, readHeader
     }>({ state: noDrafts, failures: new Map() });
     const [progress, setProgress] = useState<SaveProgress>();
     const [outcome, setOutcome] = useState<SaveOutcome>();
+    const [reloading, setReloading] = useState(false);
 
     // Only list writes: a price that the role can set only through the variant stays read-only here.
     const writeScope = useCallback(
@@ -201,41 +204,55 @@ export function usePriceEditorSave(scope: DashboardScope | undefined, readHeader
 
     /**
      * Reads the entries that someone else changed again, and puts the drafts over them. Save then
-     * expects what is stored now.
+     * expects what is stored now. When the read fails, the drafts and their errors stay as they are.
      */
     const reload = async () => {
         const stale = drafts.filter(draft => failures.get(draft.key)?.stale);
-        if (!stale.length) {
+        if (!stale.length || reloading) {
             return;
         }
         const variantIds = [...new Set(stale.map(draft => draft.variant.id))];
         const listIds = [...new Set(stale.map(draft => draft.list.id))];
         const reads = new Map<string, EntryRead | undefined>(stale.map(draft => [draft.key, undefined]));
-        for (let start = 0; start < variantIds.length; start += 100) {
-            const ids = variantIds.slice(start, start + 100);
-            const { productVariants } = await api.query(
-                priceEditorVariantsDocument,
-                {
-                    options: { filter: { id: { in: ids } }, take: ids.length },
-                    entries: { take: ENTRIES_PER_VARIANT, filter: { priceListId: { in: listIds } } },
-                },
-                readHeaders,
-            );
-            for (const variant of productVariants.items) {
-                for (const entry of variant.priceListEntries.items) {
-                    const key = cellKey(entry.priceListId, variant.id, entry.minQuantity);
-                    if (reads.has(key)) {
-                        reads.set(key, readOf(entry));
+        setReloading(true);
+        try {
+            for (let start = 0; start < variantIds.length; start += 100) {
+                const ids = variantIds.slice(start, start + 100);
+                const { productVariants } = await api.query(
+                    priceEditorVariantsDocument,
+                    {
+                        options: { filter: { id: { in: ids } }, take: ids.length },
+                        entries: { take: ENTRIES_PER_VARIANT, filter: { priceListId: { in: listIds } } },
+                    },
+                    readHeaders,
+                );
+                for (const variant of productVariants.items) {
+                    for (const entry of variant.priceListEntries.items) {
+                        const key = cellKey(entry.priceListId, variant.id, entry.minQuantity);
+                        if (reads.has(key)) {
+                            reads.set(key, readOf(entry));
+                        }
                     }
                 }
             }
+        } catch {
+            setOutcome(
+                previous =>
+                    previous && {
+                        ...previous,
+                        reloadError: t`Could not read the changed prices again. Your changes are kept.`,
+                    },
+            );
+            return;
+        } finally {
+            setReloading(false);
         }
         await queryClient.invalidateQueries({ queryKey: ['priceEditorVariants'] });
         setEditor(current => ({
             state: rebaseDrafts(current.state, reads, precision),
             failures: new Map([...current.failures].filter(([key]) => !reads.has(key))),
         }));
-        setOutcome(previous => previous && { ...previous, stale: false });
+        setOutcome(previous => previous && { ...previous, stale: false, reloadError: undefined });
     };
 
     return {
@@ -247,6 +264,7 @@ export function usePriceEditorSave(scope: DashboardScope | undefined, readHeader
         parts,
         progress,
         outcome,
+        reloading,
         dismissOutcome: () => setOutcome(undefined),
         canUndo: state.undo.length > 0 && !progress,
         canRedo: state.redo.length > 0 && !progress,

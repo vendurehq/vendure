@@ -303,7 +303,7 @@ function SaveNotice({ editor }: Readonly<{ editor: PriceEditorSave }>) {
                 )}
             </AlertTitle>
             <AlertDescription>
-                {outcome.error ?? (
+                {outcome.reloadError ?? outcome.error ?? (
                     <Trans>
                         Each part saves fully or not at all. The cells marked in red say why theirs failed.
                     </Trans>
@@ -311,8 +311,14 @@ function SaveNotice({ editor }: Readonly<{ editor: PriceEditorSave }>) {
             </AlertDescription>
             <AlertAction className="flex gap-2">
                 {outcome.stale && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => void editor.reload()}>
-                        <Trans>Reload changed prices</Trans>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={editor.reloading}
+                        onClick={() => void editor.reload()}
+                    >
+                        {outcome.reloadError ? <Trans>Retry</Trans> : <Trans>Reload changed prices</Trans>}
                     </Button>
                 )}
                 <Button type="button" variant="ghost" size="sm" onClick={editor.dismissOutcome}>

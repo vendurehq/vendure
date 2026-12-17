@@ -223,6 +223,73 @@ describe('usePriceEditorSave()', () => {
         expect(result.outcome?.stale).toBe(false);
     });
 
+    // #6458 review — a failed read keeps the drafts and their errors, and a retry reads them again
+    it('keeps the drafts when the changed prices can not be read again, and reads them on retry', async () => {
+        check('v1');
+        await editAll();
+        await act(async () => {
+            await result.save();
+        });
+        query.mockRejectedValueOnce(new Error('Failed to fetch'));
+
+        await act(async () => {
+            await result.reload();
+        });
+
+        expect(result.drafts.size).toBe(60);
+        expect(result.drafts.get(cellKey(list.id, 'v1'))?.read).toEqual(read);
+        expect(result.failures.get(cellKey(list.id, 'v1'))?.stale).toBe(true);
+        expect(result.outcome).toMatchObject({
+            stale: true,
+            reloadError: 'Could not read the changed prices again. Your changes are kept.',
+        });
+        expect(result.reloading).toBe(false);
+
+        const newer = { ...read, id: 'e2', updatedAt: '2026-12-02T10:00:00.000Z' };
+        query.mockResolvedValueOnce({
+            productVariants: {
+                items: [
+                    {
+                        id: 'v1',
+                        priceListEntries: { items: [{ ...newer, minQuantity: 1, priceListId: list.id }] },
+                    },
+                ],
+            },
+        });
+        await act(async () => {
+            await result.reload();
+        });
+
+        expect(result.drafts.get(cellKey(list.id, 'v1'))?.read).toEqual(newer);
+        expect(result.failures.size).toBe(0);
+        expect(result.outcome).toMatchObject({ stale: false, reloadError: undefined });
+    });
+
+    // #6458 review — a lost connection while saving keeps the parts before it saved and the rest as drafts
+    it('keeps the saved part and the drafts of the rest when a save request fails outright', async () => {
+        check();
+        mutate
+            .mockResolvedValueOnce({ savePriceListEntryChanges: { saved: true, entries: [], failures: [] } })
+            .mockRejectedValueOnce(new Error('Failed to fetch'));
+        await editAll();
+
+        await act(async () => {
+            await result.save();
+        });
+
+        expect(mutate).toHaveBeenCalledTimes(2);
+        expect(result.drafts.size).toBe(10);
+        expect(result.drafts.has(cellKey(list.id, 'v51'))).toBe(true);
+        expect(result.drafts.has(cellKey(list.id, 'v50'))).toBe(false);
+        expect(result.outcome).toMatchObject({
+            saved: 50,
+            total: 60,
+            stale: false,
+            error: 'Failed to fetch',
+        });
+        expect(result.progress).toBeUndefined();
+    });
+
     it('leaves a list read-only for a role that can not change price lists', () => {
         hasPermissions.mockReturnValue(false);
         act(() => {
