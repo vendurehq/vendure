@@ -338,7 +338,8 @@ test.describe('price lists', () => {
         const ownerKind = page.getByRole('combobox', { name: 'Owner' });
         // A list can be shared, so All Stores gives a shared list
         await expect(ownerKind).toHaveValue('GLOBAL');
-        await expect(page.getByTestId('price-list-owner')).toHaveText('Shared');
+        // The picker names the owner, so the label below it is not repeated
+        await expect(page.getByTestId('price-list-owner')).toHaveCount(0);
 
         await ownerKind.selectOption('STORE');
         await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
@@ -346,6 +347,7 @@ test.describe('price lists', () => {
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await page.getByRole('option', { name: storeCode, exact: true }).click();
         await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+        await expect(page.getByRole('option', { name: storeCode, exact: true })).toBeHidden();
         await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
         // The currencies are those of the Markets of the Store picked
         const currency = page.getByLabel('Currency', { exact: true });
