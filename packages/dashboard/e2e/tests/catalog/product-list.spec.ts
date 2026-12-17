@@ -912,7 +912,8 @@ test.describe('the Store which sells the products of the list', () => {
         }
     });
 
-    // OSS-2005 — "New Product" creates the product in the Store picked, and it opens there
+    // OSS-2005 — the links to a new product keep the Store picked, so the product is created in that
+    // Store and opens there. The new Store sells nothing, so its list also shows the first-product link.
     test('creates a product in the Store picked', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
         try {
@@ -936,8 +937,10 @@ test.describe('the Store which sells the products of the list', () => {
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
 
-                await lp.clickNewButton();
-                await expect(page).toHaveURL(new RegExp(`/products/new\\?(.*&)?store=${storeId}\\b`));
+                const newProductUrl = new RegExp(`/products/new\\?(.*&)?store=${storeId}\\b`);
+                await expect(lp.newButton).toHaveAttribute('href', newProductUrl);
+                await page.getByRole('link', { name: 'Create your first product' }).click();
+                await expect(page).toHaveURL(newProductUrl);
                 const dp = new BaseDetailPage(page, {
                     newPath: '/products/new',
                     pathPrefix: '/products/',
