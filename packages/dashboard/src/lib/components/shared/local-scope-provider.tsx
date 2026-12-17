@@ -221,7 +221,7 @@ function useStableScope(scope: DashboardScope | undefined): DashboardScope | und
  * the Dashboard's scope, and {@link useLocalScope} returns `isCovered: false`.
  *
  * Requests which a component sends itself with `api.query()` or `api.mutate()` use the Dashboard's
- * scope unless they pass the `requestHeaders` of {@link useLocalScope}.
+ * scope. Send them with {@link useScopedApi} to use the page's scope.
  *
  * @example
  * ```tsx

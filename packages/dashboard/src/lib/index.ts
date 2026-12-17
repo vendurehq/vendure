@@ -407,6 +407,7 @@ export * from './hooks/use-scope-labels.js';
 export * from './hooks/use-scope-lists.js';
 export * from './hooks/use-scope-switcher.js';
 export * from './hooks/use-scope.js';
+export * from './hooks/use-scoped-api.js';
 export * from './hooks/use-server-config.js';
 export * from './hooks/use-set-listing-status.js';
 export * from './hooks/use-sorted-languages.js';
