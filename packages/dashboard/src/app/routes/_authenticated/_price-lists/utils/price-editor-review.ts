@@ -69,8 +69,13 @@ export interface ReviewPlan {
     rows: ReviewRow[];
     /** Drafts in a Seller's list. Where they apply depends on the Seller's offers. */
     sellerDrafts: Draft[];
-    /** Drafts whose list reaches no Market of a Store that sells the variant. */
+    /** Drafts whose list reaches no Market of a Store that sells the variant, with every Market loaded. */
     unreached: Draft[];
+    /**
+     * Drafts whose list may reach Markets that are not loaded: one page of Stores or of a Store's
+     * Markets was read, or the scope hides other Stores. The loaded Markets they reach are checked.
+     */
+    notFullyChecked: Draft[];
 }
 
 export function rowKey(row: { variantId: string; storeId: string; marketId: string; quantity: number }) {
@@ -101,16 +106,21 @@ export function reviewPlan(
     const rows = new Map<string, ReviewRow>();
     const sellerDrafts: Draft[] = [];
     const unreached: Draft[] = [];
+    const notFullyChecked: Draft[] = [];
     for (const draft of drafts) {
         if (draft.list.owner?.kind === 'SELLER') {
             sellerDrafts.push(draft);
             continue;
         }
-        const markets = reachOf(draft.list).markets.filter(market => {
+        const reach = reachOf(draft.list);
+        const markets = reach.markets.filter(market => {
             const store = storeOfMarket.get(market.id);
             return !!store && draft.variant.storeIds.includes(store.id);
         });
-        if (!markets.length) {
+        // As in the column header, an incomplete reach is unknown rather than empty.
+        if (!reach.complete) {
+            notFullyChecked.push(draft);
+        } else if (!markets.length) {
             unreached.push(draft);
             continue;
         }
@@ -140,7 +150,7 @@ export function reviewPlan(
             rows.set(key, row);
         }
     }
-    return { rows: [...rows.values()], sellerDrafts, unreached };
+    return { rows: [...rows.values()], sellerDrafts, unreached, notFullyChecked };
 }
 
 /** Why a row can't be checked before any request runs, if so. */

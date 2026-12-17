@@ -188,6 +188,7 @@ function ReviewSummary({ review, parts }: Readonly<{ review: PriceEditorReview; 
     const { t } = useLingui();
     const { checked, markets, otherListWins } = review.counts;
     const unreached = review.unreached.length;
+    const notFullyChecked = review.notFullyChecked.length;
     const seller = review.sellerDrafts.length;
     return (
         <div className="space-y-1" data-testid="price-review-summary">
@@ -227,6 +228,15 @@ function ReviewSummary({ review, parts }: Readonly<{ review: PriceEditorReview; 
                         value={unreached}
                         one="# change applies in no Market that sells the variant."
                         other="# changes apply in no Market that sells the variant."
+                    />
+                </p>
+            )}
+            {notFullyChecked > 0 && (
+                <p>
+                    <Plural
+                        value={notFullyChecked}
+                        one="# change is not fully checked: it may apply in Markets that are not loaded."
+                        other="# changes are not fully checked: they may apply in Markets that are not loaded."
                     />
                 </p>
             )}

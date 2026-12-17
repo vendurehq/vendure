@@ -133,6 +133,34 @@ describe('reviewPlan()', () => {
         expect(plan.rows).toEqual([]);
         expect(plan.sellerDrafts.map(item => item.list.id)).toEqual(['seller']);
         expect(plan.unreached).toEqual([elsewhere]);
+        expect(plan.notFullyChecked).toEqual([]);
+    });
+
+    // OSS-2003 — a list whose Markets were not all loaded is never reported as reaching no Market
+    it('says which changes may reach Markets that are not loaded, and checks the loaded ones', () => {
+        const cutOff: EditorStores = {
+            ...stores,
+            items: stores.items.map(store =>
+                store.id === 'eu' ? { ...store, markets: { ...store.markets, totalItems: 120 } } : store,
+            ),
+        };
+        const loadedMarkets = draft('v1', euBase, ['eu']);
+        const unloadedStore = draft('v2', globalList, ['elsewhere']);
+
+        const plan = reviewPlan([loadedMarkets, unloadedStore], cutOff, channels, true);
+
+        expect(plan.rows.map(row => `${row.variant.id}:${row.marketCode}`)).toEqual(['v1:DE', 'v1:AT']);
+        expect(plan.notFullyChecked).toEqual([loadedMarkets, unloadedStore]);
+        expect(plan.unreached).toEqual([]);
+    });
+
+    it('reports a change as reaching no Market only when every Market of its list is loaded', () => {
+        const elsewhere = draft('v2', globalList, ['elsewhere']);
+
+        const plan = reviewPlan([elsewhere], stores, channels, true);
+
+        expect(plan.unreached).toEqual([elsewhere]);
+        expect(plan.notFullyChecked).toEqual([]);
     });
 });
 

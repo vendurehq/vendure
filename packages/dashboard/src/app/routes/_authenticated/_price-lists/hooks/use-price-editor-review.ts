@@ -27,7 +27,7 @@ export type ReviewRowState = ReviewRow &
     ({ result: PreviewRow; notChecked?: undefined } | { result?: undefined; notChecked: NotChecked });
 
 /** Before the Stores and Markets load, nothing is planned: no row, and no draft reaches no Market. */
-const noPlan: ReviewPlan = { rows: [], sellerDrafts: [], unreached: [] };
+const noPlan: ReviewPlan = { rows: [], sellerDrafts: [], unreached: [], notFullyChecked: [] };
 
 /**
  * What buyers pay now and with the drafts, while the review is open. It reads the sales channels of
@@ -161,6 +161,7 @@ export function usePriceEditorReview({
         rows,
         sellerDrafts: plan.sellerDrafts,
         unreached: plan.unreached,
+        notFullyChecked: plan.notFullyChecked,
         counts: reviewCounts(plan.rows, results),
         /** Every check has returned or failed. */
         settled: open && !!stores && rows.every(row => row.notChecked !== 'loading'),
