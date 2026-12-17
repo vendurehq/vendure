@@ -37,7 +37,7 @@
           "title": "Pricing",
           "slug": "pricing",
           "file": "docs/guides/core-concepts/pricing/index.mdx",
-          "lastModified": "2026-11-25T16:49:25+01:00"
+          "lastModified": "2026-12-17T13:40:25+01:00"
         },
         {
           "title": "Products",
@@ -133,7 +133,7 @@
           "title": "Taxes",
           "slug": "taxes",
           "file": "docs/guides/core-concepts/taxes/index.mdx",
-          "lastModified": "2026-11-25T16:49:25+01:00"
+          "lastModified": "2026-12-17T13:40:25+01:00"
         },
         {
           "title": "User Management",
@@ -623,7 +623,7 @@
               "title": "Relation Selector Components",
               "slug": "relation-selectors",
               "file": "docs/guides/extending-the-dashboard/custom-form-components/relation-selectors.mdx",
-              "lastModified": "2026-11-17T15:39:33+01:00"
+              "lastModified": "2026-12-17T13:40:25+01:00"
             }
           ],
           "lastModified": "2026-07-15T13:23:53+02:00"
@@ -989,7 +989,7 @@
           "title": "Logging & Observability",
           "slug": "observability",
           "file": "docs/guides/mcp-server/observability/index.mdx",
-          "lastModified": "2026-10-01T12:32:35+02:00"
+          "lastModified": "2026-12-17T13:40:25+01:00"
         },
         {
           "title": "Administration",
