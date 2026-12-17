@@ -72,7 +72,11 @@ export function saveParts<S>(
     return { parts, denied };
 }
 
-function savePart<S>(scope: S, drafts: Draft[], precision: number): SavePart<S> {
+/**
+ * The upserts and removals of drafts, without the entries they expect: what a buyer price preview
+ * applies. Every draft must hold a price.
+ */
+export function entryChanges(drafts: Draft[], precision: number) {
     const upserts = drafts.flatMap(draft => {
         const { change } = draft;
         if (change.kind !== 'set') {
@@ -82,29 +86,50 @@ function savePart<S>(scope: S, drafts: Draft[], precision: number): SavePart<S> 
         if (!parsed.ok) {
             throw new Error(`The draft of ${draft.key} is not a price`);
         }
-        return [{ draft, type: change.type, amount: parsed.amount }];
+        const amount = parsed.amount;
+        return [
+            {
+                draft,
+                upsert: {
+                    priceListId: draft.list.id,
+                    entry: {
+                        productVariantId: draft.variant.id,
+                        minQuantity: draft.minQuantity,
+                        type: change.type,
+                        ...(change.type === 'FIXED_PRICE' ? { price: amount } : { percentage: amount }),
+                    },
+                },
+            },
+        ];
     });
-    const removals = drafts.filter(draft => draft.change.kind === 'remove');
+    const removals = drafts.flatMap(draft =>
+        draft.change.kind === 'remove'
+            ? [
+                  {
+                      draft,
+                      removal: {
+                          priceListId: draft.list.id,
+                          productVariantId: draft.variant.id,
+                          minQuantity: draft.minQuantity,
+                      },
+                  },
+              ]
+            : [],
+    );
+    return { upserts, removals };
+}
+
+function savePart<S>(scope: S, drafts: Draft[], precision: number): SavePart<S> {
+    const { upserts, removals } = entryChanges(drafts, precision);
     return {
         scope,
         drafts,
         upsertKeys: upserts.map(({ draft }) => draft.key),
-        removalKeys: removals.map(draft => draft.key),
+        removalKeys: removals.map(({ draft }) => draft.key),
         input: {
-            upserts: upserts.map(({ draft, type, amount }) => ({
-                priceListId: draft.list.id,
-                entry: {
-                    productVariantId: draft.variant.id,
-                    minQuantity: draft.minQuantity,
-                    type,
-                    ...(type === 'FIXED_PRICE' ? { price: amount } : { percentage: amount }),
-                },
-                expected: expectation(draft.read),
-            })),
-            removals: removals.map(draft => ({
-                priceListId: draft.list.id,
-                productVariantId: draft.variant.id,
-                minQuantity: draft.minQuantity,
+            upserts: upserts.map(({ draft, upsert }) => ({ ...upsert, expected: expectation(draft.read) })),
+            removals: removals.map(({ draft, removal }) => ({
+                ...removal,
                 expected: expectation(draft.read),
             })),
         },
