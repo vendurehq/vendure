@@ -373,7 +373,8 @@ function ListPrices({
         return (
             <section data-testid="variant-price-list">
                 <PriceField
-                    key={editor.revision}
+                    // Keyed by row for the same reason as the rows of a list below.
+                    key={`${editor.revision}:${indexes[0]}`}
                     editor={editor}
                     index={indexes[0]}
                     reach={reach}
@@ -502,7 +503,10 @@ function ListPrices({
                     ))}
                 {entries.map(({ row, index }) => (
                     <PriceField
-                        key={`${editor.revision}:${priceKey(row)}`}
+                        // The form fields of a price are named by its row. A price whose row changes,
+                        // as when a refetch inserts a price before it, gets new fields: renaming a
+                        // field unregisters its old name and deletes the amount of the price now there.
+                        key={`${editor.revision}:${index}:${priceKey(row)}`}
                         editor={editor}
                         index={index}
                         reach={reach}

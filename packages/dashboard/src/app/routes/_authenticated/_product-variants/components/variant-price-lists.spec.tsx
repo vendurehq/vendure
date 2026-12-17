@@ -706,4 +706,24 @@ describe('variant price editor', () => {
         expect(editor.rows.map(row => row.list.id)).toEqual(['at']);
         expect(editor.isDirty).toBe(false);
     });
+
+    // A refetch can put a new price before an editable one, as a saved Market price does. The
+    // editable price then moves to the next row and must not take the new price's amount with it.
+    it('keeps the amount of a price that a refetch inserts before an editable price', async () => {
+        const germany = { ...local, id: 'de', name: 'Germany', code: 'germany', marketIds: ['de'] };
+        await render([entry(base, 10000)], [base], [markets[0]]);
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toBeTruthy();
+        seed([entry(germany, 10900), entry(base, 10000)], [base], [markets[0]]);
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: ['variantPriceListEntries'] });
+        });
+        await waitFor(() => expect(editor.rows).toHaveLength(2));
+        expect(editor.rows.map(row => [row.list.id, row.value])).toEqual([
+            ['de', '109.00'],
+            ['base', '100.00'],
+        ]);
+        expect(screen.getByRole('textbox', { name: /Price for Germany/ })).toHaveProperty('value', '109.00');
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '100.00');
+        expect(editor.isDirty).toBe(false);
+    });
 });
