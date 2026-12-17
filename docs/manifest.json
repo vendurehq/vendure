@@ -6075,7 +6075,7 @@
                   "title": "FacetValueFacetedFilter",
                   "slug": "facet-value-faceted-filter",
                   "file": "docs/reference/dashboard/components/facet-value-faceted-filter.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "FacetValueSelector",
@@ -6111,7 +6111,7 @@
                   "title": "LocalScopeProvider",
                   "slug": "local-scope-provider",
                   "file": "docs/reference/dashboard/components/local-scope-provider.mdx",
-                  "lastModified": "2026-12-17T22:56:23+01:00"
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "MarketPicker",
@@ -6229,7 +6229,7 @@
                   "title": "DataTables",
                   "slug": "data-tables",
                   "file": "docs/reference/dashboard/extensions-api/data-tables.mdx",
-                  "lastModified": "2026-12-10T10:34:34Z"
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "DefineDashboardExtension",
@@ -6469,7 +6469,7 @@
                   "title": "UseFacetValueBrowser",
                   "slug": "use-facet-value-browser",
                   "file": "docs/reference/dashboard/hooks/use-facet-value-browser.mdx",
-                  "lastModified": "2026-12-10T10:34:34Z"
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "UseGrantableRoles",
@@ -6577,7 +6577,7 @@
                   "title": "UseStoreListings",
                   "slug": "use-store-listings",
                   "file": "docs/reference/dashboard/hooks/use-store-listings.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "UseUiLanguageLoader",
@@ -6609,7 +6609,7 @@
                   "title": "Bulk Actions",
                   "slug": "bulk-actions",
                   "file": "docs/reference/dashboard/list-views/bulk-actions.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "DataTable",
@@ -6645,7 +6645,7 @@
                   "title": "ListPage",
                   "slug": "list-page",
                   "file": "docs/reference/dashboard/list-views/list-page.mdx",
-                  "lastModified": "2026-12-12T19:26:50+01:00"
+                  "lastModified": "2026-12-17T23:37:17Z"
                 },
                 {
                   "title": "PaginatedListDataTable",
