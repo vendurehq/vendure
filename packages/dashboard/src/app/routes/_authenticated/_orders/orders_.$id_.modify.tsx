@@ -270,11 +270,11 @@ function ModifyOrder() {
                 ? await transitionToState('ArrangingAdditionalPayment')
                 : await transitionToPreModifyingState();
             if (!transitionError) {
-                // The order route loads the order from the cache when it holds it. The cached order is
-                // still in Modifying, which would send the route back here, so it is dropped and the
-                // route fetches the order. Leaving waits for no refetch on this page.
+                // The order route takes the order's details from the cache when it holds them. The
+                // cached order is still in Modifying, so it is dropped in each scope which holds it, and
+                // the route fetches the order. Leaving waits for no refetch on this page.
                 const queryKey = getDetailQueryOptions(orderDetailDocument, { id: entity.id }).queryKey;
-                queryClient.removeQueries({ queryKey, exact: true });
+                queryClient.removeQueries({ queryKey });
                 setPreviewOpen(false);
                 try {
                     await navigate({ to: `/orders/$id`, params: { id: entity?.id }, search: orderSearch });

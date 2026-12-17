@@ -1,18 +1,18 @@
 import { extendDetailFormQuery } from '@/vdb/framework/document-extension/extend-detail-form-query.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { getDetailQueryOptions } from '@/vdb/framework/page/use-detail-page.js';
+import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { DashboardScope } from '@/vdb/utils/scope.js';
 import { Trans } from '@lingui/react/macro';
-import { hashKey } from '@tanstack/react-query';
 import { redirect } from '@tanstack/react-router';
 
-import { OrderDetail } from '../components/order-detail-shared.js';
-import { orderDetailDocument } from '../orders.graphql.js';
+import { orderDetailDocument, orderScopeDocument } from '../orders.graphql.js';
 
 import { getOrderReadScope, getOrderScope, loadOrderScope } from './order-scope.js';
 
 type ScopeRequest = Awaited<ReturnType<typeof loadOrderScope>>;
+type OrderScopeRead = NonNullable<ResultOf<typeof orderScopeDocument>['order']>;
 
 /** The detail query of an order's page, as the page's `useDetailPage` sends it in the scope. */
 function getOrderQueryOptions(id: string, pageId: string, scopeRequest: ScopeRequest) {
@@ -25,31 +25,48 @@ function getOrderQueryOptions(id: string, pageId: string, scopeRequest: ScopeReq
     return getDetailQueryOptions(extendedQuery, { id }, {}, scopeRequest);
 }
 
-async function ensureOrderWithIdExists(
-    context: any,
-    params: { id: string },
-    pageId = 'order-detail',
-    scopeRequest?: ScopeRequest,
-): Promise<OrderDetail> {
-    if (!params.id) {
+/**
+ * Reads the order's state, Store and Market in the Store of the link, or in the Dashboard's scope
+ * without one. The read is not cached, so that each load sends the page for the order's current
+ * state.
+ */
+async function readOrderScope(context: any, id: string, store: string | undefined) {
+    if (!id) {
         throw new Error('ID param is required');
     }
-
-    const result: ResultOf<typeof orderDetailDocument> = await context.queryClient.ensureQueryData(
-        getOrderQueryOptions(params.id, pageId, scopeRequest),
-    );
-
-    if (!result.order) {
-        throw new Error(`Order with the ID ${params.id} was not found`);
-    }
-    return result.order;
+    const scopeRequest = await loadOrderScope(context, getOrderReadScope(store));
+    const { order } = await api.query(orderScopeDocument, { id }, scopeRequest?.requestHeaders);
+    return order ?? undefined;
 }
 
-function clearPreloadedOrder(context: any, id: string, scopeRequest: ScopeRequest) {
-    context.queryClient.removeQueries({
-        queryKey: getDetailQueryOptions(orderDetailDocument, { id }, {}, scopeRequest).queryKey,
-        exact: true,
-    });
+async function readOrder(context: any, id: string, store: string | undefined): Promise<OrderScopeRead> {
+    const order = await readOrderScope(context, id, store);
+    if (!order) {
+        throw new Error(`Order with the ID ${id} was not found`);
+    }
+    return order;
+}
+
+/**
+ * Loads the page's detail query in the order's Store and Market, and returns that scope for the
+ * page's `LocalScopeProvider`, whose `useDetailPage` then reads the same query.
+ */
+async function loadOrderPage(
+    context: any,
+    id: string,
+    pageId: string,
+    order: OrderScopeRead,
+    store: string | undefined,
+): Promise<DashboardScope | undefined> {
+    const scope = getOrderScope(order, store);
+    const scopeRequest = await loadOrderScope(context, scope);
+    const result: ResultOf<typeof orderDetailDocument> = await context.queryClient.ensureQueryData(
+        getOrderQueryOptions(id, pageId, scopeRequest),
+    );
+    if (!result.order) {
+        throw new Error(`Order with the ID ${id} was not found`);
+    }
+    return scope;
 }
 
 /** The search params of the page a loader redirects to: the order is read in the same Store. */
@@ -57,99 +74,43 @@ function redirectSearch(store: string | undefined) {
     return store ? { store } : undefined;
 }
 
-/**
- * Returns the scope the order's page works in, the order's Store and Market, for the page's
- * `LocalScopeProvider`. The page's detail query in that scope gets the order which the loader read,
- * so that the page doesn't read it again: the order is the same in each scope which can read it.
- * The page refreshes only its own query, so the loader's read leaves the cache, and the next load
- * of one of the order's pages reads the order's current state.
- */
-async function loadOrderPageScope(
-    context: any,
-    params: { id: string },
-    pageId: string,
-    read: { order: OrderDetail; scopeRequest: ScopeRequest },
-    store: string | undefined,
-): Promise<DashboardScope | undefined> {
-    const scope = getOrderScope(read.order, store);
-    const readQueryKey = getOrderQueryOptions(params.id, pageId, read.scopeRequest).queryKey;
-    const pageQueryKey = getOrderQueryOptions(
-        params.id,
-        pageId,
-        await loadOrderScope(context, scope),
-    ).queryKey;
-    if (hashKey(pageQueryKey) !== hashKey(readQueryKey)) {
-        const readState = context.queryClient.getQueryState(readQueryKey);
-        context.queryClient.setQueryData(pageQueryKey, readState?.data, {
-            updatedAt: readState?.dataUpdatedAt,
-        });
-        context.queryClient.removeQueries({ queryKey: readQueryKey, exact: true });
-    }
-    return scope;
-}
-
-export async function commonRegularOrderLoader(
-    context: any,
-    params: { id: string },
-    pageId = 'order-detail',
-    store?: string,
-): Promise<{ order: OrderDetail; scopeRequest: ScopeRequest }> {
-    const scopeRequest = await loadOrderScope(context, getOrderReadScope(store));
-    const order = await ensureOrderWithIdExists(context, params, pageId, scopeRequest);
+export async function loadRegularOrder(context: any, params: { id: string }, store?: string) {
+    const order = await readOrder(context, params.id, store);
 
     if (order.state === 'Draft') {
-        clearPreloadedOrder(context, params.id, scopeRequest);
-        throw redirect({
-            to: `/orders/draft/${params.id}`,
-            search: redirectSearch(store),
-        });
+        throw redirect({ to: `/orders/draft/${params.id}`, search: redirectSearch(store) });
     }
-    return { order, scopeRequest };
-}
-
-export async function loadRegularOrder(context: any, params: { id: string }, store?: string) {
-    const { order, scopeRequest } = await commonRegularOrderLoader(context, params, 'order-detail', store);
-
     if (order.state === 'Modifying') {
-        clearPreloadedOrder(context, params.id, scopeRequest);
-        throw redirect({
-            to: `/orders/${params.id}/modify`,
-            search: redirectSearch(store),
-        });
+        throw redirect({ to: `/orders/${params.id}/modify`, search: redirectSearch(store) });
     }
 
     return {
         breadcrumb: [{ path: '/orders', label: <Trans>Orders</Trans> }, order.code],
-        scope: await loadOrderPageScope(context, params, 'order-detail', { order, scopeRequest }, store),
+        scope: await loadOrderPage(context, params.id, 'order-detail', order, store),
     };
 }
 
 export async function loadDraftOrder(context: any, params: { id: string }, store?: string) {
-    const scopeRequest = await loadOrderScope(context, getOrderReadScope(store));
-    const order = await ensureOrderWithIdExists(context, params, 'order-detail', scopeRequest);
+    const order = await readOrder(context, params.id, store);
 
     if (order.state !== 'Draft') {
-        clearPreloadedOrder(context, params.id, scopeRequest);
-        throw redirect({
-            to: `/orders/${params.id}`,
-            search: redirectSearch(store),
-        });
+        throw redirect({ to: `/orders/${params.id}`, search: redirectSearch(store) });
     }
 
     return {
         breadcrumb: [{ path: '/orders', label: <Trans>Orders</Trans> }, order.code],
-        scope: await loadOrderPageScope(context, params, 'order-detail', { order, scopeRequest }, store),
+        scope: await loadOrderPage(context, params.id, 'order-detail', order, store),
     };
 }
 
 export async function loadModifyingOrder(context: any, params: { id: string }, store?: string) {
-    const { order, scopeRequest } = await commonRegularOrderLoader(context, params, 'order-modify', store);
+    const order = await readOrder(context, params.id, store);
+
+    if (order.state === 'Draft') {
+        throw redirect({ to: `/orders/draft/${params.id}`, search: redirectSearch(store) });
+    }
     if (order.state !== 'Modifying') {
-        clearPreloadedOrder(context, params.id, scopeRequest);
-        throw redirect({
-            to: `/orders/${params.id}`,
-            search: redirectSearch(store),
-        });
+        throw redirect({ to: `/orders/${params.id}`, search: redirectSearch(store) });
     }
 
     return {
@@ -158,7 +119,7 @@ export async function loadModifyingOrder(context: any, params: { id: string }, s
             order.code,
             { label: <Trans>Modify</Trans> },
         ],
-        scope: await loadOrderPageScope(context, params, 'order-modify', { order, scopeRequest }, store),
+        scope: await loadOrderPage(context, params.id, 'order-modify', order, store),
     };
 }
 
@@ -171,41 +132,30 @@ export async function loadSellerOrder(
         throw new Error('Both seller order ID and aggregate order ID params are required');
     }
 
-    const scopeRequest = await loadOrderScope(context, getOrderReadScope(store));
-    const result: ResultOf<typeof orderDetailDocument> = await context.queryClient.ensureQueryData(
-        getOrderQueryOptions(params.sellerOrderId, 'seller-order-detail', scopeRequest),
-    );
+    const order = await readOrderScope(context, params.sellerOrderId, store);
 
-    if (!result.order) {
+    if (!order) {
         throw new Error(`Seller order with the ID ${params.sellerOrderId} was not found`);
     }
 
     // Verify this is actually a seller order by checking if it has an aggregateOrder
-    if (!result.order.aggregateOrder) {
+    if (!order.aggregateOrder) {
         throw new Error(`Order ${params.sellerOrderId} is not a seller order`);
     }
 
     // Verify the aggregate order ID matches
-    if (result.order.aggregateOrder.id !== params.aggregateOrderId) {
+    if (order.aggregateOrder.id !== params.aggregateOrderId) {
         throw new Error(
             `Seller order ${params.sellerOrderId} does not belong to aggregate order ${params.aggregateOrderId}`,
         );
     }
 
-    if (result.order.state === 'Draft') {
-        clearPreloadedOrder(context, params.sellerOrderId, scopeRequest);
-        throw redirect({
-            to: `/orders/draft/${params.sellerOrderId}`,
-            search: redirectSearch(store),
-        });
+    if (order.state === 'Draft') {
+        throw redirect({ to: `/orders/draft/${params.sellerOrderId}`, search: redirectSearch(store) });
     }
 
-    if (result.order.state === 'Modifying') {
-        clearPreloadedOrder(context, params.sellerOrderId, scopeRequest);
-        throw redirect({
-            to: `/orders/${params.sellerOrderId}/modify`,
-            search: redirectSearch(store),
-        });
+    if (order.state === 'Modifying') {
+        throw redirect({ to: `/orders/${params.sellerOrderId}/modify`, search: redirectSearch(store) });
     }
 
     return {
@@ -213,20 +163,14 @@ export async function loadSellerOrder(
             { path: '/orders', label: <Trans>Orders</Trans> },
             {
                 path: `/orders/${params.aggregateOrderId}`,
-                label: result.order.aggregateOrder.code,
+                label: order.aggregateOrder.code,
             },
             {
                 path: `/orders/${params.aggregateOrderId}`,
                 label: 'Seller orders',
             },
-            result.order.code,
+            order.code,
         ],
-        scope: await loadOrderPageScope(
-            context,
-            { id: params.sellerOrderId },
-            'seller-order-detail',
-            { order: result.order, scopeRequest },
-            store,
-        ),
+        scope: await loadOrderPage(context, params.sellerOrderId, 'seller-order-detail', order, store),
     };
 }

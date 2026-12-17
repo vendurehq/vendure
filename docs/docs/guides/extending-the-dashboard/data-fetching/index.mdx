@@ -124,7 +124,9 @@ function AddNoteButton({ orderId }: { orderId: string }) {
 }
 ```
 
-`useScopedApi()` returns an object with the same methods as `api`. Inside a `LocalScopeProvider`, `query` and `mutate` send the page's scope. Outside one, it returns `api` itself. Headers which a call passes itself are kept.
+`useScopedApi()` returns an object with the same methods as `api`. Inside a `LocalScopeProvider`, `query`, `mutate` and `uploadWithProgress` send the page's scope. Outside one, it returns `api` itself. It also returns `api` when the administrator's roles don't cover the page's scope, or the server refuses its Store, because the page then works in the Dashboard's scope.
+
+Headers which a call passes itself are sent with the page's scope headers. A call which passes a Store, Seller or Market header of its own, or `WITHOUT_SCOPE_HEADERS`, chooses its scope itself, so it is sent with its own headers only.
 
 When the result of a query depends on the scope, add the `queryKey` of `useLocalScope()` to the query key, so that each scope has its own cache entry:
 

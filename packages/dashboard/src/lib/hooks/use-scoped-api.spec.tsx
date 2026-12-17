@@ -5,14 +5,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const apiQuery = vi.hoisted(() => vi.fn());
 const apiMutate = vi.hoisted(() => vi.fn());
+const apiUpload = vi.hoisted(() => vi.fn());
 const localScope = vi.hoisted(() => ({ value: undefined as unknown }));
 
 vi.mock('@/vdb/graphql/api.js', () => ({
-    api: { query: apiQuery, mutate: apiMutate, uploadWithProgress: vi.fn() },
+    api: { query: apiQuery, mutate: apiMutate, uploadWithProgress: apiUpload },
+    WITHOUT_SCOPE_HEADERS: { 'x-vendure-dashboard-without-scope': '1' },
 }));
 vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: () => localScope.value }));
 
-import { api } from '@/vdb/graphql/api.js';
+import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 
 import { useScopedApi } from './use-scoped-api.js';
 
@@ -36,6 +38,7 @@ function renderScopedApi(): typeof api {
 describe('useScopedApi()', () => {
     beforeEach(() => {
         apiQuery.mockReset();
+        apiUpload.mockReset();
         apiMutate
             .mockReset()
             .mockImplementation((_document, variables) =>
@@ -68,14 +71,33 @@ describe('useScopedApi()', () => {
             expect(apiMutate).toHaveBeenLastCalledWith(document, undefined, storeTwo);
         });
 
-        it('keeps the headers which a request gives itself', () => {
+        it("uploads with the page's headers", () => {
+            const onProgress = vi.fn();
+            void renderScopedApi().uploadWithProgress(document, { id: '1' }, { onProgress });
+            expect(apiUpload).toHaveBeenCalledWith(document, { id: '1' }, { onProgress, headers: storeTwo });
+        });
+
+        it('sends the headers which choose a scope themselves alone', () => {
             const ownerHeaders = { 'vendure-store': '3' };
             const scopedApi = renderScopedApi();
             void scopedApi.query(document, { id: '1' }, ownerHeaders);
             void scopedApi.mutate(document, { id: '1' }, ownerHeaders);
+            void scopedApi.query(document, { id: '1' }, WITHOUT_SCOPE_HEADERS);
 
             expect(apiQuery).toHaveBeenCalledWith(document, { id: '1' }, ownerHeaders);
             expect(apiMutate).toHaveBeenCalledWith(document, { id: '1' }, ownerHeaders);
+            expect(apiQuery).toHaveBeenLastCalledWith(document, { id: '1' }, WITHOUT_SCOPE_HEADERS);
+        });
+
+        it("sends other headers which a request gives itself with the page's", () => {
+            const pluginHeaders = { 'X-Plugin-Token': 'abc' };
+            const scopedApi = renderScopedApi();
+            void scopedApi.query(document, { id: '1' }, pluginHeaders);
+            void scopedApi.mutate(document, { id: '1' }, new Headers(pluginHeaders));
+
+            const sent = { 'vendure-store': '2', 'x-plugin-token': 'abc' };
+            expect(apiQuery).toHaveBeenCalledWith(document, { id: '1' }, sent);
+            expect(apiMutate).toHaveBeenCalledWith(document, { id: '1' }, sent);
         });
     });
 });

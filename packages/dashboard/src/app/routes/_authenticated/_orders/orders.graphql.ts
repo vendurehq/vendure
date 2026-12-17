@@ -360,6 +360,28 @@ export const orderDetailDocument = graphql(
     [orderDetailFragment],
 );
 
+/**
+ * What the loader of an order's page reads before the page: the order's state, for the page which
+ * shows that state, and its Store and Market, which the page works in.
+ */
+export const orderScopeDocument = graphql(`
+    query GetOrderScope($id: ID!) {
+        order(id: $id) {
+            id
+            code
+            state
+            storeId
+            market {
+                code
+            }
+            aggregateOrder {
+                id
+                code
+            }
+        }
+    }
+`);
+
 export const orderHistoryDocument = graphql(`
     query GetOrderHistory($id: ID!, $options: HistoryEntryListOptions) {
         order(id: $id) {

@@ -10,6 +10,7 @@ import {
 } from '@/vdb/components/ui/combobox.js';
 import { getQueryName } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { api } from '@/vdb/graphql/api.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -42,7 +43,8 @@ export interface RelationSelectorConfig<T = any> {
      * Request headers sent with every query of the selector, for example a Store header which
      * lists the items of that Store instead of the active scope's. Memoise the object, for
      * example with useMemo: a new object on every render changes the selector's query key and
-     * callbacks each time.
+     * callbacks each time. Without them, the selector lists the items of the page's scope inside a
+     * {@link LocalScopeProvider}, and of the Dashboard's scope outside one.
      */
     headers?: Record<string, string>;
 }
@@ -90,6 +92,8 @@ export function RelationSelectorItem<T>({ item, config }: Readonly<RelationSelec
 export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearch = useDebounce(searchTerm, 300);
+    const localScopeHeaders = useLocalScope()?.requestHeaders;
+    const headers = config.headers ?? localScopeHeaders;
 
     const pageSize = config.pageSize ?? 25;
 
@@ -114,7 +118,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
     );
 
     const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage, error } = useInfiniteQuery({
-        queryKey: ['relationSelector', getQueryName(config.listQuery), debouncedSearch, config.headers],
+        queryKey: ['relationSelector', getQueryName(config.listQuery), debouncedSearch, headers],
         queryFn: async ({ pageParam = 0 }) => {
             const variables: any = {
                 options: {
@@ -129,7 +133,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
                 variables.options.filter = buildFilter(debouncedSearch.trim());
             }
 
-            const response = (await api.query(config.listQuery, variables, config.headers)) as any;
+            const response = (await api.query(config.listQuery, variables, headers)) as any;
             return response[getQueryName(config.listQuery)];
         },
         getNextPageParam: (lastPage, allPages) => {
@@ -155,7 +159,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
             };
 
             try {
-                const response = (await api.query(config.listQuery, variables, config.headers)) as any;
+                const response = (await api.query(config.listQuery, variables, headers)) as any;
                 const result = response[getQueryName(config.listQuery)];
                 return result?.items ?? [];
             } catch (error) {
@@ -163,7 +167,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
                 return [];
             }
         },
-        [buildIdsFilter, config.listQuery, config.headers],
+        [buildIdsFilter, config.listQuery, headers],
     );
 
     return {
