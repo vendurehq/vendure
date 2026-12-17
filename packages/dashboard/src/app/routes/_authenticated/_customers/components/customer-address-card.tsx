@@ -9,8 +9,8 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -40,8 +40,9 @@ export function CustomerAddressCard({
 }) {
     const [open, setOpen] = useState(false);
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const { mutate: deleteAddress } = useMutation({
-        mutationFn: api.mutate(deleteCustomerAddressDocument),
+        mutationFn: scopedApi.mutate(deleteCustomerAddressDocument),
         onSuccess: () => {
             toast.success(t`Address deleted successfully`);
             onDelete?.();
@@ -53,7 +54,7 @@ export function CustomerAddressCard({
 
     // Set up mutation for updating address
     const { mutate: updateAddress } = useMutation({
-        mutationFn: api.mutate(updateCustomerAddressDocument),
+        mutationFn: scopedApi.mutate(updateCustomerAddressDocument),
         onSuccess: () => {
             toast.success(t`Address updated successfully`);
             onUpdate?.();

@@ -590,7 +590,7 @@ function DraftOrder() {
                     {entity?.customer?.id ? (
                         <Button
                             variant="outline"
-                            render={<Link to={`/customers/${entity?.customer?.id}`} />}
+                            render={<Link to={`/customers/${entity?.customer?.id}`} search={orderSearch} />}
                             className="mb-4"
                         >
                             <User className="w-4 h-4" />

@@ -3011,6 +3011,85 @@ test.describe('Orders', () => {
             }
         });
     });
+
+    // OSS-2005 — the customer of an order opens in the order's Store, which reads the customer in
+    // the customer pool of that Store
+    test.describe('Customer pools', () => {
+        test("opens the customer of an order in the order's Store", async ({ browser }) => {
+            test.setTimeout(60_000);
+            const fixtures = await ScopeFixtures.open(browser);
+            const suffix = Date.now().toString(36);
+            const storeCode = `e2e-pool-orders-${suffix}`;
+            const customerName = `Pool Customer${suffix}`;
+            let draftId: string | undefined;
+            let customerId: string | undefined;
+            try {
+                const poolId = await fixtures.createCustomerPool(`e2e-pool-orders-${suffix}`);
+                const storeId = await fixtures.createStore(storeCode, { poolId });
+                const defaultStoreId = await fixtures.defaultStoreId();
+                const { createDraftOrder } = await fixtures.gql(
+                    `mutation { createDraftOrder { id } }`,
+                    undefined,
+                    storeCode,
+                );
+                draftId = createDraftOrder.id as string;
+                const { setCustomerForDraftOrder } = await fixtures.gql(
+                    `mutation ($orderId: ID!, $input: CreateCustomerInput!) {
+                        setCustomerForDraftOrder(orderId: $orderId, input: $input) {
+                            ... on Order { customer { id } }
+                            ... on ErrorResult { message }
+                        }
+                    }`,
+                    {
+                        orderId: draftId,
+                        input: {
+                            firstName: 'Pool',
+                            lastName: `Customer${suffix}`,
+                            emailAddress: `pool-orders-${suffix}@test.com`,
+                        },
+                    },
+                    storeCode,
+                );
+                customerId = setCustomerForDraftOrder.customer.id as string;
+                // An administrator of both Stores works in the default Store, whose pool is another
+                const roleId = await fixtures.createRole({
+                    code: `e2e-pool-orders-${suffix}`,
+                    description: 'Orders and customers',
+                    permissions: ['ReadOrder', 'UpdateOrder', 'ReadCustomer'],
+                });
+                await fixtures.createAdministrator(`e2e-pool-orders-${suffix}`, [
+                    { roleId, scope: { kind: 'STORE', storeId: defaultStoreId } },
+                    { roleId, scope: { kind: 'STORE', storeId } },
+                ]);
+                const { page, close } = await fixtures.signIn(browser, `e2e-pool-orders-${suffix}@test.com`);
+                try {
+                    await page.goto(`/orders/draft/${draftId}?store=${storeId}`);
+                    await page.getByRole('link', { name: customerName }).click();
+
+                    await expect(page).toHaveURL(new RegExp(`/customers/${customerId}\\?store=`));
+                    await expect(page.getByRole('heading', { name: customerName })).toBeVisible();
+                } finally {
+                    await close();
+                }
+            } finally {
+                if (draftId) {
+                    await fixtures.gql(
+                        `mutation ($orderId: ID!) { deleteDraftOrder(orderId: $orderId) { result } }`,
+                        { orderId: draftId },
+                        storeCode,
+                    );
+                }
+                if (customerId) {
+                    await fixtures.gql(
+                        `mutation ($id: ID!) { deleteCustomer(id: $id) { result } }`,
+                        { id: customerId },
+                        storeCode,
+                    );
+                }
+                await fixtures.cleanUp();
+            }
+        });
+    });
 });
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

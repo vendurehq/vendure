@@ -381,7 +381,10 @@ function ModifyOrder() {
                 </PageBlock>
                 <PageBlock column="side" blockId="customer" title={<Trans>Customer</Trans>}>
                     {entity.customer ? (
-                        <Button variant="outline" render={<Link to={`/customers/${entity?.customer?.id}`} />}>
+                        <Button
+                            variant="outline"
+                            render={<Link to={`/customers/${entity?.customer?.id}`} search={orderSearch} />}
+                        >
                             <User className="w-4 h-4" />
                             {entity?.customer?.firstName} {entity?.customer?.lastName}
                         </Button>

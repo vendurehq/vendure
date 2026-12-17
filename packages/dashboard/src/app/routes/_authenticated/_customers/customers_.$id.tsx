@@ -2,6 +2,7 @@ import { CustomerGroupChip } from '@/vdb/components/shared/customer-group-chip.j
 import { CustomerGroupSelector } from '@/vdb/components/shared/customer-group-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { Alert, AlertDescription } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -31,9 +32,9 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -41,6 +42,8 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+
+import { getStoreSearchScope, validateStoreSearch } from '../../../common/store-search.js';
 
 import { CustomerAddressCard } from './components/customer-address-card.js';
 import { CustomerAddressForm } from './components/customer-address-form.js';
@@ -92,8 +95,13 @@ export const Route = createFileRoute('/_authenticated/_customers/customers_/$id'
             ],
         },
     },
+    // A customer is in the customer pool of a Store. A link from a page of another Store, such as
+    // an order's, gives that Store, so that the page reads the customer in its pool.
+    validateSearch: validateStoreSearch,
+    loaderDeps: ({ search }) => ({ store: search.store }),
     loader: detailPageRouteLoader({
         pageId,
+        localScope: location => getStoreSearchScope(validateStoreSearch(location.search).store),
         queryDocument: () =>
             addCustomFields(customerDetailDocument, {
                 includeNestedFragments: ['Address'],
@@ -107,7 +115,18 @@ export const Route = createFileRoute('/_authenticated/_customers/customers_/$id'
 });
 
 function CustomerDetailPage() {
+    const { store } = Route.useSearch();
+    return (
+        <LocalScopeProvider scope={getStoreSearchScope(store)}>
+            <CustomerDetail />
+        </LocalScopeProvider>
+    );
+}
+
+function CustomerDetail() {
     const params = Route.useParams();
+    const search = Route.useSearch();
+    const scopedApi = useScopedApi();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
@@ -154,7 +173,7 @@ function CustomerDetailPage() {
                 );
                 resetForm();
                 if (creatingNewEntity) {
-                    await navigate({ to: `../$id`, params: { id: data.id } });
+                    await navigate({ to: `../$id`, params: { id: data.id }, search });
                 } else {
                     await queryClient.invalidateQueries({ queryKey: customerHistoryQueryKey(data.id) });
                 }
@@ -172,7 +191,7 @@ function CustomerDetailPage() {
     });
 
     const { mutate: createAddress } = useMutation({
-        mutationFn: api.mutate(createCustomerAddressDocument),
+        mutationFn: scopedApi.mutate(createCustomerAddressDocument),
         onSuccess: () => {
             setNewAddressOpen(false);
             refreshEntity();
@@ -183,7 +202,7 @@ function CustomerDetailPage() {
     });
 
     const { mutate: addCustomerToGroup } = useMutation({
-        mutationFn: api.mutate(addCustomerToGroupDocument),
+        mutationFn: scopedApi.mutate(addCustomerToGroupDocument),
         onSuccess: () => {
             refreshEntity();
         },
@@ -193,7 +212,7 @@ function CustomerDetailPage() {
     });
 
     const { mutate: removeCustomerFromGroup } = useMutation({
-        mutationFn: api.mutate(removeCustomerFromGroupDocument),
+        mutationFn: scopedApi.mutate(removeCustomerFromGroupDocument),
         onSuccess: () => {
             refreshEntity();
         },
@@ -406,6 +425,7 @@ function CustomerDetailPage() {
  */
 function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; onVerified: () => void }) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const [open, setOpen] = useState(false);
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string>();
@@ -416,7 +436,7 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
     }
 
     const { mutate: verifyCustomer, isPending } = useMutation({
-        mutationFn: api.mutate(verifyCustomerAccountDocument),
+        mutationFn: scopedApi.mutate(verifyCustomerAccountDocument),
         onSuccess: ({ verifyCustomerAccount: result }: ResultOf<typeof verifyCustomerAccountDocument>) => {
             if (result.__typename !== 'Customer') {
                 setError(errorResultDescription(result));
@@ -499,10 +519,11 @@ function VerifyAccountDialog({ customerId, onVerified }: { customerId: string; o
 
 function ResetPasswordDialog({ customerId, onSent }: { customerId: string; onSent: () => void }) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const [open, setOpen] = useState(false);
 
     const { mutate: requestPasswordReset, isPending } = useMutation({
-        mutationFn: api.mutate(requestCustomerPasswordResetDocument),
+        mutationFn: scopedApi.mutate(requestCustomerPasswordResetDocument),
         onSuccess: () => {
             toast.success(t`Password reset requested`);
             setOpen(false);
@@ -549,9 +570,10 @@ function ResetPasswordDialog({ customerId, onSent }: { customerId: string; onSen
  */
 function LogInAsCustomerDialog({ customerId, customerName }: { customerId: string; customerName: string }) {
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const [open, setOpen] = useState(false);
     const { mutateAsync: createCode, isPending } = useMutation({
-        mutationFn: api.mutate(createCustomerImpersonationCodeDocument),
+        mutationFn: scopedApi.mutate(createCustomerImpersonationCodeDocument),
     });
 
     async function logIn() {
