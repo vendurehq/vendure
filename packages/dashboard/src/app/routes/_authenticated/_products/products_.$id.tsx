@@ -36,11 +36,13 @@ import {
     ListRowLink,
     ListRowMeta,
 } from '@vendure-io/ui/components/molecules/list-row';
-import { Layers, Package, PlusIcon } from 'lucide-react';
+import { Layers, Package, PlusIcon, Table2Icon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { useCanEditInPriceEditor } from '../_price-lists/components/price-editor/edit-prices-bulk-action.js';
+import { priceEditorLink } from '../_price-lists/utils/price-editor-search.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
@@ -154,6 +156,7 @@ function ProductDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
+    const canEditPrices = useCanEditInPriceEditor();
     const refreshRef = useRef<() => void>(() => {});
 
     const { form, submitHandler, entity, isPending, refreshEntity, resetForm } = useDetailPage({
@@ -329,10 +332,32 @@ function ProductDetailPage() {
                             }}
                             title={<Trans>Product variants</Trans>}
                             actions={
-                                <Button render={<Link to="./variants" />} variant="outline">
-                                    <PlusIcon />
-                                    <Trans>Manage variants</Trans>
-                                </Button>
+                                <>
+                                    {/* Every variant of the product, also more than a bulk action takes.
+                                    A narrow table has no room for it beside the other tools, and keeps
+                                    the "Edit prices" bulk action. */}
+                                    {canEditPrices && (
+                                        <Button
+                                            render={
+                                                <Link
+                                                    {...priceEditorLink({
+                                                        kind: 'products',
+                                                        ids: [params.id],
+                                                    })}
+                                                />
+                                            }
+                                            variant="outline"
+                                            className="hidden @xl/table:inline-flex"
+                                        >
+                                            <Table2Icon />
+                                            <Trans>Edit prices</Trans>
+                                        </Button>
+                                    )}
+                                    <Button render={<Link to="./variants" />} variant="outline">
+                                        <PlusIcon />
+                                        <Trans>Manage variants</Trans>
+                                    </Button>
+                                </>
                             }
                         />
                     </PageBlock>

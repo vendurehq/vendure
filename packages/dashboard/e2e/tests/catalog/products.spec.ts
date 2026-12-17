@@ -1459,3 +1459,76 @@ test.describe('read-only base data of a product', () => {
         }
     });
 });
+
+// OSS-2003 — open the price editor on the variants of a product from the product page
+test.describe('Edit prices from the product page', () => {
+    const variantRows = (page: Page) =>
+        page.locator('table tbody tr').filter({ has: page.locator('a[href*="/product-variants/"]') });
+    const variantId = (row: Locator) =>
+        row
+            .locator('a[href*="/product-variants/"]')
+            .getAttribute('href')
+            .then(href => href?.split('/').pop());
+    const editorSource = (page: Page) => new URL(page.url()).searchParams.get('source');
+
+    test('opens the price editor on the selected variants', async ({ page }) => {
+        await navigateToLaptopProduct(page);
+        await expect(variantRows(page)).toHaveCount(4);
+        const ids = [await variantId(variantRows(page).nth(0)), await variantId(variantRows(page).nth(2))];
+        await variantRows(page).nth(0).getByRole('checkbox').click();
+        await variantRows(page).nth(2).getByRole('checkbox').click();
+
+        const bulk = page.getByRole('toolbar', { name: 'Bulk actions' });
+        await expect(bulk.getByText('2 selected')).toBeVisible();
+        await bulk.getByRole('button', { name: 'Actions', exact: true }).click();
+        await saveScreenshot(page, 'oss-2003-edit-variant-prices-bulk-action');
+        await page.getByRole('menuitem', { name: 'Edit prices' }).click();
+
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices\?/);
+        expect(editorSource(page)?.replace('variants:', '').split(',').sort()).toEqual(ids.sort());
+        await expect(page.getByTestId('price-editor')).toBeVisible();
+        await expect(page.getByRole('rowheader')).toHaveCount(2);
+    });
+
+    test('opens the price editor on every variant of the product', async ({ page }) => {
+        await navigateToLaptopProduct(page);
+        const productId = new URL(page.url()).pathname.split('/').pop();
+        await expect(variantRows(page)).toHaveCount(4);
+        await saveScreenshot(page, 'oss-2003-edit-product-prices-button');
+        await page.getByRole('link', { name: 'Edit prices' }).click();
+
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices\?/);
+        expect(editorSource(page)).toBe(`products:${productId}`);
+        await expect(page.getByTestId('price-editor')).toBeVisible();
+        await expect(page.getByRole('rowheader')).toHaveCount(4);
+    });
+
+    test('offers neither to a role that cannot change prices', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-no-price-edit-${Date.now()}`,
+                ['ReadCatalog', 'UpdateProduct', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await navigateToLaptopProduct(page);
+                await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible();
+                await expect(page.getByRole('link', { name: 'Edit prices' })).toHaveCount(0);
+
+                await variantRows(page).first().getByRole('checkbox').click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await expect(page.getByRole('menuitem', { name: 'Edit facet values' })).toBeVisible();
+                await expect(page.getByRole('menuitem', { name: 'Edit prices' })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});

@@ -17,6 +17,7 @@ import { ReactNode, useState } from 'react';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
+    EditProductVariantPricesBulkAction,
     ListProductVariantsInStoreBulkAction,
     PauseProductVariantsInStoreBulkAction,
     ResumeProductVariantsInStoreBulkAction,
@@ -99,6 +100,10 @@ function VariantsOfProductTable({
                     {
                         component: UnlistProductVariantsFromStoreBulkAction,
                         order: 130,
+                    },
+                    {
+                        component: EditProductVariantPricesBulkAction,
+                        order: 200,
                     },
                     {
                         component: AssignFacetValuesToProductVariantsBulkAction,
