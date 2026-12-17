@@ -1,3 +1,4 @@
+import { validateContentLanguageSearch } from '@/vdb/hooks/use-content-languages.js';
 import { DashboardScope } from '@/vdb/utils/scope.js';
 
 /**
@@ -10,15 +11,18 @@ export interface StoreSearch {
      * an order of that Store.
      */
     store?: string;
+    /** The language of the page's translated fields: see `useContentLanguages`. */
+    lang?: string;
 }
 
 export function validateStoreSearch(search: Record<string, unknown>): StoreSearch {
     const { store } = search;
+    const language = validateContentLanguageSearch(search);
     // The router parses a numeric ID, as in `?store=2`, to a number
     if (typeof store === 'number' || (typeof store === 'string' && store)) {
-        return { store: String(store) };
+        return { store: String(store), ...language };
     }
-    return {};
+    return language;
 }
 
 /** The `store` search param of the global scope, for "All Stores". */

@@ -1551,3 +1551,177 @@ test.describe('Edit prices from the product page', () => {
         }
     });
 });
+
+// OSS-2005 — each card with translated fields picks the language of the page, not of the whole Dashboard
+test.describe('Language select of the translated cards', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    const stamp = Date.now();
+    const english = { name: `Lang Lamp ${stamp}`, slug: `lang-lamp-${stamp}`, seoTitle: 'Lamp SEO' };
+    const german = { name: `Sprachlampe ${stamp}`, slug: `sprachlampe-${stamp}`, seoTitle: 'Lampe SEO' };
+    let productId: string;
+    let englishOnlyProductId: string;
+
+    const languageSelects = (page: Page) => page.getByRole('main').getByTestId('page-language-select');
+    const field = (page: Page, label: string) =>
+        page
+            .getByRole('main')
+            .locator('[data-slot="field"]')
+            .filter({ has: page.locator('[data-slot="field-label"]').getByText(label, { exact: true }) })
+            .getByRole('textbox');
+
+    async function pickLanguage(select: Locator, language: string) {
+        await select.click();
+        await select.page().getByRole('option', { name: language, exact: true }).click();
+        await expect(select).toContainText(language);
+    }
+
+    test.beforeAll(async ({ browser }) => {
+        const page = await browser.newPage();
+        const client = new VendureAdminClient(page);
+        await client.login();
+        // German must be a language of the server and of the default Store's Market
+        const { globalSettings } = await client.gql(`query { globalSettings { availableLanguages } }`);
+        if (!globalSettings.availableLanguages.includes('de')) {
+            await client.gql(
+                `mutation ($input: UpdateGlobalSettingsInput!) { updateGlobalSettings(input: $input) { __typename } }`,
+                { input: { availableLanguages: [...globalSettings.availableLanguages, 'de'] } },
+            );
+        }
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { defaultMarket { id availableLanguageCodes } } } }`,
+        );
+        const market = stores.items[0].defaultMarket;
+        if (!market.availableLanguageCodes.includes('de')) {
+            await client.gql(`mutation ($input: UpdateMarketInput!) { updateMarket(input: $input) { id } }`, {
+                input: { id: market.id, availableLanguageCodes: [...market.availableLanguageCodes, 'de'] },
+            });
+        }
+        const { createProduct } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    translations: [english, german].map(({ seoTitle, ...translation }, i) => ({
+                        ...translation,
+                        languageCode: i === 0 ? 'en' : 'de',
+                        description: '',
+                        customFields: { seoTitle },
+                    })),
+                },
+            },
+        );
+        productId = createProduct.id;
+        const { createProduct: englishOnly } = await client.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            {
+                input: {
+                    translations: [
+                        {
+                            languageCode: 'en',
+                            name: `Lang Light ${stamp}`,
+                            slug: `lang-light-${stamp}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        englishOnlyProductId = englishOnly.id;
+        await page.close();
+    });
+
+    test.afterAll(async ({ browser }) => {
+        const page = await browser.newPage();
+        const client = new VendureAdminClient(page);
+        await client.login();
+        for (const id of [productId, englishOnlyProductId]) {
+            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id });
+        }
+        await page.close();
+    });
+
+    test('edits German on the page while the rest of the Dashboard stays in English', async ({ page }) => {
+        await page.goto(`/products/${productId}`);
+        await expect(field(page, 'Product name')).toHaveValue(english.name, { timeout: 10_000 });
+        // The main card and the custom fields card, whose localized fields sit on the SEO tab
+        await expect(languageSelects(page)).toHaveCount(2);
+        await expect(languageSelects(page).nth(0)).toContainText('English');
+        await expect(languageSelects(page).nth(1)).toContainText('English');
+
+        await pickLanguage(languageSelects(page).first(), 'German');
+        await expect(page).toHaveURL(/[?&]lang=de\b/);
+        await expect(field(page, 'Product name')).toHaveValue(german.name);
+        await expect(languageSelects(page).nth(1)).toContainText('German');
+        await page.locator('[data-slot="tabs-trigger"]', { hasText: 'SEO' }).click();
+        await expect(field(page, 'SEO Title')).toHaveValue(german.seoTitle);
+        await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
+        await saveScreenshot(page, 'oss-2005-5-page-language-german', { fullPage: false });
+
+        // The product list still shows the English name
+        await page.goto('/products');
+        await page.getByRole('textbox', { name: 'Search products...' }).fill(String(stamp));
+        await expect(page.locator('table tbody tr').filter({ hasText: english.name })).toBeVisible();
+        await expect(page.locator('table tbody tr').filter({ hasText: german.name })).toHaveCount(0);
+    });
+
+    test('opens a link with lang=de in German', async ({ page }) => {
+        await page.goto(`/products/${productId}?lang=de`);
+        await expect(field(page, 'Product name')).toHaveValue(german.name, { timeout: 10_000 });
+        await expect(languageSelects(page).nth(0)).toContainText('German');
+        await expect(languageSelects(page).nth(1)).toContainText('German');
+    });
+
+    test('keeps unsaved edits of each language and shows the slug of the picked language', async ({
+        page,
+    }) => {
+        await page.goto(`/products/${productId}`);
+        await expect(field(page, 'Product name')).toHaveValue(english.name, { timeout: 10_000 });
+        await expect(field(page, 'Slug')).toHaveValue(english.slug);
+        await field(page, 'Product name').fill(`${english.name} edited`);
+
+        // The select of the custom fields card changes the main card too
+        await pickLanguage(languageSelects(page).nth(1), 'German');
+        await expect(languageSelects(page).nth(0)).toContainText('German');
+        await expect(field(page, 'Product name')).toHaveValue(german.name);
+        await expect(field(page, 'Slug')).toHaveValue(german.slug);
+        await field(page, 'Product name').fill(`${german.name} bearbeitet`);
+
+        await pickLanguage(languageSelects(page).first(), 'English');
+        await expect(field(page, 'Product name')).toHaveValue(`${english.name} edited`);
+        await expect(field(page, 'Slug')).toHaveValue(english.slug);
+
+        await page.getByRole('button', { name: 'Update', exact: true }).click();
+        await expect(
+            page
+                .locator('[data-sonner-toast]')
+                .filter({ hasText: /updated/i })
+                .first(),
+        ).toBeVisible({ timeout: 10_000 });
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const { product } = await client.gql(
+            `query ($id: ID!) { product(id: $id) { translations { languageCode name slug } } }`,
+            { id: productId },
+        );
+        const byLanguage = Object.fromEntries(
+            product.translations.map((t: { languageCode: string; name: string; slug: string }) => [
+                t.languageCode,
+                t,
+            ]),
+        );
+        expect(byLanguage.en).toMatchObject({ name: `${english.name} edited`, slug: english.slug });
+        expect(byLanguage.de).toMatchObject({ name: `${german.name} bearbeitet`, slug: german.slug });
+    });
+
+    test('generates the slug of a new translation from its name in the picked language', async ({ page }) => {
+        await page.goto(`/products/${englishOnlyProductId}`);
+        await expect(field(page, 'Slug')).toHaveValue(`lang-light-${stamp}`, { timeout: 10_000 });
+        await pickLanguage(languageSelects(page).first(), 'German');
+        await expect(field(page, 'Slug')).toHaveValue('');
+        await field(page, 'Product name').fill(`Leuchte ${stamp}`);
+        await expect(field(page, 'Slug')).toHaveValue(`leuchte-${stamp}`, { timeout: 10_000 });
+
+        await pickLanguage(languageSelects(page).first(), 'English');
+        await expect(field(page, 'Slug')).toHaveValue(`lang-light-${stamp}`);
+    });
+});

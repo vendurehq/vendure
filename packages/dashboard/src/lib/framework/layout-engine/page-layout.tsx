@@ -1,9 +1,20 @@
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { FormErrorSummary } from '@/vdb/components/shared/form-error-summary.js';
 import { NavigationConfirmation } from '@/vdb/components/shared/navigation-confirmation.js';
+import {
+    PageLanguageSelect,
+    useHasPageLanguageChoice,
+} from '@/vdb/components/shared/page-language-select.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/vdb/components/ui/card.js';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardHeader,
+    CardTitle,
+} from '@/vdb/components/ui/card.js';
 import {
     DescriptionDetail,
     DescriptionItem,
@@ -40,7 +51,7 @@ import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { MoreHorizontalIcon } from 'lucide-react';
-import React, { ComponentProps, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { ComponentProps, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Control, UseFormReturn } from 'react-hook-form';
 
@@ -1066,43 +1077,97 @@ export function PageBlock({
     column,
     layout = 'card',
 }: Readonly<PageBlockProps>) {
+    // The translated fields in the block. While there are any, the block shows the language
+    // they edit in its header
+    const [translatedFields, setTranslatedFields] = useState(0);
+    const registerTranslatedField = useCallback(() => {
+        setTranslatedFields(count => count + 1);
+        return () => setTranslatedFields(count => count - 1);
+    }, []);
     const contextValue = useMemo(
         () => ({
             blockId,
             title,
             description,
             column,
+            registerTranslatedField,
         }),
-        [blockId, title, description, column],
+        [blockId, title, description, column, registerTranslatedField],
+    );
+    const header = (
+        <PageBlockHeader
+            title={title}
+            description={description}
+            layout={layout}
+            hasTranslatedFields={translatedFields > 0}
+        />
     );
     return (
         <PageBlockContext.Provider value={contextValue}>
             <LocationWrapper>
                 {layout === 'bare' ? (
                     <div className={cn('@container w-full', className)}>
-                        {title || description ? (
-                            <div className="mb-4 grid gap-1">
-                                {title && <div className="text-style-card-title">{title}</div>}
-                                {description && (
-                                    <div className="text-muted-foreground text-sm">{description}</div>
-                                )}
-                            </div>
-                        ) : null}
+                        {header}
                         {children}
                     </div>
                 ) : (
                     <Card className={cn('@container  w-full', className)}>
-                        {title || description ? (
-                            <CardHeader>
-                                {title && <CardTitle>{title}</CardTitle>}
-                                {description && <CardDescription>{description}</CardDescription>}
-                            </CardHeader>
-                        ) : null}
+                        {header}
                         <CardContent>{children}</CardContent>
                     </Card>
                 )}
             </LocationWrapper>
         </PageBlockContext.Provider>
+    );
+}
+
+type PageBlockHeaderProps = Pick<PageBlockProps, 'title' | 'description' | 'layout'>;
+
+/**
+ * The title and description of a PageBlock, and the language select when the block holds
+ * translated fields. Nothing when there is none of them.
+ */
+function PageBlockHeader({
+    hasTranslatedFields,
+    ...props
+}: Readonly<PageBlockHeaderProps & { hasTranslatedFields: boolean }>) {
+    if (hasTranslatedFields) {
+        return <TranslatedPageBlockHeader {...props} />;
+    }
+    return props.title || props.description ? <PageBlockHeaderContent {...props} /> : null;
+}
+
+function TranslatedPageBlockHeader(props: Readonly<PageBlockHeaderProps>) {
+    const showsLanguageSelect = useHasPageLanguageChoice();
+    if (!showsLanguageSelect && !props.title && !props.description) {
+        return null;
+    }
+    return <PageBlockHeaderContent {...props} action={showsLanguageSelect ? <PageLanguageSelect /> : null} />;
+}
+
+function PageBlockHeaderContent({
+    title,
+    description,
+    layout = 'card',
+    action,
+}: Readonly<PageBlockHeaderProps & { action?: React.ReactNode }>) {
+    if (layout === 'bare') {
+        return (
+            <div className="mb-4 flex items-start justify-between gap-4">
+                <div className="grid gap-1">
+                    {title && <div className="text-style-card-title">{title}</div>}
+                    {description && <div className="text-muted-foreground text-sm">{description}</div>}
+                </div>
+                {action}
+            </div>
+        );
+    }
+    return (
+        <CardHeader>
+            {title && <CardTitle>{title}</CardTitle>}
+            {description && <CardDescription>{description}</CardDescription>}
+            {action && <CardAction>{action}</CardAction>}
+        </CardHeader>
     );
 }
 

@@ -1,8 +1,9 @@
 import { OverriddenFormComponent } from '@/vdb/framework/form-engine/overridden-form-component.js';
 import { LocationWrapper } from '@/vdb/framework/layout-engine/location-wrapper.js';
+import { useTranslatedFieldInPageBlock } from '@/vdb/framework/layout-engine/page-block-provider.js';
+import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { Trans } from '@lingui/react/macro';
 import React, { useEffect, useMemo } from 'react';
@@ -53,7 +54,9 @@ export const TranslatableFormField = <
     ...props
 }: TranslatableFormFieldProps<TFieldValues>) => {
     const { formatLanguageName } = useLocalFormat();
-    const { contentLanguage } = useUserSettings().settings;
+    // The page's content language, which the language select of the field's PageBlock picks
+    const { contentLanguage } = useContentLanguages();
+    useTranslatedFieldInPageBlock();
     const { watch } = useFormContext();
     const formValues = watch();
     const translations = Array.isArray(formValues) ? formValues?.[0]?.translations : formValues?.translations;
@@ -119,6 +122,10 @@ export type TranslatableFormFieldWrapperProps<
  * @description
  * This is the equivalent of the {@link FormFieldWrapper} component, but for translatable fields.
  *
+ * The field edits the page's content language: see {@link useContentLanguages}. Its PageBlock
+ * shows a language select, which keeps the language in the page's `lang` search param. A route
+ * with a `validateSearch` of its own must keep `lang`, with {@link validateContentLanguageSearch}.
+ *
  * @example
  * ```tsx
  * <PageBlock column="main" blockId="main-form">
@@ -161,7 +168,7 @@ export const TranslatableFormFieldWrapper = <
 }: TranslatableFormFieldWrapperProps<TFieldValues>) => {
     const { name, render, ...rest } = controllerProps;
     const { market, store } = useScope();
-    const { contentLanguage } = useUserSettings().settings;
+    const { contentLanguage } = useContentLanguages();
     const { watch } = useFormContext();
     const translations = watch('translations');
     const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode;

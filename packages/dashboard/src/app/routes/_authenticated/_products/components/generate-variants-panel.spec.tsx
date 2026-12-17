@@ -49,6 +49,9 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
     useUserSettings: () => ({ settings: { displayLanguage: 'en', contentLanguage: 'en' } }),
 }));
+vi.mock('@/vdb/hooks/use-content-languages.js', () => ({
+    useContentLanguages: () => ({ contentLanguage: 'en', languages: [] }),
+}));
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 const productId = '42';
