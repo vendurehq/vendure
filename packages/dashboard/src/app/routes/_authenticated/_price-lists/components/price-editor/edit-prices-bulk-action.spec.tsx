@@ -20,7 +20,7 @@ vi.mock('@tanstack/react-router', async original => ({
     useNavigate: () => navigate,
 }));
 vi.mock('virtual:admin-api-schema', () =>
-    import('../../../../../lib/framework/document-introspection/testing-utils.js').then(m =>
+    import('../../../../../../lib/framework/document-introspection/testing-utils.js').then(m =>
         m.getMockSchemaInfo(),
     ),
 );
@@ -29,9 +29,9 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuTrigger,
-} from '../../../../../lib/components/ui/dropdown-menu.js';
-
-import { EditProductPricesBulkAction } from './product-bulk-actions.js';
+} from '../../../../../../lib/components/ui/dropdown-menu.js';
+import { EditProductVariantPricesBulkAction } from '../../../_product-variants/components/product-variant-bulk-actions.js';
+import { EditProductPricesBulkAction } from '../../../_products/components/product-bulk-actions.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no CSS.escape, which the design system's popup alignment uses.
@@ -58,49 +58,49 @@ afterEach(() => {
     container.remove();
 });
 
-/** Opens the Actions menu with the action for the selected product ids, and returns its item. */
-async function openWith(selectedRowIds: string[]) {
-    const user = userEvent.setup();
-    await act(async () =>
-        root.render(
-            <I18nProvider i18n={i18n}>
-                <DropdownMenu>
-                    <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                        <EditProductPricesBulkAction
-                            selection={[]}
-                            selectedRowIds={selectedRowIds}
-                            table={{} as never}
-                        />
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </I18nProvider>,
-        ),
-    );
-    await user.click(container.querySelector('button')!);
-    // Base UI finishes opening the popup in animation frames.
-    for (let i = 0; i < 5; i++) {
-        await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+// The "Edit prices" bulk actions share EditPricesBulkActionItem. Each wrapper only names its source.
+describe.each([
+    { Action: EditProductPricesBulkAction, kind: 'products' },
+    { Action: EditProductVariantPricesBulkAction, kind: 'variants' },
+])('$Action.name', ({ Action, kind }) => {
+    /** Opens the Actions menu with the action for the selected ids, and returns its item. */
+    async function openWith(selectedRowIds: string[]) {
+        const user = userEvent.setup();
+        await act(async () =>
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                            <Action selection={[]} selectedRowIds={selectedRowIds} table={{} as never} />
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </I18nProvider>,
+            ),
+        );
+        await user.click(container.querySelector('button')!);
+        // Base UI finishes opening the popup in animation frames.
+        for (let i = 0; i < 5; i++) {
+            await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+        }
+        const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(element =>
+            element.textContent?.startsWith('Edit prices'),
+        );
+        return { user, item };
     }
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(element =>
-        element.textContent?.startsWith('Edit prices'),
-    );
-    return { user, item };
-}
 
-describe('EditProductPricesBulkAction', () => {
-    // OSS-2003 — the selected products open in the price editor
-    it('opens the price editor on the selected products', async () => {
+    // OSS-2003 — the selection opens in the price editor
+    it(`opens the price editor on the selected ${kind}`, async () => {
         const { user, item } = await openWith(['4', '2']);
         await user.click(item!);
         expect(navigate).toHaveBeenCalledWith({
             to: '/price-lists/edit-prices',
-            search: { source: 'products:4,2' },
+            search: { source: `${kind}:4,2` },
         });
     });
 
     // OSS-2003 — a selection over the limit, also one gathered across pages, is not cut down
-    it('takes up to 100 products, and says why it is off above that', async () => {
+    it(`takes up to 100 ${kind}, and says why it is off above that`, async () => {
         const { user, item } = await openWith(ids(100));
         expect(item?.hasAttribute('data-disabled')).toBe(false);
         await user.click(item!);
@@ -109,7 +109,7 @@ describe('EditProductPricesBulkAction', () => {
         navigate.mockReset();
         const over = await openWith(ids(101));
         expect(over.item?.hasAttribute('data-disabled')).toBe(true);
-        expect(over.item?.textContent).toContain('Select up to 100 products');
+        expect(over.item?.textContent).toContain(`Select up to 100 ${kind}`);
         await over.user.click(over.item!);
         expect(navigate).not.toHaveBeenCalled();
     });
