@@ -2531,7 +2531,8 @@ test.describe('the Store whose prices the variants show', () => {
                     timeout: 15_000,
                 });
                 const trackInventory = page.locator('#field-trackInventory');
-                await expect(trackInventory).toHaveText('Inherit from Store');
+                await expect(trackInventory).toContainText('Inherit from Store');
+                await expect(trackInventory).not.toContainText('Inherit from Store (');
 
                 const detailRequest = page.waitForRequest(
                     request =>
