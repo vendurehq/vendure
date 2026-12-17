@@ -447,16 +447,7 @@ export class McpToolSerializerService {
                     ? value.map((date: Date) => this.isoDate(date))
                     : this.isoDate(value as Date | null);
             } else if (config.type === 'struct') {
-                if (value == null) {
-                    readable[config.name] = null;
-                } else if (config.list === true) {
-                    const storedStructs = Array.isArray(value) ? value : [value];
-                    readable[config.name] = storedStructs.map(stored =>
-                        normalizeStructCustomFieldValue(config, stored),
-                    );
-                } else {
-                    readable[config.name] = normalizeStructCustomFieldValue(config, value);
-                }
+                readable[config.name] = value == null ? null : normalizeStructCustomFieldValue(config, value);
             } else {
                 readable[config.name] = value;
             }

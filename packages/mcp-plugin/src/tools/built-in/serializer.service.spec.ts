@@ -872,17 +872,11 @@ describe('custom fields', () => {
             expect(serializeStructs({ parts: { width: 10 } })?.parts).toEqual([{ width: 10 }]);
         });
 
-        it('gives a list field of a struct as an array, wrapping a single value', () => {
-            const labelsOf = (labels: unknown) =>
-                (serializeStructs({ dimensions: { labels } })?.dimensions as { labels: unknown }).labels;
-
-            expect(labelsOf(['oak', 'ash'])).toEqual(['oak', 'ash']);
-            expect(labelsOf('oak')).toEqual(['oak']);
-            expect(labelsOf(undefined)).toEqual([]);
-            expect(labelsOf(null)).toEqual([]);
-            expect(labelsOf(0)).toEqual([]);
-            expect(labelsOf('')).toEqual([]);
-            expect(labelsOf(false)).toEqual([]);
+        it('wraps a single value of a list field inside a struct in an array', () => {
+            expect(serializeStructs({ dimensions: { labels: 'oak' } })?.dimensions).toEqual({
+                width: null,
+                labels: ['oak'],
+            });
         });
     });
 

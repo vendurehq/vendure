@@ -292,22 +292,7 @@ function generateCustomFieldResolvers(
                 };
             } else if (isStructType(fieldDef)) {
                 resolver = async (source: any) => {
-                    if (fieldDef.list === true) {
-                        const structArray = Array.isArray(source[fieldDef.name])
-                            ? source[fieldDef.name]
-                            : source[fieldDef.name]
-                              ? [source[fieldDef.name]]
-                              : [];
-                        source[fieldDef.name] = structArray.map((storedValue: unknown) =>
-                            normalizeStructCustomFieldValue(fieldDef, storedValue),
-                        );
-                    } else {
-                        source[fieldDef.name] = normalizeStructCustomFieldValue(
-                            fieldDef,
-                            source[fieldDef.name],
-                        );
-                    }
-
+                    source[fieldDef.name] = normalizeStructCustomFieldValue(fieldDef, source[fieldDef.name]);
                     return source[fieldDef.name];
                 };
                 adminResolvers[customFieldTypeName] = {
