@@ -38,7 +38,7 @@ async function readRow(
     return row;
 }
 
-/** The high-water mark of the last completed run, an ISO instant, if there is one. */
+/** The high-water mark of the last completed run, or of a first run that stopped, as an ISO instant. */
 export async function readHighWaterMark(qr: QueryRunner, t: BackfillTables): Promise<string | undefined> {
     const row = await readRow(qr, t, MARK_KEY);
     return row ? (json<{ highWaterMark?: string }>(row.value)?.highWaterMark ?? undefined) : undefined;
@@ -68,7 +68,7 @@ export async function writeStateRow(qr: QueryRunner, t: BackfillTables, key: str
     }
 }
 
-/** Records the high-water mark of a completed run. */
+/** Records the high-water mark of a run. */
 export async function writeHighWaterMark(qr: QueryRunner, t: BackfillTables, mark: string) {
     await writeStateRow(qr, t, MARK_KEY, JSON.stringify({ highWaterMark: mark }));
 }
