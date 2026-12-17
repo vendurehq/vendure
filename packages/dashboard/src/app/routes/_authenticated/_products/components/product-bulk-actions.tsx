@@ -4,14 +4,22 @@ import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-ta
 import { api } from '@/vdb/graphql/api.js';
 import { setProductsStoreListingDocument } from '@/vdb/graphql/store-listings.graphql.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
-import { PauseIcon, PlayIcon, StoreIcon, TagIcon, XCircleIcon } from 'lucide-react';
+import { useNavigate } from '@tanstack/react-router';
+import { PauseIcon, PlayIcon, StoreIcon, Table2Icon, TagIcon, XCircleIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { DuplicateBulkAction } from '../../../../common/duplicate-bulk-action.js';
+import {
+    canEditPrices,
+    canOpenPriceEditor,
+    MAX_SOURCE_IDS,
+    priceEditorLink,
+} from '../../_price-lists/utils/price-editor-search.js';
 import {
     deleteProductsDocument,
     getProductsWithFacetValuesByIdsDocument,
@@ -230,6 +238,28 @@ export const DuplicateProductsBulkAction: BulkActionComponent<any> = ({
             selection={selection}
             selectedRowIds={selectedRowIds}
             table={table}
+        />
+    );
+};
+
+/**
+ * Opens the price editor on the variants of the selected products. Only a role that can change
+ * price lists sees it. The editor takes up to `MAX_SOURCE_IDS` products: a larger selection, also
+ * one gathered across pages, is not cut down, and the action says why it is off.
+ */
+export const EditProductPricesBulkAction: BulkActionComponent<any> = ({ selectedRowIds }) => {
+    const { hasPermissions } = usePermissions();
+    const navigate = useNavigate();
+    if (!canOpenPriceEditor(hasPermissions) || !canEditPrices(hasPermissions)) {
+        return null;
+    }
+    return (
+        <DataTableBulkActionItem
+            label={<Trans>Edit prices</Trans>}
+            icon={Table2Icon}
+            disabled={selectedRowIds.length > MAX_SOURCE_IDS}
+            disabledReason={<Trans>Select up to {MAX_SOURCE_IDS} products</Trans>}
+            onClick={() => void navigate(priceEditorLink({ kind: 'products', ids: selectedRowIds }))}
         />
     );
 };
