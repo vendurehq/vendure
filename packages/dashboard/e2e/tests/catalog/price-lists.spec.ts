@@ -226,8 +226,12 @@ test.describe('price lists', () => {
         await expect(headers.nth(2)).toContainText('Base prices (USD)');
         const row = grid.getByRole('row').filter({ hasText: 'Laptop' });
         await expect(row).toHaveCount(1);
-        // The list's only entry starts at quantity 10
-        await expect(row.getByRole('gridcell').nth(0)).toContainText('Not set');
+        // The list's only entry starts at quantity 10, so the cell shows that tier, not "Not set"
+        const tier = row.getByRole('gridcell').nth(0);
+        await expect(tier).toHaveAttribute('data-cell-kind', 'tiered');
+        await expect(tier).toContainText('From 10');
+        await tier.click();
+        await expect(page.getByTestId('price-editor-status')).toContainText('Stored from quantity 10.');
         // The Store's USD base list holds a price of its own
         await expect(row.getByRole('gridcell').nth(1)).toHaveAttribute('data-cell-kind', 'price');
         // A list's variants are paged by its entries, so the range counts prices

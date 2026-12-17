@@ -22,6 +22,8 @@ test.describe('price editor', () => {
     let marketId: string;
     let eurBaseId: string;
     let contractId: string;
+    // Enough EUR lists to fill the 20 columns, with one more to try past the limit
+    const extraIds: string[] = [];
     let variantIds: string[];
     let ownSession: NonNullable<BrowserContextOptions['storageState']>;
 
@@ -80,6 +82,23 @@ test.describe('price editor', () => {
             storeCode,
         );
         contractId = createPriceList.id;
+        for (let index = 1; index <= 19; index++) {
+            const { createPriceList: extra } = await fixtures.gql(
+                `mutation ($input: CreatePriceListInput!) { createPriceList(input: $input) { id } }`,
+                {
+                    input: {
+                        name: `E2E editor extra ${index} ${suffix}`,
+                        code: `e2e-editor-extra-${index}-${suffix}`,
+                        currencyCode: 'EUR',
+                        priority: 5,
+                        enabled: true,
+                        targets: [{ type: 'public' }],
+                    },
+                },
+                storeCode,
+            );
+            extraIds.push(extra.id);
+        }
         await fixtures.gql(
             `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
             {
@@ -92,7 +111,7 @@ test.describe('price editor', () => {
 
     test.afterAll(async () => {
         await fixtures.gql(`mutation ($ids: [ID!]!) { deletePriceLists(ids: $ids) { result } }`, {
-            ids: [contractId],
+            ids: [contractId, ...extraIds],
         });
         await fixtures.cleanUp();
     });
@@ -164,10 +183,30 @@ test.describe('price editor', () => {
         await expect(grid(page).getByRole('columnheader')).toHaveCount(2);
         const picker = page.getByRole('combobox', { name: 'Price lists in the columns' });
         await picker.fill('E2E editor contract');
+        // Hold the new column's entries back, to see the column before they arrive
+        let release = () => {};
+        const held = new Promise<void>(resolve => {
+            release = resolve;
+        });
+        await page.route('**/admin-api**', async route => {
+            const body = route.request().postDataJSON();
+            const lists: string[] = body?.variables?.entries?.filter?.priceListId?.in ?? [];
+            if (String(body?.query).includes('query PriceEditorVariants') && lists.includes(contractId)) {
+                await held;
+            }
+            await route.fallback();
+        });
         await page.getByRole('option', { name: `E2E editor contract ${suffix}` }).click();
         // The open picker hides the rest of the page from assistive technology
         await page.keyboard.press('Escape');
         await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
+        // #6457 review — the new column never shows the previous columns' entries as its own
+        const added = grid(page).locator(`[data-cell="0:1"]`);
+        await expect(added).toHaveAttribute('data-cell-kind', 'loading');
+        await expect(grid(page).locator(`[data-cell="0:0"]`)).toHaveAttribute('data-cell-kind', 'price');
+        release();
+        await expect(added).toHaveAttribute('data-cell-kind', 'percentage');
+        await page.unroute('**/admin-api**');
         await expect(page).toHaveURL(new RegExp(`lists=${eurBaseId}(%2C|,)${contractId}`));
         await page.reload();
         await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
@@ -181,9 +220,44 @@ test.describe('price editor', () => {
         await expect(variants).toHaveCount(variantIds.length);
         await expect(grid(page)).toHaveCount(0);
         await expect(variants.first().locator('[data-cell-kind="percentage"]')).toContainText('15% off');
-        // The cards show every list, so no column is hidden
-        await expect(page.getByRole('button', { name: /more column/ })).toHaveCount(0);
         await saveScreenshot(page, 'price-editor-phone', { fullPage: false });
+    });
+
+    // OSS-2003 — the button names how many columns end past the edge, and scrolls to the next one
+    test('counts the columns past the edge of the grid', async ({ page }) => {
+        await page.setViewportSize({ width: 1024, height: 800 });
+        await openVariants(page, [eurBaseId, contractId, ...extraIds.slice(0, 3)]);
+        await expect(grid(page).getByRole('columnheader')).toHaveCount(6);
+        const pastEdge = () =>
+            grid(page).evaluate(table => {
+                const edge = table.parentElement?.getBoundingClientRect().right ?? 0;
+                return [...table.querySelectorAll('thead th:not(:first-child)')].filter(
+                    head => head.getBoundingClientRect().right > edge + 1,
+                ).length;
+            });
+        const hidden = await pastEdge();
+        expect(hidden).toBeGreaterThan(1);
+        const more = page.getByRole('button', { name: `${hidden} more columns` });
+        await expect(more).toBeVisible();
+        await more.click();
+        await expect.poll(pastEdge).toBe(hidden - 1);
+        await expect(page.getByRole('button', { name: /^\d+ more columns?$/ })).toHaveText(
+            hidden - 1 === 1 ? '1 more column' : `${hidden - 1} more columns`,
+        );
+    });
+
+    // #6457 review — the picker says so when it adds no more lists
+    test('adds no list past 20 columns, and says so', async ({ page }) => {
+        const twenty = [eurBaseId, contractId, ...extraIds.slice(0, 18)];
+        await openVariants(page, twenty);
+        await expect(grid(page).getByRole('columnheader')).toHaveCount(21);
+        await expect(page.getByText('Up to 20 price lists. Remove one to add another.')).toBeVisible();
+        const picker = page.getByRole('combobox', { name: 'Price lists in the columns' });
+        await picker.fill('E2E editor extra 19');
+        await page.getByRole('option', { name: `E2E editor extra 19 ${suffix}` }).click();
+        await page.keyboard.press('Escape');
+        await expect(grid(page).getByRole('columnheader')).toHaveCount(21);
+        expect(new URL(page.url()).searchParams.get('lists')).toBe(twenty.join(','));
     });
 
     // OSS-2003 — an unknown source shows no rows
