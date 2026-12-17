@@ -511,6 +511,41 @@ describe('Administrator invites', () => {
             currentUserGuard.assertSuccess(withNew);
             expect(withNew.identifier).toBe('fixed@shop.example');
         });
+
+        it('a password reset link sent to the old address stops working', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator } = await invite('reset-typo@shop.exmaple');
+
+            const resetEventPromise = nextEvent(AdministratorPasswordResetEvent);
+            await adminClient.asAnonymousUser();
+            await adminClient.query(requestAdminPasswordResetDocument, {
+                emailAddress: 'reset-typo@shop.exmaple',
+            });
+            const resetEvent = await resetEventPromise;
+            const resetToken = resetEvent.user.getNativeAuthenticationMethod().passwordResetToken;
+            if (!resetToken) {
+                throw new Error('The AdministratorPasswordResetEvent carries no token');
+            }
+
+            await adminClient.asSuperAdmin();
+            const inviteEventPromise = nextEvent(AdministratorInvitedEvent);
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, emailAddress: 'reset-fixed@shop.example' },
+            });
+            await inviteEventPromise;
+
+            await adminClient.asAnonymousUser();
+            const { resetPassword } = await adminClient.query(resetAdminPasswordDocument, {
+                token: resetToken,
+                password: 'stranger-password-1',
+            });
+            currentUserGuard.assertErrorResult(resetPassword);
+            expect(resetPassword.errorCode).toBe(ErrorCode.PASSWORD_RESET_TOKEN_INVALID_ERROR);
+
+            await adminClient.asSuperAdmin();
+            const result = await adminClient.query(getAdministratorDocument, { id: administrator.id });
+            expect(result.administrator?.invite?.status).toBe(AdministratorInviteStatus.PENDING);
+        });
     });
 
     describe('other ways of completing an invite', () => {

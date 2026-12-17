@@ -121,7 +121,8 @@ export class NativeAuthenticationStrategy implements AuthenticationStrategy<Nati
      * @description
      * Gives the Administrator's User a native credential with no password and a new
      * verification token, then publishes an {@link AdministratorInvitedEvent} carrying that token.
-     * A resent invite replaces the token, so the previous invite link stops working.
+     * A resent invite replaces the token, so the previous invite link stops working. It also clears
+     * a password reset token requested for the invitee, so a reset link sent before stops working too.
      *
      * The token is only written here and never returned by the API. It reaches the invitee
      * through the event, which the EmailPlugin turns into the invite email.
@@ -144,9 +145,16 @@ export class NativeAuthenticationStrategy implements AuthenticationStrategy<Nati
             user,
             administrator.emailAddress,
         );
-        if (user.getNativeAuthenticationMethod(false)?.verificationToken == null) {
+        const nativeAuthMethod = user.getNativeAuthenticationMethod(false);
+        if (nativeAuthMethod?.verificationToken == null) {
             // The User already has a working native credential, so there is nothing to invite them to.
             throw new InternalServerError('error.administrator-has-no-pending-invite');
+        }
+        if (nativeAuthMethod.passwordResetToken != null) {
+            nativeAuthMethod.passwordResetToken = null;
+            await this.connection
+                .getRepository(ctx, NativeAuthenticationMethod)
+                .update({ id: nativeAuthMethod.id }, { passwordResetToken: null });
         }
         const invitedAt = administrator.invitedAt ?? new Date();
         const expiresAt = new Date(
