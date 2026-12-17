@@ -699,6 +699,10 @@ msgstr "שם משפחה"
 #~ msgid "Link title"
 #~ msgstr "כותרת קישור"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {הודבק מחיר אחד} two {הודבקו שני מחירים} other {הודבקו # מחירים}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "קבוצת הלקוחות עודכנה בהצלחה"
@@ -1023,6 +1027,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "הגדרת אזור מס"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {תא אחד היה לקריאה בלבד} two {שני תאים היו לקריאה בלבד} other {# תאים היו לקריאה בלבד}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "לא נבדק: לא ניתן היה לטעון את השווקים"
@@ -1285,6 +1293,10 @@ msgstr "אחרי"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "אפשרות מוצר עודכנה בהצלחה"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {ערך אחד לא נכנס והושמט} two {שני ערכים לא נכנסו והושמטו} other {# ערכים לא נכנסו והושמטו}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3615,7 +3627,9 @@ msgstr "לא בוצעו שינויים"
 msgid "Set up a Market with a currency first."
 msgstr "תחילה יש להגדיר שוק עם מטבע."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {ערך אחד אינו מחיר} two {שני ערכים אינם מחירים} other {# ערכים אינם מחירים}}"
@@ -4961,6 +4975,10 @@ msgstr "לא ניתן היה להתחיל בניית מחדש של אינדקס 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "בחר הזמנה"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "אף מחיר לא השתנה"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
@@ -8372,6 +8390,7 @@ msgstr "תגיות"
 msgid "Remove price"
 msgstr "הסרת מחיר"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"

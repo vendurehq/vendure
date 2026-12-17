@@ -684,6 +684,10 @@ msgstr "Familiya"
 #~ msgid "Link title"
 #~ msgstr "Havola sarlavhasi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {# ta narx joylandi} other {# ta narx joylandi}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "Mijozlar guruhi yangilandi"
@@ -1005,6 +1009,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Soliq hududini belgilash"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {# ta katak faqat o‘qish uchun edi} other {# ta katak faqat o‘qish uchun edi}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Tekshirilmadi: bozorlarni yuklab bo‘lmadi"
@@ -1267,6 +1275,10 @@ msgstr "keyin"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "Mahsulot varianti yangilandi"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {# ta qiymat sig‘madi va tashlab yuborildi} other {# ta qiymat sig‘madi va tashlab yuborildi}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3573,7 +3585,9 @@ msgstr "Hech qanday o'zgartirish kiritilmadi"
 msgid "Set up a Market with a currency first."
 msgstr "Avval bozor va uning valyutasini sozlang."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {# ta qiymat narx emas} other {# ta qiymat narx emas}}"
@@ -4912,6 +4926,10 @@ msgstr "Qidiruv indeksini qayta qurish boshlanmadi"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "Buyurtmani tanlang"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "Hech qanday narx oʻzgarmadi"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
@@ -8280,6 +8298,7 @@ msgstr "Teglar"
 msgid "Remove price"
 msgstr "Narxni olib tashlash"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"

@@ -699,6 +699,10 @@ msgstr "Příjmení"
 #~ msgid "Link title"
 #~ msgstr "Nadpis odkazu"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {Vložena # cena} few {Vloženy # ceny} many {Vloženo cen: #} other {Vloženo # cen}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "Skupina zákazníků úspěšně aktualizována"
@@ -1023,6 +1027,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Nastavit daňovou zónu"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {# buňka byla jen pro čtení} few {# buňky byly jen pro čtení} many {Buněk jen pro čtení: #} other {# buněk bylo jen pro čtení}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Nezkontrolováno: trhy se nepodařilo načíst"
@@ -1285,6 +1293,10 @@ msgstr "je po"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "Možnost produktu byla úspěšně aktualizována"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {# hodnota se nevešla a byla vynechána} few {# hodnoty se nevešly a byly vynechány} many {Vynechané hodnoty, které se nevešly: #} other {# hodnot se nevešlo a bylo vynecháno}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3615,7 +3627,9 @@ msgstr "Nebyly provedeny žádné úpravy"
 msgid "Set up a Market with a currency first."
 msgstr "Nejprve nastavte trh a jeho měnu."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {# hodnota není cena} few {# hodnoty nejsou ceny} many {Hodnoty, které nejsou cenou: #} other {Hodnoty, které nejsou cenou: #}}"
@@ -4961,6 +4975,10 @@ msgstr "Přebudování vyhledávacího indexu nemohlo být spuštěno"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "Vyberte objednávku"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "Žádná cena se nezměnila"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
@@ -8372,6 +8390,7 @@ msgstr "Štítky"
 msgid "Remove price"
 msgstr "Odebrat cenu"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"

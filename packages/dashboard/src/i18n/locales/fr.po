@@ -699,6 +699,10 @@ msgstr "Nom de famille"
 #~ msgid "Link title"
 #~ msgstr "Titre du lien"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {# prix collé} many {# prix collés} other {# prix collés}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "Groupe de clients mis à jour avec succès"
@@ -1023,6 +1027,10 @@ msgstr "Créer un nouveau client"
 msgid "Set tax zone"
 msgstr "Définir la zone de taxe"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {# cellule était en lecture seule} many {# cellules étaient en lecture seule} other {# cellules étaient en lecture seule}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Non vérifié : les marchés n’ont pas pu être chargés"
@@ -1285,6 +1293,10 @@ msgstr "est après"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "Option de produit mise à jour avec succès"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {# valeur ne tenait pas et a été ignorée} many {# valeurs ne tenaient pas et ont été ignorées} other {# valeurs ne tenaient pas et ont été ignorées}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3615,7 +3627,9 @@ msgstr "Aucune modification apportée"
 msgid "Set up a Market with a currency first."
 msgstr "Configurez d’abord un marché avec une devise."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {# valeur n’est pas un prix} many {# valeurs ne sont pas des prix} other {# valeurs ne sont pas des prix}}"
@@ -4961,6 +4975,10 @@ msgstr "La reconstruction de l'index de recherche n'a pas pu être démarrée"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "Sélectionner une commande"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "Aucun prix modifié"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
@@ -8372,6 +8390,7 @@ msgstr "Étiquettes"
 msgid "Remove price"
 msgstr "Supprimer le prix"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"

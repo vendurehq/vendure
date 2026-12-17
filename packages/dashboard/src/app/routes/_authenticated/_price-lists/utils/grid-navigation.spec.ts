@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
-import { afterCommit, gridCommand } from './grid-navigation.js';
+import { afterCommit, gridCommand, inRange, rangeCells, rangeOf } from './grid-navigation.js';
 
 const size = { rows: 3, columns: 4 };
 const at = { row: 1, column: 1 };
+const single = { active: at, extent: at };
 const command = (key: string, modifiers: Record<string, boolean> = {}, rtl = false) =>
-    gridCommand({ key, ...modifiers }, at, size, rtl);
+    gridCommand({ key, ...modifiers }, single, size, rtl);
 
 describe('gridCommand', () => {
     it('moves one cell with the arrows, and stops at the edges', () => {
         expect(command('ArrowUp')).toEqual({ kind: 'move', to: { row: 0, column: 1 } });
         expect(command('ArrowRight')).toEqual({ kind: 'move', to: { row: 1, column: 2 } });
-        expect(gridCommand({ key: 'ArrowDown' }, { row: 2, column: 0 }, size, false)).toEqual({
+        expect(
+            gridCommand(
+                { key: 'ArrowDown' },
+                { active: { row: 2, column: 0 }, extent: { row: 2, column: 0 } },
+                size,
+                false,
+            ),
+        ).toEqual({
             kind: 'move',
             to: { row: 2, column: 0 },
         });
@@ -43,6 +51,56 @@ describe('gridCommand', () => {
         expect(command('Z', { metaKey: true, shiftKey: true })).toEqual({ kind: 'redo' });
         expect(command('y', { ctrlKey: true })).toEqual({ kind: 'redo' });
         expect(command('PageDown')).toEqual({ kind: 'page', step: 1 });
+    });
+
+    it('moves the far corner of the range with Shift, and keeps the focused cell', () => {
+        const range = { active: at, extent: { row: 2, column: 2 } };
+        expect(gridCommand({ key: 'ArrowRight', shiftKey: true }, range, size, false)).toEqual({
+            kind: 'extend',
+            to: { row: 2, column: 3 },
+        });
+        expect(gridCommand({ key: 'Home', shiftKey: true, ctrlKey: true }, range, size, false)).toEqual({
+            kind: 'extend',
+            to: { row: 0, column: 0 },
+        });
+        // Without Shift an arrow moves from the focused cell, not from the far corner
+        expect(gridCommand({ key: 'ArrowUp' }, range, size, false)).toEqual({
+            kind: 'move',
+            to: { row: 0, column: 1 },
+        });
+        // Shift with % types a discount
+        expect(command('%', { shiftKey: true })).toEqual({ kind: 'type', text: '%' });
+    });
+
+    it('copies, pastes and fills with Ctrl or Cmd, and leaves Shift to the browser', () => {
+        expect(command('c', { metaKey: true })).toEqual({ kind: 'copy' });
+        expect(command('v', { ctrlKey: true })).toEqual({ kind: 'paste' });
+        expect(command('d', { ctrlKey: true })).toEqual({ kind: 'fill', direction: 'down' });
+        expect(command('R', { metaKey: true })).toEqual({ kind: 'fill', direction: 'right' });
+        // Shift, Alt and F5 keep the browser's own reload and bookmark keys
+        expect(command('r', { metaKey: true, shiftKey: true })).toBeUndefined();
+        expect(command('R', { ctrlKey: true, shiftKey: true })).toBeUndefined();
+        expect(command('d', { ctrlKey: true, shiftKey: true })).toBeUndefined();
+        expect(command('r', { ctrlKey: true, altKey: true })).toBeUndefined();
+        expect(command('F5')).toBeUndefined();
+        expect(command('r')).toBeUndefined();
+        expect(command('c', { ctrlKey: true, altKey: true })).toBeUndefined();
+        expect(command('d')).toBeUndefined();
+    });
+});
+
+describe('ranges', () => {
+    it('spans the focused cell and the far corner in any direction', () => {
+        const range = rangeOf({ active: { row: 2, column: 1 }, extent: { row: 0, column: 3 } });
+        expect(range).toEqual({ top: 0, left: 1, bottom: 2, right: 3 });
+        expect(inRange(range, 1, 2)).toBe(true);
+        expect(inRange(range, 1, 0)).toBe(false);
+        expect(rangeCells({ top: 0, left: 1, bottom: 1, right: 2 })).toEqual([
+            { row: 0, column: 1 },
+            { row: 0, column: 2 },
+            { row: 1, column: 1 },
+            { row: 1, column: 2 },
+        ]);
     });
 });
 

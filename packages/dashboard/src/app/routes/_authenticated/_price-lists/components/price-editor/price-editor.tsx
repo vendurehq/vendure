@@ -27,6 +27,7 @@ import {
     draftOf,
     parseValue,
     readValue,
+    sameDraft,
     typedChange,
     type Draft,
 } from '../../utils/price-editor-drafts.js';
@@ -148,6 +149,20 @@ export function PriceEditor({
                 }
                 return { text: read ? readValue(read, precision) : '', type };
             },
+            content: (variant, column) => {
+                const kind = column.cells.get(variant.id)?.kind;
+                // A loading column, or a variant with more entries than the page reads, shows none of them.
+                if (kind === 'loading' || kind === 'overflow') {
+                    return undefined;
+                }
+                const draft = draftOfCell(variant, column);
+                if (draft) {
+                    return draft.change;
+                }
+                const read = storedEntry(variant, column.list.id);
+                const value = read && readValue(read, precision);
+                return read && value ? { kind: 'set', type: read.type, value } : undefined;
+            },
             removable: (variant, column) =>
                 !!readOfCell(variant, column) && draftOfCell(variant, column)?.change.kind !== 'remove',
             commit: (variant, column, text) => {
@@ -164,6 +179,19 @@ export function PriceEditor({
                 // A value typed into an empty cell is dropped. Without a stored entry there is nothing to remove.
                 editor.apply([{ key: cell.key, draft: draftOf(cell, { kind: 'remove' }, precision) }]);
             },
+            apply: changes => {
+                const next = changes.map(({ variant, column, change }) => {
+                    const cell = cellOf(variant, column);
+                    return { key: cell.key, draft: draftOf(cell, change, precision) };
+                });
+                // `applyDrafts` skips the same cells, but inside a state update, which can't return
+                // them. The grid needs them now to say what changed.
+                const changed = next.filter(({ key, draft }) => !sameDraft(drafts.get(key), draft));
+                editor.apply(changed);
+                return changed.map(({ draft }) => draft);
+            },
+            busy: !!editor.progress,
+            precision,
             undo: editor.undo,
             redo: editor.redo,
             turnPage: step => {

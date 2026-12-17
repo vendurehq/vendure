@@ -696,6 +696,10 @@ msgstr "성"
 #~ msgid "Link title"
 #~ msgstr "링크 제목"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, other {가격 #개를 붙여 넣었습니다}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "고객 그룹이 업데이트되었습니다"
@@ -1014,6 +1018,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "세금 지역 설정"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, other {셀 #개는 읽기 전용이었습니다}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "확인 안 됨: 마켓을 불러오지 못했습니다"
@@ -1276,6 +1284,10 @@ msgstr "이후"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "상품 옵션이 업데이트되었습니다"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, other {값 #개는 들어갈 자리가 없어 제외되었습니다}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3609,7 +3621,9 @@ msgstr "수정 없음"
 msgid "Set up a Market with a currency first."
 msgstr "먼저 마켓과 해당 통화를 설정하세요."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, other {값 #개가 가격이 아닙니다}}"
@@ -4948,6 +4962,10 @@ msgstr "검색 인덱스 재구성을 시작할 수 없습니다"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "주문 선택"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "변경된 가격이 없습니다"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
@@ -8344,6 +8362,7 @@ msgstr "태그"
 msgid "Remove price"
 msgstr "가격 삭제"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"

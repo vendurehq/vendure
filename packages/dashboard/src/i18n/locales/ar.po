@@ -699,6 +699,10 @@ msgstr "اسم العائلة"
 #~ msgid "Link title"
 #~ msgstr "عنوان الرابط"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, zero {لم يتم لصق أي سعر} one {تم لصق سعر واحد} two {تم لصق سعرين} few {تم لصق # أسعار} many {تم لصق # سعرًا} other {تم لصق # سعر}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "تم تحديث مجموعة العملاء بنجاح"
@@ -1023,6 +1027,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "تعيين منطقة الضرائب"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, zero {لا توجد خلايا للقراءة فقط} one {خلية واحدة كانت للقراءة فقط} two {خليتان كانتا للقراءة فقط} few {# خلايا كانت للقراءة فقط} many {# خلية كانت للقراءة فقط} other {# خلية كانت للقراءة فقط}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "لم يتم التحقق: تعذّر تحميل الأسواق"
@@ -1285,6 +1293,10 @@ msgstr "بعد"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "تم تحديث خيار المنتج بنجاح"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, zero {لم يتم استبعاد أي قيمة} one {قيمة واحدة لم تتسع وتم استبعادها} two {قيمتان لم تتسعا وتم استبعادهما} few {# قيم لم تتسع وتم استبعادها} many {# قيمة لم تتسع وتم استبعادها} other {# قيمة لم تتسع وتم استبعادها}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3615,7 +3627,9 @@ msgstr "لم يتم إجراء تعديلات"
 msgid "Set up a Market with a currency first."
 msgstr "أعدّ أولاً سوقًا وحدّد عملتها."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, zero {لا توجد قيم ليست أسعارًا} one {قيمة واحدة ليست سعرًا} two {قيمتان ليستا سعرين} few {# قيم ليست أسعارًا} many {# قيمة ليست أسعارًا} other {# قيمة ليست أسعارًا}}"
@@ -4961,6 +4975,10 @@ msgstr "تعذر بدء إعادة بناء فهرس البحث"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "تحديد طلب"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "لم يتغير أي سعر"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
@@ -8372,6 +8390,7 @@ msgstr "العلامات"
 msgid "Remove price"
 msgstr "إزالة السعر"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"

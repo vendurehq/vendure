@@ -699,6 +699,10 @@ msgstr "نام خانوادگی"
 #~ msgid "Link title"
 #~ msgstr "عنوان پیوند"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {# قیمت جای‌گذاری شد} other {# قیمت جای‌گذاری شد}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "گروه مشتری با موفقیت به‌روزرسانی شد"
@@ -1023,6 +1027,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "تعیین منطقه مالیاتی"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {# خانه فقط‌خواندنی بود} other {# خانه فقط‌خواندنی بودند}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "بررسی نشد: بازارها بارگیری نشدند"
@@ -1285,6 +1293,10 @@ msgstr "بعد از است"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "گزینه محصول با موفقیت به‌روزرسانی شد"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {# مقدار جا نشد و کنار گذاشته شد} other {# مقدار جا نشدند و کنار گذاشته شدند}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3615,7 +3627,9 @@ msgstr "هیچ تغییری انجام نشد"
 msgid "Set up a Market with a currency first."
 msgstr "ابتدا یک بازار ایجاد و ارز آن را تعیین کنید."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {# مقدار قیمت نیست} other {# مقدار قیمت نیستند}}"
@@ -4961,6 +4975,10 @@ msgstr "بازسازی فهرست جستجو نتوانست شروع شود"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "انتخاب سفارش"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "هیچ قیمتی تغییر نکرد"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
@@ -8372,6 +8390,7 @@ msgstr "برچسب‌ها"
 msgid "Remove price"
 msgstr "حذف قیمت"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"
