@@ -40,6 +40,7 @@ import {
     priceKey,
     priceTarget,
     priceValue,
+    readOf,
     rebaseDraft,
     validQuantity,
     variantPriceFields,
@@ -100,13 +101,7 @@ export function useVariantPriceEditor(
                               value: priceValue(entry, precision),
                               customFields: transformRelationFields(fields, entry).customFields ?? {},
                               remove: false,
-                              read: {
-                                  id: entry.id,
-                                  updatedAt: entry.updatedAt,
-                                  type: entry.type,
-                                  price: entry.price,
-                                  percentage: entry.percentage,
-                              },
+                              read: readOf(entry),
                           },
                       ]
                     : [],
@@ -300,11 +295,10 @@ export function useVariantPriceEditor(
                         throw new Error(t`The server did not confirm every price.`);
                     }
                     result.entries.forEach((entry, index) => {
-                        const { id: entryId, updatedAt, type, price, percentage } = entry;
                         saved.set(priceKey(upserts[index]), {
                             ...upserts[index],
-                            id: entryId,
-                            read: { id: entryId, updatedAt, type, price, percentage },
+                            id: entry.id,
+                            read: readOf(entry),
                         });
                     });
                     for (const row of removals) {
@@ -339,10 +333,11 @@ export function useVariantPriceEditor(
                         return [];
                     }
                     if (!deepEqual(before.get(key)?.read, now?.read)) {
+                        const stored = now && describe(now);
                         errors.set(
                             key,
-                            now
-                                ? t`Someone else set it to ${describe(now)} while you were editing. Update saves your change.`
+                            stored
+                                ? t`Someone else set it to ${stored} while you were editing. Update saves your change.`
                                 : t`Someone else removed it while you were editing. Update saves your change.`,
                         );
                     }

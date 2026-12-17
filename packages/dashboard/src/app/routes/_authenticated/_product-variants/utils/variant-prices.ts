@@ -17,6 +17,13 @@ import {
 // minQuantity is a signed 32-bit integer in the database and in the GraphQL input.
 export const MAX_QUANTITY = 2_147_483_647;
 
+/** The fields of a stored entry that a change to it expects to find unchanged. */
+export type EntryRead = Pick<VariantPriceEntry, 'id' | 'updatedAt' | 'type' | 'price' | 'percentage'>;
+
+export function readOf({ id, updatedAt, type, price, percentage }: EntryRead): EntryRead {
+    return { id, updatedAt, type, price, percentage };
+}
+
 export interface PriceRow {
     list: VariantPriceList;
     id?: string;
@@ -26,7 +33,7 @@ export interface PriceRow {
     customFields?: Record<string, unknown>;
     remove?: boolean;
     /** The stored entry as it was read, which a change to it expects to find unchanged. */
-    read?: Pick<VariantPriceEntry, 'id' | 'updatedAt' | 'type' | 'price' | 'percentage'>;
+    read?: EntryRead;
 }
 
 export function priceKey(row: PriceRow) {

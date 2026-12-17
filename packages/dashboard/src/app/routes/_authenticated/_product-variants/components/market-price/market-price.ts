@@ -2,6 +2,7 @@ import type { ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
 
 import type { VariantPriceList } from '../../../_price-lists/hooks/use-variant-price-lists.js';
 import type { priceListEntriesDocument } from '../../../_price-lists/price-lists.graphql.js';
+import type { EntryRead } from '../../utils/variant-prices.js';
 
 import { MARKET_PRICE_PRIORITY, type MarketPriceTarget } from './dedicated-list.js';
 import type {
@@ -172,9 +173,7 @@ export function saveChanges(
 }
 
 /** What a change expects to find. It names exactly the fields the server compares. */
-export function expectation(
-    entry: Pick<MarketPriceEntry, 'id' | 'updatedAt' | 'type' | 'price' | 'percentage'> | undefined,
-) {
+export function expectation(entry: EntryRead | undefined) {
     if (!entry) {
         return { exists: false };
     }
