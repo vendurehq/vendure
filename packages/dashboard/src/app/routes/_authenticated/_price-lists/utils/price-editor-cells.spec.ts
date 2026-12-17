@@ -3,17 +3,19 @@ import { describe, expect, it } from 'vitest';
 import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
 
 import {
+    columnCells,
+    columnLoaded,
     columnReach,
     entrySourceColumns,
     listSourceColumns,
     missingSourceColumns,
     priceCell,
     reachLabel,
-    sharedDefaultCode,
     type EditorEntry,
     type EditorStores,
     type EditorVariant,
 } from './price-editor-cells.js';
+import { sharedDefaultCode } from './price-list-input.js';
 
 const eu = { kind: 'STORE', storeId: 'eu', sellerId: null } as const;
 const global = { kind: 'GLOBAL', storeId: null, sellerId: null } as const;
@@ -160,9 +162,28 @@ describe('priceCell', () => {
         });
     });
 
-    it('reads only the entry from quantity one', () => {
-        const tier = entry('eu-base', 900, { minQuantity: 10 });
-        expect(priceCell(variant([tier]), base, baseReach, []).kind).toBe('missing');
+    // A list that prices a variant from quantity 10 has a price, so it is not missing or unset
+    it('shows the first quantity tier of a list without a price at quantity one', () => {
+        const ten = entry('eu-base', 900, { id: 'ten', minQuantity: 10 });
+        const fifty = entry('eu-base', 800, { id: 'fifty', minQuantity: 50 });
+        expect(priceCell(variant([fifty, ten]), base, baseReach, [])).toEqual({ kind: 'tiered', entry: ten });
+        const discount = entry('at', null, { type: 'PERCENTAGE_DISCOUNT', percentage: 5, minQuantity: 5 });
+        const reach = columnReach(austria, stores, false);
+        expect(priceCell(variant([discount]), austria, reach, [])).toEqual({
+            kind: 'tiered',
+            entry: discount,
+        });
+    });
+
+    it('shows what buyers get at quantity one before a later tier', () => {
+        const ten = entry('eu-base', 900, { minQuantity: 10 });
+        expect(priceCell(variant([ten, entry('shared', 1000)]), base, baseReach, [shared]).kind).toBe(
+            'inherited',
+        );
+        const saleReach = columnReach(sale, stores, false);
+        expect(priceCell(variant([entry('sale', 400, { minQuantity: 3 })]), sale, saleReach, []).kind).toBe(
+            'listWide',
+        );
     });
 
     it('shows the shared default a Store base list falls back to', () => {
@@ -173,8 +194,10 @@ describe('priceCell', () => {
         });
     });
 
-    it('marks a base list without a price or a fallback as missing', () => {
+    it('marks a base list without a price, a tier or a fallback as missing', () => {
         expect(priceCell(variant([]), base, baseReach, [shared]).kind).toBe('missing');
+        const empty = entry('eu-base', null, { minQuantity: 10 });
+        expect(priceCell(variant([empty]), base, baseReach, [shared]).kind).toBe('missing');
     });
 
     it('shows the list-wide adjustment of a list without an entry', () => {
@@ -198,6 +221,37 @@ describe('priceCell', () => {
 
     it('keeps a stored entry of a variant that no Store lists', () => {
         expect(priceCell(variant([entry('eu-base', 500)], []), base, baseReach, []).kind).toBe('price');
+    });
+});
+
+describe('columnCells', () => {
+    const baseReach = columnReach(base, stores, false);
+    const rows = [
+        { ...variant([entry('eu-base', 1200)]), overflow: false },
+        { ...variant([]), id: 'big', overflow: true },
+    ];
+
+    it('reads every column when the entries of every list were read', () => {
+        expect(columnLoaded(base, [shared], undefined)).toBe(true);
+    });
+
+    // OSS-2003 — a column added in the picker never shows the previous columns' entries as its own
+    it('shows a column as loading until the entries of its list and its shared default are read', () => {
+        expect(columnLoaded(base, [shared], new Set(['eu-base']))).toBe(false);
+        expect(columnLoaded(base, [shared], new Set(['shared']))).toBe(false);
+        expect(columnLoaded(base, [shared], new Set(['eu-base', 'shared']))).toBe(true);
+        // The shared default of another currency does not hold this column's fallback
+        expect(
+            columnLoaded(base, [{ ...shared, id: 'usd', currencyCode: 'USD' }], new Set(['eu-base'])),
+        ).toBe(true);
+        const cells = columnCells(rows, base, baseReach, [shared], new Set(['shared']));
+        expect([...cells.values()].map(cell => cell.kind)).toEqual(['loading', 'loading']);
+    });
+
+    it('shows no price of a variant with more entries than the editor reads', () => {
+        const cells = columnCells(rows, base, baseReach, [shared], new Set(['eu-base', 'shared']));
+        expect(cells.get(rows[0].id)?.kind).toBe('price');
+        expect(cells.get('big')?.kind).toBe('overflow');
     });
 });
 

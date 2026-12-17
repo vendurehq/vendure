@@ -6,6 +6,7 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { getScopeHeaders, getScopeKey } from '@/vdb/utils/scope.js';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
 import { missingPricesDocument } from '../../_markets/markets.graphql.js';
@@ -17,13 +18,14 @@ import {
     priceEditorVariantsDocument,
 } from '../components/price-editor/price-editor.graphql.js';
 import { priceListDetailDocument, priceListListDocument } from '../price-lists.graphql.js';
+import { entrySourceColumns, listSourceColumns, missingSourceColumns } from '../utils/price-editor-cells.js';
 import {
-    entrySourceColumns,
-    listSourceColumns,
-    missingSourceColumns,
-    sharedDefaultCode,
-} from '../utils/price-editor-cells.js';
-import { PRICE_EDITOR_PAGE_SIZE, sourceParam, type PriceEditorSource } from '../utils/price-editor-search.js';
+    canOpenPriceEditor,
+    PRICE_EDITOR_PAGE_SIZE,
+    sourceParam,
+    type PriceEditorSource,
+} from '../utils/price-editor-search.js';
+import { sharedDefaultCode } from '../utils/price-list-input.js';
 
 import { noPreviousData, type VariantPriceList } from './use-variant-price-lists.js';
 
@@ -63,8 +65,7 @@ export function usePriceEditorData(
         globalLists || scope?.kind === 'GLOBAL'
             ? WITHOUT_SCOPE_HEADERS
             : getScopeHeaders(scope, uiConfig.api);
-    const canRead =
-        hasPermissions(['ReadCatalog', 'ReadProduct']) && hasPermissions(['ReadCatalog', 'ReadPriceList']);
+    const canRead = canOpenPriceEditor(hasPermissions);
     const identity = [user?.id, scopes, getScopeKey(readScope), globalLists];
     const ready = !scopeLoading && permissionsLoaded && !!readScope && canRead && !!source;
     const key = source ? sourceParam(source) : undefined;
@@ -83,7 +84,9 @@ export function usePriceEditorData(
         placeholderData: sameSource,
         queryFn: async () => {
             if (source?.kind === 'list') {
-                // A variant has one entry per quantity tier, so a page can hold fewer variants.
+                // The API pages a list's entries, not its variants, and a variant has one entry per
+                // quantity tier. So a page can hold fewer variants than entries, and a variant whose
+                // tiers cross the end of a page shows on both pages, with all its entries on each.
                 const { priceListEntries } = await api.query(
                     priceEditorListVariantsDocument,
                     {
@@ -128,6 +131,7 @@ export function usePriceEditorData(
               : undefined;
     const noRows = variantIds?.length === 0;
 
+    /** The variants of the page with their entries in `priceListIds`, or in every list. */
     async function readVariants(priceListIds: string[] | undefined) {
         const { productVariants } = await api.query(
             priceEditorVariantsDocument,
@@ -153,7 +157,7 @@ export function usePriceEditorData(
                 overflow: priceListEntries.totalItems > priceListEntries.items.length,
             }))
             .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-        return { items, totalItems: productVariants.totalItems };
+        return { items, totalItems: productVariants.totalItems, priceListIds, key, page };
     }
 
     // 2. The default columns. Those of a price list or a Market follow from the source. Those of
@@ -260,7 +264,17 @@ export function usePriceEditorData(
         queryFn: async () => (await api.query(priceEditorStoresDocument, {}, headers)).stores,
     });
 
-    const rows = fromEntries ? allEntries : columnEntries;
+    // The first column change of selected variants has no column entries yet. Their entries in
+    // every list, read for the default columns of the same page, hold those of any column.
+    const entriesOfEveryList =
+        !columnEntries.data && allEntries.data?.key === key && allEntries.data?.page === page;
+    const rows = fromEntries || entriesOfEveryList ? allEntries : columnEntries;
+    // While new columns load, the previous rows stay on screen. They hold the entries of the lists
+    // they were read for, so the columns of other lists show as loading until their entries arrive.
+    const loadedListIds = useMemo(
+        () => rows.data?.priceListIds && new Set(rows.data.priceListIds),
+        [rows.data],
+    );
     const steps = [sourcePage, defaults, allEntries, lists, columnEntries, stores];
     const failed = steps.find(step => step.isError);
     const noColumns = ids?.length === 0 || lists.data?.columns.length === 0;
@@ -278,6 +292,7 @@ export function usePriceEditorData(
         listHeaders,
         market,
         variants: noRows ? [] : (rows.data?.items ?? []),
+        loadedListIds,
         // A list's variants can only be paged by its entries, so its total counts prices, not variants.
         pagesByEntry: source?.kind === 'list',
         totalItems: paged

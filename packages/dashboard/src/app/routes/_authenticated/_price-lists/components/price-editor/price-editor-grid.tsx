@@ -1,7 +1,7 @@
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useLayoutEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 
@@ -25,7 +25,10 @@ export interface FocusedCell {
     cell: PriceCell;
 }
 
-/** The value of a cell: a price, a discount, what buyers get without an entry, or why none applies. */
+/**
+ * The value of a cell: a price, a discount, the first quantity tier, what buyers get without an
+ * entry, or why none applies.
+ */
 export function PriceCellView({ cell, list }: Readonly<{ cell: PriceCell; list: VariantPriceList }>) {
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
@@ -35,6 +38,21 @@ export function PriceCellView({ cell, list }: Readonly<{ cell: PriceCell; list: 
         case 'percentage': {
             const value = cell.percentage;
             return <span className="tabular-nums">{t`${value}% off`}</span>;
+        }
+        case 'tiered': {
+            const { entry } = cell;
+            const value = entry.percentage;
+            const minQuantity = entry.minQuantity;
+            return (
+                <span className="flex flex-col">
+                    <span className="tabular-nums">
+                        {entry.type === 'PERCENTAGE_DISCOUNT'
+                            ? t`${value}% off`
+                            : formatCurrency(entry.price ?? 0, list.currencyCode)}
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{t`From ${minQuantity}`}</span>
+                </span>
+            );
         }
         case 'inherited': {
             const listName = cell.from.name;
@@ -72,6 +90,17 @@ export function PriceCellView({ cell, list }: Readonly<{ cell: PriceCell; list: 
                 <span className="text-muted-foreground">
                     <Trans>Not listed</Trans>
                 </span>
+            );
+        case 'overflow':
+            return <span className="text-muted-foreground">—</span>;
+        case 'loading':
+            return (
+                <>
+                    <Skeleton className="ms-auto h-4 w-16" />
+                    <span className="sr-only">
+                        <Trans>Loading</Trans>
+                    </span>
+                </>
             );
     }
 }
@@ -234,9 +263,7 @@ export function PriceEditorGrid({
                                     data-cell={`${rowIndex}:${columnIndex}`}
                                     data-cell-kind={cell?.kind}
                                     tabIndex={current ? 0 : -1}
-                                    className={cn(
-                                        'text-end outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                                    )}
+                                    className="text-end outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                                     onFocus={() => {
                                         setActive({ row: rowIndex, column: columnIndex });
                                         if (cell) {
@@ -244,11 +271,7 @@ export function PriceEditorGrid({
                                         }
                                     }}
                                 >
-                                    {variant.overflow ? (
-                                        <span className="text-muted-foreground">—</span>
-                                    ) : (
-                                        cell && <PriceCellView cell={cell} list={priceColumn.list} />
-                                    )}
+                                    {cell && <PriceCellView cell={cell} list={priceColumn.list} />}
                                 </TableCell>
                             );
                         })}

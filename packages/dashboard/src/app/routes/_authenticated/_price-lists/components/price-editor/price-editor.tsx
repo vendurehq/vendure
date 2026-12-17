@@ -10,7 +10,7 @@ import { useMemo, useRef, useState } from 'react';
 
 import type { PriceEditorData } from '../../hooks/use-price-editor-data.js';
 import { usePriceAudiences } from '../../hooks/use-variant-price-lists.js';
-import { columnReach, priceCell, type PriceCell } from '../../utils/price-editor-cells.js';
+import { columnCells, columnReach, type PriceCell } from '../../utils/price-editor-cells.js';
 import { PRICE_EDITOR_PAGE_SIZE } from '../../utils/price-editor-search.js';
 
 import { PriceColumnPicker } from './price-column-picker.js';
@@ -39,17 +39,18 @@ export function PriceEditor({
 }>) {
     const isMobile = useIsMobile();
     const audiences = usePriceAudiences(data, data.columns);
-    const { columns: lists, stores, global, variants, sharedDefaults } = data;
+    const { columns: lists, stores, global, variants, sharedDefaults, loadedListIds } = data;
     const columns = useMemo<PriceColumn[]>(
         () =>
             lists.map(list => {
                 const reach = columnReach(list, stores, global);
-                const cells = new Map(
-                    variants.map(variant => [variant.id, priceCell(variant, list, reach, sharedDefaults)]),
-                );
-                return { list, reach, cells };
+                return {
+                    list,
+                    reach,
+                    cells: columnCells(variants, list, reach, sharedDefaults, loadedListIds),
+                };
             }),
-        [lists, stores, global, variants, sharedDefaults],
+        [lists, stores, global, variants, sharedDefaults, loadedListIds],
     );
     const tableRef = useRef<HTMLTableElement>(null);
     const { hidden, showNext } = useHiddenColumns(tableRef, isMobile ? 0 : columns.length);
@@ -151,6 +152,12 @@ function CellDescription({ cell, list }: Readonly<{ cell: PriceCell; list: Price
             return t`Stored price, from quantity 1`;
         case 'percentage':
             return t`Stored discount off the base price, from quantity 1`;
+        case 'tiered': {
+            const minQuantity = cell.entry.minQuantity;
+            return list.isBase
+                ? t`Stored from quantity ${minQuantity}. Below that, this base list has no price to fall back to.`
+                : t`Stored from quantity ${minQuantity}. Below that, buyers get the next list that applies.`;
+        }
         case 'inherited': {
             const amount = formatCurrency(cell.amount, list.currencyCode);
             const listName = cell.from.name;
@@ -164,5 +171,9 @@ function CellDescription({ cell, list }: Readonly<{ cell: PriceCell; list: Price
             return t`No price in this list. Buyers get the next list that applies.`;
         case 'notListed':
             return t`No Store this list reaches sells this variant.`;
+        case 'overflow':
+            return t`This variant has more prices than the page reads. Open the variant to see them.`;
+        case 'loading':
+            return t`Loading the prices of this list…`;
     }
 }

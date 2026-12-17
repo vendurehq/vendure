@@ -35,6 +35,10 @@ export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/
 /**
  * The prices of a set of variants in several price lists side by side. The URL holds the whole
  * view: where the rows come from, the lists in the columns and the page.
+ *
+ * The code, the route, the test ids and the Market page's action call this the price editor. It
+ * is read-only until editing lands, so until then the page and the buttons that open it say
+ * "Compare prices".
  */
 function PriceEditorPage() {
     const search = Route.useSearch();

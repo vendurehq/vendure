@@ -10,7 +10,6 @@ import {
 import type { PriceStores, VariantPriceList } from '../hooks/use-variant-price-lists.js';
 
 import { MAX_PRICE_COLUMNS } from './price-editor-search.js';
-import { GLOBAL_DEFAULT_CODE_PREFIX } from './price-list-input.js';
 
 /** A stored entry of a variant, as the editor reads it. */
 export interface EditorEntry {
@@ -99,22 +98,30 @@ export function reachLabel(list: VariantPriceList, reach: ColumnReach): ReachLab
     return { kind: 'count', markets: reach.markets.length, stores: reach.storeIds.size };
 }
 
-/** What a cell shows: the price at quantity one of a variant in a list, or why there is none. */
+/**
+ * What a cell shows: the price at quantity one of a variant in a list, the price of its first
+ * quantity tier when it has none at one, or why there is none.
+ */
 export type PriceCell =
     | { kind: 'price'; entry: EditorEntry; amount: number }
     | { kind: 'percentage'; entry: EditorEntry; percentage: number }
+    | { kind: 'tiered'; entry: EditorEntry }
     | { kind: 'inherited'; amount: number; from: VariantPriceList }
     | { kind: 'listWide'; percentage: number }
     | { kind: 'missing' }
     | { kind: 'notSet' }
-    | { kind: 'notListed' };
+    | { kind: 'notListed' }
+    /** The variant has more entries than the editor reads, so the cell shows none of them. */
+    | { kind: 'overflow' }
+    /** The column was added, and its entries are still loading. */
+    | { kind: 'loading' };
 
 /**
- * The cell of a variant in a list. A stored entry always shows, zero included. Without one, the
- * cell says what buyers get instead: the shared default a Store base list falls back to, the
- * list-wide adjustment, or nothing. A base list that reaches a Store listing the variant, and has
- * nothing to fall back to, is missing a price. A list that reaches none of the variant's Stores
- * does not apply to it.
+ * The cell of a variant in a list. A stored entry at quantity one always shows, zero included.
+ * Without one, the cell says what buyers get instead: the shared default a Store base list falls
+ * back to, the list-wide adjustment, or the first quantity tier of the list. A base list that
+ * reaches a Store listing the variant, and has none of these, is missing a price. A list that
+ * reaches none of the variant's Stores does not apply to it.
  */
 export function priceCell(
     variant: EditorVariant,
@@ -122,7 +129,10 @@ export function priceCell(
     reach: ColumnReach,
     sharedDefaults: VariantPriceList[],
 ): PriceCell {
-    const entry = variant.entries.find(item => item.priceListId === list.id && item.minQuantity === 1);
+    const tiers = variant.entries
+        .filter(item => item.priceListId === list.id && isStored(item))
+        .sort((a, b) => a.minQuantity - b.minQuantity);
+    const entry = tiers.find(item => item.minQuantity === 1);
     if (entry?.type === 'PERCENTAGE_DISCOUNT' && entry.percentage != null) {
         return { kind: 'percentage', entry, percentage: entry.percentage };
     }
@@ -158,15 +168,56 @@ export function priceCell(
     if (list.percentageAdjustment != null) {
         return { kind: 'listWide', percentage: list.percentageAdjustment };
     }
+    if (tiers.length) {
+        return { kind: 'tiered', entry: tiers[0] };
+    }
     if (list.isBase && reached) {
         return { kind: 'missing' };
     }
     return { kind: 'notSet' };
 }
 
-/** The code of the shared default list of a currency. */
-export function sharedDefaultCode(currencyCode: string) {
-    return GLOBAL_DEFAULT_CODE_PREFIX + currencyCode.toLowerCase();
+/** Whether an entry holds a value: a fixed price or a discount. */
+function isStored(entry: EditorEntry) {
+    return entry.type === 'PERCENTAGE_DISCOUNT' ? entry.percentage != null : entry.price != null;
+}
+
+/**
+ * Whether the entries on screen were read for a column: those of its list and of the shared
+ * default of its currency, which a Store base list falls back to. `loadedListIds` holds the lists
+ * whose entries were read, or is undefined when the entries of every list were read.
+ */
+export function columnLoaded(
+    list: VariantPriceList,
+    sharedDefaults: VariantPriceList[],
+    loadedListIds: ReadonlySet<string> | undefined,
+) {
+    if (!loadedListIds) {
+        return true;
+    }
+    const shared = sharedDefaults.filter(item => item.currencyCode === list.currencyCode);
+    return [list, ...shared].every(item => loadedListIds.has(item.id));
+}
+
+/** The cell of each variant in a column: loading, too many entries to show, or its price. */
+export function columnCells(
+    variants: Array<EditorVariant & { overflow: boolean }>,
+    list: VariantPriceList,
+    reach: ColumnReach,
+    sharedDefaults: VariantPriceList[],
+    loadedListIds: ReadonlySet<string> | undefined,
+) {
+    const loaded = columnLoaded(list, sharedDefaults, loadedListIds);
+    return new Map<string, PriceCell>(
+        variants.map(variant => [
+            variant.id,
+            !loaded
+                ? { kind: 'loading' }
+                : variant.overflow
+                  ? { kind: 'overflow' }
+                  : priceCell(variant, list, reach, sharedDefaults),
+        ]),
+    );
 }
 
 function sameOwner(a: VariantPriceList, b: VariantPriceList) {
