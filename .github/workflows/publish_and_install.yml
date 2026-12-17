@@ -23,7 +23,7 @@ on:
             - 'bunfig.toml'
 
 env:
-    # CI never fetches the Platform catalog from api.vendure.io. The Dashboard build and the `version` lifecycle of `lerna publish` use the committed snapshot.
+    # CI never fetches the Platform catalog from api.vendure.io. The `version` lifecycle of `lerna publish` keeps the committed snapshot.
     VENDURE_DASHBOARD_SKIP_PLATFORM_CATALOG_FETCH: 'true'
 
 defaults:

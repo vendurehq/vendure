@@ -1046,7 +1046,8 @@ input CreateAddressInput {
   firstName: String!
   lastName: String!
   emailAddress: String!
-  password: String!
+  """Leave out to invite the Administrator instead of setting their password."""
+  password: String
   roleIds: [ID!]!
   customFields: JSON
 }`}

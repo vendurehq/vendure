@@ -64,6 +64,34 @@ class AdministratorEvent extends VendureEntityEvent<Administrator, Administrator
 
 
 </div>
+## AdministratorInvitedEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/administrator-invited-event.ts" sourceLine="22" packageName="@vendure/core" since="3.9.0" />
+
+This event is fired when the [NativeAuthenticationStrategy](/reference/typescript-api/auth/native-authentication-strategy#nativeauthenticationstrategy) invites an Administrator who
+was created without a password, and again each time the invite is resent.
+
+The `verificationToken` of the User's [NativeAuthenticationMethod](/reference/typescript-api/entities/authentication-method#nativeauthenticationmethod) goes into the invite link.
+The `acceptAdministratorInvite` mutation takes that token and a password of the
+Administrator's choosing. A resent invite carries a new token, and the previous one stops working.
+
+The EmailPlugin's `adminInviteHandler` sends the invite email. Without the EmailPlugin, or
+another handler for this event, the invite is created but nobody receives it.
+
+```ts title="Signature"
+class AdministratorInvitedEvent extends VendureEvent {
+    constructor(ctx: RequestContext, administrator: Administrator, user: User, invitedBy: Administrator | undefined, expiresAt: Date)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## AdministratorPasswordResetEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/administrator-password-reset-event.ts" sourceLine="14" packageName="@vendure/core" since="3.8.0" />

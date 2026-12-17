@@ -11,12 +11,6 @@ const TARGET_DIRS = ['components', 'framework', 'hooks', 'lib', 'graphql'];
 const EXCLUDED_PATHS = [
     'framework/nav-menu/resolve-nav-menu.ts',
     'hooks/use-admin-custom-fields.ts',
-    'components/platform-promotion/locked-capability-page.tsx',
-    'components/platform-promotion/platform-promo.tsx',
-    'components/platform-promotion/platform-promotion-page-card.tsx',
-    'framework/platform-promotion/locked-capabilities.ts',
-    'framework/platform-promotion/platform-promotion.fixture.ts',
-    'framework/platform-promotion/register-locked-navigation.tsx',
     'framework/form-engine/relation-id-value.ts',
     'framework/page/strip-unchanged-translations.ts',
     'components/data-table/filters/filter-input-values.ts',

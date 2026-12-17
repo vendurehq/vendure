@@ -91,6 +91,15 @@ export class ServerConfigService {
         return this.serverConfig.permissions;
     }
 
+    /**
+     * The admin authentication strategies, and whether each can invite administrators by email.
+     *
+     * @since 3.9.0
+     */
+    getAdminAuthenticationStrategies(): GetServerConfigQuery['globalSettings']['serverConfig']['adminAuthenticationStrategies'] {
+        return this.serverConfig.adminAuthenticationStrategies ?? [];
+    }
+
     get serverConfig(): GetServerConfigQuery['globalSettings']['serverConfig'] {
         return this._serverConfig;
     }

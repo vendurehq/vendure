@@ -4,7 +4,7 @@ generated: true
 ---
 ## preBackfillOrderPricingSnapshot
 
-<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="1509" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/backfill/v4_0_order_pricing_backfill.ts" sourceLine="1510" packageName="@vendure/v4-upgrade-plugin" since="3.9.0" />
 
 Fills the v4 order pricing snapshot on a running Vendure 3.9 database, so that the v4 migration
 only has to fill the orders that changed since. It writes the staging columns and the
@@ -30,13 +30,14 @@ too, or the v4 migration keeps the order's earlier values.
 Each run first fills again the orders that changed since the previous run, then the orders not
 filled yet. When it has finished, it records a new high-water mark in `v4_upgrade_state`: the
 time the run started by the database's clock, rounded down to the second, minus
-`highWaterMarkMarginMs` (10 minutes by default). Make the margin longer than the longest
+`highWaterMarkMarginMs` (10 minutes by default). The first run records its mark before it reads
+any order, so a first run that stops also leaves one. Make the margin longer than the longest
 transaction that writes an order. Run it as often as you like; the last run before the upgrade
 leaves the least work for the v4 migration.
 
 It runs in chunks of `chunkSize` orders, one transaction each, on `workers` parallel
-connections, and can be stopped and run again: a stopped run records no mark, so the next run
-starts from the previous one. A chunk that deadlocks with the shop is retried once. Only one run
+connections, and can be stopped and run again: a stopped run leaves the mark as it was, so the
+next run fills again every order that changed since then. A chunk that deadlocks with the shop is retried once. Only one run
 works on a database at a time; a second one fails at the start (see `staleRunAfterMs`). It needs
 Vendure 3.9 and the migration that adds the plugin's columns and tables.
 

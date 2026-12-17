@@ -8,6 +8,8 @@ import {
     DELETE_ROLES,
     GET_ACTIVE_ADMINISTRATOR,
     GET_ROLES,
+    RESEND_ADMINISTRATOR_INVITE,
+    REVOKE_ADMINISTRATOR_INVITE,
     UPDATE_ACTIVE_ADMINISTRATOR,
     UPDATE_ADMINISTRATOR,
     UPDATE_ROLE,
@@ -41,6 +43,26 @@ export class AdministratorDataService {
             Codegen.UpdateActiveAdministratorMutation,
             Codegen.UpdateActiveAdministratorMutationVariables
         >(UPDATE_ACTIVE_ADMINISTRATOR, { input });
+    }
+
+    /**
+     * @since 3.9.0
+     */
+    resendAdministratorInvite(administratorId: string) {
+        return this.baseDataService.mutate<
+            Codegen.ResendAdministratorInviteMutation,
+            Codegen.ResendAdministratorInviteMutationVariables
+        >(RESEND_ADMINISTRATOR_INVITE, { administratorId });
+    }
+
+    /**
+     * @since 3.9.0
+     */
+    revokeAdministratorInvite(administratorId: string) {
+        return this.baseDataService.mutate<
+            Codegen.RevokeAdministratorInviteMutation,
+            Codegen.RevokeAdministratorInviteMutationVariables
+        >(REVOKE_ADMINISTRATOR_INVITE, { administratorId });
     }
 
     deleteAdministrator(id: string) {
