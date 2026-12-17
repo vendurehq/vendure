@@ -1,6 +1,6 @@
 import { getRefundDestinationExtension } from '@/vdb/framework/refund-destination/refund-destination-extensions.js';
-import { api } from '@/vdb/graphql/api.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -74,6 +74,7 @@ export interface UseRefundOrderReturn {
 }
 
 export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundOrderReturn {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
 
@@ -88,17 +89,17 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
 
     const destinationsQuery = useQuery({
         queryKey: ['refundDestinations', order.id],
-        queryFn: () => api.query(refundDestinationsDocument, { orderId: order.id }),
+        queryFn: () => scopedApi.query(refundDestinationsDocument, { orderId: order.id }),
     });
 
     const reason = selectedReason === 'other' ? customReason : selectedReason;
 
     const cancelOrderMutation = useMutation({
-        mutationFn: api.mutate(cancelOrderDocument),
+        mutationFn: scopedApi.mutate(cancelOrderDocument),
     });
 
     const refundOrderMutation = useMutation({
-        mutationFn: api.mutate(refundOrderDocument),
+        mutationFn: scopedApi.mutate(refundOrderDocument),
     });
 
     const refundablePayments = useMemo(() => getRefundablePayments(order.payments), [order.payments]);
@@ -207,7 +208,8 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
             selectedLines,
             selectedLines.map(line => getRefundedQuantity(order, line.orderLineId)),
         ],
-        queryFn: () => api.query(previewRefundLineTotalDocument, { orderId: order.id, lines: selectedLines }),
+        queryFn: () =>
+            scopedApi.query(previewRefundLineTotalDocument, { orderId: order.id, lines: selectedLines }),
         // The key includes the selection, so a pending preview has no data, and the dialog cannot
         // submit the previous selection's total.
         enabled: needsPreview,

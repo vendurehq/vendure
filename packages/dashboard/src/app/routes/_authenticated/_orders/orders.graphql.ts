@@ -228,6 +228,11 @@ export const orderDetailFragment = graphql(
                 id
                 name
             }
+            storeId
+            market {
+                id
+                code
+            }
             code
             state
             nextStates

@@ -2,8 +2,8 @@ import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js'
 import { OrderStateLabel } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
-import { api } from '@/vdb/graphql/api.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useQuery } from '@tanstack/react-query';
 
 import { sellerOrdersDocument } from '../orders.graphql.js';
@@ -14,10 +14,11 @@ export interface SellerOrdersCardProps {
 }
 
 export function SellerOrdersCard({ orderId }: Readonly<SellerOrdersCardProps>) {
+    const scopedApi = useScopedApi();
     const { formatCurrency } = useLocalFormat();
     const { data, isLoading, error } = useQuery({
         queryKey: ['seller-orders', orderId],
-        queryFn: () => api.query(sellerOrdersDocument, { orderId }),
+        queryFn: () => scopedApi.query(sellerOrdersDocument, { orderId }),
     });
 
     if (isLoading) {

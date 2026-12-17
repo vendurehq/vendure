@@ -13,10 +13,10 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isDestructiveTransition, orderStateDictionary } from '@/vdb/utils/state-type.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -80,6 +80,7 @@ export function OrderDetailShared({
     titleSlot,
     beforeOrderTable,
 }: Readonly<OrderDetailSharedProps>) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -112,7 +113,7 @@ export function OrderDetailShared({
 
     const { transitionToState } = useTransitionOrderToState(entity?.id);
     const transitionOrderToStateMutation = useMutation({
-        mutationFn: api.mutate(transitionOrderToStateDocument),
+        mutationFn: scopedApi.mutate(transitionOrderToStateDocument),
     });
 
     const customFieldConfig = useCustomFieldConfig('Order');

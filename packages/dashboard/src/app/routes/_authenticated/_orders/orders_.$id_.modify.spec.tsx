@@ -1,6 +1,6 @@
 import { keepPreviousData, QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
-import { act, type ComponentType, Suspense } from 'react';
+import { act, type ComponentType, type ReactNode, Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -8,6 +8,9 @@ import { Route } from './orders_.$id_.modify.js';
 
 const mocks = vi.hoisted(() => ({
     orderId: 'A',
+    // The scope which the route loader gives the page, and the scope the page works in
+    loaderScope: undefined as object | undefined,
+    pageScope: undefined as object | undefined,
     query: vi.fn(),
     // The order query of the order routes
     orderQuery: vi.fn(),
@@ -34,6 +37,7 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
     createFileRoute: () => (options: object) => ({
         options,
         useParams: () => ({ id: mocks.orderId }),
+        useLoaderData: () => ({ scope: mocks.loaderScope }),
     }),
     Link: () => null,
     useNavigate: () => mocks.navigate,
@@ -41,6 +45,13 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
 // The Lingui macros compile to this module
 vi.mock('@lingui/react', () => ({ Trans: () => null, useLingui: () => ({ _: () => '' }) }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: mocks.query } }));
+vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal => ({
+    ...(await importOriginal()),
+    LocalScopeProvider: ({ scope, children }: { scope?: object; children: ReactNode }) => {
+        mocks.pageScope = scope;
+        return children;
+    },
+}));
 vi.mock('@/vdb/framework/page/use-detail-page.js', () => ({
     getDetailQueryOptions: (_document: unknown, variables: { id: string }) => ({
         queryKey: ['order'],
@@ -173,12 +184,42 @@ describe('ModifyOrderPage', () => {
         mocks.buttons = [];
         mocks.previewDialogRenders = [];
         mocks.entities = {};
+        mocks.loaderScope = undefined;
+        mocks.pageScope = undefined;
         vi.clearAllMocks();
     });
 
     afterEach(() => {
         act(() => root.unmount());
         queryClient.clear();
+    });
+
+    // OSS-2005
+    it("works in the order's Store and Market, which the route loader gives", async () => {
+        mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
+        mocks.loaderScope = { kind: 'STORE', storeId: '2', marketCode: 'eu' };
+
+        await renderOrder('A');
+
+        expect(mocks.pageScope).toEqual({ kind: 'STORE', storeId: '2', marketCode: 'eu' });
+    });
+
+    // OSS-2005
+    it("gives the surcharge form the order's currency", async () => {
+        mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
+        mocks.entities.A = {
+            id: 'A',
+            currencyCode: 'EUR',
+            shippingAddress: { streetLine1: '1 Street' },
+            couponCodes: [],
+            lines: [],
+            lineGroups: [],
+            nextStates: [],
+        };
+
+        await renderOrder('A');
+
+        expect(mocks.surchargeFormProps.currencyCode).toBe('EUR');
     });
 
     // OSS-1785
