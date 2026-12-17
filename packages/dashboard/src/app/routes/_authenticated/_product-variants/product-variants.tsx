@@ -20,6 +20,7 @@ import { useState } from 'react';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
+    EditProductVariantPricesBulkAction,
     ListProductVariantsInStoreBulkAction,
     PauseProductVariantsInStoreBulkAction,
     ResumeProductVariantsInStoreBulkAction,
@@ -132,6 +133,7 @@ function ProductListPage() {
                     { component: PauseProductVariantsInStoreBulkAction, order: 110 },
                     { component: ResumeProductVariantsInStoreBulkAction, order: 120 },
                     { component: UnlistProductVariantsFromStoreBulkAction, order: 130 },
+                    { component: EditProductVariantPricesBulkAction, order: 200 },
                     { component: AssignFacetValuesToProductVariantsBulkAction, order: 300 },
                 ],
                 [{ component: DeleteProductVariantsBulkAction }],
