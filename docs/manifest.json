@@ -1342,7 +1342,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-17T12:09:10Z"
+                  "lastModified": "2026-12-17T12:48:56Z"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -3242,7 +3242,7 @@
                   "title": "CustomerService",
                   "slug": "customer-service",
                   "file": "docs/reference/typescript-api/services/customer-service.mdx",
-                  "lastModified": "2026-10-16T07:46:21Z"
+                  "lastModified": "2026-12-17T12:48:56Z"
                 },
                 {
                   "title": "EntitySlugService",
@@ -4428,7 +4428,7 @@
                   "title": "Mutations",
                   "slug": "mutations",
                   "file": "docs/reference/graphql-api/admin/mutations.mdx",
-                  "lastModified": "2026-12-17T12:09:10Z"
+                  "lastModified": "2026-12-17T12:48:56Z"
                 },
                 {
                   "title": "Queries",
