@@ -717,15 +717,17 @@ test.describe('price editor', () => {
     });
 
     type TierEntry = { id: string; minQuantity: number; price: number };
-    /** The entries of the first variant in a list: one for each quantity tier. */
-    const firstVariantEntries = async (listId: string): Promise<TierEntry[]> => {
+    /** The entries of a variant in a list: one for each quantity tier. */
+    const entriesOf = async (variantId: string, listId: string): Promise<TierEntry[]> => {
         const { productVariant } = await fixtures.gql(
             `query ($id: ID!, $listId: String!) { productVariant(id: $id) { priceListEntries(options: { filter: { priceListId: { eq: $listId } } }) { items { id minQuantity price } } } }`,
-            { id: variantIds[0], listId },
+            { id: variantId, listId },
             storeCode,
         );
         return productVariant.priceListEntries.items;
     };
+    /** The entries of the first variant in a list. */
+    const firstVariantEntries = (listId: string) => entriesOf(variantIds[0], listId);
     /** Deletes the quantity tiers of the first variant in a list, which the other suites share. */
     const deleteTiers = async (listId: string) => {
         const ids = (await firstVariantEntries(listId))
@@ -838,6 +840,183 @@ test.describe('price editor', () => {
             ]);
         } finally {
             await deleteTiers(eurBaseId);
+        }
+    });
+
+    /** Deletes the prices of variants in a list. */
+    const deletePrices = async (listId: string, ids: string[]) => {
+        const entryIds = (await Promise.all(ids.map(id => entriesOf(id, listId))))
+            .flat()
+            .map(entry => entry.id);
+        if (entryIds.length) {
+            await fixtures.gql(
+                `mutation ($id: ID!, $ids: [ID!]!) { deletePriceListEntries(priceListId: $id, ids: $ids) { result } }`,
+                { id: listId, ids: entryIds },
+                storeCode,
+            );
+        }
+    };
+    const selectionPrefix = `E2E selection ${suffix}`;
+    /**
+     * Deletes this run's saved selections. They are saved views of the administrator, which outlive
+     * the run's Store.
+     */
+    const deleteSavedSelections = async () => {
+        const key = 'vendure.dashboard.userSavedViews';
+        const { getSettingsStoreValue: views } = await fixtures.gql(
+            `query ($key: String!) { getSettingsStoreValue(key: $key) }`,
+            { key },
+        );
+        const blocks: Record<string, Array<{ name: string }>> | undefined = views?.['price-editor'];
+        if (!blocks) {
+            return;
+        }
+        const kept = Object.fromEntries(
+            Object.entries(blocks).map(([block, list]) => [
+                block,
+                list.filter(view => !view.name.startsWith(selectionPrefix)),
+            ]),
+        );
+        await fixtures.gql(
+            `mutation ($input: SettingsStoreInput!) { setSettingsStoreValue(input: $input) { result } }`,
+            { input: { key, value: { ...views, 'price-editor': kept } } },
+        );
+    };
+    const rowFilter = (page: Page) => page.getByRole('group', { name: 'Show rows' });
+    const searchBox = (page: Page) => page.getByRole('searchbox', { name: 'Search by name or SKU' });
+    const rowHeaders = (page: Page) => grid(page).getByRole('rowheader');
+    const savedSelections = (page: Page) => page.getByRole('button', { name: 'Saved selections' });
+
+    // OSS-2003 — Missing reads the stored prices, Changed the drafts, and the search the name or
+    // SKU. A filter hides rows, not their drafts.
+    test('filters and searches the rows, and keeps the drafts of hidden rows', async ({ page }) => {
+        await deleteTiers(eurBaseId);
+        await setPrices(eurBaseId, storeCode, [200000, 99950]);
+        // The last two variants miss an EUR base price
+        await deletePrices(eurBaseId, variantIds.slice(2));
+        await openVariants(page, [eurBaseId]);
+        await expect(rowHeaders(page)).toHaveCount(variantIds.length);
+
+        await rowFilter(page).getByRole('button', { name: 'Missing' }).click();
+        await expect(page).toHaveURL(/filter=missing/);
+        await expect(rowHeaders(page)).toHaveCount(2);
+        await expect(cell(page, 0, 0)).toHaveAttribute('data-cell-kind', 'missing');
+
+        // A draft does not change what Missing shows: it reads the stored prices
+        await cell(page, 0, 0).click();
+        await page.keyboard.type('500');
+        await page.keyboard.press('Enter');
+        await expect(cell(page, 0, 0)).toHaveAttribute('data-draft', 'set');
+        await expect(rowHeaders(page)).toHaveCount(2);
+        const drafted = (await rowHeaders(page).first().textContent()) ?? '';
+        await saveScreenshot(page, 'price-editor-filter-missing');
+
+        await rowFilter(page)
+            .getByRole('button', { name: /^Changed/ })
+            .click();
+        await expect(rowHeaders(page)).toHaveCount(1);
+        await expect(rowHeaders(page).first()).toHaveText(drafted);
+
+        // A search hides the drafted row, and Save still has its draft
+        await rowFilter(page).getByRole('button', { name: 'All' }).click();
+        await expect(rowHeaders(page)).toHaveCount(variantIds.length);
+        await searchBox(page).fill('L2201508');
+        await expect(page).toHaveURL(/q=L2201508/);
+        await expect(rowHeaders(page)).toHaveCount(1);
+        await expect(rowHeaders(page).first()).toContainText('L2201508');
+        await expect(reviewButton(page)).toHaveText('Review 1 price change');
+
+        await searchBox(page).fill('no-such-variant');
+        await expect(page.getByText('No variants match')).toBeVisible();
+        await page.getByRole('button', { name: 'Clear filters' }).click();
+        await expect(rowHeaders(page)).toHaveCount(variantIds.length);
+        await expect(searchBox(page)).toHaveValue('');
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(1);
+    });
+
+    // OSS-2003 — a saved selection keeps the rows, the columns, the filter and the search
+    test('saves a selection, opens it and deletes it', async ({ page }) => {
+        const name = `${selectionPrefix} missing`;
+        try {
+            await openVariants(page, [eurBaseId, contractId]);
+            await rowFilter(page).getByRole('button', { name: 'Missing' }).click();
+            await expect(rowHeaders(page)).toHaveCount(2);
+
+            await savedSelections(page).click();
+            await page.getByRole('menuitem', { name: 'Save selection' }).click();
+            const dialog = page.getByTestId('save-selection-dialog');
+            await dialog.getByLabel('Name').fill(name);
+            await dialog.getByRole('button', { name: 'Save selection' }).click();
+            await expect(page.getByText(`Saved ${name}`)).toBeVisible();
+
+            await openVariants(page, [eurBaseId]);
+            await savedSelections(page).click();
+            await page.getByRole('menuitem', { name }).click();
+            await expect(page).toHaveURL(/filter=missing/);
+            await expect(rowHeaders(page)).toHaveCount(2);
+            await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
+
+            await savedSelections(page).click();
+            await page.getByRole('menuitem', { name: 'Delete' }).click();
+            await page.getByRole('menuitem', { name }).click();
+            await expect(page.getByText(`Deleted ${name}`)).toBeVisible();
+            await savedSelections(page).click();
+            await expect(page.getByRole('menuitem', { name })).toHaveCount(0);
+        } finally {
+            await deleteSavedSelections();
+        }
+    });
+
+    // OSS-2003 — a saved selection of a price list deleted since opens without an error
+    test('opens a saved selection of a deleted price list', async ({ page }) => {
+        const name = `${selectionPrefix} deleted`;
+        const { createPriceList: temporary } = await fixtures.gql(
+            `mutation ($input: CreatePriceListInput!) { createPriceList(input: $input) { id } }`,
+            {
+                input: {
+                    name: `E2E editor deleted ${suffix}`,
+                    code: `e2e-editor-deleted-${suffix}`,
+                    currencyCode: 'EUR',
+                    priority: 1,
+                    enabled: true,
+                    targets: [{ type: 'public' }],
+                },
+            },
+            storeCode,
+        );
+        let deleted = false;
+        try {
+            await setPrices(temporary.id, storeCode, [100]);
+            await page.goto(`/price-lists/edit-prices?source=list:${temporary.id}`);
+            await expect(rowHeaders(page)).toHaveCount(1);
+            await savedSelections(page).click();
+            await page.getByRole('menuitem', { name: 'Save selection' }).click();
+            const dialog = page.getByTestId('save-selection-dialog');
+            await dialog.getByLabel('Name').fill(name);
+            await dialog.getByRole('button', { name: 'Save selection' }).click();
+            await expect(page.getByText(`Saved ${name}`)).toBeVisible();
+
+            await fixtures.gql(`mutation ($ids: [ID!]!) { deletePriceLists(ids: $ids) { result } }`, {
+                ids: [temporary.id],
+            });
+            deleted = true;
+            // A column of a deleted list drops out, and the other columns load
+            await page.goto(
+                `/price-lists/edit-prices?source=variants:${variantIds.join(',')}&lists=${temporary.id},${eurBaseId}`,
+            );
+            await expect(grid(page).getByRole('columnheader')).toHaveCount(2);
+            await savedSelections(page).click();
+            await page.getByRole('menuitem', { name }).click();
+            await expect(page.getByText('This price list no longer exists')).toBeVisible();
+            await expect(page.getByText('Could not load the prices')).toHaveCount(0);
+            await saveScreenshot(page, 'price-editor-deleted-selection');
+        } finally {
+            await deleteSavedSelections();
+            if (!deleted) {
+                await fixtures.gql(`mutation ($ids: [ID!]!) { deletePriceLists(ids: $ids) { result } }`, {
+                    ids: [temporary.id],
+                });
+            }
         }
     });
 });
