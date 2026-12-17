@@ -18,6 +18,14 @@ describe('validateStoreSearch', () => {
         expect(validateStoreSearch({ store: { id: '2' } })).toEqual({});
         expect(validateStoreSearch({})).toEqual({});
     });
+
+    // The language select of a page's translated fields writes `lang`, which the page must keep
+    it('keeps the language of the page, with or without a Store', () => {
+        expect(validateStoreSearch({ store: '2', lang: 'de' })).toEqual({ store: '2', lang: 'de' });
+        expect(validateStoreSearch({ lang: 'de' })).toEqual({ lang: 'de' });
+        expect(validateStoreSearch({ store: '2', lang: '' })).toEqual({ store: '2' });
+        expect(validateStoreSearch({ lang: ['de'] })).toEqual({});
+    });
 });
 
 describe('getStoreSearchScope', () => {

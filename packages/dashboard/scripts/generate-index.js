@@ -9,6 +9,8 @@ const TARGET_DIRS = ['components', 'framework', 'hooks', 'lib', 'graphql'];
 // Modules which live under a TARGET_DIR but are internal, so must not reach the public
 // entry point. Paths are relative to src/lib and use forward slashes.
 const EXCLUDED_PATHS = [
+    'hooks/use-default-content-language-reset.ts',
+    'components/shared/page-language-select.tsx',
     'framework/nav-menu/resolve-nav-menu.ts',
     'components/data-input/day-picker-locales.ts',
     'components/data-input/product-multi-selector.graphql.ts',

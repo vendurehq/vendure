@@ -122,6 +122,10 @@ export type TranslatableFormFieldWrapperProps<
  * @description
  * This is the equivalent of the {@link FormFieldWrapper} component, but for translatable fields.
  *
+ * The field edits the page's content language: see {@link useContentLanguages}. Its PageBlock
+ * shows a language select, which keeps the language in the page's `lang` search param. A route
+ * with a `validateSearch` of its own must keep `lang`, with {@link validateContentLanguageSearch}.
+ *
  * @example
  * ```tsx
  * <PageBlock column="main" blockId="main-form">

@@ -4,9 +4,13 @@ generated: true
 ---
 ## TranslatableFormFieldWrapper
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/translatable-form-field.tsx" sourceLine="157" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/translatable-form-field.tsx" sourceLine="161" packageName="@vendure/dashboard" since="3.4.0" />
 
 This is the equivalent of the [FormFieldWrapper](/reference/dashboard/form-components/form-field-wrapper#formfieldwrapper) component, but for translatable fields.
+
+The field edits the page's content language: see [useContentLanguages](/reference/dashboard/hooks/use-content-languages#usecontentlanguages). Its PageBlock
+shows a language select, which keeps the language in the page's `lang` search param. A route
+with a `validateSearch` of its own must keep `lang`, with [validateContentLanguageSearch](/reference/dashboard/hooks/use-content-languages#validatecontentlanguagesearch).
 
 *Example*
 

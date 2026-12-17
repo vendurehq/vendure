@@ -51,18 +51,41 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     }),
 }));
 
-const contentLanguagesMock = vi.hoisted(() => ({
-    languages: [
-        { code: 'de', label: 'German' },
-        { code: 'en', label: 'English' },
-    ],
-    contentLanguage: 'en',
-    setContentLanguage: vi.fn(),
-}));
+// The page's content language, which `setContentLanguage` changes for every component that reads it
+const contentLanguagesMock = vi.hoisted(() => {
+    const listeners = new Set<() => void>();
+    const mock = {
+        languages: [
+            { code: 'de', label: 'German' },
+            { code: 'en', label: 'English' },
+        ],
+        contentLanguage: 'en',
+        setContentLanguage: (language: string) => {
+            mock.contentLanguage = language;
+            listeners.forEach(listener => listener());
+        },
+        subscribe: (listener: () => void) => {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+    };
+    return mock;
+});
 
-vi.mock('@/vdb/hooks/use-content-languages.js', () => ({
-    useContentLanguages: () => contentLanguagesMock,
-}));
+vi.mock('@/vdb/hooks/use-content-languages.js', async () => {
+    const { useSyncExternalStore } = await import('react');
+    return {
+        useContentLanguages: () => {
+            const contentLanguage = useSyncExternalStore(
+                contentLanguagesMock.subscribe,
+                () => contentLanguagesMock.contentLanguage,
+            );
+            return { ...contentLanguagesMock, contentLanguage };
+        },
+    };
+});
 
 vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({}) }));
 
@@ -1800,13 +1823,50 @@ describe('The language select of a block with translated fields', () => {
                 </PageBlock>
             </PageLayout>,
         );
-        const selects = host.querySelectorAll('[data-testid="page-language-select"]');
-        expect(selects).toHaveLength(2);
-        expect([...selects].map(select => select.textContent?.replace('▼', ''))).toEqual([
-            'German',
-            'German',
-        ]);
+        expect(host.querySelectorAll('[data-testid="page-language-select"]')).toHaveLength(2);
+        expect(selectedLanguages()).toEqual(['German', 'German']);
     });
+
+    it("switches the fields of every block when one block's select picks another language", async () => {
+        // The test DOM has no CSS.escape, which the open Select uses
+        vi.stubGlobal('CSS', { escape: (value: string) => value });
+        await render(
+            <PageLayout>
+                <PageBlock column="main" blockId="first">
+                    <NameField />
+                </PageBlock>
+                <PageBlock column="side" blockId="second">
+                    <NameField />
+                </PageBlock>
+            </PageLayout>,
+        );
+        expect(nameValues()).toEqual(['Hut', 'Hut']);
+
+        const secondSelect = host.querySelectorAll<HTMLElement>('[data-testid="page-language-select"]')[1];
+        await act(async () => secondSelect.click());
+        const english = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+            option => option.textContent === 'English',
+        );
+        expect(english).toBeDefined();
+        // A Select takes an option only after the pointer went down on it
+        await act(async () => {
+            english!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+            english!.click();
+        });
+
+        expect(selectedLanguages()).toEqual(['English', 'English']);
+        expect(nameValues()).toEqual(['Hat', 'Hat']);
+        vi.unstubAllGlobals();
+    });
+
+    /** The language each block's select shows, from its SelectValue. */
+    const selectedLanguages = () =>
+        [...host.querySelectorAll('[data-testid="page-language-select"]')].map(
+            select => select.querySelector('[data-slot="select-value"]')?.textContent,
+        );
+
+    const nameValues = () =>
+        [...host.querySelectorAll<HTMLInputElement>('[data-testid="name-input"]')].map(input => input.value);
 
     it('shows no select, and no empty header, when the page has one language', async () => {
         contentLanguagesMock.languages = [{ code: 'de', label: 'German' }];
