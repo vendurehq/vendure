@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
     availabilityRows,
+    hasMoreMarkets,
+    limitPreview,
     MAX_INITIAL_STORE_CHECKS,
     previewSelections,
     storesToCheck,
@@ -53,6 +55,45 @@ describe('previewSelections', () => {
 
     it('previews nothing in a Store that does not have the variant', () => {
         expect(previewSelections('v1', store({ status: 'NOT_LISTED' }))).toEqual([]);
+    });
+});
+
+describe('limitPreview', () => {
+    const channels = (count: number, markets: string[]) =>
+        Array.from({ length: count }, (_, i) => channel(`c${i}`, markets, i === 0));
+    const markets = (codes: string[]) => ({
+        items: codes.map(code => market(code)),
+        totalItems: codes.length,
+    });
+
+    it('previews the first Markets whose sales channels fit in 50 contexts, and says it left some out', () => {
+        const eu = store({
+            markets: markets(['a', 'b', 'c', 'd']),
+            salesChannels: { items: channels(20, ['a', 'b', 'c', 'd']), totalItems: 20 },
+        });
+        const limited = limitPreview(eu);
+        expect(limited.markets.items.map(m => m.code)).toEqual(['a', 'b']);
+        expect(limited.markets.totalItems).toBe(4);
+        expect(hasMoreMarkets(limited)).toBe(true);
+        expect(previewSelections('v1', limited).flat()).toHaveLength(40);
+    });
+
+    it('always previews the first Market', () => {
+        const eu = store({
+            markets: markets(['a', 'b']),
+            salesChannels: { items: channels(60, ['a', 'b']), totalItems: 60 },
+        });
+        expect(limitPreview(eu).markets.items.map(m => m.code)).toEqual(['a']);
+    });
+
+    it('keeps every Market of a Store that fits, and those no sales channel sells into', () => {
+        const eu = store({
+            markets: markets(['a', 'b', 'c']),
+            salesChannels: { items: channels(25, ['a', 'b']), totalItems: 25 },
+        });
+        const limited = limitPreview(eu);
+        expect(limited.markets.items.map(m => m.code)).toEqual(['a', 'b', 'c']);
+        expect(hasMoreMarkets(limited)).toBe(false);
     });
 });
 

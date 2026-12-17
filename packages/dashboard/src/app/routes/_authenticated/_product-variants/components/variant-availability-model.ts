@@ -6,6 +6,10 @@ import { allowsMarket } from '../../_stores/utils/market-setup.js';
 // context, a Market and a sales channel of one Store, for the shop's own offer to a guest.
 export const MAX_PREVIEW_CONTEXTS = 10;
 
+// The contexts the check of one Store previews at most: 5 requests, sent one after another. A
+// Store at the page limits of 50 Markets and 50 sales channels would otherwise need 250.
+export const MAX_STORE_PREVIEW_CONTEXTS = 50;
+
 // The Stores checked when the card opens. Each costs a request or more, so the others wait
 // until the merchant asks for them.
 export const MAX_INITIAL_STORE_CHECKS = 5;
@@ -92,6 +96,24 @@ export function storesToCheck(
             .filter((store, index) => index < MAX_INITIAL_STORE_CHECKS || opened.has(store.id))
             .map(store => store.id),
     );
+}
+
+/**
+ * The Store with only the Markets its check previews: the first Markets, with all their sales
+ * channels, up to {@link MAX_STORE_PREVIEW_CONTEXTS}. The first Market is always checked. The card
+ * says how many Markets it checked, as it does when a Store has more Markets than one page.
+ */
+export function limitPreview(store: AvailabilityStore): AvailabilityStore {
+    const items: AvailabilityMarket[] = [];
+    let contexts = 0;
+    for (const market of store.markets.items) {
+        contexts += channelsFor(store, market).length;
+        if (items.length && contexts > MAX_STORE_PREVIEW_CONTEXTS) {
+            break;
+        }
+        items.push(market);
+    }
+    return { ...store, markets: { ...store.markets, items } };
 }
 
 /** The Markets and sales channels to preview, in groups the server accepts in one request. */
@@ -182,7 +204,7 @@ function toOutcome(store: AvailabilityStore, result: PreviewResult | undefined):
     return { kind: 'reason', reason: current.reason };
 }
 
-/** The Store has more Markets than one page loads, so the check covers only some of them. */
+/** The check covers only some Markets of the Store: one page, or fewer to bound its requests. */
 export function hasMoreMarkets(store: AvailabilityStore) {
     return store.markets.totalItems > store.markets.items.length;
 }

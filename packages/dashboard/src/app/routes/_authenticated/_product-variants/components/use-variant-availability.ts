@@ -11,6 +11,7 @@ import { uiConfig } from 'virtual:vendure-ui-config';
 
 import {
     availabilityRows,
+    limitPreview,
     previewSelections,
     storesToCheck,
     type AvailabilityRow,
@@ -180,7 +181,7 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
                 if (!store) {
                     return null;
                 }
-                const availabilityStore: AvailabilityStore = { ...item, ...store };
+                const availabilityStore = limitPreview({ ...item, ...store });
                 const results: PreviewResult[] = [];
                 // One group at a time: each is a separate request, and the first refusal ends the
                 // check of the Store without asking again under another identity.
