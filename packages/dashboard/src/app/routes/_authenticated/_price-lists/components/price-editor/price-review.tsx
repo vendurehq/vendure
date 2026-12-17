@@ -293,8 +293,9 @@ function ReviewBody({
     const shown = review.rows.filter(
         row => filter === 'all' || !row.result || rowOutcome(row, row.result).kind === 'changed',
     );
+    // Each variant's buyer prices at quantity 1 come first, then those of each tier.
     const variants = new Map<string, ReviewRowState[]>();
-    for (const row of shown) {
+    for (const row of [...shown].sort((a, b) => a.quantity - b.quantity)) {
         variants.set(row.variant.id, [...(variants.get(row.variant.id) ?? []), row]);
     }
     const storeNames = new Set(review.rows.map(row => row.storeId)).size > 1;
@@ -355,8 +356,19 @@ function ReviewBody({
     );
 }
 
-function marketName(row: ReviewRowState, storeNames: boolean) {
-    return storeNames ? `${row.storeCode} · ${row.marketCode}` : row.marketCode;
+/** The Market of a row, with its Store when the review spans Stores, and the tier past quantity 1. */
+function MarketName({ row, storeNames }: Readonly<{ row: ReviewRowState; storeNames: boolean }>) {
+    const minQuantity = row.quantity;
+    return (
+        <>
+            {storeNames ? `${row.storeCode} · ${row.marketCode}` : row.marketCode}
+            {minQuantity > 1 && (
+                <span className="block text-xs font-normal text-muted-foreground tabular-nums">
+                    <Trans>{minQuantity} or more</Trans>
+                </span>
+            )}
+        </>
+    );
 }
 
 function ReviewTable({
@@ -384,7 +396,7 @@ function ReviewTable({
                 {rows.map(row => (
                     <TableRow key={row.key} {...rowAttributes(row)}>
                         <TableCell className="align-top font-medium whitespace-normal break-words">
-                            {marketName(row, storeNames)}
+                            <MarketName row={row} storeNames={storeNames} />
                         </TableCell>
                         {row.result ? (
                             <>
@@ -420,7 +432,9 @@ function ReviewList({
         <ul className="divide-y rounded-md border">
             {rows.map(row => (
                 <li key={row.key} className="space-y-2 p-3 text-sm" {...rowAttributes(row)}>
-                    <p className="font-medium">{marketName(row, storeNames)}</p>
+                    <p className="font-medium">
+                        <MarketName row={row} storeNames={storeNames} />
+                    </p>
                     {row.result ? (
                         <DescriptionList orientation="horizontal">
                             <DescriptionListItem label={<Trans>Now</Trans>}>
@@ -447,6 +461,7 @@ function rowAttributes(row: ReviewRowState) {
     return {
         'data-testid': 'price-review-row',
         'data-market': row.marketCode,
+        'data-quantity': row.quantity,
         'data-outcome': row.result ? rowOutcome(row, row.result).kind : row.notChecked,
     };
 }
