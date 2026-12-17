@@ -429,7 +429,7 @@ export function PriceEditorGrid({
                 tabIndex={-1}
                 className="pointer-events-none fixed start-0 top-0 size-px resize-none opacity-0"
                 onCopy={event => {
-                    // The whole range, also when the browser selected none of the text.
+                    // The whole range goes on the clipboard, whatever part of it the browser selected.
                     event.clipboardData.setData('text/plain', event.currentTarget.value);
                     event.preventDefault();
                     backToGrid();
