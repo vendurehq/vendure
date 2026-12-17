@@ -6093,7 +6093,7 @@
                   "title": "LocalScopeProvider",
                   "slug": "local-scope-provider",
                   "file": "docs/reference/dashboard/components/local-scope-provider.mdx",
-                  "lastModified": "2026-12-17T13:27:16Z"
+                  "lastModified": "2026-12-17T14:48:02Z"
                 },
                 {
                   "title": "MarketPicker",
@@ -6518,6 +6518,12 @@
                   "slug": "use-scope",
                   "file": "docs/reference/dashboard/hooks/use-scope.mdx",
                   "lastModified": "2026-12-16T15:35:01Z"
+                },
+                {
+                  "title": "UseScopedApi",
+                  "slug": "use-scoped-api",
+                  "file": "docs/reference/dashboard/hooks/use-scoped-api.mdx",
+                  "lastModified": "2026-12-17T14:48:02Z"
                 },
                 {
                   "title": "UseScopeLabels",
