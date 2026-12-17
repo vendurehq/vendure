@@ -5,7 +5,7 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useSetListingStatus } from '@/vdb/hooks/use-set-listing-status.js';
-import type { DashboardScope, ScopeCoverage } from '@/vdb/utils/scope.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
@@ -73,17 +73,8 @@ export function buildListingFilterVariables<T extends { options?: { filter?: Rec
     };
 }
 
-/**
- * True when the Listings page offers its Store picker: to an administrator of several Stores or
- * with a global role assignment. An administrator of one Store has nothing to pick, and a Seller
- * lists their own Listings.
- */
-export function canPickListingsStore(scope: DashboardScope | undefined, coverage: ScopeCoverage): boolean {
-    return scope?.kind !== 'SELLER' && (coverage.global || coverage.storeIds.length > 1);
-}
-
 export function useListings() {
-    const { scope, coverage } = useScope();
+    const { scope } = useScope();
     const { scopes } = useAuth();
     const { hasPermissions } = usePermissions();
     const queryClient = useQueryClient();
@@ -132,7 +123,6 @@ export function useListings() {
     return {
         ...mode,
         hasStoreAccess,
-        canPickStore: canPickListingsStore(scope, coverage),
         canCreateListing,
         newDialogOpen,
         setNewDialogOpen,

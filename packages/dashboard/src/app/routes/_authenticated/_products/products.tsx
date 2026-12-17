@@ -19,6 +19,10 @@ import { ListRestart, PlusIcon } from 'lucide-react';
 import { useCallback } from 'react';
 import { toast } from 'sonner';
 
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import { validateStoreListSearch } from '../../../common/store-search.js';
+
 import {
     AssignFacetValuesToProductsBulkAction,
     DeleteProductsBulkAction,
@@ -33,6 +37,8 @@ import { productListDocument, reindexDocument } from './products.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_products/products')({
     component: ProductListPage,
+    // The Store which sells the products listed, `all` for every Store, or the Dashboard's scope without one
+    validateSearch: validateStoreListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Products</Trans> }),
 });
 
@@ -44,9 +50,20 @@ function SlugCell({ getValue }: Readonly<{ getValue: () => unknown }>) {
 // with an image and a row without one have one height.
 const thumbnail = <Skeleton className="size-[50px] rounded-sm" />;
 
+/** The product list works in the Store of its `store` search param, which its "Sold in" picker sets. */
 function ProductListPage() {
+    return (
+        <StoreSearchScope>
+            <ProductList />
+        </StoreSearchScope>
+    );
+}
+
+function ProductList() {
     const owner = useOwnerColumn();
     const { t } = useLingui();
+    // A product of the picked Store opens in that Store, which can read it
+    const storeSearch = useLocalStoreSearch();
     const reindexMutation = useMutation({
         mutationFn: () => api.mutate(reindexDocument, {}),
         onSuccess: () => {
@@ -92,7 +109,13 @@ function ProductListPage() {
                     // The one column without a width: it takes the rest of the row, and
                     // keeps a readable minimum on a narrow screen.
                     meta: { minWidth: '10rem' },
-                    cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
+                    cell: ({ row }) => (
+                        <DetailPageButton
+                            id={row.original.id}
+                            label={row.original.name}
+                            search={storeSearch}
+                        />
+                    ),
                 },
                 slug: {
                     meta: { width: '14rem' },
@@ -166,6 +189,9 @@ function ProductListPage() {
                 [{ component: DeleteProductsBulkAction }],
             ]}
         >
+            <ActionBarItem itemId="store-picker">
+                <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+            </ActionBarItem>
             <ActionBarItem itemId="create-button" requiresPermission={['CreateProduct', 'CreateCatalog']}>
                 <Button render={<Link to="./new" />}>
                     <PlusIcon className="mr-2 h-4 w-4" />

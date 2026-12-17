@@ -41,6 +41,8 @@ import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 import { useCanEditInPriceEditor } from '../_price-lists/hooks/use-can-edit-in-price-editor.js';
 import { priceEditorLink } from '../_price-lists/utils/price-editor-search.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
@@ -56,7 +58,7 @@ import { createProductDocument, productDetailDocument, updateProductDocument } f
 const pageId = 'product-detail';
 
 export const Route = createFileRoute('/_authenticated/_products/products_/$id')({
-    component: ProductDetailPage,
+    component: ProductDetailRoute,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -71,9 +73,12 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
             ],
         },
     },
+    // The Store of a link from a list of another Store, such as the product list's "Sold in" picker
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: productDetailDocument,
+        localScope: getLocationStoreScope,
         breadcrumb(isNew, entity) {
             return [
                 { path: '/products', label: <Trans>Products</Trans> },
@@ -83,6 +88,15 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
+
+/** The product page reads and saves the product in the Store of its `store` search param. */
+function ProductDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <ProductDetailPage />
+        </StoreSearchScope>
+    );
+}
 
 function NoVariantsPrompt({
     productId,

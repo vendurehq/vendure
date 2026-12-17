@@ -1,3 +1,4 @@
+import { validateStoreSearch } from '../../../../common/store-search.js';
 import { PRICE_LIST_PERMISSIONS } from '../../_product-variants/utils/variant-prices.js';
 
 /** Variants per page of the price editor. */
@@ -41,6 +42,11 @@ export interface PriceEditorSearch {
     /** `all` shows the quantity tiers of every variant. */
     tiers?: 'all';
     page?: number;
+    /**
+     * The Store the editor reads and writes in, such as the Store of the list it was opened from.
+     * Without it, the editor works in the Dashboard's scope.
+     */
+    store?: string;
 }
 
 // Entity ids are numbers or UUIDs. Anything else in the URL is dropped.
@@ -125,6 +131,7 @@ export function validatePriceEditorSearch(search: Record<string, unknown>): Pric
         q: canSearch(source) ? parseSearchTerm(search.q) : undefined,
         tiers: search.tiers === 'all' ? 'all' : undefined,
         page: Number.isSafeInteger(page) && page > 1 ? page : undefined,
+        store: validateStoreSearch({ store: search.store }).store,
     };
 }
 
@@ -141,7 +148,10 @@ export function canEditPrices(hasPermissions: (permissions: string[]) => boolean
     return hasPermissions(PRICE_LIST_PERMISSIONS);
 }
 
-/** The link that opens the price editor on a source. */
-export function priceEditorLink(source: PriceEditorSource) {
-    return { to: '/price-lists/edit-prices', search: { source: sourceParam(source) } } as const;
+/** The link that opens the price editor on a source, in the Store of `store` when given. */
+export function priceEditorLink(source: PriceEditorSource, store?: string) {
+    return {
+        to: '/price-lists/edit-prices',
+        search: { source: sourceParam(source), ...(store ? { store } : {}) },
+    } as const;
 }

@@ -4,6 +4,7 @@ import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-ta
 import { api } from '@/vdb/graphql/api.js';
 import { setProductsStoreListingDocument } from '@/vdb/graphql/store-listings.graphql.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
@@ -190,6 +191,8 @@ export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = (
 }) => {
     const { refetchPaginatedList } = usePaginatedList();
     const [dialogOpen, setDialogOpen] = useState(false);
+    // The rows are those of the page's scope, such as the Store of the list's picker
+    const scopedApi = useScopedApi();
 
     const handleSuccess = () => {
         refetchPaginatedList();
@@ -209,8 +212,8 @@ export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = (
                 onOpenChange={setDialogOpen}
                 entityIds={selectedRowIds}
                 entityType="products"
-                queryFn={variables => api.query(getProductsWithFacetValuesByIdsDocument, variables)}
-                mutationFn={api.mutate(updateProductsDocument)}
+                queryFn={variables => scopedApi.query(getProductsWithFacetValuesByIdsDocument, variables)}
+                mutationFn={scopedApi.mutate(updateProductsDocument)}
                 detailDocument={productDetailDocument}
                 onSuccess={handleSuccess}
             />

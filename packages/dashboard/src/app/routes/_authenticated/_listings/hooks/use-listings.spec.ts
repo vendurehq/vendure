@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildListingFilterVariables, canPickListingsStore, getListingsPageMode } from './use-listings.js';
+import { buildListingFilterVariables, getListingsPageMode } from './use-listings.js';
 
 describe('getListingsPageMode', () => {
     it('shows My listings without Pending preset or Seller column in a Seller scope', () => {
@@ -94,20 +94,3 @@ describe('buildListingFilterVariables', () => {
 });
 
 // OSS-2005 — the Store of the Listings page is picked on the page
-describe('canPickListingsStore', () => {
-    const coverage = (global: boolean, storeIds: string[]) => ({ global, storeIds, sellerIds: [] });
-
-    it('offers the picker to an administrator with a global role assignment', () => {
-        expect(canPickListingsStore({ kind: 'GLOBAL' }, coverage(true, []))).toBe(true);
-        expect(canPickListingsStore({ kind: 'STORE', storeId: '1' }, coverage(true, []))).toBe(true);
-    });
-
-    it('offers it to an administrator of several Stores', () => {
-        expect(canPickListingsStore({ kind: 'STORE', storeId: '1' }, coverage(false, ['1', '2']))).toBe(true);
-    });
-
-    it('offers nothing to the administrator of one Store or to a Seller', () => {
-        expect(canPickListingsStore({ kind: 'STORE', storeId: '1' }, coverage(false, ['1']))).toBe(false);
-        expect(canPickListingsStore({ kind: 'SELLER', sellerId: '5' }, coverage(true, []))).toBe(false);
-    });
-});

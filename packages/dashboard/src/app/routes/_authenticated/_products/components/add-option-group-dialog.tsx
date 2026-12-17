@@ -19,8 +19,9 @@ import {
 import { Form } from '@/vdb/components/ui/form.js';
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
-import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -83,6 +84,9 @@ export function AddOptionGroupDialog({
     const [open, setOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<string>('existing');
     const { t } = useLingui();
+    // The page's scope, such as the Store of the product page's link
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
 
     const form = useForm<OptionGroup>({
         resolver: zodResolver(optionGroupSchema),
@@ -100,17 +104,17 @@ export function AddOptionGroupDialog({
         error: ownerError,
         refetch: refetchOwner,
     } = useQuery({
-        queryKey: ['productOwnerForOptionGroup', productId],
-        queryFn: () => api.query(productOwnerDocument, { id: productId }),
+        queryKey: ['productOwnerForOptionGroup', productId, localQueryKey],
+        queryFn: () => scopedApi.query(productOwnerDocument, { id: productId }),
         enabled: open,
     });
 
     const createOptionGroupMutation = useMutation({
-        mutationFn: api.mutate(createProductOptionGroupDocument),
+        mutationFn: scopedApi.mutate(createProductOptionGroupDocument),
     });
 
     const addOptionGroupToProductMutation = useMutation({
-        mutationFn: api.mutate(addOptionGroupToProductDocument),
+        mutationFn: scopedApi.mutate(addOptionGroupToProductDocument),
     });
 
     const handleAssignExisting = async (optionGroupId: string) => {
@@ -268,11 +272,13 @@ function OptionGroupSearch({
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
 
     const { data, isLoading } = useQuery({
-        queryKey: ['option-groups-search', debouncedSearchTerm],
+        queryKey: ['option-groups-search', debouncedSearchTerm, localQueryKey],
         queryFn: () =>
-            api.query(optionGroupListDocument, {
+            scopedApi.query(optionGroupListDocument, {
                 options: {
                     take: 20,
                     sort: { name: 'ASC' },

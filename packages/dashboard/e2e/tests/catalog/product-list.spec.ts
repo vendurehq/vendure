@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore } from '../../utils/saved-views.js';
-import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope, startInStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 test.describe('Product List', () => {
@@ -787,6 +788,183 @@ test.describe('Edit prices from the product list', () => {
                     .click();
                 await expect(page.getByRole('menuitem', { name: 'Edit facet values' })).toBeVisible();
                 await expect(page.getByRole('menuitem', { name: 'Edit prices' })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// OSS-2005 — the "Sold in" picker sets the Store whose products the list shows
+test.describe('the Store which sells the products of the list', () => {
+    test('lists the products of the Store picked, while the Dashboard stays in its Store', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Lamp ${suffix}`;
+            await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: '/products',
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                const rows = lp.getRows().filter({ hasText: productName });
+                // The default Store does not sell the product of the other Store
+                await expect(rows).toHaveCount(0);
+
+                const picker = page.getByTestId('store-picker');
+                await expect(picker).toContainText('Sold in');
+                const listRequest = page.waitForRequest(
+                    request =>
+                        request.url().includes('/admin-api') &&
+                        (request.postData() ?? '').includes('products(') &&
+                        request.headers()['vendure-store'] === storeId,
+                );
+                await picker.click();
+                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
+                await listRequest;
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(picker).toContainText(storeCode);
+                await expect(rows).toHaveCount(1, { timeout: 15_000 });
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-8-products-sold-in-store');
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — a product of the Store picked opens in that Store, and the page saves it there
+    test('opens a product of the Store picked in that Store and saves it there', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-open-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Kettle ${suffix}`;
+            const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: `/products?store=${storeId}`,
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().locator(`a[href*="/products/${productId}"]`).click();
+
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                const enabledSwitch = page.getByTestId('product-enabled-switch').getByRole('switch');
+                await expect(enabledSwitch).toBeChecked({ timeout: 15_000 });
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+
+                await enabledSwitch.click();
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('UpdateProduct'),
+                    ),
+                    page.getByRole('button', { name: 'Update' }).click(),
+                ]);
+                // The page saves in the Store of its link: the Dashboard's Store has no such product
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                expect((await response.json()).errors).toBeUndefined();
+                await expect(enabledSwitch).not.toBeChecked();
+                await saveScreenshot(page, 'oss-2005-8-product-page-in-store');
+            });
+
+            const { product } = await fixtures.gql(
+                `query ($id: ID!) { product(id: $id) { enabled } }`,
+                { id: productId },
+                storeCode,
+            );
+            expect(product.enabled).toBe(false);
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — "Edit prices" opens the price editor in the Store whose products the list shows
+    test('opens the price editor in the Store picked', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-prices-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Teapot ${suffix}`;
+            await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: `/products?store=${storeId}`,
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().filter({ hasText: productName }).getByRole('checkbox').click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await page.getByRole('menuitem', { name: 'Edit prices' }).click();
+
+                await expect(page).toHaveURL(/\/price-lists\/edit-prices\?/);
+                expect(new URL(page.url()).searchParams.get('store')).toBe(storeId);
+                await expect(page.getByTestId('price-editor')).toBeVisible();
+                await expect(
+                    page.getByRole('rowheader').filter({ hasText: productName }).first(),
+                ).toBeVisible({
+                    timeout: 15_000,
+                });
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test('offers no Store to pick to a Seller', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const sellerId = await fixtures.createSeller(`Sold In Seller ${suffix}`);
+            const email = await fixtures.createAdministratorWithRole(
+                `sold-in-seller-${suffix}`,
+                ['ReadCatalog', 'ReadProduct'],
+                { kind: 'SELLER', sellerId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto('/products');
+                await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible({
+                    timeout: 15_000,
+                });
+                await expect(page.getByTestId('store-picker')).toHaveCount(0);
             } finally {
                 await close();
             }

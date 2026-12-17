@@ -7,7 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
-import { ScopeStorePicker } from '../../../common/settings-store/scope-store-picker.js';
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
 import { StoreSearchScope } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
@@ -26,9 +26,8 @@ export const Route = createFileRoute('/_authenticated/_listings/listings')({
 
 /** The Listings page works in the Store of its `store` search param, which its Store picker sets. */
 function ListingsPage() {
-    const { store } = Route.useSearch();
     return (
-        <StoreSearchScope store={store}>
+        <StoreSearchScope>
             <ListingList />
         </StoreSearchScope>
     );
@@ -55,7 +54,6 @@ function ListingList() {
     const {
         isSellerScope,
         hasStoreAccess,
-        canPickStore,
         showPendingPreset,
         showSellerColumn,
         showStoreColumn,
@@ -202,11 +200,9 @@ function ListingList() {
                 },
             }}
         >
-            {canPickStore ? (
-                <ActionBarItem itemId="store-picker">
-                    <ScopeStorePicker />
-                </ActionBarItem>
-            ) : null}
+            <ActionBarItem itemId="store-picker">
+                <ScopeStorePicker />
+            </ActionBarItem>
             {showPendingPreset ? (
                 <ActionBarItem itemId="pending-preset-button">
                     <Button
