@@ -234,7 +234,7 @@ test.describe('price editor', () => {
         await expect(discount).toHaveValue('');
         await page.keyboard.press('Tab');
         await expect(discount).toHaveValue('15');
-        await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+        await expect(page.getByRole('button', { name: 'Review changes', exact: true })).toBeDisabled();
     });
 
     // OSS-2003 — the button names how many columns end past the edge, and scrolls to the next one
@@ -284,13 +284,22 @@ test.describe('price editor', () => {
     const cell = (page: Page, row: number, column: number) =>
         grid(page).locator(`[data-cell="${row}:${column}"]`);
     const input = (page: Page) => grid(page).getByRole('textbox');
-    const saveButton = (page: Page) => page.getByRole('button', { name: /^Save( \d+ prices?)?$/ });
+    const reviewButton = (page: Page) =>
+        page.getByRole('button', { name: /^Review (\d+ changes?|changes)$/ });
+    const review = (page: Page) => page.getByTestId('price-review');
+    /** Opens the review, waits for its checks and saves from it. */
+    const saveFromReview = async (page: Page, label: string) => {
+        await reviewButton(page).click();
+        const save = review(page).getByRole('button', { name: label, exact: true });
+        await expect(save).toBeEnabled();
+        await save.click();
+    };
 
     // OSS-2003 — type into a cell, or press Enter to change its price; Save writes every change
     test('edits a price and a discount, and saves them', async ({ page }) => {
         await openVariants(page, [eurBaseId, contractId]);
         await expect(page.getByRole('heading', { name: 'Edit prices' })).toBeVisible();
-        await expect(saveButton(page)).toBeDisabled();
+        await expect(reviewButton(page)).toBeDisabled();
 
         // Typing starts the edit with that character
         await cell(page, 1, 0).click();
@@ -313,15 +322,48 @@ test.describe('price editor', () => {
         await expect(status(page)).toContainText('Unsaved. Stored now: 15% off.');
         await saveScreenshot(page, 'price-editor-drafts');
 
-        await expect(saveButton(page)).toHaveText('Save 2 prices');
-        await saveButton(page).click();
+        await expect(reviewButton(page)).toHaveText('Review 2 changes');
+        await saveFromReview(page, 'Save 2 prices');
         await expect(page.getByText('Saved 2 prices')).toBeVisible();
+        await expect(review(page)).toHaveCount(0);
         await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
-        await expect(saveButton(page)).toBeDisabled();
+        await expect(reviewButton(page)).toBeDisabled();
 
         await page.reload();
         await expect(cell(page, 1, 0)).toContainText('999.50');
         await expect(cell(page, 0, 1)).toContainText('20% off');
+    });
+
+    // OSS-2003 — the review shows what buyers pay now and after saving, before anything is saved
+    test('reviews the buyer prices before saving', async ({ page }) => {
+        await openVariants(page, [eurBaseId, contractId, extraIds[0]]);
+        // The contract list has a higher priority, so a price in the extra list changes nothing
+        await cell(page, 0, 2).click();
+        await page.keyboard.type('900');
+        await page.keyboard.press('Enter');
+        await reviewButton(page).click();
+        const summary = review(page).getByTestId('price-review-summary');
+        await expect(summary).toContainText('1 buyer price checked in 1 Market.');
+        await expect(summary).toContainText('1 buyer price stays the same because another list wins.');
+        await expect(review(page).getByText('No buyer price changes')).toBeVisible();
+        await review(page).getByRole('button', { name: 'Everything checked' }).click();
+        const row = review(page).getByTestId('price-review-row');
+        await expect(row).toHaveAttribute('data-outcome', 'otherListWins');
+        await expect(row).toContainText(`Unchanged: E2E editor contract ${suffix} wins`);
+        await review(page).getByRole('button', { name: 'Back' }).click();
+
+        await cell(page, 0, 0).click();
+        await page.keyboard.press('Enter');
+        await input(page).fill('1500');
+        await page.keyboard.press('Enter');
+        await reviewButton(page).click();
+        await expect(row).toHaveAttribute('data-outcome', 'changed');
+        await expect(row).toContainText('1,049.38');
+        await expect(row).toContainText('1,275.00');
+        await expect(review(page).getByRole('button', { name: 'Save 2 prices' })).toBeEnabled();
+        await saveScreenshot(page, 'price-editor-review');
+        await review(page).getByRole('button', { name: 'Back' }).click();
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(2);
     });
 
     // #6458 review — Tab commits an edit and moves to the next cell in the row, Shift+Tab back
@@ -347,8 +389,8 @@ test.describe('price editor', () => {
         await page.keyboard.press('Enter');
         await expect(cell(page, 2, 0)).toHaveAttribute('aria-invalid', 'true');
         await expect(page.getByText('1 value is not a price')).toBeVisible();
-        await expect(saveButton(page)).toHaveText('Save 1 price');
-        await expect(saveButton(page)).toBeDisabled();
+        await expect(reviewButton(page)).toHaveText('Review 1 change');
+        await expect(reviewButton(page)).toBeDisabled();
         await cell(page, 2, 0).click();
         await expect(status(page)).toContainText('Too many decimals');
 
@@ -379,7 +421,7 @@ test.describe('price editor', () => {
         await expect(cell(page, 0, 1)).toContainText('Removed');
         await expect(status(page)).toContainText('Removed when you save. Then:');
         await expect(status(page)).toContainText('No price in this list.');
-        await saveButton(page).click();
+        await saveFromReview(page, 'Save 1 price');
         await expect(page.getByText('Saved 1 price')).toBeVisible();
         await expect(cell(page, 0, 1)).not.toHaveAttribute('data-draft');
         await expect(cell(page, 0, 1)).toContainText('Not set');
@@ -401,7 +443,7 @@ test.describe('price editor', () => {
         await page.keyboard.press('Enter');
         await input(page).fill('2000');
         await page.keyboard.press('Enter');
-        await saveButton(page).click();
+        await saveFromReview(page, 'Save 1 price');
 
         const notice = page.getByTestId('price-editor-save-notice');
         await expect(notice).toContainText('The price is unsaved.');
@@ -414,7 +456,7 @@ test.describe('price editor', () => {
         await cell(page, 0, 0).click();
         await expect(status(page)).toContainText('Unsaved. Stored now:');
         await expect(status(page)).toContainText('1,111.11');
-        await saveButton(page).click();
+        await saveFromReview(page, 'Save 1 price');
         await expect(page.getByText('Saved 1 price')).toBeVisible();
         await expect(notice).toHaveCount(0);
         await expect(cell(page, 0, 0)).toContainText('2,000.00');
