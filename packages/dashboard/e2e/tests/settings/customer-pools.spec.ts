@@ -23,6 +23,24 @@ test.describe('Customer pools', () => {
     });
 });
 
+// OSS-2005 — the pools are created, changed and deleted in All Stores with the Dashboard on a Store
+test.describe('Customer pools with the Dashboard on a Store', () => {
+    test.describe.configure({ mode: 'serial' });
+    test.beforeEach(async ({ page, browser }) => startInDefaultStore(page, browser));
+
+    createCrudTestSuite({
+        entityName: 'customer pool',
+        entityNamePlural: 'customer pools',
+        listPath: '/customer-pools',
+        listTitle: 'Customer pools',
+        newButtonLabel: 'New Customer Pool',
+        newPageTitle: 'New customer pool',
+        createFields: [{ label: 'Code', value: 'e2e-test-pool-in-store' }],
+        updateFields: [{ label: 'Code', value: 'e2e-test-pool-in-store-updated' }],
+        hasBulkDelete: true,
+    });
+});
+
 test.describe('Customer pool stores', () => {
     test.beforeEach(async ({ page }) => startInAllStores(page));
 
@@ -63,7 +81,7 @@ test.describe('Customer pools in any scope', () => {
 
             await page.goto('/customer-pools');
             await expect(page.getByText(code, { exact: true })).toBeVisible();
-            await expect(page.getByTestId('global-scope-only')).toHaveCount(0);
+            await expect(page.getByTestId('customer-pools-global-scope')).toHaveCount(0);
             await saveScreenshot(page, 'oss-2005-3c-customer-pools-global-admin-in-store');
 
             await page.goto(`/customer-pools/${poolId}`);
@@ -73,12 +91,13 @@ test.describe('Customer pools in any scope', () => {
         }
     });
 
-    test('tells an administrator of one Store that customer pools need a global role', async ({
+    test('tells an administrator of one Store, also on a deep link, that customer pools need a global role', async ({
         browser,
     }) => {
         const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
         const fixtures = await ScopeFixtures.open(browser);
         try {
+            const poolId = await fixtures.createCustomerPool(`e2e-pool-deep-link-${suffix}`);
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-pool-store-admin-${suffix}`,
                 ['ReadSettings'],
@@ -87,10 +106,17 @@ test.describe('Customer pools in any scope', () => {
             const { page, close } = await fixtures.signIn(browser, email);
             try {
                 await page.goto('/customer-pools');
-                await expect(page.getByTestId('global-scope-only')).toHaveText(
+                const note = page.getByTestId('customer-pools-global-scope');
+                await expect(note).toHaveText(
                     'Only an administrator of all Stores can manage customer pools.',
                 );
                 await saveScreenshot(page, 'oss-2005-3c-customer-pools-store-admin');
+
+                // A deep link to a pool gets the same note, not the server's refusal
+                await page.goto(`/customer-pools/${poolId}`);
+                await expect(note).toHaveText(
+                    'Only an administrator of all Stores can manage customer pools.',
+                );
             } finally {
                 await close();
             }

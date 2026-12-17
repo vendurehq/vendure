@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
         | { localScope?: (location: { search: Record<string, unknown> }) => unknown },
     // The scope of the LocalScopeProvider around the page
     providerScope: 'no LocalScopeProvider' as unknown,
+    // The owner of a new customer, as the page's useNewEntityOwner gives it
+    newOwner: undefined as undefined | { createdSearch?: unknown },
 }));
 
 vi.mock('@tanstack/react-router', async importOriginal => ({
@@ -36,6 +38,17 @@ vi.mock('@/vdb/framework/page/detail-page-route-loader.js', () => ({
         return vi.fn();
     },
 }));
+vi.mock('../../../common/owner/use-new-entity-owner.js', async importOriginal => {
+    const actual = await importOriginal<typeof import('../../../common/owner/use-new-entity-owner.js')>();
+    return {
+        ...actual,
+        useNewEntityOwner: (args: Parameters<typeof actual.useNewEntityOwner>[0]) => {
+            const newOwner = actual.useNewEntityOwner(args);
+            mocks.newOwner = newOwner;
+            return newOwner;
+        },
+    };
+});
 vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
     LocalScopeProvider: ({ scope }: { scope?: unknown }) => {
         mocks.providerScope = scope;
@@ -66,6 +79,7 @@ describe('the customer page', () => {
         mocks.scope = { kind: 'GLOBAL' };
         mocks.canUseGlobal = true;
         mocks.providerScope = 'no LocalScopeProvider';
+        mocks.newOwner = undefined;
     });
 
     it('keeps the Store of its link in the search params', () => {
@@ -98,6 +112,16 @@ describe('the customer page', () => {
         expect(mocks.providerScope).toEqual({ kind: 'STORE', storeId: '2' });
     });
 
+    it("creates a global administrator's new customer in the Store of its link over the Dashboard's", async () => {
+        mocks.id = 'new';
+        mocks.scope = { kind: 'STORE', storeId: '2' };
+        mocks.search = { store: '3' };
+        await renderPage();
+        expect(mocks.providerScope).toEqual({ kind: 'STORE', storeId: '3' });
+        // The created customer opens in that Store
+        expect(mocks.newOwner?.createdSearch).toEqual({ store: '3' });
+    });
+
     it('waits for the Store of a new customer in All Stores with several Stores', async () => {
         mocks.id = 'new';
         await renderPage();
@@ -107,6 +131,8 @@ describe('the customer page', () => {
     it("creates the new customer of an administrator who can't pick the Store in the Store of its link", async () => {
         mocks.id = 'new';
         mocks.canUseGlobal = false;
+        // An administrator without a global role assignment works in a Store
+        mocks.scope = { kind: 'STORE', storeId: '2' };
         mocks.search = { store: '3' };
         await renderPage();
         expect(mocks.providerScope).toEqual({ kind: 'STORE', storeId: '3' });

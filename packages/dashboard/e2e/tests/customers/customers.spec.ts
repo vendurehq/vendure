@@ -291,7 +291,10 @@ test('should create a new customer in the Store picked on its page', async ({ br
     const emailAddress = `new-customer-store-${stamp}@example.com`;
     const fixtures = await ScopeFixtures.open(browser);
     try {
-        const storeId = await fixtures.createStore(storeCode);
+        // A pool of its own, so a customer created anywhere else lands in another pool
+        const poolCode = `e2e-new-customer-pool-${stamp}`;
+        const poolId = await fixtures.createCustomerPool(poolCode);
+        const storeId = await fixtures.createStore(storeCode, { poolId });
         // The page ends in the Store, which is deleted afterwards, so it runs in a session of its own
         await withOwnSession(browser, async page => {
             await startInAllStores(page);
@@ -316,13 +319,14 @@ test('should create a new customer in the Store picked on its page', async ({ br
             await expect(page.getByRole('heading', { name: 'Store Picked' })).toBeVisible();
             await expect(page).toHaveURL(new RegExp(`[?&]store=(%22)?${storeId}(%22)?(&|$)`));
         });
-        // The customer is linked to the Store picked
+        // The customer is in the pool of the Store picked
         const { customers } = await fixtures.gql(
-            `query ($email: String!) { customers(options: { filter: { emailAddress: { eq: $email } } }) { items { id } } }`,
+            `query ($email: String!) { customers(options: { filter: { emailAddress: { eq: $email } } }) { items { id pool { code } } } }`,
             { email: emailAddress },
             storeCode,
         );
         expect(customers.items).toHaveLength(1);
+        expect(customers.items[0].pool.code).toBe(poolCode);
         await fixtures.gql(
             `mutation ($id: ID!) { deleteCustomer(id: $id) { result } }`,
             { id: customers.items[0].id },
