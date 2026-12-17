@@ -86,6 +86,14 @@ export function validatePriceEditorSearch(search: Record<string, unknown>): Pric
     };
 }
 
+/**
+ * Whether a role can open the price editor. It reads the variants and their price lists, and
+ * ReadCatalog covers both.
+ */
+export function canOpenPriceEditor(hasPermissions: (permissions: string[]) => boolean) {
+    return hasPermissions(['ReadCatalog', 'ReadProduct']) && hasPermissions(['ReadCatalog', 'ReadPriceList']);
+}
+
 /** The link that opens the price editor on a source. */
 export function priceEditorLink(source: PriceEditorSource) {
     return { to: '/price-lists/edit-prices', search: { source: sourceParam(source) } } as const;

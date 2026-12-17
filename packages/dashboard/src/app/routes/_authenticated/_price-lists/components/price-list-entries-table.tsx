@@ -1,6 +1,7 @@
 import { PaginatedListDataTable } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { SortingState } from '@tanstack/react-table';
@@ -9,7 +10,7 @@ import { useState } from 'react';
 
 import { priceListEntriesQueryKey, usePriceListEntries } from '../hooks/use-price-list-entries.js';
 import { priceListEntriesDocument } from '../price-lists.graphql.js';
-import { priceEditorLink } from '../utils/price-editor-search.js';
+import { canOpenPriceEditor, priceEditorLink } from '../utils/price-editor-search.js';
 import { PriceListEntryFormValue } from '../utils/price-list-input.js';
 
 import { PriceListEntryDialog } from './price-list-entry-dialog.js';
@@ -36,6 +37,7 @@ export function PriceListEntriesTable({
 }: Readonly<PriceListEntriesTableProps>) {
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
+    const { hasPermissions } = usePermissions();
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([]);
@@ -54,13 +56,15 @@ export function PriceListEntriesTable({
                 title={<Trans>Prices</Trans>}
                 actions={
                     <>
-                        <Button
-                            variant="outline"
-                            render={<Link {...priceEditorLink({ kind: 'list', id: priceListId })} />}
-                        >
-                            <Table2 />
-                            <Trans>Compare prices</Trans>
-                        </Button>
+                        {canOpenPriceEditor(hasPermissions) && (
+                            <Button
+                                variant="outline"
+                                render={<Link {...priceEditorLink({ kind: 'list', id: priceListId })} />}
+                            >
+                                <Table2 />
+                                <Trans>Compare prices</Trans>
+                            </Button>
+                        )}
                         {canEdit && (
                             <Button type="button" variant="outline" onClick={() => openDialog()}>
                                 <PlusIcon />
