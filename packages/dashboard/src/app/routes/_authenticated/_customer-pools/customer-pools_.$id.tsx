@@ -16,7 +16,7 @@ import { Trans } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { CustomerPoolStores } from './components/customer-pool-stores.js';
-import { GlobalScopeOnly } from './components/global-scope-only.js';
+import { CUSTOMER_POOL_SCOPE, GlobalScopeOnly } from './components/global-scope-only.js';
 import { customerPoolDetailDocument } from './customer-pools.graphql.js';
 import { CUSTOMER_POOL_DETAIL_PAGE_ID, useCustomerPoolDetail } from './hooks/use-customer-pool-detail.js';
 
@@ -30,6 +30,7 @@ export const Route = createFileRoute('/_authenticated/_customer-pools/customer-p
     ),
     loader: detailPageRouteLoader({
         pageId,
+        localScope: () => CUSTOMER_POOL_SCOPE,
         queryDocument: customerPoolDetailDocument,
         breadcrumb(isNew, entity) {
             return [
