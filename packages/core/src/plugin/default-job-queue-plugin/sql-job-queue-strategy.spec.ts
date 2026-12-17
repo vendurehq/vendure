@@ -11,19 +11,15 @@ interface RecordedQuery {
     onLocked?: string;
 }
 
-/**
- * Creates a SqlJobQueueStrategy on a mock connection, whose query builder records the
- * queries made by `next()` and answers them from `records`. Locking queries for the ids in
- * `takenIds` return nothing, as if another worker had taken those jobs.
- */
 function createStrategy(
     type: string,
     version: string,
     records: Array<Partial<JobRecord>>,
-    takenIds: number[] = [],
+    idsTakenByAnotherWorker: number[] = [],
 ) {
     const queries: RecordedQuery[] = [];
-    const createQueryBuilder = () => {
+    const queriesByManager: string[] = [];
+    const createQueryBuilder = (managerName: string) => {
         const query: RecordedQuery = { params: {} };
         const qb: any = {
             where: (_: string, params: object) => (Object.assign(query.params, params), qb),
@@ -35,8 +31,11 @@ function createStrategy(
             getOne: () => {
                 queries.push(query);
                 const { id, queueName, state } = query.params;
+                queriesByManager.push(
+                    query.lockMode ? `${managerName}: lock ${id}` : `${managerName}: find ${state}`,
+                );
                 const excludeIds: any[] = query.params.excludeIds ?? [];
-                if (query.lockMode && takenIds.includes(id)) {
+                if (query.lockMode && idsTakenByAnotherWorker.includes(id)) {
                     return Promise.resolve(null);
                 }
                 const matching = records
@@ -53,19 +52,29 @@ function createStrategy(
         };
         return qb;
     };
-    const manager = {
-        getRepository: () => ({ createQueryBuilder, save: (saved: any) => Promise.resolve(saved) }),
-    };
+    const createManager = (managerName: string) => ({
+        getRepository: () => ({
+            createQueryBuilder: () => createQueryBuilder(managerName),
+            save: (saved: any) => {
+                queriesByManager.push(`${managerName}: save ${saved.id as number}`);
+                return Promise.resolve(saved);
+            },
+        }),
+    });
+    let transactionCount = 0;
     const rawConnection = {
         isInitialized: true,
         options: { type },
-        manager,
-        transaction: async (work: (m: any) => Promise<any>) => work(manager),
+        manager: createManager('connection'),
+        transaction: vi.fn(async (work: (m: any) => Promise<any>) => {
+            transactionCount++;
+            return work(createManager(`transaction ${transactionCount}`));
+        }),
         query: vi.fn(() => Promise.resolve([{ version }])),
     };
     const strategy = new SqlJobQueueStrategy({ backoffStrategy: () => 1000 });
     strategy.init({ get: () => ({ rawConnection }) } as any);
-    return { strategy, queries, rawConnection };
+    return { strategy, queries, queriesByManager, rawConnection };
 }
 
 function record(id: number, state: JobState, createdAt: string, updatedAgoMs = 60_000): Partial<JobRecord> {
@@ -99,6 +108,30 @@ describe('SqlJobQueueStrategy', () => {
                     lockMode: 'pessimistic_write',
                     onLocked: 'skip_locked',
                 },
+            ]);
+        });
+
+        it('opens a new transaction for each job it tries to lock', async () => {
+            const { strategy, queriesByManager } = createStrategy(
+                'postgres',
+                '',
+                [
+                    record(1, JobState.PENDING, '2020-01-01T00:00:01Z'),
+                    record(2, JobState.PENDING, '2020-01-01T00:00:02Z'),
+                ],
+                [1],
+            );
+            const job = await strategy.next('test');
+
+            expect(job?.id).toBe(2);
+            expect(queriesByManager).toEqual([
+                'connection: find PENDING',
+                'connection: find RETRYING',
+                'transaction 1: lock 1',
+                'connection: find PENDING',
+                'connection: find RETRYING',
+                'transaction 2: lock 2',
+                'transaction 2: save 2',
             ]);
         });
 
@@ -182,7 +215,7 @@ describe('SqlJobQueueStrategy', () => {
             expect(rawConnection.query).toHaveBeenCalledTimes(1);
         });
 
-        it('does not lock rows or check the version on SQLite', async () => {
+        it('does not lock rows, check the version or open a transaction on SQLite', async () => {
             const { strategy, queries, rawConnection } = createStrategy('sqljs', '', [
                 record(1, JobState.PENDING, '2020-01-01T00:00:01Z'),
             ]);
@@ -190,6 +223,7 @@ describe('SqlJobQueueStrategy', () => {
             expect(queries.length).toBe(2);
             expect(queries.every(q => q.lockMode === undefined)).toBe(true);
             expect(rawConnection.query).not.toHaveBeenCalled();
+            expect(rawConnection.transaction).not.toHaveBeenCalled();
         });
     });
 

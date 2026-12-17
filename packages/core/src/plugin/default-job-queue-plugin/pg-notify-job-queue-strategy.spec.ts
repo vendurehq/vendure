@@ -52,6 +52,24 @@ describe('PgNotifyJobQueueStrategy', () => {
         vi.restoreAllMocks();
     });
 
+    it('rejects a safetyIntervalMs which is not positive or is longer than a timer allows', () => {
+        expect(() => new PgNotifyJobQueueStrategy({ safetyIntervalMs: 0 })).toThrow(
+            'safetyIntervalMs must be greater than 0 and at most 2147483647',
+        );
+        expect(() => new PgNotifyJobQueueStrategy({ safetyIntervalMs: -1 })).toThrow(
+            'safetyIntervalMs must be greater than 0 and at most 2147483647',
+        );
+        expect(() => new PgNotifyJobQueueStrategy({ safetyIntervalMs: NaN })).toThrow(
+            'safetyIntervalMs must be greater than 0 and at most 2147483647',
+        );
+        expect(() => new PgNotifyJobQueueStrategy({ safetyIntervalMs: Infinity })).toThrow(
+            'safetyIntervalMs must be greater than 0 and at most 2147483647',
+        );
+        expect(() => new PgNotifyJobQueueStrategy({ safetyIntervalMs: 2_147_483_648 })).toThrow(
+            'safetyIntervalMs must be greater than 0 and at most 2147483647',
+        );
+    });
+
     describe('on a database which cannot notify', () => {
         it('never parks, so the queue falls back to polling rather than stalling', async () => {
             vi.spyOn(SqlJobQueueStrategy.prototype, 'next').mockResolvedValue(undefined);
