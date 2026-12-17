@@ -4,9 +4,11 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../_administrators/hooks/use-scope-entity-pages.js', () => ({
-    useScopeEntityPages: () => ({ items: [] }),
+const { useScopeEntityPages } = vi.hoisted(() => ({
+    useScopeEntityPages: vi.fn((_options: { kind: string; ids: 'ALL' | string[] }) => ({ items: [] })),
 }));
+
+vi.mock('../../_administrators/hooks/use-scope-entity-pages.js', () => ({ useScopeEntityPages }));
 vi.mock('../../_administrators/components/scope-entity-combobox.js', () => ({
     ScopeEntityCombobox: ({ kind }: { kind: string }) => <div data-testid="entity-combobox">{kind}</div>,
 }));
@@ -31,7 +33,6 @@ function render(props: Partial<Parameters<typeof RoleOwnerPicker>[0]>) {
     return { container, unmount: () => act(() => root.unmount()) };
 }
 
-// OSS-2005 — the owner picker offers only the owners a record can have
 describe('RoleOwnerPicker', () => {
     it('offers shared, a Store and a Seller by default', () => {
         const { container, unmount } = render({});
@@ -45,6 +46,38 @@ describe('RoleOwnerPicker', () => {
         const options = [...container.querySelectorAll('option')].map(option => option.value);
         expect(options).toEqual(['STORE', 'SELLER']);
         expect(container.querySelector('[data-testid="entity-combobox"]')?.textContent).toBe('STORE');
+        unmount();
+    });
+
+    it('lists every Store and Seller by default', () => {
+        useScopeEntityPages.mockClear();
+        const { unmount } = render({ kinds: ['STORE'] });
+        expect(useScopeEntityPages).toHaveBeenLastCalledWith(
+            expect.objectContaining({ kind: 'STORE', ids: 'ALL' }),
+        );
+        unmount();
+    });
+
+    it('lists only the Stores given', () => {
+        useScopeEntityPages.mockClear();
+        const { unmount } = render({ kinds: ['STORE', 'SELLER'], storeIds: ['1', '2'], sellerIds: ['5'] });
+        expect(useScopeEntityPages).toHaveBeenLastCalledWith(
+            expect.objectContaining({ kind: 'STORE', ids: ['1', '2'] }),
+        );
+        unmount();
+    });
+
+    it('lists only the Sellers given for a Seller owner', () => {
+        useScopeEntityPages.mockClear();
+        const { unmount } = render({
+            kinds: ['STORE', 'SELLER'],
+            owner: { kind: 'SELLER' },
+            storeIds: ['1', '2'],
+            sellerIds: ['5'],
+        });
+        expect(useScopeEntityPages).toHaveBeenLastCalledWith(
+            expect.objectContaining({ kind: 'SELLER', ids: ['5'] }),
+        );
         unmount();
     });
 

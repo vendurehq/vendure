@@ -16,6 +16,10 @@ export interface RoleOwnerPickerProps {
     onChange: (owner: RoleScope) => void;
     /** The owner kinds offered, in this order. All three by default. One kind needs no kind select. */
     kinds?: readonly RoleOwnerKind[];
+    /** The Stores offered: every Store by default, or these ids. */
+    storeIds?: 'ALL' | string[];
+    /** The Sellers offered: every Seller by default, or these ids. */
+    sellerIds?: 'ALL' | string[];
 }
 
 const ALL_OWNER_KINDS: readonly RoleOwnerKind[] = ['GLOBAL', 'STORE', 'SELLER'];
@@ -32,6 +36,8 @@ export function RoleOwnerPicker({
     onKindChange,
     onChange,
     kinds = ALL_OWNER_KINDS,
+    storeIds = 'ALL',
+    sellerIds = 'ALL',
 }: Readonly<RoleOwnerPickerProps>) {
     const { t } = useLingui();
     const [search, setSearch] = useState('');
@@ -42,7 +48,8 @@ export function RoleOwnerPicker({
         SELLER: t`A Seller`,
     };
     const entityKind = kind === 'GLOBAL' ? undefined : kind;
-    const { items, ...list } = useScopeEntityPages({ kind: entityKind, ids: 'ALL', search });
+    const ids = entityKind === 'SELLER' ? sellerIds : storeIds;
+    const { items, ...list } = useScopeEntityPages({ kind: entityKind, ids, search });
     const picked = owner && (owner.storeId || owner.sellerId) ? owner : undefined;
 
     return (

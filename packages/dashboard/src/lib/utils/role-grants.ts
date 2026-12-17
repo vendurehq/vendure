@@ -267,17 +267,44 @@ export function listedEntityIds(
 }
 
 /**
+ * The only Store or Seller where the active user may grant a shared Role, or `undefined` when
+ * they may grant it globally, or at more than one Store or Seller: then they pick.
+ */
+function onlyGrantableScope(
+    role: GrantableRole,
+    scopes: UserScopes | undefined,
+    scopesByName: PermissionScopesByName,
+    options: GrantOptions,
+): RoleScope | undefined {
+    if (!grantRefusalAt(role, { kind: 'GLOBAL' }, scopes, scopesByName, options)) {
+        return undefined;
+    }
+    const storeIds = grantableEntityIds(role, 'STORE', scopes, scopesByName, options);
+    const sellerIds = grantableEntityIds(role, 'SELLER', scopes, scopesByName, options);
+    if (storeIds === 'ALL' || sellerIds === 'ALL' || storeIds.length + sellerIds.length !== 1) {
+        return undefined;
+    }
+    return storeIds.length
+        ? { kind: 'STORE', storeId: storeIds[0] }
+        : { kind: 'SELLER', sellerId: sellerIds[0] };
+}
+
+/**
  * @description
- * The scopes picked when the Role is picked: the owner of a Store- or Seller-owned Role, all
- * Stores for the SuperAdmin Role, and otherwise the active Store or Seller. None if the active
- * scope is global, or if the active user cannot grant the Role there.
+ * The scopes picked when the Role is picked. They never come from the Dashboard's scope:
+ * - the owner of a Store- or Seller-owned Role;
+ * - all Stores for the SuperAdmin Role;
+ * - for a shared Role, the only Store or Seller where the active user may grant it.
+ *
+ * Otherwise none, and the scope picker starts on the first kind of scope the Role can be
+ * granted at (see {@link defaultScopeKind}): all Stores for an administrator with a global role
+ * assignment that covers the Role.
  *
  * @docsCategory utils
  * @since 4.0.0
  */
 export function defaultGrantScopes(
     role: GrantableRole,
-    activeScope: RoleScope | undefined,
     scopes: UserScopes | undefined,
     scopesByName: PermissionScopesByName,
     options: GrantOptions = {},
@@ -289,9 +316,7 @@ export function defaultGrantScopes(
           ? { kind: 'STORE', storeId: owner.storeId }
           : owner?.kind === 'SELLER' && owner.sellerId
             ? { kind: 'SELLER', sellerId: owner.sellerId }
-            : activeScope?.kind === 'GLOBAL'
-              ? undefined
-              : activeScope;
+            : onlyGrantableScope(role, scopes, scopesByName, options);
     return candidate && !grantRefusalAt(role, candidate, scopes, scopesByName, options) ? [candidate] : [];
 }
 
