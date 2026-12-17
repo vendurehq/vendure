@@ -7,7 +7,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
-import { useSettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
+import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
+import { SettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
 
 import { DeleteMarketsBulkAction } from './components/market-bulk-actions.js';
@@ -15,18 +16,25 @@ import { marketListQuery } from './markets.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_markets/markets')({
     component: MarketListPage,
-    // The Store whose items are listed in the All Stores scope
+    // The Store whose items an administrator of all Stores lists
     validateSearch: validateStoreIdSearch,
     loader: () => ({ breadcrumb: () => <Trans>Markets</Trans> }),
 });
 
-// The server lists the Markets of the active Store, or in the All Stores scope those of
-// the Store picked on the page
 function MarketListPage() {
-    const { t } = useLingui();
     const search = Route.useSearch();
+    return (
+        <SettingsStoreScope pickedStoreId={search.storeId}>
+            {settingsStore => <MarketList settingsStore={settingsStore} />}
+        </SettingsStoreScope>
+    );
+}
+
+// The server lists the Markets of the active Store, or for an administrator of all Stores those
+// of the Store picked on the page
+function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
+    const { t } = useLingui();
     const navigate = Route.useNavigate();
-    const settingsStore = useSettingsStore(search.storeId);
     const { storeId } = settingsStore;
     const { formatLanguageName } = useLocalFormat();
     if (!settingsStore.ready) {

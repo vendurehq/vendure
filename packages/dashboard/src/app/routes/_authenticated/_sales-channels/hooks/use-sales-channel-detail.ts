@@ -1,8 +1,8 @@
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { z } from '@/vdb/lib/zod.js';
 import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -27,6 +27,8 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
     const navigate = useNavigate();
     const { t } = useLingui();
     const { store } = useScope();
+    // The page's scope, which can be global while the Dashboard works in another Store
+    const scopedApi = useScopedApi();
     const { hasPermissions } = usePermissions();
     const creatingNewEntity = id === NEW_ENTITY_PATH;
 
@@ -102,11 +104,11 @@ export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefin
             productIds: detail.entity?.assortmentProductIds ?? [],
             variantIds: detail.entity?.assortmentVariantIds ?? [],
             add: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
-                api.mutate(addToSalesChannelAssortmentDocument, {
+                scopedApi.mutate(addToSalesChannelAssortmentDocument, {
                     input: { salesChannelId: salesChannelId!, ...input },
                 }),
             remove: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
-                api.mutate(removeFromSalesChannelAssortmentDocument, {
+                scopedApi.mutate(removeFromSalesChannelAssortmentDocument, {
                     input: { salesChannelId: salesChannelId!, ...input },
                 }),
             onChanged: () => void detail.refreshEntity(),
