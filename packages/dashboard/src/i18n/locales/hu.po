@@ -3627,8 +3627,8 @@ msgstr "Nem történt módosítás"
 msgid "Set up a Market with a currency first."
 msgstr "Először állítson be egy piacot és a hozzá tartozó pénznemet."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
-#. placeholder {0}: result.invalid
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
@@ -4968,6 +4968,10 @@ msgstr "A keresési index újraépítése nem indítható el"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "Megrendelés kiválasztása"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "Egyetlen ár sem változott"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"

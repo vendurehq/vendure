@@ -3627,8 +3627,8 @@ msgstr "未进行修改"
 msgid "Set up a Market with a currency first."
 msgstr "请先设置市场并指定货币。"
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
-#. placeholder {0}: result.invalid
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
@@ -4975,6 +4975,10 @@ msgstr "无法开始重建搜索索引"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "选择订单"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "没有价格发生变化"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"

@@ -3627,8 +3627,8 @@ msgstr "Зміни не внесено"
 msgid "Set up a Market with a currency first."
 msgstr "Спочатку налаштуйте ринок і вкажіть його валюту."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
-#. placeholder {0}: result.invalid
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
@@ -4975,6 +4975,10 @@ msgstr "Не вдалося розпочати перебудову пошуко
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "Виберіть замовлення"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "Жодна ціна не змінилася"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"

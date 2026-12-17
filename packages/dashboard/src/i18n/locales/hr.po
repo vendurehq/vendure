@@ -3627,8 +3627,8 @@ msgstr "Nisu napravljene izmjene"
 msgid "Set up a Market with a currency first."
 msgstr "Prvo postavite tržište s valutom."
 
+#. placeholder {0}: counts.invalid
 #. placeholder {0}: editor.invalid
-#. placeholder {0}: result.invalid
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
@@ -4975,6 +4975,10 @@ msgstr "Ponovna izgradnja indeksa pretraživanja nije mogla započeti"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select order"
 msgstr "Odaberite narudžbu"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "No prices changed"
+msgstr "Nijedna cijena nije promijenjena"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
