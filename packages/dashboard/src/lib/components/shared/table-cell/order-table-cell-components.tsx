@@ -17,16 +17,25 @@ type CustomerCellData = {
         firstName: string;
         lastName: string;
     } | null;
+    storeId?: string | null;
 };
 
+/**
+ * The customer of an order. With the order's `storeId`, the link opens the customer in that Store,
+ * which reads the customer in its customer pool.
+ */
 export const CustomerCell: DataTableCellComponent<CustomerCellData> = ({ row }) => {
-    const value = row.original.customer;
+    const { customer: value, storeId } = row.original;
     if (!value) {
         return null;
     }
     // A plain link: in a list row it sits above the row link, so it opens the customer.
     return (
-        <Link to={`/customers/${value.id}`} className="underline-offset-4 hover:underline">
+        <Link
+            to={`/customers/${value.id}`}
+            search={storeId ? { store: storeId } : undefined}
+            className="underline-offset-4 hover:underline"
+        >
             {value.firstName} {value.lastName}
         </Link>
     );
