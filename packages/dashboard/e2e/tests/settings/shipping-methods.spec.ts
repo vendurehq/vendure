@@ -1,8 +1,11 @@
 import { type Page, expect, test } from '@playwright/test';
 
-import { LS_KEY_SHIPPING_TEST_ADDRESS } from '../../../src/lib/storage-keys.js';
+import { LS_KEY_SHIPPING_TEST_ADDRESS, LS_KEY_SHIPPING_TEST_ORDER } from '../../../src/lib/storage-keys.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { withOwnSession } from '../../utils/own-session.js';
+import { ScopeFixtures, startInDefaultStore } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Shipping Methods require ConfigurableOperation selectors (checker + calculator)
 // and a fulfillment handler Select, so they don't fit the standard CRUD factory.
@@ -166,5 +169,111 @@ test.describe('Shipping method test address', () => {
         const countrySelect = await openShippingTestCountrySelect(page);
 
         await expect(countrySelect).toContainText('United States of America');
+    });
+});
+
+// OSS-2005 — a shipping method test runs in a Store and Market of its own. It starts in the Store
+// that owns the method, whatever the Dashboard's Store: the test order's prices and the method's
+// eligibility come from that Store.
+test.describe("Shipping method test in the method's Store", () => {
+    const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
+    const storeCode = `e2e-shipping-test-${suffix}`;
+    const methodName = `E2E Store Shipping ${suffix}`;
+    let fixtures: ScopeFixtures;
+    let storeId: string;
+    let variantId: string;
+    let methodId: string;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        storeId = await fixtures.createStore(storeCode);
+        ({ variantId } = await fixtures.createProduct(`E2E Shipping Test Product ${suffix}`, {
+            salesChannelToken: storeCode,
+        }));
+        // Created with the Store's token, the Store owns it
+        const { createShippingMethod } = await fixtures.gql(
+            `mutation ($input: CreateShippingMethodInput!) {
+                createShippingMethod(input: $input) { id }
+            }`,
+            {
+                input: {
+                    code: `e2e-store-shipping-${suffix}`,
+                    fulfillmentHandler: 'manual-fulfillment',
+                    checker: {
+                        code: 'default-shipping-eligibility-checker',
+                        arguments: [{ name: 'orderMinimum', value: '0' }],
+                    },
+                    calculator: {
+                        code: 'default-shipping-calculator',
+                        arguments: [
+                            { name: 'rate', value: '500' },
+                            { name: 'taxRate', value: '0' },
+                            { name: 'includesTax', value: 'auto' },
+                        ],
+                    },
+                    translations: [{ languageCode: 'en', name: methodName, description: '' }],
+                },
+            },
+            storeCode,
+        );
+        methodId = createShippingMethod.id;
+    });
+
+    test.afterAll(async () => {
+        if (methodId) {
+            await fixtures.gql(
+                `mutation ($id: ID!) { deleteShippingMethod(id: $id) { result } }`,
+                { id: methodId },
+                storeCode,
+            );
+        }
+        await fixtures?.cleanUp();
+    });
+
+    test("tests a Store's shipping method in that Store with the Dashboard on another Store", async ({
+        browser,
+    }) => {
+        await withOwnSession(browser, async page => {
+            await startInDefaultStore(page, browser);
+            // A saved address, and a test order of a product the Store sells
+            await page.addInitScript(
+                ({ addressKey, address, orderKey, lines }) => {
+                    localStorage.setItem(addressKey, JSON.stringify(address));
+                    localStorage.setItem(orderKey, JSON.stringify(lines));
+                },
+                {
+                    addressKey: LS_KEY_SHIPPING_TEST_ADDRESS,
+                    address: {
+                        fullName: 'Test Customer',
+                        streetLine1: '1 Main Street',
+                        city: 'Berlin',
+                        province: 'Berlin',
+                        postalCode: '10115',
+                        countryCode: 'DE',
+                    },
+                    orderKey: `${LS_KEY_SHIPPING_TEST_ORDER}:${storeId}:`,
+                    lines: [
+                        {
+                            id: variantId,
+                            name: 'E2E Shipping Test Product',
+                            sku: 'e2e-sku',
+                            unitPriceWithTax: 1000,
+                            quantity: 1,
+                        },
+                    ],
+                },
+            );
+            await page.goto(`/shipping-methods/${methodId}?store=${storeId}`);
+            await expect(page.getByTestId('page-heading')).toHaveText(methodName, { timeout: 10_000 });
+            await page.getByRole('button', { name: 'Test' }).click();
+
+            const testSheet = page.getByRole('dialog', { name: 'Test Shipping Method', exact: true });
+            await expect(testSheet.getByTestId('store-picker')).toContainText(storeCode);
+            await testSheet.getByRole('button', { name: 'Run Test' }).click();
+            await expect(testSheet.getByText('Shipping method is eligible for this order')).toBeVisible({
+                timeout: 10_000,
+            });
+            await saveScreenshot(page, 'oss-2005-3e-shipping-test-in-method-store');
+        });
     });
 });

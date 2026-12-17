@@ -1,0 +1,60 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+    query: vi.fn(),
+    // The page's scope, as useLocalScope returns it inside a LocalScopeProvider
+    localScope: undefined as { requestHeaders: Record<string, string> } | undefined,
+}));
+
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: mocks.query }, WITHOUT_SCOPE_HEADERS: {} }));
+vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: () => mocks.localScope }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ scope: { kind: 'STORE', storeId: '3' }, market: undefined, setMarket: vi.fn() }),
+}));
+
+import { useMarketPicker } from './use-market-picker.js';
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+async function renderMarketPicker() {
+    function Probe() {
+        useMarketPicker();
+        return null;
+    }
+    const root = createRoot(document.createElement('div'));
+    await act(async () =>
+        root.render(
+            <QueryClientProvider client={new QueryClient()}>
+                <Probe />
+            </QueryClientProvider>,
+        ),
+    );
+    act(() => root.unmount());
+}
+
+// OSS-2005 — a page can work in a Store the Dashboard's scope can't read, such as the Store of a
+// shipping method test
+describe('useMarketPicker()', () => {
+    beforeEach(() => {
+        mocks.query.mockReset();
+        mocks.query.mockResolvedValue({ store: { markets: { items: [] } } });
+        mocks.localScope = undefined;
+    });
+
+    it("lists the Markets in the Dashboard's scope outside a LocalScopeProvider, as before", async () => {
+        await renderMarketPicker();
+
+        expect(mocks.query).toHaveBeenCalledTimes(1);
+        expect(mocks.query.mock.calls[0]).toHaveLength(2);
+    });
+
+    it("lists the Markets in the page's scope inside a LocalScopeProvider", async () => {
+        mocks.localScope = { requestHeaders: { 'vendure-store': '3' } };
+        await renderMarketPicker();
+
+        expect(mocks.query.mock.calls[0][2]).toEqual({ 'vendure-store': '3' });
+    });
+});
