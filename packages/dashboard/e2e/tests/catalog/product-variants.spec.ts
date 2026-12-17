@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
@@ -2264,6 +2264,93 @@ test.describe('purchasable status of variants', () => {
                 await expect(purchasableChip).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// OSS-2003 — the selected variants of the variant list open in the price editor
+test.describe('Edit prices from the variant list', () => {
+    const variantRows = (page: Page) =>
+        page.locator('table tbody tr').filter({ has: page.locator('a[href*="/product-variants/"]') });
+    const variantId = (row: Locator) =>
+        row
+            .locator('a[href*="/product-variants/"]')
+            .first()
+            .getAttribute('href')
+            .then(href => href?.split('/').pop());
+    const editorSource = (page: Page) => new URL(page.url()).searchParams.get('source');
+    const openVariantList = async (page: Page) => {
+        const list = new BaseListPage(page, {
+            path: '/product-variants',
+            title: 'Product Variants',
+            newButtonLabel: 'New product variant',
+        });
+        await list.goto();
+        await list.expectLoaded();
+        // A stable order, so the next page holds other variants while other tests edit some.
+        await list.clickColumnSort('SKU');
+        await expect(variantRows(page)).toHaveCount(10);
+        return list;
+    };
+    const openEditPrices = async (page: Page, selected: number) => {
+        const bulk = page.getByRole('toolbar', { name: 'Bulk actions' });
+        await expect(bulk.getByText(`${selected} selected`)).toBeVisible();
+        await bulk.getByRole('button', { name: 'Actions', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Edit prices' }).click();
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices\?/);
+        await expect(page.getByTestId('price-editor')).toBeVisible();
+    };
+
+    test('opens the price editor on the selected variants', async ({ page }) => {
+        await openVariantList(page);
+        const ids = [await variantId(variantRows(page).nth(0)), await variantId(variantRows(page).nth(2))];
+        await variantRows(page).nth(0).getByRole('checkbox').click();
+        await variantRows(page).nth(2).getByRole('checkbox').click();
+        await openEditPrices(page, 2);
+
+        expect(editorSource(page)?.replace('variants:', '').split(',').sort()).toEqual(ids.sort());
+        await expect(page.getByRole('rowheader')).toHaveCount(2);
+    });
+
+    test('keeps the variants selected on other pages', async ({ page }) => {
+        const list = await openVariantList(page);
+        const first = await variantId(variantRows(page).first());
+        await variantRows(page).first().getByRole('checkbox').click();
+        await list.clickNextPage();
+        await expect.poll(() => variantId(variantRows(page).first())).not.toBe(first);
+        const second = await variantId(variantRows(page).first());
+        await variantRows(page).first().getByRole('checkbox').click();
+        await openEditPrices(page, 2);
+
+        expect(editorSource(page)?.replace('variants:', '').split(',').sort()).toEqual(
+            [first, second].sort(),
+        );
+        await expect(page.getByRole('rowheader')).toHaveCount(2);
+    });
+
+    test('is not offered to a role that cannot change prices', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-no-price-edit-${Date.now()}`,
+                ['ReadCatalog', 'UpdateProduct', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto('/product-variants');
+                await variantRows(page).first().getByRole('checkbox').click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await expect(page.getByRole('menuitem', { name: 'Edit facet values' })).toBeVisible();
+                await expect(page.getByRole('menuitem', { name: 'Edit prices' })).toHaveCount(0);
             } finally {
                 await close();
             }

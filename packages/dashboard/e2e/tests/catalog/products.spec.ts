@@ -1503,6 +1503,25 @@ test.describe('Edit prices from the product page', () => {
         await expect(page.getByRole('rowheader')).toHaveCount(4);
     });
 
+    // OSS-2003 (review of vendure#6473) — a narrow table hides the button, the bulk action stays
+    test('keeps only the bulk action in a variants table narrower than 36rem', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await navigateToLaptopProduct(page);
+        await expect(variantRows(page)).toHaveCount(4);
+        await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible();
+        // The button is still rendered, but has no room beside the other tools.
+        const button = page.locator('a[href*="/price-lists/edit-prices"]');
+        await expect(button).toHaveCount(1);
+        await expect(button).toBeHidden();
+
+        await variantRows(page).first().getByRole('checkbox').click();
+        await page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
+        await expect(page.getByRole('menuitem', { name: 'Edit prices' })).toBeVisible();
+    });
+
     test('offers neither to a role that cannot change prices', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
         try {
