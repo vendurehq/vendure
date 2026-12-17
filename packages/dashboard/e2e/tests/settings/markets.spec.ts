@@ -233,6 +233,7 @@ test.describe('Markets with the Dashboard on a Store', () => {
             await expect(picker).toContainText(storeCode);
             const row = page.locator('tbody').getByText(storeCode, { exact: true });
             await expect(row).toBeVisible({ timeout: 10_000 });
+            await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
             await saveScreenshot(page, 'oss-2005-3d-markets-global-admin-in-store');
 
             await row.click();
