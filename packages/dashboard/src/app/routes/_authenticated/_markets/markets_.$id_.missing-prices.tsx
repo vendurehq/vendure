@@ -1,4 +1,4 @@
-import { type NotPurchasableReason, PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
+import { useNotPurchasableReasonLabels } from '@/vdb/components/shared/purchasable-status.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { TablePagination } from '@/vdb/components/ui/data-table-components.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
@@ -364,20 +364,11 @@ function PreviewBadge({
 }>) {
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
+    const reasons = useNotPurchasableReasonLabels();
     if (preview.unavailable || preview.noChannel || preview.failed || preview.isPending) {
         return null;
     }
     const state: PreviewState = previewState(result?.current);
-    // The labels of PurchasableStatus, so they share its translations
-    const reasons: Record<string, string> = {
-        NOT_LISTED: t`Not listed`,
-        MARKET_EXCLUDED: t`Excluded in this Market`,
-        NOT_IN_SALES_CHANNEL: t`Not in this sales channel`,
-        NOT_VISIBLE_TO_BUYER: t`Not visible to buyer`,
-        PRICE_MISSING: t`Price missing`,
-        NO_BUYER_PRICE: t`Price on request`,
-        OUT_OF_STOCK: t`Out of stock`,
-    };
     let tone: Tone;
     let label: string;
     switch (state.kind) {

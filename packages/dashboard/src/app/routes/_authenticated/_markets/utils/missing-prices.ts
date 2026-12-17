@@ -1,3 +1,5 @@
+import type { NotPurchasableReason } from '@/vdb/components/shared/purchasable-status.js';
+
 /**
  * Variants per page. The page previews the buyer price of every row in one request, one selection
  * per row, so the page stays well under the 100 selections the server takes.
@@ -48,7 +50,7 @@ export function previewSalesChannel<T extends Channel>(channels: T[], marketId: 
 
 type PreviewResult = {
     status: 'PRICED' | 'MISSING' | 'UNAVAILABLE' | 'UNKNOWN';
-    reason?: string | null;
+    reason?: NotPurchasableReason | null;
     price?: number | null;
     estimatedPriceWithTax?: number | null;
     taxStatus: 'ESTIMATED' | 'UNKNOWN';
@@ -58,7 +60,7 @@ type PreviewResult = {
 export type PreviewState =
     | { kind: 'missing' }
     | { kind: 'priced'; amount: number | undefined; includesTax: boolean }
-    | { kind: 'unavailable'; reason: string | undefined }
+    | { kind: 'unavailable'; reason: NotPurchasableReason | undefined }
     | { kind: 'unknown' };
 
 /**
