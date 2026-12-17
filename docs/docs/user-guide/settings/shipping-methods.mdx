@@ -46,6 +46,12 @@ By default, Vendure comes with a "manual fulfillment handler", which allows you 
 
 Your developers can however create much more sophisticated fulfillment handlers, which can enable things like automated calls to courier APIs, automated label generation, and so on.
 
+## The owner of a Shipping Method
+
+Each shipping method belongs to one Store or one Seller. A new shipping method belongs to the Store you are working in.
+
+If you can work in all Stores, the page of a new shipping method has an **Owner** panel. Pick a Store or a Seller there. **Create** stays disabled until you pick one.
+
 ## Testing a Shipping Method
 
 At the bottom of the shipping method **detail page** you can test the current method by creating a fake order and shipping address and testing a) whether this method would be eligible, and b) how much it would cost.
