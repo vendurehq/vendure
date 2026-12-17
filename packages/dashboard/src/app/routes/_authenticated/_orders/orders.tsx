@@ -20,7 +20,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
-import { ScopeStorePicker } from '../../../common/settings-store/scope-store-picker.js';
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
 import { StoreSearchScope } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
@@ -47,13 +47,11 @@ function OrderListPage() {
 
 function OrderList() {
     const serverConfig = useServerConfig();
-    const { scope, coverage } = useScope();
+    const { scope } = useScope();
     const { hasPermissions } = usePermissions();
     const isSellerScope = scope?.kind === 'SELLER';
     const canFilterBySeller = !isSellerScope && hasPermissions(['ReadSeller']);
     const canReadSalesChannels = hasPermissions(['ReadSettings', 'ReadSalesChannel']);
-    // An administrator of one Store has nothing to pick
-    const canPickStore = coverage.global || coverage.storeIds.length > 1;
     const draftOrder = useCreateDraftOrder();
     const { t } = useLingui();
     const { getTranslatedFieldName } = useDynamicTranslations();
@@ -203,11 +201,9 @@ function OrderList() {
                     : {}),
             }}
         >
-            {canPickStore ? (
-                <ActionBarItem itemId="store-picker">
-                    <ScopeStorePicker />
-                </ActionBarItem>
-            ) : null}
+            <ActionBarItem itemId="store-picker">
+                <ScopeStorePicker />
+            </ActionBarItem>
             <ActionBarItem itemId="create-draft-button">
                 <Button onClick={draftOrder.create} disabled={draftOrder.isPending}>
                     <PlusIcon className="mr-2 h-4 w-4" />

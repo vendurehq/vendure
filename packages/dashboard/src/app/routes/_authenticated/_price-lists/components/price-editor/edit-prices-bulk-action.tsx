@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Table2Icon } from 'lucide-react';
 import { ReactNode } from 'react';
 
+import { useLocalStoreSearch } from '../../../../../common/store-search-scope.js';
 import { useCanEditInPriceEditor } from '../../hooks/use-can-edit-in-price-editor.js';
 import { MAX_SOURCE_IDS, priceEditorLink } from '../../utils/price-editor-search.js';
 
@@ -18,7 +19,8 @@ interface EditPricesBulkActionItemProps {
  * The "Edit prices" item of a bulk action menu. It opens the price editor on the selected products
  * or variants, and is hidden for a role that cannot change prices there. The editor takes up to
  * `MAX_SOURCE_IDS` ids: a larger selection, also one gathered across pages, is not cut down, and
- * the item says why it is off.
+ * the item says why it is off. A list in a page scope, such as the Store of its picker, opens the
+ * editor in that Store, which can read its rows.
  */
 export function EditPricesBulkActionItem({
     kind,
@@ -27,6 +29,7 @@ export function EditPricesBulkActionItem({
 }: Readonly<EditPricesBulkActionItemProps>) {
     const canEdit = useCanEditInPriceEditor();
     const navigate = useNavigate();
+    const storeSearch = useLocalStoreSearch();
     if (!canEdit) {
         return null;
     }
@@ -36,7 +39,7 @@ export function EditPricesBulkActionItem({
             icon={Table2Icon}
             disabled={ids.length > MAX_SOURCE_IDS}
             disabledReason={limitMessage}
-            onClick={() => void navigate(priceEditorLink({ kind, ids }))}
+            onClick={() => void navigate(priceEditorLink({ kind, ids }, storeSearch?.store))}
         />
     );
 }

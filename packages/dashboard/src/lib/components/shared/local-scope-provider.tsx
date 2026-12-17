@@ -189,7 +189,10 @@ export async function loadLocalScope(
  * @since 4.0.0
  */
 export interface LocalScopeProviderProps {
-    /** The scope of the page, or undefined to work in the Dashboard's scope. */
+    /**
+     * The scope of the page, or undefined to work in the scope around it: the Dashboard's, or the
+     * scope of an enclosing `LocalScopeProvider`.
+     */
     scope: DashboardScope | undefined;
     /**
      * Called when something on the page picks another scope, such as `setScope()` of
@@ -246,6 +249,8 @@ function useStableScope(scope: DashboardScope | undefined): DashboardScope | und
  */
 export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<LocalScopeProviderProps>) {
     const outer = useScope();
+    // The scope of an enclosing page, such as the product page around its variants table
+    const outerLocal = React.useContext(LocalScopeContext);
     const { isAuthenticated } = useAuth();
     const queryClient = useQueryClient();
     const requested = useStableScope(scope);
@@ -287,16 +292,20 @@ export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<
 
     const scopeError = resolved.error;
 
+    // Without a scope of its own, the provider keeps the enclosing page's scope: `useScope()` gives
+    // the enclosing page's scope, so the requests must be sent in it too
     const local = React.useMemo<LocalScopeContextValue | undefined>(
         () =>
-            requested && {
-                scope: requested,
-                isCovered: !!request,
-                requestHeaders: request?.requestHeaders,
-                queryKey: request?.queryKey,
-                error: refusal?.error ?? scopeError ?? undefined,
-            },
-        [requested, request, refusal, scopeError],
+            requested
+                ? {
+                      scope: requested,
+                      isCovered: !!request,
+                      requestHeaders: request?.requestHeaders,
+                      queryKey: request?.queryKey,
+                      error: refusal?.error ?? scopeError ?? undefined,
+                  }
+                : outerLocal,
+        [requested, request, refusal, scopeError, outerLocal],
     );
 
     // Inside the page, a change of scope changes the page's scope, never the Dashboard's, also

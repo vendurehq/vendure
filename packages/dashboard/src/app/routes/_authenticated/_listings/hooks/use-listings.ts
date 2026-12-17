@@ -11,7 +11,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
-import { canPickScopeStore } from '../../../../common/settings-store/scope-store-picker.js';
 import { createListingDocument } from '../listings.graphql.js';
 
 const LISTINGS_INVALIDATION_KEYS = [[PaginatedListDataTableKey]] as const;
@@ -75,7 +74,7 @@ export function buildListingFilterVariables<T extends { options?: { filter?: Rec
 }
 
 export function useListings() {
-    const { scope, coverage } = useScope();
+    const { scope } = useScope();
     const { scopes } = useAuth();
     const { hasPermissions } = usePermissions();
     const queryClient = useQueryClient();
@@ -124,7 +123,6 @@ export function useListings() {
     return {
         ...mode,
         hasStoreAccess,
-        canPickStore: canPickScopeStore(scope, coverage),
         canCreateListing,
         newDialogOpen,
         setNewDialogOpen,

@@ -32,6 +32,7 @@ vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal 
 // The list renders outside a route match, where the `store` search param cannot be read
 vi.mock('../../../../common/store-search-scope.js', () => ({
     StoreSearchScope: ({ children }: { children: unknown }) => children,
+    useLocalStoreSearch: () => undefined,
 }));
 vi.mock('@/vdb/hooks/use-local-format.js', () => ({ useLocalFormat: () => ({}) }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: () => ({}) }));

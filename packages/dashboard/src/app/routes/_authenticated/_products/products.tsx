@@ -12,7 +12,6 @@ import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wra
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -20,8 +19,8 @@ import { ListRestart, PlusIcon } from 'lucide-react';
 import { useCallback } from 'react';
 import { toast } from 'sonner';
 
-import { canPickScopeStore, ScopeStorePicker } from '../../../common/settings-store/scope-store-picker.js';
-import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import {
@@ -62,8 +61,9 @@ function ProductListPage() {
 
 function ProductList() {
     const owner = useOwnerColumn();
-    const { scope, coverage } = useScope();
     const { t } = useLingui();
+    // A product of the picked Store opens in that Store, which can read it
+    const storeSearch = useLocalStoreSearch();
     const reindexMutation = useMutation({
         mutationFn: () => api.mutate(reindexDocument, {}),
         onSuccess: () => {
@@ -109,7 +109,13 @@ function ProductList() {
                     // The one column without a width: it takes the rest of the row, and
                     // keeps a readable minimum on a narrow screen.
                     meta: { minWidth: '10rem' },
-                    cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
+                    cell: ({ row }) => (
+                        <DetailPageButton
+                            id={row.original.id}
+                            label={row.original.name}
+                            search={storeSearch}
+                        />
+                    ),
                 },
                 slug: {
                     meta: { width: '14rem' },
@@ -183,11 +189,9 @@ function ProductList() {
                 [{ component: DeleteProductsBulkAction }],
             ]}
         >
-            {canPickScopeStore(scope, coverage) ? (
-                <ActionBarItem itemId="store-picker">
-                    <ScopeStorePicker label={<Trans>Sold in</Trans>} />
-                </ActionBarItem>
-            ) : null}
+            <ActionBarItem itemId="store-picker">
+                <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+            </ActionBarItem>
             <ActionBarItem itemId="create-button" requiresPermission={['CreateProduct', 'CreateCatalog']}>
                 <Button render={<Link to="./new" />}>
                     <PlusIcon className="mr-2 h-4 w-4" />

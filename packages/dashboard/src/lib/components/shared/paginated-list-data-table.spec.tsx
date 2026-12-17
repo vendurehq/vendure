@@ -206,6 +206,21 @@ describe('PaginatedListDataTable', () => {
         expect(scopeKeyParts.filter(part => String(part).startsWith('local-scope:'))).toHaveLength(2);
     });
 
+    // OSS-2005 — the rows of the Store picked before never show under the Store picked now
+    it("drops the rows of the page's previous scope while the new scope's rows load", async () => {
+        localScope.value = { requestHeaders: { 'vendure-store': '2' }, queryKey: 'local-scope:STORE:2::' };
+        query.mockResolvedValue(cactus);
+        await renderTable();
+        await expectText('Spiky Cactus');
+
+        localScope.value = { requestHeaders: { 'vendure-store': '3' }, queryKey: 'local-scope:STORE:3::' };
+        query.mockReturnValue(new Promise(() => undefined));
+        await renderTable();
+        await advance(1);
+        expect(query.mock.lastCall![2]).toEqual({ 'vendure-store': '3' });
+        expect(container.textContent).not.toContain('Spiky Cactus');
+    });
+
     // OSS-1960 — only a successful search can say there are no matches.
     it('keeps the loading rows and pagination until the first request settles', async () => {
         query.mockReturnValueOnce(new Promise(() => {}));
