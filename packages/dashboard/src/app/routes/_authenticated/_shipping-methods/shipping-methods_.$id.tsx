@@ -159,7 +159,11 @@ function ShippingMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner 
             <PageActionBar>
                 {!creatingNewEntity && entity && (
                     <ActionBarItem itemId="test-shipping-button">
-                        <TestSingleShippingMethodSheet checker={checker} calculator={calculator} />
+                        <TestSingleShippingMethodSheet
+                            checker={checker}
+                            calculator={calculator}
+                            ownerStoreId={entity.owner?.storeId ?? undefined}
+                        />
                     </ActionBarItem>
                 )}
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateShippingMethod']}>

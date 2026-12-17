@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { LS_KEY_SHIPPING_TEST_ORDER } from '@/vdb/constants.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { DashboardScope } from '@/vdb/utils/scope.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import {
     ColumnDef,
@@ -34,13 +35,25 @@ interface TestOrderBuilderProps {
     onOrderLinesChange: (lines: TestOrderLine[]) => void;
 }
 
+/**
+ * The localStorage key of the test order of a Store and Market. Its lines keep the prices of the
+ * Market they were added in, so each Store and Market keeps a test order of its own.
+ */
+export function getTestOrderStorageKey(scope: DashboardScope | undefined): string {
+    return scope?.storeId
+        ? `${LS_KEY_SHIPPING_TEST_ORDER}:${scope.storeId}:${scope.marketCode ?? ''}`
+        : LS_KEY_SHIPPING_TEST_ORDER;
+}
+
 export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuilderProps>) {
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
-    const { market, store } = useScope();
+    const { scope, market, store } = useScope();
+    // The panel remounts this when its Store or Market changes, so the key is read once
+    const [storageKey] = useState(() => getTestOrderStorageKey(scope));
     const [lines, setLines] = useState<TestOrderLine[]>(() => {
         try {
-            const stored = localStorage.getItem(LS_KEY_SHIPPING_TEST_ORDER);
+            const stored = localStorage.getItem(storageKey);
             return stored ? JSON.parse(stored) : [];
         } catch {
             return [];
@@ -53,12 +66,12 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
 
     useEffect(() => {
         try {
-            localStorage.setItem(LS_KEY_SHIPPING_TEST_ORDER, JSON.stringify(lines));
+            localStorage.setItem(storageKey, JSON.stringify(lines));
         } catch {
             // Ignore localStorage errors
         }
         onOrderLinesChange(lines);
-    }, [lines, onOrderLinesChange]);
+    }, [storageKey, lines, onOrderLinesChange]);
 
     const addProduct = (product: Parameters<ProductVariantSelectorProps['onProductVariantSelect']>[0]) => {
         if (!lines.find(l => l.id === product.productVariantId)) {
