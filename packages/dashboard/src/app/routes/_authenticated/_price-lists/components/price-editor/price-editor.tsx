@@ -1,17 +1,19 @@
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Card, CardContent, CardFooter, CardHeader, CardTable } from '@/vdb/components/ui/card.js';
+import { CountBadge } from '@/vdb/components/ui/count-badge.js';
 import { TablePagination } from '@/vdb/components/ui/data-table-components.js';
 import { Progress, ProgressLabel } from '@/vdb/components/ui/progress.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
+import { ToggleGroup, ToggleGroupItem } from '@/vdb/components/ui/toggle-group.js';
 import { Toggle } from '@/vdb/components/ui/toggle.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { ArrowRight, Columns3, ListPlus, PackageSearch, Trash2 } from 'lucide-react';
+import { ArrowRight, Columns3, ListPlus, PackageSearch, SearchX, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 
 import type { PriceEditorData } from '../../hooks/use-price-editor-data.js';
@@ -49,7 +51,11 @@ import {
     typedChange,
     type Draft,
 } from '../../utils/price-editor-drafts.js';
-import { PRICE_EDITOR_PAGE_SIZE } from '../../utils/price-editor-search.js';
+import {
+    PRICE_EDITOR_PAGE_SIZE,
+    type PriceEditorFilter,
+    type PriceEditorSearch,
+} from '../../utils/price-editor-search.js';
 import { editorRows, rowKey } from '../../utils/price-editor-tiers.js';
 
 import { AddTierDialog } from './add-tier-dialog.js';
@@ -65,6 +71,8 @@ import {
     type PriceColumn,
     type PriceEditorRow,
 } from './price-editor-grid.js';
+import { PriceEditorSearchBox } from './price-editor-search-box.js';
+import { SavedSelectionsMenu } from './saved-selections-menu.js';
 
 /** A selected cell, which Adjust prices may change. */
 type SelectedCell = { row: PriceEditorRow; column: PriceColumn };
@@ -72,29 +80,43 @@ type SelectedCell = { row: PriceEditorRow; column: PriceColumn };
 /** A cell of the grid by its row's key, so a selection stays on its cells when rows show or hide. */
 type KeyedCell = { rowKey: string; variantId: string; column: number };
 
+/** The parts of the view that the toolbar changes. */
+export type PriceEditorViewChange = Partial<Pick<PriceEditorSearch, 'filter' | 'q' | 'tiers'>>;
+
 /**
- * The price editor's card: the column picker on top, the grid of variants and lists (a stack of
- * rows on a phone), and under it the status line of the focused cell and the pages. Edits are
- * drafts in `editor` until the page saves them.
+ * The price editor's card: the column picker, the filters and the search on top, the grid of
+ * variants and lists (a stack of rows on a phone), and under it the status line of the focused
+ * cell and the pages. Edits are drafts in `editor` until the page saves them. A filter or a search
+ * only hides rows: their drafts stay, and Save and the review still include them.
  */
 export function PriceEditor({
     data,
     editor,
+    search,
+    errors,
     page,
     onPageChange,
     onColumnsChange,
+    onViewChange,
+    onOpenSelection,
 }: Readonly<{
     data: PriceEditorData;
     editor: PriceEditorSave;
+    /** The view in the URL. */
+    search: PriceEditorSearch;
+    /** The drafts with an error: a value that is not a price, or a failed save. */
+    errors: number;
     page: number;
     onPageChange: (page: number) => void;
     onColumnsChange: (ids: string[]) => void;
+    onViewChange: (change: PriceEditorViewChange) => void;
+    onOpenSelection: (search: PriceEditorSearch) => void;
 }>) {
     const isMobile = useIsMobile();
     const audiences = usePriceAudiences(data, data.columns);
     const { columns: lists, stores, global, variants, sharedDefaults, loadedListIds } = data;
     const { drafts, failures, precision } = editor;
-    const [showAllTiers, setShowAllTiers] = useState(false);
+    const showAllTiers = search.tiers === 'all';
     // The variants whose tiers the operator showed or hid one by one. "Show all tiers" resets them.
     const [tierToggles, setTierToggles] = useState<ReadonlyMap<string, boolean>>(new Map());
     // The tiers the operator added, by variant. A tier with no entry and no draft shows only from here.
@@ -411,8 +433,8 @@ export function PriceEditor({
                                 pressed={showAllTiers}
                                 onPressedChange={pressed => {
                                     keepSelection();
-                                    setShowAllTiers(pressed);
                                     setTierToggles(new Map());
+                                    onViewChange({ tiers: pressed ? 'all' : undefined });
                                 }}
                             >
                                 <Trans>Show all tiers</Trans>
@@ -429,6 +451,13 @@ export function PriceEditor({
                                 <Trans>Adjust prices</Trans>
                             </Button>
                         )}
+                        <SavedSelectionsMenu
+                            search={{
+                                ...search,
+                                lists: lists.length ? lists.map(list => list.id).join(',') : undefined,
+                            }}
+                            onOpen={onOpenSelection}
+                        />
                         {editor.invalid > 0 && (
                             <StatusBadge tone="critical">
                                 <Plural
@@ -445,6 +474,24 @@ export function PriceEditor({
                             </Button>
                         )}
                     </div>
+                    <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
+                        <RowFilter
+                            filter={search.filter}
+                            changed={drafts.size}
+                            errors={errors}
+                            onChange={filter => onViewChange({ filter })}
+                        />
+                        {data.searchable && (
+                            <PriceEditorSearchBox value={search.q} onChange={q => onViewChange({ q })} />
+                        )}
+                        {data.filtersPage && (
+                            <p className="text-sm text-muted-foreground">
+                                <Trans>
+                                    Filters cover this page only. Narrow the selection to filter everything.
+                                </Trans>
+                            </p>
+                        )}
+                    </div>
                 </CardHeader>
                 {data.noColumns ? (
                     <CardContent>
@@ -454,6 +501,19 @@ export function PriceEditor({
                             title={<Trans>No price lists to compare</Trans>}
                             description={<Trans>Add the price lists whose prices you want to see.</Trans>}
                         />
+                    </CardContent>
+                ) : !variants.length && data.narrowed ? (
+                    <CardContent>
+                        <EmptyState size="sm" icon={<SearchX />} title={<Trans>No variants match</Trans>}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onViewChange({ filter: undefined, q: undefined })}
+                            >
+                                <Trans>Clear filters</Trans>
+                            </Button>
+                        </EmptyState>
                     </CardContent>
                 ) : !variants.length ? (
                     <CardContent>
@@ -773,4 +833,56 @@ function CellDescription({
         case 'loading':
             return t`Loading the prices of this list…`;
     }
+}
+
+/**
+ * The rows the grid shows: all, those missing a price, those whose own price replaces a shared
+ * default, those with drafts, or those with errors. Errors shows only while there are any.
+ */
+function RowFilter({
+    filter,
+    changed,
+    errors,
+    onChange,
+}: Readonly<{
+    filter: PriceEditorFilter | undefined;
+    changed: number;
+    errors: number;
+    onChange: (filter: PriceEditorFilter | undefined) => void;
+}>) {
+    const { t } = useLingui();
+    return (
+        <ToggleGroup
+            variant="outline"
+            size="sm"
+            aria-label={t`Show rows`}
+            value={[filter ?? 'all']}
+            onValueChange={values => {
+                // Keep one item pressed: a click on the pressed item clears the group.
+                if (values.length > 0) {
+                    onChange(values[0] === 'all' ? undefined : (values[0] as PriceEditorFilter));
+                }
+            }}
+        >
+            <ToggleGroupItem value="all">
+                <Trans>All</Trans>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="missing">
+                <Trans>Missing</Trans>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="overrides">
+                <Trans>Overrides</Trans>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="changed">
+                <Trans>Changed</Trans>
+                <CountBadge count={changed} />
+            </ToggleGroupItem>
+            {(errors > 0 || filter === 'errors') && (
+                <ToggleGroupItem value="errors">
+                    <Trans>Errors</Trans>
+                    <CountBadge count={errors} tone="critical" />
+                </ToggleGroupItem>
+            )}
+        </ToggleGroup>
+    );
 }
