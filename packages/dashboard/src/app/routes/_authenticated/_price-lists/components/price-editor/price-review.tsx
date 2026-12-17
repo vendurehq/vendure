@@ -409,8 +409,8 @@ function After({ row, lists }: Readonly<{ row: ReviewRowState; lists: Lists }>) 
     const proposed = row.result.proposed ?? row.result.current;
     let note: ReactNode;
     if (outcome.kind === 'otherListWins') {
-        const id = outcome.priceListId;
-        const name = lists.get(id)?.name ?? t`Price list ${id}`;
+        // The same words as an unnamed source, so a list without a name reads the same everywhere.
+        const name = lists.get(outcome.priceListId)?.name ?? t`Price list ${outcome.priceListId}`;
         note = <Trans>Unchanged: {name} wins</Trans>;
     } else if (outcome.kind === 'unchanged') {
         note = <Trans>Unchanged</Trans>;
