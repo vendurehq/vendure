@@ -44,7 +44,8 @@ export function CustomerGroupSelector(props: CustomerGroupSelectorProps) {
     const scopedApi = useScopedApi();
     const scopeKey = useLocalScope()?.queryKey;
     const { data: groups, isLoading } = useQuery({
-        queryKey: ['customerGroups', scopeKey],
+        // Not `['customerGroups', id]`, the key of one group in `CustomerGroupInput`
+        queryKey: ['customerGroups', 'list', scopeKey],
         queryFn: () =>
             scopedApi.query(customerGroupsDocument, {
                 options: {

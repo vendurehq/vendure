@@ -125,10 +125,13 @@ function OrderList() {
                 state: {
                     cell: OrderStateCell,
                 },
+                // Both links open the order or customer in the order's Store, also with the Store column hidden
                 code: {
+                    meta: { dependencies: ['storeId'] },
                     cell: OrderCodeCell,
                 },
                 customer: {
+                    meta: { dependencies: ['storeId'] },
                     cell: CustomerCell,
                 },
                 storeId: {

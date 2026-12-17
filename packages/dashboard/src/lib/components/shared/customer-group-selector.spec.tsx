@@ -45,7 +45,7 @@ describe('CustomerGroupSelector', () => {
                 .getQueryCache()
                 .findAll()
                 .map(query => query.queryKey),
-        ).toEqual([['customerGroups', 'local-scope:STORE:2::']]);
+        ).toEqual([['customerGroups', 'list', 'local-scope:STORE:2::']]);
         act(() => root.unmount());
     });
 });

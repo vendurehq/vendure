@@ -27,6 +27,8 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
         <PaginatedListDataTable
             title={title}
             listQuery={customerOrderListDocument}
+            // The customer is a query variable, which the default key leaves out
+            transformQueryKey={key => [...key, customerId]}
             transformVariables={variables => {
                 return {
                     ...variables,
@@ -40,7 +42,7 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
                 type: false,
                 currencyCode: false,
                 total: false,
-                // Read for the order links. On a page in one Store, every order is in that Store.
+                // On a page in one Store, every order is in that Store
                 storeId: false,
             }}
             customizeColumns={{
@@ -72,8 +74,10 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
                     header: () => t`State`,
                     cell: OrderStateCell,
                 },
+                // The link opens the order in its Store, also with the Store column hidden
                 code: {
                     header: () => t`Code`,
+                    meta: { dependencies: ['storeId'] },
                     cell: OrderCodeCell,
                 },
                 storeId: {
