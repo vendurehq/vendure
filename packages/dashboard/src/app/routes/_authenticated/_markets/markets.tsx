@@ -7,6 +7,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
 import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
 import { SettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
@@ -96,6 +97,10 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
                             })
                         }
                     />
+                </ActionBarItem>
+            ) : settingsStore.storeId ? (
+                <ActionBarItem itemId="store-label">
+                    <SettingsStoreLabel storeId={settingsStore.storeId} />
                 </ActionBarItem>
             ) : null}
             <ActionBarItem itemId="create-button" requiresPermission={['CreateSettings', 'CreateMarket']}>

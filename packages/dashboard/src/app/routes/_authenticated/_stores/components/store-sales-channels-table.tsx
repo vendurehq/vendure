@@ -58,7 +58,7 @@ export function StoreSalesChannelsTable({
                                             <Link
                                                 to="/sales-channels/$id"
                                                 params={{ id: channel.id }}
-                                                // The sales channel page works in the Store's scope
+                                                // The sales channel page reads the channel in its Store
                                                 search={{ variantId, storeId }}
                                                 preload={false}
                                             />

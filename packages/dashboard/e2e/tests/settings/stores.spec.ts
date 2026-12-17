@@ -256,16 +256,17 @@ test.describe('Store settings with the Dashboard on another Store', () => {
             await expect(
                 page.getByTestId('store-sales-channels').getByRole('link', { name: storeCode }),
             ).toBeVisible();
-            await expect(page.getByText('Switch to this Store to view its settings.')).toHaveCount(0);
+            // The price lists page works in the Dashboard's Store
+            await expect(markets.getByRole('link', { name: 'Price lists' })).toHaveCount(0);
 
-            // The price check runs in the Store too
+            // The price check checks the Store of the page
             const check = page.waitForRequest(
                 request =>
                     request.url().includes('/admin-api') &&
                     (request.postData() ?? '').includes('storeReadiness'),
             );
             await markets.getByRole('button', { name: 'Check for missing prices' }).click();
-            expect((await check).headers()['vendure-store']).toBe(storeId);
+            expect((await check).postDataJSON().variables.storeIds).toEqual([storeId]);
             await markets.scrollIntoViewIfNeeded();
             await saveScreenshot(page, 'oss-2005-7-store-in-other-store');
 
@@ -273,6 +274,52 @@ test.describe('Store settings with the Dashboard on another Store', () => {
             await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?storeId=${storeId}$`));
             await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
         });
+    });
+
+    // An administrator of two Stores, without a global role assignment, works in each of them
+    test("should open the other store's markets for an administrator of both stores", async ({ browser }) => {
+        const permissions = ['ReadStore', 'ReadSettings', 'ReadMarket', 'CreateSettings', 'CreateMarket'];
+        const roleId = await fixtures.createRole({
+            code: `two-store-settings-${Date.now()}`,
+            description: 'Two Store settings',
+            permissions,
+        });
+        const name = `two-store-admin-${Date.now()}`;
+        await fixtures.createAdministrator(name, [
+            { roleId, scope: { kind: 'STORE', storeId: defaultStoreId } },
+            { roleId, scope: { kind: 'STORE', storeId } },
+        ]);
+        const { page, close } = await fixtures.signIn(browser, `${name}@test.com`);
+        try {
+            await startInStore(page, defaultStoreId);
+            const marketsRequest = page.waitForRequest(
+                request =>
+                    request.url().includes('/admin-api') &&
+                    (request.postData() ?? '').includes('StoreSettingsMarkets'),
+            );
+            await detailPage(page).gotoExisting(storeId);
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+            expect((await marketsRequest).headers()['vendure-store']).toBe(storeId);
+            const markets = page.getByTestId('store-markets');
+            await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
+
+            // The Market page reads the Market in the Store of the page, not in the Dashboard's
+            await markets.getByRole('link', { name: storeCode }).click();
+            await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?storeId=${storeId}$`));
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+
+            // A new Market is created in the Store of the page, which the page names
+            await page.goBack();
+            await markets.getByRole('link', { name: 'Add market' }).click();
+            await expect(page).toHaveURL(new RegExp(`/markets/new\\?.*storeId=${storeId}`));
+            await expect(page.getByTestId('settings-store-label')).toContainText(storeCode, {
+                timeout: 10_000,
+            });
+            await expect(page.getByTestId('store-picker')).toHaveCount(0);
+            await saveScreenshot(page, 'oss-2005-7-new-market-in-store-of-page');
+        } finally {
+            await close();
+        }
     });
 });
 

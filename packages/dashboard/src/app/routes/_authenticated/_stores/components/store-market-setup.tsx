@@ -6,6 +6,7 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -13,6 +14,7 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { ChevronDown, Globe, LockKeyhole, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { isStoreInScope } from '../../../../common/settings-store/settings-store.js';
 import { missingPricesLink } from '../../_markets/utils/missing-prices.js';
 import { storeReadinessDocument } from '../../components/setup-checklist.js';
 import type { useStoreMarkets, useStoreSalesChannels } from '../hooks/use-store-settings-lists.js';
@@ -34,13 +36,7 @@ export function StoreSettingsList({
         return <LoadingState rows={2} />;
     }
     if (!list.canRead) {
-        return (
-            <EmptyState
-                size="sm"
-                icon={<LockKeyhole />}
-                title={list.inScope ? restricted : <Trans>Switch to this Store to view its settings.</Trans>}
-            />
-        );
+        return <EmptyState size="sm" icon={<LockKeyhole />} title={restricted} />;
     }
     if (list.error || (!list.hasMore && !list.fetching && !list.complete)) {
         return <ErrorState size="sm" icon={<TriangleAlert />} title={failed} onRetry={list.retry} />;
@@ -116,11 +112,21 @@ export function ReturnToVariant({ variantId }: Readonly<{ variantId?: string }>)
 
 // A readiness check also simulates orders. Run it on request for this Store only.
 // A price gap of a Market links to the exact variants that miss its price.
-export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
+export function StorePriceCoverage({
+    storeId,
+    dashboardScope,
+}: Readonly<{
+    storeId: string;
+    /** The Dashboard's scope, which the price lists and missing prices pages work in. */
+    dashboardScope: DashboardScope | undefined;
+}>) {
     const { hasPermissions } = usePermissions();
     const { scope } = useScope();
-    // The Store page's scope: the Store it shows
+    // The block's scope, which reads the Store's Markets: see `StoreScope`
     const scopedApi = useScopedApi();
+    // The price lists and missing prices pages take no Store, so their links show only where the
+    // Dashboard's scope covers this Store
+    const canOpenPricePages = isStoreInScope(dashboardScope, storeId);
     const allowed = hasPermissions(['ReadSettings']);
     const check = useQuery({
         queryKey: ['storePriceCoverage', storeId, scope, allowed],
@@ -140,11 +146,13 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
     return (
         <>
             <div className="flex flex-wrap items-center gap-3 text-sm">
-                <PermissionGuard requires={['ReadPriceList', 'ReadCatalog']}>
-                    <TextLink render={<Link to="/price-lists" />}>
-                        <Trans>Price lists</Trans>
-                    </TextLink>
-                </PermissionGuard>
+                {canOpenPricePages && (
+                    <PermissionGuard requires={['ReadPriceList', 'ReadCatalog']}>
+                        <TextLink render={<Link to="/price-lists" />}>
+                            <Trans>Price lists</Trans>
+                        </TextLink>
+                    </PermissionGuard>
+                )}
                 {canCheck ? (
                     <Button
                         type="button"
@@ -177,7 +185,7 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
                                     {storeGaps.map(finding => (
                                         <p key={finding.message}>
                                             <span dir="auto">{finding.message}</span>
-                                            {finding.missingPrices && (
+                                            {finding.missingPrices && canOpenPricePages && (
                                                 <PermissionGuard requires={['ReadCatalog', 'ReadProduct']}>
                                                     {' '}
                                                     <TextLink

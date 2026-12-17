@@ -23,6 +23,7 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -88,6 +89,8 @@ function StoreDetailPage() {
     const isMobile = useIsMobile();
     const { variantId } = Route.useSearch();
     const { hasPermissions } = usePermissions();
+    // The Dashboard's scope, which the pages that the Markets block links to work in
+    const { scope: dashboardScope } = useScope();
     const { t } = useLingui();
     const { form, submitHandler, entity, isPending, creatingNewEntity, canChangePool } = useStoreDetail(
         params.id,
@@ -340,11 +343,12 @@ function StoreDetailPage() {
                 {entity ? (
                     <>
                         <PageBlock column="main" blockId="store-markets" title={<Trans>Markets</Trans>}>
-                            <StoreScope storeId={entity.id}>
+                            <StoreScope storeId={entity.id} record="Market">
                                 <StoreMarketsTable
                                     storeId={entity.id}
                                     defaultMarketId={entity.defaultMarket.id}
                                     variantId={variantId}
+                                    dashboardScope={dashboardScope}
                                 />
                             </StoreScope>
                         </PageBlock>
@@ -358,7 +362,7 @@ function StoreDetailPage() {
                                 </Trans>
                             }
                         >
-                            <StoreScope storeId={entity.id}>
+                            <StoreScope storeId={entity.id} record="SalesChannel">
                                 <StoreSalesChannelsTable
                                     storeId={entity.id}
                                     defaultMarket={entity.defaultMarket}
@@ -371,7 +375,7 @@ function StoreDetailPage() {
                             blockId="store-default-market"
                             title={<Trans>Default market</Trans>}
                         >
-                            <StoreScope storeId={entity.id}>
+                            <StoreScope storeId={entity.id} record="Market">
                                 <StoreDefaultMarket
                                     storeId={entity.id}
                                     market={entity.defaultMarket}

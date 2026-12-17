@@ -13,6 +13,7 @@ describe('resolveSettingsStore', () => {
         resolveSettingsStore({
             scope: undefined,
             canUseGlobal: false,
+            coverage: { global: false, storeIds: ['1'], sellerIds: [] },
             isLoading: false,
             pickedStoreId: undefined,
             firstStoreId: '1',
@@ -33,6 +34,19 @@ describe('resolveSettingsStore', () => {
             storeId: undefined,
             ready: true,
         });
+    });
+
+    // OSS-2005 — the page of a Store links to its Markets and sales channels with the Store
+    it('uses a picked Store which an administrator of several Stores covers, without a picker', () => {
+        const coverage = { global: false, storeIds: ['1', '2'], sellerIds: [] };
+        expect(resolve({ scope: { kind: 'STORE', storeId: '1' }, coverage, pickedStoreId: '2' })).toEqual({
+            needsStore: false,
+            storeId: '2',
+            ready: true,
+        });
+        expect(
+            resolve({ scope: { kind: 'STORE', storeId: '1' }, coverage, pickedStoreId: '3' }).storeId,
+        ).toBe(undefined);
     });
 
     it('is not ready before the scope is chosen', () => {
@@ -124,8 +138,19 @@ describe('getSettingsPageScope', () => {
         expect(pageScope(['ReadSettings'], [], undefined)).toBeUndefined();
     });
 
-    it("leaves an administrator without a global role assignment in the Dashboard's scope", () => {
-        expect(pageScope([], [{ storeId: '3', permissions: FULL_SETTINGS }], '3')).toBeUndefined();
+    // OSS-2005 — the page of a Store links to its Markets and sales channels with the Store
+    it('runs the page of an administrator of several Stores in the scope of the Store in the URL', () => {
+        const stores = [
+            { storeId: '3', permissions: FULL_SETTINGS },
+            { storeId: '4', permissions: FULL_SETTINGS },
+        ];
+        expect(pageScope([], stores, '4')).toEqual({ kind: 'STORE', storeId: '4' });
+    });
+
+    it("leaves an administrator without a global role assignment in the Dashboard's scope for another Store", () => {
+        const stores = [{ storeId: '3', permissions: FULL_SETTINGS }];
+        expect(pageScope([], stores, '5')).toBeUndefined();
+        expect(pageScope([], stores, undefined)).toBeUndefined();
     });
 });
 
