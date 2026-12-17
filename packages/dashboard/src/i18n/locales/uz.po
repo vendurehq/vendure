@@ -944,7 +944,7 @@ msgid "Select facet values"
 msgstr "Faset qiymatlarini tanlang"
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Scheduled for {0}"
 msgstr "{0} sanasiga rejalashtirilgan"
 
@@ -2475,7 +2475,7 @@ msgstr "Yangi soliq stavkasi"
 msgid "Payment transitioned"
 msgstr "To'lov o'tkazildi"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Excludes tax"
 msgstr "Soliqsiz"
 
@@ -3559,8 +3559,8 @@ msgstr ""
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -4739,7 +4739,6 @@ msgid "Delete this item?"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to delete the price"
 msgstr "Narxni o‘chirib bo‘lmadi"
 
@@ -5019,7 +5018,7 @@ msgstr "Yangi mahsulot"
 msgid "New asset"
 msgstr "Yangi asset"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
 msgstr "Bozorning soliq sozlamasidan foydalanadi"
 
@@ -5597,7 +5596,7 @@ msgstr ""
 msgid "This tier already exists. Choose another quantity."
 msgstr "Bu pog‘ona allaqachon mavjud. Boshqa miqdor tanlang."
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Includes tax"
 msgstr "Soliq bilan"
 
@@ -6961,7 +6960,7 @@ msgstr "Jami soliq"
 msgid "Draft order status"
 msgstr "Qoralama buyurtma holati"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "Muddati tugagan"
 
@@ -7081,6 +7080,10 @@ msgstr ""
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "Sotuvchini tanlang"
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Another price in this save failed."
+msgstr "Ushbu saqlashdagi boshqa narx saqlanmadi."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."

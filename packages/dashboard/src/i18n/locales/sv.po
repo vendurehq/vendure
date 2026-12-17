@@ -962,7 +962,7 @@ msgid "Select facet values"
 msgstr "Välj facettvärden"
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Scheduled for {0}"
 msgstr "Schemalagd till {0}"
 
@@ -2499,7 +2499,7 @@ msgstr "Ny skattesats"
 msgid "Payment transitioned"
 msgstr "Betalning övergick"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Excludes tax"
 msgstr "Exklusive skatt"
 
@@ -3601,8 +3601,8 @@ msgstr ""
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -4788,7 +4788,6 @@ msgid "Delete this item?"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to delete the price"
 msgstr "Kunde inte ta bort priset"
 
@@ -5074,7 +5073,7 @@ msgstr "Ny produkt"
 msgid "New asset"
 msgstr "Ny tillgång"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
 msgstr "Använder marknadens skatteinställning"
 
@@ -5662,7 +5661,7 @@ msgstr ""
 msgid "This tier already exists. Choose another quantity."
 msgstr "Det här prissteget finns redan. Välj ett annat antal."
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Includes tax"
 msgstr "Inklusive skatt"
 
@@ -7035,7 +7034,7 @@ msgstr "Totalt skatt"
 msgid "Draft order status"
 msgstr "Utkastbeställningsstatus"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "Har löpt ut"
 
@@ -7158,6 +7157,10 @@ msgstr ""
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "Välj säljare"
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Another price in this save failed."
+msgstr "Ett annat pris i den här sparningen kunde inte sparas."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
