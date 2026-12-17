@@ -496,3 +496,18 @@ describe('writeAgentFiles()', () => {
         expect(fs.existsSync(none)).toBe(false);
     });
 });
+
+describe('the design-system skills', () => {
+    // prepare-assets.cjs copies them from create's own @vendure-io/ui, so they describe the
+    // components of that version. They must be the components the Dashboard exports.
+    it('come from the @vendure-io/ui version the Dashboard uses', () => {
+        const uiVersion = (pkg: string) => {
+            const json = JSON.parse(
+                fs.readFileSync(path.join(import.meta.dirname, `../../${pkg}/package.json`), 'utf-8'),
+            );
+            return json.dependencies?.['@vendure-io/ui'] ?? json.devDependencies?.['@vendure-io/ui'];
+        };
+        expect(uiVersion('create')).toBeDefined();
+        expect(uiVersion('create')).toBe(uiVersion('dashboard'));
+    });
+});
