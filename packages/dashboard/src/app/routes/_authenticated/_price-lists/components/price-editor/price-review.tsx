@@ -115,7 +115,7 @@ export function PriceReview({
                         <DrawerTitle>{title}</DrawerTitle>
                         <DrawerDescription render={<div />}>{description}</DrawerDescription>
                     </DrawerHeader>
-                    <div className="min-h-0 flex-1 overflow-y-auto px-4">{body}</div>
+                    <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2">{body}</div>
                     <DrawerFooter>{actions}</DrawerFooter>
                 </DrawerContent>
             </Drawer>
@@ -313,16 +313,17 @@ function ReviewTable({
     storeNames,
 }: Readonly<{ rows: ReviewRowState[]; lists: Lists; storeNames: boolean }>) {
     return (
-        <Table>
+        // Fixed widths line up the columns of every variant's table.
+        <Table className="table-fixed">
             <TableHeader>
                 <TableRow>
-                    <TableHead>
+                    <TableHead className="w-1/5">
                         <Trans>Market</Trans>
                     </TableHead>
-                    <TableHead>
+                    <TableHead className="w-2/5">
                         <Trans>Now</Trans>
                     </TableHead>
-                    <TableHead>
+                    <TableHead className="w-2/5">
                         <Trans>After saving</Trans>
                     </TableHead>
                 </TableRow>
@@ -330,7 +331,9 @@ function ReviewTable({
             <TableBody>
                 {rows.map(row => (
                     <TableRow key={row.key} {...rowAttributes(row)}>
-                        <TableCell className="align-top font-medium">{marketName(row, storeNames)}</TableCell>
+                        <TableCell className="align-top font-medium whitespace-normal break-words">
+                            {marketName(row, storeNames)}
+                        </TableCell>
                         {row.result ? (
                             <>
                                 <TableCell className="align-top whitespace-normal">
