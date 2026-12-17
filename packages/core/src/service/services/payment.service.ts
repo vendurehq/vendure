@@ -37,7 +37,6 @@ import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { PaymentStateMachine } from '../helpers/payment-state-machine/payment-state-machine';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
-import { getLineRefundAmount } from '../helpers/utils/get-line-refund-amount';
 import { assertOrderIsInChannel } from '../helpers/utils/order-utils';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 
@@ -752,21 +751,16 @@ export class PaymentService {
             where: { id: In(inputs.map(input => input.orderLineId)) },
             relations: { cancellationLines: true },
         });
-        // Lines with a quote or absolute tax amounts are refunded from their recorded values.
-        const quotedIds = lines
-            .filter(line => line.getRefundPriceParts().length > 0)
-            .map(line => line.id);
-        const previousRefunds = quotedIds.length
+        const previousRefunds = lines.length
             ? await this.connection.getRepository(ctx, RefundLine).find({
-                  where: { orderLineId: In(quotedIds), refund: { state: Not('Failed') } },
+                  where: { orderLineId: In(lines.map(line => line.id)), refund: { state: Not('Failed') } },
               })
             : [];
         let total = 0;
         for (const line of lines) {
             if (includeUnplacedLines || line.orderPlacedQuantity > 0) {
                 const refunded = previousRefunds.filter(refund => idsAreEqual(refund.orderLineId, line.id));
-                total += getLineRefundAmount(
-                    line,
+                total += line.getRefundAmountForUnits(
                     quantities.get(String(line.id)) ?? 0,
                     summate(refunded, 'quantity'),
                 );

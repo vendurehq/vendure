@@ -380,31 +380,82 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         return this.getPrice(true, this.quantity, 'all');
     }
 
-    /**
-     * @description
-     * The tax-inclusive value of this line in refund order: each earlier cancellation at the value it
-     * was recorded with, followed by the remaining units at their current price. Refunds of these
-     * parts add up to exactly what was paid. Returns an empty array for lines that have neither a
-     * quote from `calculateLinePrices` nor absolute tax amounts, whose refunds use
-     * `proratedUnitPriceWithTax`. Requires the `cancellationLines` relation.
-     *
-     * @internal
-     */
-    getRefundPriceParts(): Array<{ priceWithTax: number; quantity: number }> {
-        if (!this.isQuoted() && !hasTaxAmounts(this.taxLines)) {
+    /** @internal */
+    getRefundAmountForUnits(quantity: number, alreadyRefunded: number): number {
+        const parts = this.getRefundParts();
+        if (!parts.length) {
+            return this.proratedUnitPriceWithTax * quantity;
+        }
+        let amount = 0;
+        for (const part of parts) {
+            const skip = Math.min(part.quantity, alreadyRefunded);
+            alreadyRefunded -= skip;
+            const remaining = part.quantity - skip;
+            const take = Math.min(remaining, quantity);
+            if (take > 0) {
+                amount += part.priceWithTaxOf(remaining) - part.priceWithTaxOf(remaining - take);
+                quantity -= take;
+                if (quantity === 0) break;
+            }
+        }
+        return amount;
+    }
+
+    /** @internal */
+    cancelUnits(quantity: number): { price: number; priceWithTax: number; pricedExactly: boolean } {
+        const priceBefore = this.proratedLinePrice;
+        const priceWithTaxBefore = this.proratedLinePriceWithTax;
+        const pricedExactly = this.isPricedExactly();
+        this.setQuantityRescalingAdjustments(this.quantity - quantity);
+        return {
+            price: priceBefore - this.proratedLinePrice,
+            priceWithTax: priceWithTaxBefore - this.proratedLinePriceWithTax,
+            pricedExactly,
+        };
+    }
+
+    private getRefundParts(): Array<{ quantity: number; priceWithTaxOf(units: number): number }> {
+        const cancellationLines = this.cancellationLines ?? [];
+        const pricedExactly = this.isPricedExactly();
+        if (!pricedExactly && !cancellationLines.some(cancellationLine => cancellationLine.pricedExactly)) {
             return [];
         }
-        const parts = (this.cancellationLines ?? [])
+        const atUnitPrice = (units: number) => this.proratedUnitPriceWithTax * units;
+        const parts = cancellationLines
             .slice()
             .sort(
                 (a, b) =>
                     a.createdAt.getTime() - b.createdAt.getTime() || String(a.id).localeCompare(String(b.id)),
             )
-            .map(({ priceWithTax, quantity }) => ({ priceWithTax, quantity }));
+            .map(cancellationLine => ({
+                quantity: cancellationLine.quantity,
+                priceWithTaxOf:
+                    cancellationLine.pricedExactly || pricedExactly
+                        ? atRecordedPrice(cancellationLine)
+                        : atUnitPrice,
+            }));
         if (this.quantity > 0) {
-            parts.push({ priceWithTax: this.proratedLinePriceWithTax, quantity: this.quantity });
+            parts.push({
+                quantity: this.quantity,
+                priceWithTaxOf: pricedExactly
+                    ? (units: number) => this.proratedLinePriceWithTaxAt(units)
+                    : atUnitPrice,
+            });
         }
         return parts;
+    }
+
+    private isPricedExactly(): boolean {
+        return this.isQuoted() || hasTaxAmounts(this.taxLines);
+    }
+
+    private proratedLinePriceWithTaxAt(quantity: number): number {
+        if (quantity === this.quantity) {
+            return this.proratedLinePriceWithTax;
+        }
+        const copy = new OrderLine(this);
+        copy.setQuantityRescalingAdjustments(quantity);
+        return copy.proratedLinePriceWithTax;
     }
 
     @Calculated()
@@ -648,4 +699,11 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         // case, and 1 keeps a future caller that forgets from producing NaN (cf. #5101).
         return basis === 0 ? 1 : basis;
     }
+}
+
+function atRecordedPrice(cancellationLine: CancellationLine): (units: number) => number {
+    // Bigint money columns support totals up to Number.MAX_SAFE_INTEGER.
+    const divisor = BigInt(cancellationLine.quantity);
+    return units =>
+        Number((BigInt(cancellationLine.priceWithTax) * BigInt(units) + divisor / BigInt(2)) / divisor);
 }

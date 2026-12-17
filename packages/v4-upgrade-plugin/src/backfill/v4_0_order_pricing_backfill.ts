@@ -794,7 +794,7 @@ class ChunkRunner {
                 taxLines: json<StoredTaxLine[]>(sc.taxLines),
             });
         }
-        // Ordered as `OrderLine.getRefundPriceParts()` orders them, so the split matches.
+        // Ordered as `OrderLine.getRefundAmountForUnits()` orders them, so the split matches.
         const byTime = (metadata: BackfillTables['order']) => (a: any, b: any) =>
             (t.date(metadata, 'createdAt', a.createdAt)?.getTime() ?? 0) -
                 (t.date(metadata, 'createdAt', b.createdAt)?.getTime() ?? 0) || compareIds(a.id, b.id);

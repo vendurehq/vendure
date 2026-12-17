@@ -361,9 +361,7 @@ export class OrderModifier {
                 // A partial cancellation bypasses `OrderCalculator` recalculation entirely, so the
                 // `PROMOTION` adjustments are rescaled here to preserve the invariant that they are
                 // stored scaled to the current quantity.
-                const priceBefore = orderLine.proratedLinePrice;
-                const priceWithTaxBefore = orderLine.proratedLinePriceWithTax;
-                orderLine.setQuantityRescalingAdjustments(orderLine.quantity - line.quantity);
+                const cancelledValue = orderLine.cancelUnits(line.quantity);
                 if (line.quantity > 0) {
                     // Records what the cancelled units were worth, so that their refund does not
                     // change if the remaining units are repriced later.
@@ -371,8 +369,7 @@ export class OrderModifier {
                         new CancellationLine({
                             orderLineId: orderLine.id,
                             quantity: line.quantity,
-                            price: priceBefore - orderLine.proratedLinePrice,
-                            priceWithTax: priceWithTaxBefore - orderLine.proratedLinePriceWithTax,
+                            ...cancelledValue,
                         }),
                     );
                 }
