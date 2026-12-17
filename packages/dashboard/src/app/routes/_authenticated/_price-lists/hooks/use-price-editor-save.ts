@@ -9,7 +9,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
 import { isStaleFailure } from '../../_product-variants/components/market-price/market-price.js';
-import { priceTarget, readOf, type EntryRead } from '../../_product-variants/utils/variant-prices.js';
+import {
+    PRICE_LIST_PERMISSIONS,
+    priceTarget,
+    readOf,
+    type EntryRead,
+} from '../../_product-variants/utils/variant-prices.js';
 import {
     priceEditorVariantsDocument,
     validatePriceEditorChangesDocument,
@@ -31,8 +36,6 @@ import { failedCells, saveParts, type SaveFailure } from '../utils/price-editor-
 
 import { ENTRIES_PER_VARIANT } from './use-price-editor-data.js';
 import type { VariantPriceList } from './use-variant-price-lists.js';
-
-const LIST_PERMISSIONS = ['UpdateCatalog', 'UpdatePriceList'];
 
 /** Why a cell was not saved. `stale`: someone else changed its entry since it was read. */
 export interface CellFailure {
@@ -67,8 +70,8 @@ export function usePriceEditorSave(scope: DashboardScope | undefined, readHeader
     const queryClient = useQueryClient();
     const { hasGlobalPermissions, hasPermissions } = usePermissions();
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
-    const globalLists = hasGlobalPermissions(LIST_PERMISSIONS);
-    const updateLists = hasPermissions(LIST_PERMISSIONS);
+    const globalLists = hasGlobalPermissions(PRICE_LIST_PERMISSIONS);
+    const updateLists = hasPermissions(PRICE_LIST_PERMISSIONS);
     const [{ state, failures }, setEditor] = useState<{
         state: DraftState;
         failures: ReadonlyMap<string, CellFailure>;

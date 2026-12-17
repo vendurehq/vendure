@@ -138,6 +138,9 @@ export function readableList(list: VariantPriceList, scope: DashboardScope | und
     );
 }
 
+/** The permissions that let a role change price lists and their entries. */
+export const PRICE_LIST_PERMISSIONS = ['UpdateCatalog', 'UpdatePriceList'];
+
 export interface PriceAccess {
     product: PriceListOwner | null | undefined;
     scope: DashboardScope | undefined;

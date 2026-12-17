@@ -27,6 +27,8 @@ import { createFileRoute, useBlocker } from '@tanstack/react-router';
 import { LockKeyhole, PackageSearch, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useMemo } from 'react';
 
+import { PRICE_LIST_PERMISSIONS } from '../_product-variants/utils/variant-prices.js';
+
 import { PriceEditor } from './components/price-editor/price-editor.js';
 import { usePriceEditorData } from './hooks/use-price-editor-data.js';
 import { usePriceEditorSave, type PriceEditorSave } from './hooks/use-price-editor-save.js';
@@ -39,7 +41,6 @@ import {
 } from './utils/price-editor-search.js';
 
 const pageId = 'price-editor';
-const LIST_PERMISSIONS = ['UpdateCatalog', 'UpdatePriceList'];
 
 export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/edit-prices')({
     component: PriceEditorPage,
@@ -77,10 +78,10 @@ function PriceEditorPage() {
         <Page pageId={pageId}>
             <PageTitle>{canEdit ? <Trans>Edit prices</Trans> : <Trans>Compare prices</Trans>}</PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="undo-redo" requiresPermission={LIST_PERMISSIONS}>
+                <ActionBarItem itemId="undo-redo" requiresPermission={PRICE_LIST_PERMISSIONS}>
                     {ready && <UndoRedo editor={editor} />}
                 </ActionBarItem>
-                <ActionBarItem itemId="save-button" requiresPermission={LIST_PERMISSIONS}>
+                <ActionBarItem itemId="save-button" requiresPermission={PRICE_LIST_PERMISSIONS}>
                     {ready && <SaveButton editor={editor} />}
                 </ActionBarItem>
             </PageActionBar>
