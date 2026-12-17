@@ -23,6 +23,7 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -36,6 +37,7 @@ import { CustomerPoolSelector } from './components/customer-pool-selector.js';
 import { StoreDefaultMarket } from './components/store-default-market.js';
 import { StoreMarketsTable } from './components/store-markets-table.js';
 import { StoreSalesChannelsTable } from './components/store-sales-channels-table.js';
+import { StoreScope } from './components/store-scope.js';
 import { STORE_DETAIL_PAGE_ID, useStoreDetail } from './hooks/use-store-detail.js';
 import { storeDetailDocument } from './stores.graphql.js';
 import { validateSetupSearch } from './utils/market-setup.js';
@@ -87,6 +89,8 @@ function StoreDetailPage() {
     const isMobile = useIsMobile();
     const { variantId } = Route.useSearch();
     const { hasPermissions } = usePermissions();
+    // The Dashboard's scope, which the pages that the Markets block links to work in
+    const { scope: dashboardScope } = useScope();
     const { t } = useLingui();
     const { form, submitHandler, entity, isPending, creatingNewEntity, canChangePool } = useStoreDetail(
         params.id,
@@ -339,11 +343,14 @@ function StoreDetailPage() {
                 {entity ? (
                     <>
                         <PageBlock column="main" blockId="store-markets" title={<Trans>Markets</Trans>}>
-                            <StoreMarketsTable
-                                storeId={entity.id}
-                                defaultMarketId={entity.defaultMarket.id}
-                                variantId={variantId}
-                            />
+                            <StoreScope storeId={entity.id} record="Market">
+                                <StoreMarketsTable
+                                    storeId={entity.id}
+                                    defaultMarketId={entity.defaultMarket.id}
+                                    variantId={variantId}
+                                    dashboardScope={dashboardScope}
+                                />
+                            </StoreScope>
                         </PageBlock>
                         <PageBlock
                             column="main"
@@ -355,22 +362,26 @@ function StoreDetailPage() {
                                 </Trans>
                             }
                         >
-                            <StoreSalesChannelsTable
-                                storeId={entity.id}
-                                defaultMarket={entity.defaultMarket}
-                                variantId={variantId}
-                            />
+                            <StoreScope storeId={entity.id} record="SalesChannel">
+                                <StoreSalesChannelsTable
+                                    storeId={entity.id}
+                                    defaultMarket={entity.defaultMarket}
+                                    variantId={variantId}
+                                />
+                            </StoreScope>
                         </PageBlock>
                         <PageBlock
                             column="side"
                             blockId="store-default-market"
                             title={<Trans>Default market</Trans>}
                         >
-                            <StoreDefaultMarket
-                                storeId={entity.id}
-                                market={entity.defaultMarket}
-                                variantId={variantId}
-                            />
+                            <StoreScope storeId={entity.id} record="Market">
+                                <StoreDefaultMarket
+                                    storeId={entity.id}
+                                    market={entity.defaultMarket}
+                                    variantId={variantId}
+                                />
+                            </StoreScope>
                         </PageBlock>
                     </>
                 ) : null}

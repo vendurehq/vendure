@@ -28,6 +28,7 @@ import {
     CountryMultiSelector,
     StockLocationMultiSelector,
 } from '../../../common/relation-multi-selectors.js';
+import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
 import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
 import {
     getSettingsPageScope,
@@ -269,14 +270,16 @@ function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore
                         />
                     </PageBlock>
                 ) : null}
-                {creatingNewEntity && (settingsStore.needsStore || variantId) ? (
+                {creatingNewEntity && (settingsStore.needsStore || settingsStore.storeId || variantId) ? (
                     <PageBlock column="side" blockId="market-store" title={<Trans>Store</Trans>}>
-                        {settingsStore.needsStore && (
+                        {settingsStore.needsStore ? (
                             <StorePicker
                                 value={settingsStore.storeId}
                                 onChange={storeId => navigate({ to: '.', search: { storeId, variantId } })}
                             />
-                        )}
+                        ) : settingsStore.storeId ? (
+                            <SettingsStoreLabel storeId={settingsStore.storeId} />
+                        ) : null}
                         <ReturnToVariant variantId={variantId} />
                     </PageBlock>
                 ) : null}

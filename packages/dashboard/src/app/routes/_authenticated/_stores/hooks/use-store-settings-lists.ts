@@ -53,7 +53,6 @@ function useStoreSettingsList<T extends { id: string }>(
         items,
         total,
         complete: query.isSuccess && !query.isFetching && items.length === total,
-        inScope,
         canRead,
         loading: !permissionsLoaded || !scope || (canRead && query.isPending),
         error: query.error,

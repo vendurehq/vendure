@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
     canUseGlobal: true,
     // The global role assignments of an administrator of all Stores
     global: ['ReadSettings', 'CreateSettings', 'UpdateSettings', 'DeleteSettings'],
+    // The Store role assignments
+    stores: [{ storeId: '3', permissions: ['UpdateMarket'] }],
     scope: { kind: 'STORE', storeId: '2' } as unknown,
     // The scope of the LocalScopeProvider around the page
     providerScope: 'no LocalScopeProvider' as unknown,
@@ -17,13 +19,18 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
         scope: mocks.scope,
         canUseGlobal: mocks.canUseGlobal,
+        coverage: {
+            global: mocks.global.length > 0,
+            storeIds: mocks.stores.map(store => store.storeId),
+            sellerIds: [],
+        },
         isLoading: false,
         stores: { items: [{ id: '1' }] },
     }),
 }));
 vi.mock('@/vdb/hooks/use-auth.js', () => ({
     useAuth: () => ({
-        scopes: { global: mocks.global, stores: [{ storeId: '3', permissions: ['UpdateMarket'] }] },
+        scopes: { global: mocks.global, stores: mocks.stores },
     }),
 }));
 vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
@@ -59,6 +66,7 @@ describe('SettingsStoreScope', () => {
     beforeEach(() => {
         mocks.canUseGlobal = true;
         mocks.global = ['ReadSettings', 'CreateSettings', 'UpdateSettings', 'DeleteSettings'];
+        mocks.stores = [{ storeId: '3', permissions: ['UpdateMarket'] }];
         mocks.scope = { kind: 'STORE', storeId: '2' };
         mocks.providerScope = 'no LocalScopeProvider';
     });
@@ -86,10 +94,24 @@ describe('SettingsStoreScope', () => {
         expect(mocks.providerScope).toBe('no LocalScopeProvider');
     });
 
-    it("keeps an administrator of one Store in the Dashboard's scope", () => {
+    it("keeps an administrator without a global role assignment in the Dashboard's scope for a Store they don't cover", () => {
         mocks.canUseGlobal = false;
         mocks.global = [];
-        expect(render('3')).toEqual({ needsStore: false, storeId: undefined, ready: true });
+        mocks.scope = { kind: 'STORE', storeId: '3' };
+        expect(render('5')).toEqual({ needsStore: false, storeId: undefined, ready: true });
         expect(mocks.providerScope).toBe('no LocalScopeProvider');
+    });
+
+    // The page of Store 3 links to its Markets while the Dashboard works in Store 4
+    it("runs the page of an administrator of several Stores in the picked Store's scope, without a picker", () => {
+        mocks.canUseGlobal = false;
+        mocks.global = [];
+        mocks.stores = [
+            { storeId: '3', permissions: ['ReadSettings', 'ReadMarket'] },
+            { storeId: '4', permissions: ['ReadSettings', 'ReadMarket'] },
+        ];
+        mocks.scope = { kind: 'STORE', storeId: '4' };
+        expect(render('3')).toEqual({ needsStore: false, storeId: '3', ready: true });
+        expect(mocks.providerScope).toEqual({ kind: 'STORE', storeId: '3' });
     });
 });
