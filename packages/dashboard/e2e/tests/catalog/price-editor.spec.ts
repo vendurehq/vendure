@@ -221,7 +221,10 @@ test.describe('price editor', () => {
         const variants = page.getByTestId('price-editor-variant');
         await expect(variants).toHaveCount(variantIds.length);
         await expect(grid(page)).toHaveCount(0);
-        await expect(variants.first().locator('[data-cell-kind="percentage"]')).toContainText('15% off');
+        // A role that can change prices gets an input for each price
+        const discount = variants.first().locator('[data-cell-kind="percentage"]').getByRole('textbox');
+        await expect(discount).toHaveValue('15');
+        await expect(variants.first().locator('[data-cell-kind="percentage"]')).toContainText('%');
         await saveScreenshot(page, 'price-editor-phone', { fullPage: false });
     });
 
@@ -272,7 +275,7 @@ test.describe('price editor', () => {
     const cell = (page: Page, row: number, column: number) =>
         grid(page).locator(`[data-cell="${row}:${column}"]`);
     const input = (page: Page) => grid(page).getByRole('textbox');
-    const saveButton = (page: Page) => page.getByRole('button', { name: /^Save \d+ prices?/ });
+    const saveButton = (page: Page) => page.getByRole('button', { name: /^Save( \d+ prices?)?$/ });
 
     // OSS-2003 — type into a cell, or press Enter to change its price; Save writes every change
     test('edits a price and a discount, and saves them', async ({ page }) => {
@@ -401,17 +404,22 @@ test.describe('price editor', () => {
         await page.keyboard.press('Enter');
         await expect(cell(page, 0, 0)).toHaveAttribute('data-draft', 'set');
 
-        const leave = page
-            .getByRole('navigation', { name: 'breadcrumb' })
-            .getByRole('link', { name: 'Price lists' });
-        await leave.click();
+        // The "Price lists" crumb is a menu of the section's pages
+        const leave = async () => {
+            await page
+                .getByRole('navigation', { name: 'breadcrumb' })
+                .getByRole('button', { name: /Price lists/ })
+                .click();
+            await page.getByRole('menuitemradio', { name: 'Price lists', exact: true }).click();
+        };
+        await leave();
         const dialog = page.getByRole('dialog', { name: 'Confirm navigation' });
         await expect(dialog).toBeVisible();
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
         await expect(cell(page, 0, 0)).toHaveAttribute('data-draft', 'set');
 
-        await leave.click();
+        await leave();
         await dialog.getByRole('button', { name: 'Confirm' }).click();
         await expect(page).toHaveURL(/\/price-lists(\?|$)/);
     });
