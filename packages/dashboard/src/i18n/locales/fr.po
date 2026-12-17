@@ -3231,6 +3231,7 @@ msgstr "Raccourcis de navigation disponibles. Appuyez sur une touche en surbrill
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
@@ -3533,6 +3534,7 @@ msgstr "Rechercher des listes de prix…"
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
@@ -6489,6 +6491,10 @@ msgstr "Demandez à un administrateur de la boutique de créer un marché distin
 msgid "Select display language"
 msgstr "Sélectionner la langue d'affichage"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Every administrator loses this selection. Prices do not change."
+msgstr "Tous les administrateurs perdent cette sélection. Les prix ne changent pas."
+
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {count} {entityName}"
 msgstr ""
@@ -7902,6 +7908,10 @@ msgstr "Le remboursement #{0} est passé à l'état {1}"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Customers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Delete {removingName}?"
+msgstr "Supprimer {removingName} ?"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 4"
@@ -10542,6 +10552,10 @@ msgstr "Le calcul de prix configuré n’a pas pu être vérifié."
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Search stores..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "The selection is deleted. Prices do not change."
+msgstr "La sélection est supprimée. Les prix ne changent pas."
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} sales channels of this Store are listed."
