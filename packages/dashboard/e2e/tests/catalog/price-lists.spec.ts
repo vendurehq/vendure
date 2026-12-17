@@ -217,7 +217,7 @@ test.describe('price lists', () => {
     // OSS-2003 — the variants of a list open in the price editor, next to the Store's base prices
     test('opens the variants of the list in the price editor', async ({ page }) => {
         await page.goto(`/price-lists/${priceListId}`);
-        await entriesTable(page).getByRole('link', { name: 'Edit prices' }).click();
+        await entriesTable(page).getByRole('link', { name: 'Compare prices' }).click();
         await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
         const grid = page.getByRole('grid', { name: 'Prices' });
         const headers = grid.getByRole('columnheader');

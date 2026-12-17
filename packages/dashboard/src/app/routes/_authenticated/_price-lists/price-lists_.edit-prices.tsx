@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/
     loader: () => ({
         breadcrumb: [
             { path: '/price-lists', label: <Trans>Price lists</Trans> },
-            <Trans key="edit-prices">Edit prices</Trans>,
+            <Trans key="compare-prices">Compare prices</Trans>,
         ],
     }),
 });
@@ -50,7 +50,7 @@ function PriceEditorPage() {
     return (
         <Page pageId={pageId}>
             <PageTitle>
-                <Trans>Edit prices</Trans>
+                <Trans>Compare prices</Trans>
             </PageTitle>
             <PageLayout>
                 <FullWidthPageBlock blockId="price-editor">

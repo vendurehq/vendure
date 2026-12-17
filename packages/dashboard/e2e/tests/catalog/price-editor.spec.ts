@@ -119,9 +119,9 @@ test.describe('price editor', () => {
     // OSS-2003 — the missing prices of a Market open in the price editor, with the Store's base list
     test('opens the missing prices of a Market', async ({ page }) => {
         await page.goto(`/markets/${marketId}/missing-prices`);
-        await page.getByRole('link', { name: 'Edit these prices' }).click();
+        await page.getByRole('link', { name: 'Compare prices' }).click();
         await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
-        await expect(page.getByRole('heading', { name: 'Edit prices' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Compare prices' })).toBeVisible();
 
         const rows = grid(page).getByRole('row').filter({ hasText: 'Laptop' });
         await expect(rows).toHaveCount(variantIds.length - 1);

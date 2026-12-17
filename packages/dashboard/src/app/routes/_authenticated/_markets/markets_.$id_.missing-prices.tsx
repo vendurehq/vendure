@@ -118,7 +118,7 @@ function MissingPricesPage() {
                 <ActionBarItem itemId="edit-prices-button">
                     {!!result?.totalItems && hasPermissions(['ReadCatalog', 'ReadPriceList']) && (
                         <Button render={<Link {...priceEditorLink({ kind: 'missing', marketId: id })} />}>
-                            <Trans>Edit these prices</Trans>
+                            <Trans>Compare prices</Trans>
                         </Button>
                     )}
                 </ActionBarItem>

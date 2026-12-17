@@ -59,7 +59,7 @@ export function PriceListEntriesTable({
                             render={<Link {...priceEditorLink({ kind: 'list', id: priceListId })} />}
                         >
                             <Table2 />
-                            <Trans>Edit prices</Trans>
+                            <Trans>Compare prices</Trans>
                         </Button>
                         {canEdit && (
                             <Button type="button" variant="outline" onClick={() => openDialog()}>

@@ -18,7 +18,8 @@ export function PriceListReach({ list, reach }: Readonly<{ list: VariantPriceLis
             const { markets, stores } = label;
             return stores > 1 ? (
                 <Trans>
-                    {markets} Markets in {stores} Stores
+                    <Plural value={markets} one="# Market" other="# Markets" /> in{' '}
+                    <Plural value={stores} one="# Store" other="# Stores" />
                 </Trans>
             ) : (
                 <Plural value={markets} one="# Market" other="# Markets" />
