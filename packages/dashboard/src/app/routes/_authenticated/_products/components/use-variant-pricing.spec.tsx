@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { uiConfig } from 'virtual:vendure-ui-config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useVariantPricing } from './variant-generation-fields.js';
+import { useVariantPricing } from './use-variant-pricing.js';
 
 const { useScope, useAuth, query, mutate } = vi.hoisted(() => ({
     useScope: vi.fn(),

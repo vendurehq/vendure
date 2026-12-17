@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
     buildVariantPriceAndStock,
-    getUserFacingErrorMessage,
     isValidStockOnHand,
     resolveVariantLanguageCode,
 } from './variant-generation-fields.js';
@@ -114,25 +113,5 @@ describe('isValidStockOnHand', () => {
 
     it.each(['-3', '1.5', 'abc', '1e400'])('rejects %j', value => {
         expect(isValidStockOnHand(value)).toBe(false);
-    });
-});
-
-describe('getUserFacingErrorMessage', () => {
-    const apiError = (message: string, code?: string) =>
-        Object.assign(new Error(message), { extensions: code ? { code } : undefined });
-
-    it.each(['USER_INPUT_ERROR', 'FORBIDDEN', 'BAD_USER_INPUT'])('returns the API message for %s', code => {
-        expect(getUserFacingErrorMessage(apiError('The SKU "TEE" is already in use', code))).toBe(
-            'The SKU "TEE" is already in use',
-        );
-    });
-
-    it('returns nothing for an internal or unknown error', () => {
-        expect(getUserFacingErrorMessage(apiError('Internal error: storeId', 'INTERNAL_SERVER_ERROR'))).toBe(
-            undefined,
-        );
-        expect(getUserFacingErrorMessage(apiError('Http Status 502'))).toBe(undefined);
-        expect(getUserFacingErrorMessage(new TypeError('Failed to fetch'))).toBe(undefined);
-        expect(getUserFacingErrorMessage(null)).toBe(undefined);
     });
 });

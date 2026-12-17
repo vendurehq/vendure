@@ -17,6 +17,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
@@ -27,12 +28,11 @@ import { toast } from 'sonner';
 import { createProductOptionDocument } from '../products.graphql.js';
 
 import { ProductOptionSelect } from './product-option-select.js';
+import { useVariantPricing } from './use-variant-pricing.js';
 import {
     buildVariantPriceAndStock,
-    getUserFacingErrorMessage,
     isValidStockOnHand,
     STOCK_ON_HAND_ERROR,
-    useVariantPricing,
     VariantDraftReset,
     VariantPriceCurrencyPicker,
     VariantPriceInput,

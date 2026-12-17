@@ -13,11 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AddProductVariantDialog } from './add-product-variant-dialog.js';
 import { GenerateMissingVariantsDialog } from './generate-missing-variants-dialog.js';
 import { GenerateVariantsPanel } from './generate-variants-panel.js';
-import {
-    useVariantPricing,
-    VariantDraftReset,
-    VariantPriceCurrencyPicker,
-} from './variant-generation-fields.js';
+import { useVariantPricing } from './use-variant-pricing.js';
+import { VariantDraftReset, VariantPriceCurrencyPicker } from './variant-generation-fields.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
