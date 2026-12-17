@@ -2367,6 +2367,7 @@ test.describe('the Store whose prices the variants show', () => {
         await picker.click();
         await page.getByPlaceholder('Search stores...').fill(storeCode);
         await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
     }
 
     async function pickAllStores(page: Page, picker: Locator) {
@@ -2437,6 +2438,7 @@ test.describe('the Store whose prices the variants show', () => {
                 await expect(row).toContainText('$');
                 await expect(page).not.toHaveURL(/[?&]store=/);
                 await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await row.evaluate(element => element.scrollIntoView({ block: 'center' }));
                 await saveScreenshot(page, 'oss-2005-8-product-variants-table-store');
             });
         } finally {

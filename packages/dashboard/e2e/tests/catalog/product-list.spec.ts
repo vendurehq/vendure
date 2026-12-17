@@ -836,6 +836,7 @@ test.describe('the Store which sells the products of the list', () => {
                 await picker.click();
                 await page.getByPlaceholder('Search stores...').fill(storeCode);
                 await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await expect(page.getByPlaceholder('Search stores...')).toBeHidden();
                 await listRequest;
                 await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
                 await expect(picker).toContainText(storeCode);
