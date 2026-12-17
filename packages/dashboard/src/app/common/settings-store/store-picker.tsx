@@ -115,7 +115,7 @@ export function StorePicker({ value, onChange, allStores, label }: Readonly<Stor
                 }
             >
                 <span className="text-muted-foreground">{label ?? <Trans>Store</Trans>}</span>
-                <span>{triggerLabel}</span>
+                <span className="max-w-40 truncate">{triggerLabel}</span>
                 <ChevronsUpDown className="h-4 w-4" />
             </ComboboxPrimitive.Trigger>
             <ComboboxContent anchor={anchor} className="w-72">
