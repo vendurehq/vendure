@@ -100,7 +100,7 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
                 </ActionBarItem>
             ) : settingsStore.storeId ? (
                 <ActionBarItem itemId="store-label">
-                    <SettingsStoreLabel storeId={settingsStore.storeId} />
+                    <SettingsStoreLabel storeId={settingsStore.storeId} withHeading />
                 </ActionBarItem>
             ) : null}
             <ActionBarItem itemId="create-button" requiresPermission={['CreateSettings', 'CreateMarket']}>

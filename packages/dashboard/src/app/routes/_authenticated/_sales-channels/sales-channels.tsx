@@ -92,7 +92,7 @@ function SalesChannelList({ settingsStore }: Readonly<{ settingsStore: SettingsS
                 </ActionBarItem>
             ) : settingsStore.storeId ? (
                 <ActionBarItem itemId="store-label">
-                    <SettingsStoreLabel storeId={settingsStore.storeId} />
+                    <SettingsStoreLabel storeId={settingsStore.storeId} withHeading />
                 </ActionBarItem>
             ) : null}
             <ActionBarItem
