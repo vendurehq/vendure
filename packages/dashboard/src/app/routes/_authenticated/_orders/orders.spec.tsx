@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
     listPage: undefined as undefined | Record<string, any>,
     storePicker: undefined as undefined | Record<string, any>,
     setScope: vi.fn(),
-    scope: { kind: 'GLOBAL' } as { kind: string; storeId?: string },
+    scope: { kind: 'GLOBAL' } as undefined | { kind: string; storeId?: string; sellerId?: string },
     coverage: { global: true, storeIds: [] as string[], sellerIds: [] as string[] },
     permissions: ['ReadOrder', 'ReadSettings'],
 }));
@@ -124,9 +124,27 @@ describe('the order list', () => {
         mocks.scope = { kind: 'STORE', storeId: '2' };
         await renderPage();
         expect(mocks.storePicker?.value).toBe('2');
+        expect(mocks.storePicker?.allStores.selected).toBe(false);
         mocks.storePicker?.onChange('3');
-        mocks.storePicker?.onSelectAllStores();
+        mocks.storePicker?.allStores.onSelect();
         expect(mocks.setScope.mock.calls).toEqual([[{ kind: 'STORE', storeId: '3' }], [{ kind: 'GLOBAL' }]]);
+    });
+
+    it('shows "All Stores" as picked in the global scope', async () => {
+        await renderPage();
+        expect(mocks.storePicker?.value).toBeUndefined();
+        expect(mocks.storePicker?.allStores.selected).toBe(true);
+    });
+
+    // A Seller scope covers part of the orders, and a loading scope none yet: neither is "All Stores"
+    it.each([
+        ['a Seller', { kind: 'SELLER', sellerId: '4' }],
+        ['a loading', undefined],
+    ])('shows neither a Store nor "All Stores" as picked in %s scope', async (_, scope) => {
+        mocks.scope = scope;
+        await renderPage();
+        expect(mocks.storePicker?.value).toBeUndefined();
+        expect(mocks.storePicker?.allStores.selected).toBe(false);
     });
 
     it('offers Stores only to an administrator of several Stores', async () => {
@@ -134,7 +152,7 @@ describe('the order list', () => {
         mocks.coverage = { global: false, storeIds: ['2', '3'], sellerIds: [] };
         await renderPage();
         expect(mocks.storePicker?.value).toBe('2');
-        expect(mocks.storePicker?.onSelectAllStores).toBeUndefined();
+        expect(mocks.storePicker?.allStores).toBeUndefined();
     });
 
     it('has no Store picker for an administrator of one Store', async () => {

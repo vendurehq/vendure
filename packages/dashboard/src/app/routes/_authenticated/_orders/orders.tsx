@@ -219,7 +219,14 @@ function OrderList() {
                     <StorePicker
                         value={scope?.kind === 'STORE' ? scope.storeId : undefined}
                         onChange={storeId => setScope({ kind: 'STORE', storeId })}
-                        onSelectAllStores={canUseGlobal ? () => setScope({ kind: 'GLOBAL' }) : undefined}
+                        allStores={
+                            canUseGlobal
+                                ? {
+                                      selected: scope?.kind === 'GLOBAL',
+                                      onSelect: () => setScope({ kind: 'GLOBAL' }),
+                                  }
+                                : undefined
+                        }
                     />
                 </ActionBarItem>
             ) : null}

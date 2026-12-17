@@ -61,15 +61,21 @@ const options = () => Array.from(document.querySelectorAll<HTMLElement>('[role="
 
 // OSS-2005 — the order list offers "All Stores" to administrators who can work globally
 describe('StorePicker', () => {
-    it('offers Stores only without onSelectAllStores', async () => {
+    it('offers Stores only without allStores', async () => {
         render(<StorePicker value="2" onChange={vi.fn()} />);
         expect(trigger().textContent).toContain('Store 2');
         await open();
         expect(options().map(option => option.textContent)).toEqual(['brand-alpha', 'brand-beta']);
     });
 
-    it('offers "All Stores" first with onSelectAllStores, and shows it while no Store is picked', async () => {
-        render(<StorePicker value={undefined} onChange={vi.fn()} onSelectAllStores={vi.fn()} />);
+    it('offers "All Stores" first with allStores, and shows it while it is selected', async () => {
+        render(
+            <StorePicker
+                value={undefined}
+                onChange={vi.fn()}
+                allStores={{ selected: true, onSelect: vi.fn() }}
+            />,
+        );
         expect(trigger().textContent).toContain('All Stores');
         await open();
         expect(options().map(option => option.textContent)).toEqual([
@@ -79,13 +85,24 @@ describe('StorePicker', () => {
         ]);
     });
 
-    it('calls onSelectAllStores for "All Stores" and onChange for a Store', async () => {
+    it('names neither a Store nor "All Stores" while neither is picked', () => {
+        render(
+            <StorePicker
+                value={undefined}
+                onChange={vi.fn()}
+                allStores={{ selected: false, onSelect: vi.fn() }}
+            />,
+        );
+        expect(trigger().textContent).toBe('Store');
+    });
+
+    it('calls allStores.onSelect for "All Stores" and onChange for a Store', async () => {
         const onChange = vi.fn();
-        const onSelectAllStores = vi.fn();
-        render(<StorePicker value="2" onChange={onChange} onSelectAllStores={onSelectAllStores} />);
+        const onSelect = vi.fn();
+        render(<StorePicker value="2" onChange={onChange} allStores={{ selected: false, onSelect }} />);
         await open();
         await act(async () => options()[0].click());
-        expect(onSelectAllStores).toHaveBeenCalledTimes(1);
+        expect(onSelect).toHaveBeenCalledTimes(1);
         expect(onChange).not.toHaveBeenCalled();
         await open();
         await act(async () => options()[2].click());

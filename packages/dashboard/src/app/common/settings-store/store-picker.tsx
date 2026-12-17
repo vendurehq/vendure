@@ -23,20 +23,24 @@ export interface StorePickerProps {
     value: string | undefined;
     onChange: (storeId: string) => void;
     /**
-     * Adds "All Stores" as the first option, picked while `value` is undefined, and called when
-     * it is picked. Leave it out to offer Stores only.
+     * Adds "All Stores" as the first option. `selected` shows it as picked, and `onSelect` is
+     * called when it is picked. Leave it out to offer Stores only.
      */
-    onSelectAllStores?: () => void;
+    allStores?: { selected: boolean; onSelect: () => void };
 }
 
-/** The "All Stores" option, which the picker offers with `onSelectAllStores`. */
-const ALL_STORES: ScopeStore = { id: '', code: '' } as ScopeStore;
+/** An option of the picker: "All Stores", which `allStores` adds, or a Store. */
+type StorePickerItem = { kind: 'all' } | { kind: 'store'; store: ScopeStore };
+
+const ALL_STORES_ITEM: StorePickerItem = { kind: 'all' };
+
+const itemKey = (item: StorePickerItem) => (item.kind === 'all' ? 'all-stores' : item.store.id);
 
 /**
  * Picks the Store a page shows, such as a settings page in the All Stores scope, from the paged
  * and searchable list of the Stores the administrator covers.
  */
-export function StorePicker({ value, onChange, onSelectAllStores }: Readonly<StorePickerProps>) {
+export function StorePicker({ value, onChange, allStores }: Readonly<StorePickerProps>) {
     const { t } = useLingui();
     const [open, setOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -47,31 +51,40 @@ export function StorePicker({ value, onChange, onSelectAllStores }: Readonly<Sto
     const { labelFor } = useScopeLabels(scopes);
     const anchor = useRef<HTMLButtonElement>(null);
     const allStoresLabel = t`All Stores`;
-    const labelOf = (store: ScopeStore) => {
-        if (store === ALL_STORES) {
+    const labelOf = (item: StorePickerItem) => {
+        if (item.kind === 'all') {
             return allStoresLabel;
         }
-        return store.code === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : store.code;
+        return item.store.code === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : item.store.code;
     };
+    const storeItems = useMemo(
+        () => stores.items.map((store): StorePickerItem => ({ kind: 'store', store })),
+        [stores.items],
+    );
     // "All Stores" is not a Store, so a search for Stores leaves it out
-    const withAllStores = !!onSelectAllStores && !searchTerm;
-    const items = withAllStores ? [ALL_STORES, ...stores.items] : stores.items;
-    const selected =
-        onSelectAllStores && value === undefined
-            ? ALL_STORES
-            : (stores.items.find(store => store.id === value) ?? null);
+    const items = allStores && !searchTerm ? [ALL_STORES_ITEM, ...storeItems] : storeItems;
+    const selected = allStores?.selected
+        ? ALL_STORES_ITEM
+        : (storeItems.find(item => item.kind === 'store' && item.store.id === value) ?? null);
+    // Without a Store or "All Stores" picked, such as in a Seller scope, the trigger names none
+    let triggerLabel: string | null = null;
+    if (value) {
+        triggerLabel = labelFor({ kind: 'STORE', storeId: value });
+    } else if (allStores?.selected) {
+        triggerLabel = allStoresLabel;
+    }
 
     return (
         <Combobox
             items={items}
             filter={null}
             value={selected}
-            onValueChange={(store: ScopeStore | null) => {
-                if (store) {
-                    if (store === ALL_STORES) {
-                        onSelectAllStores?.();
+            onValueChange={(item: StorePickerItem | null) => {
+                if (item) {
+                    if (item.kind === 'all') {
+                        allStores?.onSelect();
                     } else {
-                        onChange(store.id);
+                        onChange(item.store.id);
                     }
                     setOpen(false);
                     setSearchTerm('');
@@ -87,7 +100,7 @@ export function StorePicker({ value, onChange, onSelectAllStores }: Readonly<Sto
             inputValue={searchTerm}
             onInputValueChange={setSearchTerm}
             itemToStringLabel={labelOf}
-            isItemEqualToValue={(a: ScopeStore, b: ScopeStore) => a.id === b.id}
+            isItemEqualToValue={(a: StorePickerItem, b: StorePickerItem) => itemKey(a) === itemKey(b)}
             onLoadMore={stores.fetchNextPage}
             hasMore={stores.hasNextPage}
             isLoading={stores.isLoading || stores.isFetchingNextPage || searchTerm !== debouncedTerm}
@@ -102,13 +115,7 @@ export function StorePicker({ value, onChange, onSelectAllStores }: Readonly<Sto
                 <span className="text-muted-foreground">
                     <Trans>Store</Trans>
                 </span>
-                <span>
-                    {value
-                        ? labelFor({ kind: 'STORE', storeId: value })
-                        : onSelectAllStores
-                          ? allStoresLabel
-                          : null}
-                </span>
+                <span>{triggerLabel}</span>
                 <ChevronsUpDown className="h-4 w-4" />
             </ComboboxPrimitive.Trigger>
             <ComboboxContent anchor={anchor} className="w-72">
@@ -121,9 +128,9 @@ export function StorePicker({ value, onChange, onSelectAllStores }: Readonly<Sto
                     <Trans>No results found</Trans>
                 </ComboboxEmpty>
                 <ComboboxList>
-                    {(store: ScopeStore) => (
-                        <ComboboxItem key={store.id || 'all-stores'} value={store}>
-                            {labelOf(store)}
+                    {(item: StorePickerItem) => (
+                        <ComboboxItem key={itemKey(item)} value={item}>
+                            {labelOf(item)}
                         </ComboboxItem>
                     )}
                 </ComboboxList>
