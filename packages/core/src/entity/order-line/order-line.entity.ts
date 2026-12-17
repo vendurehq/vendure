@@ -380,7 +380,17 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         return this.getPrice(true, this.quantity, 'all');
     }
 
-    /** @internal */
+    /**
+     * @description
+     * The tax-inclusive refund for `quantity` units, after skipping the `alreadyRefunded` units refunded
+     * before. Cancelled units come first, oldest cancellation first, then the units still on the line.
+     * Cancelled units use their recorded value if their row has `pricedExactly` or this line has a quote
+     * from `calculateLinePrices` or absolute tax amounts. In that second case the units still on the line
+     * use their share of `proratedLinePriceWithTax`. All other units use `proratedUnitPriceWithTax`.
+     * Requires the `cancellationLines` relation.
+     *
+     * @internal
+     */
     getRefundAmountForUnits(quantity: number, alreadyRefunded: number): number {
         const parts = this.getRefundParts();
         if (!parts.length) {
@@ -406,7 +416,13 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         return this.getRefundParts().length > 0;
     }
 
-    /** @internal */
+    /**
+     * @description
+     * Lowers the quantity by `quantity`, rescaling adjustments and tax amounts, and returns what the removed
+     * units were worth.
+     *
+     * @internal
+     */
     removeCancelledUnits(quantity: number): { price: number; priceWithTax: number; pricedExactly: boolean } {
         const priceBefore = this.proratedLinePrice;
         const priceWithTaxBefore = this.proratedLinePriceWithTax;
