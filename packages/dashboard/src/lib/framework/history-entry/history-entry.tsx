@@ -8,6 +8,7 @@ import {
     TimelineTitle,
 } from '@vendure-io/ui/components/molecules/timeline';
 import React from 'react';
+
 import { HistoryEntryDate } from '../../components/shared/history-timeline/history-entry-date.js';
 
 /**

@@ -13,6 +13,7 @@ import { Trans } from '@lingui/react/macro';
 import { Column, ColumnDef } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
 import React, { useState } from 'react';
+
 import type { FacetedFilter } from './data-table.js';
 
 export interface AddFilterMenuProps {

@@ -1,11 +1,11 @@
 import { Permission } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
-import type { RequestContext } from '../../../api/common/request-context';
-import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 
+import type { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { getChannelAssignmentEntities } from '../../../entity/channel-assignment/channel-assignment-registry';
+import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 import { restrictToReadPool } from '../utils/pool-scope';
 
 /**
@@ -69,7 +69,7 @@ export function getStoreLinkVisibility(
  */
 export function getStoreLinkOptions(linkEntity: Type<StoreLink>) {
     const options = getChannelAssignmentEntities().get(linkEntity);
-    if (!options || options.scope !== 'store' || options.storage !== 'entity') {
+    if (!options || options.storage !== 'entity') {
         throw new InternalServerError(
             `${linkEntity.name} is not declared with @StoreAssignmentEntity() and storage: 'entity'`,
         );

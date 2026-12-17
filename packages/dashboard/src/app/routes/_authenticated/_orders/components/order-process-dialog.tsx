@@ -43,13 +43,7 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
     return (
         <Dialog>
             <DialogTrigger
-                render={
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        aria-label={t`View order process`}
-                    />
-                }
+                render={<Button variant="outline" size="icon" aria-label={t`View order process`} />}
             >
                 <Workflow className="h-4 w-4" />
             </DialogTrigger>
@@ -60,8 +54,7 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                     </DialogTitle>
                     <DialogDescription>
                         <Trans>
-                            All possible order states and their transitions. The current state is
-                            highlighted.
+                            All possible order states and their transitions. The current state is highlighted.
                         </Trans>
                     </DialogDescription>
                 </DialogHeader>
@@ -98,7 +91,7 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                                     </div>
                                     {state.to.length > 0 && (
                                         <div className="flex gap-2 min-h-9">
-                                            <ArrowRight className="h-4 w-4 flex-shrink-0 text-muted-foreground mt-1.5" />
+                                            <ArrowRight className="h-4 w-4 flex-shrink-0 text-muted-foreground mt-1.5 rtl:rotate-180" />
                                             <div className="flex flex-wrap gap-1 items-start">
                                                 {state.to.map(target => {
                                                     const targetTone = orderStateDictionary.toneFor(target);

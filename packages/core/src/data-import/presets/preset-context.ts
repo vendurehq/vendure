@@ -5,7 +5,6 @@ import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { User } from '../../entity';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
-import { ChannelService } from '../../service/services/channel.service';
 
 /**
  * Finds the SuperAdmin user named by `authOptions.superadminCredentials`.
@@ -20,7 +19,7 @@ export function findSuperAdminUser(
 }
 
 /**
- * Creates a RequestContext for the default Channel as the SuperAdmin. Throws when the SuperAdmin
+ * Creates a RequestContext for the only Store as the SuperAdmin. Throws when the SuperAdmin
  * user does not exist, before anything is written.
  */
 export async function createSuperAdminContext(app: INestApplicationContext): Promise<RequestContext> {
@@ -32,11 +31,9 @@ export async function createSuperAdminContext(app: INestApplicationContext): Pro
                 'Seeding runs as the SuperAdmin, which Vendure creates on its first start.',
         );
     }
-    const channel = await app.get(ChannelService).getDefaultChannel();
+    // Without a Store named, the context has the only Store, and its language
     return app.get(RequestContextService).create({
         user: superAdminUser,
         apiType: 'admin',
-        languageCode: channel.defaultLanguageCode,
-        channelOrToken: channel,
     });
 }

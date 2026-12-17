@@ -181,7 +181,7 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/core-concepts/auth/index.mdx'),
                 },
                 {
-                    title: 'Channels',
+                    title: 'Stores, Markets and Sales Channels',
                     slug: 'channels',
                     file: file('docs/guides/core-concepts/channels/index.mdx'),
                 },
@@ -374,7 +374,7 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/developer-guide/custom-strategies-in-plugins/index.mdx'),
                 },
                 {
-                    title: 'Channel Aware',
+                    title: 'Scoping Entities to Stores',
                     slug: 'channel-aware',
                     file: file('docs/guides/developer-guide/channel-aware/index.mdx'),
                 },

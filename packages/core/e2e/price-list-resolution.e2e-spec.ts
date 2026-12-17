@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ID,
@@ -9,19 +12,18 @@ import {
     PriceListEntry,
     PriceListResolver,
     PriceListTarget,
+    Product,
     ProductVariant,
     RequestContext,
     RequestContextService,
     Seller,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { DataSource, In } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import {
     RESOLUTION_CASES,
     RESOLUTION_NOW,
@@ -67,7 +69,7 @@ describe('Price-list resolution', () => {
     const createTestStore = (code: string) => createPriceTestChannel(adminClient, code);
 
     async function createVariants(token: string, names: WorldVariant[]) {
-        adminClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
         const { createProduct } = await adminClient.query(createProductDocument, {
             input: {
                 translations: [
@@ -117,25 +119,23 @@ describe('Price-list resolution', () => {
             relations: { product: true },
         });
         return {
-            lists: lists.map(
-                (l): ReferenceList => ({
-                    id: String(l.id),
-                    code: l.code,
-                    ownerStoreId: l.ownerStoreId == null ? null : String(l.ownerStoreId),
-                    ownerSellerId: l.ownerSellerId == null ? null : String(l.ownerSellerId),
-                    currencyCode: l.currencyCode,
-                    priority: l.priority,
-                    validFrom: l.validFrom ? new Date(l.validFrom) : null,
-                    validUntil: l.validUntil ? new Date(l.validUntil) : null,
-                    enabled: l.enabled,
-                    isBase: l.isBase,
-                    percentageAdjustment: l.percentageAdjustment,
-                    pricesIncludeTax: l.pricesIncludeTax,
-                    createdAt: new Date(l.createdAt),
-                    marketIds: l.markets.map(m => String(m.id)),
-                    targets: l.targets.map(t => ({ type: t.type, targetId: t.targetId })),
-                }),
-            ),
+            lists: lists.map((l): ReferenceList => ({
+                id: String(l.id),
+                code: l.code,
+                ownerStoreId: l.ownerStoreId == null ? null : String(l.ownerStoreId),
+                ownerSellerId: l.ownerSellerId == null ? null : String(l.ownerSellerId),
+                currencyCode: l.currencyCode,
+                priority: l.priority,
+                validFrom: l.validFrom ? new Date(l.validFrom) : null,
+                validUntil: l.validUntil ? new Date(l.validUntil) : null,
+                enabled: l.enabled,
+                isBase: l.isBase,
+                percentageAdjustment: l.percentageAdjustment,
+                pricesIncludeTax: l.pricesIncludeTax,
+                createdAt: new Date(l.createdAt),
+                marketIds: l.markets.map(m => String(m.id)),
+                targets: l.targets.map(t => ({ type: t.type, targetId: t.targetId })),
+            })),
             entries: entries.map(e => ({
                 priceListId: String(e.priceListId),
                 productVariantId: String(e.productVariantId),
@@ -168,13 +168,24 @@ describe('Price-list resolution', () => {
         const storeOwned = (Object.keys(WORLD_VARIANTS) as WorldVariant[]).filter(
             v => WORLD_VARIANTS[v] === 'store',
         );
-        await createVariants(E2E_DEFAULT_CHANNEL_TOKEN, globals);
+        await createVariants(E2E_DEFAULT_SALES_CHANNEL_TOKEN, globals);
         await createVariants('resolution-store', storeOwned);
 
         dataSource = server.app.get(TransactionalConnection).rawConnection;
+        // A global context cannot create variants, so the global ones are made in the default Store
+        // and their Product is then handed to no owner.
+        const globalProducts = await dataSource
+            .getRepository(ProductVariant)
+            .find({ where: { id: In(globals.map(v => variantIds[v])) }, relations: { product: true } });
+        await dataSource
+            .getRepository(Product)
+            .update(
+                globalProducts.map(v => v.product.id),
+                { ownerStoreId: null, ownerSellerId: null },
+            );
         resolver = server.app.get(PriceListResolver);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-        // Under the Channel shim the Store's one Market has the Store's id; AT is a second one.
+        // The Store's one Market has the Store's id; AT is a second one.
         marketIds.at = await addPriceTestMarket(adminClient, dataSource, storeIds.store, 'resolution-at');
         marketIds.de = storeIds.store;
         marketIds.other = storeIds.other;

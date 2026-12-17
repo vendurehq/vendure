@@ -39,7 +39,6 @@ import { McpOauthClient } from '../entities/mcp-oauth-client.entity';
 import { McpOauthGrant } from '../entities/mcp-oauth-grant.entity';
 import { getLanguageCodeFromQuery } from '../get-language-code';
 import { McpAuthenticatedContext, ResolvedMcpPluginOptions } from '../internal-types';
-import { withRequestContextOverrides } from '../request-context-overrides';
 import { resolveMcpAdminScope } from '../resolve-mcp-admin-scope';
 import { McpGrantUserType } from '../types';
 
@@ -432,7 +431,7 @@ export class McpOauthService {
             throw new UnauthorizedException('Global MCP grant requires global permissions');
         }
 
-        let channelToken: string | undefined;
+        let salesChannelToken: string | undefined;
         if (grant.channelId != null) {
             const store = await this.storeService.findOne(adminCtx, grant.channelId);
             if (!store) {
@@ -440,7 +439,7 @@ export class McpOauthService {
                 throw new UnauthorizedException('Store no longer exists');
             }
             const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
-            channelToken = defaultSalesChannel.token;
+            salesChannelToken = defaultSalesChannel.token;
         } else if (apiType === 'shop') {
             const { items } = await this.storeService.findCovered(adminCtx, {
                 take: 1,
@@ -452,20 +451,15 @@ export class McpOauthService {
                 throw new UnauthorizedException('Store no longer exists');
             }
             const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
-            channelToken = defaultSalesChannel.token;
+            salesChannelToken = defaultSalesChannel.token;
         }
-        const base = await this.requestContextService.create({
+        const ctx = await this.requestContextService.create({
             req,
             apiType,
-            channelOrToken: channelToken,
+            salesChannelToken,
             isGlobal: apiType === 'admin' && grant.channelId == null,
             languageCode: getLanguageCodeFromQuery(req),
-        });
-        const ctx = withRequestContextOverrides(base, {
-            req,
             session: vendureSession,
-            isAuthorized: true,
-            authorizedAsOwnerOnly: false,
         });
         this.touchGrantActivity(adminCtx, grant);
         return { ctx, grant };

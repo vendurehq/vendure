@@ -1,8 +1,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { summate } from '@vendure/common/lib/shared-utils';
 import {
-    Channel,
     Injector,
+    Market,
     Order,
     RequestContext,
     TaxZoneStrategy,
@@ -13,16 +16,9 @@ import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from 
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
-import {
-    getProductsWithVariantPricesDocument,
-    updateChannelDocument,
-    updateTaxRateDocument,
-} from './graphql/shared-definitions';
+import { getProductsWithVariantPricesDocument, updateTaxRateDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     getActiveOrderWithPriceDataDocument,
@@ -31,6 +27,7 @@ import {
     testOrderFragment,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { sortById } from './utils/test-order-utils';
 
 /**
@@ -38,7 +35,7 @@ import { sortById } from './utils/test-order-utils';
  *
  * 1. billingAddress country, if set
  * 2. else shippingAddress country, is set
- * 3. else channel default tax zone.
+ * 3. else the default tax zone of the Market.
  */
 class TestTaxZoneStrategy implements TaxZoneStrategy {
     private connection: TransactionalConnection;
@@ -47,19 +44,14 @@ class TestTaxZoneStrategy implements TaxZoneStrategy {
         this.connection = injector.get(TransactionalConnection);
     }
 
-    async determineTaxZone(
-        ctx: RequestContext,
-        zones: Zone[],
-        channel: Channel,
-        order?: Order,
-    ): Promise<Zone> {
+    async determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order): Promise<Zone> {
         if (!order?.billingAddress?.countryCode && !order?.shippingAddress?.countryCode) {
-            return channel.defaultTaxZone;
+            return market.defaultTaxZone;
         }
 
         const countryCode = order?.billingAddress?.countryCode || order?.shippingAddress?.countryCode;
         const zoneForCountryCode = await this.getZoneForCountryCode(ctx, countryCode);
-        return zoneForCountryCode ?? channel.defaultTaxZone;
+        return zoneForCountryCode ?? market.defaultTaxZone;
     }
 
     private getZoneForCountryCode(ctx: RequestContext, countryCode?: string): Promise<Zone | null> {
@@ -149,14 +141,9 @@ describe('Order taxes', () => {
         await server.destroy();
     });
 
-    describe('Channel.pricesIncludeTax = false', () => {
+    describe('Market.pricesIncludeTax = false', () => {
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: 'T_1',
-                    pricesIncludeTax: false,
-                },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: false });
             await shopClient.asAnonymousUser();
         });
 
@@ -185,14 +172,9 @@ describe('Order taxes', () => {
         });
     });
 
-    describe('Channel.pricesIncludeTax = true', () => {
+    describe('Market.pricesIncludeTax = true', () => {
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: 'T_1',
-                    pricesIncludeTax: true,
-                },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
             await shopClient.asAnonymousUser();
         });
 
@@ -294,12 +276,7 @@ describe('Order taxes', () => {
     });
 
     it('taxSummary works', async () => {
-        await adminClient.query(updateChannelDocument, {
-            input: {
-                id: 'T_1',
-                pricesIncludeTax: false,
-            },
-        });
+        await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: false });
         await shopClient.asAnonymousUser();
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: products[0].variants[0].id,

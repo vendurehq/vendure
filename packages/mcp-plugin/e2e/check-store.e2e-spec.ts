@@ -1,8 +1,8 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpPlugin } from '../src/plugin';
 import { McpPluginOptions } from '../src/types';
 
@@ -61,7 +61,7 @@ describe('check_store MCP tool', () => {
         };
         // The fixture store has no payment method.
         expect(report.ready).toBe(false);
-        const finding = report.findings.find(f => f.code === 'store.channel.no-payment-method');
+        const finding = report.findings.find(f => f.code === 'store.no-payment-method');
         expect(finding).toBeDefined();
         for (const f of report.findings) {
             expect(f.code).toMatch(/^store(\.[a-z0-9-]+)+$/);

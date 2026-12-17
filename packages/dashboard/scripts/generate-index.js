@@ -25,6 +25,7 @@ const EXCLUDED_PATHS = [
     'framework/layout-engine/page-skeleton-context.ts',
     'hooks/use-is-page-skeleton.ts',
     'components/shared/refresh-icon.tsx',
+    'components/shared/rich-text-editor/selection-visibility.ts',
     'components/data-input/money-input-utils.ts',
     'components/layout/nav-section-link.ts',
     'components/layout/route-pending.tsx',
@@ -37,6 +38,9 @@ const EXCLUDED_PATHS = [
     'framework/nav-menu/remembered-nav-menu.ts',
     'hooks/use-page-actions-slot.ts',
     'graphql/copy-for-agent.ts',
+    'hooks/use-store-list-headers.ts',
+    'components/data-table/filters/filter-input-values.ts',
+    'components/data-table/filters/use-text-filter-state.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');

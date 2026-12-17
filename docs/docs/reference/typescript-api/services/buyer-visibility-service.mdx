@@ -4,7 +4,7 @@ generated: true
 ---
 ## BuyerVisibilityService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="144" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="145" packageName="@vendure/core" since="4.0.0" />
 
 Checks buyer visibility with the configured [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)s. Vendure uses it in
 the purchasable checks of ProductVariants and in the checks of an Order's lines
@@ -24,7 +24,7 @@ const visibleIds = await this.buyerVisibilityService.isVisible(ctx, variantIds, 
 ```
 
 The keys of a buyer are cached in the [CacheService](/reference/typescript-api/cache/cache-service#cacheservice) for each Store, Seller, Customer and
-Company, or, in the Shop API, for each session for a buyer without a Customer, for up to
+Company, or, in the Shop API, under a shared guest key for a buyer without a Customer, for up to
 `authOptions.sessionCacheTTL`. So a change that another server process makes can take that long to
 reach browsing. Changes to a Customer's groups and Store links in this process clear the cache at
 once, and a plugin clears it with `invalidate()`. The checks of an Order's lines pass
@@ -198,7 +198,7 @@ published once the transaction commits, as every event is.
 </div>
 ## BuyerVisibilityInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="43" packageName="@vendure/core" since="4.0.0" />
 
 The buyer whose visibility [BuyerVisibilityService](/reference/typescript-api/services/buyer-visibility-service#buyervisibilityservice) resolves.
 
@@ -233,7 +233,7 @@ same request, fresh or not, use the same keys. `OrderService.checkOrderLines()` 
 </div>
 ## BuyerVisibilitySet
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="66" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="67" packageName="@vendure/core" since="4.0.0" />
 
 The keys of one [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) for a buyer, sorted and without duplicates.
 `versions[i]` is the version of `keys[i]`.
@@ -268,7 +268,7 @@ type BuyerVisibilitySet = {
 </div>
 ## BuyerVisibility
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="81" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="82" packageName="@vendure/core" since="4.0.0" />
 
 What a buyer may see: everything, or the ProductVariants that every set lets them see. A strategy
 that gives `unrestricted` has no set.
@@ -278,7 +278,7 @@ type BuyerVisibility = { unrestricted: true } | { unrestricted: false; sets: Buy
 ```
 ## BuyerVisibilityMembershipMetadata
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="92" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="93" packageName="@vendure/core" since="4.0.0" />
 
 The TypeORM table and column metadata of a [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)'s membership table,
 returned by `BuyerVisibilityService.getMembershipMetadata`.
@@ -319,7 +319,7 @@ interface BuyerVisibilityMembershipMetadata {
 </div>
 ## BUYER_VISIBILITY_KEYS_WARNING_THRESHOLD
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="109" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="110" packageName="@vendure/core" since="4.0.0" />
 
 Above this many keys in one set, Vendure logs a warning: the keys are sent as one list of query
 parameters, and a database limits how many parameters a statement can have (SQLite to 32,766, for

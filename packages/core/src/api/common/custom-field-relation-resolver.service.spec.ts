@@ -24,9 +24,7 @@ describe('ORDER_RECORD_ENTITIES', () => {
         const isOrderTarget = (type: unknown) => {
             // A relation can be declared with the entity class, a function returning it, or its name
             const resolved =
-                typeof type === 'function' && !coreEntities.includes(type)
-                    ? (type as () => unknown)()
-                    : type;
+                typeof type === 'function' && !coreEntities.includes(type) ? (type as () => unknown)() : type;
             return (
                 resolved === Order ||
                 resolved === OrderLine ||

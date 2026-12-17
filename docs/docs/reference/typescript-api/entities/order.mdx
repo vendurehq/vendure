@@ -2,7 +2,7 @@
 title: "Order"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="56" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="73" packageName="@vendure/core" />
 
 An Order is created whenever a [Customer](/reference/typescript-api/entities/customer#customer) adds an item to the cart. It contains all the
 information required to fulfill an order: which [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in what quantities;
@@ -12,15 +12,12 @@ An Order exists in a well-defined state according to the [OrderState](/reference
 is used to govern the transition from one state to another.
 
 ```ts title="Signature"
-class Order extends VendureEntity implements ChannelAware, HasCustomFields {
+class Order extends VendureEntity implements HasCustomFields, StoreRecord {
     constructor(input?: DeepPartial<Order>)
     @Column('varchar', { default: OrderType.Regular })
     type: OrderType;
-    @Index()
-    @ManyToOne(type => Store, { nullable: true, onDelete: 'RESTRICT' })
-    store?: Store | null;
-    @EntityId({ nullable: true })
-    storeId?: ID | null;
+    store?: Store;
+    storeId: ID;
     @Index()
     @ManyToOne(type => Market, { nullable: true, onDelete: 'RESTRICT' })
     market?: Market | null;
@@ -86,7 +83,6 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     currencyCode: CurrencyCode;
     @Column(type => CustomOrderFields)
     customFields: CustomOrderFields;
-    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomOrderFields>) => Promise<Partial<CustomOrderFields> | undefined>;
     @Index()
     @ManyToOne(type => Zone, { onDelete: 'SET NULL' })
     taxZone?: Zone | null;
@@ -94,10 +90,8 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     taxZoneId?: ID;
     @Column({ type: 'varchar', nullable: true })
     taxCountryCode?: string | null;
-    @ManyToMany(type => Channel)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
+    @Column('simple-json', { nullable: true })
+    sellerTaxTargets?: OrderSellerTaxTarget[] | null;
     @OneToMany(type => OrderModification, modification => modification.order)
     modifications: OrderModification[];
     @Money()
@@ -137,7 +131,7 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), HasCustomFields
+* Implements: HasCustomFields, [`StoreRecord`](/reference/typescript-api/entities/interfaces#storerecord)
 
 
 
@@ -150,16 +144,16 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
 
 ### store
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}  since="4.0.0"  />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}  since="4.0.0"  />
 
 The [Store](/reference/typescript-api/entities/store#store) the Order belongs to. It is set when the Order is created, from the Store
 of the context. A seller Order belongs to the seller's Store.
 
-The column is nullable only so that the v4 migration can add it to a v3 database before
-the Stores exist. `migrateOrdersToStores()` fills it, and Vendure always sets it.
+The v4 migration adds the column nullable to a v3 database, before the Stores exist.
+`migrateOrdersToStores()` fills it, and `removeLegacyChannelTables()` makes it NOT NULL.
 ### storeId
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
 
 
 ### market
@@ -333,13 +327,6 @@ i.e. the Order is no longer active.
 <MemberInfo kind="property" type={`CustomOrderFields`}   />
 
 
-### getChannelCustomFields
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomOrderFields>) => Promise<Partial<CustomOrderFields> | undefined>`}  since="4.0.0"  />
-
-Returns the values of the Order's Store-scoped custom fields in a Channel, or `undefined` if
-it is not assigned to that Channel. An Order loaded with a RequestContext already has the
-values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### taxZone
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | null`}  since="4.0.0"  />
@@ -360,11 +347,17 @@ the result of `TaxZoneStrategy.determineTaxCountryCode()`, which by default is t
 the shipping address, or an empty string if there was none. When it changes, every OrderLine
 is taxed again, as when the tax Zone changes. It is `null`
 until the first calculation, so an Order placed before it existed keeps its taxes.
-### channels
+### sellerTaxTargets
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-seller-tax-target#ordersellertaxtarget'>OrderSellerTaxTarget</a>[] | null`}  since="4.0.0"  />
 
-
+The tax target of each [Seller](/reference/typescript-api/entities/seller#seller) with lines on the Order, the last time the Order was
+calculated: the Zone and the country that the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) gave for the Seller's
+[TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin). They are to a Seller's lines what `taxZoneId` and `taxCountryCode` are to
+the shop's lines. In a Market whose prices include tax, when a Seller's target changes while
+the Order is a cart, the Seller's lines are priced again, so that their prices are converted
+between gross and net. A placed Order keeps the tax its lines were paid with. `null` until
+the first calculation with a Seller's line.
 ### modifications
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-modification#ordermodification'>OrderModification</a>[]`}   />

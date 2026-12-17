@@ -7,6 +7,7 @@ import { Edit2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { useRemoveOptionGroup } from '../hooks/use-remove-option-group.js';
+
 import { ForceRemoveOptionGroupDialog } from './force-remove-option-group-dialog.js';
 
 interface ProductOptionGroupBadgeProps {

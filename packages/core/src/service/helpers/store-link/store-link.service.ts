@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError, InternalServerError, UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { StoreLinkEvent } from '../../../event-bus/events/store-link-event';
@@ -120,7 +120,12 @@ export class StoreLinkService {
         return (getStoreLinkOptions(linkEntity).entity as () => Type<any>)();
     }
 
-    private async assertSamePool(ctx: RequestContext, root: Type<any>, rootId: ID, storeId: ID) {
+    /**
+     * Throws a `UserInputError` when the Store is in another pool than the root.
+     *
+     * @internal
+     */
+    async assertSamePool(ctx: RequestContext, root: Type<any>, rootId: ID, storeId: ID) {
         if (!isPoolScoped(this.connection.rawConnection.getMetadata(root))) {
             throw new InternalServerError(`${root.name} is not PoolScoped`);
         }

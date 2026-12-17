@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
 import {
@@ -15,9 +17,6 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { LessThanOrEqual, SelectQueryBuilder } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { EntityAccessControlTestPlugin } from './fixtures/test-plugins/entity-access-control-test-plugin';
 import {
@@ -287,14 +286,14 @@ describe('EntityAccessControlStrategy', () => {
             expect(ids).toEqual(['T_1', 'T_2', 'T_3', 'T_4', 'T_5']);
         });
 
-        it('cannot access a product outside the filter by ID (findOneInChannel path)', async () => {
+        it('cannot access a product outside the filter by ID (single lookup path)', async () => {
             // T_10 has id > 5 so should be filtered out
             const { product } = await adminClient.query(getProductSimpleDocument, { id: 'T_10' });
 
             expect(product).toBeNull();
         });
 
-        it('can access a product inside the filter by ID (findOneInChannel path)', async () => {
+        it('can access a product inside the filter by ID (single lookup path)', async () => {
             // T_1 has id <= 5 so should be visible
             const { product } = await adminClient.query(getProductSimpleDocument, { id: 'T_1' });
 

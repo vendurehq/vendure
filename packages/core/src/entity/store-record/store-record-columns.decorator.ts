@@ -25,7 +25,7 @@ import { registerStoreRecordEntity } from './store-record-registry';
  * ```
  *
  * A Store record is not deleted with its Store: the foreign key uses RESTRICT, so deleting a
- * Channel whose Store still has records returns `NOT_DELETED`, naming the tables.
+ * Store which still has records returns `NOT_DELETED`, naming the tables.
  *
  * @docsCategory entities
  * @since 4.0.0

@@ -1,3 +1,5 @@
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
+
 import { MigrationSql } from './migration-sql';
 
 // Shared by the helpers which move or remove the rows of a Store: they must find every column
@@ -30,13 +32,14 @@ export function lastSegment(name: string): string {
 /**
  * The columns which reference one of the `referenced` tables (names without the `entityPrefix`):
  * those of the database's foreign keys, and those of the ManyToOne relations of the entity
- * metadata, which may have no constraint.
+ * metadata, which may have no constraint. With `foreignKeysOnly`, only those of the foreign keys.
  *
  * @internal
  */
 export async function findTableReferences(
     sql: MigrationSql,
     referenced: string[],
+    options: { foreignKeysOnly?: boolean } = {},
 ): Promise<TableReference[]> {
     const { queryRunner } = sql;
     const connection = queryRunner.connection;
@@ -62,7 +65,7 @@ export async function findTableReferences(
     // database on the server and times out when many databases exist.
     const type = connection.options.type;
     const referencedNames = [...names.keys()];
-    if (referencedNames.length && (type === 'mysql' || type === 'mariadb')) {
+    if (referencedNames.length && isMysqlDatabase(type)) {
         const rows = await sql.rows<{ table: string; column: string; referenced: string }>(
             `SELECT TABLE_NAME AS \`table\`, COLUMN_NAME AS \`column\`, REFERENCED_TABLE_NAME AS \`referenced\`
              FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
@@ -78,8 +81,8 @@ export async function findTableReferences(
                 add(row.table, row.column, referencedTable);
             }
         }
-    } else if (referencedNames.length && type === 'postgres') {
-        const schema = connection.options.schema;
+    } else if (referencedNames.length && isPostgresDatabase(type)) {
+        const { schema } = connection.options as { schema?: string };
         const rows = await sql.rows<{
             schema: string;
             table: string;
@@ -117,7 +120,7 @@ export async function findTableReferences(
             }
         }
     }
-    for (const metadata of connection.entityMetadatas) {
+    for (const metadata of options.foreignKeysOnly ? [] : connection.entityMetadatas) {
         for (const relation of metadata.manyToOneRelations) {
             const referencedTable = names.get(lastSegment(relation.inverseEntityMetadata.tablePath));
             if (referencedTable) {

@@ -15,9 +15,7 @@ import { deletionResult } from './deletion-result';
 const deleteStockLocationInput = z.strictObject({
     id: idSchema.describe('Stock location ID.'),
     transferToLocationId: idSchema
-        .describe(
-            'Move the stock levels of the deleted location to this location of the active store first.',
-        )
+        .describe('Move the stock levels of the deleted location to this location of the active store first.')
         .optional(),
 });
 

@@ -101,7 +101,7 @@ export class UserService {
     /**
      * @description
      * Creates a new customer User using the {@link NativeAuthenticationStrategy}. The
-     * Customer role's permissions are derived from the Customer's channel memberships at
+     * Customer role's permissions are derived from the Customer's store memberships at
      * permission-resolution time, so no role bookkeeping happens here.
      */
     async createCustomerUser(

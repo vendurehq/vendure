@@ -8,7 +8,6 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 import { Injector } from '../../common/injector';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -27,7 +26,6 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
     function createCtx(storeId = 1, marketId = 10, currencyCode = CurrencyCode.USD) {
         return new RequestContext({
             apiType: 'shop',
-            channel: new Channel({ id: storeId, defaultCurrencyCode: currencyCode, pricesIncludeTax: false }),
             store: new Store({ id: storeId }),
             market: new Market({ id: marketId, currencyCode, pricesIncludeTax: false }),
             currencyCode,

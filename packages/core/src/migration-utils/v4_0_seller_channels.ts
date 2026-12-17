@@ -1,4 +1,3 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner, Table } from 'typeorm';
 
@@ -9,7 +8,7 @@ import { globalDefaultPriceListCode } from '../service/helpers/price-list/global
 import {
     RecordedSellerChannelKind,
     SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
+} from './seller-channel-record';
 
 import {
     escTable,
@@ -20,6 +19,7 @@ import {
 } from './migration-sql';
 import { freeCode } from './store-merge-utils';
 import { findTableReferences, lastSegment } from './table-references';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { countOrdersByChannel, OrderCountsByChannel } from './v4_0_order_stores';
 
 /**
@@ -134,7 +134,20 @@ export interface SellerChannelConversionResult {
 const CATALOG_TABLES = ['product', 'facet', 'facet_value', 'asset', 'product_option_group'];
 
 /** Tables whose rows of a pure Seller's Store are removed with it */
-const STORE_ROW_TABLES = ['listing', 'product_store', 'collection_store', 'customer_store'];
+const STORE_ROW_TABLES = [
+    'listing',
+    'product_store',
+    'collection_store',
+    'customer_store',
+    // The Stores a stock location serves: the Seller's own locations keep serving its Listings
+    'stock_location_store',
+    // The Store-scoped custom field values of catalog entities, which only the Store reads
+    'facet_store',
+    'facet_value_store',
+    'asset_store',
+    'product_option_group_store',
+    'product_option_store',
+];
 
 /**
  * @description
@@ -180,7 +193,7 @@ export async function detectSellerChannelsWithOrderCounts(
         `SELECT ${esc('id')} AS ${esc('id')}, ${esc('code')} AS ${esc('code')}, ${esc('sellerId')} AS ${esc('sellerId')}
          FROM ${tbl('channel')} ORDER BY ${esc('id')}`,
     );
-    const defaultChannel = channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
+    const defaultChannel = channels.find(c => c.code === V3_DEFAULT_CHANNEL_CODE);
     if (!defaultChannel) {
         return [];
     }
@@ -194,7 +207,7 @@ export async function detectSellerChannelsWithOrderCounts(
         }
     }
     const result: SellerChannelClassification[] = [];
-    for (const channel of channels.filter(c => c.code !== DEFAULT_CHANNEL_CODE)) {
+    for (const channel of channels.filter(c => c.code !== V3_DEFAULT_CHANNEL_CODE)) {
         const ownSeller =
             channel.sellerId != null && String(channel.sellerId) !== String(defaultChannel.sellerId);
         const signals = hasV3Tables
@@ -375,15 +388,17 @@ export async function convertSellerChannels(
         removedStores: [],
         keptStores: [],
     };
+    // Also without Sellers: the table shows that the detection ran, which
+    // removeLegacyChannelTables() checks before it drops the channel table
+    await ensureRecordTable(queryRunner, sql);
     const sellers = classifications.filter(c => c.kind !== 'store');
     if (!sellers.length) {
         return result;
     }
-    await ensureRecordTable(queryRunner, sql);
     const recorded = await readRecordedKinds(sql);
     const [defaultChannel] = await sql.rows<{ id: ID }>(
         `SELECT ${sql.esc('id')} AS ${sql.esc('id')} FROM ${sql.tbl('channel')} WHERE ${sql.esc('code')} = :code`,
-        { code: DEFAULT_CHANNEL_CODE },
+        { code: V3_DEFAULT_CHANNEL_CODE },
     );
     const pureSellerChannelIds = sellers.filter(c => c.kind === 'seller').map(c => c.channelId);
     const references = pureSellerChannelIds.length ? await findStoreReferences(sql) : [];

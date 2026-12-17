@@ -1,37 +1,25 @@
 import { OrderType } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
 import {
-    Channel,
-    ChannelService,
     idsAreEqual,
-    Order,
-    orderItemsAreDelivered,
-    orderItemsArePartiallyDelivered,
-    orderItemsArePartiallyShipped,
-    orderItemsAreShipped,
+    InternalServerError,
+    isGraphQlErrorResult,
+    Logger,
     OrderProcess,
     OrderService,
-    RequestContext,
+    OrderState,
     RequestContextService,
-    TransactionalConnection,
-    User,
 } from '@vendure/core';
 
-let connection: TransactionalConnection;
 let orderService: OrderService;
-let channelService: ChannelService;
 let requestContextService: RequestContextService;
 
 export const multivendorOrderProcess: OrderProcess<any> = {
     init(injector) {
-        connection = injector.get(TransactionalConnection);
         orderService = injector.get(OrderService);
-        channelService = injector.get(ChannelService);
         requestContextService = injector.get(RequestContextService);
     },
 
-    async onTransitionStart(fromState, toState, data) {
-        const { ctx, order } = data;
+    onTransitionStart(fromState, toState, data) {
         if (fromState === 'AddingItems' && toState === 'ArrangingPayment') {
             for (const line of data.order.lines) {
                 if (!line.shippingLineId) {
@@ -39,85 +27,65 @@ export const multivendorOrderProcess: OrderProcess<any> = {
                 }
             }
         }
-
-        // Aggregate orders are allowed to transition to these states without validating
-        // fulfillments, since aggregate orders do not have fulfillments, but will get
-        // transitioned based on the status of the sellerOrders' fulfillments.
-        if (order.type !== OrderType.Aggregate) {
-            if (toState === 'PartiallyShipped') {
-                const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
-                if (!orderItemsArePartiallyShipped(orderWithFulfillments)) {
-                    return `message.cannot-transition-unless-some-order-items-shipped`;
-                }
-            }
-            if (toState === 'Shipped') {
-                const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
-                if (!orderItemsAreShipped(orderWithFulfillments)) {
-                    return `message.cannot-transition-unless-all-order-items-shipped`;
-                }
-            }
-            if (toState === 'PartiallyDelivered') {
-                const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
-                if (!orderItemsArePartiallyDelivered(orderWithFulfillments)) {
-                    return `message.cannot-transition-unless-some-order-items-delivered`;
-                }
-            }
-            if (toState === 'Delivered') {
-                const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
-                if (!orderItemsAreDelivered(orderWithFulfillments)) {
-                    return `message.cannot-transition-unless-all-order-items-delivered`;
-                }
-            }
-        }
     },
     async onTransitionEnd(fromState, toState, data) {
         const { ctx, order } = data;
-        if (order.type === OrderType.Seller) {
-            const aggregateOrder = await orderService.getAggregateOrder(ctx, order);
+        if (order.type === OrderType.Seller && order.aggregateOrderId != null) {
+            if (order.storeId == null) {
+                throw new InternalServerError(`Order ${String(order.id)} has no Store`);
+            }
+            // A context of the seller Order's Store, which also holds the aggregate Order. The
+            // current context may be that of the Seller's admin, which can't read or update the
+            // aggregate Order.
+            const storeCtx = await requestContextService.create({
+                apiType: 'admin',
+                store: order.storeId,
+                ctx,
+                req: ctx.req,
+                languageCode: ctx.languageCode,
+                session: ctx.session,
+            });
+            const aggregateOrder = await orderService.getAggregateOrder(storeCtx, order);
             if (aggregateOrder) {
-                // A context of the aggregate Order's Store, which also holds the seller Orders.
-                // The current context may be that of the Seller's legacy Channel, in which the
-                // Seller's admin works (see the MultivendorService), and which can't update the
-                // aggregate Order.
-                // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists.
-                const storeChannel =
-                    aggregateOrder.storeId != null
-                        ? await connection
-                              .getRepository(ctx, Channel)
-                              .findOneOrFail({ where: { id: aggregateOrder.storeId } })
-                        : await channelService.getDefaultChannel(ctx);
-                const storeCtx = await requestContextService.create({
-                    apiType: 'admin',
-                    channelOrToken: storeChannel,
-                    req: ctx.req,
-                    languageCode: ctx.languageCode,
-                    user: ctx.activeUserId ? new User({ id: ctx.activeUserId }) : undefined,
-                    ctx,
-                });
-
+                const aggregateCtx = await requestContextService.forOrderMarket(storeCtx, aggregateOrder);
                 // This part is responsible for automatically updating the state of the aggregate Order
                 // based on the fulfillment state of all the associated seller Orders.
-                const otherSellerOrders = (await orderService.getSellerOrders(ctx, aggregateOrder)).filter(
-                    so => !idsAreEqual(so.id, order.id),
-                );
+                const otherSellerOrders = (
+                    await orderService.getSellerOrders(aggregateCtx, aggregateOrder)
+                ).filter(so => !idsAreEqual(so.id, order.id));
 
                 const sellerOrderStates = [...otherSellerOrders.map(so => so.state), toState];
-                if (sellerOrderStates.every(state => state === 'Shipped')) {
-                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'Shipped');
-                } else if (sellerOrderStates.every(state => state === 'Delivered')) {
-                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'Delivered');
-                } else if (sellerOrderStates.some(state => state === 'Delivered')) {
-                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'PartiallyDelivered');
-                } else if (sellerOrderStates.some(state => state === 'Shipped')) {
-                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'PartiallyShipped');
+                let targetState: OrderState | undefined;
+                if (sellerOrderStates.every(state => state === 'Delivered')) {
+                    targetState = 'Delivered';
+                } else if (
+                    sellerOrderStates.some(state => state === 'Delivered' || state === 'PartiallyDelivered')
+                ) {
+                    targetState = 'PartiallyDelivered';
+                } else if (sellerOrderStates.every(state => state === 'Shipped')) {
+                    targetState = 'Shipped';
+                } else if (
+                    sellerOrderStates.some(state => state === 'PartiallyShipped' || state === 'Shipped')
+                ) {
+                    targetState = 'PartiallyShipped';
+                }
+                if (targetState && targetState !== aggregateOrder.state) {
+                    const result = await orderService.transitionToState(
+                        aggregateCtx,
+                        aggregateOrder.id,
+                        targetState,
+                    );
+                    if (isGraphQlErrorResult(result)) {
+                        // Log rather than throw: throwing here would roll back the Seller Order's
+                        // own fulfillment/state transition if the aggregate Order is in a state
+                        // without a valid path (e.g. Cancelled or Delivered).
+                        Logger.error(
+                            `Failed to transition aggregate Order ${String(aggregateOrder.id)} from "${aggregateOrder.state}" to "${targetState}": ${result.message}`,
+                            'MultivendorOrderProcess',
+                        );
+                    }
                 }
             }
         }
     },
 };
-
-async function findOrderWithFulfillments(ctx: RequestContext, id: ID): Promise<Order> {
-    return await connection.getEntityOrThrow(ctx, Order, id, {
-        relations: ['lines', 'fulfillments', 'fulfillments.lines', 'fulfillments.lines.fulfillment'],
-    });
-}

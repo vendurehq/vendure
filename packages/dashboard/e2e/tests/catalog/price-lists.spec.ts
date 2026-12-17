@@ -3,13 +3,13 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
-import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
  * The price list editor. Each run creates its own Store with a USD and an EUR Market, and the
  * Dashboard works in that Store's scope, so the lists don't touch the other suites. The suite signs
- * in with its own session: a request in the Store makes it the session's active Channel, and
+ * in with its own session: a request in the Store makes it the session's active Store, and
  * deleting the Store at the end deletes that session, which must not be the one the other suites
  * share.
  */
@@ -214,6 +214,30 @@ test.describe('price lists', () => {
         await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toHaveCount(1);
     });
 
+    // OSS-2003 — the variants of a list open in the price editor, next to the Store's base prices
+    test('opens the variants of the list in the price editor', async ({ page }) => {
+        await page.goto(`/price-lists/${priceListId}`);
+        await entriesTable(page).getByRole('link', { name: 'Edit prices' }).click();
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
+        const grid = page.getByRole('grid', { name: 'Prices' });
+        const headers = grid.getByRole('columnheader');
+        // The list, then the Store's base list of its currency
+        await expect(headers.nth(1)).toContainText('E2E contract');
+        await expect(headers.nth(2)).toContainText('Base prices (USD)');
+        const row = grid.getByRole('row').filter({ hasText: 'Laptop' });
+        await expect(row).toHaveCount(1);
+        // The list's only entry starts at quantity 10, so the cell shows that tier, not "Not set"
+        const tier = row.getByRole('gridcell').nth(0);
+        await expect(tier).toHaveAttribute('data-cell-kind', 'tiered');
+        await expect(tier).toContainText('From 10');
+        await tier.click();
+        await expect(page.getByTestId('price-editor-status')).toContainText('Stored from quantity 10.');
+        // The Store's USD base list holds a price of its own
+        await expect(row.getByRole('gridcell').nth(1)).toHaveAttribute('data-cell-kind', 'price');
+        // A list's variants are paged by its entries, so the range counts prices
+        await expect(page.getByText('Prices 1–1 of 1')).toBeVisible();
+    });
+
     test('duplicates the list in another currency', async ({ page }) => {
         await page.goto(`/price-lists/${priceListId}`);
         const duplicate = page.getByTestId('duplicate-price-list');
@@ -285,20 +309,106 @@ test.describe('price lists', () => {
     test("shows the variant's prices across Markets on the variant page", async ({ page }) => {
         await page.goto(`/product-variants/${variantId}`);
         const block = page.getByTestId('variant-price-lists');
-        await expect(block).toBeVisible();
-        const eurRow = block.getByRole('row').filter({ hasText: 'EUR' }).filter({ hasText: 'Base' });
-        await expect(eurRow).toContainText('1,234.56');
-        // A base list names no Markets: it applies in every Market of its currency
-        await expect(eurRow).toContainText('Every Market');
-        await expect(block.getByRole('row').filter({ hasText: 'E2E contract' })).toContainText('20% off');
-        await expect(page.getByText('Base price').first()).toBeVisible();
+        const lists = block.getByTestId('variant-price-list');
+        const eur = lists.filter({ hasText: 'Base prices (EUR)' }).filter({ hasText: storeCode });
+        await expect(eur).toContainText(`${storeCode}-eur`);
+        await expect(eur).not.toContainText('Every Market');
+        const price = eur.getByRole('textbox', { name: /Price for Base prices/ });
+        await expect(price).toHaveCount(1);
+        await expect(price).toHaveValue('1234.56');
+        const contract = lists.filter({ hasText: 'E2E contract' }).filter({ hasText: storeCode });
+        const discount = contract.getByRole('textbox', { name: /Percentage off.*quantity 10/ });
+        await expect(discount).toHaveValue('20');
         await block.scrollIntoViewIfNeeded();
         await saveScreenshot(page, 'c2-variant-prices-across-markets');
 
-        // The price block still saves the base price, here in the Store's EUR base list
-        await expect(page.locator('input[value="1234.56"]')).toHaveCount(1);
-        await page.locator('input[value="1234.56"]').fill('1300');
+        await price.fill('1300');
         await page.getByRole('button', { name: 'Update' }).click();
-        await expect(eurRow).toContainText('1,300.00');
+        await expect(page.getByText('Successfully updated product variant')).toBeVisible();
+        await page.reload();
+        await expect(price).toHaveValue('1300.00');
+        await expect(discount).toHaveValue('20');
+    });
+});
+
+/**
+ * A Seller's administrator names the Markets of a price list of its Seller: those of the Stores in
+ * which the Seller has an approved Listing.
+ */
+test.describe('price lists of a Seller', () => {
+    const suffix = Date.now();
+    const storeCode = `e2e-seller-markets-${suffix}`;
+    const sellerName = `E2E Market Seller ${suffix}`;
+    let fixtures: ScopeFixtures;
+    let sellerId: string;
+    let adminEmail: string;
+    let storeMarkets: Array<{ code: string; currencyCode: string }>;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        const storeId = await fixtures.createStore(storeCode);
+        await fixtures.createMarket(storeCode, `${storeCode}-eur`, 'EUR');
+        const { markets } = await fixtures.gql(
+            `query { markets { items { code currencyCode } } }`,
+            undefined,
+            storeCode,
+        );
+        storeMarkets = markets.items;
+        sellerId = await fixtures.createSeller(sellerName);
+        // A Store where the Seller has only a pending Listing adds no Market
+        const otherStoreCode = `${storeCode}-pending`;
+        const otherStoreId = await fixtures.createStore(otherStoreCode);
+        const { variantId } = await fixtures.createProduct(`E2E seller markets ${suffix}`);
+        const createListing = `mutation ($input: CreateListingInput!) { createListing(input: $input) { id } }`;
+        const { createListing: approved } = await fixtures.gql(createListing, {
+            input: { productVariantId: variantId, storeId, sellerId },
+        });
+        await fixtures.gql(createListing, {
+            input: { productVariantId: variantId, storeId: otherStoreId, sellerId },
+        });
+        await fixtures.gql(`mutation ($id: ID!) { setListingStatus(id: $id, status: APPROVED) { id } }`, {
+            id: approved.id,
+        });
+        adminEmail = await fixtures.createAdministratorWithRole(
+            `e2e-seller-prices-${suffix}`,
+            ['ReadPriceList', 'CreatePriceList', 'UpdatePriceList', 'ReadCatalog'],
+            { kind: 'SELLER', sellerId },
+        );
+    });
+
+    test.afterAll(async () => {
+        await fixtures.cleanUp();
+    });
+
+    test('offers the Markets of the Stores where the Seller has an approved Listing', async ({ browser }) => {
+        const { page, close } = await fixtures.signIn(browser, adminEmail);
+        try {
+            await setDashboardScope(page, { kind: 'SELLER', sellerId });
+            await page.goto('/price-lists/new');
+            await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+            // The owner is named, although the administrator can't list Sellers
+            await expect(page.getByTestId('price-list-owner')).toHaveText(sellerName);
+            // The currencies are those of the Seller's Markets, and the picker offers those of the
+            // list's currency
+            const currency = page.getByLabel('Currency', { exact: true });
+            const currencies = await currency
+                .locator('option')
+                .evaluateAll(options =>
+                    options.map(option => (option as HTMLOptionElement).value).filter(Boolean),
+                );
+            expect(currencies.sort()).toEqual([...new Set(storeMarkets.map(m => m.currencyCode))].sort());
+            await currency.selectOption('EUR');
+            // The form settles after the change of currency, which would close the picker
+            await page.waitForLoadState('networkidle');
+            await page.getByPlaceholder('Every Market').click();
+            await expect(page.getByRole('option')).toHaveText(
+                storeMarkets.filter(m => m.currencyCode === 'EUR').map(m => m.code),
+            );
+            // The picker opens with an animation
+            await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+            await saveScreenshot(page, 'seller-price-list-markets', { fullPage: false });
+        } finally {
+            await close();
+        }
     });
 });

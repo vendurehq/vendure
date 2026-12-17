@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setNavMenuConfig } from '../../framework/nav-menu/nav-menu-extensions.js';
 import { buildDashboardUserContext } from '../../framework/user-context/dashboard-user-context.js';
+
 import { GeneratedBreadcrumbs } from './generated-breadcrumbs.js';
 
 const routerState = vi.hoisted(() => ({

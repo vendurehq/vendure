@@ -2,8 +2,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { api } from '@/vdb/graphql/api.js';
 import { configurableOperationDefFragment } from '@/vdb/graphql/fragments.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
-import { useQuery } from '@tanstack/react-query';
 import { useLingui } from '@lingui/react/macro';
+import { useQuery } from '@tanstack/react-query';
 
 export const fulfillmentHandlersDocument = graphql(
     `
@@ -43,8 +43,14 @@ export function FulfillmentHandlerSelector({ value, onChange }: Readonly<Fulfill
     return (
         <div>
             <Select
-                items={fulfillmentHandlers ? Object.fromEntries(fulfillmentHandlers.map(fh => [fh.code, fh.description])) : undefined}
-                onValueChange={(value) => { if (value != null) onFulfillmentHandlerSelected(value) }}
+                items={
+                    fulfillmentHandlers
+                        ? Object.fromEntries(fulfillmentHandlers.map(fh => [fh.code, fh.description]))
+                        : undefined
+                }
+                onValueChange={value => {
+                    if (value != null) onFulfillmentHandlerSelected(value);
+                }}
                 value={value ?? undefined}
             >
                 <SelectTrigger>

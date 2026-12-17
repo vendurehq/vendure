@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { withDescription } from '../../../../.storybook/with-description.js';
+
 import { FacetValueSelector } from './facet-value-selector.js';
 
 const meta = {

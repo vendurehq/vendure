@@ -1,4 +1,5 @@
 import { INestApplicationContext } from '@nestjs/common';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     Buyer,
     BuyerVisibilityResult,
@@ -10,6 +11,7 @@ import {
     ID,
     mergeConfig,
     PluginCommonModule,
+    ProductStore,
     RequestContext,
     RequestContextService,
     TransactionalConnection,
@@ -21,7 +23,6 @@ import gql from 'graphql-tag';
 import { Column, Entity, Index } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { McpPlugin } from '../src/plugin';
 
 import { callTool, postMcp } from './utils/mcp-http-client';
@@ -331,14 +332,14 @@ describe('MCP shop product visibility & catalog gates', () => {
     });
 
     it('enforces BuyerVisibilityStrategy in get_product and search_products for authenticated buyers', async () => {
-        shopClient.setChannelToken(defaultSalesChannelToken);
+        shopClient.setSalesChannelToken(defaultSalesChannelToken);
         await shopClient.asUserWithCredentials(customerEmail, 'test');
         const customerSessionToken = shopClient.getAuthToken();
         const flow = await runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
             issuer: getIssuer(),
             vendureAuthToken: customerSessionToken,
-            channelToken: defaultSalesChannelToken,
+            salesChannelToken: defaultSalesChannelToken,
         });
 
         const clearOnlyB = await McpTestBuyerVisibilityPlugin.restrictCustomer(
@@ -386,6 +387,27 @@ describe('MCP shop product visibility & catalog gates', () => {
             expect(hiddenB.product).toBeNull();
         } finally {
             await clearNone();
+        }
+    });
+
+    // v4 channels review #16: a Store lists a Product without a row there, such as a global Product
+    // in an ALL Store. The enabledInChannel filter of search_products reads it as listed.
+    it('search_products finds a Product which the Store lists without a row', async () => {
+        const repo = server.app.get(TransactionalConnection).rawConnection.getRepository(ProductStore);
+        const storeId = getIdStrategy(server.app.get(ConfigService)).decodeId(defaultStoreGqlId);
+        const row = await repo.findOneBy({ productId: productA.dbId, storeId });
+        await repo.delete({ productId: productA.dbId, storeId });
+        expect(await repo.countBy({ productId: productA.dbId, storeId })).toBe(0);
+        try {
+            const byId = await callShopTool('get_product', { id: productA.dbId });
+            expect(byId.product?.slug).toBe(productA.slug);
+
+            const search = await callShopTool('search_products', { query: productA.name });
+            expect((search.items as Array<{ slug: string }>).some(p => p.slug === productA.slug)).toBe(true);
+        } finally {
+            if (row) {
+                await repo.save(row);
+            }
         }
     });
 });

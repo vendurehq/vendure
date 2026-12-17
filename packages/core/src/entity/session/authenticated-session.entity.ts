@@ -76,6 +76,7 @@ export class AuthenticatedSession extends Session {
     @EntityId({ nullable: true })
     impersonationStoreId: ID | null;
 
+    @Index()
     @ManyToOne(type => Store, { nullable: true, onDelete: 'CASCADE' })
     impersonationStore: Store | null;
 }

@@ -359,10 +359,12 @@ export const currentUserFragment = graphql(`
     fragment CurrentUserShop on CurrentUser {
         id
         identifier
-        channels {
-            code
-            token
-            permissions
+        scopes {
+            global
+            stores {
+                storeId
+                permissions
+            }
         }
     }
 `);

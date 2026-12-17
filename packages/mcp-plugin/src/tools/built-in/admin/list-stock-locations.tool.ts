@@ -15,7 +15,7 @@ type ListStockLocationsInput = z.infer<typeof listStockLocationsInput>;
     name: 'list_stock_locations',
     toolset: 'admin',
     description:
-        'List the stock locations of the active channel. Their IDs are what adjust_stock and get_stock_levels refer to.',
+        'List the stock locations of the active store. Their IDs are what adjust_stock and get_stock_levels refer to.',
     keywords: [
         'where is stock kept',
         'show warehouses',

@@ -47,11 +47,11 @@ This is useful for facets that drive internal logic — like a "Warehouse Locati
 
 Like most Vendure entities, both Facets and FacetValues support [custom fields](/developer-guide/custom-fields/). This allows you to attach additional data to facet values — for example, a hex color code on "Color" facet values for rendering color swatches in your storefront, or an icon identifier for category facets.
 
-## Channel awareness
+## Store ownership
 
-Facets and FacetValues are [channel-aware](/core-concepts/channels/). In a multi-channel setup, you can control which facets are available in each channel. A facet created in one channel will also be visible in the default channel, but not necessarily in other sub-channels unless explicitly assigned.
+Facets and FacetValues have an [owner](/core-concepts/channels/): global, or one Store. Every Store reads the global ones and its own. A Facet created in a global context is global. A Facet created in a Store's context belongs to that Store, and no other Store sees it.
 
-This means you can have channel-specific facets — for instance, a "Region Exclusive" facet that only exists in certain regional channels — while still sharing common facets like "Brand" across all channels.
+This means you can have Store-specific facets — for instance, a "Region Exclusive" facet that only exists in one regional Store — while still sharing common facets like "Brand" across all Stores.
 
 ## Related topics
 

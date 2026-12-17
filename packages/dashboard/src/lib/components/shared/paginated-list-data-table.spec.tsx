@@ -1,7 +1,9 @@
+import { setupI18n } from '@lingui/core';
+import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { VisibilityState } from '@tanstack/table-core';
 import { DocumentNode, parse, print } from 'graphql';
-import { act, useEffect } from 'react';
+import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,39 +15,16 @@ vi.mock('virtual:admin-api-schema', () => {
     return import('../../framework/document-introspection/testing-utils.js').then(m => m.getMockSchemaInfo());
 });
 
-const queryDocuments: DocumentNode[] = [];
-// The visibility changes the DataTable stub reports after mounting
-let reportedVisibilityChange: VisibilityState = {};
-
-vi.mock('@/vdb/graphql/api.js', () => ({
-    api: {
-        query: vi.fn((document: DocumentNode) => {
-            queryDocuments.push(document);
-            return Promise.resolve({ products: { items: [], totalItems: 0 } });
-        }),
-    },
+const query = vi.hoisted(() => vi.fn());
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({}) }));
+vi.mock('@/vdb/hooks/use-page.js', () => ({ usePage: () => ({}) }));
+vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: () => ({}) }));
+vi.mock('@/vdb/hooks/use-local-format.js', () => ({ useLocalFormat: () => ({}) }));
+vi.mock('@/vdb/components/data-table/data-table-settings-menu.js', () => ({
+    DataTableSettingsMenu: () => null,
 }));
-
-// Stands in for DataTable, which owns the live column visibility state. After mounting it
-// reports `reportedVisibilityChange` the same way DataTable reports a column settings
-// change through onColumnVisibilityChange.
-vi.mock('@/vdb/components/data-table/data-table.js', () => ({
-    DataTable: (props: {
-        defaultColumnVisibility?: VisibilityState;
-        onColumnVisibilityChange?: (table: any, visibility: VisibilityState) => void;
-    }) => {
-        useEffect(() => {
-            props.onColumnVisibilityChange?.(
-                {},
-                {
-                    ...props.defaultColumnVisibility,
-                    ...reportedVisibilityChange,
-                },
-            );
-        }, []);
-        return null;
-    },
-}));
+vi.mock('@/vdb/components/data-table/data-table-views-tabs.js', () => ({ DataTableViewsTabs: () => null }));
 
 vi.mock('@/vdb/hooks/use-extended-list-query.js', () => ({
     useExtendedListQuery: (listQuery: DocumentNode) => listQuery,
@@ -68,7 +47,7 @@ vi.mock('@/vdb/hooks/use-view-option-defaults.js', () => ({
 
 vi.mock('../data-table/use-generated-columns.js', () => ({
     useGeneratedColumns: () => ({
-        columns: [{ id: 'id' }, { id: 'name' }, { id: 'sku' }],
+        columns: ['id', 'name', 'sku'].map(id => ({ id, accessorKey: id })),
         customFieldColumnNames: [],
     }),
 }));
@@ -86,12 +65,43 @@ const listQuery = parse(`
     }
 `);
 
+const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+const empty = { products: { items: [], totalItems: 0 } };
+const cactus = { products: { items: [{ id: '1', name: 'Spiky Cactus' }], totalItems: 1 } };
+const failure = new Error('Internal server details');
+const onPageChange = vi.fn();
+type TableProps = Partial<Parameters<typeof PaginatedListDataTable>[0]>;
+
+function ProductTable({ page: initialPage = 1, ...props }: TableProps) {
+    const [page, setPage] = useState(initialPage);
+    return (
+        <PaginatedListDataTable
+            listQuery={listQuery}
+            defaultVisibility={{ name: true, sku: false }}
+            page={page}
+            itemsPerPage={10}
+            sorting={[{ id: 'name', desc: true }]}
+            onSearchTermChange={term => ({ name: { contains: term } })}
+            onPageChange={(table, nextPage) => {
+                onPageChange(table, nextPage);
+                setPage(nextPage);
+            }}
+            onSortChange={() => undefined}
+            {...props}
+        />
+    );
+}
+
 describe('PaginatedListDataTable', () => {
     let container: HTMLDivElement;
     let root: ReturnType<typeof createRoot>;
+    let queryClient: QueryClient;
 
     beforeEach(() => {
-        queryDocuments.length = 0;
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        query.mockReset().mockResolvedValue(empty);
+        onPageChange.mockClear();
+        queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -99,53 +109,185 @@ describe('PaginatedListDataTable', () => {
 
     afterEach(() => {
         act(() => root.unmount());
+        queryClient.clear();
+        vi.useRealTimers();
         container.remove();
     });
 
-    async function renderTable() {
-        const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    async function renderTable(props: TableProps = {}) {
         await act(async () => {
             root.render(
                 <QueryClientProvider client={queryClient}>
-                    <PaginatedListDataTable
-                        listQuery={listQuery}
-                        defaultVisibility={{ name: true, sku: false }}
-                        page={1}
-                        itemsPerPage={10}
-                        sorting={[]}
-                        columnFilters={[]}
-                        onPageChange={() => undefined}
-                        onSortChange={() => undefined}
-                    />
+                    <I18nProvider i18n={i18n}>
+                        <ProductTable {...props} />
+                    </I18nProvider>
                 </QueryClientProvider>,
             );
         });
     }
 
     function lastQuery() {
-        return print(queryDocuments[queryDocuments.length - 1]);
+        return print(query.mock.lastCall![0]);
+    }
+
+    async function search(term: string) {
+        const input = container.querySelector<HTMLInputElement>('input[placeholder]')!;
+        act(() => {
+            input.focus();
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, term);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await advance(500); // Search debounce
+        return input;
+    }
+
+    function retry() {
+        const button = container.querySelector<HTMLButtonElement>('[role="alert"] button')!;
+        expect(button.textContent).toBe('Retry');
+        act(() => button.click());
+    }
+
+    const pagination = () => container.querySelector('[data-slot="table-pagination"]');
+    const advance = (ms: number) =>
+        act(async () => {
+            await vi.advanceTimersByTimeAsync(ms);
+        });
+
+    async function expectText(text: string) {
+        // React Query delivers the settled result on the next timer tick.
+        await advance(1);
+        expect(container.textContent).toContain(text);
     }
 
     // #5619 — a column shown via the column settings rendered empty cells when the caller
     // did not persist column visibility, because its field was never selected
     it('selects the field of a column shown in the DataTable without onColumnVisibilityChange', async () => {
-        reportedVisibilityChange = { sku: true };
         await renderTable();
+        const [table] = onPageChange.mock.calls[0];
+        act(() => table.getColumn('sku').toggleVisibility(true));
 
-        await vi.waitFor(() => {
-            expect(queryDocuments.length).toBeGreaterThan(0);
-            expect(lastQuery()).toMatch(/\bsku\b/);
-        });
+        expect(lastQuery()).toMatch(/\bsku\b/);
     });
 
     it('does not select the field of a column that stays hidden', async () => {
-        reportedVisibilityChange = {};
         await renderTable();
 
-        await vi.waitFor(() => {
-            expect(queryDocuments.length).toBeGreaterThan(0);
-            expect(lastQuery()).toMatch(/\bname\b/);
-            expect(lastQuery()).not.toMatch(/\bsku\b/);
+        expect(lastQuery()).toMatch(/\bname\b/);
+        expect(lastQuery()).not.toMatch(/\bsku\b/);
+    });
+
+    // OSS-1960 — only a successful search can say there are no matches.
+    it('keeps the loading rows and pagination until the first request settles', async () => {
+        query.mockReturnValueOnce(new Promise(() => {}));
+        await renderTable();
+        expect(container.querySelector('tbody[aria-busy="true"]')).not.toBeNull();
+        expect(pagination()).not.toBeNull();
+        expect(container.textContent).not.toContain('No results');
+        expect(container.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('retries the failed search with the same filters and sort, keeping the input mounted', async () => {
+        query
+            .mockResolvedValueOnce({ products: { items: [{ id: '2', name: 'Fern' }], totalItems: 1 } })
+            .mockRejectedValueOnce(failure)
+            .mockResolvedValueOnce(cactus);
+        await renderTable({ columnFilters: [{ id: 'sku', value: { contains: 'plant' } }] });
+        await expectText('Fern');
+
+        const input = await search('Cactus');
+        await expectText('Could not load search results');
+        expect(document.activeElement).toBe(input);
+        expect(container.textContent).not.toContain('No results');
+        expect(container.textContent).not.toContain('Fern');
+        expect(container.textContent).not.toContain(failure.message);
+        expect(pagination()).toBeNull();
+        const request = query.mock.lastCall!;
+        expect(request[1].options).toMatchObject({
+            sort: { name: 'DESC' },
+            filter: { _and: [{ sku: { contains: 'plant' } }], name: { contains: 'Cactus' } },
         });
+
+        retry();
+        await expectText('Spiky Cactus');
+        expect(query.mock.lastCall).toEqual(request);
+        expect(container.querySelector('input[placeholder]')).toBe(input);
+        expect(input.value).toBe('Cactus');
+        expect(container.querySelector('[role="alert"]')).toBeNull();
+        expect(pagination()).not.toBeNull();
+
+        await search('No such product');
+        await expectText('No results');
+        expect(container.textContent).toContain('No items match your current filters');
+        expect(container.textContent).toContain('Clear filters');
+        expect(container.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('keeps the previous total on a failed later page and starts a new search on page one', async () => {
+        const key = 'vendure-ui:data-table:list-total:products';
+        localStorage.setItem(key, '14');
+        try {
+            query.mockRejectedValue(failure);
+            await renderTable({ page: 2, rowCountKey: 'products' });
+            await expectText("We couldn't load this list");
+            expect(query.mock.lastCall![1].options.skip).toBe(10);
+            expect(localStorage.getItem(key)).toBe('14');
+            expect(pagination()).toBeNull();
+
+            retry();
+            await expectText("We couldn't load this list");
+            expect(query.mock.calls.map(([, variables]) => variables.options.skip)).toEqual([10, 10]);
+
+            await search('Cactus');
+            await expectText('Could not load search results');
+            expect(query.mock.lastCall![1].options.skip).toBe(0);
+
+            query.mockResolvedValue(cactus);
+            await search('Spiky');
+            await expectText('Spiky Cactus');
+            expect(query.mock.lastCall![1].options.filter.name.contains).toBe('Spiky');
+            expect(pagination()).not.toBeNull();
+        } finally {
+            localStorage.removeItem(key);
+        }
+    });
+
+    it('replaces a cached empty result when the refresh fails', async () => {
+        await renderTable();
+        await expectText('No results');
+        query.mockRejectedValueOnce(failure);
+        await act(async () => queryClient.refetchQueries());
+        await expectText("We couldn't load this list");
+        expect(container.textContent).not.toContain('No results');
+        retry();
+        await expectText('No results');
+        expect(container.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('keeps cached rows visible with a warning and retry after a failed refresh', async () => {
+        query.mockResolvedValueOnce(cactus).mockRejectedValueOnce(failure);
+        await renderTable();
+        await expectText('Spiky Cactus');
+        const input = container.querySelector('input[placeholder]');
+        await act(async () => queryClient.refetchQueries());
+        await expectText('Showing the previous results');
+        expect(container.querySelector('[role="alert"]')?.getAttribute('data-tone')).toBe('warning');
+        expect(container.textContent).toContain('Spiky Cactus');
+        expect(container.querySelector('input[placeholder]')).toBe(input);
+        expect(pagination()).not.toBeNull();
+        retry();
+        await expectText('No results');
+        expect(container.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('lets an explicit error renderer replace the table and retry', async () => {
+        query.mockRejectedValueOnce(failure).mockResolvedValueOnce(cactus);
+        const errorState = vi.fn<NonNullable<TableProps['errorState']>>(() => 'Custom error');
+        await renderTable({ errorState });
+        await expectText('Custom error');
+        expect(container.querySelector('table')).toBeNull();
+        const [params] = errorState.mock.lastCall!;
+        expect(params.error).toBe(failure);
+        await act(async () => params.retry());
+        await expectText('Spiky Cactus');
     });
 });

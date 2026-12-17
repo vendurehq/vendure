@@ -18,6 +18,7 @@ import { Trans } from '@lingui/react/macro';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import * as React from 'react';
 import { Fragment } from 'react';
+
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
 export interface BreadcrumbPair {
@@ -299,7 +300,7 @@ export function GeneratedBreadcrumbs() {
                         <BreadcrumbItem className="self-center md:hidden">
                             <BreadcrumbEllipsis />
                         </BreadcrumbItem>
-                        <BreadcrumbSeparator className="md:hidden" />
+                        <BreadcrumbSeparator className="md:hidden rtl:[&>svg]:rotate-180" />
                     </>
                 )}
                 {breadcrumbs.map(({ label, path, pending }, index) => {
@@ -353,7 +354,7 @@ export function GeneratedBreadcrumbs() {
                             </BreadcrumbItem>
                             {index < last && (
                                 <BreadcrumbSeparator
-                                    className={cn(collapsesBelowMd(index) && 'max-md:hidden')}
+                                    className={cn('rtl:[&>svg]:rotate-180', collapsesBelowMd(index) && 'max-md:hidden')}
                                 />
                             )}
                         </Fragment>

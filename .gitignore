@@ -407,3 +407,9 @@ translations.txt
 
 # Lockfile snapshot taken by scripts/typeorm/use-version.mjs
 bun.lock.typeorm-profile-backup
+
+.claude/worktrees
+.claude/settings.local.json
+.nx/polygraph
+.nx/self-healing
+.nx/migrate-runs

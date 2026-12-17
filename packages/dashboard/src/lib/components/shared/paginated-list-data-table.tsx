@@ -1,25 +1,30 @@
 import { DataTable, FacetedFilter } from '@/vdb/components/data-table/data-table.js';
+import { Alert, AlertAction, AlertTitle } from '@/vdb/components/ui/alert.js';
+import { Button } from '@/vdb/components/ui/button.js';
+import { ErrorState } from '@/vdb/components/ui/state-views.js';
+import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { getObjectPathToPaginatedList } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { useListQueryFields } from '@/vdb/framework/document-introspection/hooks.js';
-import { api } from '@/vdb/graphql/api.js';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDebounce } from '@uidotdev/usehooks';
-
-import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { includeOnlySelectedListFields } from '@/vdb/framework/document-introspection/include-only-selected-list-fields.js';
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
+import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useExtendedListQuery } from '@/vdb/hooks/use-extended-list-query.js';
 import { useViewOptionDefaults } from '@/vdb/hooks/use-view-option-defaults.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
+import { Trans } from '@lingui/react/macro';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnFiltersState, ColumnSort, SortingState, Table } from '@tanstack/react-table';
 import { ColumnDef, Row, TableOptions, VisibilityState } from '@tanstack/table-core';
+import { useDebounce } from '@uidotdev/usehooks';
 import type { DataTableColumnMeta } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import React from 'react';
+
 import { CutCellTooltip } from '../data-table/cut-cell-tooltip.js';
 import { getColumnVisibility, getStandardizedDefaultColumnOrder } from '../data-table/data-table-utils.js';
 import { listSkeletonCells, sizeListColumns } from '../data-table/list-column-sizing.js';
 import { useGeneratedColumns } from '../data-table/use-generated-columns.js';
+
 import { PaginatedListContext } from './paginated-list-context.js';
 
 // Type that identifies a paginated list structure (has items array and totalItems)
@@ -377,7 +382,8 @@ export interface PaginatedListDataTableProps<
      * Render prop invoked when the underlying list query fails. Receives the
      * error and a `retry` callback (re-runs the query) and should return the
      * content to display in place of the table — typically an `ErrorState`.
-     * When omitted, a failed query renders as an empty table.
+     * By default the table offers a retry in place of the empty state, or
+     * above the last successful rows if a refresh failed.
      */
     errorState?: (params: { error: Error; retry: () => void }) => React.ReactNode;
     /**
@@ -750,32 +756,64 @@ export function PaginatedListDataTable<
         listData = listData?.[path];
     }
 
-    // Not loaded until the first response (or an error) arrives: `undefined` rows and
-    // a `null` total draw the skeleton, where `[]` and 0 would mean an empty list.
+    // Undefined rows draw the skeleton. An error needs the table body so that the
+    // search and filters stay editable, but must not record a zero total.
     // A paused query (queryEnabled false) shows the skeleton while the caller's
     // prerequisite loads, and an empty list after that.
-    const loaded = queryEnabled ? listData != null || isError : !externalIsLoading;
+    const showBody = queryEnabled ? listData != null || isError : !externalIsLoading;
+    const totalItems = queryEnabled ? (listData?.totalItems ?? 0) : 0;
     const items = queryEnabled ? (listData?.items ?? []) : [];
     const transformedData = typeof transformData === 'function' ? transformData(items) : items;
+    const failed = queryEnabled && isError;
+    const hasRows = transformedData.length > 0;
+    const retry = () => refetch();
     // The remembered total is the unfiltered list's: a filtered or searched load
     // neither reads nor overwrites it.
     const filtered = Boolean(debouncedSearchTerm) || (columnFilters?.length ?? 0) > 0;
+    const loadError =
+        failed && !hasRows ? (
+            <ErrorState
+                // Keep Retry in view when the columns extend beyond the table's scroll area.
+                className="sticky start-(--card-ps) max-w-[calc(100cqi-var(--card-ps)-var(--card-px))] whitespace-normal"
+                title={
+                    filtered ? (
+                        <Trans>Could not load search results</Trans>
+                    ) : (
+                        <Trans>We couldn't load this list</Trans>
+                    )
+                }
+                retryLabel={<Trans>Retry</Trans>}
+                onRetry={retry}
+            />
+        ) : undefined;
     return (
         <PaginatedListContext.Provider value={{ refetchPaginatedList }}>
             {isError && errorState ? (
-                errorState({ error: error as Error, retry: () => refetch() })
+                errorState({ error, retry })
             ) : (
                 <CutCellTooltip>
+                    {failed && hasRows && (
+                        <Alert tone="warning" className="mb-4">
+                            <AlertTitle>
+                                <Trans>We couldn't refresh this list. Showing the previous results.</Trans>
+                            </AlertTitle>
+                            <AlertAction>
+                                <Button variant="outline" size="sm" onClick={retry} disabled={isFetching}>
+                                    <Trans>Retry</Trans>
+                                </Button>
+                            </AlertAction>
+                        </Alert>
+                    )}
                     <DataTable
                         columns={columns}
-                        data={loaded ? transformedData : undefined}
+                        data={showBody ? transformedData : undefined}
                         isLoading={isFetching || !!externalIsLoading}
                         page={page}
                         itemsPerPage={itemsPerPage}
                         sorting={sorting}
                         columnFilters={columnFilters}
                         controlledColumnFilters={controlledColumnFilters}
-                        totalItems={loaded ? (queryEnabled ? (listData?.totalItems ?? 0) : 0) : null}
+                        totalItems={showBody && !loadError ? totalItems : null}
                         onPageChange={onPageChange}
                         onSortChange={onSortChange}
                         onFilterChange={onFilterChange}
@@ -806,6 +844,7 @@ export function PaginatedListDataTable<
                         disableDragAndDrop={disableDragAndDrop}
                         emptyStateAction={emptyStateAction}
                         emptyStateIllustration={emptyStateIllustration}
+                        errorState={loadError}
                         title={title}
                         actions={actions}
                         frame={frame}

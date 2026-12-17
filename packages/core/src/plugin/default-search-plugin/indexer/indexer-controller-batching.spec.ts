@@ -60,9 +60,7 @@ describe('Finding #13 — search entity indexes & batching', () => {
         const getVariantsSpy = vi
             .spyOn(controller, 'getVariants' as never)
             .mockResolvedValue([new ProductVariant({ id: 101 }), new ProductVariant({ id: 102 })] as never);
-        const saveVariantsSpy = vi
-            .spyOn(controller, 'saveVariants' as never)
-            .mockResolvedValue(undefined);
+        const saveVariantsSpy = vi.spyOn(controller, 'saveVariants' as never).mockResolvedValue(undefined);
 
         const scope: SearchIndexScope = {
             ...emptySearchIndexScope(),

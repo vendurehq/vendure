@@ -61,10 +61,10 @@ function ScopeLabel({ scopeType }: Readonly<{ scopeType: string }>) {
             return <Trans>Global</Trans>;
         case 'USER':
             return <Trans>User</Trans>;
-        case 'CHANNEL':
-            return <Trans>Channel</Trans>;
-        case 'USER_AND_CHANNEL':
-            return <Trans>User & Channel</Trans>;
+        case 'STORE':
+            return <Trans>Store</Trans>;
+        case 'USER_AND_STORE':
+            return <Trans>User & Store</Trans>;
         case 'CUSTOM':
             return <Trans>Custom</Trans>;
         default:
@@ -124,11 +124,7 @@ function JsonValueDialog({
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger
                 render={
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="max-w-[300px] justify-start font-mono"
-                    />
+                    <Button variant="outline" size="sm" className="max-w-[300px] justify-start font-mono" />
                 }
             >
                 <Braces className="size-3.5 shrink-0" />
@@ -207,7 +203,13 @@ function InlineEditValue({ value, onSave }: { value: any; onSave: (value: any) =
 
     if (!editing) {
         return (
-            <Button type="button" variant="ghost" size="sm" onClick={startEditing} className="w-full justify-start">
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={startEditing}
+                className="w-full justify-start"
+            >
                 <span className="truncate">{formatDisplayValue(value)}</span>
             </Button>
         );
@@ -299,10 +301,7 @@ export function createSettingsStoreColumns(
             header: labels.value,
             enableColumnFilter: false,
             cell: ({ row }) => (
-                <ValueCell
-                    field={row.original}
-                    onSave={newValue => onSetValue(row.original, newValue)}
-                />
+                <ValueCell field={row.original} onSave={newValue => onSetValue(row.original, newValue)} />
             ),
         }),
         columnHelper.accessor('scopeType', {
@@ -388,8 +387,8 @@ function SettingsStorePage() {
                                 options: [
                                     { label: 'Global', value: 'GLOBAL' },
                                     { label: 'User', value: 'USER' },
-                                    { label: 'Channel', value: 'CHANNEL' },
-                                    { label: 'User & Channel', value: 'USER_AND_CHANNEL' },
+                                    { label: 'Store', value: 'STORE' },
+                                    { label: 'User & Store', value: 'USER_AND_STORE' },
                                     { label: 'Custom', value: 'CUSTOM' },
                                 ],
                             },

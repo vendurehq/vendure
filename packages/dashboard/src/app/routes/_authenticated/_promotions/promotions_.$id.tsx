@@ -26,6 +26,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { PromotionActionsSelector } from './components/promotion-actions-selector.js';
 import { PromotionConditionsSelector } from './components/promotion-conditions-selector.js';
 import {

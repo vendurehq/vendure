@@ -1,5 +1,7 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
+
 import type { RequestContext } from '../../../api/common/request-context';
+
 import type { ExchangeRateProvider } from './exchange-rate-provider';
 
 /**

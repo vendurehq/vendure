@@ -2,11 +2,9 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     ConfigurableOperationDefinition,
     DeletionResponse,
-    MutationAssignShippingMethodsToChannelArgs,
     MutationCreateShippingMethodArgs,
     MutationDeleteShippingMethodArgs,
     MutationDeleteShippingMethodsArgs,
-    MutationRemoveShippingMethodsFromChannelArgs,
     MutationUpdateShippingMethodArgs,
     Permission,
     QueryShippingMethodArgs,
@@ -129,25 +127,5 @@ export class ShippingMethodResolver {
     ) {
         const { input } = args;
         return this.orderTestingService.testEligibleShippingMethods(ctx, input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateSettings, Permission.UpdateShippingMethod)
-    async assignShippingMethodsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignShippingMethodsToChannelArgs,
-    ): Promise<Array<Translated<ShippingMethod>>> {
-        return await this.shippingMethodService.assignShippingMethodsToChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.DeleteSettings, Permission.DeleteShippingMethod)
-    async removeShippingMethodsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveShippingMethodsFromChannelArgs,
-    ): Promise<Array<Translated<ShippingMethod>>> {
-        return await this.shippingMethodService.removeShippingMethodsFromChannel(ctx, args.input);
     }
 }

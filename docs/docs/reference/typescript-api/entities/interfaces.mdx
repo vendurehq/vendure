@@ -2,43 +2,9 @@
 title: "Interfaces"
 generated: true
 ---
-## ChannelAware
-
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="25" packageName="@vendure/core" />
-
-Entities which can be assigned to Channels should implement this interface.
-
-```ts title="Signature"
-interface ChannelAware {
-    channels: Channel[];
-}
-```
-
-<div className="members-wrapper">
-
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
-
-
-</div>
-## StoreListed
-
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
-
-An entity which is in Channels: a [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entity, or a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant), which a
-Store lists through its [Listing](/reference/typescript-api/entities/listing#listing)s instead of a `channels` relation. It is the type that
-`ChannelService.assignToChannels()`, `ChannelService.removeFromChannels()`,
-`TransactionalConnection.findOneInChannel()` and `findInChannel()`, and `ChangeChannelEvent` take.
-
-```ts title="Signature"
-type StoreListed = (ChannelAware | ProductVariant) & VendureEntity
-```
 ## StoreAware
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="71" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="38" packageName="@vendure/core" since="4.0.0" />
 
 Entities which are assigned to any number of Stores implement this interface, with a
 many-to-many `stores` relation to [Store](/reference/typescript-api/entities/store#store):
@@ -56,10 +22,9 @@ Read them with [TransactionalConnection](/reference/typescript-api/data-access/t
 `storeId` option of the [ListQueryBuilder](/reference/typescript-api/data-access/list-query-builder#listquerybuilder), and assign them with the
 [StoreAssignmentService](/reference/typescript-api/service-helpers/store-assignment-service#storeassignmentservice), which publishes a [StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent).
 
-Product and Collection are also assigned to Stores. While Channel still exists, they keep their
-`channels` relation, whose rows are keyed by Store (see [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment)). The read
-methods above accept them. Assign them with `ProductService.assignProductsToChannel()` and
-`CollectionService.assignCollectionsToChannel()`, which also update their related data.
+Product, Collection and StockLocation are also assigned to Stores, through a Store assignment
+entity (see [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment)) instead of a `stores` relation. The read methods above
+accept them.
 
 ```ts title="Signature"
 interface StoreAware {
@@ -79,7 +44,7 @@ interface StoreAware {
 </div>
 ## StoreRecord
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="55" packageName="@vendure/core" since="4.0.0" />
 
 Order-book data which belongs to exactly one Store, such as a quote or a shopping list, implements
 this interface. Its columns are declared with the [StoreRecordColumns](/reference/typescript-api/entities/store-record-columns#storerecordcolumns) decorator: a non-null
@@ -112,7 +77,7 @@ interface StoreRecord {
 </div>
 ## PoolScoped
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="111" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="78" packageName="@vendure/core" since="4.0.0" />
 
 A buyer-side root which belongs to exactly one [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool), such as a Customer or a
 CustomerGroup, implements this interface. Its columns are declared with the
@@ -150,7 +115,7 @@ interface PoolScoped {
 </div>
 ## Owned
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="129" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="96" packageName="@vendure/core" since="4.0.0" />
 
 Entities which have an owner implement this interface. The owner decides who may edit the
 entity. The owner is a Store or a Seller. When both are null, the entity is owned globally.
@@ -195,7 +160,7 @@ interface Owned {
 </div>
 ## SoftDeletable
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="143" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="110" packageName="@vendure/core" />
 
 Entities which can be soft deleted should implement this interface.
 
@@ -217,7 +182,7 @@ interface SoftDeletable {
 </div>
 ## Orderable
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="154" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="121" packageName="@vendure/core" />
 
 Entities which can be ordered relative to their siblings in a list.
 
@@ -239,7 +204,7 @@ interface Orderable {
 </div>
 ## Taggable
 
-<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="165" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="132" packageName="@vendure/core" />
 
 Entities which can have Tags applied to them.
 

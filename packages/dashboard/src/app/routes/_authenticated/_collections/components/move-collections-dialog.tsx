@@ -1,8 +1,3 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDebounce } from '@uidotdev/usehooks';
-import { useRef, useState } from 'react';
-import { toast } from 'sonner';
-
 import { Alert, AlertDescription } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -16,6 +11,8 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { api } from '@/vdb/graphql/api.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useDebounce } from '@uidotdev/usehooks';
 import {
     ListRow,
     ListRowContent,
@@ -26,6 +23,8 @@ import {
     ListRowTrailing,
 } from '@vendure-io/ui/components/molecules/list-row';
 import { Check, ChevronRight, Folder, FolderOpen, Search } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 import { collectionListForMoveDocument, moveCollectionDocument } from '../collections.graphql.js';
 import { usePaginatedChildCollections } from '../hooks/use-paginated-child-collections.js';
@@ -188,7 +187,9 @@ function CollectionTreeNode({
                             size="icon-xs"
                             variant="ghost"
                             onClick={() => onToggleExpanded(collection.id)}
-                            aria-label={isExpanded ? t`Collapse ${collection.name}` : t`Expand ${collection.name}`}
+                            aria-label={
+                                isExpanded ? t`Collapse ${collection.name}` : t`Expand ${collection.name}`
+                            }
                             aria-expanded={isExpanded}
                         >
                             <ChevronRight className={isExpanded ? 'rotate-90' : undefined} />
@@ -291,30 +292,29 @@ export function MoveCollectionsDialog({
     // Expanding a node with many children (common in deeply nested trees) would otherwise
     // fetch every descendant - and compute breadcrumbs for each - in a single unbounded
     // request.
-    const { accumulatedChildren, handleLoadMoreChildren, resetChildren } = usePaginatedChildCollections<
-        Collection
-    >({
-        expandedIds: Object.entries(expanded)
-            .filter(([, isExpanded]) => isExpanded)
-            .map(([collectionId]) => collectionId),
-        pageSize: CHILDREN_PAGE_SIZE,
-        queryKeyPrefix: 'childCollectionsForMove',
-        fetchChildren: async (parentId, take, skip) => {
-            const result = await api.query(collectionListForMoveDocument, {
-                options: {
-                    filter: {
-                        parentId: { eq: parentId },
+    const { accumulatedChildren, handleLoadMoreChildren, resetChildren } =
+        usePaginatedChildCollections<Collection>({
+            expandedIds: Object.entries(expanded)
+                .filter(([, isExpanded]) => isExpanded)
+                .map(([collectionId]) => collectionId),
+            pageSize: CHILDREN_PAGE_SIZE,
+            queryKeyPrefix: 'childCollectionsForMove',
+            fetchChildren: async (parentId, take, skip) => {
+                const result = await api.query(collectionListForMoveDocument, {
+                    options: {
+                        filter: {
+                            parentId: { eq: parentId },
+                        },
+                        take,
+                        skip,
                     },
-                    take,
-                    skip,
-                },
-            });
-            return {
-                items: result.collections.items as Collection[],
-                totalItems: result.collections.totalItems,
-            };
-        },
-    });
+                });
+                return {
+                    items: result.collections.items as Collection[],
+                    totalItems: result.collections.totalItems,
+                };
+            },
+        });
 
     const childCollectionsByParentId: Record<string, Collection[]> = {};
     const childTotalsByParentId: Record<string, number> = {};

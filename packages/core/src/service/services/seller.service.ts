@@ -14,14 +14,15 @@ import { Brackets, In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
-import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
+import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated, Translation } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import type { TaxOrigin } from '../../config/tax/tax-zone-strategy';
 import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { Country } from '../../entity/region/country.entity';
 import { Role } from '../../entity/role/role.entity';
 import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
@@ -35,7 +36,6 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { canAccessStore } from '../helpers/utils/store-of-input';
 
 import { MarketService } from './market.service';
-
 import { RoleAssignmentService } from './role-assignment.service';
 import { RoleService } from './role.service';
 
@@ -82,7 +82,7 @@ export class SellerService {
      * @description
      * Lists the Sellers the active user may see: every Seller for a user who holds one of the
      * `permissions` globally, and otherwise the Sellers they hold one for, and those of the
-     * Channels whose Store they hold one on. The totals and the pagination count only the
+     * Stores they hold one on. The totals and the pagination count only the
      * visible rows. A context with no active user is not restricted.
      *
      * @since 4.0.0
@@ -103,18 +103,6 @@ export class SellerService {
                             visibleSellerIds: visible.sellerIds,
                         });
                     }
-                    if (visible.storeIds.length) {
-                        // A Store has the id of its Channel, which names the Seller
-                        visibleQb.orWhere(
-                            `${qb.alias}.id IN ${qb
-                                .subQuery()
-                                .select('visibleChannel.sellerId')
-                                .from(Channel, 'visibleChannel')
-                                .where('visibleChannel.id IN (:...visibleStoreIds)')
-                                .getQuery()}`,
-                            { visibleStoreIds: visible.storeIds },
-                        );
-                    }
                 }),
             );
         }
@@ -122,10 +110,33 @@ export class SellerService {
         return { items: items.map(seller => this.translator.translate(seller, ctx)), totalItems };
     }
 
-    findOne(ctx: RequestContext, sellerId: ID): Promise<Translated<Seller> | undefined> {
+    /**
+     * @description
+     * Returns the Seller with the given id if visible in the current context.
+     *
+     * On the Admin API (or when `options.permissions` is specified), visibility follows the same
+     * scope rules as {@link findAllVisible}: global permission or permission on the Seller itself.
+     * Pass `{ includeListedStores: true }`
+     * for entity field resolvers (such as `Listing.seller` and `Order.seller`) or Store-scoped
+     * `taxOrigins` updates where a Store in which the Seller has a Listing may also read the Seller.
+     */
+    async findOne(
+        ctx: RequestContext,
+        sellerId: ID,
+        options?: { permissions?: Permission[]; includeListedStores?: boolean },
+    ): Promise<Translated<Seller> | undefined> {
         // A Seller context reads only its own Seller
         if (ctx.isSellerContext && !idsAreEqual(ctx.sellerId, sellerId)) {
-            return Promise.resolve(undefined);
+            return undefined;
+        }
+        const permissions = options?.permissions;
+        const includeListedStores = options?.includeListedStores ?? false;
+        if (
+            (permissions || ctx.apiType === 'admin') &&
+            ctx.activeUserId != null &&
+            !(await this.isVisibleTo(ctx, sellerId, permissions, includeListedStores))
+        ) {
+            return undefined;
         }
         return this.connection
             .getRepository(ctx, Seller)
@@ -153,6 +164,7 @@ export class SellerService {
     }
 
     async update(ctx: RequestContext, input: UpdateSellerInput): Promise<Translated<Seller>> {
+        await this.assertCanUpdate(ctx, input.id, input);
         const existing = await this.connection.getEntityOrThrow(ctx, Seller, input.id);
         const { taxOrigins, countryCode, ...rest } = input;
         const validCountryCode = await this.validCountryCode(ctx, countryCode);
@@ -173,10 +185,70 @@ export class SellerService {
         await this.setTaxOrigins(ctx, seller.id, taxOrigins);
         this.getTaxOriginsLoader(ctx).clear(seller.id);
         this.getTaxOriginCountryCodeLoader(ctx, ctx.market?.id).clear(seller.id);
-        const updatedSeller = await assertFound(this.findOne(ctx, seller.id));
+        const updatedSeller = await assertFound(this.findOne(ctx, seller.id, { includeListedStores: true }));
         await this.customFieldRelationService.updateRelations(ctx, Seller, input, updatedSeller);
         await this.eventBus.publish(new SellerEvent(ctx, updatedSeller, 'updated', input));
         return updatedSeller;
+    }
+
+    /**
+     * Whether the Seller is within the active user's visible scopes for the given permissions.
+     * Matches `findAllVisible()`: global permission or permission on the Seller itself. When `includeListedStores` is true
+     * (used by entity field resolvers such as `Listing.seller` and `Order.seller`, and for
+     * Store-scoped `taxOrigins` updates), a Store where the Seller has a Listing also counts.
+     */
+    private async isVisibleTo(
+        ctx: RequestContext,
+        sellerId: ID,
+        permissions: Permission[] | undefined,
+        includeListedStores: boolean,
+    ): Promise<boolean> {
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);
+        if (!visible || visible.all) {
+            return true;
+        }
+        if (visible.sellerIds.some(id => idsAreEqual(id, sellerId))) {
+            return true;
+        }
+        if (includeListedStores && visible.storeIds.length) {
+            return this.connection.getRepository(ctx, Listing).exists({
+                where: { storeId: In(visible.storeIds), sellerId },
+            });
+        }
+        return false;
+    }
+
+    /**
+     * Enforces scope editability upfront before updating a Seller:
+     * - A Seller context may only edit its own Seller.
+     * - Base fields (`name`, `countryCode`, `translations`, `customFields`) require `UpdateSeller`
+     *   globally or for that Seller.
+     * - A `taxOrigins`-only update may also be performed by a Store admin of a Store where the
+     *   Seller sells (has a Listing); `setTaxOrigins()` restricts each Market to that Store.
+     */
+    private async assertCanUpdate(
+        ctx: RequestContext,
+        sellerId: ID,
+        input: UpdateSellerInput,
+    ): Promise<void> {
+        if (ctx.activeUserId == null) {
+            return;
+        }
+        if (ctx.isSellerContext) {
+            if (!idsAreEqual(ctx.sellerId, sellerId)) {
+                throw new ForbiddenError();
+            }
+            return;
+        }
+        const updatesBaseFields =
+            input.name !== undefined ||
+            input.countryCode !== undefined ||
+            input.translations !== undefined ||
+            input.customFields !== undefined;
+        const allowed = await this.isVisibleTo(ctx, sellerId, [Permission.UpdateSeller], !updatesBaseFields);
+        if (!allowed) {
+            throw new ForbiddenError();
+        }
     }
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
@@ -194,6 +266,18 @@ export class SellerService {
                 message: ctx.translate('error.cannot-delete-owner-of-entities', {
                     ownerType: 'Seller',
                     tables: ownedTables.join(', '),
+                }),
+            };
+        }
+        // Listing.seller uses RESTRICT, so a Seller which still has Listings cannot be deleted.
+        // Query through the transaction manager (like findTablesOwnedBy) so any ctx-scoped access
+        // control cannot hide the Listings.
+        const listings = this.connection.getRepository(ctx, Seller).manager.getRepository(Listing);
+        if (await listings.exists({ where: { sellerId: id } })) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-seller-with-references', {
+                    tables: listings.metadata.tableName,
                 }),
             };
         }
@@ -229,6 +313,18 @@ export class SellerService {
      */
     async getTaxOriginCountryCode(ctx: RequestContext, sellerId: ID): Promise<string | undefined> {
         return this.getTaxOriginCountryCodeLoader(ctx, ctx.market?.id).load(sellerId);
+    }
+
+    /**
+     * @description
+     * The {@link TaxOrigin} of the Seller in the Market of the context, which the
+     * {@link TaxZoneStrategy} and the ShippingCalculator of a Seller's ShippingMethod get: the
+     * Seller's id and its country from `getTaxOriginCountryCode()`.
+     *
+     * @since 4.0.0
+     */
+    async getTaxOrigin(ctx: RequestContext, sellerId: ID): Promise<TaxOrigin> {
+        return { sellerId, countryCode: await this.getTaxOriginCountryCode(ctx, sellerId) };
     }
 
     private getTaxOriginsLoader(ctx: RequestContext): DataLoader<ID, SellerTaxOrigin[], string> {

@@ -9,6 +9,7 @@ import { Link } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
 import { ReactNode, useRef, useState } from 'react';
+
 import { deleteProductOptionDocument } from '../product-option-groups.graphql.js';
 
 export const productOptionListDocument = graphql(`

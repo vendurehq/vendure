@@ -1,13 +1,14 @@
 import { IdentifierDisplay } from '@/vdb/components/data-display/identifier.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { NoKeysIllustration } from '@/vdb/components/ui/illustrations.js';
 import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
+
 import { apiKeyListQuery } from './api-keys.graphql.js';
 import { DeleteApiKeysBulkAction } from './components/api-key-bulk-actions.js';
 
@@ -58,9 +59,7 @@ function ApiKeyListPage() {
                                 </span>
                             );
                         }
-                        return (
-                            <RelativeTime value={lastUsed} />
-                        );
+                        return <RelativeTime value={lastUsed} />;
                     },
                 },
                 lookupId: {

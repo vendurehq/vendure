@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     DeletionResult,
@@ -25,7 +28,7 @@ import {
     createErrorResultGuard,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import { fail } from 'assert';
@@ -33,15 +36,11 @@ import path from 'node:path';
 import { Subscription } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { pick } from '../../common/lib/pick';
 
 import { collectionFragment, facetValueFragment } from './graphql/fragments-admin';
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
-    assignCollectionsToChannelDocument,
-    assignProductToChannelDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -56,6 +55,11 @@ import {
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import {
+    listCollectionsInStores,
+    listProductsInStores,
+    updateStoreDocument,
+} from './utils/store-catalog-listing';
 import { sortById } from './utils/test-order-utils';
 
 describe('Collection resolver', () => {
@@ -94,6 +98,9 @@ describe('Collection resolver', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const assetsResult = await adminClient.query(getAssetListDocument, {
             options: {
                 sort: {
@@ -289,8 +296,8 @@ describe('Collection resolver', () => {
             );
         });
 
-        it('creates the duplicate slug without suffix in another channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        it('creates the duplicate slug without suffix in another Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
                     translations: [
@@ -319,7 +326,7 @@ describe('Collection resolver', () => {
         });
 
         it('creates a root collection to become a 1st level collection later #779', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const result = await adminClient.query(createCollectionDocument, {
                 input: {
                     assetIds: [assets[0].id, assets[1].id],
@@ -871,7 +878,9 @@ describe('Collection resolver', () => {
                 fail('did not return the collection');
                 return;
             }
-            expect(result.collection.children?.map(c => (c as any).position)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+            // Position 5 is the root Collection which the second Store owns: the default Store
+            // doesn't list it, so it is not among the children here.
+            expect(result.collection.children?.map(c => (c as any).position)).toEqual([0, 1, 2, 3, 4, 6]);
         });
 
         async function getChildrenOf(parentId: string): Promise<Array<{ name: string; id: string }>> {
@@ -2037,7 +2046,7 @@ describe('Collection resolver', () => {
         });
     });
 
-    describe('channel assignment & removal', () => {
+    describe('Store assignment & removal', () => {
         let testCollection: FragmentOf<typeof collectionFragment>;
 
         beforeAll(async () => {
@@ -2072,46 +2081,39 @@ describe('Collection resolver', () => {
             testCollection = createCollection;
         });
 
-        it('assign to channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        it('list in a Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { collections: before } = await adminClient.query(getCollectionListDocument);
             expect(before.items.length).toBe(1);
             expect(before.items.map(i => i.id).includes(testCollection.id)).toBe(false);
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { assignCollectionsToChannel } = await adminClient.query(
-                assignCollectionsToChannelDocument,
-                {
-                    input: {
-                        channelId: secondChannel.storeId,
-                        collectionIds: [testCollection.id],
-                    },
-                },
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const listed = await listCollectionsInStores(
+                adminClient,
+                [testCollection.id],
+                [secondChannel.storeId],
             );
 
-            expect(assignCollectionsToChannel.map(c => c.id)).toEqual([testCollection.id]);
+            expect(listed.map(c => c.id)).toEqual([testCollection.id]);
 
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { collections: after } = await adminClient.query(getCollectionListDocument);
             expect(after.items.length).toBe(2);
             expect(after.items.map(i => i.id).includes(testCollection.id)).toBe(true);
         });
 
-        it('remove from channel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { removeCollectionsFromChannel } = await adminClient.query(
-                removeCollectionsFromChannelDocument,
-                {
-                    input: {
-                        channelId: secondChannel.storeId,
-                        collectionIds: [testCollection.id],
-                    },
-                },
+        it('unlist from a Store', async () => {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const unlisted = await listCollectionsInStores(
+                adminClient,
+                [testCollection.id],
+                [secondChannel.storeId],
+                false,
             );
 
-            expect(removeCollectionsFromChannel.map(c => c.id)).toEqual([testCollection.id]);
+            expect(unlisted.map(c => c.id)).toEqual([testCollection.id]);
 
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { collections: after } = await adminClient.query(getCollectionListDocument);
             expect(after.items.length).toBe(1);
             expect(after.items.map(i => i.id).includes(testCollection.id)).toBe(false);
@@ -2176,7 +2178,7 @@ describe('Collection resolver', () => {
     describe('combining an AND-ed and an OR-ed filter', () => {
         // https://github.com/vendurehq/vendure/issues/5415
         it('does not duplicate variants pulled in by the OR-ed filter when they have multiple translations', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const { createProduct: nameMatchProduct } = await adminClient.query(createProductDocument, {
                 input: {
@@ -2324,13 +2326,13 @@ describe('Collection resolver', () => {
         });
     });
 
-    describe('cross-channel update protection', () => {
+    describe('cross-store update protection', () => {
         const CHANNEL_A_TOKEN = 'coll-cross-channel-a';
         const CHANNEL_B_TOKEN = 'coll-cross-channel-b';
         let targetCollectionId: string;
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             for (const [code, token] of [
                 ['coll-cross-a', CHANNEL_A_TOKEN],
                 ['coll-cross-b', CHANNEL_B_TOKEN],
@@ -2345,7 +2347,7 @@ describe('Collection resolver', () => {
                     defaultTaxZoneId: 'T_1',
                 });
             }
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
                     filters: [],
@@ -2363,11 +2365,11 @@ describe('Collection resolver', () => {
         });
 
         afterAll(() => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
-        it('cannot update a Collection belonging to another channel', async () => {
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+        it('cannot update a Collection belonging to another Store', async () => {
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             await expect(
                 adminClient.query(updateCollectionDocument, {
                     input: {
@@ -2384,7 +2386,7 @@ describe('Collection resolver', () => {
                 }),
             ).rejects.toThrow(/No Collection with the id .* could be found/);
 
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             const { collection } = await adminClient.query(getCollectionDocument, {
                 id: targetCollectionId,
             });
@@ -2392,7 +2394,7 @@ describe('Collection resolver', () => {
         });
     });
 
-    describe('list query does not scale with Channel count', () => {
+    describe('list query does not scale with Store count', () => {
         const scalingCollectionIds: string[] = [];
 
         /**
@@ -2441,7 +2443,7 @@ describe('Collection resolver', () => {
         }
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             for (let p = 0; p < 3; p++) {
                 const { createCollection: parent } = await adminClient.query(createCollectionDocument, {
                     input: {
@@ -2482,14 +2484,12 @@ describe('Collection resolver', () => {
         // `channels` relation on top of that scoping join breaks this: Collection is a tree
         // entity, so the relation becomes a `leftJoinAndSelect` and each row of the page is
         // repeated once per Channel the Collection is assigned to.
-        it('returns the same rows when the Collections are assigned to a second Channel', async () => {
+        it('returns the same rows when the Collections are assigned to a second Store', async () => {
             const inOneChannel = await countRowsForList();
             expect(inOneChannel.items).toBe(scalingCollectionIds.length);
             expect(inOneChannel.rows).toBeGreaterThan(0);
 
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { collectionIds: scalingCollectionIds, channelId: secondChannel.storeId },
-            });
+            await listCollectionsInStores(adminClient, scalingCollectionIds, [secondChannel.storeId]);
             await awaitRunningJobs(adminClient);
 
             // The counts are deterministic, so compare exactly.
@@ -2501,7 +2501,7 @@ describe('Collection resolver', () => {
 
     // https://github.com/vendurehq/vendure/issues/5415
     it('AND-ed variantName filters can match different translations of a variant', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const hardDriveVariantIds = ['T_11', 'T_12', 'T_13', 'T_14', 'T_15'];
         await adminClient.query(updateProductVariantsDocument, {
             input: hardDriveVariantIds.map(id => ({
@@ -2551,9 +2551,11 @@ describe('Collection resolver', () => {
         let parentId: string;
         let childId: string;
         // Expected counts come from `productVariants.totalItems`, which is resolved independently
-        // of `productVariantCount`. Earlier tests delete some of the fixture variants.
+        // of `productVariantCount`. Earlier tests delete some of the fixture variants. The Shop API
+        // counts only the variants it shows, so each API has its own counts.
         let expectedParentCount: number;
         let expectedChildCount: number;
+        const shopExpected = { parent: 0, child: 0 };
 
         beforeAll(async () => {
             const createFilteredCollection = async (slug: string, facetCode: string, parent?: string) => {
@@ -2586,6 +2588,21 @@ describe('Collection resolver', () => {
             });
             expectedParentCount = parent!.productVariants.totalItems;
             expectedChildCount = child!.productVariants.totalItems;
+            for (const key of ['parent', 'child'] as const) {
+                const { collection } = await shopClient.query(getCollectionVariantCountDocument, {
+                    id: key === 'parent' ? parentId : childId,
+                });
+                shopExpected[key] = collection?.productVariants.totalItems ?? 0;
+            }
+        });
+
+        // v4 channels review #16: the Shop API count leaves out the variants the Shop API does not show
+        it('the Shop API counts only the variants which it shows', async () => {
+            for (const id of [parentId, childId]) {
+                const { collection } = await shopClient.query(getCollectionVariantCountDocument, { id });
+                expect(collection?.productVariantCount).toBe(collection?.productVariants.totalItems);
+            }
+            expect(shopExpected.child).toBeGreaterThan(0);
         });
 
         it('counts are correct when queried directly', async () => {
@@ -2603,6 +2620,10 @@ describe('Collection resolver', () => {
 
         for (const apiName of ['admin', 'shop'] as const) {
             const client = () => (apiName === 'admin' ? adminClient : shopClient);
+            const counts = () =>
+                apiName === 'admin'
+                    ? { parent: expectedParentCount, child: expectedChildCount }
+                    : shopExpected;
 
             it(`${apiName} API: children not included in items (topLevelOnly)`, async () => {
                 const { collections } = await client().query(getCollectionListVariantCountsDocument, {
@@ -2610,7 +2631,7 @@ describe('Collection resolver', () => {
                 });
                 expect(collections.items.map(i => i.id)).toEqual([parentId]);
                 expect(collections.items[0].children).toEqual([
-                    { id: childId, productVariantCount: expectedChildCount },
+                    { id: childId, productVariantCount: counts().child },
                 ]);
             });
 
@@ -2619,9 +2640,9 @@ describe('Collection resolver', () => {
                     options: { filter: { id: { in: [parentId, childId] } } },
                 });
                 const parent = collections.items.find(i => i.id === parentId);
-                expect(parent?.children).toEqual([{ id: childId, productVariantCount: expectedChildCount }]);
+                expect(parent?.children).toEqual([{ id: childId, productVariantCount: counts().child }]);
                 expect(collections.items.find(i => i.id === childId)?.productVariantCount).toBe(
-                    expectedChildCount,
+                    counts().child,
                 );
             });
 
@@ -2630,7 +2651,7 @@ describe('Collection resolver', () => {
                     options: { topLevelOnly: true, filter: { id: { eq: parentId } } },
                 });
                 expect(collections.items[0].children).toEqual([
-                    { id: childId, productVariantCount: expectedChildCount },
+                    { id: childId, productVariantCount: counts().child },
                 ]);
             });
 
@@ -2641,8 +2662,8 @@ describe('Collection resolver', () => {
                 expect(collections.items).toEqual([
                     {
                         id: childId,
-                        productVariantCount: expectedChildCount,
-                        parent: { id: parentId, productVariantCount: expectedParentCount },
+                        productVariantCount: counts().child,
+                        parent: { id: parentId, productVariantCount: counts().parent },
                     },
                 ]);
             });
@@ -2650,12 +2671,12 @@ describe('Collection resolver', () => {
     });
 
     // https://github.com/vendurehq/vendure/issues/5584
-    describe('single root Collection across Channels', () => {
+    describe('single root Collection across Stores', () => {
         afterAll(() => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
-        it('does not create a second root when a non-default Channel resolves the root first', async () => {
+        it('does not create a second root when a non-default Store resolves the root first', async () => {
             const collectionRepo = server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(Collection);
@@ -2677,9 +2698,9 @@ describe('Collection resolver', () => {
                 return createCollection;
             };
 
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const secondChannelCollection = await createParentless('root-5584-second-channel');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const defaultChannelCollection = await createParentless('root-5584-default-channel');
 
             const rootsAfter = await collectionRepo.find({ where: { isRoot: true } });
@@ -2705,14 +2726,12 @@ describe('Collection resolver', () => {
             });
         });
 
-        it('resolves the original root when a stray root is also assigned to the default Channel', async () => {
+        it('resolves the original root when a stray root exists', async () => {
             const rawConnection = server.app.get(TransactionalConnection).rawConnection;
             const collectionRepo = rawConnection.getRepository(Collection);
             const [realRoot] = await collectionRepo.find({ where: { isRoot: true } });
-            const defaultChannelId = 1;
-            const secondChannelId = Number(secondChannel.storeId.replace('T_', ''));
 
-            // A stray root left behind by the bug, later also assigned to the default Channel
+            // A stray root left behind by the bug
             const strayTranslation = await rawConnection.getRepository(CollectionTranslation).save(
                 new CollectionTranslation({
                     languageCode: LanguageCode.en,
@@ -2727,19 +2746,12 @@ describe('Collection resolver', () => {
                     position: 0,
                     filters: [],
                     translations: [strayTranslation],
-                    channels: [{ id: secondChannelId }, { id: defaultChannelId }] as any,
                 }),
             );
             try {
                 // Without an ORDER BY, postgres returns the root lookup's rows in physical order, and
                 // re-writing the real root's rows places them after the stray root's. sqlite, mysql and
                 // mariadb return them in id order, so there this test passes with or without the fix.
-                const channelsRelation = collectionRepo
-                    .createQueryBuilder()
-                    .relation(Collection, 'channels')
-                    .of(realRoot.id);
-                await channelsRelation.remove(defaultChannelId);
-                await channelsRelation.add(defaultChannelId);
                 await collectionRepo.update({ id: realRoot.id }, { position: 0 });
                 // eslint-disable-next-line @typescript-eslint/dot-notation
                 server.app.get(CollectionService)['rootCollection'] = undefined;
@@ -2794,7 +2806,7 @@ describe('Collection resolver', () => {
         ];
 
         async function createStoreWithCatalog(token: string, globalCatalog: StoreGlobalCatalog) {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const { storeId } = await createStore(adminClient, {
                 code: token,
                 token,
@@ -2804,17 +2816,14 @@ describe('Collection resolver', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(setGlobalCatalogDocument, {
-                id: storeId,
-                globalCatalog,
-            });
+            await adminClient.query(updateStoreDocument, { input: { id: storeId, globalCatalog } });
             return storeId;
         }
 
         /** The apply-collection-filters jobs which settled since the last call. */
         async function newFilterJobs() {
             await awaitRunningJobs(adminClient, 10_000);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const { jobs } = await adminClient.query(getFilterJobsDocument);
             // Sorted newest first, so that this test's jobs are on the first page, then put back
             // in the order they were created
@@ -2828,8 +2837,8 @@ describe('Collection resolver', () => {
             }));
         }
 
-        async function variantIdsIn(token: string, collectionId: string) {
-            adminClient.setChannelToken(token);
+        async function variantIdsIn(token: string | null, collectionId: string) {
+            adminClient.setSalesChannelToken(token);
             const { collection } = await adminClient.query(getCollectionProductVariantsDocument, {
                 id: collectionId,
             });
@@ -2840,10 +2849,11 @@ describe('Collection resolver', () => {
             storeAId = await createStoreWithCatalog(STORE_A_TOKEN, StoreGlobalCatalog.SELECTED);
             await createStoreWithCatalog(STORE_B_TOKEN, StoreGlobalCatalog.ALL);
             // Store A sells Product T_3 and its variants. Store B sells every global Product.
-            const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: storeAId, productIds: ['T_3'] },
+            await listProductsInStores(adminClient, ['T_3'], [storeAId]);
+            const { product: storeAProduct } = await adminClient.query(productVariantIdsDocument, {
+                id: 'T_3',
             });
-            storeAVariantIds = assignProductsToChannel[0].variants.map(v => v.id).sort();
+            storeAVariantIds = (storeAProduct?.variants.map(v => v.id) ?? []).sort();
             const { product: laptop } = await adminClient.query(productVariantIdsDocument, { id: 'T_1' });
             globalVariantIds = [...(laptop?.variants.map(v => v.id) ?? []), ...storeAVariantIds].sort();
             expect(storeAVariantIds.length).toBeGreaterThan(0);
@@ -2862,11 +2872,11 @@ describe('Collection resolver', () => {
 
         afterAll(() => {
             subscription?.unsubscribe();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
         });
 
         it('runs the filters of a new global Collection once, in a global context', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
                     filters: productIdFilter(['T_1', 'T_3']),
@@ -2898,12 +2908,10 @@ describe('Collection resolver', () => {
         });
 
         it('shows in each Store only the variants that Store sells', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: storeAId, collectionIds: [globalCollectionId] },
-            });
+            adminClient.setSalesChannelToken(null);
+            await listCollectionsInStores(adminClient, [globalCollectionId], [storeAId]);
 
-            const everyVariant = await variantIdsIn(E2E_DEFAULT_CHANNEL_TOKEN, globalCollectionId);
+            const everyVariant = await variantIdsIn(null, globalCollectionId);
             expect(everyVariant).toEqual(globalVariantIds);
             expect(await variantIdsIn(STORE_A_TOKEN, globalCollectionId)).toEqual(storeAVariantIds);
             // Store B is ALL, so it lists the Collection and sells every one of its variants
@@ -2911,16 +2919,14 @@ describe('Collection resolver', () => {
         });
 
         it('does not run the filters again when the Collection is assigned to another Store', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: secondChannel.storeId, collectionIds: [globalCollectionId] },
-            });
+            adminClient.setSalesChannelToken(null);
+            await listCollectionsInStores(adminClient, [globalCollectionId], [secondChannel.storeId]);
 
             expect(await newFilterJobs()).toEqual([]);
         });
 
         it("runs a Store's own Collection in that Store's context", async () => {
-            adminClient.setChannelToken(STORE_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
                     filters: productIdFilter(['T_3']),
@@ -2951,7 +2957,7 @@ describe('Collection resolver', () => {
         });
 
         it('a product change in a Store runs one job for every Collection', async () => {
-            adminClient.setChannelToken(STORE_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             await adminClient.query(createProductDocument, {
                 input: {
                     translations: [
@@ -3230,17 +3236,6 @@ const previewCollectionVariantsDocument = graphql(`
     }
 `);
 
-const removeCollectionsFromChannelDocument = graphql(
-    `
-        mutation RemoveCollectionsFromChannel($input: RemoveCollectionsFromChannelInput!) {
-            removeCollectionsFromChannel(input: $input) {
-                ...Collection
-            }
-        }
-    `,
-    [collectionFragment],
-);
-
 const deleteCollectionsBulkDocument = graphql(`
     mutation DeleteCollectionsBulk($ids: [ID!]!) {
         deleteCollections(ids: $ids) {
@@ -3266,16 +3261,6 @@ const collectionListForScalingDocument = graphql(`
                     id
                     name
                 }
-            }
-        }
-    }
-`);
-
-const setGlobalCatalogDocument = graphql(`
-    mutation CollectionFiltersSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
-        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
-            ... on Channel {
-                id
             }
         }
     }

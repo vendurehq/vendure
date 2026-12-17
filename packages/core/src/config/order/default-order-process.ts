@@ -1,4 +1,4 @@
-import { HistoryEntryType } from '@vendure/common/lib/generated-types';
+import { HistoryEntryType, OrderType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
@@ -157,6 +157,9 @@ export interface DefaultOrderProcessOptions {
      * there are corresponding Fulfillments in the correct states to allow this. E.g. `Shipped` only if all items in
      * the Order are part of a Fulfillment which itself is in the `Shipped` state.
      *
+     * `OrderType.Aggregate` Orders always skip these direct fulfillment-line checks because Fulfillments belong
+     * to their `SellerOrder`s rather than the aggregate Order itself.
+     *
      * @default true
      */
     checkFulfillmentStates?: boolean;
@@ -198,7 +201,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
     let eventBus: import('../../event-bus/index').EventBus;
     let stockMovementService: import('../../service/index').StockMovementService;
     let stockLevelService: import('../../service/index').StockLevelService;
-    let channelService: import('../../service/services/channel.service').ChannelService;
     let requestContextService: import('../../service/helpers/request-context/request-context.service').RequestContextService;
     let historyService: import('../../service/index').HistoryService;
     let orderSplitter: import('../../service/index').OrderSplitter;
@@ -308,7 +310,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 m => m.ProductVariantService,
             );
             const OrderService = await import('../../service/index.js').then(m => m.OrderService);
-            const ChannelService = await import('../../service/index.js').then(m => m.ChannelService);
             const RequestContextService = await import('../../service/index.js').then(
                 m => m.RequestContextService,
             );
@@ -318,7 +319,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             eventBus = injector.get(EventBus);
             stockMovementService = injector.get(StockMovementService);
             stockLevelService = injector.get(StockLevelService);
-            channelService = injector.get(ChannelService);
             requestContextService = injector.get(RequestContextService);
             historyService = injector.get(HistoryService);
             orderSplitter = injector.get(OrderSplitter);
@@ -397,7 +397,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     fromState === 'AddingItems'
                 ) {
                     const failingLines = await orderService.checkOrderLines(ctx, order);
-                    // TODO(v4-channels P6-6): provisional: no saleable stock fails the line check, giving OrderLinesNotPurchasableError, not the stock message.
                     // Without the stock requirement, a line with no saleable stock does not block
                     const blockingLines =
                         options.arrangingPaymentRequiresStock === false
@@ -441,8 +440,8 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         toState,
                         order,
                     );
-                    // Judged in the Order's Channel, not the Channel of whoever transitions it.
-                    // The lock is taken in the same Channel, so it covers exactly the variants
+                    // Judged in the Order's Store, not the Store of whoever transitions it.
+                    // The lock is taken in the same Store, so it covers exactly the variants
                     // the check below treats as tracked.
                     const stockCtx = await requestContextService.forOrder(ctx, order.id);
                     if (lockStockLevels) {
@@ -452,26 +451,29 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         );
                     }
                     // A variant can be on several lines, for example a paid line and a free gift
-                    // of the same variant, so the stock is checked against their total.
-                    const quantityByVariant = new Map<
+                    // of the same variant, so the stock is checked against their total per offer
+                    // (variant + Seller, or null for the Store's own offer).
+                    const quantityByOffer = new Map<
                         string,
-                        { variant: ProductVariant; quantity: number }
+                        { variant: ProductVariant; sellerId: ID | null; quantity: number }
                     >();
                     for (const line of order.lines) {
-                        const key = String(line.productVariantId);
-                        const entry = quantityByVariant.get(key);
-                        quantityByVariant.set(key, {
+                        const sellerId = line.sellerId ?? null;
+                        const key = `${String(line.productVariantId)}:${String(sellerId ?? '')}`;
+                        const entry = quantityByOffer.get(key);
+                        quantityByOffer.set(key, {
                             variant: line.productVariant,
+                            sellerId,
                             quantity: (entry?.quantity ?? 0) + line.quantity,
                         });
                     }
                     const variantsWithInsufficientSaleableStock: ProductVariant[] = [];
-                    for (const { variant, quantity } of quantityByVariant.values()) {
+                    for (const { variant, sellerId, quantity } of quantityByOffer.values()) {
                         const availableStock = await productVariantService.getSaleableStockLevel(
                             stockCtx,
                             variant,
                             // The Order's own stock reservations do not compete with it
-                            { lockStockLevels, orderId: order.id },
+                            { lockStockLevels, orderId: order.id, sellerId },
                         );
                         if (quantity > availableStock) {
                             variantsWithInsufficientSaleableStock.push(variant);
@@ -481,7 +483,7 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         return ctx.translate(
                             'message.cannot-transition-to-payment-due-to-insufficient-stock',
                             {
-                                productVariantNames: variantsWithInsufficientSaleableStock
+                                productVariantNames: unique(variantsWithInsufficientSaleableStock, 'id')
                                     .map(v => v.name)
                                     .join(', '),
                             },
@@ -517,7 +519,9 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     }
                 }
             }
-            if (options.checkFulfillmentStates !== false) {
+            // Aggregate Orders have no direct Fulfillments (Fulfillments live on the SellerOrders),
+            // so direct fulfillment-line checks do not apply to them.
+            if (options.checkFulfillmentStates !== false && order.type !== OrderType.Aggregate) {
                 if (toState === 'PartiallyShipped') {
                     const orderWithFulfillments = await findOrderWithFulfillments(ctx, order.id);
                     if (!orderItemsArePartiallyShipped(orderWithFulfillments)) {

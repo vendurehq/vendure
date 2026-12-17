@@ -1,5 +1,6 @@
 import { Table } from '@tanstack/react-table';
 import { describe, expect, it } from 'vitest';
+
 import { getMissingRowIds, resolveSelectedItems } from './data-table-bulk-actions.js';
 
 interface Item {

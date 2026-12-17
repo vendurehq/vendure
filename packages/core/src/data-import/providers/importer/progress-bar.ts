@@ -108,7 +108,8 @@ export class ProgressBar {
         const ratio = Math.min(Math.max(this.current / this.total, 0), 1);
         const percent = `${Math.floor(ratio * 100)}%`;
         const elapsedMs = Date.now() - this.startTime;
-        const etaSeconds = this.current === 0 ? 0 : (elapsedMs / this.current) * (this.total - this.current) / 1000;
+        const etaSeconds =
+            this.current === 0 ? 0 : ((elapsedMs / this.current) * (this.total - this.current)) / 1000;
         const etas = this.current >= this.total ? '0s' : `${Math.round(etaSeconds)}s`;
 
         let output = this.fmt

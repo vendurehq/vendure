@@ -1,14 +1,16 @@
+import { SETTINGS_STORE_KEY_USER_SETTINGS } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
 import {
     getSettingsStoreValueDocument,
     setSettingsStoreValueDocument,
 } from '@/vdb/graphql/settings-store-operations.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
-import { AuthProvider } from '@/vdb/providers/auth.js';
+import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { AuthContext, AuthProvider } from '@/vdb/providers/auth.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
 import { ScopeProvider } from '@/vdb/providers/scope-provider.js';
 import { ThemeProvider } from '@/vdb/providers/theme-provider.js';
-import { UserSettingsProvider } from '@/vdb/providers/user-settings.js';
+import { UserSettingsContext, UserSettingsProvider } from '@/vdb/providers/user-settings.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
     AnyRoute,
@@ -18,10 +20,20 @@ import {
     createRouter,
     RouterProvider,
 } from '@tanstack/react-router';
-import { PropsWithChildren, useEffect } from 'react';
+import { createContext, PropsWithChildren, useContext, useEffect, useState } from 'react';
+
+/**
+ * Answers a list query from sample data, given the variables of the query.
+ */
+export type SampleData = (variables: any) => object;
+
+// The variables of the queries to answer from sample data. Only a query sent with one of these exact
+// objects is answered from it, so the calls of other stories on screen still go to the API.
+const sampleVariables = new WeakMap<object, SampleData>();
 
 // Initialize API mocks for Storybook
 mockUserSettingsApi();
+answerSampleQueries();
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -33,25 +45,113 @@ const queryClient = new QueryClient({
 });
 
 /**
- * These providers are required for all stories and are set in the preview.tsx file
- * @param children
- * @constructor
+ * Whether Storybook was started or built with an API to connect to. These are the variables from
+ * which vite.config.mts sets the API host and port, and an empty port means no port there too.
  */
-export function CommonProviders({ children }: { children: React.ReactNode }) {
+function isApiConfigured() {
+    return import.meta.env.VITE_ADMIN_API_HOST !== undefined || !!import.meta.env.VITE_ADMIN_API_PORT;
+}
+
+/**
+ * These providers are required for all stories and are set in the preview.tsx file.
+ *
+ * A story with `sampleData` can show that data when no API is configured, see `useSampleData()`. With
+ * an API configured it uses the API, also when the API fails.
+ */
+export function CommonProviders({
+    children,
+    sampleData,
+}: {
+    children: React.ReactNode;
+    sampleData?: SampleData;
+}) {
+    if (sampleData && !isApiConfigured()) {
+        return <SampleDataProviders sampleData={sampleData}>{children}</SampleDataProviders>;
+    }
     return (
-        <QueryClientProvider client={queryClient}>
-            <UserSettingsProvider queryClient={queryClient}>
-                <AuthProvider>
-                    <DemoAuthProvider>
-                        <I18nProvider>
+        <I18nProvider>
+            <QueryClientProvider client={queryClient}>
+                <UserSettingsProvider queryClient={queryClient}>
+                    <AuthProvider>
+                        <DemoAuthProvider>
                             <ThemeProvider defaultTheme="light">
                                 <ScopeProvider>{children}</ScopeProvider>
                             </ThemeProvider>
-                        </I18nProvider>
-                    </DemoAuthProvider>
-                </AuthProvider>
-            </UserSettingsProvider>
-        </QueryClientProvider>
+                        </DemoAuthProvider>
+                    </AuthProvider>
+                </UserSettingsProvider>
+            </QueryClientProvider>
+        </I18nProvider>
+    );
+}
+
+const SampleDataContext = createContext<SampleData | undefined>(undefined);
+
+/**
+ * For a story with `sampleData`: returns undefined when the story must use the API. Otherwise returns
+ * a function to pass to a list as `transformVariables`, which has its queries answered from the sample
+ * data. The data is read-only, so the story must not pass the list any mutations.
+ */
+export function useSampleData() {
+    const sampleData = useContext(SampleDataContext);
+    return (
+        sampleData &&
+        (<V extends object>(variables: V) => {
+            sampleVariables.set(variables, sampleData);
+            return variables;
+        })
+    );
+}
+
+// Without a session, the ScopeProvider sends no queries
+const signedOut: AuthContext = {
+    status: 'unauthenticated',
+    isAuthenticated: false,
+    user: undefined,
+    scopes: undefined,
+    login: () => undefined,
+    logout: () => Promise.resolve(),
+    refreshCurrentUser: () => undefined,
+};
+
+/**
+ * The providers of a story which shows sample data. They don't sign in, and the query cache is the
+ * story's own, so that its data does not show up in another story.
+ */
+function SampleDataProviders({ children, sampleData }: PropsWithChildren<{ sampleData: SampleData }>) {
+    const [sampleQueryClient] = useState(
+        () => new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'always' } } }),
+    );
+    return (
+        <I18nProvider>
+            <QueryClientProvider client={sampleQueryClient}>
+                <UserSettingsProvider queryClient={sampleQueryClient}>
+                    <WithoutSettingsStore>
+                        <AuthContext.Provider value={signedOut}>
+                            <ThemeProvider defaultTheme="light">
+                                <ScopeProvider>
+                                    <SampleDataContext.Provider value={sampleData}>
+                                        {children}
+                                    </SampleDataContext.Provider>
+                                </ScopeProvider>
+                            </ThemeProvider>
+                        </AuthContext.Provider>
+                    </WithoutSettingsStore>
+                </UserSettingsProvider>
+            </QueryClientProvider>
+        </I18nProvider>
+    );
+}
+
+/**
+ * Saved views are kept in the server's settings store. Without it, lists don't load or offer them.
+ */
+function WithoutSettingsStore({ children }: PropsWithChildren) {
+    const settings = useUserSettings();
+    return (
+        <UserSettingsContext.Provider value={{ ...settings, settingsStoreIsAvailable: false }}>
+            {children}
+        </UserSettingsContext.Provider>
     );
 }
 
@@ -155,7 +255,7 @@ function mockUserSettingsApi() {
         // Intercept the user settings query and return mock data immediately
         if (
             document === getSettingsStoreValueDocument &&
-            variables?.key === 'vendure.dashboard.userSettings'
+            variables?.key === SETTINGS_STORE_KEY_USER_SETTINGS
         ) {
             return Promise.resolve({ getSettingsStoreValue: mockUserSettings });
         }
@@ -165,21 +265,32 @@ function mockUserSettingsApi() {
 
     // Mock the mutate function to intercept SetSettingsStoreValue
     const originalMutate = api.mutate.bind(api);
-    api.mutate = ((document: any, variables?: any) => {
+    api.mutate = ((document: any, variables?: any, requestHeaders?: HeadersInit) => {
         // Intercept the user settings mutation and return mock success response
         if (
             document === setSettingsStoreValueDocument &&
-            variables?.input?.key === 'vendure.dashboard.userSettings'
+            variables?.input?.key === SETTINGS_STORE_KEY_USER_SETTINGS
         ) {
             return Promise.resolve({
                 setSettingsStoreValue: {
-                    key: 'vendure.dashboard.userSettings',
+                    key: SETTINGS_STORE_KEY_USER_SETTINGS,
                     result: true,
                     error: null,
                 },
             });
         }
         // Pass through all other mutations to the original implementation
-        return originalMutate(document, variables);
+        return originalMutate(document, variables, requestHeaders);
     }) as typeof api.mutate;
+}
+
+/**
+ * Answers the queries which `useSampleData()` marked. Every other query goes to the API as before.
+ */
+function answerSampleQueries() {
+    const originalQuery = api.query.bind(api);
+    api.query = (async (document: any, variables?: any, requestHeaders?: HeadersInit) => {
+        const sampleData = variables && sampleVariables.get(variables);
+        return sampleData ? sampleData(variables) : originalQuery(document, variables, requestHeaders);
+    }) as typeof api.query;
 }

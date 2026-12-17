@@ -5,6 +5,7 @@ import {
     getEntriesCoveringTarget,
     holdsAllPermissions,
     holdsAnyPermission,
+    holdsPermissionInAnyScope,
     holdsSomePermissionFor,
     scopeAsTarget,
     ScopedPermissions,
@@ -68,5 +69,18 @@ describe('permission coverage', () => {
         expect(holdsAllPermissions(none, [], { storeId: 1 }, [])).toBe(false);
         expect(holdsAnyPermission(source, [], { storeId: 1 }, [])).toBe(false);
         expect(holdsSomePermissionFor(none, 'global')).toBe(false);
+    });
+
+    it('holdsPermissionInAnyScope checks global, store, and seller permissions', () => {
+        expect(holdsPermissionInAnyScope(source, Permission.ReadOrder)).toBe(true);
+        expect(holdsPermissionInAnyScope(source, Permission.UpdateProduct)).toBe(true);
+        expect(holdsPermissionInAnyScope(source, Permission.ReadAsset)).toBe(true);
+        expect(holdsPermissionInAnyScope(source, Permission.DeleteOrder)).toBe(false);
+        const none: ScopedPermissions = {
+            globalPermissions: [],
+            storePermissions: [],
+            sellerPermissions: [],
+        };
+        expect(holdsPermissionInAnyScope(none, Permission.Authenticated)).toBe(false);
     });
 });

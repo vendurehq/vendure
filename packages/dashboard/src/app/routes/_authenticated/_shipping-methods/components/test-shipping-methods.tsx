@@ -1,7 +1,9 @@
 import { Accordion } from '@/vdb/components/ui/accordion.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useQuery } from '@tanstack/react-query';
+
 import { testEligibleShippingMethodsDocument } from '../shipping-methods.graphql.js';
+
 import { TestAddressForm } from './test-address-form.js';
 import { TestOrderBuilder } from './test-order-builder.js';
 import { TestShippingMethodsResult } from './test-shipping-methods-result.js';
@@ -51,11 +53,7 @@ export function TestShippingMethods() {
 
     return (
         <div className="space-y-6 overflow-y-auto max-h-[calc(100vh-200px)] px-4">
-            <Accordion
-                value={expandedAccordions}
-                onValueChange={setExpandedAccordions}
-                className="w-full"
-            >
+            <Accordion value={expandedAccordions} onValueChange={setExpandedAccordions} className="w-full">
                 <TestOrderBuilder onOrderLinesChange={handleOrderLinesChange} />
                 <TestAddressForm onAddressChange={handleAddressChange} />
             </Accordion>

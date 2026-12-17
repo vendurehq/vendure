@@ -1,11 +1,10 @@
 import { ArgumentsHost, ExecutionContext } from '@nestjs/common';
 import type { GqlContextType } from '@nestjs/graphql';
-
 import { Request, Response } from 'express';
 import { GraphQLResolveInfo } from 'graphql';
-import { GqlExecutionContext } from '../../common/nestjs-graphql-internals';
 
 import { InternalServerError } from '../../common/error/errors';
+import { GqlExecutionContext } from '../../common/nestjs-graphql-internals';
 
 export type RestContext = { req: Request; res: Response; isGraphQL: false; info: undefined };
 export type GraphQLContext = {

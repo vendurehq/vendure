@@ -3,6 +3,7 @@ import { GrantRefusalReason, ScopeKindOption } from '@/vdb/utils/role-grants.js'
 import { useMemo } from 'react';
 
 import { AssignmentScope } from '../utils/role-assignment-scopes.js';
+
 import { ScopeKind } from './use-add-role-assignment.js';
 import { useScopeEntityPages } from './use-scope-entity-pages.js';
 

@@ -35,11 +35,11 @@ interface SubmitAdminConsentOptions {
     /** Superadmin bearer token; omit to submit unauthenticated. */
     superAdminToken?: string;
     /**
-     * Channel token to submit the consent under, sent as the `vendure-token` header. The
+     * SalesChannel token to submit the consent under, sent as the `vendure-sales-channel-token` header. The
      * dashboard always sends the channel its selector is on, and the grant is bound to that
      * channel. Omit only when the default channel is what you want.
      */
-    channelToken?: string;
+    salesChannelToken?: string;
 }
 
 export interface ConsentResponseBody {
@@ -59,7 +59,9 @@ export async function submitAdminConsent(options: SubmitAdminConsentOptions): Pr
         headers: {
             'content-type': 'application/json',
             ...(options.superAdminToken ? { Authorization: `Bearer ${options.superAdminToken}` } : {}),
-            ...(options.channelToken ? { 'vendure-token': options.channelToken } : {}),
+            ...(options.salesChannelToken
+                ? { 'vendure-sales-channel-token': options.salesChannelToken }
+                : {}),
         },
         body: JSON.stringify({
             query: AUTHORIZE_MCP_CLIENT,
@@ -244,8 +246,8 @@ export interface RunAuthorizationCodeFlowOptions {
     redirectUri?: string;
     /** Use this client_id as-is and skip Dynamic Client Registration (CIMD flows). */
     clientId?: string;
-    /** Channel token to approve under; the grant is bound to that channel. Defaults to the default channel. */
-    channelToken?: string;
+    /** SalesChannel token to approve under; the grant is bound to that SalesChannel's store. Defaults to the default store. */
+    salesChannelToken?: string;
 }
 
 /**
@@ -280,7 +282,7 @@ function adminFlowOptions(options: RunAuthorizationCodeFlowOptions): DriveAuthor
         clientName = `oauth-test-client-${randomUUID()}`,
         redirectUri = 'https://example.com/cb',
         clientId,
-        channelToken,
+        salesChannelToken,
     } = options;
 
     return {
@@ -293,7 +295,7 @@ function adminFlowOptions(options: RunAuthorizationCodeFlowOptions): DriveAuthor
             const consentBody = await submitAdminConsent({
                 baseUrl,
                 superAdminToken,
-                channelToken,
+                salesChannelToken,
                 requestToken,
                 approved: true,
             });
@@ -315,19 +317,19 @@ export interface RunShopAuthorizationCodeFlowOptions {
     /** A real Vendure customer session token, used to approve storefront consent. */
     vendureAuthToken: string;
     /**
-     * Channel token to submit the consent under, sent as the `vendure-token` header. A real
+     * SalesChannel token to submit the consent under, sent as the `vendure-sales-channel-token` header. A real
      * consent page must send this on a multi-channel store: the mutation takes the channel from
      * the request, so omitting it binds the grant to the default channel and moves the shopper's
      * session there. Omit only when the default channel is what you want.
      */
-    channelToken?: string;
+    salesChannelToken?: string;
 }
 
 interface SubmitShopConsentOptions {
     baseUrl: string;
     requestToken: string;
     vendureAuthToken: string;
-    channelToken?: string;
+    salesChannelToken?: string;
 }
 
 /**
@@ -341,7 +343,9 @@ export async function submitShopConsent(options: SubmitShopConsentOptions): Prom
         headers: {
             'content-type': 'application/json',
             Authorization: `Bearer ${options.vendureAuthToken}`,
-            ...(options.channelToken ? { 'vendure-token': options.channelToken } : {}),
+            ...(options.salesChannelToken
+                ? { 'vendure-sales-channel-token': options.salesChannelToken }
+                : {}),
         },
         body: JSON.stringify({
             query: AUTHORIZE_MCP_CLIENT,
@@ -361,7 +365,7 @@ export async function submitShopConsent(options: SubmitShopConsentOptions): Prom
 export async function runShopAuthorizationCodeFlow(
     options: RunShopAuthorizationCodeFlowOptions,
 ): Promise<AuthorizationCodeFlowResult> {
-    const { baseUrl, issuer, vendureAuthToken, channelToken } = options;
+    const { baseUrl, issuer, vendureAuthToken, salesChannelToken } = options;
     const clientName = `oauth-shop-test-client-${randomUUID()}`;
     const redirectUri = 'https://example.com/cb';
 
@@ -374,7 +378,7 @@ export async function runShopAuthorizationCodeFlow(
             const consentBody = await submitShopConsent({
                 baseUrl,
                 vendureAuthToken,
-                channelToken,
+                salesChannelToken,
                 requestToken,
             });
             if (!consentBody.data?.authorizeMcpClient) {

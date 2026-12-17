@@ -5,21 +5,25 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { api } from '@/vdb/graphql/api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
 import { ChevronLeft, Save, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { createProductVariantsDocument } from '../products.graphql.js';
+
 import { generateVariantCombinations, OptionGroup } from '../utils/variant-combinations.js';
+
 import {
     buildCreateVariantInput,
+    formatVariantOptionNames,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantDraftReset,
+    VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
 } from './variant-generation-fields.js';
@@ -41,7 +45,8 @@ export function GenerateVariantsPanel({
     };
 }>) {
     const { t } = useLingui();
-    const { defaultLanguageCode, currencyCode } = useVariantGenerationDefaults();
+    const queryClient = useQueryClient();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults(productId);
 
     const variants = useMemo(() => generateVariantCombinations(optionGroups), [optionGroups]);
 
@@ -65,10 +70,11 @@ export function GenerateVariantsPanel({
     });
 
     const createVariantsMutation = useMutation({
-        mutationFn: api.mutate(createProductVariantsDocument),
+        mutationFn: pricing.createVariants,
     });
 
     const handleCreateVariants = form.handleSubmit(async formValues => {
+        if (!pricing.canCreate || createVariantsMutation.isPending) return;
         const variantsToCreate = variants
             .filter(v => formValues.variants[v.id]?.enabled)
             .map(v =>
@@ -76,6 +82,7 @@ export function GenerateVariantsPanel({
                     productId,
                     productName,
                     languageCode: defaultLanguageCode,
+                    pricing,
                 }),
             );
 
@@ -83,11 +90,13 @@ export function GenerateVariantsPanel({
 
         try {
             await createVariantsMutation.mutateAsync({ input: variantsToCreate });
+            void queryClient.invalidateQueries({ queryKey: ['productStoreListings', productId] });
             toast.success(t`Successfully created variants`);
             onSuccess?.();
         } catch (error) {
             toast.error(t`Failed to create variants`, {
-                description: error instanceof Error ? error.message : t`Unknown error`,
+                description:
+                    getUserFacingErrorMessage(error) ?? t`Check the SKUs, prices and stock, then try again.`,
             });
         }
     });
@@ -99,8 +108,7 @@ export function GenerateVariantsPanel({
     const debouncedFilter = useDebounce(filter, 300);
     const filteredVariants = useMemo(() => {
         if (!debouncedFilter) return variants;
-        // Rows render `optionNames.join(' / ')`, so accept that exact shape
-        // ("Red / M") as well as the space-joined source name.
+        // Match both the displayed options ("Red / M") and the space-joined source name.
         const normalize = (s: string) =>
             s
                 .toLowerCase()
@@ -130,6 +138,7 @@ export function GenerateVariantsPanel({
     };
 
     const showVariantTools = variants.length > 1;
+    const columnCount = (showVariantTools ? 4 : 2) + (pricing.sendsStock ? 1 : 0);
     const isFiltered = debouncedFilter.length > 0;
 
     return (
@@ -169,6 +178,7 @@ export function GenerateVariantsPanel({
                         </div>
                     </div>
                 )}
+                <VariantPriceCurrencyPicker pricing={pricing} />
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -195,15 +205,17 @@ export function GenerateVariantsPanel({
                             <TableHead>
                                 <Trans>Price</Trans>
                             </TableHead>
-                            <TableHead>
-                                <Trans>Stock on Hand</Trans>
-                            </TableHead>
+                            {pricing.sendsStock && (
+                                <TableHead>
+                                    <Trans>Stock on Hand</Trans>
+                                </TableHead>
+                            )}
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {filteredVariants.length === 0 && (
                             <TableRow>
-                                <TableCell colSpan={showVariantTools ? 5 : 3}>
+                                <TableCell colSpan={columnCount}>
                                     <EmptyState
                                         size="sm"
                                         icon={<SearchX />}
@@ -212,36 +224,40 @@ export function GenerateVariantsPanel({
                                 </TableCell>
                             </TableRow>
                         )}
-                        {filteredVariants.map(variant => (
-                            <TableRow key={variant.id}>
-                                {showVariantTools && (
-                                    <TableCell>
-                                        <Controller
-                                            control={form.control}
-                                            name={`variants.${variant.id}.enabled`}
-                                            render={({ field }) => (
-                                                <Checkbox
-                                                    checked={field.value}
-                                                    onCheckedChange={field.onChange}
-                                                />
-                                            )}
-                                        />
-                                    </TableCell>
-                                )}
+                        {filteredVariants.map(variant => {
+                            const variantName = formatVariantOptionNames(variant);
+                            return (
+                                <TableRow key={variant.id}>
+                                    {showVariantTools && (
+                                        <TableCell>
+                                            <Controller
+                                                control={form.control}
+                                                name={`variants.${variant.id}.enabled`}
+                                                render={({ field }) => (
+                                                    <Checkbox
+                                                        aria-label={variantName}
+                                                        checked={field.value}
+                                                        onCheckedChange={field.onChange}
+                                                    />
+                                                )}
+                                            />
+                                        </TableCell>
+                                    )}
 
-                                {showVariantTools && (
-                                    <TableCell className="font-medium">
-                                        {variant.optionNames.join(' / ')}
-                                    </TableCell>
-                                )}
+                                    {showVariantTools && (
+                                        <TableCell className="font-medium">{variantName}</TableCell>
+                                    )}
 
-                                <VariantGenerationFieldCells
-                                    control={form.control}
-                                    variantId={variant.id}
-                                    currency={currencyCode}
-                                />
-                            </TableRow>
-                        ))}
+                                    <VariantGenerationFieldCells
+                                        control={form.control}
+                                        variantId={variant.id}
+                                        variantName={variantName}
+                                        currency={currencyCode}
+                                        showStock={pricing.sendsStock}
+                                    />
+                                </TableRow>
+                            );
+                        })}
                     </TableBody>
                 </Table>
 
@@ -269,7 +285,9 @@ export function GenerateVariantsPanel({
                     <Button
                         type="button"
                         onClick={handleCreateVariants}
-                        disabled={createVariantsMutation.isPending || enabledCount === 0}
+                        disabled={
+                            createVariantsMutation.isPending || enabledCount === 0 || !pricing.canCreate
+                        }
                     >
                         <Save className="mr-2 h-4 w-4" />
                         {createVariantsMutation.isPending && <Trans>Creating...</Trans>}
@@ -282,6 +300,7 @@ export function GenerateVariantsPanel({
                     </Button>
                 </div>
             </div>
+            <VariantDraftReset pricing={pricing} />
         </Form>
     );
 }

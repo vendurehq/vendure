@@ -330,18 +330,20 @@ defineDashboardExtension({
 
 On a section, returning `false` hides the section and all of its items. A section is also dropped once every item inside it is hidden, since expanding it would show nothing.
 
-### Roles are not channel-scoped, permissions are
+### Roles are not scope-limited, permissions are
 
-`ctx.hasPermissions()` is evaluated against the active channel. `ctx.roles` is not: it lists every role the administrator holds, on any channel. If you need channel-scoped role logic, check the role's channels yourself:
+`ctx.hasPermissions()` is evaluated against the active scope. `ctx.roles` is not: it lists every role the administrator holds, in any scope. If you need scope-limited role logic, check the role's scopes yourself:
 
 ```ts
 const isSellerHere = (ctx: DashboardUserContext) =>
     ctx.roles.some(
-        role => role.code === 'seller' && role.channels.some(c => c.id === ctx.activeChannel?.id),
+        role =>
+            role.code === 'seller' &&
+            role.scopes.some(s => s.kind === 'GLOBAL' || s.storeId === ctx.store?.id),
     );
 ```
 
-`hasPermissions()` has OR semantics despite the plural name. It returns true when the administrator holds ANY of the listed permissions on the active channel, not all of them.
+`hasPermissions()` has OR semantics despite the plural name. It returns true when the administrator holds ANY of the listed permissions in the active scope, not all of them.
 
 ### Predicates must be pure
 
@@ -417,7 +419,7 @@ Each entry sets exactly one of `url` (the page it opens) and `onSelect` (the act
 
 - **`group`**: the id of a nav section, such as `'catalog'` (see `BUILT_IN_NAV_SECTION_IDS`), lists the entry after that section's pages. Any other value makes a group of its own, after the nav groups, with the value as its heading. Without a group, the entry is listed with the top-level pages.
 - **`order`**: sorts the extension entries of a group. Entries without an order come last, sorted by title.
-- **`requiresPermission`**: hides the entry from administrators who hold none of the listed permissions on the active channel, as for a nav menu item.
+- **`requiresPermission`**: hides the entry from administrators who hold none of the listed permissions in the active scope, as for a nav menu item.
 
 The title, the group heading and the keywords are passed through the Dashboard's translations, like nav menu titles.
 

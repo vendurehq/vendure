@@ -31,6 +31,7 @@ import { VerificationTokenStrategy } from './auth/verification-token-strategy';
 import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
 import { BuyerVisibilityStrategy } from './catalog/buyer-visibility-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
+import { ListingApprovalStrategy } from './catalog/listing-approval-strategy';
 import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
@@ -167,9 +168,9 @@ export interface ApiOptions {
      * the Store has multiple SalesChannels. Admin API requests and custom routes without a token
      * use the Store's default SalesChannel.
      *
-     * An unrecognized token in `salesChannelTokenKey` always fails, even when only one Channel
-     * exists. By contrast, an unrecognized token in the deprecated `channelTokenKey` falls back to
-     * that single Channel, matching pre-v4.0 behaviour.
+     * An unrecognized token in `salesChannelTokenKey` always fails, even when only one
+     * SalesChannel exists. By contrast, an unrecognized token in the deprecated `channelTokenKey`
+     * falls back to that single SalesChannel, matching pre-v4.0 behaviour.
      *
      * @default 'vendure-sales-channel-token'
      * @since 4.0.0
@@ -177,13 +178,9 @@ export interface ApiOptions {
     salesChannelTokenKey?: string;
     /**
      * @description
-     * The name of the property which contains the token of the
-     * active channel. This property can be included either in
-     * the request header or as a query string.
-     *
-     * Since v4.0, tokens identify a {@link SalesChannel} and should be sent in
-     * `salesChannelTokenKey`. Vendure reads `channelTokenKey` as a fallback when
-     * `salesChannelTokenKey` is omitted.
+     * The request header or query parameter name which Vendure reads the {@link SalesChannel}
+     * token from when the request omits `salesChannelTokenKey`. Tokens should be sent in
+     * `salesChannelTokenKey`.
      *
      * @default 'vendure-token'
      * @deprecated Send the token in `salesChannelTokenKey`.
@@ -206,7 +203,7 @@ export interface ApiOptions {
      *
      * For a global administrator, omitting `storeHeaderKey` creates a global context. When
      * `storeHeaderKey` is omitted, Vendure falls back to the deprecated `channelTokenKey` and
-     * resolves the Store of that Channel.
+     * resolves the Store of that SalesChannel.
      *
      * @default 'vendure-store'
      * @since 4.0.0
@@ -853,10 +850,10 @@ export interface OrderOptions {
      * The default is one of the currency's smallest units (such as one cent) per tax line on the
      * Order. A store with cash rounding, or an external price service that rounds to 0.05, sets a
      * larger limit. A function gets the RequestContext, the Order as priced and the default
-     * limit, and may return a Promise, so the limit can depend on the Channel or the currency.
+     * limit, and may return a Promise, so the limit can depend on the Store or the currency.
      * The Order is the priced working copy: it has its lines, shipping lines, surcharges, currency
-     * and totals, but not its Channels, payments, fulfillments, modifications or seller Orders.
-     * Read the Channel from the RequestContext.
+     * and totals, but not its Stores, payments, fulfillments, modifications or seller Orders.
+     * Read the Store from the RequestContext.
      *
      * @default (ctx, order, defaultLimit) => defaultLimit
      * @since 4.0.0
@@ -973,7 +970,7 @@ export interface OrderOptions {
     activeOrderStrategy?: ActiveOrderStrategy<any> | Array<ActiveOrderStrategy<any>>;
     /**
      * @description
-     * Defines how Orders will be split amongst multiple Channels in a multivendor scenario.
+     * Defines how Orders will be split amongst multiple Sellers in a multivendor scenario.
      *
      * @since 2.0.0
      * @default DefaultOrderSellerStrategy
@@ -1111,7 +1108,7 @@ export interface CatalogOptions {
     /**
      * @description
      * Defines the strategy used for calculating the price of ProductVariants based
-     * on the Channel settings and active tax Zone.
+     * on the Store settings and active tax Zone.
      *
      * @default DefaultTaxCalculationStrategy
      */
@@ -1137,6 +1134,16 @@ export interface CatalogOptions {
      * @since 4.0.0
      */
     offerSelectionStrategy?: OfferSelectionStrategy;
+    /**
+     * @description
+     * Decides the status of a Seller's Listing when it is created: `PENDING`, for an administrator
+     * of the Store to approve, or `APPROVED`, so that a marketplace can put the offers of trusted
+     * Sellers on sale at once.
+     *
+     * @default DefaultListingApprovalStrategy
+     * @since 4.0.0
+     */
+    listingApprovalStrategy?: ListingApprovalStrategy;
     /**
      * @description
      * Defines how the `ProductVariant.stockLevel` value is obtained. It is usually not desirable
@@ -1508,15 +1515,15 @@ export interface EntityOptions {
     moneyStrategy?: MoneyStrategy;
     /**
      * @description
-     * Channels get cached in-memory as they are accessed very frequently. This
-     * setting determines how long the cache lives (in ms) until it is considered stale and
-     * refreshed. For multi-instance deployments (e.g. serverless, load-balanced), a
-     * smaller value here will prevent data inconsistencies between instances.
+     * Stores, with their Markets and SalesChannels, get cached in-memory as they are accessed
+     * very frequently. This setting determines how long the cache lives (in ms) until it is
+     * considered stale and refreshed. For multi-instance deployments (e.g. serverless,
+     * load-balanced), a smaller value here will prevent data inconsistencies between instances.
      *
-     * @since 1.3.0
+     * @since 4.0.0
      * @default 30000
      */
-    channelCacheTtl?: number;
+    storeCacheTtl?: number;
     /**
      * @description
      * Zones get cached in-memory as they are accessed very frequently. This
@@ -1717,12 +1724,14 @@ export interface VendureConfig {
     dbConnectionOptions: DataSourceOptions;
     /**
      * @description
-     * The token for the default channel. If not specified, a token
-     * will be randomly generated.
+     * The token of the SalesChannel that Vendure creates with the first Store of a new
+     * installation. If not specified, a token will be randomly generated. Vendure does not
+     * change the token of an existing SalesChannel.
      *
      * @default null
+     * @since 4.0.0
      */
-    defaultChannelToken?: string | null;
+    defaultSalesChannelToken?: string | null;
     /**
      * @description
      * The default languageCode of the app.

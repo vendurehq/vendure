@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { getSaleableStock, resolveEffectiveStockSettings } from './stock-settings.js';
 
 describe('resolveEffectiveStockSettings', () => {
-    const loaded = { channelTrackInventory: true, channelOutOfStockThreshold: 5 };
+    const loaded = { storeTrackInventory: true, storeOutOfStockThreshold: 5 };
 
-    it('resolves INHERIT to the Channel track-inventory value', () => {
+    it('resolves INHERIT to the Store track-inventory value', () => {
         const result = resolveEffectiveStockSettings({
             trackInventory: 'INHERIT',
             useGlobalOutOfStockThreshold: false,
@@ -16,25 +16,25 @@ describe('resolveEffectiveStockSettings', () => {
         expect(result.effectiveTrackInventory).toBe(true);
     });
 
-    it('resolves INHERIT to the Channel value when the Channel does not track', () => {
+    it('resolves INHERIT to the Store value when the Store does not track', () => {
         const result = resolveEffectiveStockSettings({
             trackInventory: 'INHERIT',
             useGlobalOutOfStockThreshold: false,
             outOfStockThreshold: 0,
-            channelTrackInventory: false,
-            channelOutOfStockThreshold: 5,
+            storeTrackInventory: false,
+            storeOutOfStockThreshold: 5,
         });
         expect(result.effectiveTrackInventory).toBe(false);
     });
 
-    it('uses the explicit TRUE/FALSE value regardless of the Channel', () => {
+    it('uses the explicit TRUE/FALSE value regardless of the Store', () => {
         expect(
             resolveEffectiveStockSettings({
                 trackInventory: 'TRUE',
                 useGlobalOutOfStockThreshold: false,
                 outOfStockThreshold: 0,
-                channelTrackInventory: false,
-                channelOutOfStockThreshold: 5,
+                storeTrackInventory: false,
+                storeOutOfStockThreshold: 5,
             }).effectiveTrackInventory,
         ).toBe(true);
         expect(
@@ -47,13 +47,13 @@ describe('resolveEffectiveStockSettings', () => {
         ).toBe(false);
     });
 
-    it('leaves the inherited value undefined until the Channel loads', () => {
+    it('leaves the inherited value undefined until the Store loads', () => {
         const result = resolveEffectiveStockSettings({
             trackInventory: 'INHERIT',
             useGlobalOutOfStockThreshold: false,
             outOfStockThreshold: 3,
-            channelTrackInventory: undefined,
-            channelOutOfStockThreshold: undefined,
+            storeTrackInventory: undefined,
+            storeOutOfStockThreshold: undefined,
         });
         expect(result.inheritedTrackInventory).toBeUndefined();
         expect(result.effectiveTrackInventory).toBeUndefined();
@@ -70,7 +70,7 @@ describe('resolveEffectiveStockSettings', () => {
         expect(result.thresholdDisabled).toBe(false);
     });
 
-    it("displays the channel's threshold and disables the input when inheriting", () => {
+    it("displays the Store's threshold and disables the input when inheriting", () => {
         const result = resolveEffectiveStockSettings({
             trackInventory: 'INHERIT',
             useGlobalOutOfStockThreshold: true,
@@ -96,8 +96,8 @@ describe('resolveEffectiveStockSettings', () => {
                 trackInventory: 'INHERIT',
                 useGlobalOutOfStockThreshold: true,
                 outOfStockThreshold: 12,
-                channelTrackInventory: undefined,
-                channelOutOfStockThreshold: undefined,
+                storeTrackInventory: undefined,
+                storeOutOfStockThreshold: undefined,
             }).displayedThreshold,
         ).toBe(0);
     });
@@ -105,34 +105,34 @@ describe('resolveEffectiveStockSettings', () => {
 
 // OSS-1610 — the Saleable column of the stock-by-location table
 describe('effectiveThreshold', () => {
-    const base = { trackInventory: 'INHERIT' as const, outOfStockThreshold: 7, channelTrackInventory: true };
+    const base = { trackInventory: 'INHERIT' as const, outOfStockThreshold: 7, storeTrackInventory: true };
 
-    it("is the Channel's threshold while inheriting", () => {
+    it("is the Store's threshold while inheriting", () => {
         expect(
             resolveEffectiveStockSettings({
                 ...base,
                 useGlobalOutOfStockThreshold: true,
-                channelOutOfStockThreshold: 3,
+                storeOutOfStockThreshold: 3,
             }).effectiveThreshold,
         ).toBe(3);
     });
 
-    it("is unknown while the Channel's threshold loads", () => {
+    it("is unknown while the Store's threshold loads", () => {
         expect(
             resolveEffectiveStockSettings({
                 ...base,
                 useGlobalOutOfStockThreshold: true,
-                channelOutOfStockThreshold: undefined,
+                storeOutOfStockThreshold: undefined,
             }).effectiveThreshold,
         ).toBeUndefined();
     });
 
-    it("is the variant's own threshold otherwise, also while the Channel loads", () => {
+    it("is the variant's own threshold otherwise, also while the Store loads", () => {
         expect(
             resolveEffectiveStockSettings({
                 ...base,
                 useGlobalOutOfStockThreshold: false,
-                channelOutOfStockThreshold: undefined,
+                storeOutOfStockThreshold: undefined,
             }).effectiveThreshold,
         ).toBe(7);
     });
@@ -144,7 +144,7 @@ describe('effectiveThreshold', () => {
                     ...base,
                     outOfStockThreshold,
                     useGlobalOutOfStockThreshold: false,
-                    channelOutOfStockThreshold: 3,
+                    storeOutOfStockThreshold: 3,
                 }).effectiveThreshold,
             ).toBe(0);
         }

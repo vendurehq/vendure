@@ -7,24 +7,19 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import {
-    restrictToChannel,
-    variantOfferedInStoreCondition,
-} from '../channel-assignment/store-catalog-membership';
+import { variantOfferedInStoreCondition } from '../channel-assignment/store-catalog-membership';
 import { storePriceListCondition } from '../price-list/store-price-lists';
 
 /**
- * A query of the variants which the Store of the Channel lists, with or without a Listing, at the
- * alias `variant`.
+ * A query of the variants which the Store lists, with or without a Listing, at the alias `variant`.
  */
-// TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-export function variantsInChannel(
+export function variantsInStore(
     ctx: RequestContext,
     connection: TransactionalConnection,
-    channelId: ID,
+    storeId: ID,
 ): SelectQueryBuilder<ProductVariant> {
     const qb = connection.getRepository(ctx, ProductVariant).createQueryBuilder('variant');
-    restrictToChannel(qb, ProductVariant, 'variant', channelId);
+    qb.andWhere(variantOfferedInStoreCondition(qb, 'variant', storeId));
     return qb;
 }
 
@@ -87,13 +82,13 @@ export function countIndexedVariants(
         .getCount();
 }
 
-/** The IDs of the tax categories that the Channel's variants use. */
-export async function findChannelTaxCategoryIds(
+/** The IDs of the tax categories that the Store's variants use. */
+export async function findStoreTaxCategoryIds(
     ctx: RequestContext,
     connection: TransactionalConnection,
-    channelId: ID,
+    storeId: ID,
 ): Promise<ID[]> {
-    const rows = await variantsInChannel(ctx, connection, channelId)
+    const rows = await variantsInStore(ctx, connection, storeId)
         .andWhere('variant.deletedAt IS NULL')
         .select('DISTINCT variant.taxCategoryId', 'taxCategoryId')
         .getRawMany<{ taxCategoryId: ID }>();
@@ -101,19 +96,18 @@ export async function findChannelTaxCategoryIds(
 }
 
 /**
- * The first enabled variant of an enabled product in the Channel that has a price in the given
+ * The first enabled variant of an enabled product in the Store that has a price in the given
  * currency, ordered by ID, so repeated checks use the same one.
  */
 export async function findSampleVariant(
     ctx: RequestContext,
     connection: TransactionalConnection,
-    channelId: ID,
+    storeId: ID,
     currencyCode: CurrencyCode,
 ): Promise<ProductVariant | undefined> {
-    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
     const variant = await joinPriceInCurrency(
-        variantsInChannel(ctx, connection, channelId).innerJoin('variant.product', 'product'),
-        channelId,
+        variantsInStore(ctx, connection, storeId).innerJoin('variant.product', 'product'),
+        storeId,
         currencyCode,
     )
         .andWhere('variant.deletedAt IS NULL')

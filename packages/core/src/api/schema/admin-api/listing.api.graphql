@@ -12,7 +12,8 @@ type Query {
 type Mutation {
     """
     Create the Listing of a Seller for a ProductVariant in a Store. It starts as PENDING, and is on
-    sale once the Store approves it with setListingStatus. Since 4.0.0
+    sale once the Store approves it with setListingStatus, unless the ListingApprovalStrategy
+    approves it at once. Since 4.0.0
     """
     createListing(input: CreateListingInput!): Listing!
     """

@@ -6,7 +6,6 @@ import type {
     SpawnOptions,
     SpawnResult,
 } from '@vendure/common/lib/command';
-
 import { format } from 'node:util';
 
 import { credentialNeed } from '../auth/credential.js';

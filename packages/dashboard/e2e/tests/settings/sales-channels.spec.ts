@@ -51,6 +51,7 @@ test.describe('Sales channel assortment', () => {
 
     test('should offer only the listed products under an ONLY assortment', async ({ browser }) => {
         await withOwnSession(browser, async page => {
+            await startInStore(page, storeId);
             const code = `e2e-only-${suffix}`;
             const { createSalesChannel } = await fixtures.gql(
                 `mutation ($input: CreateSalesChannelInput!) { createSalesChannel(input: $input) { id } }`,

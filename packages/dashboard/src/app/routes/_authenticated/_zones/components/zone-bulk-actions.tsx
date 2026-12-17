@@ -1,13 +1,14 @@
-import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.js';
-import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
-import { deleteZonesDocument, removeCountryFromZoneMutation } from '../zones.graphql.js';
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { TrashIcon } from 'lucide-react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.js';
 import { api } from '@/vdb/graphql/api.js';
-import { toast } from 'sonner';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { TrashIcon } from 'lucide-react';
+import { toast } from 'sonner';
+
+import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
+import { deleteZonesDocument, removeCountryFromZoneMutation } from '../zones.graphql.js';
 
 export const DeleteZonesBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
     return (
@@ -23,7 +24,11 @@ export const DeleteZonesBulkAction: BulkActionComponent<any> = ({ selection, sel
 };
 
 export function removeCountryFromZoneBulkAction(zoneId: string): BulkActionComponent<any> {
-    const RemoveCountryFromZoneBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+    const RemoveCountryFromZoneBulkAction: BulkActionComponent<any> = ({
+        selection,
+        selectedRowIds,
+        table,
+    }) => {
         const { t } = useLingui();
         const queryClient = useQueryClient();
 
@@ -71,4 +76,3 @@ export function removeCountryFromZoneBulkAction(zoneId: string): BulkActionCompo
 
     return RemoveCountryFromZoneBulkAction;
 }
-

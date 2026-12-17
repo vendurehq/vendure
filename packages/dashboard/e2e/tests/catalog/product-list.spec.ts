@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { expectNoOverlap, serveSettingsStore } from '../../utils/saved-views.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
@@ -452,6 +453,46 @@ test.describe('Product List', () => {
             await lp.expectRowCount(initialCount);
         });
 
+        // OSS-1955. At 768px with the sidebar open, the views and the search need two lines.
+        test('should keep the unsaved view actions clear of the search input at 768px', async ({ page }) => {
+            await page.setViewportSize({ width: 768, height: 900 });
+            await serveSettingsStore(page);
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+            await expect(page.locator('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'expanded');
+
+            await lp.search('Camera');
+            const views = page.getByTestId('dt-views-tabs');
+            const save = views.getByRole('button', { name: 'Save', exact: true });
+            const viewOptions = views.getByRole('button', { name: 'View options' });
+            await expect(save).toBeVisible();
+
+            for (const control of [views.getByText('Unsaved view'), save, viewOptions]) {
+                await expectNoOverlap(control, lp.searchInput);
+            }
+
+            // The tab order follows the toolbar: Save, View options, Search.
+            await expect(lp.searchInput).toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(viewOptions).toBeFocused();
+            await page.keyboard.press('Shift+Tab');
+            await expect(save).toBeFocused();
+
+            // "View options" has a larger click area, which must not cover the edge of "Save".
+            const hitTarget = await save.evaluate(button => {
+                const { right, top, height } = button.getBoundingClientRect();
+                const target = document.elementFromPoint(right - 1, top + height / 2);
+                return target?.getAttribute('aria-label') ?? target?.textContent;
+            });
+            expect(hitTarget).toBe('Save');
+
+            await save.click();
+            await expect(page.getByRole('dialog').getByLabel('View Name')).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(lp.searchInput).toHaveValue('Camera');
+        });
+
         test('should clear an applied filter via the clear all button', async ({ page }) => {
             const lp = listPage(page);
             await lp.goto();
@@ -483,10 +524,68 @@ test.describe('Product List', () => {
             // Row count should return to the initial count
             await lp.expectRowCount(initialCount);
         });
+
+        // An applied in/notIn filter keeps its values when it is reopened and applied again
+        for (const { label, column, operator, placeholder, values, reopenedValue, badge, appliedBadge } of [
+            {
+                label: 'ID not in',
+                column: /^id$/i,
+                operator: 'is not in',
+                placeholder: 'Enter comma-separated IDs...',
+                values: '1, 2',
+                reopenedValue: /^1,\s*2$/,
+                badge: /^ID not in/,
+                appliedBadge: 'ID not in 1, 2',
+            },
+            {
+                label: 'name in',
+                column: /^name$/i,
+                operator: 'is in',
+                placeholder: 'Enter comma-separated values...',
+                values: 'Laptop, Tablet',
+                reopenedValue: /^Laptop,\s*Tablet$/,
+                badge: /^Name in/,
+                appliedBadge: 'Name in Laptop, Tablet',
+            },
+        ]) {
+            test(`should keep the values of an applied ${label} filter when it is reopened`, async ({
+                page,
+            }) => {
+                const lp = listPage(page);
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.expectRowsLoaded();
+
+                await lp.openAddFilterMenu();
+                const dropdown = page.locator('[data-slot="dropdown-menu-content"]');
+                await dropdown.getByRole('menuitem', { name: column }).click();
+
+                const dialog = page.locator('[role="dialog"]');
+                await dialog.getByRole('combobox').click();
+                await page.getByRole('option', { name: operator, exact: true }).click();
+                await dialog.getByPlaceholder(placeholder).fill(values);
+                const filterResponse = page.waitForResponse(
+                    resp => resp.url().includes('/admin-api') && resp.status() === 200,
+                );
+                await dialog.getByRole('button', { name: 'Apply filter' }).click();
+                await filterResponse;
+                await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
+
+                // Reopen the filter from its badge
+                await page.getByRole('button', { name: badge }).click();
+                await expect(dialog).toBeVisible();
+                await expect(dialog.getByPlaceholder(placeholder)).toHaveValue(reopenedValue);
+
+                // Applying it again must keep the values
+                await dialog.getByRole('button', { name: 'Apply filter' }).click();
+                await expect(dialog).toBeHidden();
+                await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
+            });
+        }
     });
 });
 
-// v4 Channel redesign: bulk Store listing actions with paged Store picker dialog
+// v4 Stores redesign: bulk Store listing actions with paged Store picker dialog
 test.describe('bulk Store actions in the product list', () => {
     test('pauses a product in the second Store without pausing it in the default Store', async ({
         browser,
@@ -553,7 +652,7 @@ test.describe('bulk Store actions in the product list', () => {
                     ]),
                 );
                 expect(byCode.get(storeCode)).toBe('PAUSED');
-                expect(byCode.get('__default_channel__')).toBe('LISTED');
+                expect(byCode.get('default-store')).toBe('LISTED');
             } finally {
                 await close();
             }
@@ -563,7 +662,7 @@ test.describe('bulk Store actions in the product list', () => {
     });
 });
 
-// v4 Channel redesign: the Owner column and filter, shown where the server lists every owner's rows
+// v4 Stores redesign: the Owner column and filter, shown where the server lists every owner's rows
 test.describe('owners in the product list', () => {
     test("shows each product's owner in the global scope and filters by owner", async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
@@ -572,7 +671,7 @@ test.describe('owners in the product list', () => {
         const productName = `E2E Store Product ${stamp}`;
         try {
             const storeId = await fixtures.createStore(storeCode);
-            await fixtures.createProduct(productName, { channelToken: storeCode });
+            await fixtures.createProduct(productName, { salesChannelToken: storeCode });
             // A separate administrator, so the scope picked here is not saved for the superadmin
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-owner-list-${stamp}`,
@@ -613,7 +712,7 @@ test.describe('owners in the product list', () => {
                 const otherStoreId = await fixtures.createStore(`e2e-owner-other-${stamp}`);
                 const otherProductName = `E2E Other Store Product ${stamp}`;
                 await fixtures.createProduct(otherProductName, {
-                    channelToken: `e2e-owner-other-${stamp}`,
+                    salesChannelToken: `e2e-owner-other-${stamp}`,
                 });
                 await setDashboardScope(page, { kind: 'STORE', storeId: otherStoreId });
                 await lp.expectLoaded();

@@ -1,10 +1,10 @@
 #! /usr/bin/env node
 
+import type { CommandManifest, MergedManifestCommand } from '@vendure/common/lib/command/manifest';
 import { Command } from 'commander';
 import { createRequire } from 'node:module';
 import pc from 'picocolors';
 
-import type { CommandManifest, MergedManifestCommand } from '@vendure/common/lib/command/manifest';
 import { recordStartupEnvironment } from './auth/startup-environment.js';
 import { registerManifestCommands } from './command-host/commander-adapter.js';
 import {

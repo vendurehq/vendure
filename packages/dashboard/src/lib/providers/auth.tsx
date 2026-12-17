@@ -5,7 +5,7 @@ import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { chooseLoginScope, getSavedScopes, getScopeCoverage, writeStoredScope } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
 /**
@@ -75,7 +75,9 @@ export interface AdministratorAvatar {
     height: number;
 }
 
-export const CURRENT_ADMINISTRATOR_AVATAR_QUERY_KEY = ['currentUser', 'avatar'] as const;
+/** The query of the signed-in administrator. Removing or invalidating it also covers the avatar. */
+export const CURRENT_USER_QUERY_KEY = ['currentUser'] as const;
+export const CURRENT_ADMINISTRATOR_AVATAR_QUERY_KEY = [...CURRENT_USER_QUERY_KEY, 'avatar'] as const;
 
 const LoginMutation = graphql(`
     mutation Login($username: String!, $password: String!) {
@@ -146,12 +148,24 @@ const CurrentUserQuery = graphql(`
 /**
  * An Administrator needs a role assignment with a permission, globally, in a Store or for a Seller,
  * to use the Dashboard. Without one, every scoped query is forbidden, including the server config
- * which the Dashboard waits for before it renders. See #5617. A Seller's admins have no Channel,
- * so the Channels of `me` don't tell.
+ * which the Dashboard waits for before it renders. See #5617. A Seller's admins have no Store,
+ * so the Stores of `me` don't tell.
  */
 function hasDashboardAccess(currentUser: ResultOf<typeof CurrentUserQuery> | undefined): boolean {
     const coverage = getScopeCoverage(currentUser?.me?.scopes);
     return coverage.global || coverage.storeIds.length > 0 || coverage.sellerIds.length > 0;
+}
+
+/**
+ * Stores the answer of a signed-out session after the current user was evicted from the cache. The
+ * current user query is still mounted. Without an answer it would fetch again by itself, and while
+ * that request runs it would keep the previous administrator as placeholder data.
+ */
+function setSignedOutUser(queryClient: QueryClient) {
+    queryClient.setQueryData<ResultOf<typeof CurrentUserQuery>>(CURRENT_USER_QUERY_KEY, {
+        me: null,
+        activeAdministrator: null,
+    });
 }
 
 const CurrentAdministratorAvatarQuery = `
@@ -176,7 +190,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     const { settings, resetServerSettings } = useUserSettings();
     const queryClient = useQueryClient();
     const { t } = useLingui();
-    const noChannelAccessError = t`You do not have access to any channel`;
+    const noStoreAccessError = t`You do not have access to any Store`;
 
     // Query for current user
     const {
@@ -185,7 +199,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         error: currentUserError,
         refetch: refetchCurrentUser,
     } = useQuery({
-        queryKey: ['currentUser'],
+        queryKey: CURRENT_USER_QUERY_KEY,
         // Without the scope headers: a saved scope which the administrator no longer covers would
         // have the server refuse the request.
         queryFn: () => {
@@ -209,9 +223,9 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         staleTime: Infinity,
     });
 
-    // A session without access to any channel cannot be used, so end it. This also
+    // A session without access to any Store cannot be used, so end it. This also
     // removes the cached user, so that `user` is not set while `isAuthenticated` is false.
-    const endSessionWithoutChannelAccess = React.useCallback(async () => {
+    const endSessionWithoutStoreAccess = React.useCallback(async () => {
         setIsLoginLogoutInProgress(true);
         // The saved scope is no longer covered, and the server would refuse the logout with it
         writeStoredScope(undefined);
@@ -220,11 +234,12 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         } catch {
             // The session has no access anyway, so the local state is cleared regardless
         }
-        queryClient.removeQueries({ queryKey: ['currentUser'] });
-        setAuthenticationError(noChannelAccessError);
+        queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+        setSignedOutUser(queryClient);
+        setAuthenticationError(noStoreAccessError);
         setStatus('unauthenticated');
         setIsLoginLogoutInProgress(false);
-    }, [queryClient, noChannelAccessError]);
+    }, [queryClient, noStoreAccessError]);
 
     // Auth actions
     const login = React.useCallback(
@@ -237,14 +252,13 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                         setAuthenticationError(undefined);
                         const { data: refetchedData, error: refetchError } = await refetchCurrentUser();
                         if (!refetchError && !hasDashboardAccess(refetchedData)) {
-                            await endSessionWithoutChannelAccess();
+                            await endSessionWithoutStoreAccess();
                             return;
                         }
                         // Write the scope to localStorage before the queries are invalidated, so
                         // that they are sent with its headers. An admin whose assignments are only in
                         // Stores or for Sellers is refused without a Store or Seller header. The
-                        // ScopeProvider then adopts it, and saves it in the user settings. A global
-                        // admin gets their first Store from the ScopeProvider, once the Stores load.
+                        // ScopeProvider then adopts it, and saves it in the user settings.
                         writeStoredScope(
                             chooseLoginScope(refetchedData?.me?.scopes, getSavedScopes(settings)),
                         );
@@ -256,14 +270,15 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                         await queryClient.invalidateQueries();
                         // The refetch above can fail, so check the access again with the reloaded
                         // user. Without access, the Dashboard would wait for the server config forever.
-                        const currentUserState = queryClient.getQueryState<ResultOf<typeof CurrentUserQuery>>(
-                            ['currentUser'],
-                        );
+                        const currentUserState =
+                            queryClient.getQueryState<ResultOf<typeof CurrentUserQuery>>(
+                                CURRENT_USER_QUERY_KEY,
+                            );
                         if (
                             currentUserState?.status === 'success' &&
                             !hasDashboardAccess(currentUserState.data)
                         ) {
-                            await endSessionWithoutChannelAccess();
+                            await endSessionWithoutStoreAccess();
                             return;
                         }
                         if (!hasDashboardAccess(currentUserState?.data)) {
@@ -287,7 +302,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                     setIsLoginLogoutInProgress(false);
                 });
         },
-        [refetchCurrentUser, queryClient, settings, endSessionWithoutChannelAccess],
+        [refetchCurrentUser, queryClient, settings, endSessionWithoutStoreAccess],
     );
 
     const logout = React.useCallback(
@@ -326,6 +341,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
             if (data?.logout.success) {
                 // Clear all cached queries to prevent stale data
                 queryClient.clear();
+                setSignedOutUser(queryClient);
                 resetServerSettings();
                 try {
                     // localStorage can throw (quota exceeded, Safari private
@@ -368,8 +384,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         // If query has completed (not loading) and we're in verifying state, determine final status
         if (!isLoading && status === 'verifying') {
             if (!currentUserError && currentUserData?.me?.id && !isAuthenticated) {
-                // Signed in, but without access to any channel, e.g. after it was removed
-                void endSessionWithoutChannelAccess();
+                // Signed in, but without access to any Store, e.g. after it was removed
+                void endSessionWithoutStoreAccess();
             } else if (currentUserError || !isAuthenticated) {
                 setStatus('unauthenticated');
             } else {
@@ -383,12 +399,12 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         isAuthenticated,
         status,
         isLoginLogoutInProgress,
-        endSessionWithoutChannelAccess,
+        endSessionWithoutStoreAccess,
     ]);
 
     const refreshCurrentUser = () => {
         queryClient.invalidateQueries({
-            queryKey: ['currentUser'],
+            queryKey: CURRENT_USER_QUERY_KEY,
         });
     };
 

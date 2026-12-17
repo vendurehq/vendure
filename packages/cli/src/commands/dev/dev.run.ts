@@ -1,7 +1,6 @@
 import { CommandContext, fail, failed } from '@vendure/common/lib/command';
 
 import { devErrors } from './dev.errors.js';
-
 import type { DevIo } from './dev.js';
 
 type DevInput = {

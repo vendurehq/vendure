@@ -1,6 +1,6 @@
 // Not from constants.js: that imports the generated schema enums, which the unit tests cannot load.
-import { LS_KEY_BOOT_SHELL } from '@/vdb/storage-keys.js';
 import type { AuthContext } from '@/vdb/providers/auth.js';
+import { LS_KEY_BOOT_SHELL } from '@/vdb/storage-keys.js';
 import type { AnyRouter } from '@tanstack/react-router';
 
 /**

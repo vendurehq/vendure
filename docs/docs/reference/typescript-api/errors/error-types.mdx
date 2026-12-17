@@ -93,7 +93,7 @@ type NotPurchasableReason = `${AdminNotPurchasableReason}`
 <GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="103" packageName="@vendure/core" since="4.0.0" />
 
 This error is thrown when a ProductVariant cannot be bought while an Order is priced, for example
-when it has no price in the Channel (`PRICE_MISSING`), or when the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy)
+when it has no price in the Store (`PRICE_MISSING`), or when the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy)
 gives no price for the buyer of an OrderLine (`NO_BUYER_PRICE`), see
 `ProductVariantService.calculateBuyerPriceForOrder()`. A new OrderLine with no price is not added.
 An OrderLine that is already in the Order keeps its current price.
@@ -207,15 +207,14 @@ class UnverifiedExternalEmailError extends I18nError {
 
 
 </div>
-## ChannelNotFoundError
+## SalesChannelNotFoundError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="184" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="184" packageName="@vendure/core" since="4.0.0" />
 
-This error should be thrown when a [Channel](/reference/typescript-api/entities/channel#channel) cannot be found based on the provided
-channel token.
+This error should be thrown when no [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) has the provided token.
 
 ```ts title="Signature"
-class ChannelNotFoundError extends I18nError {
+class SalesChannelNotFoundError extends I18nError {
     constructor(token: string)
 }
 ```

@@ -1,9 +1,13 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { PaginatedListDataTable } from '@/vdb/components/shared/paginated-list-data-table.js';
-import { OrderCodeCell, OrderStateCell } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
+import {
+    OrderCodeCell,
+    OrderStateCell,
+} from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
 import { useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
+
 import { customerOrderListDocument } from '../customers.graphql.js';
 
 interface CustomerOrderTableProps {

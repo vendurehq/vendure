@@ -1,13 +1,12 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     Asset,
-    Channel,
     Order,
     OrderService,
     PluginCommonModule,
     Product,
     RequestContext,
+    RequestContextService,
     TransactionalConnection,
     User,
     VendurePlugin,
@@ -103,6 +102,7 @@ export class Test1664Plugin implements OnApplicationBootstrap {
     constructor(
         private connection: TransactionalConnection,
         private orderService: OrderService,
+        private requestContextService: RequestContextService,
     ) {}
 
     async onApplicationBootstrap() {
@@ -150,23 +150,9 @@ export class Test1664Plugin implements OnApplicationBootstrap {
             return;
         }
 
-        const defaultChannel = await this.connection.rawConnection.getRepository(Channel).findOne({
-            relations: { defaultShippingZone: true, defaultTaxZone: true },
-            where: {
-                code: DEFAULT_CHANNEL_CODE,
-            },
-        });
-
-        if (!defaultChannel) {
-            throw new Error(`Channel with code ${DEFAULT_CHANNEL_CODE} could not be found.`);
-        }
-
-        const ctx = new RequestContext({
+        const ctx = await this.requestContextService.create({
             apiType: 'shop',
-            authorizedAsOwnerOnly: false,
-            channel: defaultChannel,
             isAuthorized: true,
-            languageCode: defaultChannel.defaultLanguageCode,
         });
 
         // Create order

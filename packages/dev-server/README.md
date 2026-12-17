@@ -185,6 +185,28 @@ Specify the database as above to populate that database:
 [DB=mysql|postgres|sqlite] bun run populate
 ```
 
+### Multi-Store / Market / Seller / SalesChannel Scenarios
+
+Named v4 scenarios can be populated and run independently to exercise specific Store, Market, SalesChannel, Seller, Listing, CustomerPool, PriceList, and RBAC setups:
+
+```bash
+# List available scenarios
+bun run populate:scenario -- --list
+
+# Populate a scenario into its own SQLite file (e.g. vendure-marketplace.sqlite)
+DB=sqlite bun run populate:scenario marketplace
+
+# Start the dev server with the matching scenario config & SQLite database
+DB=sqlite VENDURE_SCENARIO=marketplace bun run dev
+```
+
+Available scenarios (see [`./scenarios/README.md`](./scenarios/README.md) for credentials, tokens, and details):
+- `omnichannel-markets` — Single Store with 3 Markets (EUR/GBP/USD) and 3 SalesChannels (Web, Mobile, Berlin POS)
+- `multi-brand-pools` — 3 Stores across 2 CustomerPools, ALL vs. SELECTED catalogs, and scoped RoleAssignments
+- `marketplace` — Multi-vendor marketplace (`MultivendorPlugin`), Sellers, Listings, SellerTaxOrigins, and split Orders
+- `b2b-pricing-visibility` — Hierarchical PriceLists, `BuyerVisibilityStrategy`, and `VariantComponentStrategy` kits
+- `readiness-and-scale` — StoreReadiness gaps (`broken-store`, `warning-only-store`) + 21 Stores & 12 Sellers for pagination/scale testing
+
 ## Load testing
 
 This package also contains scripts for load testing the Vendure server. The load testing infrastructure and scripts are located in the [`./load-testing`](./load-testing) directory.

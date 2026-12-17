@@ -21,13 +21,14 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
-import { Product } from '../../entity/product/product.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 import { CustomerEvent } from '../../event-bus/events/customer-event';
 import { CustomerGroupChangeEvent } from '../../event-bus/events/customer-group-change-event';
 import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
+import { previewOverlayOf } from '../helpers/price-preview/preview-context';
 
 import { BuyerIdentityService } from './buyer-identity.service';
 
@@ -130,7 +131,7 @@ const CACHE_TAG = 'buyer-visibility';
  * ```
  *
  * The keys of a buyer are cached in the {@link CacheService} for each Store, Seller, Customer and
- * Company, or, in the Shop API, for each session for a buyer without a Customer, for up to
+ * Company, or, in the Shop API, under a shared guest key for a buyer without a Customer, for up to
  * `authOptions.sessionCacheTTL`. So a change that another server process makes can take that long to
  * reach browsing. Changes to a Customer's groups and Store links in this process clear the cache at
  * once, and a plugin clears it with `invalidate()`. The checks of an Order's lines pass
@@ -248,6 +249,11 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         }
         const identity = await this.getIdentity(ctx, input);
         const requestKey = `BuyerVisibilityService.visibility(${identity.cacheKey})`;
+        if (previewOverlayOf(ctx)) {
+            // A sessionless preview must neither consume nor populate the Shop's shared
+            // visibility, even when a caller asks for fresh keys.
+            return this.requestCache.get(ctx, requestKey, () => this.resolve(ctx, input));
+        }
         if (input.fresh) {
             // Resolved once for each request; later calls of the request use the same keys
             return this.requestCache.get(ctx, `BuyerVisibilityService.fresh(${identity.cacheKey})`, () => {
@@ -657,8 +663,9 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
     }
 
     /**
-     * The cache key of the buyer, Store and Seller. A buyer without a Customer is cached for each
-     * session in the Shop API only, where it is the session's own buyer, and not at all elsewhere.
+     * The cache key of the buyer, Store and Seller. A buyer without a Customer shares a guest key
+     * in the Shop API (per Store, Seller and Company), and is not cached in the shared cache
+     * elsewhere.
      */
     private async getIdentity(
         ctx: RequestContext,
@@ -680,10 +687,8 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
             };
         }
         const companyKey = String(company?.id ?? '');
-        const token = ctx.session?.token;
-        if (token && ctx.apiType === 'shop') {
-            const session = createHash('sha256').update(token).digest('hex').slice(0, 32);
-            return { cacheKey: `${scope}:session:${session}:${companyKey}`, shared: true, tags };
+        if (ctx.apiType === 'shop') {
+            return { cacheKey: `${scope}:guest:${companyKey}`, shared: true, tags };
         }
         return { cacheKey: `${scope}:none:${companyKey}`, shared: false, tags };
     }

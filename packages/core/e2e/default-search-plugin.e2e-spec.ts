@@ -1,13 +1,16 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     GlobalFlag,
     JobState,
     LanguageCode,
     SortOrder,
+    StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     ChannelAssignmentService,
     DefaultJobQueuePlugin,
@@ -19,18 +22,13 @@ import {
     variantNameCollectionFilter,
 } from '@vendure/core';
 import {
-    createErrorResultGuard,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
-    ErrorResultGuard,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     reindexDocument,
@@ -38,12 +36,9 @@ import {
     searchGetPricesDocument,
     searchProductsAdminDocument,
 } from './graphql/admin-definitions';
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql as graphqlAdmin, ResultOf, VariablesOf } from './graphql/graphql-admin';
+import { graphql as graphqlAdmin, ResultOf, VariablesOf } from './graphql/graphql-admin';
 import {
     addOptionGroupToProductDocument,
-    assignProductToChannelDocument,
-    assignProductVariantToChannelDocument,
     createCollectionDocument,
     createFacetDocument,
     createProductDocument,
@@ -53,11 +48,9 @@ import {
     deleteProductDocument,
     deleteProductVariantDocument,
     getRunningJobsDocument,
-    removeProductFromChannelDocument,
-    removeProductVariantFromChannelDocument,
     updateAssetDocument,
-    updateChannelDocument,
     updateCollectionDocument,
+    updateGlobalSettingsDocument,
     updateProductDocument,
     updateProductVariantsDocument,
     updateTaxRateDocument,
@@ -69,6 +62,84 @@ import {
     searchProductsShopDocument,
 } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+
+const searchPageWithStatsDocument = graphqlAdmin(`
+    query SearchPageWithStats($input: SearchInput!) {
+        search(input: $input) {
+            totalItems
+            items {
+                productId
+            }
+            facetValues {
+                count
+                facetValue {
+                    id
+                }
+            }
+            collections {
+                count
+                collection {
+                    id
+                }
+            }
+            prices {
+                range {
+                    min
+                    max
+                }
+                rangeWithTax {
+                    min
+                    max
+                }
+            }
+        }
+    }
+`);
+
+const setProductsStoreListingDocument = graphqlAdmin(`
+    mutation SearchTestSetProductsStoreListing($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
+        }
+    }
+`);
+
+const setProductVariantsStoreListingDocument = graphqlAdmin(`
+    mutation SearchTestSetVariantsStoreListing($input: SetProductVariantsStoreListingInput!) {
+        setProductVariantsStoreListing(input: $input) {
+            productVariantId
+        }
+    }
+`);
+
+const updateStoreDocument = graphqlAdmin(`
+    mutation SearchTestUpdateStore($input: UpdateStoreInput!) {
+        updateStore(input: $input) {
+            id
+        }
+    }
+`);
+
+const updateMarketDocument = graphqlAdmin(`
+    mutation SearchTestUpdateMarket($input: UpdateMarketInput!) {
+        updateMarket(input: $input) {
+            id
+        }
+    }
+`);
+
+const getDefaultMarketDocument = graphqlAdmin(`
+    query SearchTestDefaultMarket($id: ID!) {
+        store(id: $id) {
+            defaultMarket {
+                id
+            }
+        }
+    }
+`);
+
+// The code of the Store which a new install starts with
+const DEFAULT_STORE_CODE = 'default-store';
 
 type SearchInput = VariablesOf<typeof searchProductsAdminDocument>['input'];
 
@@ -100,13 +171,32 @@ describe('Default search plugin', () => {
         await adminClient.asSuperAdmin();
         // We have extra time here because a lot of jobs are
         // triggered from all the product updates
-        await awaitRunningJobs(adminClient, 10_000, 1000);
+        await awaitRunningJobs(adminClient, 30_000, 1000);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
         await awaitRunningJobs(adminClient);
         await server.destroy();
     });
+
+    /** Lists, or with another status unlists, Products in a Store, from the default Store's context. */
+    async function listProducts(storeId: string, productIds: string[], status = StoreListingStatus.LISTED) {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await adminClient.query(setProductsStoreListingDocument, {
+            input: { storeIds: [storeId], productIds, status },
+        });
+    }
+
+    async function listVariants(
+        storeId: string,
+        productVariantIds: string[],
+        status = StoreListingStatus.LISTED,
+    ) {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await adminClient.query(setProductVariantsStoreListingDocument, {
+            input: { storeIds: [storeId], productVariantIds, status },
+        });
+    }
 
     function testProductsShop(input: SearchProductsShopQueryVariablesExt['input']) {
         return shopClient.query(searchProductsShopDocument, { input });
@@ -577,6 +667,38 @@ describe('Default search plugin', () => {
 
         it('price ranges', () => testPriceRanges(shopClient, searchGetPricesShopDocument));
 
+        // The total, counts and price range are read from the first row of the page, and from an
+        // empty row when the page is past the end
+        it('returns the total, counts and price range with every page, also an empty one', async () => {
+            const query = (skip: number) =>
+                adminClient.query(searchPageWithStatsDocument, {
+                    input: { groupByProduct: true, take: 5, skip },
+                });
+            const first = await query(0);
+            const second = await query(5);
+            const pastTheEnd = await query(1000);
+
+            // The counts come from an aggregate with no order, so they are compared by id
+            const statsOf = ({ search }: typeof first) => ({
+                totalItems: search.totalItems,
+                prices: search.prices,
+                facetValues: [...search.facetValues].sort((a, b) =>
+                    a.facetValue.id.localeCompare(b.facetValue.id),
+                ),
+                collections: [...search.collections].sort((a, b) =>
+                    a.collection.id.localeCompare(b.collection.id),
+                ),
+            });
+            expect(first.search.items).toHaveLength(5);
+            expect(first.search.totalItems).toBe(20);
+            expect(first.search.facetValues.length).toBeGreaterThan(0);
+            expect(first.search.prices.range).not.toBeNull();
+            expect(second.search.items).toHaveLength(5);
+            expect(pastTheEnd.search.items).toEqual([]);
+            expect(statsOf(second)).toEqual(statsOf(first));
+            expect(statsOf(pastTheEnd)).toEqual(statsOf(first));
+        });
+
         it('returns correct facetValues when not grouped by product', async () => {
             const result = await shopClient.query(searchFacetValuesDocument, {
                 input: {
@@ -794,9 +916,9 @@ describe('Default search plugin', () => {
             expect(result.search.totalItems).toBe(20);
         });
 
-        // #2908 — a Channel's trackInventory decides whether its INHERIT variants are in stock,
-        // so changing it reindexes the Channel
-        it('reindexes the channel when its trackInventory changes', async () => {
+        // #2908 — a Store's trackInventory decides whether its INHERIT variants are in stock,
+        // so changing it reindexes the Store
+        it('reindexes the Store when its trackInventory changes', async () => {
             const getVariantTracking = graphqlAdmin(`
                 query SearchTestVariantTracking($id: ID!) {
                     productVariant(id: $id) {
@@ -815,13 +937,13 @@ describe('Default search plugin', () => {
                 const { productVariant } = await adminClient.query(getVariantTracking, { id });
                 original.push({ id, trackInventory: productVariant!.trackInventory as GlobalFlag });
             }
-            // Let the Channel decide for these variants.
+            // Let the Store decide for these variants.
             await adminClient.query(updateProductVariantsDocument, {
                 input: outOfStockIds.map(id => ({ id, trackInventory: GlobalFlag.INHERIT })),
             });
             await awaitRunningJobs(adminClient);
             try {
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', trackInventory: false },
                 });
                 await awaitRunningJobs(adminClient);
@@ -831,7 +953,7 @@ describe('Default search plugin', () => {
                 });
                 expect(afterUntracked.search.totalItems).toBe(0);
             } finally {
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', trackInventory: true },
                 });
                 await adminClient.query(updateProductVariantsDocument, { input: original });
@@ -843,7 +965,7 @@ describe('Default search plugin', () => {
             expect(restored.search.totalItems).toBe(outOfStockIds.length);
         });
 
-        // #2908 — sending an unchanged trackInventory does not reindex the channel
+        // #2908 — sending an unchanged trackInventory does not reindex the Store
         it('does not signal a trackInventory change when the value is unchanged', async () => {
             const events: StoreStockSettingsEvent[] = [];
             const subscription = server.app
@@ -851,13 +973,13 @@ describe('Default search plugin', () => {
                 .ofType(StoreStockSettingsEvent)
                 .subscribe(e => events.push(e));
             try {
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', trackInventory: true },
                 });
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', trackInventory: false },
                 });
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', trackInventory: true },
                 });
                 await awaitRunningJobs(adminClient);
@@ -868,9 +990,9 @@ describe('Default search plugin', () => {
             }
         });
 
-        // OSS-1299 — a Channel's outOfStockThreshold decides whether the variants which use it
-        // are in stock, so changing it reindexes the Channel
-        it('reindexes the channel when its outOfStockThreshold changes', async () => {
+        // OSS-1299 — a Store's outOfStockThreshold decides whether the variants which use it
+        // are in stock, so changing it reindexes the Store
+        it('reindexes the Store when its outOfStockThreshold changes', async () => {
             const getVariantThresholdSettings = graphqlAdmin(`
                 query SearchTestVariantThreshold($id: ID!) {
                     productVariant(id: $id) {
@@ -893,7 +1015,7 @@ describe('Default search plugin', () => {
                 ).search.items.map(i => i.productVariantId);
             const before = await inStockIds();
             // Higher than any stock on hand, so exactly the in-stock variants which are tracked
-            // and use the Channel's threshold drop out of stock.
+            // and use the Store's threshold drop out of stock.
             const keptInStock: string[] = [];
             for (const id of before) {
                 const { productVariant } = await adminClient.query(getVariantThresholdSettings, { id });
@@ -904,17 +1026,17 @@ describe('Default search plugin', () => {
             expect(keptInStock.length).toBeLessThan(before.length);
             try {
                 // Unchanged: no event.
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', outOfStockThreshold: 0 },
                 });
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', outOfStockThreshold: 100_000 },
                 });
                 await awaitRunningJobs(adminClient);
                 expect(events.map(e => e.changed)).toEqual([['outOfStockThreshold']]);
                 expect((await inStockIds()).sort()).toEqual(keptInStock.sort());
             } finally {
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', outOfStockThreshold: 0 },
                 });
                 await awaitRunningJobs(adminClient);
@@ -931,13 +1053,13 @@ describe('Default search plugin', () => {
                 .ofType(StoreStockSettingsEvent)
                 .subscribe(e => events.push(e));
             try {
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', trackInventory: false, outOfStockThreshold: 5 },
                 });
                 await awaitRunningJobs(adminClient);
                 expect(events.map(e => e.changed)).toEqual([['trackInventory', 'outOfStockThreshold']]);
             } finally {
-                await adminClient.query(updateChannelDocument, {
+                await adminClient.query(updateStoreDocument, {
                     input: { id: 'T_1', trackInventory: true, outOfStockThreshold: 0 },
                 });
                 await awaitRunningJobs(adminClient);
@@ -946,10 +1068,10 @@ describe('Default search plugin', () => {
         });
     });
 
-    // A reindex job enqueued in the default Channel has a global context, which still gets the
-    // full Store, Market and SalesChannel rows rather than only their serialized columns
-    describe('reindex job from the default Channel', () => {
-        it('runs with the full rows of the default Channel Store', async () => {
+    // A reindex job enqueued in the default Store gets the full Store, Market and SalesChannel
+    // rows rather than only their serialized columns
+    describe('reindex job from the default Store', () => {
+        it('runs with the full rows of the default Store', async () => {
             await awaitRunningJobs(adminClient);
             // The indexer reads the Stores of the variants with the job's context before it
             // switches the context to each of those Stores
@@ -969,7 +1091,7 @@ describe('Default search plugin', () => {
                     return (getStoreIdsOfMembers as any)(ctx, ...args);
                 });
             try {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await adminClient.query(reindexDocument);
                 await awaitRunningJobs(adminClient);
             } finally {
@@ -978,8 +1100,8 @@ describe('Default search plugin', () => {
 
             expect(seen.length).toBeGreaterThan(0);
             expect(seen[0]).toEqual({
-                isGlobal: true,
-                storeCode: DEFAULT_CHANNEL_CODE,
+                isGlobal: false,
+                storeCode: DEFAULT_STORE_CODE,
                 poolCode: 'default',
                 salesChannelToken: E2E_DEFAULT_CHANNEL_TOKEN,
             });
@@ -1359,7 +1481,7 @@ describe('Default search plugin', () => {
             it('updates index when a taxRate is changed', async () => {
                 await adminClient.query(updateTaxRateDocument, {
                     input: {
-                        // Default Channel's defaultTaxZone is Europe (id 2) and the id of the standard TaxRate
+                        // The default Market's defaultTaxZone is Europe (id 2) and the id of the standard TaxRate
                         // to Europe is 2.
                         id: 'T_2',
                         value: 50,
@@ -1799,14 +1921,18 @@ describe('Default search plugin', () => {
             });
         });
 
-        describe('channel handling', () => {
-            const SECOND_CHANNEL_TOKEN = 'second-channel-token';
-            let secondChannel: { id: string; token: string };
+        describe('Store handling', () => {
+            const SECOND_STORE_TOKEN = 'second-store-token';
+            let secondStore: { id: string; token: string };
 
             beforeAll(async () => {
+                // A Store can only offer languages which the GlobalSettings make available
+                await adminClient.query(updateGlobalSettingsDocument, {
+                    input: { availableLanguages: [LanguageCode.en, LanguageCode.de, LanguageCode.zh] },
+                });
                 const { storeId, token } = await createStore(adminClient, {
-                    code: 'second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
+                    code: 'second-store',
+                    token: SECOND_STORE_TOKEN,
                     defaultLanguageCode: LanguageCode.en,
                     availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.zh],
                     currencyCode: CurrencyCode.GBP,
@@ -1814,44 +1940,35 @@ describe('Default search plugin', () => {
                     defaultTaxZoneId: 'T_1',
                     defaultShippingZoneId: 'T_1',
                 });
-                secondChannel = { id: storeId, token };
+                secondStore = { id: storeId, token };
             });
 
-            it('assign product to channel', async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(assignProductToChannelDocument, {
-                    input: { channelId: secondChannel.id, productIds: ['T_1', 'T_2'] },
-                });
+            it('list product in Store', async () => {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await listProducts(secondStore.id, ['T_1', 'T_2']);
                 await awaitRunningJobs(adminClient);
 
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
                 const { search } = await testProductsAdmin({ groupByProduct: true });
                 expect(search.items.map(i => i.productId)).toEqual(['T_1', 'T_2']);
             }, 10000);
 
-            it('removing product from channel', async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(removeProductFromChannelDocument, {
-                    input: {
-                        productIds: ['T_2'],
-                        channelId: secondChannel.id,
-                    },
-                });
+            it('unlisting product from Store', async () => {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await listProducts(secondStore.id, ['T_2'], StoreListingStatus.NOT_LISTED);
                 await awaitRunningJobs(adminClient);
 
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
                 const { search } = await testProductsAdmin({ groupByProduct: true });
                 expect(search.items.map(i => i.productId)).toEqual(['T_1']);
             }, 10000);
 
-            it('assign product variant to channel', async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(assignProductVariantToChannelDocument, {
-                    input: { channelId: secondChannel.id, productVariantIds: ['T_10', 'T_15'] },
-                });
+            it('list product variant in Store', async () => {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await listVariants(secondStore.id, ['T_10', 'T_15']);
                 await awaitRunningJobs(adminClient);
 
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
 
                 const { search: searchGrouped } = await testProductsAdmin({ groupByProduct: true });
                 expect(searchGrouped.items.map(i => i.productId)).toEqual(['T_1', 'T_3', 'T_4']);
@@ -1867,14 +1984,12 @@ describe('Default search plugin', () => {
                 ]);
             }, 10000);
 
-            it('removing product variant from channel', async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(removeProductVariantFromChannelDocument, {
-                    input: { channelId: secondChannel.id, productVariantIds: ['T_1', 'T_15'] },
-                });
+            it('unlisting product variant from Store', async () => {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await listVariants(secondStore.id, ['T_1', 'T_15'], StoreListingStatus.NOT_LISTED);
                 await awaitRunningJobs(adminClient);
 
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
 
                 const { search: searchGrouped } = await testProductsAdmin({ groupByProduct: true });
                 expect(searchGrouped.items.map(i => i.productId)).toEqual(['T_1', 'T_3']);
@@ -1888,8 +2003,8 @@ describe('Default search plugin', () => {
                 ]);
             }, 10000);
 
-            it('updating product affects current channel', async () => {
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            it('updating product affects current Store', async () => {
+                adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
                 await adminClient.query(updateProductDocument, {
                     input: {
                         id: 'T_3',
@@ -1907,8 +2022,8 @@ describe('Default search plugin', () => {
                 expect(searchGrouped.items.map(i => i.productName)).toEqual(['xyz']);
             });
 
-            it('updating product affects other channels', async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            it('updating product affects other Stores', async () => {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 const { search: searchGrouped } = await testProductsAdmin({
                     groupByProduct: true,
                     term: 'xyz',
@@ -1917,8 +2032,8 @@ describe('Default search plugin', () => {
             });
 
             // https://github.com/vendurehq/vendure/issues/896
-            it('removing from channel with multiple languages', async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            it('unlisting from Store with multiple languages', async () => {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
                 await adminClient.query(updateProductDocument, {
                     input: {
@@ -1940,13 +2055,11 @@ describe('Default search plugin', () => {
                     },
                 });
 
-                await adminClient.query(assignProductToChannelDocument, {
-                    input: { channelId: secondChannel.id, productIds: ['T_4'] },
-                });
+                await listProducts(secondStore.id, ['T_4']);
                 await awaitRunningJobs(adminClient);
 
-                async function searchSecondChannelForDEProduct() {
-                    adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                async function searchSecondStoreForDEProduct() {
+                    adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
                     const { search } = await adminClient.query(
                         searchProductsAdminDocument,
                         {
@@ -1957,26 +2070,21 @@ describe('Default search plugin', () => {
                     return search;
                 }
 
-                const search1 = await searchSecondChannelForDEProduct();
+                const search1 = await searchSecondStoreForDEProduct();
                 expect(search1.items.map(i => i.productName)).toEqual(['product de']);
 
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(removeProductFromChannelDocument, {
-                    input: {
-                        productIds: ['T_4'],
-                        channelId: secondChannel.id,
-                    },
-                });
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await listProducts(secondStore.id, ['T_4'], StoreListingStatus.NOT_LISTED);
                 await awaitRunningJobs(adminClient);
 
-                const search2 = await searchSecondChannelForDEProduct();
+                const search2 = await searchSecondStoreForDEProduct();
                 expect(search2.items.map(i => i.productName)).toEqual([]);
             });
 
             // https://github.com/vendurehq/vendure/issues/5979
-            it('updating product from a channel without a language updates that language in other channels', async () => {
-                // The default channel offers only en here; the second channel also offers de.
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            it('updating product from a Store without a language updates that language in other Stores', async () => {
+                // The default Store offers only en here; the second Store also offers de.
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 const { createProduct } = await adminClient.query(createProductDocument, {
                     input: {
                         translations: [
@@ -2006,9 +2114,7 @@ describe('Default search plugin', () => {
                     ],
                 });
                 try {
-                    await adminClient.query(assignProductToChannelDocument, {
-                        input: { channelId: secondChannel.id, productIds: [createProduct.id] },
-                    });
+                    await listProducts(secondStore.id, [createProduct.id]);
                     await awaitRunningJobs(adminClient);
 
                     await adminClient.query(updateProductDocument, {
@@ -2019,7 +2125,7 @@ describe('Default search plugin', () => {
                     });
                     await awaitRunningJobs(adminClient);
 
-                    adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                    adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
                     const { search } = await adminClient.query(
                         searchProductsAdminDocument,
                         { input: { term: 'lamp', groupByProduct: true } },
@@ -2027,8 +2133,8 @@ describe('Default search plugin', () => {
                     );
                     expect(search.items.map(i => i.productName)).toEqual(['lamp de updated']);
                 } finally {
-                    // The later language tests list every product of the default channel.
-                    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                    // The later language tests list every product of the default Store.
+                    adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                     await adminClient.query(deleteProductDocument, { id: createProduct.id });
                     await awaitRunningJobs(adminClient);
                 }
@@ -2037,11 +2143,12 @@ describe('Default search plugin', () => {
 
         describe('multiple language handling', () => {
             beforeAll(async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
-                await adminClient.query(updateChannelDocument, {
+                const { store } = await adminClient.query(getDefaultMarketDocument, { id: 'T_1' });
+                await adminClient.query(updateMarketDocument, {
                     input: {
-                        id: 'T_1',
+                        id: store!.defaultMarket.id,
                         availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.zh],
                     },
                 });
@@ -2180,7 +2287,7 @@ describe('Default search plugin', () => {
                     expect(laptopVariantT4?.description).toEqual('Laptop description en');
                 });
 
-                it('indexes non-default language de when it is available language of channel', async () => {
+                it('indexes non-default language de when it is available language of Store', async () => {
                     const { search } = await searchInLanguage(LanguageCode.de);
 
                     const laptopVariants = search.items.filter(i => i.productId === 'T_1');
@@ -2211,7 +2318,7 @@ describe('Default search plugin', () => {
                     expect(laptopVariantT4?.description).toEqual('Laptop description de');
                 });
 
-                it('indexes non-default language zh when it is available language of channel', async () => {
+                it('indexes non-default language zh when it is available language of Store', async () => {
                     const { search } = await searchInLanguage(LanguageCode.zh);
 
                     const laptopVariants = search.items.filter(i => i.productId === 'T_1');
@@ -2404,28 +2511,28 @@ describe('Default search plugin', () => {
     });
 
     // https://github.com/vendurehq/community-plugins/issues/1
-    describe('multi-channel productInStock cache', () => {
-        const STOCK_CHANNEL_TOKEN = 'stock-test-channel-token';
-        let stockTestChannelId: string;
+    describe('multi-Store productInStock cache', () => {
+        const STOCK_STORE_TOKEN = 'stock-test-store-token';
+        let stockTestStoreId: string;
         let testProductId: string;
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
 
             // Create a second Store for testing stock isolation
             const { storeId } = await createStore(adminClient, {
-                code: 'stock-test-channel',
-                token: STOCK_CHANNEL_TOKEN,
+                code: 'stock-test-store',
+                token: STOCK_STORE_TOKEN,
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.GBP,
                 pricesIncludeTax: true,
                 defaultTaxZoneId: 'T_2',
                 defaultShippingZoneId: 'T_1',
             });
-            stockTestChannelId = storeId;
+            stockTestStoreId = storeId;
 
-            // Create a product with a variant that has stock in the default channel
+            // Create a product with a variant that has stock in the default Store
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
                     translations: [
@@ -2433,7 +2540,7 @@ describe('Default search plugin', () => {
                             languageCode: LanguageCode.en,
                             name: 'Stock Test Product',
                             slug: 'stock-test-product',
-                            description: 'A product for testing multi-channel stock',
+                            description: 'A product for testing multi-Store stock',
                         },
                     ],
                 },
@@ -2454,28 +2561,26 @@ describe('Default search plugin', () => {
             });
             await awaitRunningJobs(adminClient);
 
-            // Assign the product to the second channel (no stock location there)
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: stockTestChannelId, productIds: [testProductId] },
-            });
+            // List the product in the second Store (no stock location there)
+            await listProducts(stockTestStoreId, [testProductId]);
             await awaitRunningJobs(adminClient);
 
-            // Reindex default channel first
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // Reindex the default Store first
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.query(reindexDocument);
             await awaitRunningJobs(adminClient);
 
-            // Reindex the second channel
-            adminClient.setChannelToken(STOCK_CHANNEL_TOKEN);
+            // Reindex the second Store
+            adminClient.setSalesChannelToken(STOCK_STORE_TOKEN);
             await adminClient.query(reindexDocument);
             await awaitRunningJobs(adminClient);
 
-            // Reset admin token after reindexing second channel
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // Reset admin token after reindexing the second Store
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
-        it('product is inStock in default channel', async () => {
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        it('product is inStock in default Store', async () => {
+            shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const result = await shopClient.query(searchProductsShopDocument, {
                 input: {
                     term: 'Stock Test Product',
@@ -2486,8 +2591,8 @@ describe('Default search plugin', () => {
             expect(result.search.items.map(i => i.productName)).toContain('Stock Test Product');
         });
 
-        it('product is NOT inStock in second channel (no stock location)', async () => {
-            shopClient.setChannelToken(STOCK_CHANNEL_TOKEN);
+        it('product is NOT inStock in second Store (no stock location)', async () => {
+            shopClient.setSalesChannelToken(STOCK_STORE_TOKEN);
             const result = await shopClient.query(searchProductsShopDocument, {
                 input: {
                     term: 'Stock Test Product',
@@ -2498,8 +2603,8 @@ describe('Default search plugin', () => {
             expect(result.search.items.map(i => i.productName)).not.toContain('Stock Test Product');
         });
 
-        it('product appears when filtering inStock: false in second channel', async () => {
-            shopClient.setChannelToken(STOCK_CHANNEL_TOKEN);
+        it('product appears when filtering inStock: false in second Store', async () => {
+            shopClient.setSalesChannelToken(STOCK_STORE_TOKEN);
             const result = await shopClient.query(searchProductsShopDocument, {
                 input: {
                     term: 'Stock Test Product',
@@ -2511,7 +2616,7 @@ describe('Default search plugin', () => {
         });
 
         afterAll(() => {
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
     });
 });

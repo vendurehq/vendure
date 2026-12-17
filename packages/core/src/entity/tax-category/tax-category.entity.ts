@@ -1,11 +1,11 @@
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { Column, Entity, OneToMany } from 'typeorm';
 
-import { TaxRate } from '..';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomTaxCategoryFields } from '../custom-entity-fields';
 import { ProductVariant } from '../product-variant/product-variant.entity';
+import { TaxRate } from '../tax-rate/tax-rate.entity';
 
 /**
  * @description

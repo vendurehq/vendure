@@ -2,8 +2,9 @@
     "extends": "../tsconfig.json",
     "compilerOptions": {
         "removeComments": false,
+        "noEmit": false,
         "outDir": "../dist",
-        "rootDirs": ["../src"]
+        "rootDir": "../src"
     },
     "exclude": ["../package.json"],
     "files": ["../src/index.ts", "../typings.d.ts"]

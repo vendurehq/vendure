@@ -6,6 +6,7 @@ import { RequestContext } from '../../../api/common/request-context';
 import { Allow } from '../../../api/decorators/allow.decorator';
 import { Ctx } from '../../../api/decorators/request-context.decorator';
 import { SearchResolver as BaseSearchResolver } from '../../../api/resolvers/admin/search.resolver';
+import { ForbiddenError } from '../../../common/error/errors';
 import {
     Args,
     Info,
@@ -92,13 +93,19 @@ export class AdminFulltextSearchResolver implements BaseSearchResolver {
 
     @Query()
     @Allow(Permission.ReadCatalog, Permission.ReadProduct)
-    async pendingSearchIndexUpdates(...args: any[]): Promise<any> {
+    async pendingSearchIndexUpdates(@Ctx() ctx: RequestContext): Promise<any> {
+        if (ctx.isSellerContext) {
+            throw new ForbiddenError();
+        }
         return this.searchJobBufferService.getPendingSearchUpdates();
     }
 
     @Mutation()
     @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
-    async runPendingSearchIndexUpdates(...args: any[]): Promise<any> {
+    async runPendingSearchIndexUpdates(@Ctx() ctx: RequestContext): Promise<any> {
+        if (ctx.isSellerContext) {
+            throw new ForbiddenError();
+        }
         // Intentionally not awaiting this method call
         void this.searchJobBufferService.runPendingSearchUpdates();
         return { success: true };

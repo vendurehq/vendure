@@ -1,9 +1,7 @@
-import { Select, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
-
 import { Input } from '@/vdb/components/ui/input.js';
-import { SelectContent } from '@/vdb/components/ui/select.js';
-import { useEffect, useState } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { HumanReadableOperator } from '../human-readable-operator.js';
+import { useTextFilterState } from './use-text-filter-state.js';
 
 export interface DataTableStringFilterProps {
     value: Record<string, any> | undefined;
@@ -21,40 +19,28 @@ export const STRING_OPERATORS = [
     'isNull',
 ] as const;
 
+/** The field's text for a saved filter value: the values of a list, one value, or the `true` of "isNull". */
+function toInputText(value: unknown) {
+    if (Array.isArray(value)) return value.join(', ');
+    return value == null || typeof value === 'boolean' ? '' : String(value);
+}
+
 export function DataTableStringFilter({
     value: incomingValue,
     onChange,
 }: Readonly<DataTableStringFilterProps>) {
-    const initialOperator = incomingValue ? Object.keys(incomingValue)[0] : 'contains';
-    const initialValue = incomingValue ? Object.values(incomingValue)[0] : '';
-    const [operator, setOperator] = useState<string>(initialOperator ?? 'contains');
-    const [value, setValue] = useState((initialValue as string) ?? '');
-
-    useEffect(() => {
-        if (operator === 'isNull') {
-            onChange({ [operator]: true });
-        } else if (operator === 'in' || operator === 'notIn') {
-            // Split by comma and trim whitespace
-            if (typeof value === 'string') {
-                const values = value
-                    .split(',')
-                    .map(v => v.trim())
-                    .filter(v => v);
-                onChange({ [operator]: values });
-            } else {
-                onChange({ [operator]: [] });
-            }
-        } else {
-            onChange({ [operator]: value });
-        }
-    }, [operator, value]);
+    const { operator, setOperator, value, setValue } = useTextFilterState(incomingValue, 'contains', onChange);
 
     return (
         <div className="flex flex-col md:flex-row gap-2">
             <Select
-                items={Object.fromEntries(STRING_OPERATORS.map(op => [op, <HumanReadableOperator key={op} operator={op} />]))}
+                items={Object.fromEntries(
+                    STRING_OPERATORS.map(op => [op, <HumanReadableOperator key={op} operator={op} />]),
+                )}
                 value={operator}
-                onValueChange={value => { if (value != null) setOperator(value); }}
+                onValueChange={value => {
+                    if (value != null) setOperator(value);
+                }}
             >
                 <SelectTrigger>
                     <SelectValue placeholder="Select operator" />

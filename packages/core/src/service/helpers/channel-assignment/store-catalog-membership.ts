@@ -1,14 +1,21 @@
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { EntityManager, In, IsNull, SelectQueryBuilder } from 'typeorm';
+import { Brackets, EntityManager, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
+import { applyOwnerFilter, buildOwnerCondition } from '../../../connection/owner-filter';
+import { EntityOwner } from '../../../connection/types';
+import { AssetUsage } from '../../../entity/asset/asset-usage';
+import { Asset } from '../../../entity/asset/asset.entity';
 import {
     getChannelAssignmentEntities,
     getListedWhen,
+    getStoreAssignmentOf,
+    RegisteredAssignmentEntityOptions,
     rowFilterSql,
 } from '../../../entity/channel-assignment/channel-assignment-registry';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { getOwnedEntities } from '../../../entity/owner/owner-registry';
+import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
@@ -103,7 +110,8 @@ export function getStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAs
 
 function findStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignment | undefined {
     for (const [target, options] of getChannelAssignmentEntities()) {
-        if (options.scope !== 'store' || options.entity() !== entityType) {
+        // Rows which only hold custom field values do not say which Stores list the entity
+        if (options.valuesOnly || options.entity() !== entityType) {
             continue;
         }
         const ownerEntity = options.ownerVia ? options.ownerVia.entity() : entityType;
@@ -140,6 +148,7 @@ export function storeCatalogCondition(
     alias: string,
     storeId: ID,
     condition: StoreCatalogCondition,
+    globalCatalog?: StoreGlobalCatalog,
 ): string | undefined {
     const assignment = getStoreCatalogAssignment(entityType);
     if (!assignment) {
@@ -148,7 +157,7 @@ export function storeCatalogCondition(
     const n = nextSuffix(qb);
     const storeParam = `storeCatalog${n}Store`;
     qb.setParameter(storeParam, storeId);
-    return buildCondition(qb, assignment, alias, `:${storeParam}`, condition, n);
+    return buildCondition(qb, assignment, alias, `:${storeParam}`, condition, n, globalCatalog);
 }
 
 /**
@@ -162,8 +171,9 @@ export function storeCatalogConditionOrThrow(
     alias: string,
     storeId: ID,
     condition: StoreCatalogCondition,
+    globalCatalog?: StoreGlobalCatalog,
 ): string {
-    const result = storeCatalogCondition(qb, entityType, alias, storeId, condition);
+    const result = storeCatalogCondition(qb, entityType, alias, storeId, condition, globalCatalog);
     if (!result) {
         throw new InternalServerError(`${entityType.name} has no Store assignment entity`);
     }
@@ -188,28 +198,159 @@ export function storeCatalogMemberCondition(
 }
 
 /**
- * Limits the query to the entities at `alias` which are in the Channel: for a Product, Collection
- * or ProductVariant, the members of the Store with the Channel's id; for any other ChannelAware
- * entity, those assigned to the Channel.
+ * Limits the query to the entities at `alias` which are in the Store: for a Product, Collection or
+ * ProductVariant, the members of the Store's catalog; for an entity whose Store rows only hold
+ * Store-scoped custom field values (see {@link getStoreValuesAssignment}), those the Store reads by
+ * owner; for any other entity with a Store assignment entity, those assigned to the Store.
  *
  * @internal
  */
-export function restrictToChannel(
+export function restrictToStoreMembers(
     qb: SelectQueryBuilder<any>,
     entityType: Type<any>,
     alias: string,
-    channelId: ID,
+    storeId: ID,
 ): void {
-    // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-    const member = storeCatalogCondition(qb, entityType, alias, channelId, 'member');
+    const member = storeCatalogCondition(qb, entityType, alias, storeId, 'member');
     if (member) {
         qb.andWhere(member);
         return;
     }
-    const channelAlias = `${alias}__inChannel`;
-    qb.innerJoin(`${alias}.channels`, channelAlias, `${channelAlias}.id = :${channelAlias}Id`, {
-        [`${channelAlias}Id`]: channelId,
+    if (restrictToReadByOwner(qb, entityType, alias, storeId)) {
+        return;
+    }
+    const assignment = getStoreAssignmentOf(entityType);
+    if (!assignment) {
+        throw new InternalServerError(`${entityType.name} has no Store assignment entity`);
+    }
+    const [target, options] = assignment;
+    const rowAlias = `${alias}__inStore${nextSuffix(qb)}`;
+    const subQuery = qb
+        .subQuery()
+        .select('1')
+        .from(target, rowAlias)
+        .where(`${rowAlias}.${options.entityProperty}Id = ${alias}.id`)
+        .andWhere(`${rowAlias}.storeId = :${rowAlias}Id${rowFilterSql(options, rowAlias)}`)
+        .getQuery();
+    qb.andWhere(`EXISTS ${subQuery}`, {
+        [`${rowAlias}Id`]: storeId,
     });
+}
+
+const valuesAssignmentCache = new Map<Type<any>, RegisteredAssignmentEntityOptions | null>();
+// The registry size the cache was built for. A plugin's assignment entity can be registered after a
+// type was looked up, so the cache, misses included, is dropped whenever the registry changes.
+let valuesAssignmentCacheRegistrySize = -1;
+
+/**
+ * Returns the registered Store assignment entity of the entity, or of a class it extends, whose
+ * rows only hold the values of its Store-scoped custom fields, such as that of an Asset, Facet,
+ * FacetValue, ProductOptionGroup or ProductOption. Such an entity is read where its owner is (see
+ * {@link restrictToStoreMembers}). Undefined for any other entity.
+ *
+ * @internal
+ */
+export function getStoreValuesAssignment(
+    entityType: Type<any>,
+): RegisteredAssignmentEntityOptions | undefined {
+    const registry = getChannelAssignmentEntities();
+    if (registry.size !== valuesAssignmentCacheRegistrySize) {
+        valuesAssignmentCache.clear();
+        valuesAssignmentCacheRegistrySize = registry.size;
+    }
+    if (!valuesAssignmentCache.has(entityType)) {
+        let found: RegisteredAssignmentEntityOptions | undefined;
+        for (const options of registry.values()) {
+            if (options.valuesOnly && extendsOrIs(entityType, options.entity())) {
+                found = options;
+                break;
+            }
+        }
+        valuesAssignmentCache.set(entityType, found ?? null);
+    }
+    return valuesAssignmentCache.get(entityType) ?? undefined;
+}
+
+function extendsOrIs(type: Type<any>, base: Type<any>): boolean {
+    return type === base || type.prototype instanceof base;
+}
+
+/**
+ * Limits an entity whose Store rows only hold values (see {@link getStoreValuesAssignment}) to
+ * those the Store reads: the global ones and its own, and of the Assets only the library ones. An
+ * option group is also read where a Product which uses it is (see
+ * {@link readableOptionGroupCondition}). An entity with `ownerVia`, such as a ProductOption, is read
+ * where the entity it follows is. Returns false for any other entity.
+ */
+function restrictToReadByOwner(
+    qb: SelectQueryBuilder<any>,
+    entityType: Type<any>,
+    alias: string,
+    storeId: ID,
+): boolean {
+    const assignment = getStoreValuesAssignment(entityType);
+    if (!assignment) {
+        return false;
+    }
+    let ownerEntity = entityType;
+    let ownerAlias = alias;
+    if (assignment.ownerVia) {
+        ownerEntity = assignment.ownerVia.entity();
+        ownerAlias = `${alias}__owner`;
+        qb.innerJoin(
+            ownerEntity,
+            ownerAlias,
+            `${ownerAlias}.id = ${alias}.${assignment.ownerVia.idProperty}`,
+        );
+    }
+    const owners: EntityOwner[] = [{ kind: 'global' }, { kind: 'store', storeId }];
+    if (extendsOrIs(ownerEntity, ProductOptionGroup)) {
+        qb.andWhere(readableOptionGroupCondition(qb, ownerAlias, owners, storeId));
+        return true;
+    }
+    applyOwnerFilter(qb, owners, ownerAlias);
+    if (extendsOrIs(ownerEntity, Asset)) {
+        // The system Assets, such as administrator avatars, are not part of any Store's catalog
+        qb.andWhere(`${ownerAlias}.usage = :libraryAssetUsage`, { libraryAssetUsage: AssetUsage.LIBRARY });
+    }
+    return true;
+}
+
+/**
+ * @description
+ * Returns the condition that the ProductOptionGroup at `groupAlias` is readable: its owner is one
+ * of `owners`, or, given a Store, a Product which uses it is a member of that Store, as a Store
+ * which lists another Store's Product reads that Product's option groups. Its parameters are set
+ * on the query. Soft-deleted Products count only with `includeSoftDeletedProducts`.
+ *
+ * @internal
+ */
+export function readableOptionGroupCondition(
+    qb: SelectQueryBuilder<any>,
+    groupAlias: string,
+    owners: EntityOwner[],
+    storeId: ID | undefined,
+    options: { includeSoftDeletedProducts?: boolean } = {},
+): Brackets {
+    const { condition, parameters } = buildOwnerCondition(groupAlias, owners);
+    if (storeId == null) {
+        return new Brackets(where => where.where(condition, parameters));
+    }
+    const productAlias = `${groupAlias}_rp`;
+    const productGroupAlias = `${groupAlias}_rpg`;
+    const productsQb = qb
+        .subQuery()
+        .select(`${productGroupAlias}.id`)
+        .from(Product, productAlias)
+        .innerJoin(`${productAlias}.optionGroups`, productGroupAlias);
+    productsQb.andWhere(storeCatalogConditionOrThrow(productsQb, Product, productAlias, storeId, 'member'));
+    if (!options.includeSoftDeletedProducts) {
+        productsQb.andWhere(`${productAlias}.deletedAt IS NULL`);
+    }
+    const groupsOfReadableProducts = productsQb.getQuery();
+    return new Brackets(where =>
+        where.where(condition, parameters).orWhere(`${groupAlias}.id IN ${groupsOfReadableProducts}`),
+    );
 }
 
 /**
@@ -262,9 +403,7 @@ export async function getStoreIdsOf(
     const add = (entityId: ID, storeId: ID) => result.get(String(entityId))?.add(String(storeId));
 
     const idChunkSize = 500;
-    const storeIdChunks: Array<ID[] | undefined> = storeIds
-        ? chunkIds(storeIds, idChunkSize)
-        : [undefined];
+    const storeIdChunks: Array<ID[] | undefined> = storeIds ? chunkIds(storeIds, idChunkSize) : [undefined];
 
     if (condition === 'member') {
         const rowFilter = Object.fromEntries(Object.keys(assignment.rowFilter).map(key => [key, IsNull()]));
@@ -411,7 +550,9 @@ async function getOwners(
 
 /**
  * Builds the condition for the Store given as an SQL expression: a parameter, or a column of the
- * query such as `store.id`.
+ * query such as `store.id`. When the Store's `globalCatalog` is given, the condition uses it
+ * rather than reading the Store's row, so that a `SELECTED` Store's condition has no branch for the
+ * global entities.
  */
 function buildCondition(
     qb: SelectQueryBuilder<any>,
@@ -420,6 +561,7 @@ function buildCondition(
     storeRef: string,
     condition: ConditionKind,
     n: number,
+    globalCatalog?: StoreGlobalCatalog,
 ): string {
     const allParam = `storeCatalog${n}All`;
     const enabledParam = `storeCatalog${n}Enabled`;
@@ -440,16 +582,24 @@ function buildCondition(
         return `EXISTS ${sub.getQuery()}`;
     };
     const storeAlias = `${alias}__store${n}`;
-    const storeIsAll = `EXISTS ${qb
-        .subQuery()
-        .select('1')
-        .from(Store, storeAlias)
-        .where(`${storeAlias}.id = ${storeRef}`)
-        .andWhere(`${storeAlias}.globalCatalog = :${allParam}`)
-        .getQuery()}`;
-    const ownedBy = (ownerAlias: string) =>
-        `${ownerAlias}.ownerStoreId = ${storeRef} OR ` +
-        `(${ownerAlias}.ownerStoreId IS NULL AND ${ownerAlias}.ownerSellerId IS NULL AND ${storeIsAll})`;
+    const storeIsAll = () =>
+        `EXISTS ${qb
+            .subQuery()
+            .select('1')
+            .from(Store, storeAlias)
+            .where(`${storeAlias}.id = ${storeRef}`)
+            .andWhere(`${storeAlias}.globalCatalog = :${allParam}`)
+            .getQuery()}`;
+    const ownedBy = (ownerAlias: string) => {
+        const own = `${ownerAlias}.ownerStoreId = ${storeRef}`;
+        if (globalCatalog === StoreGlobalCatalog.SELECTED) {
+            return own;
+        }
+        const global = `${ownerAlias}.ownerStoreId IS NULL AND ${ownerAlias}.ownerSellerId IS NULL`;
+        return globalCatalog === StoreGlobalCatalog.ALL
+            ? `${own} OR (${global})`
+            : `${own} OR (${global} AND ${storeIsAll()})`;
+    };
     let implicitMember = ownedBy(alias);
     if (assignment.ownerVia) {
         // A ProductVariant follows the owner of its Product

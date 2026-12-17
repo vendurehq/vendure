@@ -28,7 +28,6 @@ import { getClientIp } from '../get-client-ip';
 import { getLanguageCodeFromQuery } from '../get-language-code';
 import { deleteCachedVendureSession } from '../oauth/oauth-utils';
 import { McpRateLimiterService } from '../rate-limit/mcp-rate-limiter.service';
-import { withRequestContextOverrides } from '../request-context-overrides';
 import { isLoopbackHostname } from '../shared/loopback';
 
 import { hashLocalTrustSecret, LocalTrustActivation } from './local-trust-activation';
@@ -176,20 +175,18 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
      * The superadmin context for a local-trust MCP call. It carries the superadmin's permissions
      * but no session row. The store comes from the sales channel token, or is global when none is sent.
      */
-    async createRequestContext(req: I18nRequest, channelToken: string | undefined): Promise<RequestContext> {
+    async createRequestContext(
+        req: I18nRequest,
+        salesChannelToken: string | undefined,
+    ): Promise<RequestContext> {
         const user = await this.getSuperadmin();
-        const base = await this.requestContextService.create({
+        return this.requestContextService.create({
             req,
             apiType: 'admin',
             user,
-            channelOrToken: channelToken,
-            isGlobal: !channelToken ? true : undefined,
+            salesChannelToken,
+            isGlobal: !salesChannelToken ? true : undefined,
             languageCode: getLanguageCodeFromQuery(req),
-        });
-        return withRequestContextOverrides(base, {
-            req,
-            isAuthorized: true,
-            authorizedAsOwnerOnly: false,
         });
     }
 

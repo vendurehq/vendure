@@ -2,11 +2,12 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { ConfigService } from '../../config/config.service';
-import { ChannelService } from '../../service/services/channel.service';
 import { CountryService } from '../../service/services/country.service';
+import { MarketService } from '../../service/services/market.service';
 import { PaymentMethodService } from '../../service/services/payment-method.service';
 import { ShippingMethodService } from '../../service/services/shipping-method.service';
 import { StockLocationService } from '../../service/services/stock-location.service';
+import { StoreService } from '../../service/services/store.service';
 import { TaxCategoryService } from '../../service/services/tax-category.service';
 import { TaxRateService } from '../../service/services/tax-rate.service';
 import { ZoneService } from '../../service/services/zone.service';
@@ -34,7 +35,8 @@ export interface PresetOptionDefinition {
  */
 export interface PresetServices {
     configService: ConfigService;
-    channelService: ChannelService;
+    storeService: StoreService;
+    marketService: MarketService;
     zoneService: ZoneService;
     countryService: CountryService;
     taxCategoryService: TaxCategoryService;
@@ -66,10 +68,11 @@ export interface PresetResult {
     };
     /** Things the preset left out, and why, for example the test payment method. */
     notices: string[];
-    channel: {
-        defaultCurrencyCode: CurrencyCode;
+    /** The settings of the default Market of the Store. */
+    market: {
+        currencyCode: CurrencyCode;
         pricesIncludeTax: boolean;
-        /** The channel's tax country, when the preset sets one. */
+        /** The Market's tax country, when the preset sets one. */
         taxCountryCode?: string;
         defaultTaxZone: string;
         defaultShippingZone: string;
@@ -78,9 +81,10 @@ export interface PresetResult {
 
 /**
  * @description
- * A base-data preset: a typical starting point for a new store. It sets the default Channel's
- * currencies, languages and `pricesIncludeTax`, and creates countries, zones, tax categories and
- * rates, a shipping method, a test payment method outside production, and a stock location.
+ * A base-data preset: a typical starting point for a new store. It sets the currency, languages
+ * and `pricesIncludeTax` of the default Market of the only Store, and creates countries, zones,
+ * tax categories and rates, a shipping method, a test payment method outside production, and a
+ * stock location.
  *
  * A preset runs once, on an empty database, through {@link applyPreset}.
  *

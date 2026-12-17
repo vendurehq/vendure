@@ -16,8 +16,10 @@ import {
     ListRowTrailing,
 } from '@vendure-io/ui/components/molecules/list-row';
 import { PackageCheck } from 'lucide-react';
+
 import { DashboardBaseWidget } from '../base-widget.js';
 import { ListRowsSkeleton } from '../widget-skeletons.js';
+
 import { lowStockVariantsQuery } from './low-stock-widget.graphql.js';
 
 const WIDGET_ID = 'low-stock-widget';

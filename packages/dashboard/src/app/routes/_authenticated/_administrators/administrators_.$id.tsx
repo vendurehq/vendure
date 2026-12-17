@@ -19,6 +19,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import {
     administratorDetailDocument,
     createAdministratorDocument,

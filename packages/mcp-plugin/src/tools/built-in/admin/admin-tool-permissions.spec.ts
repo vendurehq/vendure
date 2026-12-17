@@ -114,6 +114,7 @@ const TOOL_OPERATION_MAP: Record<string, ResolverOperation> = {
     // The settings store checks each field's own read and write permissions inside the call.
     get_setting: { resolver: SettingsStoreAdminResolver, method: 'getSettingsStoreValue' },
     set_setting: { resolver: SettingsStoreAdminResolver, method: 'setSettingsStoreValue' },
+    // StoreReadinessService checks ReadSettings per Store (and on any targeted Store) inside the call.
     check_store: { resolver: StoreReadinessResolver, method: 'storeReadiness' },
 };
 

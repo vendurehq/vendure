@@ -30,7 +30,9 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
+
 import {
     collectionDetailDocument,
     createCollectionDocument,

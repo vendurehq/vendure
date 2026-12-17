@@ -1,7 +1,7 @@
 ---
 title: "Multi-vendor Marketplaces"
 metaTitle: "Building Multi-Vendor Marketplaces with Vendure"
-metaDescription: "Architect a multi-vendor marketplace using Vendure Channels, Sellers, order splitting, and custom shipping and payment strategies."
+metaDescription: "Architect a multi-vendor marketplace using Vendure Stores, Sellers, Listings, order splitting, and custom shipping and payment strategies."
 ---
 
 Vendure v2.0 introduced a number of changes and new APIs to enable developers to build multi-vendor marketplace apps.
@@ -20,15 +20,13 @@ All the concepts presented here have been implemented in our [example multi-vend
 
 ![The Dashboard Aggregate Order screen](./aggregate-order.webp)
 
-## Sellers, Channels & Roles
+## Sellers, Stores & Roles
 
-The core of Vendure's multi-vendor support is Channels. Read the [Channels guide](/core-concepts/channels/) to get a more detailed understanding of how they work.
+A marketplace runs in one [Store](/core-concepts/channels/). The Store is the marketplace itself: it has the team of the marketplace, the order book and the catalog. Each vendor is a [Seller](/reference/typescript-api/entities/seller/). A Seller sells a ProductVariant in the Store through a Listing, and the Store approves it.
 
-Each Channel is assigned to a [Seller](/reference/typescript-api/entities/seller/), which is another term for the vendor who is selling things in our marketplace.
+So the first thing to do is to implement a way to create a new Seller.
 
-So the first thing to do is to implement a way to create a new Channel and Seller.
-
-In the multi-vendor plugin, we have defined a new mutation in the Shop API which allows a new seller to register on our marketplace:
+In the multi-vendor plugin, we have defined a new mutation in the Shop API which allows a new seller to register on our marketplace. The Store of the request is the marketplace:
 
 ```graphql title="Shop API"
 mutation RegisterSeller {
@@ -40,10 +38,10 @@ mutation RegisterSeller {
       emailAddress: "bob@bobs-parts.com"
       password: "test",
     }
+    productVariantIds: ["1", "2"]
   }) {
     id
-    code
-    token
+    name
   }
 }
 ```
@@ -51,77 +49,49 @@ mutation RegisterSeller {
 Executing the `registerNewSeller` mutation does the following:
 
 - Create a new [Seller](/reference/typescript-api/entities/seller/) representing the shop "Bob's Parts"
-- Create a new [Channel](/reference/typescript-api/entities/channel) and associate it with the new Seller
-- Create a [Role](/reference/typescript-api/entities/role) & [Administrator](/reference/typescript-api/entities/administrator) for Bob to access his shop admin account
-- Create a [ShippingMethod](/reference/typescript-api/entities/shipping-method) for Bob's shop
-- Create a [StockLocation](/reference/typescript-api/entities/stock-location) for Bob's shop
+- Create a [StockLocation](/reference/typescript-api/entities/stock-location) owned by the Seller, from which its lines are allocated
+- Create a base [PriceList](/reference/typescript-api/entities/price-list) owned by the Seller, which prices its offers
+- Create a [ShippingMethod](/reference/typescript-api/entities/shipping-method) owned by the Seller, which ships only its lines
+- Create a `PENDING` Listing in the marketplace Store for each variant the Seller offers
+- Create a [Role](/reference/typescript-api/entities/role) & [Administrator](/reference/typescript-api/entities/administrator) for Bob to access his shop admin account. The Role is granted for the Seller, so Bob works on the rows of his Seller in every Store he sells in.
 
-Bob can now log in to the Dashboard using the provided credentials and begin creating products to sell!
+An administrator of the Store approves each Listing with the `setListingStatus` mutation, which needs the `ApproveListing` permission. The mutation which registers a Seller is public, so it must never approve offers itself. Once a Listing is approved, Bob can log in to the Dashboard using the provided credentials and manage his offers.
 
-### Keeping prices synchronized
+### Pricing the offers
 
-In some marketplaces, the same product may be sold by multiple sellers. When this is the case, the product and its variants
-will be assigned not only to the default channel, but to multiple other channels as well - see the 
-[Channels, Currencies & Prices section](/core-concepts/channels/#channels-currencies--prices) for a visual explanation of how this works.
-
-A price set in the default channel applies in every seller channel which has no price of its own for the variant, so the
-prices stay the same across channels unless a seller sets its own. See
-[Keeping prices synchronized](/core-concepts/channels/#keeping-prices-synchronized).
+A Seller's offer is priced from the Seller's own price lists. In the example plugin, when a Store approves a Listing, the plugin copies the shop's price of the variant into the Seller's base list, unless the Seller has already priced it. The Seller can then change its prices. See [Pricing](/core-concepts/pricing/) for how the price lists work.
 
 ## Assigning OrderLines to the correct Seller
 
-In order to correctly split the Order later, we need to assign each added OrderLine to the correct Seller. This is done with the [OrderSellerStrategy](/reference/typescript-api/orders/order-seller-strategy/) API, and specifically the `setOrderLineSellerChannel()` method.
+To split the Order later, each OrderLine must know the Seller whose offer it is. The customer chooses it when adding the line. The `sellerId` argument of the `addItemToOrder` mutation buys the offer of that Seller, which needs the Seller's approved Listing of the variant in the Store. Without a `sellerId`, the line is the shop's own offer. The `defaultOffer` of a ProductVariant gives the Seller of the buy box.
 
-The following logic will run any time the `addItemToOrder` mutation is executed from our storefront:
-
-```ts
-export class MultivendorSellerStrategy implements OrderSellerStrategy {
-  // other properties omitted for brevity   
-    
-  async setOrderLineSellerChannel(ctx: RequestContext, orderLine: OrderLine) {
-    await this.entityHydrator.hydrate(ctx, orderLine.productVariant, { relations: ['channels'] });
-    const defaultChannel = await this.channelService.getDefaultChannel();
-  
-    // If a ProductVariant is assigned to exactly 2 Channels, then one is the default Channel
-    // and the other is the seller's Channel.
-    if (orderLine.productVariant.channels.length === 2) {
-      const sellerChannel = orderLine.productVariant.channels.find(
-        c => !idsAreEqual(c.id, defaultChannel.id),
-      );
-      if (sellerChannel) {
-        return sellerChannel;
+```graphql
+mutation {
+  addItemToOrder(productVariantId: "1", quantity: 1, sellerId: "2") {
+    ... on Order {
+      id
+      lines {
+        sellerId
       }
     }
   }
 }
 ```
 
-The end result is that each OrderLine in the Order will have its `sellerChannelId` property set to the correct Channel for the Seller.
+The end result is that each OrderLine in the Order has its `sellerId` property set to the Seller. Vendure records it, so you do not need to write a strategy for it.
 
 ## Shipping
 
-When it comes time to choose a ShippingMethod for the Order, we need to ensure that the customer can only choose from the ShippingMethods which are supported by the Seller. To do this, we need to implement a [ShippingEligibilityChecker](/reference/typescript-api/shipping/shipping-eligibility-checker/) which will filter the available ShippingMethods based on the `sellerChannelId` properties of the OrderLines.
+When it comes time to choose a ShippingMethod for the Order, the customer can only choose from the ShippingMethods which are supported by the Seller. A ShippingMethod owned by a Seller ships only the lines of that Seller. Vendure passes the [ShippingEligibilityChecker](/reference/typescript-api/shipping/shipping-eligibility-checker/) a view of the Order made of the lines which the method ships. So a Seller's method sees the lines of that Seller, and a method of the Store sees the shop's own lines, plus the lines of Sellers when the method is `availableToSellers`.
 
-Here's how we do it in the example plugin:
+This lets the example checker be very simple:
 
 ```ts
 export const multivendorShippingEligibilityChecker = new ShippingEligibilityChecker({
-  // other properties omitted for brevity   
-    
-  check: async (ctx, order, args, method) => {
-    await entityHydrator.hydrate(ctx, method, { relations: ['channels'] });
-    await entityHydrator.hydrate(ctx, order, { relations: ['lines.sellerChannel'] });
-    const sellerChannel = method.channels.find(c => c.code !== DEFAULT_CHANNEL_CODE);
-    if (!sellerChannel) {
-      return false;
-    }
-    for (const line of order.lines) {
-      if (idsAreEqual(line.sellerChannelId, sellerChannel.id)) {
-        return true;
-      }
-    }
-    return false;
-  },
+  // other properties omitted for brevity
+
+  // The method is eligible if the Order has at least one line which it ships
+  check: (ctx, order) => order.lines.length > 0,
 });
 ```
 
@@ -144,36 +114,7 @@ mutation SetShippingMethod($ids: [ID!]!) {
 }
 ```
 
-Now we need a way to assign the correct method to each line in an Order. This is done with the [ShippingLineAssignmentStrategy](/reference/typescript-api/shipping/shipping-line-assignment-strategy/) API.
-
-We will again be relying on the `sellerChannelId` property of the OrderLines to determine which ShippingMethod to assign to each line. Here's how we do it in the example plugin:
-
-```ts
-export class MultivendorShippingLineAssignmentStrategy implements ShippingLineAssignmentStrategy {
-  // other properties omitted for brevity   
-    
-  async assignShippingLineToOrderLines(ctx: RequestContext, shippingLine: ShippingLine, order: Order) {
-    // First we need to ensure the required relations are available
-    // to work with.
-    const defaultChannel = await this.channelService.getDefaultChannel();
-    await this.entityHydrator.hydrate(ctx, shippingLine, { relations: ['shippingMethod.channels'] });
-    const { channels } = shippingLine.shippingMethod;
-  
-    // We assume that, if a ShippingMethod is assigned to exactly 2 Channels,
-    // then one is the default Channel and the other is the seller's Channel.
-    if (channels.length === 2) {
-      const sellerChannel = channels.find(c => !idsAreEqual(c.id, defaultChannel.id));
-      if (sellerChannel) {
-        // Once we have established the seller's Channel, we can filter the OrderLines
-        // that belong to that Channel. The `sellerChannelId` was previously established
-        // in the `OrderSellerStrategy.setOrderLineSellerChannel()` method.
-        return order.lines.filter(line => idsAreEqual(line.sellerChannelId, sellerChannel.id));
-      }
-    }
-    return order.lines;
-  }
-}
-```
+The default [ShippingLineAssignmentStrategy](/reference/typescript-api/shipping/shipping-line-assignment-strategy/) assigns to each ShippingLine the lines which its method ships, so you do not need your own.
 
 ## Splitting orders & payment
 

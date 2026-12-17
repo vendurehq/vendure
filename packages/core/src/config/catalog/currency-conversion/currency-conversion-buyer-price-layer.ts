@@ -1,21 +1,22 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
+
 import type { RequestContext } from '../../../api/common/request-context';
 import type { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+import { UserInputError } from '../../../common/error/errors';
 import type { Injector } from '../../../common/injector';
+import { roundMoney } from '../../../common/round-money';
 import type { PriceCalculationResult } from '../../../common/types/common-types';
 import type { Order } from '../../../entity/order/order.entity';
 import type { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import type { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import type { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
+import { StrategyLayer } from '../../strategy-layer/strategy-layer';
 import type {
     ProductVariantBuyerPriceArgs,
     ProductVariantBuyerPriceStrategy,
 } from '../product-variant-buyer-price-strategy';
-import type { ExchangeRateProvider } from './exchange-rate-provider';
 
-import { UserInputError } from '../../../common/error/errors';
-import { roundMoney } from '../../../common/round-money';
-import { StrategyLayer } from '../../strategy-layer/strategy-layer';
+import type { ExchangeRateProvider } from './exchange-rate-provider';
 
 /**
  * @description
@@ -128,7 +129,8 @@ export class CurrencyConversionBuyerPriceLayer
         const result = await this.inner.calculateUnitPrice(ctx, productVariant, args);
         const from = this.options.sourceCurrencyCode;
         const to = productVariant.currencyCode;
-        if (result || productVariant.listPrice != null || to === from) {
+        // A context without a Market has no currency to convert to
+        if (result || productVariant.listPrice != null || to == null || to === from) {
             return result;
         }
         const sourceCtx = await this.getSourceContext(ctx, args.order);

@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     DefaultJobQueuePlugin,
@@ -12,11 +14,10 @@ import {
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
-import { DataSource, Entity, PrimaryColumn, Query, QueryRunner } from 'typeorm';
+import { DataSource, Entity, PrimaryColumn, QueryRunner } from 'typeorm';
+import { Query } from 'typeorm/driver/Query';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS } from '../../../../e2e-common/test-config';
 import {
     assertEntityIdColumnsMigrated,
     prepareEntityIdForeignKeys,

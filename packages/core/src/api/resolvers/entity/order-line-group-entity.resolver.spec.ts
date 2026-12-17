@@ -3,8 +3,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { Asset } from '../../../entity/asset/asset.entity';
-import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { RequestContext } from '../../common/request-context';
 
@@ -33,14 +33,15 @@ describe('OrderLineGroupEntityResolver', () => {
     });
 
     it('batches productVariant, featuredAsset, and lines across multiple groups via DataLoader', async () => {
-        const variantFind = vi.fn().mockResolvedValue([
-            new ProductVariant({ id: 101 }),
-            new ProductVariant({ id: 102 }),
-        ]);
-        const assetFind = vi.fn().mockResolvedValue([
-            new Asset({ id: 201, preview: 'a.jpg' }),
-            new Asset({ id: 202, preview: 'b.jpg' }),
-        ]);
+        const variantFind = vi
+            .fn()
+            .mockResolvedValue([new ProductVariant({ id: 101 }), new ProductVariant({ id: 102 })]);
+        const assetFind = vi
+            .fn()
+            .mockResolvedValue([
+                new Asset({ id: 201, preview: 'a.jpg' }),
+                new Asset({ id: 202, preview: 'b.jpg' }),
+            ]);
         const groupFind = vi.fn().mockResolvedValue([
             new OrderLineGroup({
                 id: 1,

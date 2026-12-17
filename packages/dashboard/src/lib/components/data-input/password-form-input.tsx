@@ -2,6 +2,7 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isReadonlyField, isRedactedSecretValue } from '@/vdb/framework/form-engine/utils.js';
 import { useLingui } from '@lingui/react/macro';
+
 import { PasswordInput } from '../ui/password-input.js';
 
 /**
@@ -37,11 +38,6 @@ export function PasswordFormInput({
     }
 
     return (
-        <PasswordInput
-            {...rest}
-            value={value}
-            onChange={e => onChange(e.target.value)}
-            disabled={readOnly}
-        />
+        <PasswordInput {...rest} value={value} onChange={e => onChange(e.target.value)} disabled={readOnly} />
     );
 }

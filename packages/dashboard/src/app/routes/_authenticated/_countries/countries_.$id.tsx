@@ -24,6 +24,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { countryDetailDocument, createCountryDocument, updateCountryDocument } from './countries.graphql.js';
 
 const pageId = 'country-detail';

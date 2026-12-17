@@ -258,10 +258,11 @@ const AUTHENTICATE_MUTATION = gql`
       ... on CurrentUser {
         id
         identifier
-        channels {
-          code
-          token
-          permissions
+        scopes {
+          stores {
+            storeId
+            permissions
+          }
         }
       }
       ... on InvalidCredentialsError {
@@ -321,10 +322,11 @@ mutation AuthenticateWithGitHub {
     ... on CurrentUser {
       id
       identifier
-      channels {
-        code
-        token
-        permissions
+      scopes {
+        stores {
+          storeId
+          permissions
+        }
       }
     }
     ... on InvalidCredentialsError {
@@ -345,13 +347,14 @@ mutation AuthenticateWithGitHub {
     "authenticate": {
       "id": "1",
       "identifier": "github-user@example.com",
-      "channels": [
-        {
-          "code": "__default_channel__",
-          "token": "session_token_here",
-          "permissions": ["Authenticated"]
-        }
-      ]
+      "scopes": {
+        "stores": [
+          {
+            "storeId": "1",
+            "permissions": ["Authenticated"]
+          }
+        ]
+      }
     }
   }
 }

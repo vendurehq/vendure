@@ -1,11 +1,14 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
+    CreateCollectionInput,
     CurrencyCode,
     LanguageCode,
     StoreGlobalCatalog as StoreGlobalCatalogInput,
+    StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import {
     ChannelAssignmentService,
-    ChannelService,
     Collection,
     CollectionModificationEvent,
     CollectionService,
@@ -26,41 +29,39 @@ import {
     StoreGlobalCatalogEvent,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { reindexDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
-    assignCollectionsToChannelDocument,
-    assignProductToChannelDocument,
-    assignProductVariantToChannelDocument,
     createCollectionDocument,
+    updateGlobalSettingsDocument,
     createProductDocument,
     createProductVariantsDocument,
-    removeProductFromChannelDocument,
-    removeProductVariantFromChannelDocument,
-    updateChannelDocument,
     updateCollectionDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
 import { searchProductsShopDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import {
+    listCollectionsInStores,
+    listProductsInStores,
+    listVariantsInStores,
+    unlistProductsFromStores,
+    unlistVariantsFromStores,
+    updateDefaultMarket,
+    updateStoreDocument,
+} from './utils/store-catalog-listing';
 
 const adminProductDocument = graphql(`
     query GlobalCatalogAdminProduct($id: ID!) {
         product(id: $id) {
             id
             enabledInChannel
-            channels {
-                id
-            }
             variants {
                 id
             }
@@ -87,31 +88,24 @@ const adminCollectionDocument = graphql(`
     }
 `);
 
-const channelsGlobalCatalogDocument = graphql(`
-    query GlobalCatalogChannels {
-        channels(options: { sort: { id: ASC } }) {
+const storeListingsDocument = graphql(`
+    query GlobalCatalogProductStoreListings($productId: ID!) {
+        productStoreListings(productId: $productId) {
+            items {
+                storeId
+                status
+            }
+        }
+    }
+`);
+
+const storesGlobalCatalogDocument = graphql(`
+    query GlobalCatalogStores {
+        stores(options: { sort: { id: ASC } }) {
             items {
                 code
                 globalCatalog
             }
-        }
-    }
-`);
-
-const setGlobalCatalogDocument = graphql(`
-    mutation GlobalCatalogSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
-        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
-            ... on Channel {
-                id
-            }
-        }
-    }
-`);
-
-const removeCollectionsFromChannelDocument = graphql(`
-    mutation GlobalCatalogRemoveCollections($input: RemoveCollectionsFromChannelInput!) {
-        removeCollectionsFromChannel(input: $input) {
-            id
         }
     }
 `);
@@ -149,6 +143,54 @@ const shopCollectionsDocument = shopGraphql(`
     query GlobalCatalogShopCollections {
         collections(options: { take: 100 }) {
             items {
+                id
+            }
+        }
+    }
+`);
+
+const shopProductCollectionsDocument = shopGraphql(`
+    query GlobalCatalogShopProductCollections($id: ID!) {
+        product(id: $id) {
+            id
+            collections {
+                id
+            }
+        }
+    }
+`);
+
+const shopCollectionTreeDocument = shopGraphql(`
+    query GlobalCatalogShopCollectionTree($id: ID!) {
+        collection(id: $id) {
+            id
+            parent {
+                id
+            }
+            children {
+                id
+            }
+        }
+    }
+`);
+
+const shopCollectionCountDocument = shopGraphql(`
+    query GlobalCatalogShopCollectionCount($id: ID!) {
+        collection(id: $id) {
+            id
+            productVariantCount
+            productVariants {
+                totalItems
+            }
+        }
+    }
+`);
+
+const adminCollectionTreeDocument = graphql(`
+    query GlobalCatalogAdminCollectionTree($id: ID!) {
+        collection(id: $id) {
+            id
+            children {
                 id
             }
         }
@@ -220,8 +262,18 @@ describe('Store globalCatalog', () => {
     const numericId = (id: string) => Number(id.replace('T_', ''));
 
     function asChannel(token: string) {
-        adminClient.setChannelToken(token);
-        shopClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
+        shopClient.setSalesChannelToken(token);
+    }
+
+    /** A global Collection is created in a global context: the default Store's token would make it the Store's own. */
+    async function createGlobalCollection(input: CreateCollectionInput) {
+        adminClient.setSalesChannelToken(null);
+        try {
+            return await adminClient.query(createCollectionDocument, { input });
+        } finally {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        }
     }
 
     function repository<T extends object>(entity: new (...args: any[]) => T) {
@@ -277,23 +329,23 @@ describe('Store globalCatalog', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         server.app
             .get(EventBus)
             .ofType(ProductStoreEvent)
             .subscribe(event => productEvents.push(event));
         selectedChannelId = await createChannel('selected-store');
         allChannelId = await createChannel('all-store');
-        await adminClient.query(setGlobalCatalogDocument, {
-            id: allChannelId,
-            globalCatalog: StoreGlobalCatalogInput.ALL,
+        await adminClient.query(updateStoreDocument, {
+            input: { id: allChannelId, globalCatalog: StoreGlobalCatalogInput.ALL },
         });
-        const { createCollection } = await adminClient.query(createCollectionDocument, {
-            input: {
-                filters: [],
-                translations: [
-                    { languageCode: LanguageCode.en, name: 'Shared', slug: 'shared', description: '' },
-                ],
-            },
+        const { createCollection } = await createGlobalCollection({
+            filters: [],
+            translations: [
+                { languageCode: LanguageCode.en, name: 'Shared', slug: 'shared', description: '' },
+            ],
         });
         collectionId = createCollection.id;
     }, TEST_SETUP_TIMEOUT_MS);
@@ -303,20 +355,20 @@ describe('Store globalCatalog', () => {
     });
 
     beforeEach(() => {
-        asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+        asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         productEvents.length = 0;
     });
 
     it('the first Store of a new install is ALL, and a new Store is SELECTED', async () => {
         const stores = await repository(Store).find({ order: { id: 'ASC' } });
         expect(stores.map(s => [s.code, s.globalCatalog])).toEqual([
-            ['__default_channel__', StoreGlobalCatalog.ALL],
+            ['default-store', StoreGlobalCatalog.ALL],
             ['selected-store', StoreGlobalCatalog.SELECTED],
             ['all-store', StoreGlobalCatalog.ALL],
         ]);
-        // The Admin API shows the value of each Channel's Store
-        const { channels } = await adminClient.query(channelsGlobalCatalogDocument);
-        expect(channels.items.map(c => [c.code, c.globalCatalog])).toEqual(
+        // The Admin API shows the value of each Store
+        const { stores: storeList } = await adminClient.query(storesGlobalCatalogDocument);
+        expect(storeList.items.map(c => [c.code, c.globalCatalog])).toEqual(
             stores.map(s => [s.code, s.globalCatalog]),
         );
     });
@@ -329,8 +381,18 @@ describe('Store globalCatalog', () => {
         it('is found and listed by the Admin API of an ALL Store, enabled', async () => {
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_1' });
             expect(product?.enabledInChannel).toBe(true);
-            // The default Channel sees every Channel of a Product: here the two ALL Stores
-            expect(product?.channels.map(c => c.id).sort()).toEqual(['T_1', allChannelId].sort());
+            // A global context sees every Store which lists a Product: here the two ALL Stores
+            adminClient.setSalesChannelToken(null);
+            const { productStoreListings } = await adminClient.query(storeListingsDocument, {
+                productId: 'T_1',
+            });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            expect(
+                productStoreListings.items
+                    .filter(l => l.status !== StoreListingStatus.NOT_LISTED)
+                    .map(l => l.storeId)
+                    .sort(),
+            ).toEqual(['T_1', allChannelId].sort());
             const { products } = await adminClient.query(adminProductsDocument);
             expect(products.items.find(p => p.id === 'T_1')?.enabledInChannel).toBe(true);
         });
@@ -403,10 +465,8 @@ describe('Store globalCatalog', () => {
     // The default Store refuses removals, so these run in the other ALL Store.
     describe('removing a global Product from an ALL Store', () => {
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: allChannelId, productIds: ['T_2'], priceFactor: 1 },
-            });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            await listProductsInStores(adminClient, ['T_2'], [allChannelId]);
         });
 
         it('writes a row with enabled false, which takes it off sale', async () => {
@@ -414,10 +474,8 @@ describe('Store globalCatalog', () => {
             expect(await searchProductIds('curvy')).toContain('T_2');
             productEvents.length = 0;
 
-            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(removeProductFromChannelDocument, {
-                input: { channelId: allChannelId, productIds: ['T_2'] },
-            });
+            asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            await unlistProductsFromStores(adminClient, ['T_2'], [allChannelId]);
             await eventsReceived(1);
 
             const row = await repository(ProductStore).findOneBy({
@@ -442,12 +500,13 @@ describe('Store globalCatalog', () => {
             expect(await searchProductIds('curvy')).not.toContain('T_2');
         });
 
-        it('assigning it again puts it on sale again', async () => {
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: allChannelId, productIds: ['T_2'], priceFactor: 1 },
-            });
+        it('listing it again puts it on sale again', async () => {
+            await listProductsInStores(adminClient, ['T_2'], [allChannelId]);
             await eventsReceived(1);
             expect(productEvents.map(e => e.listed)).toEqual([{ before: false, after: true }]);
+            // Unlisting a Product also unlists its variants, and listing the Product again,
+            // which now has a row, only puts it on sale. The variants are listed on their own.
+            await listVariantsInStores(adminClient, ['T_5', 'T_6'], [allChannelId]);
 
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_2' });
@@ -460,19 +519,15 @@ describe('Store globalCatalog', () => {
         let variantIds: string[];
 
         beforeAll(async () => {
-            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: allChannelId, productIds: ['T_7'], priceFactor: 1 },
-            });
+            asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            await listProductsInStores(adminClient, ['T_7'], [allChannelId]);
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_7' });
             variantIds = product?.variants.map(v => v.id) ?? [];
-            expect(variantIds.length).toBeGreaterThan(0);
+            expect(variantIds).toEqual(['T_18']);
         });
 
         it('leaves the Product listed, without variants to buy', async () => {
-            await adminClient.query(removeProductVariantFromChannelDocument, {
-                input: { channelId: allChannelId, productVariantIds: variantIds },
-            });
+            await unlistVariantsFromStores(adminClient, variantIds, [allChannelId]);
             expect((await productRow(7, allChannelId))?.enabled).toBe(true);
 
             asChannel('all-store');
@@ -482,9 +537,7 @@ describe('Store globalCatalog', () => {
         });
 
         it('assigning the variants again makes it purchasable', async () => {
-            await adminClient.query(assignProductVariantToChannelDocument, {
-                input: { channelId: allChannelId, productVariantIds: variantIds, priceFactor: 1 },
-            });
+            await listVariantsInStores(adminClient, variantIds, [allChannelId]);
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_7' });
             expect(product?.variants.map(v => v.id).sort()).toEqual([...variantIds].sort());
@@ -523,9 +576,7 @@ describe('Store globalCatalog', () => {
 
         it('removing it from its owner Store writes a row with enabled false: the Product stays in the Store, off sale', async () => {
             ownedId = await createOwnedProduct('own-product');
-            await adminClient.query(removeProductFromChannelDocument, {
-                input: { channelId: selectedChannelId, productIds: [ownedId] },
-            });
+            await unlistProductsFromStores(adminClient, [ownedId], [selectedChannelId]);
 
             expect((await productRow(numericId(ownedId), selectedChannelId))?.enabled).toBe(false);
             const { product } = await adminClient.query(adminProductDocument, { id: ownedId });
@@ -537,14 +588,7 @@ describe('Store globalCatalog', () => {
 
     describe('enabledInChannel in an ALL Store', () => {
         it('assigning a Product with enabledInChannel false takes it off sale', async () => {
-            await adminClient.query(assignProductToChannelDocument, {
-                input: {
-                    channelId: allChannelId,
-                    productIds: ['T_3'],
-                    priceFactor: 1,
-                    enabledInChannel: false,
-                },
-            });
+            await listProductsInStores(adminClient, ['T_3'], [allChannelId], StoreListingStatus.PAUSED);
             const row = await repository(ProductStore).findOneBy({
                 productId: 3,
                 storeId: numericId(allChannelId),
@@ -560,13 +604,7 @@ describe('Store globalCatalog', () => {
 
         it('assigning its variants leaves the Product off sale', async () => {
             const { product } = await adminClient.query(adminProductDocument, { id: 'T_3' });
-            await adminClient.query(assignProductVariantToChannelDocument, {
-                input: {
-                    channelId: allChannelId,
-                    productVariantIds: product?.variants.map(v => v.id) ?? [],
-                    priceFactor: 1,
-                },
-            });
+            await listVariantsInStores(adminClient, product?.variants.map(v => v.id) ?? [], [allChannelId]);
             const row = await repository(ProductStore).findOneBy({
                 productId: 3,
                 storeId: numericId(allChannelId),
@@ -578,9 +616,7 @@ describe('Store globalCatalog', () => {
         });
 
         it('assigning the Product again without enabledInChannel puts it on sale', async () => {
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: allChannelId, productIds: ['T_3'], priceFactor: 1 },
-            });
+            await listProductsInStores(adminClient, ['T_3'], [allChannelId]);
             asChannel('all-store');
             const { product } = await shopClient.query(shopProductDocument, { id: 'T_3' });
             expect(product?.id).toBe('T_3');
@@ -597,9 +633,7 @@ describe('Store globalCatalog', () => {
         });
 
         it('removing it writes a row with enabled false, which hides it in the Shop API only', async () => {
-            await adminClient.query(removeCollectionsFromChannelDocument, {
-                input: { channelId: allChannelId, collectionIds: [collectionId] },
-            });
+            await listCollectionsInStores(adminClient, [collectionId], [allChannelId], false);
             const row = await repository(CollectionStore).findOneBy({
                 collectionId: numericId(collectionId),
                 storeId: numericId(allChannelId),
@@ -618,9 +652,7 @@ describe('Store globalCatalog', () => {
         });
 
         it('assigning it again lists it again', async () => {
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: allChannelId, collectionIds: [collectionId] },
-            });
+            await listCollectionsInStores(adminClient, [collectionId], [allChannelId]);
             asChannel('all-store');
             const { collection } = await shopClient.query(shopCollectionDocument, { id: collectionId });
             expect(collection?.id).toBe(collectionId);
@@ -633,15 +665,121 @@ describe('Store globalCatalog', () => {
         });
     });
 
+    // v4 channels review #16: the Collection traversal fields and the variant counts read only what
+    // the Store lists, not every Collection of the tree
+    describe('Collection traversal and counts in a Store', () => {
+        let childId: string;
+        let selectedOwnedId: string;
+        let variantIds: string[];
+
+        beforeAll(async () => {
+            asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { product } = await adminClient.query(adminProductDocument, { id: 'T_11' });
+            variantIds = product?.variants.map(v => v.id) ?? [];
+            const variantFilter = [
+                {
+                    code: 'variant-id-filter',
+                    arguments: [
+                        { name: 'variantIds', value: JSON.stringify(variantIds) },
+                        { name: 'combineWithAnd', value: 'false' },
+                    ],
+                },
+            ];
+            const { createCollection: child } = await createGlobalCollection({
+                parentId: collectionId,
+                filters: variantFilter,
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'Shared child',
+                        slug: 'shared-child',
+                        description: '',
+                    },
+                ],
+            });
+            childId = child.id;
+            // A Collection of the SELECTED Store, holding the same variants
+            await listProductsInStores(adminClient, ['T_11'], [selectedChannelId]);
+            asChannel('selected-store');
+            const { createCollection: owned } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: variantFilter,
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Selected own',
+                            slug: 'selected-own',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            selectedOwnedId = owned.id;
+            asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            await awaitRunningJobs(adminClient, 30_000);
+        });
+
+        it('Product.collections leaves out a Collection of another Store', async () => {
+            asChannel('all-store');
+            const { product } = await shopClient.query(shopProductCollectionsDocument, { id: 'T_11' });
+            const ids = product?.collections.map(c => c.id);
+            expect(ids).toContain(childId);
+            expect(ids).not.toContain(selectedOwnedId);
+
+            asChannel('selected-store');
+            const { product: selectedProduct } = await shopClient.query(shopProductCollectionsDocument, {
+                id: 'T_11',
+            });
+            expect(selectedProduct?.collections.map(c => c.id)).toEqual([selectedOwnedId]);
+        });
+
+        it('productVariantCount counts only the variants which the Shop API shows', async () => {
+            await unlistVariantsFromStores(adminClient, [variantIds[0]], [allChannelId]);
+            asChannel('all-store');
+            const { collection } = await shopClient.query(shopCollectionCountDocument, { id: childId });
+            expect(collection?.productVariants.totalItems).toBe(variantIds.length - 1);
+            expect(collection?.productVariantCount).toBe(collection?.productVariants.totalItems);
+            asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            await listVariantsInStores(adminClient, [variantIds[0]], [allChannelId]);
+        });
+
+        it('Collection.children and parent leave out a Collection which the Store does not list', async () => {
+            asChannel('all-store');
+            const { collection: listed } = await shopClient.query(shopCollectionTreeDocument, {
+                id: collectionId,
+            });
+            expect(listed?.children.map(c => c.id)).toContain(childId);
+
+            await listCollectionsInStores(adminClient, [collectionId], [allChannelId], false);
+            const { collection: child } = await shopClient.query(shopCollectionTreeDocument, { id: childId });
+            expect(child?.id).toBe(childId);
+            expect(child?.parent).toBeNull();
+
+            await listCollectionsInStores(adminClient, [collectionId], [allChannelId]);
+            await listCollectionsInStores(adminClient, [childId], [allChannelId], false);
+            const { collection: parent } = await shopClient.query(shopCollectionTreeDocument, {
+                id: collectionId,
+            });
+            expect(parent?.children.map(c => c.id)).not.toContain(childId);
+            const { product } = await shopClient.query(shopProductCollectionsDocument, { id: 'T_11' });
+            expect(product?.collections.map(c => c.id)).not.toContain(childId);
+            // The Admin API of the Store still lists it, as a member of the Store
+            const { collection: adminParent } = await adminClient.query(adminCollectionTreeDocument, {
+                id: collectionId,
+            });
+            expect(adminParent?.children.map(c => c.id)).toContain(childId);
+
+            await listCollectionsInStores(adminClient, [childId], [allChannelId]);
+        });
+    });
+
     // The membership rule is written as SQL (storeCatalogCondition) and in code (getStoreIdsOfMembers).
     describe('the SQL and the code membership rules', () => {
         const cases: Array<[string, () => Promise<{ productId: number; storeId: number }>, boolean]> = [
             [
                 'a row',
                 async () => {
-                    await adminClient.query(assignProductToChannelDocument, {
-                        input: { channelId: selectedChannelId, productIds: ['T_8'], priceFactor: 1 },
-                    });
+                    await listProductsInStores(adminClient, ['T_8'], [selectedChannelId]);
                     return { productId: 8, storeId: numericId(selectedChannelId) };
                 },
                 true,
@@ -711,14 +849,8 @@ describe('Store globalCatalog', () => {
                 [
                     'a variant with a Listing',
                     async () => {
-                        asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-                        await adminClient.query(assignProductVariantToChannelDocument, {
-                            input: {
-                                channelId: selectedChannelId,
-                                productVariantIds: ['T_9'],
-                                priceFactor: 1,
-                            },
-                        });
+                        asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                        await listVariantsInStores(adminClient, ['T_9'], [selectedChannelId]);
                         return { variantId: 9, storeId: numericId(selectedChannelId) };
                     },
                     true,
@@ -756,15 +888,20 @@ describe('Store globalCatalog', () => {
             arguments: [{ name: 'productIds', value: JSON.stringify(productIds) }],
         });
 
+        // The default Store's token creates a global Collection, in a global context
         async function createCollection(token: string, slug: string, ...productIds: string[]) {
+            const input: CreateCollectionInput = {
+                filters: [productIdFilter(...productIds)],
+                translations: [{ languageCode: LanguageCode.en, name: slug, slug, description: '' }],
+            };
+            if (token === E2E_DEFAULT_SALES_CHANNEL_TOKEN) {
+                return (await createGlobalCollection(input)).createCollection.id;
+            }
             asChannel(token);
             const { createCollection: collection } = await adminClient.query(createCollectionDocument, {
-                input: {
-                    filters: [productIdFilter(...productIds)],
-                    translations: [{ languageCode: LanguageCode.en, name: slug, slug, description: '' }],
-                },
+                input,
             });
-            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             return collection.id;
         }
 
@@ -802,7 +939,7 @@ describe('Store globalCatalog', () => {
                     changes.map(async change => {
                         const ctx = await contexts.create(
                             change.token
-                                ? { apiType: 'admin', channelOrToken: change.token }
+                                ? { apiType: 'admin', salesChannelToken: change.token }
                                 : { apiType: 'admin', isGlobal: true },
                         );
                         const collection = await repository(Collection).findOneByOrFail({
@@ -864,18 +1001,16 @@ describe('Store globalCatalog', () => {
         }
 
         it('are indexed in every Store which sells the variants', async () => {
-            const { createCollection: curvy } = await adminClient.query(createCollectionDocument, {
-                input: {
-                    filters: [productIdFilter('T_2')],
-                    translations: [
-                        {
-                            languageCode: LanguageCode.en,
-                            name: 'Curvy',
-                            slug: 'curvy-collection',
-                            description: '',
-                        },
-                    ],
-                },
+            const { createCollection: curvy } = await createGlobalCollection({
+                filters: [productIdFilter('T_2')],
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'Curvy',
+                        slug: 'curvy-collection',
+                        description: '',
+                    },
+                ],
             });
 
             expect(await searchCollectionProductIds(curvy.id)).toEqual(['T_2']);
@@ -895,7 +1030,7 @@ describe('Store globalCatalog', () => {
             // Product T_8 is in the SELECTED Store (see the membership rules above)
             const storeCollectionId = await createCollection('selected-store', 'own-collection', 'T_8');
             const globalCollectionId = await createCollection(
-                E2E_DEFAULT_CHANNEL_TOKEN,
+                E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                 'global-collection',
                 'T_2',
             );
@@ -985,25 +1120,17 @@ describe('Store globalCatalog', () => {
                     },
                 ],
             });
-            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             // A Product created in a Store also gets a row in the default Store, which the API
             // can't remove. Without it, the default Store, the Store of a global context, doesn't
             // have the Product, as with rows which were written in another way.
-            const defaultChannel = await server.app.get(ChannelService).getDefaultChannel();
-            await server.app
-                .get(TransactionalConnection)
-                .rawConnection.createQueryBuilder()
-                .relation(Product, 'channels')
-                .of(numericId(product.id))
-                .remove(defaultChannel.id);
+            await deleteDefaultStoreRow(numericId(product.id));
             const globalCollectionId = await createCollection(
-                E2E_DEFAULT_CHANNEL_TOKEN,
+                E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                 'matches-a-store-product',
                 product.id,
             );
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: selectedChannelId, collectionIds: [globalCollectionId] },
-            });
+            await listCollectionsInStores(adminClient, [globalCollectionId], [selectedChannelId]);
 
             expect(await indexJobsOfOneFiltersJob([globalCollectionId])).toEqual([
                 ['update-scope', 'COMPLETED', null],
@@ -1016,13 +1143,11 @@ describe('Store globalCatalog', () => {
         // variants, not only in the Store of the context.
         it("indexes a global Collection edited with a Store's token in the other Stores", async () => {
             const globalCollectionId = await createCollection(
-                E2E_DEFAULT_CHANNEL_TOKEN,
+                E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                 'edited-from-a-store',
                 'T_2',
             );
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: selectedChannelId, collectionIds: [globalCollectionId] },
-            });
+            await listCollectionsInStores(adminClient, [globalCollectionId], [selectedChannelId]);
             asChannel('selected-store');
 
             expect(
@@ -1042,15 +1167,19 @@ describe('Store globalCatalog', () => {
         // A global Collection's filters run in a global context, which is in the default Channel.
         // Each Store's rows are still written in the Store's own languages.
         it("writes a Store's rows in its own languages for a global Collection", async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: { id: allChannelId, availableLanguageCodes: [LanguageCode.en, LanguageCode.de] },
+            adminClient.setSalesChannelToken(null);
+            await adminClient.query(updateGlobalSettingsDocument, {
+                input: { availableLanguages: [LanguageCode.en, LanguageCode.de] },
+            });
+            await updateDefaultMarket(adminClient, allChannelId, {
+                availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
             });
             // Rebuilt in the Store's context, so that the Store has rows in both languages
             asChannel('all-store');
             await adminClient.query(reindexDocument);
             await awaitRunningJobs(adminClient, 30_000);
             const globalCollectionId = await createCollection(
-                E2E_DEFAULT_CHANNEL_TOKEN,
+                E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                 'in-every-language',
                 'T_8',
             );
@@ -1071,7 +1200,7 @@ describe('Store globalCatalog', () => {
         const events: StoreGlobalCatalogEvent[] = [];
 
         beforeAll(async () => {
-            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            asChannel(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             switchChannelId = await createChannel('switch-store');
             server.app
                 .get(EventBus)
@@ -1081,7 +1210,7 @@ describe('Store globalCatalog', () => {
 
         async function setGlobalCatalog(globalCatalog: StoreGlobalCatalogInput) {
             events.length = 0;
-            await adminClient.query(setGlobalCatalogDocument, { id: switchChannelId, globalCatalog });
+            await adminClient.query(updateStoreDocument, { input: { id: switchChannelId, globalCatalog } });
         }
 
         it('to ALL publishes the change and reindexes the Store, so its global Products are found', async () => {

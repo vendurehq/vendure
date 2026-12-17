@@ -95,6 +95,8 @@ function getErrorKeysInSource(dir: string, keys = new Set<string>()): Set<string
  * - A new key: add its code to `codes` in the snapshot.
  * - A renamed or removed key: keep the old code in `codes`, and add it to `aliases`, mapping it to the
  *   code that replaces it. Never remove a code from `codes`.
+ * - A code which nothing replaces, because the operation which produced it is gone: keep it in
+ *   `codes`, and add it to `removed`.
  */
 describe('core Vendure codes', () => {
     const sourceErrorKeys = getErrorKeysInSource(path.join(__dirname, '..'));
@@ -112,6 +114,7 @@ describe('core Vendure codes', () => {
     ]);
     const snapshotCodes = new Set<string>(snapshot.codes);
     const aliases: Record<string, string> = snapshot.aliases;
+    const removedCodes = new Set<string>(snapshot.removed);
 
     it('every error key gives a valid code', () => {
         for (const code of i18nErrorCodes) {
@@ -149,12 +152,22 @@ describe('core Vendure codes', () => {
     });
 
     it('every code in the snapshot is still produced, or has an alias', () => {
-        const removed = [...snapshotCodes].filter(code => !currentCodes.has(code) && !aliases[code]);
+        const removed = [...snapshotCodes].filter(
+            code => !currentCodes.has(code) && !aliases[code] && !removedCodes.has(code),
+        );
         expect(
             removed,
             'These codes are no longer produced. Add each one to "aliases" in vendure-codes.snapshot.json, ' +
-                'mapped to the code that replaces it',
+                'mapped to the code that replaces it, or to "removed" if nothing replaces it',
         ).toEqual([]);
+    });
+
+    it('every removed code is in the snapshot, is no longer produced and has no alias', () => {
+        for (const code of removedCodes) {
+            expect(snapshotCodes.has(code), `${code} is not in "codes"`).toBe(true);
+            expect(currentCodes.has(code), `${code} is still produced`).toBe(false);
+            expect(aliases[code], `${code} has an alias`).toBeUndefined();
+        }
     });
 
     it('every alias maps a code from the snapshot to a current code', () => {

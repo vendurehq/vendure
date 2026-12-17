@@ -34,6 +34,7 @@ import { PaymentStateMachine } from './helpers/payment-state-machine/payment-sta
 import { PriceListResolver } from './helpers/price-list-resolver/price-list-resolver';
 import { BasePriceService } from './helpers/price-list/base-price.service';
 import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
+import { PricePreview } from './helpers/price-preview/price-preview';
 import { ProductPriceApplicator } from './helpers/product-price-applicator/product-price-applicator';
 import { RefundStateMachine } from './helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from './helpers/request-context/request-context.service';
@@ -57,7 +58,6 @@ import { AuthService } from './services/auth.service';
 import { BuyerIdentityService } from './services/buyer-identity.service';
 import { BuyerTargetService } from './services/buyer-target.service';
 import { BuyerVisibilityService } from './services/buyer-visibility.service';
-import { ChannelService } from './services/channel.service';
 import { CollectionService } from './services/collection.service';
 import { CountryService } from './services/country.service';
 import { CustomerGroupService } from './services/customer-group.service';
@@ -107,7 +107,6 @@ const services = [
     ApiKeyService,
     AssetService,
     AuthService,
-    ChannelService,
     CollectionService,
     CountryService,
     CustomerGroupService,
@@ -181,6 +180,7 @@ const helpers = [
     ActiveOrderService,
     ProductPriceApplicator,
     PriceListResolver,
+    PricePreview,
     BasePriceService,
     EntityHydrator,
     RequestContextService,

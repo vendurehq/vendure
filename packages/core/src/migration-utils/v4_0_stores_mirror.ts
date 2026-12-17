@@ -5,16 +5,18 @@ import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { Market } from '../entity/market/market.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import { Store } from '../entity/store/store.entity';
+import { isWriteConflict } from '../service/helpers/utils/is-write-conflict';
+
+import { qualifiedTableName } from './migration-sql';
 import {
     DeletedStoreMirrorOrphan,
     findStoreMirrorDrift,
     formatDeletedOrphans,
     formatStoreMirrorDrift,
     isStoreMirrorEmpty,
-    isWriteConflict,
     StoreMirrorDrift,
     writeStoreMirror,
-} from '../service/helpers/store-mirror/store-mirror';
+} from './store-mirror';
 
 export { DeletedStoreMirrorOrphan, StoreMirrorDrift };
 
@@ -138,18 +140,18 @@ export async function migrateChannelsToStores(
 }
 
 /**
- * Checks that every Channel has its Store, Market and SalesChannel, with the Channel's values.
+ * Checks that the Channels of a v3 database have their Stores, Markets and SalesChannels.
  *
- * - If no Store exists yet, the helper has never run. Without `synchronize` that is an error,
- *   which names the helper to call: mirroring every Channel for the first time belongs in a
- *   reviewed migration, not in every server and worker as it boots. With `synchronize` there is
- *   no migration to call it from, so the rows are written here instead.
- * - Missing or different rows of individual Channels are written, and logged as a warning which
- *   lists the Channels. A Channel whose Store is created gets its v3 Product and Collection
- *   assignments copied, while the v3 tables exist. They are expected during a rolling deployment, where v3 servers still
- *   write Channels, and when code writes a Channel without the ChannelService.
- * - Rows without a Channel are logged. Those which hold the code or token of a Channel being
- *   written are deleted, and listed in a second warning once the transaction has committed.
+ * - Without a `channel` table there is nothing to check: the database was created by v4, or the
+ *   v3 tables have been removed.
+ * - If no Store exists yet, `migrateChannelsToStores()` has never run. Without `synchronize` that
+ *   is an error, which names the helper to call: mirroring every Channel for the first time
+ *   belongs in a reviewed migration, not in every server and worker as it boots. With
+ *   `synchronize` there is no migration to call it from, so the rows are written here instead.
+ * - A Channel without a Store was created by a v3 server during a rolling deployment. Its Store,
+ *   Market and SalesChannel are written, and its v3 Product and Collection assignments copied,
+ *   with a warning. Stores which differ from their Channels, or have none, are left as they are:
+ *   v4 edits and creates Stores without Channels.
  *
  * The rows are written in one transaction. The server and the worker may start at the same time
  * and both write the same rows: the one which loses gets a unique violation or a write conflict,
@@ -171,57 +173,55 @@ export async function ensureStoreMirrorInSync(
         );
     }
     const manager = queryRunner.manager;
-    const drift = await findStoreMirrorDrift(manager);
-    const orphaned = drift.filter(d => d.kind === 'orphaned');
-    const outOfSync = drift.filter(d => d.kind !== 'orphaned');
-    if (orphaned.length) {
-        options.warn(
-            `These Store, Market or SalesChannel rows have no Channel:\n${formatStoreMirrorDrift(orphaned)}`,
-        );
-    }
-    if (!outOfSync.length) {
+    if (!(await queryRunner.hasTable(qualifiedTableName(manager, 'channel')))) {
         return;
     }
-    if ((await isStoreMirrorEmpty(manager)) && !options.synchronize) {
+    const firstRun = await isStoreMirrorEmpty(manager);
+    if (firstRun && !options.synchronize) {
         throw new Error(
             'No Stores, Markets or SalesChannels have been written for the Channels yet. Call ' +
                 'migrateChannelsToStores() from a migration. See ' +
                 'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels',
         );
     }
-    const channelIds = unique(outOfSync.map(d => String(d.id)));
+    const findChannelsWithoutStore = async () =>
+        unique(
+            (await findStoreMirrorDrift(manager))
+                .filter(d => d.entity === 'Store' && d.kind === 'missing')
+                .map(d => String(d.id)),
+        );
+    const channelIds = firstRun ? undefined : await findChannelsWithoutStore();
+    if (channelIds && !channelIds.length) {
+        return;
+    }
     // The warning about deleted orphans is held back until the transaction has committed, so that
     // a rolled-back attempt reports nothing.
     let deletedOrphans: DeletedStoreMirrorOrphan[] = [];
     let copied = { products: 0, collections: 0 };
-    const write = async () => {
+    const write = async (ids: string[] | undefined) => {
         const result = await queryRunner.connection.transaction(transactionManager =>
-            writeStoreMirror(transactionManager, undefined, { warn: () => undefined, info: () => undefined }),
+            writeStoreMirror(transactionManager, ids, { warn: () => undefined, info: () => undefined }),
         );
         deletedOrphans = result.deletedOrphans;
         copied = result.catalogAssignmentsCopied;
     };
     try {
-        await write();
+        await write(channelIds);
     } catch (e) {
         if (!isWriteConflict(e)) {
             throw e;
         }
         // Another process wrote the same rows first. Its rows are committed now, so writing again
         // only fills in what it did not write, if anything.
-        const remaining = (await findStoreMirrorDrift(manager)).filter(d => d.kind !== 'orphaned');
+        const remaining = await findChannelsWithoutStore();
         if (remaining.length) {
             try {
-                await write();
+                await write(remaining);
             } catch (retryError) {
-                const stillOutOfSync = (await findStoreMirrorDrift(manager)).filter(
-                    d => d.kind !== 'orphaned',
-                );
-                const failedIds = unique(stillOutOfSync.map(d => String(d.id)));
                 throw new Error(
-                    `Could not write the Store, Market or SalesChannel of Channel(s) ${failedIds.join(', ')}: ` +
-                        `${retryError instanceof Error ? retryError.message : String(retryError)}\n` +
-                        formatStoreMirrorDrift(stillOutOfSync),
+                    `Could not write the Store, Market or SalesChannel of Channel(s) ` +
+                        `${(await findChannelsWithoutStore()).join(', ')}: ` +
+                        `${retryError instanceof Error ? retryError.message : String(retryError)}`,
                 );
             }
         }
@@ -230,8 +230,10 @@ export async function ensureStoreMirrorInSync(
         options.warn(formatDeletedOrphans(deletedOrphans));
     }
     options.warn(
-        `Wrote the Store, Market or SalesChannel of Channel(s) ${channelIds.join(', ')}, which were ` +
-            `missing or differed from the Channel:\n${formatStoreMirrorDrift(outOfSync)}` +
+        (channelIds
+            ? `Wrote the Store, Market and SalesChannel of Channel(s) ${channelIds.join(', ')}, which ` +
+              'had none. A v3 server created them.'
+            : 'Wrote the Stores, Markets and SalesChannels of the Channels (synchronize is enabled).') +
             (copied.products || copied.collections
                 ? `\nCopied ${copied.products} Product and ${copied.collections} Collection assignment(s) ` +
                   'of those Channels from the v3 tables to their new Stores.'

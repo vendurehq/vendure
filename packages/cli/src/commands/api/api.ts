@@ -1,5 +1,5 @@
 import { CommandContext, ErrorResult, fail, failed, isErrorResult } from '@vendure/common/lib/command';
-import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+import { DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import pc from 'picocolors';
 
 import { GraphqlResponse, localAdminGraphql, localShopGraphql } from '../../shared/local-admin-api.js';
@@ -12,7 +12,7 @@ export interface ApiInput {
     query: string;
     variables?: string;
     operationName?: string;
-    channelToken?: string;
+    salesChannelToken?: string;
 }
 
 /**
@@ -38,7 +38,9 @@ export async function run(input: ApiInput, ctx: CommandContext) {
     };
     const options = {
         signal: ctx.signal,
-        ...(input.channelToken ? { headers: { [DEFAULT_CHANNEL_TOKEN_KEY]: input.channelToken } } : {}),
+        ...(input.salesChannelToken
+            ? { headers: { [DEFAULT_SALES_CHANNEL_TOKEN_KEY]: input.salesChannelToken } }
+            : {}),
     };
     const response =
         input.target === 'admin'

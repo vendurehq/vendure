@@ -28,7 +28,13 @@ describe('published dashboard sources', () => {
 
     function resolveImport(fromFile: string, specifier: string): string | undefined {
         const base = resolve(dirname(fromFile), specifier);
-        for (const candidate of [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts'), join(base, 'index.tsx')]) {
+        for (const candidate of [
+            base,
+            `${base}.ts`,
+            `${base}.tsx`,
+            join(base, 'index.ts'),
+            join(base, 'index.tsx'),
+        ]) {
             if (existsSync(candidate) && statSync(candidate).isFile()) {
                 return candidate;
             }

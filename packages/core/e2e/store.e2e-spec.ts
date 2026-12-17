@@ -1,13 +1,17 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import { EventBus, mergeConfig, StoreEvent } from '@vendure/core';
-import { createMarket, createStore, createTestEnvironment } from '@vendure/testing';
+import {
+    createMarket,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
@@ -48,8 +52,8 @@ const storeFragment = graphql(`
 
 const storesDocument = graphql(
     `
-        query Stores($options: StoreListOptions) {
-            stores(options: $options) {
+        query Stores($poolId: ID, $options: StoreListOptions) {
+            stores(poolId: $poolId, options: $options) {
                 items {
                     ...StoreFields
                 }
@@ -86,6 +90,30 @@ const storeSalesChannelsDocument = graphql(`
                     token
                 }
                 totalItems
+            }
+        }
+    }
+`);
+
+const storeListsByIdDocument = graphql(`
+    query StoreListsById(
+        $id: ID!
+        $marketOptions: MarketListOptions
+        $salesChannelOptions: SalesChannelListOptions
+    ) {
+        store(id: $id) {
+            id
+            markets(options: $marketOptions) {
+                items {
+                    id
+                    code
+                }
+            }
+            salesChannels(options: $salesChannelOptions) {
+                items {
+                    id
+                    token
+                }
             }
         }
     }
@@ -133,12 +161,20 @@ const activeScopeDocument = graphql(`
             market {
                 code
             }
-            salesChannel {
-                id
-            }
             seller {
                 id
                 name
+            }
+        }
+    }
+`);
+
+const activeScopeSalesChannelDocument = graphql(`
+    query ActiveScopeSalesChannel {
+        activeScope {
+            salesChannel {
+                id
+                token
             }
         }
     }
@@ -157,17 +193,6 @@ const createCustomerPoolDocument = graphql(`
         createCustomerPool(input: $input) {
             id
             code
-        }
-    }
-`);
-
-const channelDocument = graphql(`
-    query ChannelOfStore($id: ID!) {
-        channel(id: $id) {
-            id
-            code
-            token
-            defaultCurrencyCode
         }
     }
 `);
@@ -240,6 +265,9 @@ describe('Store Admin API', () => {
                     { name: 'internalNote', type: 'string', public: false },
                 ],
             },
+            settingsStoreFields: {
+                storeTest: [{ name: 'globalBanner' }],
+            },
         }),
     );
 
@@ -255,11 +283,15 @@ describe('Store Admin API', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { zones } = await adminClient.query(getZonesDocument);
         zoneId = zones.items[0].id;
 
         storeA = await createStore(adminClient, { code: 'store-a' });
         storeB = await createStore(adminClient, { code: 'store-b', currencyCode: CurrencyCode.EUR });
+        adminClient.setSalesChannelToken(null);
         await createMarket(adminClient, {
             storeId: storeB.storeId,
             code: 'ch',
@@ -376,9 +408,6 @@ describe('Store Admin API', () => {
                 defaultMarket: { code: 'new-store', currencyCode: CurrencyCode.GBP },
                 defaultSalesChannel: { token: 'new-store-token' },
             });
-            // The Store is the mirror of a Channel with its id
-            const { channel } = await adminClient.query(channelDocument, { id: store.id });
-            expect(channel).toMatchObject({ code: 'new-store', token: 'new-store-token' });
         });
 
         it('defaults to the SELECTED global catalog and the default pool', async () => {
@@ -429,7 +458,23 @@ describe('Store Admin API', () => {
             expect(withSalesChannels?.salesChannels.items).toEqual([{ token: storeB.token }]);
         });
 
-        it('updates a Store through its Channel', async () => {
+        it("filters a Store's Markets and SalesChannels by id", async () => {
+            const { store: all } = await adminClient.query(storeListsByIdDocument, { id: storeB.storeId });
+            const market = all?.markets.items.find(m => m.code === 'ch');
+            const salesChannel = all?.salesChannels.items[0];
+            if (!market || !salesChannel) {
+                throw new Error('Store B has no "ch" Market or no SalesChannel');
+            }
+            const { store } = await adminClient.query(storeListsByIdDocument, {
+                id: storeB.storeId,
+                marketOptions: { filter: { id: { in: [market.id] }, storeId: { eq: storeB.storeId } } },
+                salesChannelOptions: { filter: { id: { eq: salesChannel.id } } },
+            });
+            expect(store?.markets.items).toEqual([market]);
+            expect(store?.salesChannels.items).toEqual([salesChannel]);
+        });
+
+        it('updates a Store with its default SalesChannel', async () => {
             const { updateStore } = await adminClient.query(updateStoreDocument, {
                 input: {
                     id: createdId,
@@ -445,20 +490,17 @@ describe('Store Admin API', () => {
                 globalCatalog: 'SELECTED',
                 trackInventory: true,
                 outOfStockThreshold: 2,
-                defaultMarket: { code: 'renamed-store' },
+                // Renaming the Store leaves the code of its Markets alone
+                defaultMarket: { code: 'new-store' },
                 defaultSalesChannel: { token: 'renamed-store-token' },
             });
-            const { channel } = await adminClient.query(channelDocument, { id: createdId });
-            expect(channel).toMatchObject({ code: 'renamed-store', token: 'renamed-store-token' });
         });
 
-        it('deletes a Store with its Channel', async () => {
+        it('deletes a Store', async () => {
             const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: createdId });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
             const { store } = await adminClient.query(storeDocument, { id: createdId });
             expect(store).toBeNull();
-            const { channel } = await adminClient.query(channelDocument, { id: createdId });
-            expect(channel).toBeNull();
         });
 
         it('does not delete the first Store of the install', async () => {
@@ -493,15 +535,20 @@ describe('Store Admin API', () => {
             expect(store).toBeNull();
         });
 
-        it("reads a Store's SalesChannels only with a SalesChannel permission in that Store", async () => {
+        it("reads a Store's SalesChannels and defaultSalesChannel only with a SalesChannel permission in that Store", async () => {
             await loginAs('split-admin');
             adminClient.setStoreHeader(storeA.storeId);
             const { store } = await adminClient.query(storeSalesChannelsDocument, { id: storeA.storeId });
             expect(store?.salesChannels.items.map(c => c.token)).toEqual([storeA.token]);
+            const { store: withDefault } = await adminClient.query(storeDocument, { id: storeA.storeId });
+            expect(withDefault?.defaultSalesChannel.token).toBe(storeA.token);
             // split-admin covers store B, but holds only ReadProduct there
             await expect(
                 adminClient.query(storeSalesChannelsDocument, { id: storeB.storeId }),
             ).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(storeDocument, { id: storeB.storeId })).rejects.toThrow(
+                NOT_AUTHORIZED,
+            );
         });
 
         it('pages and filters every Store for a global admin, without expanding the assignment', async () => {
@@ -534,25 +581,58 @@ describe('Store Admin API', () => {
             const { store } = await adminClient.query(storeDocument, { id: storeB.storeId });
             expect(store?.markets.totalItems).toBe(2);
         });
+
+        it('lists only the Stores of a CustomerPool, paged, within the Stores the admin covers', async () => {
+            const { createCustomerPool: pool } = await adminClient.query(createCustomerPoolDocument, {
+                input: { code: 'filter-pool' },
+            });
+            for (const code of ['pool-b', 'pool-c', 'pool-a']) {
+                await createStore(adminClient, { code, poolId: pool.id });
+            }
+            const { stores: page } = await adminClient.query(storesDocument, {
+                poolId: pool.id,
+                options: { take: 2, sort: { code: 'ASC' } },
+            });
+            expect(page.totalItems).toBe(3);
+            expect(page.items.map(s => [s.code, s.pool.id])).toEqual([
+                ['pool-a', pool.id],
+                ['pool-b', pool.id],
+            ]);
+
+            const { store } = await adminClient.query(storeDocument, { id: storeA.storeId });
+            const defaultPoolId = store?.pool.id;
+            expect(defaultPoolId).toBeDefined();
+            const { stores: defaultPool } = await adminClient.query(storesDocument, {
+                poolId: defaultPoolId,
+                options: { take: 100 },
+            });
+            expect(defaultPool.items.map(s => s.id)).toContain(storeA.storeId);
+            expect(defaultPool.items.every(s => s.pool.id === defaultPoolId)).toBe(true);
+
+            // store-admin-a covers store-a only, whatever the pool
+            await loginAs('store-admin-a');
+            adminClient.setStoreHeader(storeA.storeId);
+            const { stores: covered } = await adminClient.query(storesDocument, { poolId: defaultPoolId });
+            expect(covered.items.map(s => s.id)).toEqual([storeA.storeId]);
+            const { stores: otherPool } = await adminClient.query(storesDocument, { poolId: pool.id });
+            expect(otherPool).toEqual({ items: [], totalItems: 0 });
+        });
     });
 
     describe('activeScope', () => {
-        it('is global, in the default Store, for a global admin with no header', async () => {
+        it('is global, with no Store, for a global admin with no header', async () => {
             const { activeScope } = await adminClient.query(activeScopeDocument);
             expect(activeScope).toMatchObject({
                 isGlobal: true,
-                store: { code: '__default_channel__' },
+                store: null,
                 seller: null,
             });
         });
 
-        it('is global with a header which names the default Store', async () => {
-            const { stores } = await adminClient.query(storesDocument, {
-                options: { filter: { code: { eq: '__default_channel__' } } },
-            });
-            adminClient.setStoreHeader(stores.items[0].id);
+        it('is not global with a header which names the default Store', async () => {
+            adminClient.setStoreHeader('T_1');
             const { activeScope } = await adminClient.query(activeScopeDocument);
-            expect(activeScope).toMatchObject({ isGlobal: true, store: { id: stores.items[0].id } });
+            expect(activeScope).toMatchObject({ isGlobal: false, store: { id: 'T_1' } });
         });
 
         it('follows the Store and Market headers', async () => {
@@ -566,7 +646,22 @@ describe('Store Admin API', () => {
                 seller: null,
             });
             const { store } = await adminClient.query(storeDocument, { id: storeB.storeId });
-            expect(activeScope.salesChannel?.id).toBe(store?.defaultSalesChannel.id);
+            const { activeScope: withSalesChannel } = await adminClient.query(
+                activeScopeSalesChannelDocument,
+            );
+            expect(withSalesChannel.salesChannel?.id).toBe(store?.defaultSalesChannel.id);
+        });
+
+        it("returns the SalesChannel only with a SalesChannel permission in the request's Store", async () => {
+            await loginAs('split-admin');
+            adminClient.setStoreHeader(storeA.storeId);
+            const { activeScope } = await adminClient.query(activeScopeSalesChannelDocument);
+            expect(activeScope.salesChannel?.token).toBe(storeA.token);
+            // split-admin covers store B, but holds only ReadProduct there
+            adminClient.setStoreHeader(storeB.storeId);
+            await expect(adminClient.query(activeScopeSalesChannelDocument)).rejects.toThrow(NOT_AUTHORIZED);
+            const { activeScope: withoutSalesChannel } = await adminClient.query(activeScopeDocument);
+            expect(withoutSalesChannel.store?.id).toBe(storeB.storeId);
         });
 
         it('has the Seller of a Seller header, with no Store', async () => {
@@ -600,6 +695,8 @@ describe('Store Admin API', () => {
                 store: { id: marketplace.megaMart.id },
                 seller: { id: marketplace.acme.id },
             });
+            // A Seller context grants only Seller permissions, which don't read the Store's SalesChannel
+            await expect(adminClient.query(activeScopeSalesChannelDocument)).rejects.toThrow(NOT_AUTHORIZED);
         });
     });
 
@@ -680,7 +777,8 @@ describe('Store Admin API', () => {
                 code: 'store-b',
                 token: storeB.token,
                 isDefault: true,
-                defaultMarket: { code: 'store-b' },
+                // No pinned default Market: requests without a Market header use the Store's one
+                defaultMarket: null,
             });
 
             // Switch Market via market header
@@ -997,6 +1095,232 @@ describe('Store Admin API', () => {
             } finally {
                 sub.unsubscribe();
             }
+        });
+    });
+
+    describe('Headerless @Allow(Permission.Authenticated) for multi-scope administrators', () => {
+        const ACTIVE_SCOPE_QUERY = gql`
+            query {
+                activeScope {
+                    isGlobal
+                    store {
+                        id
+                    }
+                    seller {
+                        id
+                    }
+                }
+            }
+        `;
+        const GLOBAL_SETTINGS_QUERY = gql`
+            query {
+                globalSettings {
+                    id
+                    availableLanguages
+                }
+            }
+        `;
+        const GET_SETTINGS_STORE_VALUE = gql`
+            query ($key: String!) {
+                getSettingsStoreValue(key: $key)
+            }
+        `;
+        const SET_SETTINGS_STORE_VALUE = gql`
+            mutation ($input: SettingsStoreInput!) {
+                setSettingsStoreValue(input: $input) {
+                    key
+                    result
+                    error
+                }
+            }
+        `;
+        const MARKET_CURRENCY_CODES_QUERY = gql`
+            query {
+                marketCurrencyCodes
+            }
+        `;
+        const ENTITY_DUPLICATORS_QUERY = gql`
+            query {
+                entityDuplicators {
+                    code
+                }
+            }
+        `;
+        const DUPLICATE_ENTITY_MUTATION = gql`
+            mutation ($input: DuplicateEntityInput!) {
+                duplicateEntity(input: $input) {
+                    ... on DuplicateEntitySuccess {
+                        newEntityId
+                    }
+                    ... on DuplicateEntityError {
+                        errorCode
+                        message
+                        duplicationError
+                    }
+                }
+            }
+        `;
+        const SLUG_FOR_ENTITY_QUERY = gql`
+            query ($input: SlugForEntityInput!) {
+                slugForEntity(input: $input)
+            }
+        `;
+        const ORDERS_QUERY = gql`
+            query {
+                orders(options: { take: 1 }) {
+                    totalItems
+                }
+            }
+        `;
+        const PRODUCTS_QUERY = gql`
+            query {
+                products(options: { take: 1 }) {
+                    totalItems
+                }
+            }
+        `;
+        const UPDATE_GLOBAL_SETTINGS = gql`
+            mutation {
+                updateGlobalSettings(input: { availableLanguages: [en] }) {
+                    ... on GlobalSettings {
+                        id
+                    }
+                }
+            }
+        `;
+
+        it('allows a multi-Store admin (no global role) to query Authenticated endpoints headerless while denying domain queries and unscoped slugForEntity', async () => {
+            const { globalSettings: expectedGlobalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
+            const { stores: allStores } = await adminClient.query(storesDocument);
+            const uncoveredStoreId = allStores.items.find(
+                s => s.id !== storeA.storeId && s.id !== storeB.storeId,
+            )?.id;
+            expect(uncoveredStoreId).toBeDefined();
+
+            await adminClient.query(SET_SETTINGS_STORE_VALUE, {
+                input: { key: 'storeTest.globalBanner', value: 'hello-world' },
+            });
+
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'multi-store-ops',
+                    description: 'Multi-store ops',
+                    permissions: [Permission.ReadSettings, Permission.ReadOrder, Permission.ReadProduct],
+                },
+            });
+            await createAdmin('multi-store-ops', [
+                { roleId: createRole.id, scope: storeScope(storeA.storeId) },
+                { roleId: createRole.id, scope: storeScope(storeB.storeId) },
+            ]);
+            await adminClient.asUserWithCredentials('multi-store-ops@stores.test', PASSWORD);
+            adminClient.setStoreHeader(undefined);
+            adminClient.setSellerHeader(undefined);
+            adminClient.setChannelToken(null);
+            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+
+            const { stores } = await adminClient.query(storesDocument);
+            expect(stores.items.map(s => s.id).sort()).toEqual([storeA.storeId, storeB.storeId].sort());
+
+            const { store: covered } = await adminClient.query(storeDocument, { id: storeA.storeId });
+            expect(covered?.id).toBe(storeA.storeId);
+            const { store: uncovered } = await adminClient.query(storeDocument, {
+                id: uncoveredStoreId as string,
+            });
+            expect(uncovered).toBeNull();
+
+            const { activeScope } = await adminClient.query(ACTIVE_SCOPE_QUERY);
+            expect(activeScope).toEqual({ isGlobal: false, store: null, seller: null });
+
+            const { globalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
+            expect(globalSettings.id).toBe(expectedGlobalSettings.id);
+
+            const { getSettingsStoreValue } = await adminClient.query(GET_SETTINGS_STORE_VALUE, {
+                key: 'storeTest.globalBanner',
+            });
+            expect(getSettingsStoreValue).toBe('hello-world');
+
+            // Writing a global SettingsStore field without global permissions is refused
+            const { setSettingsStoreValue } = await adminClient.query(SET_SETTINGS_STORE_VALUE, {
+                input: { key: 'storeTest.globalBanner', value: 'tampered' },
+            });
+            expect(setSettingsStoreValue.result).toBe(false);
+
+            // marketCurrencyCodes and slugForEntity require an active scope (global, Store, or Seller)
+            await expect(adminClient.query(MARKET_CURRENCY_CODES_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+
+            // Other @Allow(Permission.Authenticated) endpoints behave safely when unscoped
+            const { entityDuplicators } = await adminClient.query(ENTITY_DUPLICATORS_QUERY);
+            expect(entityDuplicators.map((d: { code: string }) => d.code)).toContain('product-duplicator');
+            const { duplicateEntity } = await adminClient.query(DUPLICATE_ENTITY_MUTATION, {
+                input: {
+                    entityName: 'Product',
+                    entityId: 'T_1',
+                    duplicatorInput: { code: 'product-duplicator', arguments: [] },
+                },
+            });
+            expect(duplicateEntity.errorCode).toBe('DUPLICATE_ENTITY_ERROR');
+
+            await expect(
+                adminClient.query(SLUG_FOR_ENTITY_QUERY, {
+                    input: { entityName: 'Product', fieldName: 'slug', inputValue: 'Test Product' },
+                }),
+            ).rejects.toThrow(NOT_AUTHORIZED);
+
+            // Store-scoped domain queries and global mutations MUST still be denied headerless
+            await expect(adminClient.query(ORDERS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(PRODUCTS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(UPDATE_GLOBAL_SETTINGS)).rejects.toThrow(NOT_AUTHORIZED);
+        });
+
+        it('allows a multi-Seller admin (no global or Store role) to query Authenticated endpoints headerless while denying domain queries', async () => {
+            const { globalSettings: expectedGlobalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
+            const { createSeller } = await adminClient.query(gql`
+                mutation {
+                    createSeller(input: { name: "Second Seller" }) {
+                        id
+                    }
+                }
+            `);
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'multi-seller-ops',
+                    description: 'Multi-seller ops',
+                    permissions: [Permission.ReadCatalog],
+                },
+            });
+            await createAdmin('multi-seller-ops', [
+                { roleId: createRole.id, scope: sellerScope(sellerId) },
+                { roleId: createRole.id, scope: sellerScope(createSeller.id) },
+            ]);
+            await adminClient.asUserWithCredentials('multi-seller-ops@stores.test', PASSWORD);
+            adminClient.setStoreHeader(undefined);
+            adminClient.setSellerHeader(undefined);
+            adminClient.setChannelToken(null);
+            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+
+            const { stores } = await adminClient.query(storesDocument);
+            expect(stores.totalItems).toBe(0);
+
+            const { activeScope } = await adminClient.query(ACTIVE_SCOPE_QUERY);
+            expect(activeScope).toEqual({ isGlobal: false, store: null, seller: null });
+
+            const { globalSettings } = await adminClient.query(GLOBAL_SETTINGS_QUERY);
+            expect(globalSettings.id).toBe(expectedGlobalSettings.id);
+
+            await expect(adminClient.query(ORDERS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(PRODUCTS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+        });
+
+        it('still denies unauthenticated requests to Authenticated endpoints', async () => {
+            await adminClient.asAnonymousUser();
+            adminClient.setStoreHeader(undefined);
+            adminClient.setSellerHeader(undefined);
+            adminClient.setChannelToken(null);
+            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+
+            await expect(adminClient.query(storesDocument)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(ACTIVE_SCOPE_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(GLOBAL_SETTINGS_QUERY)).rejects.toThrow(NOT_AUTHORIZED);
         });
     });
 });

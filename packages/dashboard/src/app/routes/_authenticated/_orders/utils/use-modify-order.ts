@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { modifyOrderDocument } from '../orders.graphql.js';
 
 import { AddressFragment, Order } from './order-types.js';
-import type { ShippingMethodSelection } from './order-utils.js';
+import { couponCodesChanged, type ShippingMethodSelection } from './order-utils.js';
 
 type ModifyOrderInput = VariablesOf<typeof modifyOrderDocument>['input'];
 
@@ -75,6 +75,46 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
             couponCodes: order?.couponCodes ?? [],
         }));
     }, [order?.id]);
+
+    // The changes belong to the first order the hook is given, so they are never compared with another
+    // order. Its coupon codes start as no change, also when the order loads after the first render.
+    const [changesOrderId, setChangesOrderId] = useState<string>();
+    const [savedCouponCodes, setSavedCouponCodes] = useState<string[]>([]);
+    if (order && changesOrderId === undefined) {
+        setChangesOrderId(order.id);
+        setSavedCouponCodes(order.couponCodes ?? []);
+        setModifyOrderInput(prev => ({ ...prev, orderId: order.id, couponCodes: order.couponCodes ?? [] }));
+    }
+    // A refetch of the same order can save a change already. Each line or kit change which the
+    // refreshed order matches is dropped while rendering it, so no commit shows the refreshed order
+    // with that change still pending, and the preview cannot confirm it again. A change matches the
+    // order only after a refetch: the handlers below never record one. When the refetch saved other
+    // coupon codes, the coupon codes added or removed here are applied to the saved ones, so the
+    // input never removes a code added elsewhere, or adds back one removed elsewhere.
+    // After the modification is confirmed, the order leaves the Modifying state and is refetched
+    // while the preview is still open. Its input must not change then, or the preview runs again.
+    if (order && order.id === changesOrderId && order.state === 'Modifying') {
+        const orderCouponCodes = order.couponCodes ?? [];
+        const couponCodesSaved = couponCodesChanged(savedCouponCodes, orderCouponCodes);
+        if (couponCodesSaved) {
+            setSavedCouponCodes(orderCouponCodes);
+        }
+        const withoutSaved = withoutSavedChanges(modifyOrderInput, order);
+        if (withoutSaved !== modifyOrderInput || couponCodesSaved) {
+            setModifyOrderInput(
+                couponCodesSaved
+                    ? {
+                          ...withoutSaved,
+                          couponCodes: withCouponCodeEdits(
+                              orderCouponCodes,
+                              savedCouponCodes,
+                              modifyOrderInput.couponCodes ?? [],
+                          ),
+                      }
+                    : withoutSaved,
+            );
+        }
+    }
 
     // Add item or increment existing line
     const addItem = useCallback(
@@ -186,16 +226,10 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
 
                 setModifyOrderInput(prev => {
                     const originalLine = order?.lines.find(l => l.id === lineId);
-                    const isBackToOriginal = originalLine?.quantity === quantity;
-
-                    const originalCustomFields = (originalLine as any)?.customFields;
-                    const customFieldsChanged =
-                        JSON.stringify(normalizedCustomFields) !== JSON.stringify(originalCustomFields);
-
                     const existing = (prev.adjustOrderLines ?? []).find(l => l.orderLineId === lineId);
 
                     // If back to original and custom fields unchanged, remove from adjustments
-                    if (isBackToOriginal && !customFieldsChanged) {
+                    if (matchesSavedLine(originalLine, { quantity, customFields: normalizedCustomFields })) {
                         return {
                             ...prev,
                             adjustOrderLines: (prev.adjustOrderLines ?? []).filter(
@@ -396,13 +430,13 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
             (modifyOrderInput.addItems?.length ?? 0) > 0 ||
             (modifyOrderInput.adjustOrderLines?.length ?? 0) > 0 ||
             (modifyOrderInput.adjustOrderLineGroups?.length ?? 0) > 0 ||
-            (modifyOrderInput.couponCodes?.length ?? 0) > 0 ||
+            couponCodesChanged(order?.couponCodes ?? [], modifyOrderInput.couponCodes) ||
             (modifyOrderInput.shippingMethods?.length ?? 0) > 0 ||
             (modifyOrderInput.surcharges?.length ?? 0) > 0 ||
             !!modifyOrderInput.updateShippingAddress ||
             !!modifyOrderInput.updateBillingAddress
         );
-    }, [modifyOrderInput]);
+    }, [modifyOrderInput, order?.couponCodes]);
 
     return {
         modifyOrderInput,
@@ -437,4 +471,62 @@ function setGroupQuantity(
 ): NonNullable<ModifyOrderInput['adjustOrderLineGroups']> {
     const others = (input.adjustOrderLineGroups ?? []).filter(adj => adj.orderLineGroupId !== group.id);
     return quantity === group.quantity ? others : [...others, { orderLineGroupId: group.id, quantity }];
+}
+
+/**
+ * Whether a line change matches the saved line: the same quantity and the same custom fields. A line
+ * which is not on the saved order never matches. The custom fields are only in the types of an order
+ * and an input when custom fields are configured.
+ */
+function matchesSavedLine(
+    savedLine: { quantity: number; customFields?: unknown } | undefined,
+    change: { quantity: number; customFields?: unknown },
+): boolean {
+    return (
+        !!savedLine &&
+        savedLine.quantity === change.quantity &&
+        JSON.stringify(change.customFields) === JSON.stringify(savedLine.customFields)
+    );
+}
+
+/**
+ * The coupon codes of a refreshed order, with the codes added or removed in the input since the
+ * codes saved before applied. The refreshed codes keep their spelling and order, the added codes
+ * follow in the order they were added. Codes are compared ignoring case, as the server does.
+ */
+function withCouponCodeEdits(refreshed: string[], savedBefore: string[], input: string[]): string[] {
+    const has = (codes: string[], code: string) => codes.some(c => c.toLowerCase() === code.toLowerCase());
+    const result: string[] = [];
+    const kept = refreshed.filter(code => !has(savedBefore, code) || has(input, code));
+    const added = input.filter(code => !has(savedBefore, code));
+    for (const code of [...kept, ...added]) {
+        if (!has(result, code)) {
+            result.push(code);
+        }
+    }
+    return result;
+}
+
+/**
+ * The input without the line and kit changes which the order has saved. The same input when there
+ * are none.
+ */
+function withoutSavedChanges(input: ModifyOrderInput, order: Order): ModifyOrderInput {
+    const adjustOrderLines = (input.adjustOrderLines ?? []).filter(
+        adj =>
+            !matchesSavedLine(
+                order.lines.find(l => l.id === adj.orderLineId),
+                adj,
+            ),
+    );
+    const adjustOrderLineGroups = (input.adjustOrderLineGroups ?? []).filter(
+        adj => order.lineGroups.find(g => g.id === adj.orderLineGroupId)?.quantity !== adj.quantity,
+    );
+    if (
+        adjustOrderLines.length === (input.adjustOrderLines?.length ?? 0) &&
+        adjustOrderLineGroups.length === (input.adjustOrderLineGroups?.length ?? 0)
+    ) {
+        return input;
+    }
+    return { ...input, adjustOrderLines, adjustOrderLineGroups };
 }

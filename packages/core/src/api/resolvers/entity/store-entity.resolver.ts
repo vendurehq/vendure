@@ -1,6 +1,7 @@
-import { Args, Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Permission, StoreMarketsArgs, StoreSalesChannelsArgs } from '@vendure/common/lib/generated-types';
-import { PaginatedList } from '@vendure/common/lib/shared-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { GraphQLResolveInfo } from 'graphql';
 
 import { ForbiddenError } from '../../../common/error/errors';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
@@ -11,8 +12,20 @@ import { CustomerPoolService } from '../../../service/services/customer-pool.ser
 import { MarketService } from '../../../service/services/market.service';
 import { SalesChannelService } from '../../../service/services/sales-channel.service';
 import { StoreService } from '../../../service/services/store.service';
+import { ActiveScope } from '../../common/active-scope';
+import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
+
+/**
+ * A SalesChannel carries its token, so reading one through a Store or the scope of a request
+ * needs a SalesChannel permission in the Store which owns it, as the salesChannels query does.
+ */
+function assertCanReadSalesChannelsOfStore(ctx: RequestContext, storeId: ID): void {
+    if (!ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadSalesChannel], { storeId })) {
+        throw new ForbiddenError();
+    }
+}
 
 @Resolver('Store')
 export class StoreEntityResolver {
@@ -31,10 +44,16 @@ export class StoreAdminEntityResolver {
         private customerPoolService: CustomerPoolService,
         private marketService: MarketService,
         private salesChannelService: SalesChannelService,
+        private idArgumentDecoder: IdArgumentDecoder,
     ) {}
 
+    /**
+     * The permission is checked in the parent Store, not the Store of the request, since a
+     * SalesChannel carries its token.
+     */
     @ResolveField()
     defaultSalesChannel(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<SalesChannel> {
+        assertCanReadSalesChannelsOfStore(ctx, store.id);
         return this.storeService.getDefaultSalesChannel(ctx, store);
     }
 
@@ -51,8 +70,10 @@ export class StoreAdminEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() store: Store,
         @Args() args: StoreMarketsArgs,
+        @Info() info: GraphQLResolveInfo,
     ): Promise<PaginatedList<Market>> {
-        return this.marketService.findAllOfStore(ctx, store.id, args.options || undefined);
+        const { options } = this.idArgumentDecoder.decode(info, args);
+        return this.marketService.findAllOfStore(ctx, store.id, options || undefined);
     }
 
     /**
@@ -64,14 +85,26 @@ export class StoreAdminEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() store: Store,
         @Args() args: StoreSalesChannelsArgs,
+        @Info() info: GraphQLResolveInfo,
     ): Promise<PaginatedList<SalesChannel>> {
-        if (
-            !ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadSalesChannel], {
-                storeId: store.id,
-            })
-        ) {
-            throw new ForbiddenError();
+        assertCanReadSalesChannelsOfStore(ctx, store.id);
+        const { options } = this.idArgumentDecoder.decode(info, args);
+        return this.salesChannelService.findAllOfStore(ctx, store.id, options || undefined);
+    }
+}
+
+@Resolver('ActiveScope')
+export class ActiveScopeEntityResolver {
+    /**
+     * The permission is checked in the Store of the SalesChannel, since a SalesChannel carries its
+     * token.
+     */
+    @ResolveField()
+    salesChannel(@Ctx() ctx: RequestContext, @Parent() scope: ActiveScope): SalesChannel | null {
+        if (!scope.salesChannel) {
+            return null;
         }
-        return this.salesChannelService.findAllOfStore(ctx, store.id, args.options || undefined);
+        assertCanReadSalesChannelsOfStore(ctx, scope.salesChannel.storeId);
+        return scope.salesChannel;
     }
 }

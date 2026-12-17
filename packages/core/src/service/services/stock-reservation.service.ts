@@ -564,7 +564,7 @@ export class StockReservationService {
         if (!reservation) {
             return undefined;
         }
-        const variant = await this.connection.findOneInChannel(
+        const variant = await this.connection.findOneInStore(
             ctx,
             ProductVariant,
             reservation.productVariantId,

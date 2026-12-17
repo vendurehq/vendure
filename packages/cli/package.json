@@ -1,6 +1,6 @@
 {
     "name": "@vendure/cli",
-    "version": "3.8.2",
+    "version": "3.8.3",
     "description": "A modern, headless ecommerce framework",
     "repository": {
         "type": "git",
@@ -25,12 +25,12 @@
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
     "scripts": {
-        "build": "rimraf dist && tsc -p ./tsconfig.cli.json && ts-node ./build.cts",
+        "build": "rimraf dist && tsc -p ./tsconfig.cli.json && tsx ./build.cts",
         "watch": "tsc -p ./tsconfig.cli.json --watch",
         "check-types": "tsc -p ./tsconfig.check.json",
         "test": "npm run check-types && vitest --config vitest.config.mts --run",
-        "e2e": "cross-env PACKAGE=cli vitest --config ../../e2e-common/vitest.config.mts --run --pool=forks",
-        "e2e:watch": "cross-env PACKAGE=cli vitest --config ../../e2e-common/vitest.config.mts"
+        "e2e": "cross-env PACKAGE=cli vitest --config ../../tools/e2e/vitest.config.mts --run --pool=forks",
+        "e2e:watch": "cross-env PACKAGE=cli vitest --config ../../tools/e2e/vitest.config.mts"
     },
     "publishConfig": {
         "access": "public"
@@ -39,11 +39,12 @@
         "vendure": "dist/cli.js"
     },
     "files": [
-        "dist/**/*"
+        "dist/**/*",
+        "register.js"
     ],
     "dependencies": {
         "@clack/prompts": "^0.7.0",
-        "@vendure/common": "3.8.2",
+        "@vendure/common": "3.8.3",
         "change-case": "^4.1.2",
         "chokidar": "^3.6.0",
         "commander": "^14.0.1",
@@ -52,16 +53,14 @@
         "fs-extra": "^11.2.0",
         "picocolors": "^1.0.0",
         "semver": "^7.7.2",
-        "strip-json-comments": "^5.0.3",
         "ts-morph": "^21.0.1",
-        "ts-node": "^10.9.2",
         "tsconfig-paths": "^4.2.0",
-        "typescript": "5.8.2",
+        "typescript": "~7.1.1-rc",
         "zod": "^4.2.0"
     },
     "devDependencies": {
-        "@vendure/core": "3.8.2",
-        "@vendure/testing": "3.8.2",
+        "@vendure/core": "3.8.3",
+        "@vendure/testing": "3.8.3",
         "cross-env": "^7.0.3",
         "graphql": "^16.11.0"
     },
@@ -78,7 +77,19 @@
             "scope:tool"
         ],
         "targets": {
-            "ci": {}
+            "ci": {},
+            "test": {
+                "dependsOn": [
+                    "build",
+                    "^build",
+                    {
+                        "projects": [
+                            "@vendure/testing"
+                        ],
+                        "target": "build"
+                    }
+                ]
+            }
         }
     }
 }

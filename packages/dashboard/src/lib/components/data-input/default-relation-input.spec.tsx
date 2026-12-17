@@ -1,10 +1,9 @@
+import { UserSettingsContext } from '@/vdb/providers/user-settings.js';
 import { i18n as globalI18n, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { UserSettingsContext } from '@/vdb/providers/user-settings.js';
 
 import { DefaultRelationInput } from './default-relation-input.js';
 
@@ -43,7 +42,9 @@ function renderChip(entityType: string, value: unknown, displayLocale = 'US') {
     act(() => {
         root.render(
             <I18nProvider i18n={i18n}>
-                <UserSettingsContext.Provider value={{ settings: { displayLanguage: 'en', displayLocale } } as any}>
+                <UserSettingsContext.Provider
+                    value={{ settings: { displayLanguage: 'en', displayLocale } } as any}
+                >
                     <DefaultRelationInput
                         entityType={entityType as any}
                         fieldDef={{ name: 'relation', type: 'relation' } as any}

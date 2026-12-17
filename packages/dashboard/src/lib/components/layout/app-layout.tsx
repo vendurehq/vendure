@@ -17,8 +17,10 @@ import { PageActionsSlotContext } from '@/vdb/framework/layout-engine/page-actio
 import { getToolbarItemRegistry } from '@/vdb/framework/toolbar/toolbar-extensions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Outlet } from '@tanstack/react-router';
 import React from 'react';
+
 import { DevModeToolbarItemWrapper } from './toolbar-item-wrapper.js';
 
 interface BuiltInToolbarItem {
@@ -149,6 +151,7 @@ function ToolbarItems() {
 }
 
 export function AppLayout() {
+    const { t } = useLingui();
     // The header bar element that `Page` renders the page actions into.
     const [pageActionsSlot, setPageActionsSlot] = React.useState<HTMLElement | null>(null);
     return (
@@ -160,9 +163,17 @@ export function AppLayout() {
                         <AppShellHeader className="max-sm:h-auto max-sm:min-h-13 max-sm:flex-wrap max-sm:gap-y-0">
                             <div className="flex flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 max-sm:h-13">
                                 <Tooltip>
-                                    <TooltipTrigger render={<SidebarTrigger className="-ml-1 shrink-0" />} />
+                                    <TooltipTrigger
+                                        render={
+                                            <SidebarTrigger
+                                                aria-label={t`Toggle sidebar`}
+                                                className="-ml-1 shrink-0"
+                                            />
+                                        }
+                                    />
                                     <TooltipContent>
-                                        Toggle sidebar <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
+                                        <Trans>Toggle sidebar</Trans>{' '}
+                                        <Kbd className="ms-2">{formatShortcut('mod+B')}</Kbd>
                                     </TooltipContent>
                                 </Tooltip>
                                 <Separator

@@ -22,6 +22,7 @@ import { useLingui } from '@lingui/react/macro';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
 import { ChevronRight, SearchIcon } from 'lucide-react';
 import * as React from 'react';
+
 import { CommandPaletteTrigger } from './command-palette.js';
 import { NavItemWrapper } from './nav-item-wrapper.js';
 import { getNavSectionLink } from './nav-section-link.js';

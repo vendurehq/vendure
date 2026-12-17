@@ -1,15 +1,15 @@
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
-import { ChannelColorPicker } from '@/vdb/components/shared/channel-color-picker.js';
 import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { LanguageSelector } from '@/vdb/components/shared/language-selector.js';
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
+import { StoreColorPicker } from '@/vdb/components/shared/store-color-picker.js';
 import { ZoneSelector } from '@/vdb/components/shared/zone-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { DropdownMenuItem } from '@/vdb/components/ui/dropdown-menu.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     CustomFieldsPageBlock,
@@ -21,25 +21,31 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
-import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
+import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
 import { EnumSelect } from '../../../common/enum-select.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
 import { TaxCountrySelect } from '../../../common/tax-country-select.js';
+
 import { CustomerPoolSelector } from './components/customer-pool-selector.js';
 import { StoreDefaultMarket } from './components/store-default-market.js';
 import { StoreMarketsTable } from './components/store-markets-table.js';
 import { StoreSalesChannelsTable } from './components/store-sales-channels-table.js';
 import { STORE_DETAIL_PAGE_ID, useStoreDetail } from './hooks/use-store-detail.js';
 import { storeDetailDocument } from './stores.graphql.js';
+import { validateSetupSearch } from './utils/market-setup.js';
 
 // A literal, so the skeleton check can read it; the type keeps it equal to the hook's
 const pageId: typeof STORE_DETAIL_PAGE_ID = 'store-detail';
 
 export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
     component: StoreDetailPage,
+    validateSearch: validateSetupSearch,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -59,32 +65,46 @@ export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
         breadcrumb(isNew, entity) {
             return [
                 { path: '/stores', label: <Trans>Stores</Trans> },
-                isNew ? <Trans>New store</Trans> : <ChannelCodeLabel code={entity?.code ?? ''} />,
+                isNew ? <Trans>New store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />,
             ];
         },
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+// On a phone the action bar shows only the primary action, and /stores opens a sole Store
+// again, so the way back to the list moves into the page menu.
+function StoreListMenuItem() {
+    return (
+        <DropdownMenuItem render={<Link to="/stores" search={{ list: true }} />}>
+            <Trans>Store list</Trans>
+        </DropdownMenuItem>
+    );
+}
+
 function StoreDetailPage() {
     const params = Route.useParams();
+    const isMobile = useIsMobile();
+    const { variantId } = Route.useSearch();
+    const { hasPermissions } = usePermissions();
     const { t } = useLingui();
     const { form, submitHandler, entity, isPending, creatingNewEntity, canChangePool } = useStoreDetail(
         params.id,
     );
-    const { canEdit: canEditColors, isAvailable: colorsAvailable } = useChannelColors();
+    const { canEdit: canEditColors, isAvailable: colorsAvailable } = useStoreColors();
     const availableLanguageCodes = form.watch('availableLanguageCodes');
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>
-                {creatingNewEntity ? (
-                    <Trans>New store</Trans>
-                ) : (
-                    <ChannelCodeLabel code={entity?.code ?? ''} />
-                )}
+                {creatingNewEntity ? <Trans>New store</Trans> : <StoreCodeLabel code={entity?.code ?? ''} />}
             </PageTitle>
-            <PageActionBar>
+            <PageActionBar dropdownMenuItems={isMobile ? [{ component: StoreListMenuItem }] : undefined}>
+                <ActionBarItem itemId="store-list">
+                    <Button variant="outline" render={<Link to="/stores" search={{ list: true }} />}>
+                        <Trans>Store list</Trans>
+                    </Button>
+                </ActionBarItem>
                 <ActionBarItem
                     itemId="save-button"
                     requiresPermission={creatingNewEntity ? ['CreateStore'] : ['UpdateStore']}
@@ -96,21 +116,36 @@ function StoreDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                <PageBlock column="main" blockId="main-form">
+                <PageBlock
+                    column="main"
+                    blockId="main-form"
+                    description={
+                        creatingNewEntity ? (
+                            <Trans>
+                                Create a Store for separate orders and teams. For a new web shop, app or till
+                                that shares them, add a sales channel to the existing Store.
+                            </Trans>
+                        ) : undefined
+                    }
+                >
                     <DetailFormGrid>
                         <FormFieldWrapper
                             control={form.control}
                             name="code"
                             label={<Trans>Code</Trans>}
-                            render={({ field }) => (
-                                <Input {...field} disabled={entity?.code === DEFAULT_CHANNEL_CODE} />
-                            )}
+                            render={({ field }) => <Input {...field} />}
                         />
                         <FormFieldWrapper
                             control={form.control}
                             name="token"
                             label={<Trans>Token</Trans>}
-                            description={<Trans>The token of the Store's default sales channel.</Trans>}
+                            description={
+                                creatingNewEntity ? (
+                                    <Trans>The token of the Store's default sales channel.</Trans>
+                                ) : (
+                                    <Trans>Leave blank to keep the default sales channel's token.</Trans>
+                                )
+                            }
                             render={({ field }) => <Input {...field} />}
                         />
                         <FormFieldWrapper
@@ -137,7 +172,10 @@ function StoreDetailPage() {
                                 label={<Trans>Customer pool</Trans>}
                                 description={
                                     creatingNewEntity ? (
-                                        <Trans>Defaults to the default pool.</Trans>
+                                        <Trans>
+                                            Stores in the same pool share customer accounts. Leave blank for
+                                            the default pool or choose a separate pool before taking orders.
+                                        </Trans>
                                     ) : undefined
                                 }
                                 render={({ field }) => (
@@ -147,16 +185,27 @@ function StoreDetailPage() {
                                     />
                                 )}
                             />
+                        ) : creatingNewEntity ? (
+                            <p className="text-sm text-foreground-secondary">
+                                <Trans>Customers share accounts with Stores in the default pool.</Trans>
+                            </p>
                         ) : null}
                         <FormFieldWrapper
                             control={form.control}
                             name="globalCatalog"
                             label={<Trans>Global catalog</Trans>}
                             description={
-                                <Trans>
-                                    Whether the Store sells every global product and collection, or only those
-                                    listed in it.
-                                </Trans>
+                                form.watch('globalCatalog') === 'ALL' ? (
+                                    <Trans>
+                                        Includes current and future global products and collections
+                                        automatically. Items paused in this Store stay paused.
+                                    </Trans>
+                                ) : (
+                                    <Trans>
+                                        Only listed global products and collections are included. New imports
+                                        also need a listing in this Store.
+                                    </Trans>
+                                )
                             }
                             render={({ field }) => (
                                 <EnumSelect
@@ -239,7 +288,23 @@ function StoreDetailPage() {
                         </DetailFormGrid>
                     </PageBlock>
                 ) : null}
-                <PageBlock column="main" blockId="store-stock" title={<Trans>Stock</Trans>}>
+                <PageBlock
+                    column="main"
+                    blockId="store-stock"
+                    title={<Trans>Stock</Trans>}
+                    description={
+                        hasPermissions(['ReadStockLocation']) ? (
+                            <Trans>
+                                After saving, assign a shared location or create one for this Store in{' '}
+                                <TextLink render={<Link to="/stock-locations" />}>Stock locations</TextLink>.
+                            </Trans>
+                        ) : (
+                            <Trans>
+                                Ask a Store administrator to assign shared or separate stock locations.
+                            </Trans>
+                        )
+                    }
+                >
                     <DetailFormGrid>
                         <FormFieldWrapper
                             control={form.control}
@@ -274,21 +339,38 @@ function StoreDetailPage() {
                 {entity ? (
                     <>
                         <PageBlock column="main" blockId="store-markets" title={<Trans>Markets</Trans>}>
-                            <StoreMarketsTable storeId={entity.id} />
+                            <StoreMarketsTable
+                                storeId={entity.id}
+                                defaultMarketId={entity.defaultMarket.id}
+                                variantId={variantId}
+                            />
                         </PageBlock>
                         <PageBlock
                             column="main"
                             blockId="store-sales-channels"
                             title={<Trans>Sales channels</Trans>}
+                            description={
+                                <Trans>
+                                    Connect a web shop, app or till that shares this Store's orders and team.
+                                </Trans>
+                            }
                         >
-                            <StoreSalesChannelsTable storeId={entity.id} />
+                            <StoreSalesChannelsTable
+                                storeId={entity.id}
+                                defaultMarket={entity.defaultMarket}
+                                variantId={variantId}
+                            />
                         </PageBlock>
                         <PageBlock
                             column="side"
                             blockId="store-default-market"
                             title={<Trans>Default market</Trans>}
                         >
-                            <StoreDefaultMarket market={entity.defaultMarket} />
+                            <StoreDefaultMarket
+                                storeId={entity.id}
+                                market={entity.defaultMarket}
+                                variantId={variantId}
+                            />
                         </PageBlock>
                     </>
                 ) : null}
@@ -299,7 +381,7 @@ function StoreDetailPage() {
                         title={<Trans>Appearance</Trans>}
                         description={<Trans>Choose the shared marker color used for this Store.</Trans>}
                     >
-                        <ChannelColorPicker channelId={entity.id} />
+                        <StoreColorPicker storeId={entity.id} />
                     </PageBlock>
                 ) : null}
             </PageLayout>

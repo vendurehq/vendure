@@ -8,11 +8,13 @@ import {
     useRouterState,
 } from '@tanstack/react-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
+
 import { removeBootSplash } from '../../../app/boot-splash.js';
 import { ErrorPage } from '../../components/shared/error-page.js';
 import { ErrorState } from '../../components/ui/state-views.js';
 import { AUTHENTICATED_ROUTE_PREFIX } from '../../constants.js';
 import { useDashboardExtensions } from '../extension-api/use-dashboard-extensions.js';
+
 import { extensionRoutes } from './page-api.js';
 
 /**

@@ -59,7 +59,7 @@ export function StorePickerDialog({
     onConfirm,
 }: Readonly<StorePickerDialogProps>) {
     const { t } = useLingui();
-    const defaultStoreLabel = t`Default channel`;
+    const defaultStoreLabel = t`Default store`;
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedStoreIds, setSelectedStoreIds] = useState<string[]>([]);
     const debouncedSearch = useDebounce(searchTerm.trim(), SEARCH_DEBOUNCE_MS);

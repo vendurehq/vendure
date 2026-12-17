@@ -1,9 +1,10 @@
 type Query {
     """
     Lists the Stores the active administrator holds any permission in: every Store for an
-    administrator with a global role assignment. A Seller assignment covers no Store. Since 4.0.0
+    administrator with a global role assignment. A Seller assignment covers no Store. With a
+    poolId, only those of them whose customers come from that CustomerPool. Since 4.0.0
     """
-    stores(options: StoreListOptions): StoreList!
+    stores(poolId: ID, options: StoreListOptions): StoreList!
     "A Store the active administrator holds any permission in. Since 4.0.0"
     store(id: ID!): Store
     """
@@ -52,8 +53,7 @@ input StoreListOptions
 
 """
 The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
-request names one. While Channel exists, a context in the default Store is global, so a global
-scope also has the default Store, its default Market and its default SalesChannel.
+request names one. A global scope has no Store.
 
 @since 4.0.0
 """
@@ -63,7 +63,10 @@ type ActiveScope {
     store: Store
     "The Market of the request: the one its Market header names, or the Store's default"
     market: Market
-    "The SalesChannel of the request: the Store's default SalesChannel in the Admin API"
+    """
+    The SalesChannel of the request: the Store's default SalesChannel in the Admin API. Needs
+    ReadSettings or ReadSalesChannel in its Store, since a SalesChannel carries its token.
+    """
     salesChannel: SalesChannel
     seller: Seller
 }
@@ -95,7 +98,7 @@ input CreateStoreInput {
 
 input UpdateStoreInput {
     id: ID!
-    "Also the code of the Store's default Market and SalesChannel"
+    "The Store's own code. The codes of its Markets and SalesChannels are not changed."
     code: String
     "The token of the Store's default SalesChannel"
     token: String
@@ -106,4 +109,12 @@ input UpdateStoreInput {
     globalCatalog: StoreGlobalCatalog
     trackInventory: Boolean
     outOfStockThreshold: Int
+}
+
+"Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0"
+enum StoreGlobalCatalog {
+    "Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale."
+    ALL
+    "Only those with a row in the Store."
+    SELECTED
 }

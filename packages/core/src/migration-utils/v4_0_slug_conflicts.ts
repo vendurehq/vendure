@@ -1,9 +1,9 @@
 /* eslint-disable no-console */
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { QueryRunner } from 'typeorm';
 
 import { getDataSource } from '../connection/get-data-source';
 
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { escTable, qualifiedTableName } from './v4_0_role_assignments';
 import { findCatalogAssignmentTable } from './v4_0_stores_catalog';
 import { CatalogEntity } from './v4_0_stores_catalog_rows';
@@ -65,12 +65,20 @@ export interface SlugConflict {
  */
 export async function findSlugConflicts(queryRunner: QueryRunner): Promise<SlugConflict[]> {
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
+    // The Store of the default Channel has its id and code, and stays once the v3 table is gone
+    const codeTable = (await queryRunner.hasTable(qualifiedTableName(queryRunner, 'channel')))
+        ? 'channel'
+        : 'store';
     const defaultRows: Array<{ id: string | number }> = await queryRunner.query(
-        `SELECT ${esc('id')} FROM ${escTable(queryRunner, qualifiedTableName(queryRunner, 'channel'))}
-         WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+        `SELECT ${esc('id')} FROM ${escTable(queryRunner, qualifiedTableName(queryRunner, codeTable))}
+         WHERE ${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'`,
     );
     if (!defaultRows.length) {
-        return [];
+        // Without it every slug would look free, so say so rather than report no conflicts
+        throw new Error(
+            `findSlugConflicts: the ${codeTable} table has no row with the code ${V3_DEFAULT_CHANNEL_CODE}, ` +
+                'the code of the default Channel of a v3 database and of its Store. Was it renamed?',
+        );
     }
     const defaultChannelId = String(defaultRows[0].id);
     const tables: SlugTable[] = [
@@ -117,8 +125,9 @@ async function readSlugRows(
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
     // Tables with the entityPrefix and, on Postgres, the schema of the connection options
     const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
-    // Each Store has the id of its Channel, so a Store id finds the Channel's code
+    // Each Store has the id and code of its Channel
     const scopeId = esc(assignments.scopeIdColumn);
+    const codeTable = assignments.scopeIdColumn === 'channelId' ? 'channel' : 'store';
     const notDeleted = softDelete ? `AND b.${esc('deletedAt')} IS NULL` : '';
     const owner = (await queryRunner.hasColumn(qualifiedTableName(queryRunner, base), 'ownerStoreId'))
         ? `b.${esc('ownerStoreId')} AS ${esc('ownerStoreId')}, b.${esc('ownerSellerId')} AS ${esc('ownerSellerId')},`
@@ -131,7 +140,7 @@ async function readSlugRows(
          INNER JOIN ${tbl(base)} b ON b.${esc('id')} = t.${esc('baseId')}
          ${joinSharedSlugs(queryRunner, base)}
          INNER JOIN ${escTable(queryRunner, assignments.table)} j ON j.${esc(`${base}Id`)} = b.${esc('id')}
-         INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = j.${scopeId}
+         INNER JOIN ${tbl(codeTable)} c ON c.${esc('id')} = j.${scopeId}
          WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
     );
 }
@@ -155,10 +164,10 @@ async function readImplicitSlugRows(
     const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
     const notDeleted = softDelete ? `AND b.${esc('deletedAt')} IS NULL` : '';
     const [query, parameters] = queryRunner.connection.driver.escapeQueryWithParameters(
-        `SELECT b.${esc('id')} AS ${esc('id')}, c.${esc('id')} AS ${esc('channelId')},
+        `SELECT b.${esc('id')} AS ${esc('id')}, s.${esc('id')} AS ${esc('channelId')},
                 b.${esc('ownerStoreId')} AS ${esc('ownerStoreId')},
                 b.${esc('ownerSellerId')} AS ${esc('ownerSellerId')},
-                c.${esc('code')} AS ${esc('channelCode')},
+                s.${esc('code')} AS ${esc('channelCode')},
                 t.${esc('languageCode')} AS ${esc('languageCode')}, t.${esc('slug')} AS ${esc('slug')}
          FROM ${tbl(`${base}_translation`)} t
          INNER JOIN ${tbl(base)} b ON b.${esc('id')} = t.${esc('baseId')}
@@ -166,11 +175,9 @@ async function readImplicitSlugRows(
          INNER JOIN ${tbl('store')} s ON s.${esc('id')} = b.${esc('ownerStoreId')}
              OR (b.${esc('ownerStoreId')} IS NULL AND b.${esc('ownerSellerId')} IS NULL
                  AND s.${esc('globalCatalog')} = :all)
-         INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = s.${esc('id')}
          WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
         { all: 'ALL' },
     );
-    // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists, so the join to channel gives its code.
     return queryRunner.query(query, parameters);
 }
 
@@ -201,7 +208,7 @@ function findConflictsInRows(
 ): SlugConflict[] {
     const inDefault = (r: SlugRow) => String(r.channelId) === defaultChannelId;
     const isGlobal = (r: SlugRow) => r.ownerStoreId == null && r.ownerSellerId == null;
-    const codeOf = (r: SlugRow) => (inDefault(r) ? DEFAULT_CHANNEL_CODE : r.channelCode);
+    const codeOf = (r: SlugRow) => (inDefault(r) ? V3_DEFAULT_CHANNEL_CODE : r.channelCode);
     const inOtherChannel = new Set(rows.filter(r => !inDefault(r)).map(r => String(r.id)));
     const globalIds = new Set(rows.filter(isGlobal).map(r => String(r.id)));
 
@@ -209,7 +216,7 @@ function findConflictsInRows(
         const otherCodes = group.rows.filter(r => !inDefault(r)).map(codeOf);
         const channelCodes = otherCodes.length
             ? [...new Set(otherCodes)].sort((a, b) => a.localeCompare(b))
-            : [DEFAULT_CHANNEL_CODE];
+            : [V3_DEFAULT_CHANNEL_CODE];
         return { ...group, isGlobal: true, channelCodes };
     });
     const channelConflicts = groupRows(

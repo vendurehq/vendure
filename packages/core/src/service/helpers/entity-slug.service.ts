@@ -5,6 +5,7 @@ import { EntityMetadata, ObjectLiteral, Repository } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { getStoreAssignmentOf } from '../../entity/channel-assignment/channel-assignment-registry';
 
 import { SlugScope, SlugValidator } from './slug-validator/slug-validator';
 import { SlugService } from './slug.service';
@@ -88,14 +89,14 @@ export class EntitySlugService {
             isTranslationEntity,
             ownerRelationColumnName,
             ownerRelationPropertyName,
-            ownerIsChannelAware,
+            ownerIsStoreAssigned,
         } = this.findEntityWithField(entityName, fieldName);
 
-        // Translated slugs of channel-aware entities (Product, Collection) are unique per
+        // Translated slugs of store-aware entities (Product, Collection) are unique per
         // Store, so the suggestion must use the same scope as the SlugValidator.
         let storeScope: StoreScope | undefined;
         // The SlugValidator scopes through the `base` relation, which every core translation uses.
-        if (isTranslationEntity && ownerIsChannelAware && ownerRelationPropertyName === 'base') {
+        if (isTranslationEntity && ownerIsStoreAssigned && ownerRelationPropertyName === 'base') {
             const scope = await this.slugValidator.getScope(ctx, entityMetadata.target as any, entityId);
             if (scope !== 'global') {
                 storeScope = {
@@ -153,7 +154,7 @@ export class EntitySlugService {
         isTranslationEntity: boolean;
         ownerRelationColumnName?: string;
         ownerRelationPropertyName?: string;
-        ownerIsChannelAware?: boolean;
+        ownerIsStoreAssigned?: boolean;
     } {
         // First, try to find the base entity
         const entityMetadata = this.connection.rawConnection.entityMetadatas.find(
@@ -212,7 +213,7 @@ export class EntitySlugService {
                 isTranslationEntity: true,
                 ownerRelationColumnName: ownerColumnName,
                 ownerRelationPropertyName: ownerRelation?.propertyName,
-                ownerIsChannelAware: entityMetadata.relations.some(r => r.propertyName === 'channels'),
+                ownerIsStoreAssigned: !!getStoreAssignmentOf(entityMetadata.target as Type<any>),
             };
         }
 

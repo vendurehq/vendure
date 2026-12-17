@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Editor } from '@tiptap/react';
 import { MoreHorizontalIcon, MoreVerticalIcon } from 'lucide-react';
+
 import { Button } from '../../ui/button.js';
 import {
     DropdownMenu,
@@ -9,6 +10,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '../../ui/dropdown-menu.js';
+
 import { useTableControlsPosition } from './use-table-controls-position.js';
 
 export interface TableEditIconsProps {
@@ -79,7 +81,7 @@ export function TableEditIcons({ editor, disabled }: Readonly<TableEditIconsProp
                             <DropdownMenuItem
                                 onClick={() => editor.chain().focus().deleteColumn().run()}
                                 disabled={!editor.can().deleteColumn()}
-                                className="text-destructive focus:text-destructive"
+                                variant="destructive"
                             >
                                 <Trans>Delete column</Trans>
                             </DropdownMenuItem>
@@ -132,7 +134,7 @@ export function TableEditIcons({ editor, disabled }: Readonly<TableEditIconsProp
                             <DropdownMenuItem
                                 onClick={() => editor.chain().focus().deleteRow().run()}
                                 disabled={!editor.can().deleteRow()}
-                                className="text-destructive focus:text-destructive"
+                                variant="destructive"
                             >
                                 <Trans>Delete row</Trans>
                             </DropdownMenuItem>

@@ -10,6 +10,7 @@ import {
     PaginatedListRefresherRegisterFn,
     RowAction,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { getScopeTargetKey } from '@/vdb/utils/scope.js';
@@ -19,7 +20,6 @@ import { ColumnFiltersState, SortingState, Table } from '@tanstack/react-table';
 import { TableOptions } from '@tanstack/table-core';
 import { useEffect, useMemo } from 'react';
 
-import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
 import {
     FullWidthPageBlock,
     InlineDropdownItem,
@@ -381,7 +381,7 @@ export interface ListPageProps<
      * Bulk actions are actions that can be applied to one or more table rows, and include things like
      *
      * - Deleting the rows
-     * - Assigning the rows to another channel
+     * - Listing the rows in another Store
      * - Bulk editing some aspect of the rows
      *
      * See the {@link BulkAction} docs for an example of how to build the component.
@@ -394,11 +394,11 @@ export interface ListPageProps<
      *   title="Products"
      *   bulkActions={[
      *     {
-     *       component: AssignProductsToChannelBulkAction,
+     *       component: ListProductsInStoreBulkAction,
      *       order: 100,
      *     },
      *     {
-     *       component: RemoveProductsFromChannelBulkAction,
+     *       component: UnlistProductsFromStoreBulkAction,
      *       order: 200,
      *     },
      *     {

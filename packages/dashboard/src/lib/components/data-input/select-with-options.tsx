@@ -16,6 +16,7 @@ import {
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Trans } from '@lingui/react/macro';
 import React from 'react';
+
 import { MultiSelect } from '../shared/multi-select.js';
 
 export interface SelectWithOptionsProps extends Omit<DashboardFormComponentProps, 'fieldDef'> {

@@ -1,5 +1,7 @@
 // this file relies on defintions that are only available at runtime, therefore we still use gql here.
 
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     assertFound,
     Asset,
@@ -34,9 +36,6 @@ import { firstValueFrom } from 'rxjs';
 import { Repository } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { TestPlugin1636_1664 } from './fixtures/test-plugins/issue-1636-1664/issue-1636-1664-plugin';
 import { PluginIssue2453 } from './fixtures/test-plugins/issue-2453/plugin-issue2453';
@@ -49,7 +48,6 @@ const entitiesWithCustomFields: Array<keyof CustomFields> = [
     'Address',
     'Administrator',
     'Asset',
-    'Channel',
     'Collection',
     'Customer',
     'CustomerGroup',
@@ -69,6 +67,7 @@ const entitiesWithCustomFields: Array<keyof CustomFields> = [
     'Role',
     'Seller',
     'ShippingMethod',
+    'Store',
     'TaxCategory',
     'TaxRate',
     'User',
@@ -291,7 +290,7 @@ describe('Custom field relations', () => {
             assertTranslatableCustomFieldValues(createProduct);
         });
 
-        it('translatable entities get translated on findOneInChannel', async () => {
+        it('translatable entities get translated when found by id', async () => {
             const { product } = await adminClient.query(gql`
                 query {
                     product(id: "${productId}") { ${productCustomFieldRelationsSelection} }
@@ -1074,16 +1073,14 @@ describe('Custom field relations', () => {
 
         describe('OrderLine entity', () => {
             it('shop addItemToOrder', async () => {
-                const { addItemToOrder } = await shopClient.query(
-                    gql`mutation {
+                const { addItemToOrder } = await shopClient.query(gql`mutation {
                         addItemToOrder(productVariantId: "T_1", quantity: 1, customFields: { singleId: "T_1", multiIds: ["T_1", "T_2"] }) {
                             ... on Order {
                                 id
                                 ${customFieldsSelection}
                             }
                         }
-                    }`,
-                );
+                    }`);
 
                 assertCustomFieldIds(addItemToOrder.customFields, 'T_1', ['T_1', 'T_2']);
             });
@@ -1849,7 +1846,7 @@ describe('Custom field relations', () => {
             });
 
             // https://github.com/vendurehq/vendure/issues/1636
-            it('calling TransactionalConnection.findOneInChannel() returns custom field relations', async () => {
+            it('loading an entity by id with the TransactionalConnection returns custom field relations', async () => {
                 TestPlugin1636_1664.testResolverSpy.mockReset();
                 await shopClient.query(gql`
                     query {

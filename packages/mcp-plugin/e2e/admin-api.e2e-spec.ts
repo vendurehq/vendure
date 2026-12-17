@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     Administrator,
     ConfigService,
@@ -8,11 +9,10 @@ import {
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment } from '@vendure/testing';
+import { E2E_DEFAULT_SALES_CHANNEL_TOKEN, createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { MCP_TOOL_TOGGLES_STORE_KEY } from '../src/constants';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';
 import { McpToolCallLog } from '../src/entities/mcp-tool-call-log.entity';
@@ -78,10 +78,10 @@ describe('MCP admin API', () => {
     let updateOnlyToken: string;
     let globalUpdateOnlyToken: string;
     let settingsOnlyToken: string;
-    let defaultChannelGqlId: string;
+    let defaultStoreGqlId: string;
 
     /**
-     * Runs a GraphQL request against the admin API as the given token. Pass `channelToken` to
+     * Runs a GraphQL request against the admin API as the given token. Pass `salesChannelToken` to
      * run it on a channel other than the default one, the way the dashboard does when its
      * channel selector is on another channel.
      */
@@ -89,14 +89,14 @@ describe('MCP admin API', () => {
         token: string,
         query: string,
         variables: Record<string, unknown> = {},
-        channelToken?: string,
+        salesChannelToken?: string,
     ): Promise<GraphQLResponse<T>> {
         const response = await fetch(adminApiUrl(), {
             method: 'POST',
             headers: {
                 'content-type': 'application/json',
                 Authorization: `Bearer ${token}`,
-                ...(channelToken ? { 'vendure-token': channelToken } : {}),
+                ...(salesChannelToken ? { 'vendure-sales-channel-token': salesChannelToken } : {}),
             },
             body: JSON.stringify({ query, variables }),
         });
@@ -104,7 +104,7 @@ describe('MCP admin API', () => {
     }
 
     /**
-     * Inserts a tool-call log row, defaulting to the active channel. Pass `channelId` to
+     * Inserts a tool-call log row, defaulting to the active store. Pass `channelId` to
      * plant a row on another channel (isolation tests). Optionally backdates createdAt.
      */
     async function insertLog(fields: {
@@ -121,7 +121,7 @@ describe('MCP admin API', () => {
                 actorType: 'admin',
                 status: fields.status,
                 durationMs: fields.durationMs,
-                channelId: fields.channelId ?? adminCtx.channelId,
+                channelId: fields.channelId ?? adminCtx.storeId,
             }),
         );
         if (fields.ageMs) {
@@ -148,9 +148,9 @@ describe('MCP admin API', () => {
                 }
             }
         `);
-        defaultChannelGqlId = activeScope.store.id;
+        defaultStoreGqlId = activeScope.store.id;
 
-        const adminApi = { adminClient, adminApiUrl: adminApiUrl(), channelId: defaultChannelGqlId };
+        const adminApi = { adminClient, adminApiUrl: adminApiUrl(), storeId: defaultStoreGqlId };
         readOnlyToken = await provisionAdmin(adminApi, 'mcp-read-only', ['ReadMcpServer']);
         updateOnlyToken = await provisionAdmin(adminApi, 'mcp-update-only', ['UpdateMcpServer']);
         globalUpdateOnlyToken = await provisionAdmin(
@@ -523,8 +523,10 @@ describe('MCP admin API', () => {
                 },
             );
             expect(directSettingsWrite.data?.setSettingsStoreValue?.result).toBe(false);
+            // The field is global, so a Store role assignment cannot write it, before the readonly
+            // check is reached
             expect(directSettingsWrite.data?.setSettingsStoreValue?.error).toBe(
-                'Cannot modify readonly settings store field via API',
+                'Insufficient permissions to set settings store value',
             );
 
             // Store-scoped UpdateMcpServer still covers Store-scoped MCP mutations.
@@ -1016,7 +1018,7 @@ describe('MCP admin API', () => {
             expect(channelIds).not.toContain(FOREIGN_CHANNEL_ID);
         });
 
-        it('removeExpiredMcpToolCallLogs prunes only the active channel (F4)', async () => {
+        it('removeExpiredMcpToolCallLogs prunes only the active store (F4)', async () => {
             const result = await adminGraphQL<{ removeExpiredMcpToolCallLogs: number }>(
                 superAdminToken,
                 REMOVE_EXPIRED_LOGS,
@@ -1170,7 +1172,7 @@ describe('MCP admin API', () => {
                 issuer: getIssuer(),
                 superAdminToken,
                 clientName,
-                channelToken: secondChannelToken,
+                salesChannelToken: secondChannelToken,
             });
 
             // One real tool call, so there is a log row whose channel came from the grant.
@@ -1229,7 +1231,7 @@ describe('MCP admin API', () => {
                 issuer: getIssuer(),
                 superAdminToken,
                 clientName: `store-bound-non-global-${Math.random().toString(36).slice(2)}`,
-                channelToken: secondChannelToken,
+                salesChannelToken: secondChannelToken,
             });
             const oauthService = server.app.get(McpOauthService);
             const authenticated = await oauthService.authenticateBearerToken(storeFlow.access_token, 'admin');
@@ -1260,7 +1262,7 @@ describe('MCP admin API', () => {
             );
             const sellerId: string = createSeller.id;
 
-            const adminApi = { adminClient, adminApiUrl: adminApiUrl(), channelId: defaultChannelGqlId };
+            const adminApi = { adminClient, adminApiUrl: adminApiUrl(), storeId: defaultStoreGqlId };
             sellerAdminToken = await provisionAdmin(
                 adminApi,
                 'mcp-seller-admin',
@@ -1454,7 +1456,7 @@ describe('MCP admin API', () => {
                     actorType: 'customer',
                     status: 'success',
                     durationMs: 5,
-                    channelId: adminCtx.channelId,
+                    channelId: adminCtx.storeId,
                 }),
             );
             await repo.save(
@@ -1464,7 +1466,7 @@ describe('MCP admin API', () => {
                     actorType: 'admin',
                     status: 'success',
                     durationMs: 5,
-                    channelId: adminCtx.channelId,
+                    channelId: adminCtx.storeId,
                 }),
             );
             await repo.save(
@@ -1474,16 +1476,20 @@ describe('MCP admin API', () => {
                     actorType: 'anonymous',
                     status: 'success',
                     durationMs: 5,
-                    channelId: adminCtx.channelId,
+                    channelId: adminCtx.storeId,
                 }),
             );
         });
 
         /** The three planted rows, keyed by tool name. */
         async function actorRows() {
-            const result = await adminGraphQL(superAdminToken, MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY, {
-                options: { take: 100, filter: { toolName: { in: ACTOR_TOOL_NAMES } } },
-            });
+            // The rows are in the default Store, so the request names it
+            const result = await adminGraphQL(
+                superAdminToken,
+                MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY,
+                { options: { take: 100, filter: { toolName: { in: ACTOR_TOOL_NAMES } } } },
+                E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+            );
             expect(result.errors).toBeUndefined();
             const items = result.data.mcpToolCallLogs.items as Array<{
                 toolName: string;

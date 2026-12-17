@@ -6,8 +6,8 @@ import { AutoIncrementIdStrategy } from '../config/entity/auto-increment-id-stra
 import { initializeDataSource } from '../connection/initialize-data-source';
 import { coreEntitiesMap } from '../entity/entities';
 import { setEntityIdStrategy } from '../entity/set-entity-id-strategy';
-import { SELLER_CHANNEL_TABLE } from '../service/helpers/store-mirror/seller-channel-record';
 
+import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import {
     classifySellerChannel,
     convertSellerChannels,
@@ -413,6 +413,13 @@ describe('convertSellerChannels() edge cases', () => {
             await qr.query(`INSERT INTO "customer_pool" ("id", "code") VALUES (1, 'default')`);
             await qr.query(
                 `INSERT INTO "seller" ("id", "name") VALUES (1, 'Default'), (2, 'Seller A'), (3, 'Seller B')`,
+            );
+            // The v3 channel table: no entity maps it any more
+            await qr.query(
+                `CREATE TABLE "channel" ("id" integer PRIMARY KEY NOT NULL, "code" varchar NOT NULL,
+                 "token" varchar NOT NULL, "defaultLanguageCode" varchar NOT NULL,
+                 "defaultCurrencyCode" varchar NOT NULL, "pricesIncludeTax" boolean NOT NULL,
+                 "sellerId" integer)`,
             );
             await qr.query(
                 `INSERT INTO "channel" ("id", "code", "token", "defaultLanguageCode", "defaultCurrencyCode",

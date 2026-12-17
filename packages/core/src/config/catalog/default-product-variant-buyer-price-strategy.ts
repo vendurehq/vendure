@@ -30,7 +30,6 @@ import type { ProductPriceApplicator } from '../../service/helpers/product-price
 import type { BuyerTargetService } from '../../service/services/buyer-target.service';
 
 import type { BuyerTargetKey } from './buyer-target-strategy';
-
 import {
     Buyer,
     ProductVariantBuyerPriceArgs,
@@ -133,6 +132,12 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
         if (!resolved) {
             return undefined;
         }
+        const { priceListId, priceListCode } = resolved;
+        // A new Market price in a buyer price preview has no list yet.
+        const appliedPriceList =
+            priceListId != null && priceListCode != null
+                ? { id: priceListId, code: priceListCode }
+                : undefined;
         const { price, priceIncludesTax } = await this.productPriceApplicator.calculateResolvedPrice(
             ctx,
             productVariant,
@@ -143,7 +148,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
         return {
             price,
             priceIncludesTax,
-            metadata: { appliedPriceList: { id: resolved.priceListId, code: resolved.priceListCode } },
+            metadata: appliedPriceList ? { appliedPriceList } : undefined,
         };
     }
 

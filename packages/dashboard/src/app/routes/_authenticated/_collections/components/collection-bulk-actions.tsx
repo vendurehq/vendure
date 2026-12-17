@@ -1,7 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { EyeOffIcon, FolderTree, StoreIcon } from 'lucide-react';
-import { useState } from 'react';
-
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
 import { ListInStoreBulkAction } from '@/vdb/components/shared/list-in-store-bulk-action.js';
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
@@ -10,9 +6,14 @@ import { setCollectionsStoreListingDocument } from '@/vdb/graphql/store-listings
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans } from '@lingui/react/macro';
+import { useQueryClient } from '@tanstack/react-query';
+import { EyeOffIcon, FolderTree, StoreIcon } from 'lucide-react';
+import { useState } from 'react';
+
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { DuplicateBulkAction } from '../../../../common/duplicate-bulk-action.js';
 import { deleteCollectionsDocument } from '../collections.graphql.js';
+
 import { MoveCollectionsDialog } from './move-collections-dialog.js';
 
 export const ListCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {

@@ -124,8 +124,9 @@ export const ACTIVE_ORDER_INPUT_FIELD_NAME = 'activeOrderInput';
  * @since 1.9.0
  * @docsCategory orders
  */
-export interface ActiveOrderStrategy<InputType extends Record<string, any> | void = void>
-    extends InjectableStrategy {
+export interface ActiveOrderStrategy<
+    InputType extends Record<string, any> | void = void,
+> extends InjectableStrategy {
     /**
      * @description
      * The name of the strategy, e.g. "orderByToken", which will also be used as the

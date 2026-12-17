@@ -8,7 +8,7 @@ Vendure provides a pluggable search architecture that decouples the search exper
 
 ## The search index
 
-The search index is a flattened representation of your catalog. Each entry combines data that would normally be spread across multiple entities — product name, description, variant SKU, price range, facet values, collection memberships, and channel assignments — into a single searchable record.
+The search index is a flattened representation of your catalog. Each entry combines data that would normally be spread across multiple entities — product name, description, variant SKU, price range, facet values, collection memberships, and Store assignments — into a single searchable record.
 
 This denormalization is what makes search fast: instead of joining multiple tables at query time, the search system reads from a pre-computed index that already contains everything needed to render search results.
 

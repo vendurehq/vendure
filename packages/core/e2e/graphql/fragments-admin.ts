@@ -87,10 +87,6 @@ export const productVariantFragment = graphql(
                 languageCode
                 name
             }
-            channels {
-                id
-                code
-            }
         }
     `,
     [assetFragment],
@@ -134,10 +130,6 @@ export const productWithVariantsFragment = graphql(
                     id
                     name
                 }
-            }
-            channels {
-                id
-                code
             }
         }
     `,
@@ -634,10 +626,12 @@ export const currentUserFragment = graphql(`
     fragment CurrentUser on CurrentUser {
         id
         identifier
-        channels {
-            code
-            token
-            permissions
+        scopes {
+            global
+            stores {
+                storeId
+                permissions
+            }
         }
     }
 `);

@@ -12,20 +12,24 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { api } from '@/vdb/graphql/api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Save, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
-import { createProductVariantsDocument } from '../products.graphql.js';
+
 import { OptionGroup, partitionVariantCombinations } from '../utils/variant-combinations.js';
+
 import {
     buildCreateVariantInput,
+    formatVariantOptionNames,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantDraftReset,
+    VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
 } from './variant-generation-fields.js';
@@ -106,7 +110,7 @@ function GenerateMissingVariantsForm({
     onSuccess: () => void;
 }>) {
     const { t } = useLingui();
-    const { defaultLanguageCode, currencyCode } = useVariantGenerationDefaults();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults(productId);
 
     const { existing, missing } = useMemo(
         () =>
@@ -128,10 +132,11 @@ function GenerateMissingVariantsForm({
     });
 
     const createVariantsMutation = useMutation({
-        mutationFn: api.mutate(createProductVariantsDocument),
+        mutationFn: pricing.createVariants,
     });
 
     const handleCreate = form.handleSubmit(async formValues => {
+        if (!pricing.canCreate || createVariantsMutation.isPending) return;
         const variantsToCreate = missing
             .filter(v => formValues.variants[v.id]?.enabled)
             .map(v =>
@@ -139,6 +144,7 @@ function GenerateMissingVariantsForm({
                     productId,
                     productName,
                     languageCode: defaultLanguageCode,
+                    pricing,
                 }),
             );
 
@@ -150,13 +156,16 @@ function GenerateMissingVariantsForm({
             onSuccess();
         } catch (error) {
             toast.error(t`Failed to create variants`, {
-                description: error instanceof Error ? error.message : t`Unknown error`,
+                description:
+                    getUserFacingErrorMessage(error) ?? t`Check the SKUs, prices and stock, then try again.`,
             });
         }
     });
 
     const watchedVariants = useWatch({ control: form.control, name: 'variants' });
     const enabledCount = missing.filter(v => watchedVariants?.[v.id]?.enabled).length;
+    // Existing rows span all three value columns even when there is no stock field.
+    const priceColSpan = pricing.sendsStock ? 1 : 2;
 
     if (missing.length === 0) {
         return (
@@ -172,38 +181,45 @@ function GenerateMissingVariantsForm({
     return (
         <Form {...form}>
             <div className="space-y-4">
+                <VariantPriceCurrencyPicker pricing={pricing} />
                 {/* Cap the table height so a large grid (e.g. 3 groups × 5 options = 125 rows)
                     scrolls internally and the footer's Create button stays on screen. */}
                 <div className="max-h-[60vh] overflow-y-auto rounded-md border border-border">
                     <Table>
                         <TableHeader className="sticky top-0 z-10 bg-background">
                             <TableRow>
-                                <TableHead className="w-12" />
+                                <TableHead className="w-12">
+                                    <span className="sr-only">
+                                        <Trans>Select product variants</Trans>
+                                    </span>
+                                </TableHead>
                                 <TableHead className="w-[28%]">
                                     <Trans>Variant</Trans>
                                 </TableHead>
                                 <TableHead>
                                     <Trans>SKU</Trans>
                                 </TableHead>
-                                <TableHead>
+                                <TableHead colSpan={priceColSpan}>
                                     <Trans>Price</Trans>
                                 </TableHead>
-                                <TableHead className="w-[130px]">
-                                    <Trans>Stock on Hand</Trans>
-                                </TableHead>
+                                {pricing.sendsStock && (
+                                    <TableHead className="w-[130px]">
+                                        <Trans>Stock on Hand</Trans>
+                                    </TableHead>
+                                )}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {existing.map(variant => (
                                 <TableRow
                                     key={variant.id}
-                                    className="text-muted-foreground opacity-60"
+                                    className="text-muted-foreground"
                                     data-testid="existing-variant-row"
                                 >
                                     {/* No checkbox: existing combinations are not selectable or editable. */}
                                     <TableCell />
                                     <TableCell className="font-medium">
-                                        {variant.optionNames.join(' / ')}
+                                        {formatVariantOptionNames(variant)}
                                     </TableCell>
                                     <TableCell colSpan={3}>
                                         <Badge variant="outline" data-testid="variant-exists-label">
@@ -212,30 +228,35 @@ function GenerateMissingVariantsForm({
                                     </TableCell>
                                 </TableRow>
                             ))}
-                            {missing.map(variant => (
-                                <TableRow key={variant.id} data-testid="missing-variant-row">
-                                    <TableCell>
-                                        <Controller
+                            {missing.map(variant => {
+                                const variantName = formatVariantOptionNames(variant);
+                                return (
+                                    <TableRow key={variant.id} data-testid="missing-variant-row">
+                                        <TableCell>
+                                            <Controller
+                                                control={form.control}
+                                                name={`variants.${variant.id}.enabled`}
+                                                render={({ field }) => (
+                                                    <Checkbox
+                                                        aria-label={variantName}
+                                                        checked={field.value}
+                                                        onCheckedChange={field.onChange}
+                                                    />
+                                                )}
+                                            />
+                                        </TableCell>
+                                        <TableCell className="font-medium">{variantName}</TableCell>
+                                        <VariantGenerationFieldCells
                                             control={form.control}
-                                            name={`variants.${variant.id}.enabled`}
-                                            render={({ field }) => (
-                                                <Checkbox
-                                                    checked={field.value}
-                                                    onCheckedChange={field.onChange}
-                                                />
-                                            )}
+                                            variantId={variant.id}
+                                            variantName={variantName}
+                                            currency={currencyCode}
+                                            showStock={pricing.sendsStock}
+                                            priceColSpan={priceColSpan}
                                         />
-                                    </TableCell>
-                                    <TableCell className="font-medium">
-                                        {variant.optionNames.join(' / ')}
-                                    </TableCell>
-                                    <VariantGenerationFieldCells
-                                        control={form.control}
-                                        variantId={variant.id}
-                                        currency={currencyCode}
-                                    />
-                                </TableRow>
-                            ))}
+                                    </TableRow>
+                                );
+                            })}
                         </TableBody>
                     </Table>
                 </div>
@@ -244,7 +265,9 @@ function GenerateMissingVariantsForm({
                     <Button
                         type="button"
                         onClick={handleCreate}
-                        disabled={createVariantsMutation.isPending || enabledCount === 0}
+                        disabled={
+                            createVariantsMutation.isPending || enabledCount === 0 || !pricing.canCreate
+                        }
                         data-testid="create-missing-variants-btn"
                     >
                         <Save className="mr-2 h-4 w-4" />
@@ -258,6 +281,7 @@ function GenerateMissingVariantsForm({
                     </Button>
                 </DialogFooter>
             </div>
+            <VariantDraftReset pricing={pricing} />
         </Form>
     );
 }

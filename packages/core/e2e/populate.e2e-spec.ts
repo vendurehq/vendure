@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { CollectionStore, Listing, ProductStore, TransactionalConnection, User } from '@vendure/core';
 import { populate } from '@vendure/core/cli';
@@ -10,8 +12,6 @@ import {
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { InitialData } from '../src/index';
 
 import {
@@ -197,9 +197,11 @@ describe('populate() function', () => {
             expect(products.items.map(i => i.name).sort()).toEqual(['Model Hand']);
         });
 
+        // The Store also reads the global Assets, which an earlier block may have populated on a
+        // database which the blocks share
         it('populates assets', async () => {
             const { assets } = await adminClient.query(getAssetListDocument);
-            expect(assets.items.map(i => i.name).sort()).toEqual(['vincent-botta-736919-unsplash.jpg']);
+            expect(assets.items.map(i => i.name)).toContain('vincent-botta-736919-unsplash.jpg');
         });
 
         it('populates collections', async () => {
@@ -207,10 +209,11 @@ describe('populate() function', () => {
             expect(collections.items.map(i => i.name).sort()).toEqual(['Collection 2']);
         });
 
-        it('product also assigned to default channel', async () => {
+        // The Store owns what it populates, so the default Store does not list it
+        it('product is not listed in the default Store', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { products } = await adminClient.query(getProductListDocument);
-            expect(products.items.map(i => i.name).includes('Model Hand')).toBe(true);
+            expect(products.items.map(i => i.name)).not.toContain('Model Hand');
         });
     });
 

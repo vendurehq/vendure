@@ -1,6 +1,8 @@
 import { Button } from '@/vdb/components/ui/button.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
+
 import { HistoryNoteCheckbox } from './history-note-checkbox.js';
 
 interface HistoryNoteInputProps {
@@ -8,6 +10,7 @@ interface HistoryNoteInputProps {
 }
 
 export function HistoryNoteInput({ onAddNote }: Readonly<HistoryNoteInputProps>) {
+    const { t } = useLingui();
     const [note, setNote] = useState('');
     const [noteIsPrivate, setNoteIsPrivate] = useState(true);
 
@@ -22,7 +25,7 @@ export function HistoryNoteInput({ onAddNote }: Readonly<HistoryNoteInputProps>)
         <div className="bg-muted/20 rounded-lg p-3 mb-4">
             <div className="flex flex-col space-y-2">
                 <Textarea
-                    placeholder="Add a note..."
+                    placeholder={t`Add a note...`}
                     value={note}
                     onChange={e => setNote(e.target.value)}
                     className="min-h-[50px] resize-none text-sm"
@@ -30,7 +33,7 @@ export function HistoryNoteInput({ onAddNote }: Readonly<HistoryNoteInputProps>)
                 <div className="flex items-center justify-between">
                     <HistoryNoteCheckbox value={noteIsPrivate} onChange={setNoteIsPrivate} />
                     <Button onClick={handleAddNote} disabled={!note.trim()} size="sm">
-                        Add note
+                        <Trans>Add note</Trans>
                     </Button>
                 </div>
             </div>

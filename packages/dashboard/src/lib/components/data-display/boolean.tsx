@@ -1,6 +1,7 @@
 import { useLingui } from '@lingui/react/macro';
 import { CheckIcon, XIcon } from 'lucide-react';
 import React from 'react';
+
 import { StatusBadge } from '../ui/status-badge.js';
 
 export function BooleanDisplayCheckbox({ value }: Readonly<{ value: boolean }>) {

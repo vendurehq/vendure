@@ -17,10 +17,10 @@ import * as path from 'node:path';
 
 import { adminApiExtensions } from './api/api-extensions.js';
 import { MetricsResolver } from './api/metrics.resolver.js';
-import { channelColorsSettingsStoreField } from './channel-colors.js';
 import { loggerCtx, manageDashboardGlobalViews } from './constants.js';
 import { MetricsService } from './service/metrics.service.js';
 import { createDashboardStaticServer, isStaticAssetRequest } from './static-server.js';
+import { legacyChannelColorsSettingsStoreField, storeColorsSettingsStoreField } from './store-colors.js';
 
 /**
  * @description
@@ -146,7 +146,8 @@ export interface DashboardPluginOptions {
                 name: 'userSavedViews',
                 scope: SettingsStoreScopes.user,
             },
-            channelColorsSettingsStoreField,
+            storeColorsSettingsStoreField,
+            legacyChannelColorsSettingsStoreField,
         ];
         return config;
     },

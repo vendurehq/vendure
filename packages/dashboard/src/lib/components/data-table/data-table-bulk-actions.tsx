@@ -1,6 +1,6 @@
+import { BulkActionMenu, BulkActionMenuContent } from '@/vdb/components/data-table/bulk-action-menu.js';
 import { useAllBulkActions } from '@/vdb/components/data-table/use-all-bulk-actions.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { BulkActionMenu, BulkActionMenuContent } from '@/vdb/components/data-table/bulk-action-menu.js';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -108,9 +108,7 @@ export function DataTableBulkActions<TData>({
                 <Trans>{selectedCount} selected</Trans>
             </span>
             <BulkActionMenu>
-                <DropdownMenuTrigger
-                    render={<Button variant="outline" />}
-                >
+                <DropdownMenuTrigger render={<Button variant="outline" />}>
                     <Trans>Actions</Trans>
                     <ChevronDown className="ml-1 h-4 w-4" />
                 </DropdownMenuTrigger>

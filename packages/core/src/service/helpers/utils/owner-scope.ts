@@ -4,6 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
+import { sellerReadsGlobalRows } from '../../../connection/seller-read-scope';
 import { EntityOwner } from '../../../connection/types';
 
 /**
@@ -16,7 +17,7 @@ export interface OwnerColumnValues {
 
 /**
  * True if the context reads the entities of every owner: a global context on the Admin API. A Shop
- * API request in the default Channel is the default Store's shop, so it does not.
+ * API request is always in a Store, so it does not.
  */
 export function readsEveryOwner(ctx: RequestContext): boolean {
     return ctx.isGlobal && ctx.apiType !== 'shop';
@@ -52,7 +53,8 @@ export function getReadableOwners(ctx: RequestContext): EntityOwner[] | undefine
  */
 export function getDefaultCreateOwner(ctx: RequestContext): OwnerColumnValues {
     if (ctx.isSellerContext) {
-        // TODO(v4-channels P6-1): imports skip resolveCreateOwner and its owner-kind check; limit them to the types a Seller may own.
+        // A caller without resolveCreateOwner() must create only types a Seller may own, as the
+        // FastImporterService does with its Products and ProductOptionGroups
         return { ownerStoreId: null, ownerSellerId: ctx.sellerId };
     }
     return {
@@ -100,7 +102,8 @@ export function toOwnerResult(entity: Owned): { kind: OwnerKind; storeId: ID | n
 
 /**
  * @description
- * True if the entity can be read in the context, as {@link getReadableOwners} defines it.
+ * True if the entity can be read in the context, as {@link getReadableOwners} defines it. A Seller
+ * context also reads the global Facets and FacetValues (see `restrictToSellerRows()`).
  *
  * @internal
  */
@@ -109,7 +112,10 @@ export function isReadableOwned(ctx: RequestContext, entity: Owned): boolean {
         return true;
     }
     if (ctx.isSellerContext) {
-        return entity.ownerSellerId != null && idsAreEqual(entity.ownerSellerId, ctx.sellerId);
+        if (entity.ownerSellerId != null) {
+            return idsAreEqual(entity.ownerSellerId, ctx.sellerId);
+        }
+        return entity.ownerStoreId == null && sellerReadsGlobalRows(entity);
     }
     return isVisibleInStore(entity, ctx.store?.id);
 }
@@ -148,23 +154,14 @@ export function isVisibleInStore(entity: Owned, storeId: ID | null | undefined):
 
 /**
  * @description
- * The FacetValues of an entity which the context does not see: those which are not assigned to the
- * context's Store, and those owned by another Store. An input which sets an entity's FacetValues
- * lists only the ones the context sees, so these are kept.
- *
- * Requires `channels` to be loaded on each FacetValue.
+ * The FacetValues of an entity which the context does not see: those owned by another Store, and,
+ * in a Seller context, those of every Store. An input which sets an entity's FacetValues lists
+ * only the ones the context sees, so these are kept.
  *
  * @internal
  */
-export function getFacetValuesHiddenFromContext<T extends Owned & { channels: Array<{ id: ID }> }>(
-    ctx: RequestContext,
-    facetValues: T[],
-): T[] {
-    return facetValues.filter(
-        fv =>
-            // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store id = Channel id.
-            fv.channels.every(channel => !idsAreEqual(channel.id, ctx.storeId)) || !isReadableOwned(ctx, fv),
-    );
+export function getFacetValuesHiddenFromContext<T extends Owned>(ctx: RequestContext, facetValues: T[]): T[] {
+    return facetValues.filter(fv => !isReadableOwned(ctx, fv));
 }
 
 /**
@@ -185,48 +182,13 @@ export function isOwnedBySameOwnerOrGlobal(entity: Owned, other: Owned): boolean
 }
 
 /**
- * The Store of the context. A context without one has the Store of its Channel.
- *
- * @internal
- */
-export function getStoreIdOfContext(ctx: RequestContext): ID {
-    // TODO(v4-channels P11-2): every context which needs a Store has one once Channel goes.
-    return ctx.store?.id ?? getStoreIdOfChannel(ctx.channelId);
-}
-
-/**
- * @description
- * The id of the Store of a Channel, which is the Channel's own id while a Store has the id of its Channel.
- *
- * @internal
- */
-export function getStoreIdOfChannel(channelId: ID): ID {
-    // TODO(v4-channels P11-2): relies on a Store having the id of its Channel.
-    return channelId;
-}
-
-/**
- * @description
- * The `channelId` an Admin API read of a Store- or Seller-owned entity is limited to: none in a
- * global context, which also reads the rows of Sellers, assigned to no Channel. A Seller context
- * may get none either, so a caller tells a global read by {@link readsEveryOwner}, not by a
- * missing id (see {@link getStoreIdOfRead}).
- *
- * @internal
- */
-export function getAdminReadChannelId(ctx: RequestContext): ID | undefined {
-    // TODO(v4-channels P11-2): the Channel shim goes; reads are then limited by owner only.
-    return readsEveryOwner(ctx) ? undefined : getStoreIdOfRead(ctx);
-}
-
-/**
  * @description
  * The Store id which a read in the context passes to the Store-scoped helpers of the
  * {@link TransactionalConnection} and the {@link ListQueryBuilder}: `ctx.storeId`, which throws
  * without a Store. A Seller context gets its Store, or none when it names no Store: those helpers
  * read only the Seller's own rows whatever id they get. Outside a Seller context this function
  * itself throws, as `ctx.storeId` does, so a missing id never reaches those helpers. So no read in
- * a Seller context falls back to the default Store.
+ * a Seller context falls back to another Store.
  *
  * @internal
  */
@@ -236,14 +198,16 @@ export function getStoreIdOfRead(ctx: RequestContext): ID | undefined {
 
 /**
  * @description
- * The Channels an entity with a Store or Seller owner is assigned to while Channel exists: the
- * owning Store's, and none for a Seller.
+ * The Store whose catalog a read of Products, ProductVariants or Collections is limited to: the
+ * context's Store, as {@link getStoreIdOfRead} gives it. A global Admin API context without a
+ * Store, as with several Stores, gets none, and reads the catalog of every Store and Seller. So
+ * pass it only to helpers which take a missing id as no Store filter: `getEntityOrThrow()`, the
+ * ListQueryBuilder, and {@link findInCatalogOfRead}.
  *
  * @internal
  */
-export function getOwnerChannelIds(owner: OwnerColumnValues): ID[] {
-    // TODO(v4-channels P11-2): relies on a Store having the id of its Channel.
-    return owner.ownerStoreId != null ? [owner.ownerStoreId] : [];
+export function getCatalogStoreIdOfRead(ctx: RequestContext): ID | undefined {
+    return readsEveryOwner(ctx) && ctx.store == null ? undefined : getStoreIdOfRead(ctx);
 }
 
 /**

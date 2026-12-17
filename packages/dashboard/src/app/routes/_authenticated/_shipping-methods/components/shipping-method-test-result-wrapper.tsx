@@ -73,9 +73,7 @@ export function ShippingMethodTestResultWrapper({
                     </Alert>
                 )}
 
-                {loading && (
-                    <LoadingState variant="spinner" label={loadingLabel} />
-                )}
+                {loading && <LoadingState variant="spinner" label={loadingLabel} />}
 
                 {!loading && showEmptyState && emptyState}
                 {!loading && !showEmptyState && children}

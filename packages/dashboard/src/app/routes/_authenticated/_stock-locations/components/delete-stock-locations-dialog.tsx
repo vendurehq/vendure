@@ -1,7 +1,3 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
-import { toast } from 'sonner';
-
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Dialog,
@@ -17,6 +13,9 @@ import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useState } from 'react';
+import { toast } from 'sonner';
 
 import { deleteStockLocationsDocument, stockLocationListQuery } from '../stock-locations.graphql.js';
 

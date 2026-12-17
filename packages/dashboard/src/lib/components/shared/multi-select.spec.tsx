@@ -94,3 +94,77 @@ describe('MultiSelect texts', () => {
         expect(container.textContent).toContain('translated: Select items');
     });
 });
+
+// OSS-2013
+describe('MultiSelect id', () => {
+    const modes = [
+        ['multiple', { multiple: true, value: [] }, 'INPUT'],
+        ['single with search', { multiple: false, value: '', showSearch: true }, 'INPUT'],
+        ['single', { multiple: false, value: '' }, 'BUTTON'],
+    ] as const;
+
+    const elementsWithId = (id: string) =>
+        Array.from(document.querySelectorAll('[id]')).filter(element => element.id === id);
+
+    it.each(modes)('gives the id to the control that a label names (%s)', (_mode, props, tagName) => {
+        render(
+            <>
+                <label htmlFor="country">Country</label>
+                <MultiSelect {...(props as any)} id="country" onChange={() => {}} items={items} />
+            </>,
+        );
+
+        const control = document.getElementById('country') as HTMLInputElement;
+        expect(control.tagName).toBe(tagName);
+        expect(control.getAttribute('role')).toBe('combobox');
+        expect(Array.from(control.labels ?? []).map(label => label.textContent)).toEqual(['Country']);
+        expect(elementsWithId('country')).toHaveLength(1);
+    });
+
+    it.each(modes)('gives each control its own id without an id (%s)', (_mode, props) => {
+        render(
+            <>
+                <MultiSelect {...(props as any)} onChange={() => {}} items={items} />
+                <MultiSelect {...(props as any)} onChange={() => {}} items={items} />
+            </>,
+        );
+
+        const ids = Array.from(container.querySelectorAll('[role="combobox"]')).map(element => element.id);
+        expect(ids).toHaveLength(2);
+        expect(ids.every(Boolean)).toBe(true);
+        expect(new Set(ids).size).toBe(2);
+        for (const id of ids) {
+            expect(elementsWithId(id)).toHaveLength(1);
+        }
+    });
+
+    it('keeps the name of the search input while its list is open', async () => {
+        render(
+            <>
+                <label htmlFor="country">Country</label>
+                <MultiSelect multiple value={[]} id="country" onChange={() => {}} items={items} />
+            </>,
+        );
+
+        await search('Aus');
+
+        const input = document.getElementById('country') as HTMLInputElement;
+        expect(input.getAttribute('aria-expanded')).toBe('true');
+        const names = (input.getAttribute('aria-labelledby') ?? '')
+            .split(' ')
+            .filter(Boolean)
+            .map(id => document.getElementById(id)?.textContent);
+        expect(names).toEqual(['Country']);
+    });
+    it.each(modes)('locks the control only when disabled (%s)', (_mode, props) => {
+        render(
+            <>
+                <MultiSelect {...(props as any)} id="locked" disabled onChange={() => {}} items={items} />
+                <MultiSelect {...(props as any)} id="open" onChange={() => {}} items={items} />
+            </>,
+        );
+
+        expect((document.getElementById('locked') as HTMLInputElement).disabled).toBe(true);
+        expect((document.getElementById('open') as HTMLInputElement).disabled).toBe(false);
+    });
+});

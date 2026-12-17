@@ -5,9 +5,11 @@ import { useLingui } from '@lingui/react/macro';
 import { ConfigurableOperationInput as ConfigurableOperationInputType } from '@vendure/common/lib/generated-types';
 import { ChevronDown, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+
 import { Button } from '../ui/button.js';
 import { Card, CardContent, CardHeader } from '../ui/card.js';
 import { Field, FieldLabel } from '../ui/field.js';
+
 import { ConfigurableOperationArgInput } from './configurable-operation-arg-input.js';
 import { OperationSentence } from './configurable-operation-sentence.js';
 
@@ -113,7 +115,12 @@ export function ConfigurableOperationInput({
                                 />
                             </Button>
                             {removable !== false && (
-                                <Button variant="ghost" size="icon-sm" onClick={onRemove} aria-label={t`Remove`}>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    onClick={onRemove}
+                                    aria-label={t`Remove`}
+                                >
                                     <X />
                                 </Button>
                             )}

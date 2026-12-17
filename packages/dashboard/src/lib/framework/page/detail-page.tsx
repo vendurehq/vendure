@@ -10,6 +10,7 @@ import { Trans } from '@lingui/react/macro';
 import { AnyRoute, useNavigate } from '@tanstack/react-router';
 import { ResultOf, VariablesOf } from 'gql.tada';
 import { ControllerRenderProps, FieldPath, FieldValues } from 'react-hook-form';
+
 import {
     FieldInfo,
     getEntityName,
@@ -24,6 +25,7 @@ import {
     PageLayout,
     PageTitle,
 } from '../layout-engine/page-layout.js';
+
 import { DetailEntityPath } from './page-types.js';
 
 /**

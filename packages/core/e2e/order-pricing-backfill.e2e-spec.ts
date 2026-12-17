@@ -1,4 +1,4 @@
-import { testConfig } from '../../../e2e-common/test-config';
+import { testConfig } from '@tools/e2e/test-config';
 
 import { orderPricingBackfillTests } from './utils/order-pricing-backfill-tests';
 

@@ -1,4 +1,5 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
+
 import type { RequestContext } from '../api/common/request-context';
 
 /**
@@ -16,7 +17,7 @@ export function getContextDefaultLanguageCode(
     ctx: RequestContext,
     configDefaultLanguageCode: LanguageCode,
 ): LanguageCode {
-    // TODO(v4-channels P5-6): provisional: the Store's language applies whenever there is a Store, also in a global context.
+    // The Store's language applies whenever there is a Store, also in a global context.
     return ctx.store?.defaultLanguageCode ?? configDefaultLanguageCode;
 }
 

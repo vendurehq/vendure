@@ -48,7 +48,7 @@ Lower importance, still in scope:
   `packages/telemetry-plugin`, `packages/sentry-plugin`.
 
 Out of scope:
-- `packages/dev-server`, `packages/testing`, `e2e-common`, `scripts`, `docs`: development and test tooling,
+- `packages/dev-server`, `packages/testing`, `tools/e2e`, `scripts`, `docs`: development and test tooling,
   never deployed.
 - `packages/create` and `packages/cli`: run locally by a developer against their own project.
 - Code generated into `packages/*/src/generated*` or `graphql-env.d.ts` files.

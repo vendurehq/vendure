@@ -14,7 +14,7 @@ type CreateStockLocationToolInput = z.infer<typeof createStockLocationInput>;
 @McpTool({
     name: 'create_stock_location',
     toolset: 'admin',
-    description: 'Create a stock location, such as a warehouse, in the active channel.',
+    description: 'Create a stock location, such as a warehouse, in the active store.',
     keywords: [
         'add a warehouse',
         'new inventory location',

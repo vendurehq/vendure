@@ -18,7 +18,6 @@ import { AdministratorResolver } from './resolvers/admin/administrator.resolver'
 import { ApiKeyResolver } from './resolvers/admin/api-key.resolver';
 import { AssetResolver } from './resolvers/admin/asset.resolver';
 import { AuthResolver } from './resolvers/admin/auth.resolver';
-import { ChannelResolver } from './resolvers/admin/channel.resolver';
 import { CollectionResolver } from './resolvers/admin/collection.resolver';
 import { CountryResolver } from './resolvers/admin/country.resolver';
 import { CustomerGroupResolver } from './resolvers/admin/customer-group.resolver';
@@ -64,14 +63,9 @@ import {
     CollectionAdminEntityResolver,
     FacetAdminEntityResolver,
 } from './resolvers/entity/catalog-owner-admin-entity.resolver';
-import {
-    ChannelAdminEntityResolver,
-    ChannelEntityResolver,
-} from './resolvers/entity/channel-entity.resolver';
 import { CollectionEntityResolver } from './resolvers/entity/collection-entity.resolver';
 import { ConfigurableOperationEntityResolver } from './resolvers/entity/configurable-operation-entity.resolver';
 import { CountryEntityResolver } from './resolvers/entity/country-entity.resolver';
-import { CurrentUserEntityResolver } from './resolvers/entity/current-user-entity.resolver';
 import {
     CustomerAdminEntityResolver,
     CustomerEntityResolver,
@@ -131,7 +125,11 @@ import { ShippingMethodAdminEntityResolver } from './resolvers/entity/shipping-m
 import { ShippingMethodEntityResolver } from './resolvers/entity/shipping-method-entity.resolver';
 import { StockLevelAdminEntityResolver } from './resolvers/entity/stock-level-entity.resolver';
 import { StockLocationAdminEntityResolver } from './resolvers/entity/stock-location-entity.resolver';
-import { StoreAdminEntityResolver, StoreEntityResolver } from './resolvers/entity/store-entity.resolver';
+import {
+    ActiveScopeEntityResolver,
+    StoreAdminEntityResolver,
+    StoreEntityResolver,
+} from './resolvers/entity/store-entity.resolver';
 import { SurchargeEntityResolver } from './resolvers/entity/surcharge-entity.resolver';
 import {
     TaxRateAdminEntityResolver,
@@ -152,7 +150,6 @@ const adminResolvers = [
     ApiKeyResolver,
     AssetResolver,
     AuthResolver,
-    ChannelResolver,
     CollectionResolver,
     CountryResolver,
     CustomerGroupResolver,
@@ -205,11 +202,9 @@ const shopResolvers = [
 
 export const entityResolvers = [
     AssetEntityResolver,
-    ChannelEntityResolver,
     CollectionEntityResolver,
     ConfigurableOperationEntityResolver,
     CountryEntityResolver,
-    CurrentUserEntityResolver,
     CustomerEntityResolver,
     CustomerGroupEntityResolver,
     FacetEntityResolver,
@@ -241,9 +236,9 @@ export const entityResolvers = [
 export const adminEntityResolvers = [
     MarketAdminEntityResolver,
     StoreAdminEntityResolver,
+    ActiveScopeEntityResolver,
     SalesChannelAdminEntityResolver,
     ListingEntityResolver,
-    ChannelAdminEntityResolver,
     RoleAssignmentEntityResolver,
     RoleEntityResolver,
     UserAdminEntityResolver,

@@ -47,7 +47,7 @@ Here's an explanation of each column:
   ```
 * `optionValues`: For each optionGroup defined, a corresponding value must be specified for each variant. Applies only to products with more than one variant.
 * `sku`: The Stock Keeping Unit (unique product code) for this product variant. A row whose SKU matches an existing variant updates it: see [Reimporting](#reimporting). The import does not check that SKUs are unique, although the Admin API requires a SKU to be unique per owner.
-* `price`: The price can be either with or without taxes, depending on your channel settings (can be set later).
+* `price`: The price can be either with or without taxes, depending on your Market settings (can be set later).
 * `taxCategory`: The name of an existing tax category. Tax categories can be also be imported using the InitialData object.
 * `stockOnHand`: The number of units in stock.
 * `trackInventory`: Whether this variant should have its stock level tracked, i.e. the stock level is automatically decreased for each unit ordered.
@@ -98,7 +98,7 @@ The match is among the variants with the same owner as the import: global produc
 * **What the row doesn't supply is left unchanged.** On an update, an absent column or a blank cell leaves the value as it is, as an Admin API `update` input does. That covers `slug`, `description`, `facets`, `price`, `taxCategory`, `stockOnHand`, `trackInventory`, `variantFacets`, `assets`, `variantAssets` and the custom field columns, list custom fields included. A new product gets a slug generated from its name. A new variant gets a price and stock of 0, `trackInventory` `INHERIT` and the first tax category.
 * **Option groups are reused, and not changed.** The row's option groups are matched among the product's groups. A shared option group (`name:code`) is matched by its code. A product-specific group is matched by its code, or by its name when the product was renamed. A group the product has always matches, also one which other products use, such as a shared group or a group of a product duplicated in the Admin. A new option value is added to the matched group. A reimport does not add or remove option groups: change a product's option groups in the Admin.
 * **SKUs are compared as the database compares them.** On MySQL and MariaDB with their default collations that ignores case, so `abc-1` updates the variant `ABC-1`.
-* **Only `price` is written**, in the default currency of each Channel it is written in. A shared import writes it in the default Channel, and leaves every Store's own prices as they are. An import in a Store also writes it in that Store, in the Store's currency.
+* **Only `price` is written**, in the currency of the context. A shared import writes it in the global default list, and leaves every Store's own prices as they are. An import in a Store writes it in that Store, in the currency of its Market.
 * **Rows which cannot be matched are reported**, and the rest of the file is imported. The checks run before the import writes anything for the product, so a reported row writes nothing. A shared option group is created when the first row which uses it is imported. These rows are reported:
   * a variant row without a SKU, under a product which another row's SKU matched. It can't be matched to one of the product's variants, so give it a SKU. Products whose variants have no SKUs at all are created anew on every import.
   * a product row whose SKUs match the variants of more than one product. It is not clear which product to update, so the whole row is skipped.
@@ -106,23 +106,25 @@ The match is among the variants with the same owner as the import: global produc
   * a product row with a new option value for a product-specific group which other products also use. The new option would be added to all of them, so the whole row is skipped. Add the option in the Admin.
   * a product row, or a variant, whose SKUs an earlier row of the same file already updated.
 * **The `imported` count** of the result counts the product rows the import created or updated. The rows it skipped are not counted.
-* **Imports run one at a time.** The `Importer` queues an import which starts while another one runs, as they share the `FastImporterService`.
+* **Imports can run at the same time.** The `Importer` keeps its state per `RequestContext`, so two imports, for example in two Stores, run concurrently.
 * **Rebuild the search index after a reimport.** The import publishes no events, so the search index keeps the old names and prices until it is rebuilt, for example with the `reindex` mutation.
 * **There is no `id` column.** A custom importer which knows the ids can update by id with the `updateProduct()` and `updateProductVariant()` methods of the [FastImporterService](/reference/typescript-api/import-export/fast-importer-service/).
 
 ### Shared imports and Stores
 
-An import in a global context is a **shared import**. The `importProducts` mutation in the default Channel, `populate()` without a Channel token, and the `Importer` with a `LanguageCode` all run in a global context. A shared import writes only global data: products, variants, option groups, the global price and stock. It writes no Store rows, so:
+An import in a global context is a **shared import**. The `importProducts` mutation in a global context, `populate()` without a SalesChannel token, and the `Importer` with a `LanguageCode` all run in a global context. A shared import writes only global data: products, variants, option groups, the global price and stock. It writes no Store rows, so:
 
 * a new product is on sale at once in every Store whose `globalCatalog` is `ALL`, and waits for the merchant to list it in a Store whose `globalCatalog` is `SELECTED`;
 * what a Store keeps for a product survives every reimport: its pause, its own price and its values of Store-scoped custom fields;
 * Store-scoped custom field columns are not imported, and the import reports one error for each. Import them in the context of the Store they are for.
 
-`populate()` without a Channel token also creates the Collections of the initial data as global Collections, and a Store whose `globalCatalog` is `ALL` lists them without a row.
+A global context without a Store has no Market, so it has no currency. The `price` column needs a context with a currency, for example `RequestContextService.create({ apiType: 'admin', isGlobal: true, currencyCode })`. The `price` field of `createProductVariant` needs a Store. In a global context, give `prices` with currency codes instead.
+
+`populate()` without a SalesChannel token also creates the Collections of the initial data as global Collections, and a Store whose `globalCatalog` is `ALL` lists them without a row.
 
 Deleting a variant and importing it again creates a **new** variant. Every Store's pause, price and Store-scoped values for the old variant are gone, so update variants in place rather than deleting them before a reimport.
 
-An import in the context of another Channel's Store (the `importProducts` mutation with that Channel's token, or `populate()` with it) creates products owned by that Store, and writes their Store-scoped custom field values for that Store.
+An import in the context of a Store (the `importProducts` mutation in that Store, or `populate()` with the token of one of its SalesChannels) creates products owned by that Store, and writes their Store-scoped custom field values for that Store.
 
 ## Initial Data
 
@@ -213,7 +215,7 @@ export const initialData: InitialData = {
   * `name`: The name of the country in the language specified by `defaultLanguage`
   * `code`: A standardized code for the country, e.g. [ISO 3166-1](https://en.wikipedia.org/wiki/List_of_ISO_3166_country_codes)
   * `zone`: A [Zone](/reference/typescript-api/entities/zone) to which this country belongs.
-* `defaultZone`: Sets the default shipping & tax zone for the default Channel. The zone must correspond to a value of `zone` set in the `countries` array. 
+* `defaultZone`: Sets the default shipping & tax zone for every Market of the Store which is populated. The zone must correspond to a value of `zone` set in the `countries` array. 
 * `taxRates`: For each item, a new [TaxCategory](/reference/typescript-api/entities/tax-category/) is created, and then a [TaxRate](/reference/typescript-api/entities/tax-rate) is created for each unique zone defined in the `countries` array. 
 * `shippingMethods`: Allows simple flat-rate [ShippingMethods](/reference/typescript-api/entities/shipping-method) to be defined.
 * `collections`: Allows Collections to be created. Currently, only collections based on facet values can be created (`code: 'facet-value-filter'`). The `assetPaths` and `facetValueNames` values must correspond to a value specified in the products csv file. The name should match the value specified in the product csv file (or can be a normalized - lower-case & hyphenated - version thereof). If there are FacetValues in multiple Facets with the same name, the facet may be specified with a colon delimiter, e.g. `brand:apple`, `flavour: apple`.
@@ -246,8 +248,8 @@ populate(
     () => bootstrap(populateConfig),
     initialData,
     productsCsvFile,
-    'my-channel-token' // optional - imports the products for the
-)                      // Store of this Channel. Without it, the
+    'my-sales-channel-token' // optional - imports the products for the
+)                      // Store of this SalesChannel. Without it, the
                        // import is a shared import of global data
 
     .then(app => {
@@ -355,7 +357,7 @@ async function createNewVariantService() {
 }
 
 /**
- * Creates a RequestContext configured for the default Channel with the activeUser set
+ * Creates a RequestContext with the activeUser set
  * as the superadmin user.
  */
 export async function getSuperadminContext(app: INestApplicationContext): Promise<RequestContext> {
@@ -491,7 +493,7 @@ async function importData() {
 }
 
 /**
- * Creates a RequestContext configured for the default Channel with the activeUser set
+ * Creates a RequestContext with the activeUser set
  * as the superadmin user.
  */
 export async function getSuperadminContext(app: INestApplicationContext): Promise<RequestContext> {

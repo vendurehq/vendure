@@ -2,7 +2,7 @@
 title: "Zone"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/zone/zone.entity.ts" sourceLine="26" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/zone/zone.entity.ts" sourceLine="25" packageName="@vendure/core" />
 
 A Zone is a grouping of one or more [Country](/reference/typescript-api/entities/country#country) entities. It is used for
 calculating applicable shipping and taxes.
@@ -23,10 +23,6 @@ class Zone extends VendureEntity implements HasCustomFields, Owned {
     members: Region[];
     @Column(type => CustomZoneFields)
     customFields: CustomZoneFields;
-    @OneToMany(type => Channel, country => country.defaultShippingZone)
-    defaultShippingZoneChannels: Channel[];
-    @OneToMany(type => Channel, country => country.defaultTaxZone)
-    defaultTaxZoneChannels: Channel[];
     @OneToMany(type => TaxRate, taxRate => taxRate.zone)
     taxRates: TaxRate[];
 }
@@ -73,16 +69,6 @@ class Zone extends VendureEntity implements HasCustomFields, Owned {
 ### customFields
 
 <MemberInfo kind="property" type={`CustomZoneFields`}   />
-
-
-### defaultShippingZoneChannels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
-### defaultTaxZoneChannels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
 
 
 ### taxRates

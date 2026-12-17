@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { QueryRunner } from 'typeorm';
 
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { copyGlobalSettingToChannels, globalStockSettings } from './v4_0_global_stock_settings';
 import { qualifiedTableName } from './v4_0_role_assignments';
 
@@ -121,7 +121,7 @@ export async function backfillStockMovementTracking(queryRunner: QueryRunner): P
                 WHEN pv.${esc('trackInventory')} = 'FALSE' THEN FALSE
                 ELSE (
                     SELECT ch.${esc('trackInventory')} FROM ${escTable(channelTable)} ch
-                    WHERE ch.${esc('code')} = '${DEFAULT_CHANNEL_CODE}'
+                    WHERE ch.${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'
                 )
             END
             FROM ${escTable(variantTable)} pv

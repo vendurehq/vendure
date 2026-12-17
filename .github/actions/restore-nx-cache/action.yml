@@ -1,0 +1,36 @@
+name: 'Restore Nx cache'
+description: 'Restore the Nx cache and its database, and give the database the name that Nx uses on this runner'
+inputs:
+    key:
+        description: 'The cache key'
+        required: true
+    restore-keys:
+        description: 'The key prefixes to try when no cache has the key, one on each line'
+        required: true
+outputs:
+    cache-primary-key:
+        description: 'The cache key, for the step that saves the cache'
+        value: ${{ steps.restore.outputs.cache-primary-key }}
+runs:
+    using: 'composite'
+    steps:
+        # The database in .nx/workspace-data lists the entries in .nx/cache. Nx ignores the entries
+        # that the database does not list, so the cache keeps both.
+        - id: restore
+          uses: actions/cache/restore@v6.1.0
+          with:
+              path: |
+                  .nx/cache
+                  .nx/workspace-data/*.db
+              key: ${{ inputs.key }}
+              restore-keys: ${{ inputs.restore-keys }}
+        # Nx names the database after the machine ID. Give the restored database the name that Nx
+        # uses on this runner.
+        - name: Use the restored Nx cache database
+          shell: bash
+          run: |
+              shopt -s nullglob
+              db=".nx/workspace-data/$(cat /var/lib/dbus/machine-id 2>/dev/null || cat /etc/machine-id).db"
+              for file in .nx/workspace-data/*.db; do
+                  [[ "$file" == "$db" ]] || mv "$file" "$db"
+              done

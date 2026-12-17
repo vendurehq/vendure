@@ -10,7 +10,7 @@ import { Payment } from '../../../entity/payment/payment.entity';
 import { Refund } from '../../../entity/refund/refund.entity';
 
 import {
-    assertOrderIsInChannel,
+    assertOrderIsVisible,
     getOrdersFromLines,
     getSellerVisibleOrderIds,
     totalCoveredByPayments,
@@ -240,18 +240,18 @@ function connectionReturning(
     return { connection, params, whereClauses };
 }
 
-describe('assertOrderIsInChannel()', () => {
+describe('assertOrderIsVisible()', () => {
     it('resolves when the Order is in the active Store', async () => {
         const { connection } = connectionReturning(true);
         await expect(
-            assertOrderIsInChannel(contextForStore(STORE_A_ID), connection, 10, 'Payment', 7),
+            assertOrderIsVisible(contextForStore(STORE_A_ID), connection, 10, 'Payment', 7),
         ).resolves.toBeUndefined();
     });
 
     it('throws when the Order is not in the active Store', async () => {
         const { connection } = connectionReturning(false);
         await expect(
-            assertOrderIsInChannel(contextForStore(STORE_B_ID), connection, 10, 'Payment', 7),
+            assertOrderIsVisible(contextForStore(STORE_B_ID), connection, 10, 'Payment', 7),
         ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
 
@@ -259,7 +259,7 @@ describe('assertOrderIsInChannel()', () => {
         const { connection } = connectionReturning(false);
         let error: any;
         try {
-            await assertOrderIsInChannel(contextForStore(STORE_B_ID), connection, 10, 'Payment', 7);
+            await assertOrderIsVisible(contextForStore(STORE_B_ID), connection, 10, 'Payment', 7);
         } catch (e) {
             error = e;
         }
@@ -269,8 +269,8 @@ describe('assertOrderIsInChannel()', () => {
 
     it('constrains the query by both the Order id and the active Store id', async () => {
         const { connection, params } = connectionReturning(true);
-        await assertOrderIsInChannel(contextForStore(DEFAULT_STORE_ID), connection, 10, 'Fulfillment', 5);
-        expect(params).toEqual({ orderId: 10, channelId: DEFAULT_STORE_ID });
+        await assertOrderIsVisible(contextForStore(DEFAULT_STORE_ID), connection, 10, 'Fulfillment', 5);
+        expect(params).toEqual({ orderId: 10, order__storeId: DEFAULT_STORE_ID });
     });
 
     it('carries the child entity name through to the error for every child type', async () => {
@@ -278,7 +278,7 @@ describe('assertOrderIsInChannel()', () => {
         for (const entityName of ['Payment', 'Refund', 'Fulfillment', 'OrderHistoryEntry']) {
             let error: any;
             try {
-                await assertOrderIsInChannel(contextForStore(STORE_A_ID), connection, 10, entityName, 99);
+                await assertOrderIsVisible(contextForStore(STORE_A_ID), connection, 10, entityName, 99);
             } catch (e) {
                 error = e;
             }
@@ -288,7 +288,7 @@ describe('assertOrderIsInChannel()', () => {
 
     it('constrains the query by sellerId and storeId in a Seller context with a Store', async () => {
         const { connection, params, whereClauses } = connectionReturning(true);
-        await assertOrderIsInChannel(contextForSeller(SELLER_A_ID, STORE_A_ID), connection, 10, 'Payment', 7);
+        await assertOrderIsVisible(contextForSeller(SELLER_A_ID, STORE_A_ID), connection, 10, 'Payment', 7);
         expect(params).toEqual({
             orderId: 10,
             order__readSellerId: SELLER_A_ID,
@@ -299,7 +299,7 @@ describe('assertOrderIsInChannel()', () => {
 
     it('constrains the query by sellerId without requiring a Store in a Seller context', async () => {
         const { connection, params } = connectionReturning(true);
-        await assertOrderIsInChannel(contextForSeller(SELLER_A_ID), connection, 10, 'Payment', 7);
+        await assertOrderIsVisible(contextForSeller(SELLER_A_ID), connection, 10, 'Payment', 7);
         expect(params).toEqual({
             orderId: 10,
             order__readSellerId: SELLER_A_ID,
@@ -310,7 +310,7 @@ describe('assertOrderIsInChannel()', () => {
         const { connection } = connectionReturning(false);
         let error: any;
         try {
-            await assertOrderIsInChannel(
+            await assertOrderIsVisible(
                 contextForSeller(SELLER_A_ID, STORE_A_ID),
                 connection,
                 10,
@@ -332,7 +332,7 @@ describe('getOrdersFromLines()', () => {
     });
 
     it('returns the seller Orders owned by the Seller context', async () => {
-        const order = new Order({ id: 20, sellerId: SELLER_A_ID, storeId: STORE_A_ID, channels: [] });
+        const order = new Order({ id: 20, sellerId: SELLER_A_ID, storeId: STORE_A_ID });
         const line = new OrderLine({ id: 100, order });
         const { connection, params } = connectionReturning(true, {
             lines: [line],
@@ -354,7 +354,6 @@ describe('getOrdersFromLines()', () => {
             id: 21,
             sellerId: null,
             storeId: STORE_A_ID,
-            channels: [{ id: STORE_A_ID }],
         });
         const line = new OrderLine({ id: 101, order: storeOrder });
         const { connection } = connectionReturning(false, {
@@ -371,6 +370,25 @@ describe('getOrdersFromLines()', () => {
         }
         expect(error).toBeInstanceOf(EntityNotFoundError);
         expect(error.variables).toEqual({ entityName: 'OrderLine', id: 101 });
+    });
+});
+
+describe('getOrdersFromLines() in a Store context', () => {
+    it('returns the Orders of the active Store', async () => {
+        const order = new Order({ id: 22, storeId: STORE_A_ID });
+        const { connection } = connectionReturning(true, { lines: [new OrderLine({ id: 102, order })] });
+        const result = await getOrdersFromLines(contextForStore(STORE_A_ID), connection, [
+            { orderLineId: 102, quantity: 1 },
+        ]);
+        expect(result).toEqual([order]);
+    });
+
+    it('throws naming the OrderLine when the Order belongs to another Store', async () => {
+        const order = new Order({ id: 23, storeId: STORE_B_ID });
+        const { connection } = connectionReturning(true, { lines: [new OrderLine({ id: 103, order })] });
+        await expect(
+            getOrdersFromLines(contextForStore(STORE_A_ID), connection, [{ orderLineId: 103, quantity: 1 }]),
+        ).rejects.toBeInstanceOf(EntityNotFoundError);
     });
 });
 

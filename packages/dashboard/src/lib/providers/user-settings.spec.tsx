@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LS_KEY_USER_SETTINGS, SETTINGS_STORE_KEY_USER_SETTINGS } from '../storage-keys.js';
+
 import { AuthContext, AuthProvider } from './auth.js';
 import { UserSettingsContext, type UserSettingsContextType, UserSettingsProvider } from './user-settings.js';
 

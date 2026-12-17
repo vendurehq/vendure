@@ -2,6 +2,7 @@ import { useDataTableContext } from '@/vdb/hooks/use-data-table-context.js';
 import { Trans } from '@lingui/react/macro';
 import { ChevronDown } from 'lucide-react';
 import React from 'react';
+
 import { useSavedViews } from '../../hooks/use-saved-views.js';
 import { SavedView } from '../../types/saved-views.js';
 import { findMatchingSavedView } from '../../utils/saved-views-utils.js';
@@ -14,6 +15,7 @@ import {
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
+
 import { ManageGlobalViewsButton } from './manage-global-views-button.js';
 
 export const GlobalViewsBar: React.FC = () => {

@@ -9,6 +9,7 @@ import {
 } from '@/vdb/components/ui/sheet.js';
 import { FullWidthPageBlock } from '@/vdb/framework/layout-engine/page-layout.js';
 import { Trans } from '@lingui/react/macro';
+
 import { FacetValuesTable } from './facet-values-table.js';
 
 export interface FacetValuesSheetProps {

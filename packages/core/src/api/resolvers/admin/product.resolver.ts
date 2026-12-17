@@ -2,8 +2,6 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     DeletionResponse,
     MutationAddOptionGroupToProductArgs,
-    MutationAssignProductsToChannelArgs,
-    MutationAssignProductVariantsToChannelArgs,
     MutationCreateProductArgs,
     MutationCreateProductVariantsArgs,
     MutationDeleteProductArgs,
@@ -11,13 +9,12 @@ import {
     MutationDeleteProductVariantArgs,
     MutationDeleteProductVariantsArgs,
     MutationRemoveOptionGroupFromProductArgs,
-    MutationRemoveProductsFromChannelArgs,
-    MutationRemoveProductVariantsFromChannelArgs,
     MutationUpdateProductArgs,
     MutationUpdateProductsArgs,
     MutationUpdateProductVariantArgs,
     MutationUpdateProductVariantsArgs,
     Permission,
+    QueryPreviewBuyerPricesArgs,
     QueryProductArgs,
     QueryProductsArgs,
     QueryProductVariantArgs,
@@ -31,6 +28,7 @@ import { UserInputError } from '../../../common/error/errors';
 import { Translated } from '../../../common/types/locale-types';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { PricePreview } from '../../../service/helpers/price-preview/price-preview';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { ProductService } from '../../../service/services/product.service';
@@ -46,7 +44,14 @@ export class ProductResolver {
         private productService: ProductService,
         private productVariantService: ProductVariantService,
         private facetValueService: FacetValueService,
+        private pricePreview: PricePreview,
     ) {}
+
+    @Query()
+    @Allow(Permission.ReadCatalog, Permission.ReadProduct)
+    previewBuyerPrices(@Ctx() ctx: RequestContext, @Args() args: QueryPreviewBuyerPricesArgs) {
+        return this.pricePreview.preview(ctx, args.input);
+    }
 
     @Query()
     @Allow(Permission.ReadCatalog, Permission.ReadProduct)
@@ -237,45 +242,5 @@ export class ProductResolver {
         @Args() args: MutationDeleteProductVariantsArgs,
     ): Promise<DeletionResponse[]> {
         return Promise.all(args.ids.map(id => this.productVariantService.softDelete(ctx, id)));
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
-    async assignProductsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignProductsToChannelArgs,
-    ): Promise<Array<Translated<Product>>> {
-        return this.productService.assignProductsToChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
-    async removeProductsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveProductsFromChannelArgs,
-    ): Promise<Array<Translated<Product>>> {
-        return this.productService.removeProductsFromChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
-    async assignProductVariantsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignProductVariantsToChannelArgs,
-    ): Promise<Array<Translated<ProductVariant>>> {
-        return this.productVariantService.assignProductVariantsToChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
-    async removeProductVariantsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveProductVariantsFromChannelArgs,
-    ): Promise<Array<Translated<ProductVariant>>> {
-        return this.productVariantService.removeProductVariantsFromChannel(ctx, args.input);
     }
 }

@@ -66,8 +66,6 @@ export class StoreListingResolver {
 
     @Transaction()
     @Mutation()
-    // As for assignProductVariantsToChannel: the service needs UpdateCatalog in each Store, and an
-    // aggregate alone may not guard an operation (see permission-scopes.spec.ts)
     @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
     async setProductVariantsStoreListing(
         @Ctx() ctx: RequestContext,

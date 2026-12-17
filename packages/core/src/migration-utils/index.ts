@@ -11,6 +11,7 @@ export {
     TranslationTableToDeduplicate,
     deduplicateTranslations,
 } from './translation-deduplication';
+export { V3Channel, V3ChannelRelation } from './v3-channels';
 export { migrateAssetTranslationData } from './v3_6_asset_translations';
 export { migrateProductOptionGroupData } from './v3_6_shared_option_groups';
 export {
@@ -61,6 +62,7 @@ export {
     removeLegacyCustomerChannelTable,
 } from './v4_0_customer_store_links';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
+export { KeptLegacyChannelTable, LegacyChannelTableDropResult } from './v4_0_legacy_channel_tables';
 export {
     OrderLineSellersMigrationResult,
     migrateOrderLineSellers,
@@ -135,10 +137,8 @@ export {
     SellerChannelSignals,
     detectSellerChannels,
 } from './v4_0_seller_channels';
-export {
-    SettingsStoreScopesMigrationResult,
-    migrateSettingsStoreScopes,
-} from './v4_0_settings_store_scopes';
+export { SessionActiveScopeMigrationResult, migrateSessionActiveScope } from './v4_0_session_active_scope';
+export { SettingsStoreScopesMigrationResult, migrateSettingsStoreScopes } from './v4_0_settings_store_scopes';
 export { SkuConflict, findSkuConflicts, formatSkuConflicts } from './v4_0_sku_conflicts';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {
@@ -146,6 +146,10 @@ export {
     StockLocationOwnersMigrationResult,
     migrateStockLocationOwners,
 } from './v4_0_stock_location_owners';
+export {
+    StockLocationStoresMigrationResult,
+    migrateStockLocationsToStores,
+} from './v4_0_stock_location_stores';
 export {
     CatalogAssignmentsMigrationOptions,
     CatalogAssignmentsMigrationResult,
@@ -156,6 +160,12 @@ export {
     migrateStoreCatalog,
     removeLegacyCatalogAssignmentTables,
 } from './v4_0_stores_catalog';
+export {
+    LegacyStoreCustomFieldValueTablesRemovalResult,
+    StoreCustomFieldValuesEntity,
+    StoreCustomFieldValuesMigrationResult,
+    StoreCustomFieldValuesTableResult,
+} from './v4_0_store_custom_field_values';
 export {
     ChannelsToStoresMigrationOptions,
     ChannelsToStoresMigrationResult,

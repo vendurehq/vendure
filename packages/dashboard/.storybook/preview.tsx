@@ -1,9 +1,9 @@
 import '../src/app/styles.css';
-
 import { registerDefaults } from '@/vdb/framework/defaults.js';
 import { defaultLocale, dynamicActivate } from '@/vdb/providers/i18n-provider.js';
 import type { Preview } from '@storybook/react-vite';
 import { useEffect } from 'react';
+
 import { CommonProviders } from './providers.js';
 import { transformDocumentNodeInSource } from './transform-document-node.js';
 
@@ -88,7 +88,7 @@ const preview: Preview = {
         },
     },
     decorators: [
-        Story => {
+        (Story, { parameters }) => {
             useEffect(() => {
                 // With this method we dynamically load the catalogs
                 void dynamicActivate(defaultLocale);
@@ -96,7 +96,7 @@ const preview: Preview = {
             }, []);
 
             return (
-                <CommonProviders>
+                <CommonProviders sampleData={parameters.sampleData}>
                     <Story />
                 </CommonProviders>
             );

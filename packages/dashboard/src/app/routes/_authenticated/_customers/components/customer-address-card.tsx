@@ -1,5 +1,3 @@
-import { ResultOf } from '@/vdb/graphql/graphql.js';
-
 import { ConfirmationDialog } from '@/vdb/components/shared/confirmation-dialog.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -12,16 +10,19 @@ import {
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
 import { api } from '@/vdb/graphql/api.js';
+import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+
 import {
     addressFragment,
     deleteCustomerAddressDocument,
     updateCustomerAddressDocument,
 } from '../customers.graphql.js';
+
 import { AddressFormValues, CustomerAddressForm } from './customer-address-form.js';
 
 export function CustomerAddressCard({
@@ -106,15 +107,15 @@ export function CustomerAddressCard({
             <div className="flex flex-col gap-1">
                 <div className="font-medium">{address.fullName}</div>
                 {address.company && <div>{address.company}</div>}
-                <div>{address.streetLine1}</div>
-                {address.streetLine2 && <div>{address.streetLine2}</div>}
+                <div><bdi>{address.streetLine1}</bdi></div>
+                {address.streetLine2 && <div><bdi>{address.streetLine2}</bdi></div>}
                 <div>
                     {address.city}
                     {address.province && `, ${address.province}`}
                 </div>
-                <div>{address.postalCode}</div>
+                <div><bdi>{address.postalCode}</bdi></div>
                 <div>{address.country.name}</div>
-                {address.phoneNumber && <div>{address.phoneNumber}</div>}
+                {address.phoneNumber && <div><bdi dir="ltr">{address.phoneNumber}</bdi></div>}
             </div>
 
             {(editable || deletable) && (

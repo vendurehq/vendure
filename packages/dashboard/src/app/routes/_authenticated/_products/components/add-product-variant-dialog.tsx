@@ -1,4 +1,3 @@
-import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -18,14 +17,26 @@ import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { createProductOptionDocument, createProductVariantsDocument } from '../products.graphql.js';
+
+import { createProductOptionDocument } from '../products.graphql.js';
+
 import { ProductOptionSelect } from './product-option-select.js';
+import { useVariantPricing } from './use-variant-pricing.js';
+import {
+    buildVariantPriceAndStock,
+    isValidStockOnHand,
+    STOCK_ON_HAND_ERROR,
+    VariantDraftReset,
+    VariantPriceCurrencyPicker,
+    VariantPriceInput,
+} from './variant-generation-fields.js';
 
 const getProductOptionGroupsDocument = graphql(`
     query GetProductOptionGroups($productId: ID!) {
@@ -60,8 +71,8 @@ const getProductOptionGroupsDocument = graphql(`
 const formSchema = z.object({
     name: z.string().min(1, 'Name is required'),
     sku: z.string().min(1, 'SKU is required'),
-    price: z.string().min(1, 'Price is required'),
-    stockOnHand: z.string().min(1, 'Stock level is required'),
+    price: z.string(),
+    stockOnHand: z.string().refine(isValidStockOnHand, STOCK_ON_HAND_ERROR),
     options: z.record(z.string(), z.string()),
 });
 
@@ -114,7 +125,7 @@ export function AddProductVariantDialog({
 function AddProductVariantForm({ productId, onCreated }: { productId: string; onCreated: () => void }) {
     const { market, store } = useScope();
     const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
-    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
+    const pricing = useVariantPricing(productId);
     const { t } = useLingui();
     const [duplicateVariantError, setDuplicateVariantError] = useState<string | null>(null);
     const [nameTouched, setNameTouched] = useState(false);
@@ -136,8 +147,8 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
         defaultValues: {
             name: '',
             sku: '',
-            price: '0',
-            stockOnHand: '0',
+            price: '',
+            stockOnHand: '',
             options: {},
         },
     });
@@ -206,14 +217,15 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
     }, [JSON.stringify(options), checkForDuplicateVariant, generateNameFromOptions, form]);
 
     const createProductVariantMutation = useMutation({
-        mutationFn: api.mutate(createProductVariantsDocument),
+        mutationFn: pricing.createVariants,
         onSuccess: () => {
             toast.success(t`Successfully created product variant`);
             onCreated();
         },
         onError: error => {
             toast.error(t`Failed to create product variant`, {
-                description: error instanceof Error ? error.message : t`Unknown error`,
+                description:
+                    getUserFacingErrorMessage(error) ?? t`Check the SKU, price and stock, then try again.`,
             });
         },
     });
@@ -240,15 +252,17 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
     const onSubmit = useCallback(
         (values: FormValues) => {
             if (!productData?.product) return;
-            if (duplicateVariantError) return;
+            if (duplicateVariantError || !pricing.canCreate || createProductVariantMutation.isPending) return;
 
             createProductVariantMutation.mutate({
                 input: [
                     {
                         productId,
                         sku: values.sku,
-                        price: Number(values.price),
-                        stockOnHand: Number(values.stockOnHand),
+                        ...buildVariantPriceAndStock(
+                            { price: values.price, stock: values.stockOnHand },
+                            pricing,
+                        ),
                         optionIds: Object.values(values.options),
                         translations: [
                             {
@@ -266,6 +280,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
             duplicateVariantError,
             productId,
             defaultLanguageCode,
+            pricing,
         ],
     );
 
@@ -345,35 +360,36 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                     label={<Trans>SKU</Trans>}
                     render={({ field }) => <Input {...field} />}
                 />
+                <VariantPriceCurrencyPicker pricing={pricing} />
                 <FormFieldWrapper
                     control={form.control}
                     name="price"
                     label={<Trans>Price</Trans>}
-                    render={({ field }) => (
-                        <MoneyInput
-                            {...field}
-                            value={Number(field.value) || 0}
-                            onChange={value => field.onChange(value.toString())}
-                            currency={currencyCode}
-                        />
-                    )}
+                    render={({ field }) => <VariantPriceInput {...field} currency={pricing.currencyCode} />}
                 />
-                <FormFieldWrapper
-                    control={form.control}
-                    name="stockOnHand"
-                    label={<Trans>Stock level</Trans>}
-                    render={({ field }) => <Input type="number" {...field} />}
-                />
+                {pricing.sendsStock && (
+                    <FormFieldWrapper
+                        control={form.control}
+                        name="stockOnHand"
+                        label={<Trans>Stock level</Trans>}
+                        render={({ field }) => <Input type="number" min="0" step="1" {...field} />}
+                    />
+                )}
                 <DialogFooter className="flex flex-col items-end gap-2">
                     {duplicateVariantError && <FieldError>{duplicateVariantError}</FieldError>}
                     <Button
                         type="submit"
-                        disabled={createProductVariantMutation.isPending || !!duplicateVariantError}
+                        disabled={
+                            createProductVariantMutation.isPending ||
+                            !!duplicateVariantError ||
+                            !pricing.canCreate
+                        }
                     >
                         <Trans>Create variant</Trans>
                     </Button>
                 </DialogFooter>
             </form>
+            <VariantDraftReset pricing={pricing} />
         </Form>
     );
 }

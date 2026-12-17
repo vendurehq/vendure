@@ -276,7 +276,7 @@ export const ServerConfigProvider = ({ children }: { children: React.ReactNode }
     const { data } = useQuery({
         queryKey,
         queryFn: () => api.query(getServerConfigDocument),
-        // Like the Channel queries, the server config needs access to a Channel. See #5617
+        // Like the scoped queries, the server config needs a role assignment. See #5617
         enabled: isAuthenticated,
         // The server config rarely changes during a session (it's driven by
         // VendureConfig at boot time). Treat it as session-stable so we don't

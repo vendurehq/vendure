@@ -1,7 +1,7 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { useForm } from 'react-hook-form';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { useForm } from 'react-hook-form';
 import { describe, expect, it } from 'vitest';
 
 import { FormErrorSummary } from './form-error-summary.js';

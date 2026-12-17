@@ -2,7 +2,7 @@
 title: "StockLevelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="122" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="123" packageName="@vendure/core" since="2.0.0" />
 
 The StockLevelService is responsible for managing the stock levels of ProductVariants.
 Whenever you need to adjust the `stockOnHand` or `stockAllocated` for a ProductVariant,
@@ -67,7 +67,9 @@ Returns the StockLevel for the given [ProductVariant](/reference/typescript-api/
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: <a href='/reference/typescript-api/services/stock-level-read-options#stocklevelreadoptions'>StockLevelReadOptions</a>) => Promise<<a href='/reference/typescript-api/products-stock/stock-location-strategy#availablestock'>AvailableStock</a>>`}  since="3.7.4 - Added the `options` parameter"  />
 
 Returns the available stock (on hand and allocated) for the given [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant). This is determined
-by the configured [StockLocationStrategy](/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy).
+by the configured [StockLocationStrategy](/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy), from the levels in the locations which serve
+the context (see `StockLocationService.getUsableStockLocationIds()`). A global context without
+a Store makes no sales, and counts the levels in every location.
 
 Pass `{ lockStockLevels: true }` when the caller is about to allocate stock based on the
 returned figures. This takes a write lock on the underlying StockLevel rows which is held
@@ -77,22 +79,22 @@ interleaved with another checkout for the same ProductVariant.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: Pick<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, 'id' | 'trackInventory'>, available?: <a href='/reference/typescript-api/products-stock/stock-location-strategy#availablestock'>AvailableStock</a>) => Promise<boolean>`}  since="4.0.0"  />
 
-Whether the ProductVariant can be sold without limit in the active Channel: at least one
+Whether the ProductVariant can be sold without limit in the active Store: at least one
 StockLevel the StockLocationStrategy counts does not track inventory (or there is none and
-the variant/Channel does not track it). A strategy written before v4.0 does not report this,
-in which case the variant/Channel setting decides, as it did before StockLevel overrides.
+the variant/Store does not track it). A strategy written before v4.0 does not report this,
+in which case the variant/Store setting decides, as it did before StockLevel overrides.
 ### isInventoryTracked
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: Pick<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, 'id' | 'trackInventory'>, stockLevel?: <a href='/reference/typescript-api/entities/stock-level#stocklevel'>StockLevel</a>) => Promise<boolean>`}  since="4.0.0"  />
 
-Whether inventory is tracked for the ProductVariant in the active Channel, at the given
+Whether inventory is tracked for the ProductVariant in the active Store, at the given
 StockLevel when one is passed. Delegates to `StockLocationStrategy.isInventoryTracked` when
 the configured strategy implements it, else uses [resolveTrackInventory](/reference/typescript-api/products-stock/resolve-track-inventory#resolvetrackinventory).
 ### isStockLevelTracked
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, stockLevel: <a href='/reference/typescript-api/entities/stock-level#stocklevel'>StockLevel</a>) => Promise<boolean>`}  since="4.0.0"  />
 
-Whether inventory is tracked at the given StockLevel in the active Channel. The
+Whether inventory is tracked at the given StockLevel in the active Store. The
 ProductVariant's setting is read with the batching loader.
 ### isInventoryTrackedAtLocation
 
@@ -138,15 +140,15 @@ Degrades like `getLockedStockLevelsForVariant` without a transaction or row lock
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="4.0.0"  />
 
-The ids of the given ProductVariants which track inventory in the active Channel: at the
-variant/Channel level, or because one of their StockLevels overrides it to tracked. These
+The ids of the given ProductVariants which track inventory in the active Store: at the
+variant/Store level, or because one of their StockLevels overrides it to tracked. These
 are the variants whose StockLevels need locking before a saleable stock check.
 ### getLockedStockLevelsForVariant
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-level#stocklevel'>StockLevel</a>[]>`}  since="3.7.4"  />
 
 Returns every [StockLevel](/reference/typescript-api/entities/stock-level#stocklevel) of the given [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant), whatever its
-[StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) or Channel, with a write lock (`SELECT ... FOR UPDATE`) held until
+[StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) or Store, with a write lock (`SELECT ... FOR UPDATE`) held until
 the surrounding transaction commits. Use it when the returned figures decide how much
 stock to allocate and the allocation happens in the same transaction: a second
 transaction for the same variant waits here until the first commits, then reads the

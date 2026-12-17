@@ -1,8 +1,7 @@
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/index.js';
-
 import { useLingui } from '@lingui/react/macro';
-import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 
+import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { deletePriceListsDocument } from '../price-lists.graphql.js';
 
 /** Deletes the selected lists. Base lists can't be deleted, so the server refuses them. */

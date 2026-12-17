@@ -31,7 +31,7 @@ No, not normally. `CustomField` relations are automatically added to the root qu
 
 ## Example
 
-We will provide a complete example here for you to use as a starting point. The skeleton created can handle multiple dataloaders across multiple channels. We will implement a `fieldResolver` called `isSubscription` for an `OrderLine` that will return a `true/false` for each incoming `orderLine`, to indicate whether the `orderLine` represents a subscription.
+We will provide a complete example here for you to use as a starting point. The skeleton created can handle multiple dataloaders across multiple Stores. We will implement a `fieldResolver` called `isSubscription` for an `OrderLine` that will return a `true/false` for each incoming `orderLine`, to indicate whether the `orderLine` represents a subscription.
 
 
 ```ts title="src/plugins/my-plugin/api/api-extensions.ts"
@@ -61,14 +61,14 @@ const LoggerCtx = 'SubscriptionDataloaderService'
 export class DataloaderService {
 
   /**
-   * first level is channel identifier, second level is dataloader key
+   * first level is Store identifier, second level is dataloader key
    */
   private loaders = new Map<string, Map<string, DataLoader<ID, any>>>()
 
   constructor(private service: SubscriptionExtensionService) {}
 
   getLoader(ctx: RequestContext, dataloaderKey: string) {
-    const token = ctx.channel?.code ?? `${ctx.channelId}`
+    const token = `${ctx.store?.id ?? 'global'}`
     
     Logger.debug(`Dataloader retrieval: ${token}, ${dataloaderKey}`, LoggerCtx)
 
@@ -76,8 +76,8 @@ export class DataloaderService {
       this.loaders.set(token, new Map<string, DataLoader<ID, any>>())
     }
 
-    const channelLoaders = this.loaders.get(token)!
-    if (!channelLoaders.get(dataloaderKey)) {
+    const storeLoaders = this.loaders.get(token)!
+    if (!storeLoaders.get(dataloaderKey)) {
       let loader: DataLoader<ID, any>
 
       switch (dataloaderKey) {
@@ -91,9 +91,9 @@ export class DataloaderService {
           throw new Error(`Unknown dataloader key ${dataloaderKey}`)
       }
 
-      channelLoaders.set(dataloaderKey, loader)
+      storeLoaders.set(dataloaderKey, loader)
     }
-    return channelLoaders.get(dataloaderKey)!
+    return storeLoaders.get(dataloaderKey)!
   }
 
   private async batchLoadIsSubscription(

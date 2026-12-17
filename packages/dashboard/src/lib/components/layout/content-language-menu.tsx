@@ -1,5 +1,3 @@
-import { Languages } from 'lucide-react';
-
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -11,6 +9,7 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/vdb/component
 import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans } from '@lingui/react/macro';
+import { Languages } from 'lucide-react';
 import { useState } from 'react';
 
 import { ManageLanguagesDialog } from './manage-languages-dialog.js';

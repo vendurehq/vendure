@@ -3,7 +3,9 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { StockLocationStore } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -120,17 +122,23 @@ export class DbSearchIndexScopeData implements SearchIndexScopeData {
         if (stockLocationIds.length === 0) {
             return [];
         }
-        const locations = await this.connection.getRepository(this.ctx, StockLocation).find({
-            where: { id: In(stockLocationIds) },
-            relations: { channels: true },
-            select: { id: true, ownerStoreId: true, ownerSellerId: true, channels: { id: true } },
-        });
+        const [locations, assignments] = await Promise.all([
+            this.connection.getRepository(this.ctx, StockLocation).find({
+                where: { id: In(stockLocationIds) },
+                select: { id: true, ownerStoreId: true, ownerSellerId: true },
+            }),
+            this.connection.getRepository(this.ctx, StockLocationStore).find({
+                where: { stockLocationId: In(stockLocationIds), enabled: true },
+                select: { stockLocationId: true, storeId: true },
+            }),
+        ]);
         return locations.map(location => ({
             id: location.id,
             ownerStoreId: location.ownerStoreId ?? null,
             ownerSellerId: location.ownerSellerId ?? null,
-            // TODO(v4-channels P11-2): a location is assigned to a Store through its Channel, which has the Store's id.
-            assignedStoreIds: (location.channels ?? []).map(channel => channel.id),
+            assignedStoreIds: assignments
+                .filter(assignment => idsAreEqual(assignment.stockLocationId, location.id))
+                .map(assignment => assignment.storeId),
         }));
     }
 }

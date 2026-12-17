@@ -18,13 +18,14 @@ import {
     getScopeKey,
     getScopeRefusal,
     getScopeTargetKey,
+    isScopeCovered,
     pickLastScope,
     readStoredScope,
     ScopeCoverage,
     toDashboardScope,
     writeStoredScope,
 } from '@/vdb/utils/scope.js';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryFilters, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
 /**
@@ -55,8 +56,6 @@ export type ScopeMarket = ResultOf<typeof scopeMarketFragment>;
  */
 export type ScopeSeller = ResultOf<typeof scopeSellerFragment>;
 
-type ActiveScopeResult = ResultOf<typeof activeScopeDocument>['activeScope'];
-
 /**
  * @description
  * The active scope of the Dashboard and the means to change it. See {@link useScope}.
@@ -74,11 +73,9 @@ export interface ScopeContextValue {
     market: ScopeMarket | undefined;
     /** The Seller of a Seller scope. */
     seller: ScopeSeller | undefined;
-    /** The SalesChannel of the active scope: the Store's default SalesChannel. */
-    salesChannel: ActiveScopeResult['salesChannel'] | undefined;
     /**
-     * True when the server treats the request as global. While Channel exists, that is also the
-     * case in the default Store.
+     * True when the server treats the request as global: in the global scope, also with a single
+     * Store, where the request names none.
      */
     isGlobal: boolean;
     /** True if the administrator has a global role assignment, so may pick the global scope. */
@@ -152,9 +149,12 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
             // Only refetch when the headers change: setting the same scope again would make
             // every visible query flash through a fetching state for nothing.
             if (previousKey !== getScopeKey(next)) {
-                void queryClient.invalidateQueries({
+                const filters = {
                     predicate: query => !QUERY_KEYS_KEPT_ON_SCOPE_CHANGE.includes(query.queryKey[0]),
-                });
+                } satisfies QueryFilters;
+                // A query still loading with the previous headers and no data yet would be joined
+                // instead of sent again, so it is cancelled first. See #5623
+                void queryClient.cancelQueries(filters).then(() => queryClient.invalidateQueries(filters));
             }
         },
         [queryClient, setActiveScope],
@@ -171,22 +171,69 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         id => !refusedKeys.has(getScopeTargetKey({ kind: 'SELLER', sellerId: id })),
     );
     const scopeChoiceMade = !!scopes && settingsReady && !stores.isLoading;
+    // The only Store the administrator can list, for the scope saved by a Dashboard before 4.0.0. A
+    // global administrator sees every Store, so it is the installation's only Store; the Stores of
+    // another administrator are those they are assigned to.
+    const soleStoreId = stores.totalItems === 1 ? stores.items[0]?.id : undefined;
+    const severalStores = stores.totalItems > 1;
+
+    // Until the saved settings are read, the scope in localStorage sends the request headers, also
+    // those of the settings read. The server refuses every request in a scope the administrator
+    // doesn't cover, such as the global scope of an administrator of one Store, or no scope at all,
+    // which it checks in the default Store. The settings would never be read, and the scope never
+    // chosen. Such a scope is replaced at once with one the role assignments cover, as at login.
+    React.useEffect(() => {
+        if (!isAuthenticated || !scopes || settingsReady) {
+            return;
+        }
+        const stored = readStoredScope();
+        const usable = stored
+            ? isScopeCovered(stored, coverage) && !refusedKeys.has(getScopeTargetKey(stored))
+            : coverage.global;
+        if (usable) {
+            return;
+        }
+        const lastScope = pickLastScope(getSavedScopes(settings), coverage, refusedKeys);
+        // A global administrator's requests need no scope: the choice below waits for the Stores
+        const next = coverage.global
+            ? lastScope
+            : chooseDefaultScope({ lastScope, coverage, firstStoreId, firstSellerId, severalStores });
+        if (getScopeKey(next) !== getScopeKey(stored)) {
+            // The choice below saves it in the user settings once they are read
+            applyScope(next, false);
+        }
+    }, [
+        isAuthenticated,
+        scopes,
+        settingsReady,
+        settings,
+        coverage,
+        refusedKeys,
+        firstStoreId,
+        firstSellerId,
+        severalStores,
+        applyScope,
+    ]);
 
     // Choose the scope once the role assignments, the saved settings and the first Stores are known
     React.useEffect(() => {
         if (!isAuthenticated || !scopeChoiceMade) {
             return;
         }
-        const savedScope = pickLastScope(getSavedScopes(settings), coverage, refusedKeys);
+        const savedScope = pickLastScope(getSavedScopes(settings, soleStoreId), coverage, refusedKeys);
         // A refused Market is dropped for this session, but stays saved
         const lastScope =
             savedScope && refusedMarketKeys.has(getScopeKey(savedScope))
                 ? { ...savedScope, marketCode: undefined }
                 : savedScope;
-        const chosen = chooseDefaultScope({ lastScope, coverage, firstStoreId, firstSellerId });
-        // Without a Store, for example when the Stores could not be loaded, a global admin is not
-        // put in the global scope unless they chose it
-        if (!chosen || (chosen.kind === 'GLOBAL' && lastScope?.kind !== 'GLOBAL')) {
+        const chosen = chooseDefaultScope({
+            lastScope,
+            coverage,
+            firstStoreId,
+            firstSellerId,
+            severalStores,
+        });
+        if (!chosen) {
             return;
         }
         if (getScopeKey(chosen) !== getScopeKey(readStoredScope())) {
@@ -211,6 +258,8 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         refusedMarketKeys,
         firstStoreId,
         firstSellerId,
+        soleStoreId,
+        severalStores,
         scopeKey,
         applyScope,
         setActiveScope,
@@ -258,7 +307,6 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
             store: active?.store ?? undefined,
             market: active?.market ?? active?.store?.defaultMarket ?? undefined,
             seller: active?.seller ?? undefined,
-            salesChannel: active?.salesChannel ?? undefined,
             isGlobal: active?.isGlobal ?? scope?.kind === 'GLOBAL',
             canUseGlobal: coverage.global,
             coverage,

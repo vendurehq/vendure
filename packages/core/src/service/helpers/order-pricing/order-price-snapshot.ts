@@ -62,7 +62,7 @@ export interface OrderPriceSnapshot {
     promotions: Promotion[];
     /**
      * The amount of each order-level discount before it was shared over the lines, in the
-     * channel's price basis. Used for I6.
+     * store's price basis. Used for I6.
      */
     orderLevelDiscounts?: OrderLevelDiscount[];
     /**
@@ -330,7 +330,7 @@ export function validateOrderPriceSnapshot(
         );
     }
     // I6. The stored shares of each order-level discount add up to the amount reported for it, in
-    // the Channel's or the lines' price basis. That catches a share stored in the wrong basis or
+    // the Store's or the lines' price basis. That catches a share stored in the wrong basis or
     // lost on the way to storage. It doesn't check how much of the promotion's amount was placed:
     // a line takes at most its prorated price, so the placed amount can be less, and the unit
     // tests of the step cover that rule.
@@ -641,6 +641,7 @@ export function storeOrderPriceSnapshot(
     order.currencyCode = workingCopy.currencyCode;
     order.taxZoneId = workingCopy.taxZoneId;
     order.taxCountryCode = workingCopy.taxCountryCode;
+    order.sellerTaxTargets = workingCopy.sellerTaxTargets;
     (order.lines ?? []).forEach((line, i) => {
         const source = findPart(workingCopy.lines, line.id, i);
         if (!source) {

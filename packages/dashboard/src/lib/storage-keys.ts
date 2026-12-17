@@ -13,7 +13,7 @@ export const LS_KEY_SESSION_TOKEN = 'vendure-session-token';
 export const LS_KEY_USER_SETTINGS = 'vendure-user-settings';
 /**
  * @deprecated Since 4.0.0 the Dashboard keeps the active scope under {@link LS_KEY_ACTIVE_SCOPE}
- * and sends no Channel token.
+ * and sends no SalesChannel token.
  */
 export const LS_KEY_SELECTED_CHANNEL_TOKEN = 'vendure-selected-channel-token';
 /** The active scope (Store, Seller and Market), which `api.ts` sends as request headers. */

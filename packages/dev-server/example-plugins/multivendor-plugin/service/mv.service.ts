@@ -4,13 +4,10 @@ import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     AdministratorService,
-    Channel,
-    ChannelService,
     ConfigService,
     CurrencyCode,
     defaultShippingCalculator,
     InternalServerError,
-    isGraphQlErrorResult,
     ListingEvent,
     ListingService,
     ListingStatus,
@@ -42,7 +39,6 @@ export class MultivendorService {
         private administratorService: AdministratorService,
         private sellerService: SellerService,
         private roleService: RoleService,
-        private channelService: ChannelService,
         private shippingMethodService: ShippingMethodService,
         private configService: ConfigService,
         private stockLocationService: StockLocationService,
@@ -59,8 +55,12 @@ export class MultivendorService {
      * of the request, the marketplace. The Seller's offers are its Listings in that Store.
      */
     async registerNewSeller(ctx: RequestContext, input: RegisterSellerInput): Promise<Seller> {
+        // The Seller's base price list has the currency and tax mode of the storefront's Market
+        const { market } = ctx;
+        if (!market) {
+            throw new InternalServerError('A Seller registers in the Market of a storefront');
+        }
         const superAdminCtx = await this.getSuperAdminContext(ctx);
-        const defaultChannel = await this.channelService.getDefaultChannel(superAdminCtx);
         const seller = await this.sellerService.create(superAdminCtx, {
             name: input.shopName,
             customFields: {
@@ -76,8 +76,8 @@ export class MultivendorService {
         await this.createSellerBaseList(
             superAdminCtx,
             seller.id,
-            defaultChannel.defaultCurrencyCode,
-            defaultChannel.pricesIncludeTax,
+            market.currencyCode,
+            market.pricesIncludeTax,
         );
         await this.createSellerListings(superAdminCtx, seller.id, ctx.storeId, input.productVariantIds ?? []);
         return seller;
@@ -112,16 +112,10 @@ export class MultivendorService {
         }
         const sellerId = event.seller.id;
         // A context of the Listing's Store, without a User, which may write the Seller's lists
-        const storeChannel = await this.connection.rawConnection
-            .getRepository(Channel)
-            .findOne({ where: { id: event.store.id }, relations: { defaultTaxZone: true } });
-        if (!storeChannel) {
-            return;
-        }
-        const ctx = await this.requestContextService.create({
-            apiType: 'admin',
-            channelOrToken: storeChannel,
-        });
+        const ctx = await this.requestContextService.forStore(
+            await this.requestContextService.create({ apiType: 'admin', isGlobal: true }),
+            event.store.id,
+        );
         const variant = await this.connection.getRepository(ctx, ProductVariant).findOne({
             where: { id: event.productVariant.id },
             relations: { taxCategory: true },
@@ -190,7 +184,7 @@ export class MultivendorService {
 
     /**
      * The Seller's own shipping method, which ships only the Seller's lines. A Seller's method is
-     * assigned to no Channel: it is offered wherever the Seller's lines are.
+     * owned by the Seller: it is offered wherever the Seller's lines are.
      */
     private async createSellerShippingMethod(ctx: RequestContext, shopName: string, sellerId: ID) {
         const { shippingEligibilityCheckers, shippingCalculators, fulfillmentHandlers } =
@@ -239,7 +233,7 @@ export class MultivendorService {
 
     /**
      * The Seller's own warehouse, from which its lines are allocated. A Seller's StockLocation is
-     * assigned to no Channel.
+     * owned by the Seller.
      */
     private async createSellerStockLocation(ctx: RequestContext, shopName: string, sellerId: ID) {
         await this.stockLocationService.create(ctx, {
@@ -252,22 +246,7 @@ export class MultivendorService {
      * An Administrator for the Seller, who signs in to the Dashboard to manage the Seller's shop.
      */
     private async createSellerAdministrator(ctx: RequestContext, input: RegisterSellerInput, seller: Seller) {
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         const shopCode = normalizeString(input.shopName, '-');
-        // TODO(v4-channels P6-7): a Seller-scoped role replaces this legacy seller Channel when the plugin moves to Seller and Listing.
-        const channel = await this.channelService.create(ctx, {
-            code: shopCode,
-            sellerId: seller.id,
-            token: `${shopCode}-token`,
-            defaultCurrencyCode: defaultChannel.defaultCurrencyCode,
-            defaultLanguageCode: defaultChannel.defaultLanguageCode,
-            pricesIncludeTax: defaultChannel.pricesIncludeTax,
-            defaultShippingZoneId: defaultChannel.defaultShippingZone.id,
-            defaultTaxZoneId: defaultChannel.defaultTaxZone.id,
-        });
-        if (isGraphQlErrorResult(channel)) {
-            throw new InternalServerError(channel.message);
-        }
         const role = await this.roleService.create(ctx, {
             code: `${shopCode}-admin`,
             description: `Administrator of ${input.shopName}`,
@@ -300,8 +279,8 @@ export class MultivendorService {
             lastName: input.seller.lastName,
             emailAddress: input.seller.emailAddress,
             password: input.seller.password,
-            // A Store has the id of its Channel
-            roleAssignments: [{ roleId: role.id, scope: { kind: OwnerKind.STORE, storeId: channel.id } }],
+            // The Seller's admin works on the Seller's own rows, in every Store the Seller sells in
+            roleAssignments: [{ roleId: role.id, scope: { kind: OwnerKind.SELLER, sellerId: seller.id } }],
         });
     }
 
@@ -313,7 +292,7 @@ export class MultivendorService {
             },
         });
         return this.requestContextService.create({
-            apiType: 'shop',
+            apiType: 'admin',
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             user: superAdminUser!,
             ctx,

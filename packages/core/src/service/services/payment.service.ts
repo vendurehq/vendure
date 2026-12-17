@@ -37,7 +37,7 @@ import { PaymentStateMachine } from '../helpers/payment-state-machine/payment-st
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
 import { getLineRefundAmount } from '../helpers/utils/get-line-refund-amount';
-import { assertOrderIsInChannel } from '../helpers/utils/order-utils';
+import { assertOrderIsVisible } from '../helpers/utils/order-utils';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 
 import { PaymentMethodService } from './payment-method.service';
@@ -83,11 +83,11 @@ export class PaymentService {
 
     /**
      * @description
-     * Loads a Payment by id with no Channel check. Payment is not ChannelAware, so callers must first
-     * load the parent Order in the current Channel (or use a path which does, such as the private
+     * Loads a Payment by id with no Store check. Payment is not Store-scoped, so callers must first
+     * load the parent Order in the current Store (or use a path which does, such as the private
      * `getPaymentInChannelOrThrow` used by the payment mutations). The only core caller is the
      * `Refund.lines` field resolver, which is reached from an Order already loaded in the current
-     * Channel.
+     * Store.
      */
     async findOneOrThrow(ctx: RequestContext, id: ID, relations: string[] = ['order']): Promise<Payment> {
         return await this.connection.getEntityOrThrow(ctx, Payment, id, {
@@ -255,16 +255,16 @@ export class PaymentService {
     }
 
     /**
-     * Loads a Payment by id and checks that its Order is visible in the active Channel. Payment is
-     * not ChannelAware, so without this check a Channel-scoped administrator can settle, cancel or
-     * refund the payments of any other Channel's Orders. The check must happen before the
+     * Loads a Payment by id and checks that its Order is visible in the active Store. Payment is
+     * not Store-scoped, so without this check a Store-scoped administrator can settle, cancel or
+     * refund the payments of any other Store's Orders. The check must happen before the
      * PaymentMethodHandler is invoked, because a gateway side-effect cannot be rolled back.
      */
     private async getPaymentInChannelOrThrow(ctx: RequestContext, paymentId: ID): Promise<Payment> {
         const payment = await this.connection.getEntityOrThrow(ctx, Payment, paymentId, {
             relations: ['order'],
         });
-        await assertOrderIsInChannel(ctx, this.connection, payment.order.id, 'Payment', paymentId);
+        await assertOrderIsVisible(ctx, this.connection, payment.order.id, 'Payment', paymentId);
         return payment;
     }
 

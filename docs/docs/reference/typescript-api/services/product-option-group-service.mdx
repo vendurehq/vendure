@@ -2,26 +2,21 @@
 title: "ProductOptionGroupService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/product-option-group.service.ts" sourceLine="56" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/product-option-group.service.ts" sourceLine="53" packageName="@vendure/core" />
 
 Contains methods relating to [ProductOptionGroup](/reference/typescript-api/entities/product-option-group#productoptiongroup) entities.
 
 ```ts title="Signature"
 class ProductOptionGroupService {
-    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, customFieldRelationService: CustomFieldRelationService, productOptionService: ProductOptionService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, roleService: RoleService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService)
+    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, customFieldRelationService: CustomFieldRelationService, productOptionService: ProductOptionService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, roleService: RoleService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, channelEnabledChecker: ChannelEnabledChecker, buyerVisibilityService: BuyerVisibilityService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<ProductOptionGroup>, relations?: RelationPaths<ProductOptionGroup>) => Promise<PaginatedList<Translated<ProductOptionGroup>>>;
     findOne(ctx: RequestContext, id: ID, relations?: RelationPaths<ProductOptionGroup>, findOneOptions?: { includeSoftDeleted: boolean }) => Promise<Translated<ProductOptionGroup> | undefined>;
     findGroupOfReadableOption(ctx: RequestContext, groupId: ID) => Promise<Translated<ProductOptionGroup> | undefined>;
     getOptionGroupsByProductId(ctx: RequestContext, id: ID) => Promise<Array<Translated<ProductOptionGroup>>>;
-    getOptionGroupChannels(ctx: RequestContext, optionGroupId: ID) => Promise<Channel[]>;
     getProductCount(ctx: RequestContext, optionGroupId: ID) => Promise<number>;
     create(ctx: RequestContext, input: Omit<CreateProductOptionGroupInput, 'options'>) => Promise<Translated<ProductOptionGroup>>;
     update(ctx: RequestContext, input: UpdateProductOptionGroupInput) => Promise<Translated<ProductOptionGroup>>;
     delete(ctx: RequestContext, id: ID, force: boolean = false) => Promise<DeletionResponse>;
-    assignProductOptionGroupsToChannel(ctx: RequestContext, input: AssignProductOptionGroupsToChannelInput) => Promise<Array<Translated<ProductOptionGroup>>>;
-    removeProductOptionGroupsFromChannel(ctx: RequestContext, input: RemoveProductOptionGroupsFromChannelInput) => Promise<
-        Array<ErrorResultUnion<RemoveProductOptionGroupFromChannelResult, Translated<ProductOptionGroup>>>
-    >;
 }
 ```
 
@@ -50,16 +45,11 @@ variants of old order lines.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a>>>>`}   />
 
 
-### getOptionGroupChannels
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, optionGroupId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]>`}   />
-
-Returns all Channels to which the ProductOptionGroup is assigned.
 ### getProductCount
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, optionGroupId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<number>`}   />
 
-Returns the number of non-deleted Products in the current channel
+Returns the number of non-deleted Products in the current store
 that use the given ProductOptionGroup.
 ### create
 
@@ -77,16 +67,6 @@ that use the given ProductOptionGroup.
 
 Deletes a ProductOptionGroup. If the group is in use by any Products, the deletion
 will fail unless `force` is set to `true`.
-### assignProductOptionGroupsToChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignProductOptionGroupsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a>>>>`}   />
-
-Assigns ProductOptionGroups to the specified Channel
-### removeProductOptionGroupsFromChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: RemoveProductOptionGroupsFromChannelInput) => Promise<         Array<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveProductOptionGroupFromChannelResult, Translated<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a>>>>     >`}   />
-
-Removes ProductOptionGroups from the specified Channel
 
 
 </div>

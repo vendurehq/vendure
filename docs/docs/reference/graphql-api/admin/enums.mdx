@@ -37,6 +37,56 @@ generated: true
 }`}
 </GraphQLDoc>
 
+<a name="buyerpricepreviewsource"></a>
+
+## BuyerPricePreviewSource
+
+<GraphQLDoc
+  type="enum"
+  typeName="BuyerPricePreviewSource"
+  typeLinks={{}}
+>
+{`enum BuyerPricePreviewSource {
+  PRICE_LIST_ENTRY
+  PRICE_LIST_ADJUSTMENT
+  NEW_MARKET_PRICE
+  UNKNOWN
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewstatus"></a>
+
+## BuyerPricePreviewStatus
+
+<GraphQLDoc
+  type="enum"
+  typeName="BuyerPricePreviewStatus"
+  typeLinks={{}}
+>
+{`enum BuyerPricePreviewStatus {
+  PRICED
+  MISSING
+  UNAVAILABLE
+  """The configured calculation could not be simulated reliably."""
+  UNKNOWN
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewtaxstatus"></a>
+
+## BuyerPricePreviewTaxStatus
+
+<GraphQLDoc
+  type="enum"
+  typeName="BuyerPricePreviewTaxStatus"
+  typeLinks={{}}
+>
+{`enum BuyerPricePreviewTaxStatus {
+  ESTIMATED
+  UNKNOWN
+}`}
+</GraphQLDoc>
+
 <a name="currencycode"></a>
 
 ## CurrencyCode
@@ -415,11 +465,9 @@ enum CustomFieldScope {
   MISSING_PASSWORD_ERROR
   PASSWORD_VALIDATION_ERROR
   PASSWORD_ALREADY_SET_ERROR
-  LANGUAGE_NOT_AVAILABLE_ERROR
   CUSTOMER_HAS_NO_USER_ERROR
   DUPLICATE_ENTITY_ERROR
-  FACET_IN_USE_ERROR
-  CHANNEL_DEFAULT_LANGUAGE_ERROR
+  DEFAULT_LANGUAGE_IN_USE_ERROR
   SETTLE_PAYMENT_ERROR
   CANCEL_PAYMENT_ERROR
   EMPTY_ORDER_LINE_SELECTION_ERROR
@@ -448,7 +496,6 @@ enum CustomFieldScope {
   PAYMENT_METHOD_MISSING_ERROR
   REFUND_PAYMENT_ID_MISSING_ERROR
   MANUAL_PAYMENT_STATE_ERROR
-  PRODUCT_OPTION_GROUP_IN_USE_ERROR
   PRODUCT_OPTION_IN_USE_ERROR
   MISSING_CONDITIONS_ERROR
   DUPLICATE_COUPON_CODE_ERROR
@@ -937,7 +984,7 @@ Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper
 variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
 """
 enum NotPurchasableReason {
-  """The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel"""
+  """The ProductVariant or its Product is not enabled in the active Store, or the ProductVariant has no price in the active Store"""
   NOT_LISTED
   """The Market of the request excludes the ProductVariant or its Product"""
   MARKET_EXCLUDED
@@ -945,7 +992,7 @@ enum NotPurchasableReason {
   NOT_IN_SALES_CHANNEL
   """A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0"""
   NOT_VISIBLE_TO_BUYER
-  """The ProductVariant has a price in the active Channel, but not in the active currency"""
+  """The ProductVariant has a price in the active Store, but not in the active currency"""
   PRICE_MISSING
   """The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"""
   NO_BUYER_PRICE
@@ -1105,14 +1152,6 @@ enum Permission {
   UpdateAsset
   """Grants permission to delete Asset"""
   DeleteAsset
-  """Grants permission to create Channel"""
-  CreateChannel
-  """Grants permission to read Channel"""
-  ReadChannel
-  """Grants permission to update Channel"""
-  UpdateChannel
-  """Grants permission to delete Channel"""
-  DeleteChannel
   """Grants permission to create Collection"""
   CreateCollection
   """Grants permission to read Collection"""
@@ -1325,6 +1364,56 @@ enum PermissionScope {
 }`}
 </GraphQLDoc>
 
+<a name="pricelistentrychangefailurecode"></a>
+
+## PriceListEntryChangeFailureCode
+
+<GraphQLDoc
+  type="enum"
+  typeName="PriceListEntryChangeFailureCode"
+  typeLinks={{}}
+>
+{`"""
+Why a change to a PriceListEntry cannot be saved.
+
+@since 4.0.0
+"""
+enum PriceListEntryChangeFailureCode {
+  """Another change of the request changes the same entry"""
+  DUPLICATE_CHANGE
+  """The entry breaks a rule of its list, or one of its custom fields is invalid"""
+  INVALID_ENTRY
+  """The expectation does not give exactly the fields its \`exists\` needs, or a removal expects no entry"""
+  INVALID_EXPECTATION
+  """The list's owner cannot price the variant"""
+  VARIANT_NOT_ALLOWED
+  """No entry was expected, but the list has one"""
+  ENTRY_EXISTS
+  """An entry was expected, but the list has none"""
+  ENTRY_MISSING
+  """The entry was removed and created again after it was read"""
+  ENTRY_REPLACED
+  """The entry's updatedAt, type, price or percentage differs from what was read"""
+  ENTRY_CHANGED
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrychangekind"></a>
+
+## PriceListEntryChangeKind
+
+<GraphQLDoc
+  type="enum"
+  typeName="PriceListEntryChangeKind"
+  typeLinks={{}}
+>
+{`"""@since 4.0.0"""
+enum PriceListEntryChangeKind {
+  UPSERT
+  REMOVAL
+}`}
+</GraphQLDoc>
+
 <a name="pricelistentrytype"></a>
 
 ## PriceListEntryType
@@ -1377,8 +1466,8 @@ enum SalesChannelAssortment {
 {`enum SettingsStoreScopeType {
   GLOBAL
   USER
-  CHANNEL
-  USER_AND_CHANNEL
+  STORE
+  USER_AND_STORE
   CUSTOM
 }`}
 </GraphQLDoc>
@@ -1430,7 +1519,7 @@ enum SalesChannelAssortment {
 enum StoreGlobalCatalog {
   """Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale."""
   ALL
-  """Only those with a row in the Store, as Channels did in v3."""
+  """Only those with a row in the Store."""
   SELECTED
 }`}
 </GraphQLDoc>

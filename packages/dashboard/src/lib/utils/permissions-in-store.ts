@@ -30,8 +30,7 @@ const NON_OPERATION_PERMISSIONS = ['Authenticated', 'SuperAdmin', 'Owner', 'Publ
 
 /**
  * The permissions the user holds in the given Store: their global permissions, which apply in
- * every Store, and those of their assignments in that Store. While Channel still exists, a Store
- * has the id of the Channel it mirrors, so the active Channel's id names its Store.
+ * every Store, and those of their assignments in that Store.
  */
 export function getPermissionsInStore(
     scopes: UserScopes | undefined,

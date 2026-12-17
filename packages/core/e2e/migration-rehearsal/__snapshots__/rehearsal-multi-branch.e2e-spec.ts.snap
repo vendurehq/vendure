@@ -6,5 +6,13 @@ exports[`migration rehearsal: multi-branch quick-commerce behaves the same after
   "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-north: "forbidden" -> 1 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-south: "forbidden" -> 2 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-west: "forbidden" -> 1 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:head-office / default: 6 order(s) -> 0 order(s)",
+  "the default Channel's token no longer lists the Orders of other Stores: visibleOrders superadmin / default: 6 order(s) -> 0 order(s)",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["LAMP: shop at 4600"],"market":"branch-east","salesChannel":"branch-east","seller":null,"store":"branch-east","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["LAMP: shop at 4800","MUG: shop at 600"],"market":"branch-west","salesChannel":"branch-west","seller":null,"store":"branch-west","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["MUG: shop at 525","TSHIRT: shop at 1050"],"market":"branch-north","salesChannel":"branch-north","seller":null,"store":"branch-north","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["MUG: shop at 550"],"market":"branch-south","salesChannel":"branch-south","seller":null,"store":"branch-south","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["POSTER: shop at 2200"],"market":"branch-south","salesChannel":"branch-south","seller":null,"store":"branch-south","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["TSHIRT: shop at 1150"],"market":"branch-east","salesChannel":"branch-east","seller":null,"store":"branch-east","type":"Regular"} -> undefined",
 ]
 `;

@@ -51,16 +51,15 @@ type ProductVariant implements Node {
     featuredAsset: Asset
     assets: [Asset!]!
     """
-    The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+    The catalog price in the active Store, without tax. It is null when the ProductVariant has no
     price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
 
     It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
     ProductVariant at another price. The Sellers' offers are in `offers` and `defaultOffer`.
     """
     price: Money
-    currencyCode: CurrencyCode!
     """
-    The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+    The catalog price in the active Store, with tax. It is null when the ProductVariant has no
     price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
     """
     priceWithTax: Money

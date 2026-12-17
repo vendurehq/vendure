@@ -30,6 +30,12 @@ export function MetricsChart({
         [dataLabel],
     );
 
+    // The widget measures itself after it mounts, so its first size is 0 × 0. Recharts logs a
+    // warning when it draws a chart without a size.
+    if (width <= 0 || height <= 0) {
+        return null;
+    }
+
     return (
         <ChartContainer config={chartConfig} className="aspect-auto" style={{ width, height }}>
             <AreaChart data={chartData}>

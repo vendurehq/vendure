@@ -155,7 +155,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * This is the price as listed by the ProductVariant (and possibly modified by the {@link OrderItemPriceCalculationStrategy}),
-     * which, depending on the current Channel, may or may not include tax.
+     * which, depending on the current Store, may or may not include tax.
      */
     @Money()
     listPrice: number;
@@ -205,7 +205,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * Whether the listPrice includes tax, which depends on the settings of the current Channel.
+     * Whether the listPrice includes tax, which depends on the settings of the current Store.
      */
     @Column()
     listPriceIncludesTax: boolean;
@@ -455,7 +455,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * Converts a promotion amount in the tax basis of the Channel to the tax basis of the quote from
+     * Converts a promotion amount in the tax basis of the Store to the tax basis of the quote from
      * `calculateLinePrices`, rounded once on the line total. Lines without a quote return the amount
      * unchanged.
      *

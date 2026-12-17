@@ -1,5 +1,5 @@
-import { Switch as BaseSwitch } from '@vendure-io/ui/components/atoms/switch';
 import { cn } from '@/vdb/lib/utils.js';
+import { Switch as BaseSwitch } from '@vendure-io/ui/components/atoms/switch';
 import { type ComponentProps, useRef } from 'react';
 
 const NO_MOTION_CLASS = 'transition-none [&>[data-slot=switch-thumb]]:transition-none';

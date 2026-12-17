@@ -1,4 +1,6 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { JobState, Permission } from '@vendure/common/lib/generated-types';
 import {
     AdministratorPasswordResetEvent,
@@ -19,9 +21,6 @@ import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
     createAdministratorDocument,
@@ -249,10 +248,7 @@ describe('Serialized RequestContext in job data', () => {
         await waitForJobToComplete();
 
         const { port, adminApiPath } = server.app.get(ConfigService).apiOptions;
-        restrictedClient = new SimpleGraphQLClient(
-            activeConfig,
-            `http://localhost:${port}/${adminApiPath}`,
-        );
+        restrictedClient = new SimpleGraphQLClient(activeConfig, `http://localhost:${port}/${adminApiPath}`);
         await restrictedClient.asUserWithCredentials(restrictedAdminIdentifier, restrictedAdminPassword);
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -455,12 +451,10 @@ describe('Serialized RequestContext in job data', () => {
                 expect(job.data.attachments).toEqual([
                     { filename: 'invoice.pdf', contentType: 'application/pdf' },
                 ]);
-                expect(job.data.ctx._channel).toEqual({
-                    // The e2e entity id strategy encodes every `id` in the response.
-                    id: 'T_1',
-                    code: '__default_channel__',
-                    token: 'e2e-default-channel',
-                });
+                // The row holds a pre-v4.0 `_channel`. The resolver prunes it to its id and code, so the
+                // SalesChannel token and the custom fields are not returned.
+                // The e2e entity id strategy encodes every `id` in the response.
+                expect(job.data.ctx._channel).toEqual({ id: 'T_1', code: '__default_channel__' });
                 expect(job.data.recipient).toBe('victim@test.com');
             }
         });

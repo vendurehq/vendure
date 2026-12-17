@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Seller } from '../entity/seller/seller.entity';
 
-import { getSellerReadShape } from './seller-read-scope';
+import { getSellerReadShape, sellerReadsGlobalRows } from './seller-read-scope';
 
 /** A stand-in for the TypeORM metadata which getSellerReadShape() reads. */
 function metadata(options: {
@@ -33,9 +33,20 @@ describe('getSellerReadShape()', () => {
     });
 
     it('reads an Owned entity by its Seller owner', () => {
-        expect(getSellerReadShape(metadata({ columns: ['ownerStoreId', 'ownerSellerId'] })).kind).toBe(
-            'owned',
-        );
+        expect(getSellerReadShape(metadata({ columns: ['ownerStoreId', 'ownerSellerId'] }))).toEqual({
+            kind: 'owned',
+            includesGlobal: false,
+        });
+    });
+
+    it('reads the global Facets and FacetValues too', () => {
+        class Facet {}
+        class FacetValue {}
+        for (const target of [Facet, FacetValue]) {
+            expect(
+                getSellerReadShape(metadata({ target, columns: ['ownerStoreId', 'ownerSellerId'] })),
+            ).toEqual({ kind: 'owned', includesGlobal: true });
+        }
     });
 
     it('reads a record of a Seller by its sellerId, narrowed by a storeId', () => {
@@ -87,5 +98,16 @@ describe('getSellerReadShape()', () => {
                 }),
             ).kind,
         ).toBe('none');
+    });
+});
+
+describe('sellerReadsGlobalRows()', () => {
+    it('is true for a Facet or a FacetValue, also of a subclass', () => {
+        class Facet {}
+        class FacetValue {}
+        class CustomFacetValue extends FacetValue {}
+        class Product {}
+        const entities = [new Facet(), new FacetValue(), new CustomFacetValue(), new Product(), {}];
+        expect(entities.map(sellerReadsGlobalRows)).toEqual([true, true, true, false, false]);
     });
 });

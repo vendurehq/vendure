@@ -1,8 +1,4 @@
 import { MenuBranding } from '@/vdb/components/shared/powered-by-vendure.js';
-import { useAuth } from '@/vdb/hooks/use-auth.js';
-import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { ListChecks, LogOut, Monitor, Moon, Sun } from 'lucide-react';
-
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -18,31 +14,32 @@ import {
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
 import { SidebarMenu, SidebarMenuItem, useSidebar } from '@/vdb/components/ui/sidebar.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Theme } from '@/vdb/providers/theme-provider.js';
 import { Trans } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
 import { SidebarIdentityButton } from '@vendure-io/ui/components/atoms/sidebar';
+import { ListChecks, LogOut, Monitor, Moon, Sun } from 'lucide-react';
+
 import { Dialog, DialogTrigger } from '../ui/dialog.js';
+
 import { LanguageDialog } from './language-dialog.js';
 import { NavUserIdentity } from './nav-user-identity.js';
 
 export function NavUser() {
     const { isMobile } = useSidebar();
-    const router = useRouter();
-    const navigate = useNavigate();
     const { humanReadableLanguage } = useDisplayLocale();
     const { user, ...auth } = useAuth();
     const { settings, setTheme, setDevMode } = useUserSettings();
     const { hasPermissions } = usePermissions();
 
+    // AuthLayout goes to the login page once the session has ended. A refused or failed logout
+    // leaves the administrator where they are.
     const handleLogout = () => {
-        auth.logout().then(() => {
-            router.invalidate().finally(() => {
-                navigate({ to: '/login' });
-            });
-        });
+        void auth.logout();
     };
 
     if (!user) {

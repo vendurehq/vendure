@@ -12,9 +12,9 @@ import {
     TreeChildren,
     TreeParent,
 } from 'typeorm';
-import type { RequestContext } from '../../api/common/request-context';
 
-import { ChannelAware, Orderable, Owned } from '../../common/types/common-types';
+import type { RequestContext } from '../../api/common/request-context';
+import { Orderable, Owned } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
@@ -23,7 +23,6 @@ import {
     ChannelCustomFieldsOptions,
     readChannelCustomFields,
 } from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { CustomCollectionFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { OwnerColumns } from '../owner/owner-columns.decorator';
@@ -43,10 +42,7 @@ import { CollectionTranslation } from './collection-translation.entity';
 @OwnerColumns()
 @Entity()
 @Tree('closure-table')
-export class Collection
-    extends VendureEntity
-    implements Translatable, HasCustomFields, ChannelAware, Owned, Orderable
-{
+export class Collection extends VendureEntity implements Translatable, HasCustomFields, Owned, Orderable {
     constructor(input?: DeepPartial<Collection>) {
         super(input);
     }
@@ -97,9 +93,9 @@ export class Collection
 
     /**
      * @description
-     * Returns the values of the Collection's Store-scoped custom fields in a Channel, or `undefined` if
-     * it is not assigned to that Channel. A Collection loaded with a RequestContext already has the
-     * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * Returns the values of the Collection's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not assigned to that Store. A Collection loaded with a RequestContext already has the
+     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
@@ -119,15 +115,4 @@ export class Collection
 
     @EntityId({ nullable: true })
     parentId: ID;
-
-    @ManyToMany(type => Channel, channel => channel.collections)
-    // The junction table is owned by the Store assignment entity, which manages its schema. Its rows
-    // point at Stores, and each Store has the id of the Channel it mirrors.
-    @JoinTable({
-        name: 'collection_store',
-        joinColumn: { name: 'collectionId' },
-        inverseJoinColumn: { name: 'storeId' },
-        synchronize: false,
-    })
-    channels: Channel[];
 }

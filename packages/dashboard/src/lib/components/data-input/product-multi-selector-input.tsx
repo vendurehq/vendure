@@ -16,6 +16,7 @@ import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Package, Plus, SearchX, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
+
 import {
     mapProductsToSearchItems,
     mapVariantsToSearchItems,

@@ -23,7 +23,9 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ResultOf } from 'gql.tada';
 import { User } from 'lucide-react';
 import { toast } from 'sonner';
+
 import { addressFragment } from '../_customers/customers.graphql.js';
+
 import { CustomerAddressSelector } from './components/customer-address-selector.js';
 import { DraftOrderStatus } from './components/draft-order-status.js';
 import { EditOrderTable } from './components/edit-order-table.js';

@@ -9,6 +9,8 @@ import { CacheKey } from '../../../common/constants';
 import { InternalServerError } from '../../../common/error/errors';
 import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ConfigService } from '../../../config/config.service';
+import { AddressBasedTaxZoneStrategy } from '../../../config/tax/address-based-tax-zone-strategy';
+import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { TaxOrigin } from '../../../config/tax/tax-zone-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -19,18 +21,20 @@ import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
 import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
 import {
+    appliedPriceListOf,
     PriceListCatalogOffers,
     PriceListResolutionScope,
     PriceListResolvedPrice,
     PriceListResolver,
 } from '../price-list-resolver/price-list-resolver';
 import { priceScopeOf } from '../price-list-resolver/price-scope';
+import { previewOverlayOf } from '../price-preview/preview-context';
 import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
 /**
  * @description
  * This helper is used to apply the correct price to a ProductVariant based on the current context
- * including active Channel, any current Order, etc. If you use the {@link TransactionalConnection} to
+ * including active Store, any current Order, etc. If you use the {@link TransactionalConnection} to
  * directly query ProductVariants, you will find that the `price` and `priceWithTax` properties will
  * always be `null` until you use the `applyChannelPriceAndTax()` method:
  *
@@ -127,9 +131,10 @@ export class ProductPriceApplicator {
         order?: Order,
         origin?: TaxOrigin,
     ): Promise<ProductVariant> {
-        if (ctx.isSellerContext && !ctx.market) {
-            // A Seller context without a Store has no Market, so no tax zone and no catalog price.
-            // Its own Products are in no Store: their prices are those of the Seller's base lists.
+        if (!ctx.market && (ctx.isSellerContext || ctx.isGlobal)) {
+            // A Seller context or a global context without a Store has no Market, so no tax zone
+            // and no catalog price. A Seller's own Products are in no Store: their prices are those
+            // of the Seller's base lists. A Store context always has a Market.
             variant.listPrice = null;
             variant.listPriceIncludesTax = false;
             variant.listPriceList = null;
@@ -144,7 +149,7 @@ export class ProductPriceApplicator {
             });
             variant.listPrice = price;
             variant.listPriceIncludesTax = priceIncludesTax;
-            variant.listPriceList = { id: catalogPrice.priceListId, code: catalogPrice.priceListCode };
+            variant.listPriceList = appliedPriceListOf(catalogPrice) ?? null;
         } else {
             variant.listPrice = null;
             variant.listPriceIncludesTax = false;
@@ -185,7 +190,7 @@ export class ProductPriceApplicator {
         if (sellerId == null) {
             return undefined;
         }
-        return { sellerId, countryCode: await this.sellerService.getTaxOriginCountryCode(ctx, sellerId) };
+        return this.sellerService.getTaxOrigin(ctx, sellerId);
     }
 
     /**
@@ -238,7 +243,7 @@ export class ProductPriceApplicator {
         return productVariantPriceCalculationStrategy.calculate({
             inputPrice: resolvedPrice.price,
             inputPriceIncludesTax: resolvedPrice.pricesIncludeTax ?? undefined,
-            priceList: { id: resolvedPrice.priceListId, code: resolvedPrice.priceListCode },
+            priceList: appliedPriceListOf(resolvedPrice),
             taxCategory: variant.taxCategory,
             productVariant: variant,
             activeTaxZone,
@@ -261,6 +266,15 @@ export class ProductPriceApplicator {
             this.zoneService.getAllWithMembers(ctx),
         );
         const market = ctx.requireMarket();
+        const preview = previewOverlayOf(ctx)?.taxEstimate(
+            taxZoneStrategy.constructor === AddressBasedTaxZoneStrategy ||
+                taxZoneStrategy.constructor === DefaultTaxZoneStrategy,
+            order,
+            origin,
+        );
+        if (preview) {
+            order = preview.order;
+        }
         // The Zone of a Seller's origin is not cached: OrderService clears the cached Zone of an Order
         // by its key when the Order's addresses or Customer change, and a key per Seller would be
         // left with the Zone of the old address
@@ -270,6 +284,7 @@ export class ProductPriceApplicator {
                   taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
               );
         if (!activeTaxZone) {
+            preview?.unavailable();
             throw new InternalServerError('error.no-active-tax-zone');
         }
         // Not cached on the request, see resolveTaxCountryCode().
@@ -291,11 +306,12 @@ export class ProductPriceApplicator {
                     variant.taxCategory,
                 ),
         );
+        preview?.record(variant.id, activeTaxZone, countryCode);
         return { activeTaxZone, taxRate };
     }
 
     /**
-     * One loader per RequestContext and scope. The search indexer switches the Channel, and with it
+     * One loader per RequestContext and scope. The search indexer switches the Store, and with it
      * the Store, Market and currency, of a single RequestContext, so the scope is part of the key,
      * and captured here rather than read from the context when the batch runs. `cache: false`
      * batches without memoizing, as the StockLevelService does, so a price written earlier in the

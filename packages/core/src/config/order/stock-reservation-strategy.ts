@@ -26,7 +26,7 @@ import { Order } from '../../entity/order/order.entity';
  *
  * Note these limits:
  *
- * - A reservation counts in every Channel which sells the ProductVariant.
+ * - A reservation counts in every Store which sells the ProductVariant.
  * - Requests which add the same ProductVariant to different carts wait for each other, because
  *   the stock check and the reservation happen under one lock of the StockLevel rows.
  * - An Administrator who modifies a placed Order can use only the stock which no cart reserves.

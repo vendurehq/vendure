@@ -5,6 +5,8 @@ set -euo pipefail
 # `nx` selects the Nx command of the build and test jobs. `affected` runs only the
 # projects that the change touches. `run-many` runs all projects. Nx cannot see a
 # change to a workflow or composite action, so such a change runs all projects.
+# A pull request to major uses neither: plan-tests.js gives its jobs the projects
+# that its changed files select.
 if [[ "${GITHUB_EVENT_NAME:-}" == "workflow_dispatch" ]]; then
     packages=true
     dashboard=true
@@ -25,8 +27,8 @@ else
     affected=$(bun run nx show projects --affected --base="$merge_base" --head=HEAD)
 
     # Nx tracks none of these files as an input, but the package jobs read them:
-    # the root scripts and the ESLint config of the boundary check.
-    if [[ -n "$affected" ]] || grep -qE '^(package\.json|\.eslintrc[^/]*\.js|\.github/(workflows|actions)/)' <<< "$changed"; then
+    # the root scripts and the oxlint config of the boundary check.
+    if [[ -n "$affected" ]] || grep -qE '^(package\.json|\.oxlintrc[^/]*\.json|tools/oxlint/|\.github/(workflows|actions)/)' <<< "$changed"; then
         packages=true
     else
         packages=false

@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { manualFulfillmentHandler, mergeConfig } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod, twoStagePaymentMethod } from './fixtures/test-payment-methods';
 import { TestMultiLocationStockPlugin } from './fixtures/test-plugins/multi-location-stock-plugin';
@@ -17,7 +17,6 @@ import {
     createFulfillmentDocument,
     getOrderDocument,
     getStockMovementDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
@@ -30,6 +29,7 @@ import {
     transitionToStateDocument,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
+import { updateStoreDocument } from './utils/store-catalog-listing';
 
 describe('Stock control (multi-location)', () => {
     let defaultStockLocationId: string;
@@ -84,9 +84,7 @@ describe('Stock control (multi-location)', () => {
         await adminClient.asSuperAdmin();
 
         // #2908: the default for INHERIT is Channel.trackInventory, not GlobalSettings.
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', trackInventory: false },
-        });
+        await adminClient.query(updateStoreDocument, { input: { id: 'T_1', trackInventory: false } });
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

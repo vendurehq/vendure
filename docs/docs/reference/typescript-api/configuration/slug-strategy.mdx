@@ -4,32 +4,31 @@ generated: true
 ---
 ## SlugUniquenessScope
 
-<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
 
 The scope within which a slug must be unique (per language).
 
-- `'channel'`: unique in each Store (Channel) the entity is in. That includes the global entities
-  which a Store with `globalCatalog: ALL` lists without a row. Global entities are also unique
-  among themselves. The default channel holds every entity, so it only counts for a Store-owned
-  entity which is in no other Store.
-- `'global'`: unique across all channels.
+- `'store'`: unique in each Store the entity is in. That includes the global entities which a
+  Store with `globalCatalog: ALL` lists without a row. Global entities are also unique among
+  themselves. An entity which is in no Store is unique among all entities.
+- `'global'`: unique across all Stores.
 
-A taken slug gets a suffix. With `'channel'`, a global entity whose slug is taken in a Store by
+A taken slug gets a suffix. With `'store'`, a global entity whose slug is taken in a Store by
 that Store's own (or a Seller's) entity is rejected instead, with an error which names the Store.
 
-The scope is checked when a slug is saved and when an entity is assigned to a channel. It is
-not checked when an entity is removed from a channel or a channel is deleted. So with
-`'channel'`, two entities from different channels can both end up only in the default
-channel with the same slug. Lookups by that slug then return the oldest entity.
-`findSlugConflicts()` lists such duplicates. Run it before switching an existing database
-to `'global'` as well, since slugs that are saved unchanged are not checked again.
+The scope is checked when a slug is saved and when an entity is added to a Store. It is not
+checked when an entity is removed from a Store or a Store is deleted. So with `'store'`, two
+entities from different Stores can both end up in no Store with the same slug. Lookups by that
+slug then return the oldest entity. `findSlugConflicts()` lists such duplicates. Run it before
+switching an existing database to `'global'` as well, since slugs that are saved unchanged are
+not checked again.
 
 ```ts title="Signature"
-type SlugUniquenessScope = 'channel' | 'global'
+type SlugUniquenessScope = 'store' | 'global'
 ```
 ## SlugUniquenessScopeParams
 
-<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="58" packageName="@vendure/core" since="4.0.0" />
 
 Parameters for [SlugStrategy](/reference/typescript-api/configuration/slug-strategy#slugstrategy)`.getUniquenessScope()`.
 
@@ -37,7 +36,7 @@ Parameters for [SlugStrategy](/reference/typescript-api/configuration/slug-strat
 interface SlugUniquenessScopeParams {
     entityName: string;
     entityId?: ID;
-    channelIds: ID[];
+    storeIds: ID[];
 }
 ```
 
@@ -53,7 +52,7 @@ interface SlugUniquenessScopeParams {
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
 
 
-### channelIds
+### storeIds
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>[]`}   />
 
@@ -63,7 +62,7 @@ interface SlugUniquenessScopeParams {
 </div>
 ## SlugStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="97" packageName="@vendure/core" since="3.5.0" />
+<GenerationInfo sourceFile="packages/core/src/config/entity/slug-strategy.ts" sourceLine="96" packageName="@vendure/core" since="3.5.0" />
 
 Defines the strategy for generating slugs from input strings.
 Slugs are URL-friendly versions of text that are commonly used for
@@ -107,11 +106,11 @@ Generates a slug from the input string.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, params: <a href='/reference/typescript-api/configuration/slug-strategy#sluguniquenessscopeparams'>SlugUniquenessScopeParams</a>) => <a href='/reference/typescript-api/configuration/slug-strategy#sluguniquenessscope'>SlugUniquenessScope</a> | Promise<<a href='/reference/typescript-api/configuration/slug-strategy#sluguniquenessscope'>SlugUniquenessScope</a>>`}  since="4.0.0"  />
 
 Returns the scope within which a Product or Collection slug must be unique. It is used
-when a slug is validated on create and update, when an entity is assigned to a channel,
+when a slug is validated on create and update, when an entity is added to a Store,
 and by the `slugForEntity` query, so that the dashboard suggestions agree with the
 validation. It does not affect how the slug text is generated.
 
-If not implemented, the scope is `'channel'`.
+If not implemented, the scope is `'store'`.
 
 
 </div>

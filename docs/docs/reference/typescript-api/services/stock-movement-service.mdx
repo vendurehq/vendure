@@ -10,7 +10,7 @@ Contains methods relating to [StockMovement](/reference/typescript-api/entities/
 class StockMovementService {
     shippingEligibilityCheckers: ShippingEligibilityChecker[];
     shippingCalculators: ShippingCalculator[];
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, stockLevelService: StockLevelService, eventBus: EventBus, stockLocationService: StockLocationService, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, stockReservationService: StockReservationService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, stockLevelService: StockLevelService, eventBus: EventBus, stockLocationService: StockLocationService, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, stockReservationService: StockReservationService)
     getStockMovementsByProductVariantId(ctx: RequestContext, productVariantId: ID, options?: StockMovementListOptions) => Promise<PaginatedList<StockMovement>>;
     adjustProductVariantStock(ctx: RequestContext, productVariantId: ID, stockOnHandNumberOrInput: number | StockLevelInput[]) => Promise<StockAdjustment[]>;
     createAllocationsForOrder(ctx: RequestContext, order: Order) => Promise<Allocation[]>;
@@ -50,6 +50,10 @@ The `stockOnHand` of the input is absolute, but the write which applies it is a 
 `stockOnHand + delta`, so the current value is read under a write lock held until the
 surrounding transaction commits. Two concurrent adjustments of the same ProductVariant
 therefore serialize, and the stored value is the one the later of the two asked for.
+
+A plain number is recorded in the location which `StockLocationService.defaultStockLocation()`
+returns. Without one, 0 records nothing, and any other number throws. A global context
+without a Store has none: pass `stockLevels` there.
 
 When adjusting more than one ProductVariant in a transaction, call
 `StockLevelService.lockStockLevelsForVariants` for the whole set first, with
