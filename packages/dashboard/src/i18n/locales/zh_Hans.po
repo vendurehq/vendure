@@ -234,6 +234,10 @@ msgstr "显示移动端侧边栏。"
 #~ msgid "Global out of stock threshold"
 #~ msgstr "全局缺货阈值"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "未找到商品"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "行操作"
@@ -682,9 +686,6 @@ msgstr "卖家报价"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1407,6 +1408,7 @@ msgid "Metadata"
 msgstr "元数据"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
@@ -2321,6 +2323,10 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "电子邮件地址"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a base price list for this Seller first."
+msgstr "请先为此卖家设置基础价目表。"
 
 #: src/lib/components/shared/channel-selector.tsx
 #~ msgid "Select all ({0})"
@@ -3348,6 +3354,10 @@ msgstr "未进行修改"
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Enabled, but hidden in {channelName}"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a Market with a currency first."
+msgstr "请先设置市场并指定货币。"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -5091,6 +5101,10 @@ msgstr "正在创建..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "确定要删除此全局视图吗？此操作无法撤销，将影响所有用户。"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price"
+msgstr "店铺价格"
+
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 msgid "Remove {label}"
 msgstr ""
@@ -5253,6 +5267,10 @@ msgstr "删除全局视图"
 msgid "Create"
 msgstr "创建"
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+msgid "Check the SKU, price and stock, then try again."
+msgstr "请检查 SKU、价格和库存，然后重试。"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 30 seconds"
 msgstr "每 30 秒"
@@ -5261,6 +5279,11 @@ msgstr "每 30 秒"
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "New country"
 msgstr "新国家"
+
+#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
+#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+msgid "Check the SKUs, prices and stock, then try again."
+msgstr "请检查各变体的 SKU、价格和库存，然后重试。"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
@@ -5686,6 +5709,10 @@ msgstr ""
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "删除视图失败"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
+msgstr "货币已从 {previous} 更改为 {currencyCode}，已清空输入的价格。"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 #~ msgid "payment methods"
@@ -6371,6 +6398,7 @@ msgstr ""
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
@@ -7007,6 +7035,7 @@ msgstr "未找到结果。"
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -8005,6 +8034,10 @@ msgstr ""
 
 #~ msgid "Failed to update product option group"
 #~ msgstr "更新商品选项组失败"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Save as"
+msgstr "另存为"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #~ msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
@@ -9132,6 +9165,10 @@ msgstr "显示变体"
 #~ msgid "e.g. Small"
 #~ msgstr "例如：小号"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock at {locationName}"
+msgstr "{locationName} 的库存"
+
 #~ msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
 #~ msgstr "确定要从当前渠道中删除 {0} {entityType} 吗？"
 
@@ -9702,6 +9739,10 @@ msgstr "状态"
 msgid "Okay"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+#~ msgid "Could not load product options"
+#~ msgstr "无法加载商品选项"
+
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
 msgid "No options found"
@@ -9858,6 +9899,10 @@ msgstr ""
 msgid "{selected} of {total} selected"
 msgstr "已选择 {total} 个中的 {selected} 个"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Ask an administrator for access to create variants and view prices."
+msgstr "请向管理员申请创建变体和查看价格的权限。"
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
 msgstr ""
@@ -9930,6 +9975,10 @@ msgstr "未找到客户"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "SKU: {sku}"
 msgstr "SKU：{sku}"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Shared price"
+msgstr "共享价格"
 
 #: src/lib/providers/format-messages.ts
 msgid "{start}–{end} of {total}"
@@ -10077,6 +10126,10 @@ msgstr "销售渠道已更改"
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "重复值\"{trimmed}\"已存在"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Choose a Store to set its price."
+msgstr "请选择要设置价格的店铺。"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Could not load the variants"
@@ -10961,6 +11014,10 @@ msgstr "已成功更新属性值"
 msgid "Select variants"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Seller price for {label}"
+msgstr "卖家 {label} 的价格"
+
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
@@ -11231,6 +11288,10 @@ msgstr "支付已完成"
 msgid "Add products"
 msgstr "添加商品"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "库存位置已更改，已清空输入的库存。"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
@@ -11394,6 +11455,10 @@ msgstr ""
 msgid "Variant listed in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Could not load pricing and stock"
+msgstr "无法加载价格和库存"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
@@ -11523,6 +11588,10 @@ msgstr "API Key 更新成功"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price for {label}"
+msgstr "店铺 {label} 的价格"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Valid until"

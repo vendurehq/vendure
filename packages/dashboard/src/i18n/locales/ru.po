@@ -234,6 +234,10 @@ msgstr "Показывает мобильную боковую панель."
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Глобальный порог отсутствия на складе"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "Товар не найден"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Действия со строкой"
@@ -682,9 +686,6 @@ msgstr "Предложения продавцов"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1407,6 +1408,7 @@ msgid "Metadata"
 msgstr "Метаданные"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
@@ -2321,6 +2323,10 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "Адрес электронной почты"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a base price list for this Seller first."
+msgstr "Сначала настройте базовый прайс-лист для этого продавца."
 
 #: src/lib/components/shared/channel-selector.tsx
 #~ msgid "Select all ({0})"
@@ -3348,6 +3354,10 @@ msgstr "Изменения не внесены"
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Enabled, but hidden in {channelName}"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a Market with a currency first."
+msgstr "Сначала настройте рынок и укажите его валюту."
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -5091,6 +5101,10 @@ msgstr "Создание..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "Вы уверены, что хотите удалить это глобальное представление? Это действие нельзя отменить, и оно повлияет на всех пользователей."
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price"
+msgstr "Цена магазина"
+
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 msgid "Remove {label}"
 msgstr ""
@@ -5253,6 +5267,10 @@ msgstr "Удалить глобальное представление"
 msgid "Create"
 msgstr "Создать"
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+msgid "Check the SKU, price and stock, then try again."
+msgstr "Проверьте SKU, цену и остаток на складе и повторите попытку."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 30 seconds"
 msgstr "Каждые 30 секунд"
@@ -5261,6 +5279,11 @@ msgstr "Каждые 30 секунд"
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "New country"
 msgstr "Новая страна"
+
+#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
+#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+msgid "Check the SKUs, prices and stock, then try again."
+msgstr "Проверьте коды SKU, цены и остатки на складе и повторите попытку."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
@@ -5686,6 +5709,10 @@ msgstr ""
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Не удалось удалить представление"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
+msgstr "Введённые цены очищены из-за смены валюты с {previous} на {currencyCode}."
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 #~ msgid "payment methods"
@@ -6371,6 +6398,7 @@ msgstr ""
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
@@ -7007,6 +7035,7 @@ msgstr "Ничего не найдено."
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -8005,6 +8034,10 @@ msgstr ""
 
 #~ msgid "Failed to update product option group"
 #~ msgstr "Не удалось обновить группу опций товара"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Save as"
+msgstr "Сохранить как"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #~ msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
@@ -9132,6 +9165,10 @@ msgstr "Показать варианты"
 #~ msgid "e.g. Small"
 #~ msgstr "например, Маленький"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock at {locationName}"
+msgstr "Остаток на складе {locationName}"
+
 #~ msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
 #~ msgstr "Вы уверены, что хотите удалить {0} {entityType} из текущего канала?"
 
@@ -9702,6 +9739,10 @@ msgstr "Статус"
 msgid "Okay"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+#~ msgid "Could not load product options"
+#~ msgstr "Не удалось загрузить параметры товара"
+
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
 msgid "No options found"
@@ -9858,6 +9899,10 @@ msgstr ""
 msgid "{selected} of {total} selected"
 msgstr "Выбрано {selected} из {total}"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Ask an administrator for access to create variants and view prices."
+msgstr "Попросите администратора предоставить права на создание вариантов и просмотр цен."
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
 msgstr ""
@@ -9930,6 +9975,10 @@ msgstr "Клиент не найден"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "SKU: {sku}"
 msgstr "SKU: {sku}"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Shared price"
+msgstr "Общая цена"
 
 #: src/lib/providers/format-messages.ts
 msgid "{start}–{end} of {total}"
@@ -10077,6 +10126,10 @@ msgstr "Канал продаж изменён"
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "Дублирующееся значение \"{trimmed}\" уже существует"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Choose a Store to set its price."
+msgstr "Выберите магазин, чтобы задать для него цену."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 msgid "Could not load the variants"
@@ -10961,6 +11014,10 @@ msgstr "Значение фасета успешно обновлено"
 msgid "Select variants"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Seller price for {label}"
+msgstr "Цена продавца {label}"
+
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
@@ -11231,6 +11288,10 @@ msgstr "Платёж проведён"
 msgid "Add products"
 msgstr "Добавить товары"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "Введённый остаток очищен из-за смены склада."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
@@ -11394,6 +11455,10 @@ msgstr ""
 msgid "Variant listed in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Could not load pricing and stock"
+msgstr "Не удалось загрузить цены и остатки на складе"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
@@ -11523,6 +11588,10 @@ msgstr "API key успешно обновлён"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price for {label}"
+msgstr "Цена магазина {label}"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Valid until"

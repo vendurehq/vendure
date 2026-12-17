@@ -4359,6 +4359,80 @@ type PriceListEntry {
 }`}
 </GraphQLDoc>
 
+<a name="pricelistentrychangefailure"></a>
+
+## PriceListEntryChangeFailure
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntryChangeFailure"
+  typeLinks={{
+    PriceListEntryChangeKind: '/reference/graphql-api/admin/enums#pricelistentrychangekind',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    PriceListEntryChangeFailureCode: '/reference/graphql-api/admin/enums#pricelistentrychangefailurecode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+A change which cannot be saved. \`index\` is the position of the change in \`upserts\` or \`removals\`.
+
+@since 4.0.0
+"""
+type PriceListEntryChangeFailure {
+  kind: PriceListEntryChangeKind!
+  index: Int!
+  priceListId: ID!
+  productVariantId: ID!
+  minQuantity: Int!
+  code: PriceListEntryChangeFailureCode!
+  message: String!
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrychangesresult"></a>
+
+## PriceListEntryChangesResult
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntryChangesResult"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    PriceListEntry: '/reference/graphql-api/admin/object-types#pricelistentry',
+    PriceListEntryChangeFailure: '/reference/graphql-api/admin/object-types#pricelistentrychangefailure',
+  }}
+>
+{`"""@since 4.0.0"""
+type PriceListEntryChangesResult {
+  """True if every change was saved. False if none was, because of the failures."""
+  saved: Boolean!
+  """The saved entries, in the order of the upserts. Empty if nothing was saved."""
+  entries: [PriceListEntry!]!
+  failures: [PriceListEntryChangeFailure!]!
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrychangesvalidation"></a>
+
+## PriceListEntryChangesValidation
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntryChangesValidation"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    PriceListEntryChangeFailure: '/reference/graphql-api/admin/object-types#pricelistentrychangefailure',
+  }}
+>
+{`"""@since 4.0.0"""
+type PriceListEntryChangesValidation {
+  """True if no change fails"""
+  valid: Boolean!
+  failures: [PriceListEntryChangeFailure!]!
+}`}
+</GraphQLDoc>
+
 <a name="pricelistentrylist"></a>
 
 ## PriceListEntryList

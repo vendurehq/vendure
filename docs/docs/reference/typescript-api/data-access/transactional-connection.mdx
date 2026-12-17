@@ -2,7 +2,7 @@
 title: "TransactionalConnection"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="164" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="165" packageName="@vendure/core" />
 
 The TransactionalConnection is a wrapper around the TypeORM `Connection` object which works in conjunction
 with the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator to implement per-request transactions. All services which access the
@@ -28,6 +28,7 @@ class TransactionalConnection {
     commitOpenTransaction(ctx: RequestContext) => ;
     rollBackTransaction(ctx: RequestContext) => ;
     lockRow(ctx: RequestContext, entityType: ObjectType<T>, id: ID, options?: LockRowOptions) => Promise<void>;
+    lockRows(ctx: RequestContext, entityType: ObjectType<T>, where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>, options?: LockRowOptions) => Promise<T[]>;
     preventTransactionRetry(ctx: RequestContext) => void;
     getEntityOrThrow(ctx: RequestContext, entityType: Type<T>, id: ID, options: GetEntityOrThrowOptions<T> = {}) => Promise<T>;
     findOneInStore(ctx: RequestContext, entity: Type<T>, id: ID, storeId: ID | undefined, options: VendureFindOneOptions<T> = {}) => Promise<T | undefined>;
@@ -195,10 +196,31 @@ The lock order Vendure uses is:
 3. Order, several of them in ascending id order
 4. the rows an order operation goes on to lock: the Promotion of a coupon code, then StockLevels
    in ascending ProductVariant id order
+5. PriceListEntries, which a save of price list entry changes locks with `lockRows()`
 
 Reads which follow the lock only see what the previous lock holder committed under
 `READ COMMITTED`. Under `REPEATABLE READ` they keep reading the transaction's first
 snapshot. See `entityOptions.transactionIsolationLevel` and [LockRowOptions](/reference/typescript-api/data-access/lock-row-options#lockrowoptions).
+### lockRows
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: ObjectType<T>, where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>, options?: <a href='/reference/typescript-api/data-access/lock-row-options#lockrowoptions'>LockRowOptions</a>) => Promise<T[]>`}  since="4.0.0"  />
+
+Reads the rows which match `where` and locks them as [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.lockRow()`
+locks one row: with the same lock, on the same databases, only inside a transaction, and
+with the same [LockRowOptions](/reference/typescript-api/data-access/lock-row-options#lockrowoptions). Where it takes no lock, it reads the rows without one.
+
+The rows are read by the locking statement itself, in ascending id order, and without
+relations. A locking read returns the latest committed version of a row at any isolation
+level on MySQL and MariaDB. On Postgres, under `REPEATABLE READ`, it fails with a
+serialization error if another transaction changed the row since the snapshot, and Vendure
+retries the transaction. The reads which follow the lock are subject to the caveat of
+`lockRow()`, which is what `requireReadCommitted` is for.
+
+`where` takes conditions on the entity's own columns. Several conditions match the rows which
+match any of them, and an empty list matches no rows.
+
+Postgres locks the rows in id order. MySQL and MariaDB lock them in the order the query plan
+reads them. Calls with the same conditions therefore lock rows they share in the same order.
 ### preventTransactionRetry
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => void`}  since="4.0.0"  />
