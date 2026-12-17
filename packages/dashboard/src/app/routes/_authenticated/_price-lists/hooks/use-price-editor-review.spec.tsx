@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -137,21 +137,24 @@ describe('usePriceEditorReview()', () => {
     let root: ReturnType<typeof createRoot>;
     let queryClient: QueryClient;
     let result: Review;
+    let errors: unknown[];
 
-    function Harness({ open }: Readonly<{ open: boolean }>) {
+    function Harness({ open, drafts }: Readonly<{ open: boolean; drafts: Draft[] }>) {
         result = usePriceEditorReview({ open, drafts, stores, global: true, precision: 2, headers: {} });
         return null;
     }
 
-    async function render(open = true) {
+    async function render(open = true, current = drafts) {
         await act(async () => {
             root.render(
                 <QueryClientProvider client={queryClient}>
-                    <Harness open={open} />
+                    <Harness open={open} drafts={current} />
                 </QueryClientProvider>,
             );
         });
     }
+
+    const previews = () => query.mock.calls.filter(([document]) => document === priceEditorPreviewDocument);
 
     async function settle() {
         for (let attempt = 0; attempt < 20 && !result.settled; attempt++) {
@@ -162,8 +165,12 @@ describe('usePriceEditorReview()', () => {
     }
 
     beforeEach(() => {
-        root = createRoot(document.createElement('div'));
-        queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        errors = [];
+        root = createRoot(document.createElement('div'), { onUncaughtError: error => errors.push(error) });
+        // The Dashboard's defaults: no retries here, and the previous data kept on a key change
+        queryClient = new QueryClient({
+            defaultOptions: { queries: { retry: false, placeholderData: keepPreviousData } },
+        });
         query.mockReset();
     });
 
@@ -242,5 +249,20 @@ describe('usePriceEditorReview()', () => {
 
         expect(result.rows.every(row => row.result)).toBe(true);
         expect(result.retry).toBeUndefined();
+    });
+
+    // #6459 review — a value that is not a price, typed after a review, must not break the page
+    it('builds no checks while the review is closed, even for a value that is not a price', async () => {
+        answer({});
+        await render();
+        await settle();
+        expect(previews()).toHaveLength(2);
+        const invalid: Draft = { ...drafts[0], change: { kind: 'set', type: 'FIXED_PRICE', value: 'abc' } };
+
+        await render(false, [invalid]);
+
+        expect(errors).toEqual([]);
+        expect(result.settled).toBe(false);
+        expect(previews()).toHaveLength(2);
     });
 });

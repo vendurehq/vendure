@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { marketPriceChannelsDocument } from '../../_product-variants/components/market-price/market-price.graphql.js';
 import { priceEditorPreviewDocument } from '../components/price-editor/price-editor.graphql.js';
 import type { EditorStores } from '../utils/price-editor-cells.js';
-import type { Draft } from '../utils/price-editor-drafts.js';
+import { parseValue, type Draft } from '../utils/price-editor-drafts.js';
 import {
     concurrencyLimit,
     PREVIEW_CONCURRENCY,
@@ -47,9 +47,17 @@ export function usePriceEditorReview({
     headers: Record<string, string>;
 }) {
     const [limit] = useState(() => concurrencyLimit(PREVIEW_CONCURRENCY));
+    // A value that is not a price can't be checked. The review can't open while there is one.
+    const prices = useMemo(
+        () =>
+            drafts.filter(
+                draft => draft.change.kind !== 'set' || parseValue(draft.change, draft.list, precision).ok,
+            ),
+        [drafts, precision],
+    );
     const storeIds = useMemo(
-        () => [...new Set(reviewPlan(drafts, stores, new Map(), global).rows.map(row => row.storeId))],
-        [drafts, stores, global],
+        () => [...new Set(reviewPlan(prices, stores, new Map(), global).rows.map(row => row.storeId))],
+        [prices, stores, global],
     );
     const channelQueries = useQueries({
         queries: storeIds.map(storeId => ({
@@ -72,12 +80,15 @@ export function usePriceEditorReview({
         }),
     );
     // Each Store adds its rows to the requests once its sales channels arrive. The query keys hold
-    // the inputs, so requests that are built again with the same input are not sent again.
-    const plan = reviewPlan(drafts, stores, channels, global);
-    const requests = reviewRequests(
-        plan.rows.filter(row => !rowBlocker(row, channels.get(row.storeId))),
-        precision,
-    );
+    // the inputs, so requests that are built again with the same input are not sent again. The
+    // requests exist only while the review is open.
+    const plan = reviewPlan(prices, stores, channels, global);
+    const requests = open
+        ? reviewRequests(
+              plan.rows.filter(row => !rowBlocker(row, channels.get(row.storeId))),
+              precision,
+          )
+        : [];
     const previewQueries = useQueries({
         queries: requests.map(request => ({
             queryKey: ['priceEditorReview', request.input, headers],
