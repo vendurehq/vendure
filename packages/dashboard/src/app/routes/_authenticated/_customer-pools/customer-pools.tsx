@@ -7,14 +7,14 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
 import { DeleteCustomerPoolsBulkAction } from './components/customer-pool-bulk-actions.js';
-import { GlobalScopeOnly } from './components/global-scope-only.js';
+import { CustomerPoolsGlobalScope } from './components/customer-pools-global-scope.js';
 import { customerPoolListQuery } from './customer-pools.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_customer-pools/customer-pools')({
     component: () => (
-        <GlobalScopeOnly>
+        <CustomerPoolsGlobalScope>
             <CustomerPoolListPage />
-        </GlobalScopeOnly>
+        </CustomerPoolsGlobalScope>
     ),
     loader: () => ({ breadcrumb: () => <Trans>Customer pools</Trans> }),
 });

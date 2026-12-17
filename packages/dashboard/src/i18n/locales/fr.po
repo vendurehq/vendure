@@ -3514,7 +3514,7 @@ msgstr ""
 msgid "Failed to unset billing address for order: {0}"
 msgstr "Échec de la suppression de l'adresse de facturation de la commande : {0}"
 
-#: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pools-global-scope.tsx
 msgid "Only an administrator of all Stores can manage customer pools."
 msgstr ""
 
@@ -7592,6 +7592,7 @@ msgid "{percentage}% markup list-wide"
 msgstr "{percentage} % de majoration sur toute la liste"
 
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "Customer pools"
@@ -9081,6 +9082,10 @@ msgstr "Enregistrez une vue comme « Globale » pour la rendre disponible à tou
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Search tags..."
 msgstr "Rechercher des étiquettes..."
+
+#: src/app/common/owner/new-entity-owner-picker.tsx
+msgid "That Store isn't available. Pick another Store."
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx

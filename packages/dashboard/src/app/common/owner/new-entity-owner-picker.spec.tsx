@@ -28,10 +28,23 @@ describe('NewEntityOwnerPicker', () => {
         ['STORE', 'Pick a Store to create this in.'],
         ['SELLER', 'Pick a Seller to create this for.'],
     ] as const)('asks for the %s while none is picked', (kind, note) => {
-        expect(noteOf({ owner: { kind }, isComplete: false })).toBe(note);
+        expect(noteOf({ owner: { kind }, isComplete: false, canPickOwner: true })).toBe(note);
     });
 
     it('says nothing once the owner is picked', () => {
-        expect(noteOf({ owner: { kind: 'STORE', storeId: '2' }, isComplete: true })).toBeUndefined();
+        expect(
+            noteOf({ owner: { kind: 'STORE', storeId: '2' }, isComplete: true, canPickOwner: true }),
+        ).toBeUndefined();
+    });
+
+    // A deleted Store in the link, or one the role assignments don't cover
+    it("says when the page's Store isn't available, with or without a picker", () => {
+        const refused = { owner: { kind: 'STORE', storeId: '7' }, isComplete: false, pageScopeRefused: true };
+        expect(noteOf({ ...refused, canPickOwner: true } as Partial<NewEntityOwner>)).toBe(
+            "That Store isn't available. Pick another Store.",
+        );
+        expect(noteOf({ ...refused, canPickOwner: false } as Partial<NewEntityOwner>)).toBe(
+            "That Store isn't available. Pick another Store.",
+        );
     });
 });

@@ -275,7 +275,7 @@ function CustomerDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {newOwner.canPickOwner && (
+                {newOwner.showsOwnerBlock && (
                     <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
                         <NewEntityOwnerPicker newOwner={newOwner} />
                         {hasSeveralCustomerPools && (

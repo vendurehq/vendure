@@ -3478,7 +3478,7 @@ msgstr ""
 msgid "Failed to unset billing address for order: {0}"
 msgstr "Buyurtma hisob-kitob manzilini bekor qilib bo'lmadi: {0}"
 
-#: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pools-global-scope.tsx
 msgid "Only an administrator of all Stores can manage customer pools."
 msgstr ""
 
@@ -7515,6 +7515,7 @@ msgid "{percentage}% markup list-wide"
 msgstr "Butun ro‘yxatga {percentage}% ustama"
 
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "Customer pools"
@@ -8982,6 +8983,10 @@ msgstr "Ko'rinishni barcha foydalanuvchilarga ochish uchun uni \"Global\" qilib 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Search tags..."
+msgstr ""
+
+#: src/app/common/owner/new-entity-owner-picker.tsx
+msgid "That Store isn't available. Pick another Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx

@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
     search: {} as Record<string, unknown>,
     ownerArgs: undefined as unknown,
     providerScope: undefined as unknown,
+    // Whether the page works in its own scope, as useLocalScope returns it inside the provider
+    isCovered: true,
 }));
 
 vi.mock('@tanstack/react-router', async importOriginal => ({
@@ -19,8 +21,27 @@ vi.mock('@lingui/react', () => ({ Trans: () => null, useLingui: () => ({ _: () =
 vi.mock('./use-new-entity-owner.js', () => ({
     useNewEntityOwner: (args: unknown) => {
         mocks.ownerArgs = args;
-        return { pageScope: { kind: 'STORE', storeId: '3' }, canPickOwner: true };
+        return {
+            pageScope: { kind: 'STORE', storeId: '3' },
+            canPickOwner: true,
+            showsOwnerBlock: true,
+            isComplete: true,
+            pageScopeRefused: false,
+            ownerInput: { storeId: '3' },
+            createdSearch: { store: '3' },
+        };
     },
+    withRefusedPageScope: (newOwner: object) => ({
+        ...newOwner,
+        pageScopeRefused: true,
+        showsOwnerBlock: true,
+        isComplete: false,
+        ownerInput: undefined,
+        createdSearch: undefined,
+    }),
+}));
+vi.mock('@/vdb/hooks/use-local-scope.js', () => ({
+    useLocalScope: () => ({ isCovered: mocks.isCovered }),
 }));
 vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
     LocalScopeProvider: ({ scope, children }: { scope: unknown; children: ReactNode }) => {
@@ -49,6 +70,7 @@ describe('NewEntityOwnerScope', () => {
     beforeEach(() => {
         mocks.ownerArgs = undefined;
         mocks.providerScope = undefined;
+        mocks.isCovered = true;
     });
 
     it("gives a new record's page its owner, and runs it in the owner's scope", () => {
@@ -59,6 +81,33 @@ describe('NewEntityOwnerScope', () => {
         expect(mocks.ownerArgs).toEqual({ kinds: KINDS, isNew: true, store: undefined });
         expect(mocks.providerScope).toEqual({ kind: 'STORE', storeId: '3' });
         expect(children).toHaveBeenCalledWith(expect.objectContaining({ canPickOwner: true }));
+    });
+
+    // OSS-2005 — `/customers/new?store=7` with Store 7 deleted: the page works in the Dashboard's
+    // scope instead, so it must not create the record there
+    it("can't create a new record while the page's Store is refused or not covered", () => {
+        mocks.params = { id: 'new' };
+        mocks.search = { store: '7' };
+        mocks.isCovered = false;
+        const children = renderScope();
+
+        expect(children).toHaveBeenCalledWith(
+            expect.objectContaining({
+                pageScopeRefused: true,
+                isComplete: false,
+                ownerInput: undefined,
+                createdSearch: undefined,
+            }),
+        );
+    });
+
+    it('keeps the page of an existing record as it is', () => {
+        mocks.params = { id: '4' };
+        mocks.search = { store: '7' };
+        mocks.isCovered = false;
+        const children = renderScope();
+
+        expect(children).toHaveBeenCalledWith(expect.objectContaining({ pageScopeRefused: false }));
     });
 
     it('reads the Store of the search param on the page of a record', () => {
@@ -73,7 +122,7 @@ describe('NewEntityOwnerScope', () => {
 
 describe('newEntityOwnerBlock', () => {
     it('is a side block for an administrator who can pick the owner', () => {
-        const block = newEntityOwnerBlock({ canPickOwner: true } as NewEntityOwner) as ReactElement<{
+        const block = newEntityOwnerBlock({ showsOwnerBlock: true } as NewEntityOwner) as ReactElement<{
             column: string;
             blockId: string;
         }>;
@@ -82,6 +131,6 @@ describe('newEntityOwnerBlock', () => {
     });
 
     it('is nothing for anyone else, so the page gets no side column for it', () => {
-        expect(newEntityOwnerBlock({ canPickOwner: false } as NewEntityOwner)).toBeNull();
+        expect(newEntityOwnerBlock({ showsOwnerBlock: false } as NewEntityOwner)).toBeNull();
     });
 });

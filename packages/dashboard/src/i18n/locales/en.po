@@ -3514,7 +3514,7 @@ msgstr "Remove {tag}"
 msgid "Failed to unset billing address for order: {0}"
 msgstr "Failed to unset billing address for order: {0}"
 
-#: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pools-global-scope.tsx
 msgid "Only an administrator of all Stores can manage customer pools."
 msgstr "Only an administrator of all Stores can manage customer pools."
 
@@ -7592,6 +7592,7 @@ msgid "{percentage}% markup list-wide"
 msgstr "{percentage}% markup list-wide"
 
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "Customer pools"
@@ -9081,6 +9082,10 @@ msgstr "Save a view as \"Global\" to make it available to all users."
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Search tags..."
 msgstr "Search tags..."
+
+#: src/app/common/owner/new-entity-owner-picker.tsx
+msgid "That Store isn't available. Pick another Store."
+msgstr "That Store isn't available. Pick another Store."
 
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
