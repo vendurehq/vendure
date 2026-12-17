@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getStoreSearchScope, validateStoreSearch } from './store-search.js';
+import { getStoreSearch, getStoreSearchScope, validateStoreSearch } from './store-search.js';
 
 // OSS-2005 — a page of an order or a customer reads its record in the Store of its link
 describe('validateStoreSearch', () => {
@@ -25,7 +25,22 @@ describe('getStoreSearchScope', () => {
         expect(getStoreSearchScope('2')).toEqual({ kind: 'STORE', storeId: '2' });
     });
 
+    it('is the global scope for "all"', () => {
+        expect(getStoreSearchScope('all')).toEqual({ kind: 'GLOBAL' });
+    });
+
     it('is undefined without a Store, so the page uses the Dashboard scope', () => {
         expect(getStoreSearchScope(undefined)).toBeUndefined();
+    });
+});
+
+describe('getStoreSearch', () => {
+    it('is the Store of a Store scope, and "all" for the global scope', () => {
+        expect(getStoreSearch({ kind: 'STORE', storeId: '2', marketCode: 'eu' })).toBe('2');
+        expect(getStoreSearch({ kind: 'GLOBAL' })).toBe('all');
+    });
+
+    it('is undefined for a Seller scope', () => {
+        expect(getStoreSearch({ kind: 'SELLER', sellerId: '4' })).toBeUndefined();
     });
 });

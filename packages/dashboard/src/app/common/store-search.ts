@@ -21,7 +21,24 @@ export function validateStoreSearch(search: Record<string, unknown>): StoreSearc
     return {};
 }
 
-/** The scope a page reads its record in: the Store of the `store` search param. */
+/** The `store` search param of the global scope, for "All Stores". */
+export const ALL_STORES_SEARCH = 'all';
+
+/**
+ * The scope a page reads its record in: the Store of the `store` search param, or the global
+ * scope for `all`. Without one, the page uses the Dashboard's scope.
+ */
 export function getStoreSearchScope(store: string | undefined): DashboardScope | undefined {
-    return store ? { kind: 'STORE', storeId: store } : undefined;
+    if (!store) {
+        return undefined;
+    }
+    return store === ALL_STORES_SEARCH ? { kind: 'GLOBAL' } : { kind: 'STORE', storeId: store };
+}
+
+/** The `store` search param of a scope. A Seller scope has none. */
+export function getStoreSearch(scope: DashboardScope): string | undefined {
+    if (scope.kind === 'GLOBAL') {
+        return ALL_STORES_SEARCH;
+    }
+    return scope.kind === 'STORE' ? scope.storeId : undefined;
 }

@@ -2,7 +2,12 @@ import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js'
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { DashboardScope, getScopeCoverage } from '@/vdb/utils/scope.js';
 
-import { getStoreSearchScope, StoreSearch, validateStoreSearch } from '../../../../common/store-search.js';
+import {
+    getStoreSearch,
+    getStoreSearchScope,
+    StoreSearch,
+    validateStoreSearch,
+} from '../../../../common/store-search.js';
 
 /** The search params of an order's pages. */
 export type OrderSearch = StoreSearch;
@@ -46,9 +51,6 @@ export function loadOrderScope(context: any, scope: DashboardScope | undefined) 
     );
 }
 
-/** The `store` search param of the order list in the global scope, for "All Stores". */
-export const ALL_STORES_SEARCH = 'all';
-
 /**
  * The search params of the order list: its `store`, and the list's own params, such as its page
  * and filters.
@@ -64,17 +66,7 @@ export function validateOrderListSearch(
  * The scope the order list works in: the Store of its `store` search param, the global scope for
  * `all`, or the Dashboard's scope without one.
  */
-export function getOrderListScope(store: string | undefined): DashboardScope | undefined {
-    if (!store) {
-        return undefined;
-    }
-    return store === ALL_STORES_SEARCH ? { kind: 'GLOBAL' } : { kind: 'STORE', storeId: store };
-}
+export const getOrderListScope = getStoreSearchScope;
 
 /** The `store` search param of the order list in a scope. A Seller scope has none. */
-export function getOrderListStore(scope: DashboardScope): string | undefined {
-    if (scope.kind === 'GLOBAL') {
-        return ALL_STORES_SEARCH;
-    }
-    return scope.kind === 'STORE' ? scope.storeId : undefined;
-}
+export const getOrderListStore = getStoreSearch;
