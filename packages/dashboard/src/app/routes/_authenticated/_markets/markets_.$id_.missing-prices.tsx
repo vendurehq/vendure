@@ -29,6 +29,8 @@ import {
 } from '@vendure-io/ui/components/molecules/list-row';
 import { CircleCheck, LockKeyhole, TriangleAlert } from 'lucide-react';
 
+import { priceEditorLink } from '../_price-lists/utils/price-editor-search.js';
+
 import {
     missingPricesDocument,
     missingPricesPreviewDocument,
@@ -112,6 +114,13 @@ function MissingPricesPage() {
             <PageActionBar>
                 <ActionBarItem itemId="return-button">
                     <ReturnLink from={search.from} storeId={result?.storeId} />
+                </ActionBarItem>
+                <ActionBarItem itemId="edit-prices-button">
+                    {!!result?.totalItems && hasPermissions(['ReadCatalog', 'ReadPriceList']) && (
+                        <Button render={<Link {...priceEditorLink({ kind: 'missing', marketId: id })} />}>
+                            <Trans>Edit these prices</Trans>
+                        </Button>
+                    )}
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>

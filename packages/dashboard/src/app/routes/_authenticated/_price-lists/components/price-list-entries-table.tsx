@@ -2,12 +2,14 @@ import { PaginatedListDataTable } from '@/vdb/components/shared/paginated-list-d
 import { Button } from '@/vdb/components/ui/button.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
 import { SortingState } from '@tanstack/react-table';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, Table2 } from 'lucide-react';
 import { useState } from 'react';
 
 import { priceListEntriesQueryKey, usePriceListEntries } from '../hooks/use-price-list-entries.js';
 import { priceListEntriesDocument } from '../price-lists.graphql.js';
+import { priceEditorLink } from '../utils/price-editor-search.js';
 import { PriceListEntryFormValue } from '../utils/price-list-input.js';
 
 import { PriceListEntryDialog } from './price-list-entry-dialog.js';
@@ -51,12 +53,21 @@ export function PriceListEntriesTable({
             <PaginatedListDataTable
                 title={<Trans>Prices</Trans>}
                 actions={
-                    canEdit ? (
-                        <Button type="button" variant="outline" onClick={() => openDialog()}>
-                            <PlusIcon />
-                            <Trans>Add price</Trans>
+                    <>
+                        <Button
+                            variant="outline"
+                            render={<Link {...priceEditorLink({ kind: 'list', id: priceListId })} />}
+                        >
+                            <Table2 />
+                            <Trans>Edit prices</Trans>
                         </Button>
-                    ) : undefined
+                        {canEdit && (
+                            <Button type="button" variant="outline" onClick={() => openDialog()}>
+                                <PlusIcon />
+                                <Trans>Add price</Trans>
+                            </Button>
+                        )}
+                    </>
                 }
                 listQuery={priceListEntriesDocument}
                 transformVariables={variables => ({ ...variables, priceListId })}
