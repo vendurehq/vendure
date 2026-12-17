@@ -531,7 +531,7 @@ test.describe('price editor', () => {
         await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
     });
 
-    // OSS-2003 — a paste skips read-only cells, drops what falls past the page and keeps what is not a price, and says so
+    // OSS-2003 — a paste skips read-only cells, drops what falls past the page and keeps what is not a price, and says so; so does a paste or Delete that changes nothing
     test('pastes values from a spreadsheet, and says what it left out', async ({ page }) => {
         // A variant that the Store does not list: its cells are read-only
         const { variantId: unlistedId } = await fixtures.createProduct(`E2E editor unlisted ${suffix}`);
@@ -556,6 +556,20 @@ test.describe('price editor', () => {
         await expect(cell(page, unlisted - 1, 1)).toContainText('25% off');
         await expect(cell(page, unlisted, 0)).not.toHaveAttribute('data-draft');
         await expect(grid(page).locator('[data-draft]')).toHaveCount(4);
+
+        // The same paste again changes nothing, and its message replaces the last one
+        await page.keyboard.press('ControlOrMeta+v');
+        const unchanged = toastOf(page, 'No prices changed');
+        await expect(unchanged).toContainText('2 cells were read-only');
+        await expect(pasted).toHaveCount(0);
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(4);
+
+        // Delete on a range of read-only cells changes nothing, and says why
+        await cell(page, unlisted, 0).click();
+        await page.keyboard.press('Shift+ArrowRight');
+        await page.keyboard.press('Delete');
+        await expect(toastOf(page, '2 cells were read-only')).toBeVisible();
+        await expect(unchanged).toHaveCount(0);
 
         await page.keyboard.press('ControlOrMeta+z');
         await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
