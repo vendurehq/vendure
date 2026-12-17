@@ -78,12 +78,10 @@ export function useNewEntityOwner({
          */
         createdSearch: isNew && pageScope ? { store: getStoreSearch(pageScope) } : undefined,
         /**
-         * True when the server refused the page's Store, or the role assignments don't cover it,
+         * True when the server refused the picked Store, or the role assignments don't cover it,
          * such as a deleted Store in the link. See {@link withRefusedPageScope}.
          */
         pageScopeRefused: false,
-        /** True when the page shows the Owner block: to pick the owner, or to say the Store isn't available. */
-        showsOwnerBlock: canPickOwner,
     };
 }
 
@@ -91,14 +89,18 @@ export type NewEntityOwner = ReturnType<typeof useNewEntityOwner>;
 
 /**
  * The owner of a new record whose page can't work in its scope: the server refused the Store, or
- * the role assignments don't cover it. The page then works in the Dashboard's scope, so the record
- * can't be created until another Store is picked, and the Owner block says why.
+ * the role assignments don't cover it, such as a deleted Store in the link. The page then works in
+ * the Dashboard's scope.
+ * An administrator who picks the owner can't create the record until another Store is picked, and
+ * the Owner block says why. Anyone else creates it in the Dashboard's scope, as without the link.
  */
 export function withRefusedPageScope(newOwner: NewEntityOwner): NewEntityOwner {
+    if (!newOwner.canPickOwner) {
+        return { ...newOwner, pageScope: undefined, createdSearch: undefined };
+    }
     return {
         ...newOwner,
         pageScopeRefused: true,
-        showsOwnerBlock: true,
         isComplete: false,
         ownerInput: undefined,
         createdSearch: undefined,

@@ -38,13 +38,14 @@ describe('NewEntityOwnerPicker', () => {
     });
 
     // A deleted Store in the link, or one the role assignments don't cover
-    it("says when the page's Store isn't available, with or without a picker", () => {
-        const refused = { owner: { kind: 'STORE', storeId: '7' }, isComplete: false, pageScopeRefused: true };
-        expect(noteOf({ ...refused, canPickOwner: true } as Partial<NewEntityOwner>)).toBe(
-            "That Store isn't available. Pick another Store.",
-        );
-        expect(noteOf({ ...refused, canPickOwner: false } as Partial<NewEntityOwner>)).toBe(
-            "That Store isn't available. Pick another Store.",
-        );
+    it("says when the picked Store isn't available", () => {
+        expect(
+            noteOf({
+                owner: { kind: 'STORE', storeId: '7' },
+                isComplete: false,
+                canPickOwner: true,
+                pageScopeRefused: true,
+            }),
+        ).toBe("That Store isn't available. Pick another Store.");
     });
 });

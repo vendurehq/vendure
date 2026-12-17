@@ -28,7 +28,12 @@ import {
     CountryMultiSelector,
     StockLocationMultiSelector,
 } from '../../../common/relation-multi-selectors.js';
-import { useSettingsStore } from '../../../common/settings-store/settings-store.js';
+import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
+import {
+    getSettingsPageScope,
+    SettingsStore,
+    validateStoreIdSearch,
+} from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
 import { TaxCountrySelect } from '../../../common/tax-country-select.js';
 import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
@@ -59,6 +64,13 @@ export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
     },
     loader: detailPageRouteLoader({
         pageId,
+        // The scope of the page's SettingsStoreScope
+        localScope: (location, scopes) =>
+            getSettingsPageScope({
+                scopes,
+                record: 'Market',
+                storeId: validateStoreIdSearch(location.search).storeId,
+            }),
         queryDocument: marketDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -71,10 +83,18 @@ export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
 });
 
 function MarketDetailPage() {
+    const search = Route.useSearch();
+    return (
+        <SettingsStoreScope record="Market" pickedStoreId={search.storeId}>
+            {settingsStore => <MarketDetail settingsStore={settingsStore} />}
+        </SettingsStoreScope>
+    );
+}
+
+function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
     const params = Route.useParams();
     const search = Route.useSearch();
     const navigate = Route.useNavigate();
-    const settingsStore = useSettingsStore(search.storeId);
     const { variantId } = search;
     const { hasPermissions } = usePermissions();
     const { form, submitHandler, entity, isPending, creatingNewEntity, canUpdate, exclusions } =

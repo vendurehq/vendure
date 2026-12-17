@@ -7,8 +7,8 @@ import { NewEntityOwner } from './use-new-entity-owner.js';
 
 /**
  * Picks the owner of a new record, from the owner kinds the record can have. Until a Store or
- * Seller is picked, or while the page's Store isn't available, the page can't create the record,
- * and a note below the picker says so. Without a picker, it shows only that note.
+ * Seller is picked, or while the picked Store isn't available, the page can't create the record,
+ * and a note below the picker says so.
  */
 export function NewEntityOwnerPicker({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const pending = newOwner.isComplete ? undefined : newOwner.owner?.kind;
@@ -22,14 +22,12 @@ export function NewEntityOwnerPicker({ newOwner }: Readonly<{ newOwner: NewEntit
     }
     return (
         <div className="flex flex-col gap-2">
-            {newOwner.canPickOwner && (
-                <RoleOwnerPicker
-                    owner={newOwner.owner}
-                    kinds={newOwner.kinds}
-                    onKindChange={newOwner.setOwnerKind}
-                    onChange={newOwner.setOwner}
-                />
-            )}
+            <RoleOwnerPicker
+                owner={newOwner.owner}
+                kinds={newOwner.kinds}
+                onKindChange={newOwner.setOwnerKind}
+                onChange={newOwner.setOwner}
+            />
             {note && (
                 <p className="text-sm text-muted-foreground" data-testid="new-entity-owner-note">
                     {note}

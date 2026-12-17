@@ -1,29 +1,37 @@
-import { api } from '@/vdb/graphql/api.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
 import { isStoreInScope } from '../../../../common/settings-store/settings-store.js';
 import { channelMarketOptionsQuery, storeMarketsQuery, storeSalesChannelsQuery } from '../stores.graphql.js';
 
+type ApiClient = ReturnType<typeof useScopedApi>;
+
 function useStoreSettingsList<T extends { id: string }>(
     key: string,
     storeId: string,
     permissions: string[],
-    fetchPage: (options: { skip: number; take: number; sort: { code: 'ASC' } }) => Promise<{
+    fetchPage: (
+        client: ApiClient,
+        options: { skip: number; take: number; sort: { code: 'ASC' } },
+    ) => Promise<{
         items: T[];
         totalItems: number;
     }>,
     take = 10,
 ) {
     const { scope } = useScope();
+    // The page's scope, such as the global scope of a SalesChannel page while the Dashboard works
+    // in another Store
+    const scopedApi = useScopedApi();
     const { permissionsLoaded, hasPermissions } = usePermissions();
     const inScope = isStoreInScope(scope, storeId) && scope?.kind !== 'SELLER';
     const enabled = !!storeId && inScope && permissionsLoaded && hasPermissions(permissions);
     const query = useInfiniteQuery({
         queryKey: [key, storeId, scope, enabled],
-        queryFn: ({ pageParam }) => fetchPage({ skip: pageParam, take, sort: { code: 'ASC' } }),
+        queryFn: ({ pageParam }) => fetchPage(scopedApi, { skip: pageParam, take, sort: { code: 'ASC' } }),
         initialPageParam: 0,
         getNextPageParam: (last, _pages, skip) => {
             const next = skip + last.items.length;
@@ -61,8 +69,8 @@ export function useChannelMarketOptions(storeId: string) {
         'channelMarketOptions',
         storeId,
         [],
-        async options => {
-            const { store } = await api.query(channelMarketOptionsQuery, { id: storeId, options });
+        async (client, options) => {
+            const { store } = await client.query(channelMarketOptionsQuery, { id: storeId, options });
             if (!store) {
                 throw new Error('Store not found');
             }
@@ -77,7 +85,7 @@ export function useStoreMarkets(storeId: string) {
         'storePageMarkets',
         storeId,
         ['ReadSettings', 'ReadMarket'],
-        async options => (await api.query(storeMarketsQuery, { storeId, options })).markets,
+        async (client, options) => (await client.query(storeMarketsQuery, { storeId, options })).markets,
     );
 }
 
@@ -86,8 +94,11 @@ export function useStoreSalesChannels(storeId: string) {
         'storePageSalesChannels',
         storeId,
         ['ReadSettings', 'ReadSalesChannel'],
-        async options => {
-            const { salesChannels, store } = await api.query(storeSalesChannelsQuery, { storeId, options });
+        async (client, options) => {
+            const { salesChannels, store } = await client.query(storeSalesChannelsQuery, {
+                storeId,
+                options,
+            });
             return {
                 ...salesChannels,
                 items: salesChannels.items.map(channel => ({
