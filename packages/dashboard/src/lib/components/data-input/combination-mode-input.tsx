@@ -11,6 +11,9 @@ export const CombinationModeInput = ({
     onChange,
     position,
     disabled,
+    // Not passed on: SegmentedControl places its picked fill through its own ref, and a `ref` in
+    // its props replaces that one, so no segment would show as picked.
+    ref: _ref,
     ...props
 }: Readonly<CombinationModeInputProps>) => {
     const { t } = useLingui();
