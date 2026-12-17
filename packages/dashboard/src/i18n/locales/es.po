@@ -31,6 +31,10 @@ msgstr "Seleccionar elementos"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Saved selections"
+msgstr "Selecciones guardadas"
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "New Administrator"
 msgstr ""
@@ -110,6 +114,10 @@ msgstr "Nueva contraseña"
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "New role"
 msgstr "Nuevo rol"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "This price list no longer exists"
+msgstr "Esta lista de precios ya no existe"
 
 #. placeholder {0}: row.pendingSellerListings
 #: src/lib/components/shared/store-listings-block.tsx
@@ -457,6 +465,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "No matching Markets"
 msgstr "No hay mercados que coincidan"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "This Market no longer exists"
+msgstr "Este mercado ya no existe"
 
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -847,6 +859,7 @@ msgstr ""
 msgid "More"
 msgstr "Más"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/hooks/use-owner-column.tsx
@@ -1123,6 +1136,10 @@ msgstr "Guardar {count} cambios de precio en {parts} partes"
 msgid "Target id"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "A selection with this name exists. Choose another name."
+msgstr "Ya existe una selección con este nombre. Elige otro nombre."
+
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "All countries"
 msgstr "Todos los países"
@@ -1216,6 +1233,10 @@ msgstr ""
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Manage global saved views that are visible to all users"
 msgstr "Gestionar vistas guardadas globales que son visibles para todos los usuarios"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Could not delete {name}"
+msgstr "No se pudo eliminar {name}"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
@@ -1680,6 +1701,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -2868,6 +2890,10 @@ msgstr "Elemento agregado al pedido"
 #~ msgid "Inherit from channel (Do not track)"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Every administrator"
+msgstr "Todos los administradores"
+
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
@@ -3204,6 +3230,8 @@ msgstr "Atajos de navegación disponibles. Pulse una tecla resaltada."
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
@@ -3218,6 +3246,10 @@ msgstr "Eliminar"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Not checked yet."
 msgstr "Aún no comprobado."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Changed"
+msgstr "Modificados"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Disable"
@@ -3502,6 +3534,8 @@ msgstr "Buscar listas de precios…"
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/add-tier-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -5402,6 +5436,10 @@ msgstr "Error al actualizar producto"
 msgid "Add collection filter"
 msgstr "Agregar filtro de colección"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Deleted {name}"
+msgstr "{name} eliminada"
+
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "{count, plural, one {Resumed # product in selected Stores} other {Resumed # products in selected Stores}}"
 msgstr ""
@@ -5625,6 +5663,10 @@ msgstr "Sistema"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
 msgstr "{checked, plural, one {# precio de comprador} many {# precios de comprador} other {# precios de comprador}} comprobados en {markets, plural, one {# mercado} many {# mercados} other {# mercados}}."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Keeps the rows, the price lists, the filter and the search. Prices are not saved."
+msgstr "Guarda las filas, las listas de precios, el filtro y la búsqueda. Los precios no se guardan."
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
@@ -6111,6 +6153,7 @@ msgid "Inherit from Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "Open this page from a price list or from the missing prices of a Market."
 msgstr "Abra esta página desde una lista de precios o desde los precios que faltan de un mercado."
 
@@ -6448,6 +6491,10 @@ msgstr "Pida a un administrador de la tienda que cree un mercado independiente p
 msgid "Select display language"
 msgstr "Seleccione el idioma de visualización"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Every administrator loses this selection. Prices do not change."
+msgstr "Todos los administradores pierden esta selección. Los precios no cambian."
+
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {count} {entityName}"
 msgstr ""
@@ -6479,6 +6526,10 @@ msgstr "Métodos de autenticación"
 #: src/lib/components/data-table/data-table-filter-chip-label.tsx
 msgid "start"
 msgstr "inicio"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Show rows"
+msgstr "Mostrar filas"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Failed to rotate API key"
@@ -7740,6 +7791,7 @@ msgstr ""
 msgid "Add option group"
 msgstr "Agregar grupo de opciones"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "All"
 msgstr "Todos"
@@ -7856,6 +7908,10 @@ msgstr "Reembolso #{0} transicionado a {1}"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Customers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Delete {removingName}?"
+msgstr "¿Eliminar {removingName}?"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 4"
@@ -8001,6 +8057,12 @@ msgstr "Descripción"
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Price in {0}"
 msgstr "Precio en {0}"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Save selection"
+msgstr "Guardar selección"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
@@ -9246,6 +9308,10 @@ msgstr "público"
 msgid "Successfully updated tax category"
 msgstr "Categoría de impuesto actualizada exitosamente"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Saved {name}"
+msgstr "{name} guardada"
+
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Move"
 msgstr "Mover"
@@ -9507,6 +9573,11 @@ msgstr ""
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
 msgstr "Aplique filtros a la tabla y haga clic en \\\"Guardar vista\\\" para comenzar."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-search-box.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-search-box.tsx
+msgid "Search by name or SKU"
+msgstr "Buscar por nombre o SKU"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Link URL"
@@ -9888,6 +9959,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
 msgstr "Identificador"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Overrides"
+msgstr "Sustituciones"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
@@ -10307,6 +10382,10 @@ msgstr "No se pudo guardar el precio del mercado."
 msgid "Refund transitioned"
 msgstr "Reembolso transicionado"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No variants match"
+msgstr "Ninguna variante coincide"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using native authentication strategy"
 msgstr "Usando estrategia de autenticación nativa"
@@ -10474,6 +10553,10 @@ msgstr "No se pudo comprobar el cálculo de precios configurado."
 msgid "Search stores..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "The selection is deleted. Prices do not change."
+msgstr "La selección se elimina. Los precios no cambian."
+
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Only the first {listed} of {total} sales channels of this Store are listed."
 msgstr "Solo se muestran los primeros {listed} de {total} canales de venta de esta tienda."
@@ -10547,6 +10630,7 @@ msgstr ""
 msgid "Successfully updated administrator"
 msgstr "Administrador actualizado correctamente"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -10682,6 +10766,10 @@ msgstr "Sin cambios"
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Errors"
+msgstr "Errores"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Show all tiers"
@@ -11043,6 +11131,10 @@ msgstr "No se pudieron cargar las variantes"
 msgid "Create your first customer"
 msgstr "Cree su primer cliente"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Could not save the selection"
+msgstr "No se pudo guardar la selección"
+
 #: src/lib/components/shared/channel-colors-dialog.tsx
 #~ msgid "Use a shared color marker to make channels easier to recognize."
 #~ msgstr ""
@@ -11153,11 +11245,16 @@ msgstr ""
 msgid "less than"
 msgstr "menor que"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Filters cover this page only. Narrow the selection to filter everything."
+msgstr "Los filtros solo cubren esta página. Reduce la selección para filtrarlo todo."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "We could not load the Stores of this variant."
 msgstr "No se pudieron cargar las tiendas de esta variante."
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Missing"
 msgstr "Falta"
 
@@ -11208,6 +11305,10 @@ msgstr "Idioma"
 
 #~ msgid "1 item"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Visible to"
+msgstr "Visible para"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
 msgid "My listings"
@@ -12007,6 +12108,10 @@ msgstr "Explorar y seleccionar uno o más recursos"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Loading collections..."
 msgstr "Cargando colecciones..."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/saved-selections-menu.tsx
+msgid "Only you"
+msgstr "Solo tú"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Successfully updated facet value"

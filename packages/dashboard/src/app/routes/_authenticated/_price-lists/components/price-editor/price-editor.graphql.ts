@@ -32,6 +32,18 @@ export const priceEditorVariantsDocument = graphql(`
     }
 `);
 
+/** The ids of the variants a filter or a search finds, one page of them. */
+export const priceEditorVariantIdsDocument = graphql(`
+    query PriceEditorVariantIds($options: ProductVariantListOptions) {
+        productVariants(options: $options) {
+            totalItems
+            items {
+                id
+            }
+        }
+    }
+`);
+
 /** One page of the variants that a price list has entries for. */
 export const priceEditorListVariantsDocument = graphql(`
     query PriceEditorListVariants($priceListId: ID!, $options: PriceListEntryListOptions) {

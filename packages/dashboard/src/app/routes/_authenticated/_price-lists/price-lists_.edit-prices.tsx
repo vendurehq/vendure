@@ -15,21 +15,23 @@ import {
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
-import { LockKeyhole, PackageSearch, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
+import { FileX2, LockKeyhole, PackageSearch, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { PRICE_LIST_PERMISSIONS } from '../_product-variants/utils/variant-prices.js';
 
-import { PriceEditor } from './components/price-editor/price-editor.js';
+import { PriceEditor, type PriceEditorViewChange } from './components/price-editor/price-editor.js';
 import { PriceReview } from './components/price-editor/price-review.js';
-import { usePriceEditorData } from './hooks/use-price-editor-data.js';
+import { usePriceEditorAccess, usePriceEditorData } from './hooks/use-price-editor-data.js';
 import { usePriceEditorSave, type PriceEditorSave } from './hooks/use-price-editor-save.js';
+import { draftedVariantIds, draftHasError } from './utils/price-editor-filters.js';
 import {
     canEditPrices,
     MAX_PRICE_COLUMNS,
     parseIds,
     parseSource,
     validatePriceEditorSearch,
+    type PriceEditorSearch,
 } from './utils/price-editor-search.js';
 
 const pageId = 'price-editor';
@@ -47,8 +49,9 @@ export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/
 
 /**
  * The prices of a set of variants in several price lists side by side, to change them together.
- * The URL holds the whole view: where the rows come from, the lists in the columns and the page.
- * Changes are drafts until Save, and stay while the page or the columns change.
+ * The URL holds the whole view: where the rows come from, the lists in the columns, the filter,
+ * the search, the tier view and the page. Changes are drafts until Save, and stay while the view
+ * changes: a filter or a search hides rows, not their drafts.
  */
 function PriceEditorPage() {
     const search = Route.useSearch();
@@ -60,8 +63,40 @@ function PriceEditorPage() {
         [search.lists],
     );
     const page = search.page ?? 1;
-    const data = usePriceEditorData(source, columnIds, page);
-    const editor = usePriceEditorSave(data.scope, data.readHeaders);
+    const access = usePriceEditorAccess();
+    const editor = usePriceEditorSave(access.scope, access.headers);
+    const { drafts, failures, precision } = editor;
+    // The drafts with an error, and their variants for the Errors filter.
+    const { errors, errorIds } = useMemo(() => {
+        const failed = [...drafts.values()].filter(draft => draftHasError(draft, failures, precision));
+        return { errors: failed.length, errorIds: draftedVariantIds(failed) };
+    }, [drafts, failures, precision]);
+    const changedIds = useMemo(
+        () => (search.filter === 'changed' ? draftedVariantIds(drafts.values()) : undefined),
+        [search.filter, drafts],
+    );
+    const data = usePriceEditorData(source, columnIds, page, {
+        filter: search.filter,
+        q: search.q,
+        draftedIds: search.filter === 'errors' ? errorIds : changedIds,
+    });
+    /**
+     * Changes the filter, the search or the tier view. A new filter or search starts at the first
+     * page, and keeps the columns on screen: the default columns of selected variants come from
+     * the page.
+     */
+    const changeView = (change: PriceEditorViewChange) =>
+        navigate({
+            to: '.',
+            search: prev => ({
+                ...prev,
+                ...change,
+                page: 'tiers' in change ? prev.page : undefined,
+                lists: prev.lists ?? (data.columns.map(list => list.id).join(',') || undefined),
+            }),
+            replace: 'q' in change || 'tiers' in change,
+        });
+    const openSelection = (next: PriceEditorSearch) => navigate({ to: '.', search: next });
     // A role that can't change price lists sees the same page, read-only.
     const canEdit = canEditPrices(hasPermissions);
     const ready = !!source && data.permissionsLoaded && !data.isPending && data.canRead && !data.forbidden;
@@ -95,18 +130,39 @@ function PriceEditorPage() {
                                 </Trans>
                             }
                         />
+                    ) : data.gone ? (
+                        // A saved selection or a link can name a price list or a Market deleted since.
+                        <EmptyState
+                            icon={<FileX2 />}
+                            title={
+                                source.kind === 'missing' ? (
+                                    <Trans>This Market no longer exists</Trans>
+                                ) : (
+                                    <Trans>This price list no longer exists</Trans>
+                                )
+                            }
+                            description={
+                                <Trans>
+                                    Open this page from a price list or from the missing prices of a Market.
+                                </Trans>
+                            }
+                        />
                     ) : data.error ? (
                         <ErrorState
                             icon={<TriangleAlert />}
                             title={<Trans>Could not load the prices</Trans>}
                             onRetry={data.retry}
                         />
-                    ) : data.totalItems === 0 ? (
+                    ) : data.totalItems === 0 && !data.narrowed ? (
                         <NoVariants />
                     ) : (
                         <PriceEditor
                             data={data}
                             editor={editor}
+                            search={search}
+                            errors={errors}
+                            onViewChange={changeView}
+                            onOpenSelection={openSelection}
                             page={page}
                             onPageChange={next =>
                                 navigate({
