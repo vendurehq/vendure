@@ -3,10 +3,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/vdb
 import { useSidebar } from '@/vdb/components/ui/sidebar.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
-import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -77,7 +77,7 @@ export interface SetupChecklistState {
 
 /**
  * @description
- * The state of the store setup checklist for the active Store, from the Admin API
+ * The state of the store setup checklist for the Store of the page (Home's Store), from the Admin API
  * `storeReadiness` query.
  *
  * The card shows on its own while the report has findings. Folding its list is the only way to
@@ -98,10 +98,12 @@ export function useSetupChecklist(open: boolean, contentReady: boolean): SetupCh
     // A Seller scope has no Store of its own to check.
     const storeId = scope?.kind === 'SELLER' ? undefined : store?.id;
     const canRead = hasPermissions(['ReadSettings']);
+    // In Home's Store, whose permissions the server checks
+    const scopedApi = useScopedApi();
 
     const { data, isError, isPending, fetchStatus, failureCount } = useQuery({
         queryKey: ['storeReadiness', storeId],
-        queryFn: () => api.query(storeReadinessDocument, { storeIds: [storeId!] }),
+        queryFn: () => scopedApi.query(storeReadinessDocument, { storeIds: [storeId!] }),
         enabled: canRead && !!storeId,
         staleTime: query => (query.state.data?.storeReadiness.ready === false ? 0 : READY_REPORT_STALE_MS),
         // Never show the report of the Store that was active before.

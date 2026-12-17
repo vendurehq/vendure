@@ -1,5 +1,6 @@
 import { DateRangePicker } from '@/vdb/components/date-range-picker.js';
 import { RoutePending } from '@/vdb/components/layout/route-pending.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { RefreshIcon } from '@/vdb/components/shared/refresh-icon.js';
 import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -48,6 +49,7 @@ import {
 import { useInsightsRefresh } from '@/vdb/hooks/use-insights-refresh.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { z } from '@/vdb/lib/zod.js';
@@ -58,14 +60,24 @@ import { endOfDay, startOfMonth } from 'date-fns';
 import { PlusIcon, Sparkles, SquarePen, XIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { StorePicker } from '../../common/settings-store/store-picker.js';
+import { ALL_STORES_SEARCH, getStoreSearch, validateStoreSearch } from '../../common/store-search.js';
+
+import { canPickHomeStore, resolveHomeScope } from './components/home-store.js';
 import { SetupChecklist, useLateFindingsToast, useSetupChecklist } from './components/setup-checklist.js';
 
+// `?setup=true` opens the setup checklist, as the "Setup" item of the user menu does.
+const homeSearchSchema = z.object({
+    setup: z.boolean().optional().catch(undefined),
+});
+
 export const Route = createFileRoute('/_authenticated/')({
-    // `?setup=true` opens the setup checklist, as the "Setup" item of the user menu does.
-    validateSearch: z.object({
-        setup: z.boolean().optional().catch(undefined),
+    // `?store=` names the Store which Home shows, as its Store select sets it
+    validateSearch: (search: Record<string, unknown>) => ({
+        ...homeSearchSchema.parse(search),
+        ...validateStoreSearch(search),
     }),
-    component: DashboardPage,
+    component: HomePage,
 });
 
 // Multi-instance widgets keep a unique instanceId; single-instance widgets keep instanceId === widgetId.
@@ -104,6 +116,39 @@ function DelayedPending() {
             <RoutePending />
         </div>
     ) : null;
+}
+
+/**
+ * Home works in one Store, which its widgets and the setup checklist show: see
+ * {@link resolveHomeScope}.
+ */
+function HomePage() {
+    const { store } = Route.useSearch();
+    const navigate = Route.useNavigate();
+    const { scope, stores } = useScope();
+    const homeScope = resolveHomeScope({
+        scope,
+        // Home offers no "All Stores"
+        pickedStoreId: store === ALL_STORES_SEARCH ? undefined : store,
+        firstStoreId: stores.items[0]?.id,
+    });
+    // In the All Stores scope, Home waits for the first Store
+    if (scope?.kind === 'GLOBAL' && !homeScope && stores.isLoading) {
+        return null;
+    }
+    return (
+        <LocalScopeProvider
+            scope={homeScope}
+            onScopeChange={next =>
+                navigate({
+                    to: '.',
+                    search: (prev: Record<string, unknown>) => ({ ...prev, store: getStoreSearch(next) }),
+                })
+            }
+        >
+            <DashboardPage />
+        </LocalScopeProvider>
+    );
 }
 
 function DashboardPage() {
@@ -389,8 +434,19 @@ function DashboardPage() {
     const hasPickerOptions = hiddenWidgets.length > 0 || multiInstanceWidgets.length > 0;
 
     const isMobile = useIsMobile();
+    const { scope, coverage, setScope } = useScope();
     // An array, not a fragment, so PageActionBar sees each ActionBarItem.
     const filterControls = [
+        ...(canPickHomeStore(coverage)
+            ? [
+                  <ActionBarItem key="store-picker" itemId="store-picker">
+                      <StorePicker
+                          value={scope?.kind === 'STORE' ? scope.storeId : undefined}
+                          onChange={storeId => setScope({ kind: 'STORE', storeId })}
+                      />
+                  </ActionBarItem>,
+              ]
+            : []),
         <ActionBarItem key="date-range-picker" itemId="date-range-picker">
             <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
         </ActionBarItem>,

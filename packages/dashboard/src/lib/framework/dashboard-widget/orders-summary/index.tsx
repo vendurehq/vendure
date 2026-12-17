@@ -1,9 +1,10 @@
 import { AnimatedCurrency, AnimatedNumber } from '@/vdb/components/shared/animated-number.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import { differenceInDays, subDays } from 'date-fns';
 import { type ReactNode, useMemo } from 'react';
 
 import { DashboardBaseWidget } from '../base-widget.js';
+import { keepDataOfSameStore } from '../widget-scope.js';
 
 import { orderSummaryComparisonQuery } from './order-summary-widget.graphql.js';
 
@@ -43,6 +45,9 @@ function PercentageChange({ value }: Readonly<{ value: number }>) {
 }
 
 export function OrdersSummaryWidget() {
+    // Home's Store, which its Store select picks
+    const scopedApi = useScopedApi();
+    const localScopeKey = useLocalScope()?.queryKey;
     const { t } = useLingui();
     const { dateRange } = useWidgetFilters();
 
@@ -62,8 +67,9 @@ export function OrdersSummaryWidget() {
 
     // One request returns both periods, so each percentage shows once, from both final totals.
     const { data, isPending, isError, refetch } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', dateRange],
-        queryFn: () => api.query(orderSummaryComparisonQuery, variables),
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', dateRange, localScopeKey],
+        placeholderData: keepDataOfSameStore(localScopeKey),
+        queryFn: () => scopedApi.query(orderSummaryComparisonQuery, variables),
     });
 
     return (
