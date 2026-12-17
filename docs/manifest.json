@@ -6499,7 +6499,7 @@
                   "title": "UseMarketPicker",
                   "slug": "use-market-picker",
                   "file": "docs/reference/dashboard/hooks/use-market-picker.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-17T19:59:07Z"
                 },
                 {
                   "title": "UseOwnerColumn",
@@ -6904,7 +6904,7 @@
               "title": "Shipping Methods",
               "slug": "shipping-methods",
               "file": "docs/user-guide/settings/shipping-methods.mdx",
-              "lastModified": "2026-12-17T19:19:58+01:00"
+              "lastModified": "2026-12-17T20:57:11+01:00"
             },
             {
               "title": "Taxes",
