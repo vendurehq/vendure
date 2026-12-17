@@ -699,6 +699,10 @@ msgstr "Cognome"
 #~ msgid "Link title"
 #~ msgstr "Titolo link"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {# prezzo incollato} many {# prezzi incollati} other {# prezzi incollati}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "Gruppo clienti aggiornato con successo"
@@ -1023,6 +1027,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Imposta zona fiscale"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {# cella era di sola lettura} many {# celle erano di sola lettura} other {# celle erano di sola lettura}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Non verificato: non è stato possibile caricare i mercati"
@@ -1285,6 +1293,10 @@ msgstr "è dopo"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "Opzione prodotto aggiornata con successo"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {# valore non rientrava ed è stato scartato} many {# valori non rientravano e sono stati scartati} other {# valori non rientravano e sono stati scartati}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3616,6 +3628,8 @@ msgid "Set up a Market with a currency first."
 msgstr "Configuri prima un mercato con una valuta."
 
 #. placeholder {0}: editor.invalid
+#. placeholder {0}: result.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {# valore non è un prezzo} many {# valori non sono prezzi} other {# valori non sono prezzi}}"
@@ -8372,6 +8386,7 @@ msgstr "Tag"
 msgid "Remove price"
 msgstr "Rimuovi prezzo"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"

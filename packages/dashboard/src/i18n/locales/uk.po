@@ -699,6 +699,10 @@ msgstr "Прізвище"
 #~ msgid "Link title"
 #~ msgstr "Заголовок посилання"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {Вставлено # ціну} few {Вставлено # ціни} many {Вставлено # цін} other {Вставлено # ціни}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "Групу клієнтів успішно оновлено"
@@ -1023,6 +1027,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Задати податкову зону"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {# клітинка доступна лише для читання} few {# клітинки доступні лише для читання} many {# клітинок доступні лише для читання} other {# клітинки доступні лише для читання}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Не перевірено: не вдалося завантажити ринки"
@@ -1285,6 +1293,10 @@ msgstr "після"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "Варіант продукту успішно оновлено"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {# значення не вмістилося й було відкинуто} few {# значення не вмістилися й були відкинуті} many {# значень не вмістилися й були відкинуті} other {# значення не вмістилися й були відкинуті}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3616,6 +3628,8 @@ msgid "Set up a Market with a currency first."
 msgstr "Спочатку налаштуйте ринок і вкажіть його валюту."
 
 #. placeholder {0}: editor.invalid
+#. placeholder {0}: result.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {# значення не є ціною} few {# значення не є цінами} many {# значень не є цінами} other {# значення не є цінами}}"
@@ -8372,6 +8386,7 @@ msgstr "Теги"
 msgid "Remove price"
 msgstr "Вилучити ціну"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"

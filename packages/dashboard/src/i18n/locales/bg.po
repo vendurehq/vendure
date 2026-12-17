@@ -702,6 +702,10 @@ msgstr "Фамилия"
 #~ msgid "Link title"
 #~ msgstr "Заглавие на връзката"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {Поставена е # цена} other {Поставени са # цени}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "Успешно актуализирана клиентска група"
@@ -1029,6 +1033,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Задаване на данъчна зона"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {# клетка беше само за четене} other {# клетки бяха само за четене}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Не е проверено: пазарите не можаха да се заредят"
@@ -1291,6 +1299,10 @@ msgstr "е след"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "Успешно актуализирана продуктова опция"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {# стойност не се побра и беше пропусната} other {# стойности не се побраха и бяха пропуснати}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3625,6 +3637,8 @@ msgid "Set up a Market with a currency first."
 msgstr "Първо настройте пазар с валута."
 
 #. placeholder {0}: editor.invalid
+#. placeholder {0}: result.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {# стойност не е цена} other {# стойности не са цени}}"
@@ -8393,6 +8407,7 @@ msgstr "Етикети"
 msgid "Remove price"
 msgstr "Премахни цената"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"

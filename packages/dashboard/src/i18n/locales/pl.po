@@ -699,6 +699,10 @@ msgstr "Nazwisko"
 #~ msgid "Link title"
 #~ msgstr "Tytuł linku"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{prices, plural, one {Pasted # price} other {Pasted # prices}}"
+msgstr "{prices, plural, one {Wklejono # cenę} few {Wklejono # ceny} many {Wklejono # cen} other {Wklejono # ceny}}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully updated customer group"
 msgstr "Pomyślnie zaktualizowano grupę klientów"
@@ -1023,6 +1027,10 @@ msgstr "Utwórz nowego klienta"
 msgid "Set tax zone"
 msgstr "Ustaw strefę podatkową"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{readOnly, plural, one {# cell was read-only} other {# cells were read-only}}"
+msgstr "{readOnly, plural, one {# komórka była tylko do odczytu} few {# komórki były tylko do odczytu} many {# komórek było tylko do odczytu} other {# komórki były tylko do odczytu}}"
+
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Not checked: the Markets could not be loaded"
 msgstr "Nie sprawdzono: nie udało się wczytać rynków"
@@ -1285,6 +1293,10 @@ msgstr "jest po"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "Pomyślnie zaktualizowano opcję produktu"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{dropped, plural, one {# value did not fit and was dropped} other {# values did not fit and were dropped}}"
+msgstr "{dropped, plural, one {# wartość się nie zmieściła i została pominięta} few {# wartości się nie zmieściły i zostały pominięte} many {# wartości się nie zmieściło i zostało pominiętych} other {# wartości się nie zmieściło i zostało pominiętych}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -3616,6 +3628,8 @@ msgid "Set up a Market with a currency first."
 msgstr "Najpierw skonfiguruj rynek i jego walutę."
 
 #. placeholder {0}: editor.invalid
+#. placeholder {0}: result.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
 msgstr "{0, plural, one {# wartość nie jest ceną} few {# wartości nie są cenami} many {# wartości nie jest cenami} other {# wartości nie jest cenami}}"
@@ -8372,6 +8386,7 @@ msgstr "Tagi"
 msgid "Remove price"
 msgstr "Usuń cenę"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"
