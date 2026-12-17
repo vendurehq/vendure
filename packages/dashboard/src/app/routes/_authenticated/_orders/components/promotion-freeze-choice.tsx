@@ -29,6 +29,8 @@ interface PromotionFreezeChoiceProps {
     currencyCode: string;
     value: PromotionFreezeChoiceValue | null;
     onChange: (value: PromotionFreezeChoiceValue) => void;
+    /** While the chosen discounts are being saved, the choice cannot change */
+    disabled?: boolean;
 }
 
 /**
@@ -42,6 +44,7 @@ export function PromotionFreezeChoice({
     currencyCode,
     value,
     onChange,
+    disabled,
 }: Readonly<PromotionFreezeChoiceProps>) {
     const amount = (amountWithTax: number | null) =>
         amountWithTax == null ? (
@@ -110,13 +113,14 @@ export function PromotionFreezeChoice({
                 <RadioGroup
                     value={value ?? ''}
                     onValueChange={next => onChange(next as PromotionFreezeChoiceValue)}
+                    disabled={disabled}
                     className="grid gap-3 md:grid-cols-2"
                 >
                     {options.map(option => {
                         const id = `promotion-freeze-${option.value}`;
                         return (
                             <FieldLabel key={option.value} htmlFor={id}>
-                                <Field orientation="horizontal">
+                                <Field orientation="horizontal" data-disabled={disabled || undefined}>
                                     <FieldContent>
                                         <FieldTitle>{option.title}</FieldTitle>
                                         <FieldDescription>
