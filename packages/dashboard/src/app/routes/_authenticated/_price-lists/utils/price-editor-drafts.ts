@@ -17,7 +17,8 @@ export type DraftChange = { kind: 'set'; type: EntryType; value: string } | { ki
 export interface Draft {
     key: string;
     list: VariantPriceList;
-    variant: { id: string; name: string };
+    /** The variant, with the Stores that list it or have paused it. */
+    variant: { id: string; name: string; storeIds: string[] };
     minQuantity: number;
     /** The entry as it was read, which the save expects to find unchanged. Undefined if there was none. */
     read: EntryRead | undefined;

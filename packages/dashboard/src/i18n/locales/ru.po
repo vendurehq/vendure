@@ -74,6 +74,10 @@ msgstr "Стиль текста"
 #~ msgid "The selected permissions will be applied to the these channels."
 #~ msgstr "Выбранные разрешения будут применены к этим каналам."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer price changes"
+msgstr "Цены для покупателей не меняются"
+
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "No products found."
 msgstr ""
@@ -727,6 +731,10 @@ msgstr "Нет виджетов для добавления"
 msgid "Seller offers"
 msgstr "Предложения продавцов"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the check failed"
+msgstr "Не проверено: проверка не удалась"
+
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1015,6 +1023,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Задать налоговую зону"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the Markets could not be loaded"
+msgstr "Не проверено: не удалось загрузить рынки"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "Не удалось загрузить уровни запасов"
@@ -1070,6 +1082,10 @@ msgstr "Добавить роль"
 #: src/lib/components/shared/channel-chip.tsx
 #~ msgid "Remove from {channelName}"
 #~ msgstr "Удалить из {channelName}"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Save {count} price changes in {parts} parts"
+msgstr "Сохранить изменения цен ({count}) в {parts} частях"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
@@ -1489,6 +1505,7 @@ msgid "Metadata"
 msgstr "Метаданные"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1837,6 +1854,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "Перейти на первую страницу"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Each part saves fully or not at all. If a part fails, the parts before it stay saved."
+msgstr "Каждая часть сохраняется целиком или не сохраняется вовсе. Если часть не сохранится, предыдущие части останутся сохранёнными."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
@@ -2197,6 +2218,10 @@ msgstr "Неизвестная налоговая страна"
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "{maxKits} of {0} kits available to fulfill"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Save # price change} other {Save # price changes}}"
+msgstr "{count, plural, one {Сохранить # изменение цены} few {Сохранить # изменения цен} many {Сохранить # изменений цен} other {Сохранить # изменения цен}}"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
@@ -2747,6 +2772,10 @@ msgstr "Создать новый"
 msgid "Refund total"
 msgstr "Сумма возврата"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: no sales channel sells in this Market"
+msgstr "Не проверено: ни один канал продаж не продаёт на этом рынке"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address deleted"
@@ -3006,6 +3035,8 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "Проблема с настройкой магазина"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "Сейчас"
@@ -4719,7 +4750,13 @@ msgstr "Зарегистрирован"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "Не удалось задать адрес доставки для заказа: {0}"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer prices checked"
+msgstr "Ни одна цена для покупателей не проверена"
+
+#. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "Прайс-лист {0}"
@@ -5508,6 +5545,10 @@ msgctxt "theme"
 msgid "System"
 msgstr "Система"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
+msgstr "Проверено {checked, plural, one {# цена для покупателей} few {# цены для покупателей} many {# цен для покупателей} other {# цены для покупателей}} на {markets, plural, one {# рынке} few {# рынках} many {# рынках} other {# рынка}}."
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
 msgstr "Лимит использования на клиента"
@@ -5624,6 +5665,10 @@ msgstr "С {0} по {1}"
 msgid "Failed to create customer"
 msgstr "Не удалось создать клиента"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# изменение проверено не полностью: оно может действовать на рынках, которые не загружены.} few {# изменения проверены не полностью: они могут действовать на рынках, которые не загружены.} many {# изменений проверены не полностью: они могут действовать на рынках, которые не загружены.} other {# изменения проверены не полностью: они могут действовать на рынках, которые не загружены.}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
 msgstr ""
@@ -5644,6 +5689,11 @@ msgstr "Адрес выставления счёта по умолчанию"
 #: src/app/routes/_authenticated/index.tsx
 msgid "Home"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
+msgstr "{count, plural, one {Проверить # изменение цены} few {Проверить # изменения цен} many {Проверить # изменений цен} other {Проверить # изменения цен}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -5780,6 +5830,10 @@ msgstr "С учётом налога"
 msgid "matches regex"
 msgstr "соответствует regex"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+msgstr "Для покупателя-гостя через канал продаж каждого рынка, с налоговыми настройками рынка. Корзины, акции и доставка не учитываются."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a sales channel"
 msgstr ""
@@ -5798,6 +5852,7 @@ msgstr "Глобальное представление успешно пере�
 #~ msgid "No tags selected"
 #~ msgstr "Теги не выбраны"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6563,7 +6618,7 @@ msgstr ""
 msgid "Excluded"
 msgstr "Не включён"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {Сохранена {saved} цена} few {Сохранены {saved} цены} many {Сохранено {saved} цен} other {Сохранено {saved} цены}}"
 
@@ -6723,6 +6778,7 @@ msgid "Select a country"
 msgstr "Выберите страну"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7110,6 +7166,10 @@ msgstr "Просмотрите и выберите ресурс"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "Выберите налоговую категорию"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Changes only"
+msgstr "Только изменения"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ends: {date}"
@@ -7605,6 +7665,10 @@ msgstr "Товары, включенные в это выполнение."
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Checking buyer prices…"
+msgstr "Проверка цен для покупателей…"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -9343,6 +9407,10 @@ msgstr "Оставить цену"
 msgid "Could not load price lists"
 msgstr "Не удалось загрузить прайс-листы"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: your role can't preview this Store"
+msgstr "Не проверено: ваша роль не может просматривать этот магазин"
+
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Ask a Store administrator to check the allowed and default Markets."
 msgstr "Попросите администратора магазина проверить разрешённые рынки и рынки по умолчанию."
@@ -9493,6 +9561,10 @@ msgstr "Элементов на странице"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Редактировать участников"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# изменение цен продавцов не проверяется.} few {# изменения цен продавцов не проверяются.} many {# изменений цен продавцов не проверяются.} other {# изменения цен продавцов не проверяются.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
@@ -10022,12 +10094,8 @@ msgstr "Выберите позиции для возврата и при нео
 msgid "Enter a whole number of 1 or more."
 msgstr "Введите целое число не меньше 1."
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "{count, plural, one {Save # price} other {Save # prices}}"
-msgstr "{count, plural, one {Сохранить # цену} few {Сохранить # цены} many {Сохранить # цен} other {Сохранить # цены}}"
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10176,6 +10244,10 @@ msgstr ""
 msgid "Target type"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Everything checked"
+msgstr "Всё проверенное"
+
 #. placeholder {0}: row.groupQuantity
 #: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
 msgid "{0} per kit"
@@ -10286,6 +10358,10 @@ msgstr "Товар успешно создан"
 msgid "Add product variant"
 msgstr "Добавить вариант товара"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{unreached, plural, one {# change applies in no Market that sells the variant.} other {# changes apply in no Market that sells the variant.}}"
+msgstr "{unreached, plural, one {# изменение не действует ни на одном рынке, где продаётся вариант.} few {# изменения не действуют ни на одном рынке, где продаётся вариант.} many {# изменений не действуют ни на одном рынке, где продаётся вариант.} other {# изменения не действуют ни на одном рынке, где продаётся вариант.}}"
+
 #. js-lingui-explicit-id
 #: src/lib/components/data-input/string-list-input.tsx
 msgid "Type and press Enter or comma to add..."
@@ -10324,6 +10400,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Click \"Run Test\" to test this shipping method."
 msgstr "Нажмите «Запустить тест» для проверки этого способа доставки."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "None of the changes applies in a Market that the review can check."
+msgstr "Ни одно из изменений не действует на рынке, который может проверить просмотр."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price"
@@ -10413,6 +10493,8 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "После сохранения"
@@ -10460,6 +10542,10 @@ msgstr "Витрина не проверена"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "Низкий запас"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged"
+msgstr "Без изменений"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
@@ -10903,10 +10989,6 @@ msgstr ""
 msgid "Loading date"
 msgstr "Загрузка даты"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "Save {count} prices in {parts} parts"
-msgstr "Сохранить цены ({count}) в {parts} частях"
-
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -10965,6 +11047,10 @@ msgstr ""
 
 #~ msgid "An unknown error occurred"
 #~ msgstr "Произошла неизвестная ошибка"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Review price changes"
+msgstr "Проверить изменения цен"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -11190,6 +11276,10 @@ msgstr "{count, plural, one {# уведомление} few {# уведомлен
 msgid "Successfully created zone"
 msgstr "Зона успешно создана"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
+msgstr "{otherListWins, plural, one {# цена для покупателей не меняется, потому что побеждает другой прайс-лист.} few {# цены для покупателей не меняются, потому что побеждает другой прайс-лист.} many {# цен для покупателей не меняются, потому что побеждает другой прайс-лист.} other {# цены для покупателей не меняются, потому что побеждает другой прайс-лист.}}"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr ""
@@ -11232,6 +11322,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to remove this option group from the product?"
 msgstr "Вы уверены, что хотите удалить эту группу опций из товара?"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged: {name} wins"
+msgstr "Без изменений: побеждает {name}"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Description (alt)"
@@ -11504,6 +11598,10 @@ msgstr "Новый фасет"
 
 #~ msgid "Assign {entityType} to channel"
 #~ msgstr "Назначить {entityType} каналу"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Every checked buyer price stays the same."
+msgstr "Все проверенные цены для покупателей остаются прежними."
 
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"

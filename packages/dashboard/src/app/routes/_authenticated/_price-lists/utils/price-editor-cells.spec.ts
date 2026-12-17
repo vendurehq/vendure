@@ -298,7 +298,7 @@ describe('withDrafts', () => {
     const draft = (list: VariantPriceList, change: Draft['change']): Draft => ({
         key: cellKey(list.id, 'v1'),
         list,
-        variant: { id: 'v1', name: 'Jacket / S' },
+        variant: { id: 'v1', name: 'Jacket / S', storeIds: [] },
         minQuantity: 1,
         read: undefined,
         change,

@@ -74,6 +74,10 @@ msgstr "Szövegstílus"
 #~ msgid "The selected permissions will be applied to the these channels."
 #~ msgstr "A kiválasztott jogosultságok ezekre a csatornákra lesznek alkalmazva."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer price changes"
+msgstr "Egyik vevői ár sem változik"
+
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "No products found."
 msgstr ""
@@ -727,6 +731,10 @@ msgstr "Nincs hozzáadható widget"
 msgid "Seller offers"
 msgstr "Eladói ajánlatok"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the check failed"
+msgstr "Nincs ellenőrizve: az ellenőrzés sikertelen"
+
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1015,6 +1023,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "Adózóna beállítása"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the Markets could not be loaded"
+msgstr "Nincs ellenőrizve: a piacokat nem sikerült betölteni"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "Nem sikerült betölteni a készletszinteket"
@@ -1070,6 +1082,10 @@ msgstr "Szerepkör hozzáadása"
 #: src/lib/components/shared/channel-chip.tsx
 #~ msgid "Remove from {channelName}"
 #~ msgstr "Eltávolítás innen: {channelName}"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Save {count} price changes in {parts} parts"
+msgstr "{count} ármódosítás mentése {parts} részben"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
@@ -1489,6 +1505,7 @@ msgid "Metadata"
 msgstr "Metaadatok"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1837,6 +1854,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "Ugrás az első oldalra"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Each part saves fully or not at all. If a part fails, the parts before it stay saved."
+msgstr "Minden rész teljesen vagy egyáltalán nem mentődik. Ha egy rész sikertelen, az előtte lévő részek mentve maradnak."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
@@ -2197,6 +2218,10 @@ msgstr "Ismeretlen adózási ország"
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "{maxKits} of {0} kits available to fulfill"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Save # price change} other {Save # price changes}}"
+msgstr "{count, plural, one {# ármódosítás mentése} other {# ármódosítás mentése}}"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
@@ -2747,6 +2772,10 @@ msgstr "Új létrehozása"
 msgid "Refund total"
 msgstr "Visszatérítés összege"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: no sales channel sells in this Market"
+msgstr "Nincs ellenőrizve: egyik értékesítési csatorna sem értékesít ezen a piacon"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address deleted"
@@ -3006,6 +3035,8 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "Áruházbeállítási probléma"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "Most"
@@ -4712,7 +4743,13 @@ msgstr "Regisztrált"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "Nem sikerült beállítani a szállítási címet a megrendeléshez: {0}"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer prices checked"
+msgstr "Nincs ellenőrzött vevői ár"
+
+#. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "Árlista {0}"
@@ -5498,6 +5535,10 @@ msgctxt "theme"
 msgid "System"
 msgstr "Rendszer"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
+msgstr "{checked, plural, one {# vevői ár} other {# vevői ár}} ellenőrizve {markets, plural, one {# piacon} other {# piacon}}."
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
 msgstr "Vásárlónkénti felhasználási korlát"
@@ -5614,6 +5655,10 @@ msgstr "{0}-tól {1}-ig"
 msgid "Failed to create customer"
 msgstr "Vásárló létrehozása sikertelen"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# módosítás nincs teljesen ellenőrizve: érvényes lehet be nem töltött piacokon is.} other {# módosítás nincs teljesen ellenőrizve: érvényesek lehetnek be nem töltött piacokon is.}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
 msgstr ""
@@ -5634,6 +5679,11 @@ msgstr "Alapértelmezett számlázási cím"
 #: src/app/routes/_authenticated/index.tsx
 msgid "Home"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
+msgstr "{count, plural, one {# ármódosítás áttekintése} other {# ármódosítás áttekintése}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -5770,6 +5820,10 @@ msgstr "Adóval együtt"
 msgid "matches regex"
 msgstr "reguláris kifejezésre illeszkedik"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+msgstr "Vendég vevőnek, minden piac értékesítési csatornáján keresztül, a piac adóbeállításaival. A kosarak, promóciók és a szállítás nincsenek benne."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a sales channel"
 msgstr ""
@@ -5788,6 +5842,7 @@ msgstr "A globális nézet sikeresen átnevezve"
 #~ msgid "No tags selected"
 #~ msgstr "Nincs kiválasztott címke"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6553,7 +6608,7 @@ msgstr ""
 msgid "Excluded"
 msgstr "Nem tartalmazza"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {{saved} ár mentve} other {{saved} ár mentve}}"
 
@@ -6713,6 +6768,7 @@ msgid "Select a country"
 msgstr "Ország kiválasztása"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7100,6 +7156,10 @@ msgstr "Eszköz böngészése és kiválasztása"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "Adókategória kiválasztása"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Changes only"
+msgstr "Csak módosítások"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ends: {date}"
@@ -7595,6 +7655,10 @@ msgstr "A teljesítésben szereplő tételek."
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Checking buyer prices…"
+msgstr "Vevői árak ellenőrzése…"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -9333,6 +9397,10 @@ msgstr "Ár megtartása"
 msgid "Could not load price lists"
 msgstr "Nem sikerült betölteni az árlistákat"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: your role can't preview this Store"
+msgstr "Nincs ellenőrizve: a szerepköröd nem tekintheti meg ezt az áruházat"
+
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Ask a Store administrator to check the allowed and default Markets."
 msgstr "Kérje meg egy áruház-adminisztrátort, hogy ellenőrizze az engedélyezett és alapértelmezett piacokat."
@@ -9483,6 +9551,10 @@ msgstr "Elemek oldalanként"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Tagok szerkesztése"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# módosítás az eladói árakban nincs ellenőrizve.} other {# módosítás az eladói árakban nincs ellenőrizve.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
@@ -10012,12 +10084,8 @@ msgstr "Válassza ki a visszatérítendő elemeket, és szükség esetén adja v
 msgid "Enter a whole number of 1 or more."
 msgstr "Adjon meg egy legalább 1 értékű egész számot."
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "{count, plural, one {Save # price} other {Save # prices}}"
-msgstr "{count, plural, one {# ár mentése} other {# ár mentése}}"
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10166,6 +10234,10 @@ msgstr ""
 msgid "Target type"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Everything checked"
+msgstr "Minden ellenőrzött"
+
 #. placeholder {0}: row.groupQuantity
 #: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
 msgid "{0} per kit"
@@ -10276,6 +10348,10 @@ msgstr "A termék sikeresen létrehozva"
 msgid "Add product variant"
 msgstr "Termékváltozat hozzáadása"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{unreached, plural, one {# change applies in no Market that sells the variant.} other {# changes apply in no Market that sells the variant.}}"
+msgstr "{unreached, plural, one {# módosítás egyik olyan piacon sem érvényes, ahol a változatot árulják.} other {# módosítás egyik olyan piacon sem érvényes, ahol a változatot árulják.}}"
+
 #. js-lingui-explicit-id
 #: src/lib/components/data-input/string-list-input.tsx
 msgid "Type and press Enter or comma to add..."
@@ -10314,6 +10390,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Click \"Run Test\" to test this shipping method."
 msgstr "Kattintson a \"Teszt futtatása\" gombra a szállítási mód teszteléséhez."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "None of the changes applies in a Market that the review can check."
+msgstr "Egyik módosítás sem érvényes olyan piacon, amelyet az áttekintés ellenőrizni tud."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price"
@@ -10403,6 +10483,8 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "Mentés után"
@@ -10450,6 +10532,10 @@ msgstr "A webáruház nincs ellenőrizve"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "Alacsony készlet"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged"
+msgstr "Változatlan"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
@@ -10893,10 +10979,6 @@ msgstr ""
 msgid "Loading date"
 msgstr "Dátum betöltése"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "Save {count} prices in {parts} parts"
-msgstr "{count} ár mentése {parts} részben"
-
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -10955,6 +11037,10 @@ msgstr ""
 
 #~ msgid "An unknown error occurred"
 #~ msgstr "Ismeretlen hiba történt"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Review price changes"
+msgstr "Ármódosítások áttekintése"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -11180,6 +11266,10 @@ msgstr "{count, plural, one {# információ} other {# információ}}"
 msgid "Successfully created zone"
 msgstr "Zóna sikeresen létrehozva"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
+msgstr "{otherListWins, plural, one {# vevői ár változatlan marad, mert egy másik lista nyer.} other {# vevői ár változatlan marad, mert egy másik lista nyer.}}"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr ""
@@ -11222,6 +11312,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to remove this option group from the product?"
 msgstr "Biztosan el szeretné távolítani ezt az opciócsoportot a termékből?"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged: {name} wins"
+msgstr "Változatlan: {name} nyer"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Description (alt)"
@@ -11494,6 +11588,10 @@ msgstr "Új tulajdonság"
 
 #~ msgid "Assign {entityType} to channel"
 #~ msgstr "{entityType} hozzárendelése csatornához"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Every checked buyer price stays the same."
+msgstr "Minden ellenőrzött vevői ár változatlan marad."
 
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"

@@ -107,7 +107,7 @@ export function PriceEditor({
         const cellOf = (variant: PriceEditorVariant, column: PriceColumn) => ({
             key: cellKey(column.list.id, variant.id),
             list: column.list,
-            variant: { id: variant.id, name: variant.name },
+            variant: { id: variant.id, name: variant.name, storeIds: variant.storeIds },
             minQuantity: 1,
             read: readOfCell(variant, column),
         });

@@ -2,7 +2,6 @@ import { NavigationConfirmation } from '@/vdb/components/shared/navigation-confi
 import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Kbd } from '@/vdb/components/ui/kbd.js';
-import { toast } from '@/vdb/components/ui/sonner.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
@@ -14,15 +13,15 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { LockKeyhole, PackageSearch, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import { PRICE_LIST_PERMISSIONS } from '../_product-variants/utils/variant-prices.js';
 
 import { PriceEditor } from './components/price-editor/price-editor.js';
+import { PriceReview } from './components/price-editor/price-review.js';
 import { usePriceEditorData } from './hooks/use-price-editor-data.js';
 import { usePriceEditorSave, type PriceEditorSave } from './hooks/use-price-editor-save.js';
 import {
@@ -66,6 +65,7 @@ function PriceEditorPage() {
     // A role that can't change price lists sees the same page, read-only.
     const canEdit = canEditPrices(hasPermissions);
     const ready = !!source && data.permissionsLoaded && !data.isPending && data.canRead && !data.forbidden;
+    const [reviewing, setReviewing] = useState(false);
 
     return (
         <Page pageId={pageId}>
@@ -75,7 +75,7 @@ function PriceEditorPage() {
                     {ready && <UndoRedo editor={editor} />}
                 </ActionBarItem>
                 <ActionBarItem itemId="save-button" requiresPermission={PRICE_LIST_PERMISSIONS}>
-                    {ready && <SaveButton editor={editor} />}
+                    {ready && <ReviewButton editor={editor} onReview={() => setReviewing(true)} />}
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
@@ -128,6 +128,9 @@ function PriceEditorPage() {
                     )}
                 </FullWidthPageBlock>
             </PageLayout>
+            {ready && canEdit && (
+                <PriceReview open={reviewing} onOpenChange={setReviewing} data={data} editor={editor} />
+            )}
             <NavigationConfirmation dirty={editor.drafts.size > 0} allowSearchChanges />
         </Page>
     );
@@ -174,31 +177,15 @@ function UndoRedo({ editor }: Readonly<{ editor: PriceEditorSave }>) {
     );
 }
 
-/** Saves every draft. More than one part says so, because each part saves on its own. */
-function SaveButton({ editor }: Readonly<{ editor: PriceEditorSave }>) {
+/** Opens the review of the drafts, which saves them. */
+function ReviewButton({ editor, onReview }: Readonly<{ editor: PriceEditorSave; onReview: () => void }>) {
     const count = editor.drafts.size;
-    const parts = editor.parts;
-    const onSave = async () => {
-        const result = await editor.save();
-        if (result && result.saved === result.total) {
-            const saved = result.saved;
-            toast.success(plural(saved, { one: `Saved ${saved} price`, other: `Saved ${saved} prices` }));
-        }
-    };
     return (
-        <Button
-            type="button"
-            disabled={!count || editor.invalid > 0 || !!editor.progress}
-            onClick={() => void onSave()}
-        >
-            {parts > 1 ? (
-                <Trans>
-                    Save {count} prices in {parts} parts
-                </Trans>
-            ) : count ? (
-                <Plural value={count} one="Save # price" other="Save # prices" />
+        <Button type="button" disabled={!count || editor.invalid > 0 || !!editor.progress} onClick={onReview}>
+            {count ? (
+                <Plural value={count} one="Review # price change" other="Review # price changes" />
             ) : (
-                <Trans>Save</Trans>
+                <Trans>Review price changes</Trans>
             )}
         </Button>
     );

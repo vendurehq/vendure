@@ -74,6 +74,10 @@ msgstr "سبک متن"
 #~ msgid "The selected permissions will be applied to the these channels."
 #~ msgstr "مجوزهای انتخاب شده به این کانال‌ها اعمال خواهد شد."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer price changes"
+msgstr "هیچ قیمت خریداری تغییر نمی‌کند"
+
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "No products found."
 msgstr ""
@@ -727,6 +731,10 @@ msgstr "ابزارکی برای افزودن وجود ندارد"
 msgid "Seller offers"
 msgstr "پیشنهادهای فروشندگان"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the check failed"
+msgstr "بررسی نشد: بررسی ناموفق بود"
+
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1015,6 +1023,10 @@ msgstr ""
 msgid "Set tax zone"
 msgstr "تعیین منطقه مالیاتی"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the Markets could not be loaded"
+msgstr "بررسی نشد: بازارها بارگیری نشدند"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "نتوانستیم سطوح موجودی را بارگذاری کنیم"
@@ -1070,6 +1082,10 @@ msgstr "افزودن نقش"
 #: src/lib/components/shared/channel-chip.tsx
 #~ msgid "Remove from {channelName}"
 #~ msgstr "حذف از {channelName}"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Save {count} price changes in {parts} parts"
+msgstr "ذخیره {count} تغییر قیمت در {parts} بخش"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
@@ -1489,6 +1505,7 @@ msgid "Metadata"
 msgstr "فراداده"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1837,6 +1854,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "رفتن به صفحه اول"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Each part saves fully or not at all. If a part fails, the parts before it stay saved."
+msgstr "هر بخش یا به‌طور کامل ذخیره می‌شود یا اصلاً ذخیره نمی‌شود. اگر بخشی ناموفق شود، بخش‌های قبل از آن ذخیره‌شده می‌مانند."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
@@ -2197,6 +2218,10 @@ msgstr "کشور مالیاتی نامشخص"
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "{maxKits} of {0} kits available to fulfill"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Save # price change} other {Save # price changes}}"
+msgstr "{count, plural, one {ذخیره # تغییر قیمت} other {ذخیره # تغییر قیمت}}"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
@@ -2747,6 +2772,10 @@ msgstr "ایجاد جدید"
 msgid "Refund total"
 msgstr "کل بازپرداخت"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: no sales channel sells in this Market"
+msgstr "بررسی نشد: هیچ کانال فروشی در این بازار نمی‌فروشد"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address deleted"
@@ -3006,6 +3035,8 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "مشکل در راه‌اندازی فروشگاه"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "اکنون"
@@ -4719,7 +4750,13 @@ msgstr "ثبت‌نام شده"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "تنظیم آدرس ارسال برای سفارش ناموفق بود: {0}"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer prices checked"
+msgstr "هیچ قیمت خریداری بررسی نشد"
+
+#. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "فهرست قیمت {0}"
@@ -5508,6 +5545,10 @@ msgctxt "theme"
 msgid "System"
 msgstr "سیستم"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
+msgstr "{checked, plural, one {# قیمت خریدار} other {# قیمت خریدار}} در {markets, plural, one {# بازار} other {# بازار}} بررسی شد."
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
 msgstr "محدودیت استفاده به ازای هر مشتری"
@@ -5624,6 +5665,10 @@ msgstr "از {0} به {1}"
 msgid "Failed to create customer"
 msgstr "ایجاد مشتری ناموفق بود"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# تغییر به‌طور کامل بررسی نشده است: ممکن است در بازارهایی که بارگیری نشده‌اند اعمال شود.} other {# تغییر به‌طور کامل بررسی نشده است: ممکن است در بازارهایی که بارگیری نشده‌اند اعمال شوند.}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
 msgstr ""
@@ -5644,6 +5689,11 @@ msgstr "آدرس صورتحساب پیش‌فرض"
 #: src/app/routes/_authenticated/index.tsx
 msgid "Home"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
+msgstr "{count, plural, one {بررسی # تغییر قیمت} other {بررسی # تغییر قیمت}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -5780,6 +5830,10 @@ msgstr "با احتساب مالیات"
 msgid "matches regex"
 msgstr "با عبارت باقاعده مطابقت دارد"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+msgstr "برای یک خریدار مهمان از طریق کانال فروش هر بازار، با تنظیمات مالیاتی بازار. سبدها، تبلیغات و ارسال در نظر گرفته نمی‌شوند."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a sales channel"
 msgstr ""
@@ -5798,6 +5852,7 @@ msgstr "نام نمای عمومی با موفقیت تغییر کرد"
 #~ msgid "No tags selected"
 #~ msgstr "هیچ برچسبی انتخاب نشده است"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6563,7 +6618,7 @@ msgstr ""
 msgid "Excluded"
 msgstr "شامل نمی‌شود"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {{saved} قیمت ذخیره شد} other {{saved} قیمت ذخیره شد}}"
 
@@ -6723,6 +6778,7 @@ msgid "Select a country"
 msgstr "یک کشور انتخاب کنید"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7110,6 +7166,10 @@ msgstr "مرور و انتخاب یک فایل"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "یک دسته‌بندی مالیاتی انتخاب کنید"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Changes only"
+msgstr "فقط تغییرات"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ends: {date}"
@@ -7605,6 +7665,10 @@ msgstr "اقلام موجود در این تحویل."
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Checking buyer prices…"
+msgstr "در حال بررسی قیمت‌های خریداران…"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -9343,6 +9407,10 @@ msgstr "حفظ قیمت"
 msgid "Could not load price lists"
 msgstr "بارگیری فهرست‌های قیمت ممکن نشد"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: your role can't preview this Store"
+msgstr "بررسی نشد: نقش شما نمی‌تواند پیش‌نمایش این فروشگاه را ببیند"
+
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Ask a Store administrator to check the allowed and default Markets."
 msgstr "از مدیر فروشگاه بخواهید بازارهای مجاز و پیش‌فرض را بررسی کند."
@@ -9493,6 +9561,10 @@ msgstr "موارد در هر صفحه"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "ویرایش اعضا"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# تغییر در قیمت‌های فروشندگان بررسی نمی‌شود.} other {# تغییر در قیمت‌های فروشندگان بررسی نمی‌شود.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
@@ -10022,12 +10094,8 @@ msgstr "اقلام را برای بازپرداخت انتخاب کنید و ب�
 msgid "Enter a whole number of 1 or more."
 msgstr "یک عدد صحیح 1 یا بیشتر وارد کنید."
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "{count, plural, one {Save # price} other {Save # prices}}"
-msgstr "{count, plural, one {ذخیره # قیمت} other {ذخیره # قیمت}}"
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10176,6 +10244,10 @@ msgstr ""
 msgid "Target type"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Everything checked"
+msgstr "همهٔ موارد بررسی‌شده"
+
 #. placeholder {0}: row.groupQuantity
 #: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
 msgid "{0} per kit"
@@ -10286,6 +10358,10 @@ msgstr "محصول با موفقیت ایجاد شد"
 msgid "Add product variant"
 msgstr "افزودن نوع محصول"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{unreached, plural, one {# change applies in no Market that sells the variant.} other {# changes apply in no Market that sells the variant.}}"
+msgstr "{unreached, plural, one {# تغییر در هیچ بازاری که این گونه را می‌فروشد اعمال نمی‌شود.} other {# تغییر در هیچ بازاری که این گونه را می‌فروشد اعمال نمی‌شود.}}"
+
 #. js-lingui-explicit-id
 #: src/lib/components/data-input/string-list-input.tsx
 msgid "Type and press Enter or comma to add..."
@@ -10324,6 +10400,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Click \"Run Test\" to test this shipping method."
 msgstr "برای آزمایش این روش ارسال روی \"اجرای آزمون\" کلیک کنید."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "None of the changes applies in a Market that the review can check."
+msgstr "هیچ‌یک از تغییرات در بازاری که بررسی بتواند آن را بسنجد اعمال نمی‌شود."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price"
@@ -10413,6 +10493,8 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "پس از ذخیره"
@@ -10460,6 +10542,10 @@ msgstr "ویترین فروشگاه تأیید نشده"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "موجودی کم"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged"
+msgstr "بدون تغییر"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
@@ -10903,10 +10989,6 @@ msgstr ""
 msgid "Loading date"
 msgstr "در حال بارگذاری تاریخ"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
-msgid "Save {count} prices in {parts} parts"
-msgstr "ذخیره {count} قیمت در {parts} بخش"
-
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -10965,6 +11047,10 @@ msgstr ""
 
 #~ msgid "An unknown error occurred"
 #~ msgstr "یک خطای ناشناخته رخ داد"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Review price changes"
+msgstr "بررسی تغییرات قیمت"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -11190,6 +11276,10 @@ msgstr "{count, plural, one {# اطلاعیه} other {# اطلاعیه}}"
 msgid "Successfully created zone"
 msgstr "منطقه با موفقیت ایجاد شد"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
+msgstr "{otherListWins, plural, one {# قیمت خریدار ثابت می‌ماند چون فهرست دیگری برنده است.} other {# قیمت خریدار ثابت می‌ماند چون فهرست دیگری برنده است.}}"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr ""
@@ -11232,6 +11322,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to remove this option group from the product?"
 msgstr "آیا مطمئن هستید که می‌خواهید این گروه گزینه را از محصول حذف کنید؟"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged: {name} wins"
+msgstr "بدون تغییر: {name} برنده است"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Description (alt)"
@@ -11504,6 +11598,10 @@ msgstr "ویژگی جدید"
 
 #~ msgid "Assign {entityType} to channel"
 #~ msgstr "اختصاص {entityType} به کانال"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Every checked buyer price stays the same."
+msgstr "هر قیمت خریدارِ بررسی‌شده ثابت می‌ماند."
 
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"

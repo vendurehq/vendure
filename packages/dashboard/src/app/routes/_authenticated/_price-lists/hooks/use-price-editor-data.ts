@@ -304,6 +304,8 @@ export function usePriceEditorData(
         columns: lists.data?.columns ?? [],
         sharedDefaults: lists.data?.sharedDefaults ?? [],
         stores: stores.data,
+        /** The Stores failed to load. `retry` loads them again. */
+        storesFailed: stores.isError,
         noColumns,
         permissionsLoaded: permissionsLoaded && !scopeLoading,
         isPending: !!source && canRead && !failed && !settled,

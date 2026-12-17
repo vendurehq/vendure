@@ -38,7 +38,7 @@ function draft(priceList: VariantPriceList, variantId: string, change: Draft['ch
     return {
         key: cellKey(priceList.id, variantId),
         list: priceList,
-        variant: { id: variantId, name: variantId },
+        variant: { id: variantId, name: variantId, storeIds: [] },
         minQuantity: 1,
         read: read ? stored : undefined,
         change,
