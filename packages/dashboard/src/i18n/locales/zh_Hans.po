@@ -7360,6 +7360,7 @@ msgstr "选择可用语言"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Edit prices"
 msgstr "编辑价格"
 
@@ -9500,6 +9501,10 @@ msgstr "支付详情"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Leave empty to allow all current and future Markets of this Store."
 msgstr "留空以允许此店铺当前和未来的所有市场。"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{max, plural, one {Select up to # product} other {Select up to # products}}"
+msgstr "{max, plural, other {最多选择 # 个商品}}"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"

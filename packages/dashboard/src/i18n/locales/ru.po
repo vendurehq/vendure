@@ -7360,6 +7360,7 @@ msgstr "Выбрать доступные языки"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Edit prices"
 msgstr "Изменить цены"
 
@@ -9500,6 +9501,10 @@ msgstr "Детали платежа"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Leave empty to allow all current and future Markets of this Store."
 msgstr "Оставьте пустым, чтобы разрешить все текущие и будущие рынки этого магазина."
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{max, plural, one {Select up to # product} other {Select up to # products}}"
+msgstr "{max, plural, one {Выберите не более # товара} few {Выберите не более # товаров} many {Выберите не более # товаров} other {Выберите не более # товара}}"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"

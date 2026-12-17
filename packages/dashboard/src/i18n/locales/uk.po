@@ -7360,6 +7360,7 @@ msgstr "Вибрати доступні мови"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Edit prices"
 msgstr "Редагувати ціни"
 
@@ -9500,6 +9501,10 @@ msgstr "Деталі платежу"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Leave empty to allow all current and future Markets of this Store."
 msgstr "Залиште порожнім, щоб дозволити всі поточні та майбутні ринки цього магазину."
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{max, plural, one {Select up to # product} other {Select up to # products}}"
+msgstr "{max, plural, one {Виберіть не більше # товару} few {Виберіть не більше # товарів} many {Виберіть не більше # товарів} other {Виберіть не більше # товару}}"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"

@@ -733,3 +733,65 @@ test.describe('owners in the product list', () => {
         }
     });
 });
+
+// OSS-2003 — the selected products open in the price editor
+test.describe('Edit prices from the product list', () => {
+    const productList = (page: import('@playwright/test').Page) =>
+        new BaseListPage(page, { path: '/products', title: 'Products', newButtonLabel: 'New Product' });
+
+    test('opens the price editor on the products selected across pages', async ({ page }) => {
+        const lp = productList(page);
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.expectRowsLoaded();
+        await lp.selectRows('all');
+        await lp.clickNextPage();
+        await lp.expectRowsLoaded();
+        await lp.selectRows('all');
+
+        const bulk = page.getByRole('toolbar', { name: 'Bulk actions' });
+        const selected = Number((await bulk.getByText(/\d+ selected/).textContent())?.match(/\d+/)?.[0]);
+        expect(selected).toBeGreaterThan(10);
+        await bulk.getByRole('button', { name: 'Actions', exact: true }).click();
+        await saveScreenshot(page, 'oss-2003-edit-prices-bulk-action');
+        await page.getByRole('menuitem', { name: 'Edit prices' }).click();
+
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices\?/);
+        const source = new URL(page.url()).searchParams.get('source') ?? '';
+        expect(source).toMatch(/^products:/);
+        // Every selected product, from both pages
+        expect(source.slice('products:'.length).split(',')).toHaveLength(selected);
+        await expect(page.getByTestId('price-editor')).toBeVisible();
+        await expect(page.getByRole('rowheader').first()).toBeVisible();
+    });
+
+    test('is not offered to a role that cannot change prices', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-no-price-edit-${stamp}`,
+                ['ReadCatalog', 'UpdateProduct', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = productList(page);
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.expectRowsLoaded();
+                await lp.selectRows([0]);
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await expect(page.getByRole('menuitem', { name: 'Edit facet values' })).toBeVisible();
+                await expect(page.getByRole('menuitem', { name: 'Edit prices' })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
