@@ -201,8 +201,10 @@ function SaveButton({ editor }: Readonly<{ editor: PriceEditorSave }>) {
                 <Trans>
                     Save {count} prices in {parts} parts
                 </Trans>
-            ) : (
+            ) : count ? (
                 <Plural value={count} one="Save # price" other="Save # prices" />
+            ) : (
+                <Trans>Save</Trans>
             )}
         </Button>
     );
