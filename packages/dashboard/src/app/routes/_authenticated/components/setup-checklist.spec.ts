@@ -1,3 +1,4 @@
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { i18n as globalI18n, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -281,12 +282,22 @@ describe('SetupChecklist', () => {
         dashboardUrl: '/markets',
         missingPrices: null,
     };
+    const noPaymentMethod = {
+        code: 'store.no-payment-method',
+        severity: 'ERROR',
+        message: 'Store one has no payment method.',
+        dashboardUrl: '/payment-methods',
+        missingPrices: null,
+    };
 
     beforeEach(() => {
         mocks.canRead = true;
     });
 
-    async function renderedLinks() {
+    async function renderedLinks(
+        findings: NonNullable<SetupChecklistState['report']>['findings'] = [gap, noMarket],
+        dashboardScope: DashboardScope | undefined = { kind: 'STORE', storeId: '1' },
+    ) {
         // The count labels use the `plural` macro, which reads the global instance
         const i18n = globalI18n;
         i18n.loadAndActivate({ locale: 'en', messages: {} });
@@ -294,7 +305,7 @@ describe('SetupChecklist', () => {
             visible: true,
             isWaiting: false,
             isLate: false,
-            report: { ready: false, findings: [gap, noMarket] },
+            report: { ready: false, findings },
             isPending: false,
             isError: false,
             storeId: '1',
@@ -312,7 +323,11 @@ describe('SetupChecklist', () => {
                 createElement(
                     RouterContextProvider,
                     { router },
-                    createElement(I18nProvider, { i18n }, createElement(SetupChecklist, { state })),
+                    createElement(
+                        I18nProvider,
+                        { i18n },
+                        createElement(SetupChecklist, { state, dashboardScope }),
+                    ),
                 ),
             ),
         );
@@ -323,13 +338,29 @@ describe('SetupChecklist', () => {
     }
 
     it("links a Market's price gap to its variants, and other findings to their page", async () => {
-        expect(await renderedLinks()).toEqual(['/markets', '/markets/5/missing-prices?from=setup']);
+        expect(await renderedLinks()).toEqual([
+            '/markets?storeId=%221%22',
+            '/markets/5/missing-prices?from=setup',
+        ]);
+    });
+
+    // OSS-2005 — Home can show another Store than the Dashboard's, whose pages work in the Dashboard's scope
+    it("opens the Markets of the Store Home shows, also when it is not the Dashboard's", async () => {
+        expect(await renderedLinks([noMarket], { kind: 'STORE', storeId: '2' })).toEqual([
+            '/markets?storeId=%221%22',
+        ]);
+    });
+
+    it("shows the button of another page only where the Dashboard's scope covers the Store", async () => {
+        expect(await renderedLinks([noPaymentMethod])).toEqual(['/payment-methods']);
+        expect(await renderedLinks([noPaymentMethod], { kind: 'GLOBAL' })).toEqual(['/payment-methods']);
+        expect(await renderedLinks([noPaymentMethod], { kind: 'STORE', storeId: '2' })).toEqual([]);
     });
 
     // The page needs catalog access too, as the Store view's link does
     it('shows no variants link to an administrator without catalog access', async () => {
         mocks.canRead = false;
-        expect(await renderedLinks()).toEqual(['/markets']);
+        expect(await renderedLinks()).toEqual(['/markets?storeId=%221%22']);
     });
 });
 

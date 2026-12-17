@@ -1,8 +1,8 @@
 import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
-import { api } from '@/vdb/graphql/api.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
@@ -29,6 +29,7 @@ interface MetricsWidgetConfig extends Record<string, unknown> {
 }
 
 export function MetricsWidget() {
+    const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { formatDate, formatCurrency } = useLocalFormat();
     const { market, store } = useScope();
@@ -46,9 +47,10 @@ export function MetricsWidget() {
     const dataTypeLabel = dataTypeLabels[dataType];
 
     const { data, refetch, isPending, isError } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'dashboard-order-metrics', dataType, dateRange],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'dashboard-order-metrics', dataType, dateRange, scopeKey],
+        placeholderData,
         queryFn: () => {
-            return api.query(orderChartDataQuery, {
+            return scopedApi.query(orderChartDataQuery, {
                 types: [dataType],
                 startDate: dateRange.from.toISOString(),
                 endDate: dateRange.to.toISOString(),

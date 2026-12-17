@@ -1,7 +1,7 @@
 import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
-import { api } from '@/vdb/graphql/api.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
@@ -45,6 +45,7 @@ interface AggregatedProduct {
 }
 
 export function TopProductsWidget() {
+    const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { formatCurrency, formatNumber } = useLocalFormat();
     const { market, store } = useScope();
@@ -57,9 +58,10 @@ export function TopProductsWidget() {
     const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
 
     const { data, isPending, isError, refetch } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'top-products-widget', dateRange, currencyCode],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'top-products-widget', dateRange, currencyCode, scopeKey],
+        placeholderData,
         queryFn: () =>
-            api.query(topProductsOrdersQuery, {
+            scopedApi.query(topProductsOrdersQuery, {
                 options: {
                     take: ORDER_SAMPLE_SIZE,
                     filter: {

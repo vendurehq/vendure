@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { uiConfig } from 'virtual:vendure-ui-config';
@@ -350,6 +350,46 @@ describe('LocalScopeProvider', () => {
 
         await render({ scope: { kind: 'STORE', storeId: '1' } });
         expect(seen?.canReadOrder).toBe(true);
+    });
+
+    // OSS-2005 — the Dashboard's query client keeps the previous data of a query by default
+    it("never gives the Store and Market of the page's scope before while the new one loads", async () => {
+        queryClient.setDefaultOptions({
+            queries: { retry: false, gcTime: 0, placeholderData: keepPreviousData },
+        });
+        await render({ scope: { kind: 'STORE', storeId: '1', marketCode: 'ch' } });
+        expect(seen?.scope.market?.currencyCode).toBe('CHF');
+        let answer!: () => void;
+        apiQueryMock.mockImplementationOnce(
+            () =>
+                new Promise(resolve => {
+                    answer = () =>
+                        resolve({
+                            activeScope: { isGlobal: false, store: store('2'), market: null, seller: null },
+                        });
+                }),
+        );
+
+        await act(async () => {
+            root.render(
+                <QueryClientProvider client={queryClient}>
+                    <ScopeContext.Provider value={outer}>
+                        <LocalScopeProvider scope={{ kind: 'STORE', storeId: '2' }}>
+                            <Probe onRender={s => (seen = s)} />
+                        </LocalScopeProvider>
+                    </ScopeContext.Provider>
+                </QueryClientProvider>,
+            );
+        });
+
+        expect(seen?.scope.scope).toEqual({ kind: 'STORE', storeId: '2' });
+        expect(seen?.scope.isLoading).toBe(true);
+        expect(seen?.scope.store).toBeUndefined();
+        expect(seen?.scope.market).toBeUndefined();
+        await act(async () => answer());
+        await act(() => vi.waitFor(() => expect(seen?.scope.isLoading).toBe(false)));
+        expect(seen?.scope.store?.id).toBe('2');
+        expect(seen?.scope.market?.code).toBe('default-2');
     });
 
     it("changes the page's scope, not the Dashboard's", async () => {
