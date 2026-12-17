@@ -872,7 +872,7 @@ describe('custom fields', () => {
             expect(serializeStructs({ parts: { width: 10 } })?.parts).toEqual([{ width: 10 }]);
         });
 
-        it('gives a list field of a struct as an array, as the GraphQL API does', () => {
+        it('gives a list field of a struct as an array, wrapping a single value', () => {
             const labelsOf = (labels: unknown) =>
                 (serializeStructs({ dimensions: { labels } })?.dimensions as { labels: unknown }).labels;
 
