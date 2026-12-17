@@ -36,6 +36,7 @@ import { CustomerPoolSelector } from './components/customer-pool-selector.js';
 import { StoreDefaultMarket } from './components/store-default-market.js';
 import { StoreMarketsTable } from './components/store-markets-table.js';
 import { StoreSalesChannelsTable } from './components/store-sales-channels-table.js';
+import { StoreScope } from './components/store-scope.js';
 import { STORE_DETAIL_PAGE_ID, useStoreDetail } from './hooks/use-store-detail.js';
 import { storeDetailDocument } from './stores.graphql.js';
 import { validateSetupSearch } from './utils/market-setup.js';
@@ -339,11 +340,13 @@ function StoreDetailPage() {
                 {entity ? (
                     <>
                         <PageBlock column="main" blockId="store-markets" title={<Trans>Markets</Trans>}>
-                            <StoreMarketsTable
-                                storeId={entity.id}
-                                defaultMarketId={entity.defaultMarket.id}
-                                variantId={variantId}
-                            />
+                            <StoreScope storeId={entity.id}>
+                                <StoreMarketsTable
+                                    storeId={entity.id}
+                                    defaultMarketId={entity.defaultMarket.id}
+                                    variantId={variantId}
+                                />
+                            </StoreScope>
                         </PageBlock>
                         <PageBlock
                             column="main"
@@ -355,22 +358,26 @@ function StoreDetailPage() {
                                 </Trans>
                             }
                         >
-                            <StoreSalesChannelsTable
-                                storeId={entity.id}
-                                defaultMarket={entity.defaultMarket}
-                                variantId={variantId}
-                            />
+                            <StoreScope storeId={entity.id}>
+                                <StoreSalesChannelsTable
+                                    storeId={entity.id}
+                                    defaultMarket={entity.defaultMarket}
+                                    variantId={variantId}
+                                />
+                            </StoreScope>
                         </PageBlock>
                         <PageBlock
                             column="side"
                             blockId="store-default-market"
                             title={<Trans>Default market</Trans>}
                         >
-                            <StoreDefaultMarket
-                                storeId={entity.id}
-                                market={entity.defaultMarket}
-                                variantId={variantId}
-                            />
+                            <StoreScope storeId={entity.id}>
+                                <StoreDefaultMarket
+                                    storeId={entity.id}
+                                    market={entity.defaultMarket}
+                                    variantId={variantId}
+                                />
+                            </StoreScope>
                         </PageBlock>
                     </>
                 ) : null}

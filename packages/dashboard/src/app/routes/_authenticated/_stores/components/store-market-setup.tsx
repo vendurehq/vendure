@@ -2,9 +2,9 @@ import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/vdb/components/ui/collapsible.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
-import { api } from '@/vdb/graphql/api.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -119,10 +119,12 @@ export function ReturnToVariant({ variantId }: Readonly<{ variantId?: string }>)
 export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
     const { hasPermissions } = usePermissions();
     const { scope } = useScope();
+    // The Store page's scope: the Store it shows
+    const scopedApi = useScopedApi();
     const allowed = hasPermissions(['ReadSettings']);
     const check = useQuery({
         queryKey: ['storePriceCoverage', storeId, scope, allowed],
-        queryFn: () => api.query(storeReadinessDocument, { storeIds: [storeId] }),
+        queryFn: () => scopedApi.query(storeReadinessDocument, { storeIds: [storeId] }),
         enabled: false,
         placeholderData: undefined,
         gcTime: 0,

@@ -61,7 +61,8 @@ export function StoreMarketsTable({
                                                 <Link
                                                     to="/markets/$id"
                                                     params={{ id: market.id }}
-                                                    search={{ variantId }}
+                                                    // The Market page works in the Store's scope
+                                                    search={{ variantId, storeId }}
                                                     preload={false}
                                                 />
                                             }
