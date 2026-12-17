@@ -300,8 +300,10 @@ describe('VariantAvailability', () => {
         const answer = new Promise(() => {});
         query.mockImplementation(() => answer);
         await render({ revision: 1 });
-        await waitFor(() => expect(calls(variantAvailabilityStoreDocument).length).toBeGreaterThan(2));
+        await waitFor(() => expect(calls(variantAvailabilityStoreDocument).length).toBe(4));
         expect(row('availability-row-europe-france').dataset.outcome).toBe('purchasable');
+        await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+        expect(calls(variantAvailabilityStoreDocument)).toHaveLength(4);
     });
 
     // NGL-2: a check that was running when the save landed may have read the variant before it
