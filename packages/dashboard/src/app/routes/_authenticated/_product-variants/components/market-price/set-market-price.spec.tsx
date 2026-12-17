@@ -362,6 +362,27 @@ describe('SetMarketPrice', () => {
         ]);
     });
 
+    it('saves on the click that also formats the amount', async () => {
+        mutate.mockImplementation(async document =>
+            operation(document) === 'CreateMarketPriceList'
+                ? { createPriceList: { ...ownList(), id: 'new' } }
+                : { savePriceListEntryChanges: { saved: true, entries: [], failures: [] } },
+        );
+        await open();
+        await type('109');
+        await waitFor(() => expect(saveButton().disabled).toBe(false));
+        // A click on Save first blurs the field, which formats the amount as 109.00
+        await act(async () => {
+            fireEvent.focusOut(screen.getByLabelText(/^Price in/));
+        });
+        expect((screen.getByLabelText(/^Price in/) as HTMLInputElement).value).toBe('109.00');
+        expect(saveButton().disabled).toBe(false);
+        await act(async () => {
+            fireEvent.click(saveButton());
+        });
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Market price saved'));
+    });
+
     it('uses the list that a concurrent first save created, and asks for a second save', async () => {
         mutate.mockImplementation(async document => {
             if (operation(document) === 'CreateMarketPriceList') {

@@ -191,6 +191,9 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         // parsePrice reads only the value and type of a row.
         parsePrice({ value, type: 'FIXED_PRICE' } as PriceRow, precision, toMinorUnits);
     const price = parse(amount);
+    // Compare amounts, not text: formatting "109" as "109.00" on blur is the same price, and must
+    // not hold back a Save that the same click is making.
+    const previewed = parse(debouncedAmount) === price;
     const count = Number(quantity);
     const validCount = validQuantity(count);
     const change = (value: string): MarketPriceChange | undefined => {
@@ -386,7 +389,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         destinations,
         hidden,
         preview,
-        previewStale: mode === 'set' && amount !== debouncedAmount,
+        previewStale: mode === 'set' && !previewed,
         conflicts,
         listsIncomplete,
         lists,
@@ -399,7 +402,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
             !foreign &&
             !!change(amount) &&
             // A price is saved once the preview shows it. A removal does not use the amount.
-            (mode === 'remove' || amount === debouncedAmount) &&
+            (mode === 'remove' || previewed) &&
             !saving &&
             (!!known.list || canCreate),
         save,
