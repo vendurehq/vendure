@@ -201,15 +201,28 @@ export interface DetailPageOptions<
     onError?: (error: unknown) => void;
 }
 
+/**
+ * @description
+ * The query options of a detail page's entity, which its route loader prefetches and
+ * {@link useDetailPage} reads. With a `scope`, such as that of a {@link LocalScopeProvider}, the
+ * entity is read in that scope, under a query key which starts with the key without one, so that
+ * invalidating that key also invalidates it.
+ *
+ * @docsCategory detail-views
+ * @docsPage useDetailPage
+ */
 export function getDetailQueryOptions<T, V extends { id: string }>(
     document: TypedDocumentNode<T, V> | DocumentNode,
     variables: V,
     options: Partial<Parameters<typeof queryOptions>[0]> = {},
+    scope?: { requestHeaders?: Record<string, string>; queryKey?: string },
 ): DefinedInitialDataOptions {
     const queryName = getQueryName(document);
+    const requestHeaders = scope?.requestHeaders;
     return queryOptions({
-        queryKey: ['DetailPage', queryName, variables],
-        queryFn: () => (variables.id === NEW_ENTITY_ID ? null : api.query(document, variables)),
+        queryKey: ['DetailPage', queryName, variables, ...(scope?.queryKey ? [scope.queryKey] : [])],
+        queryFn: () =>
+            variables.id === NEW_ENTITY_ID ? null : api.query(document, variables, requestHeaders),
         ...options,
     }) as DefinedInitialDataOptions;
 }
@@ -361,22 +374,15 @@ export function useDetailPage<
     const returnEntityName = entityName ?? getEntityName(queryDocument);
     const customFieldConfig = useCustomFieldConfig(returnEntityName);
     const extendedDetailQuery = useExtendedDetailQuery(addCustomFields(queryDocument), pageId);
-    // Inside a LocalScopeProvider the entity is read and saved in the page's scope. Its query key
-    // starts with the usual one, so invalidating that one also invalidates it.
+    // Inside a LocalScopeProvider the entity is read and saved in the page's scope
     const localScope = useLocalScope();
     const localHeaders = localScope?.requestHeaders;
-    const detailVariables = { id: isNew ? NEW_ENTITY_ID : params.id };
-    const unscopedQueryOptions = getDetailQueryOptions(extendedDetailQuery, detailVariables);
-    const detailQueryOptions = localScope?.queryKey
-        ? {
-              ...unscopedQueryOptions,
-              queryKey: [...unscopedQueryOptions.queryKey, localScope.queryKey],
-              queryFn: () =>
-                  detailVariables.id === NEW_ENTITY_ID
-                      ? null
-                      : api.query(extendedDetailQuery, detailVariables, localHeaders),
-          }
-        : unscopedQueryOptions;
+    const detailQueryOptions = getDetailQueryOptions(
+        extendedDetailQuery,
+        { id: isNew ? NEW_ENTITY_ID : params.id },
+        {},
+        localScope,
+    );
     const detailQuery = useSuspenseQuery(detailQueryOptions);
     const entityQueryField = entityField ?? getQueryName(extendedDetailQuery);
 
