@@ -187,7 +187,8 @@ function ProductVariantForm() {
 
     const pricesSaved = useRef(false);
     const saving = useRef(false);
-    // Counts the saves of the page, so the availability card checks the saved variant again.
+    // Counts the saves of the variant, so the availability card checks it again. Saved prices
+    // count through `pricesRevision`.
     const [savedRevision, setSavedRevision] = useState(0);
     const { form, submitHandler, entity, isPending, resetForm, refreshEntity } = useDetailPage({
         pageId,
@@ -550,7 +551,6 @@ function ProductVariantForm() {
                 pricesSaved,
                 onPricesSaved: () => {
                     toast.success(t`Successfully updated product variant`);
-                    setSavedRevision(revision => revision + 1);
                     void refreshEntity();
                 },
                 saveVariant: optionsDirty ? saveWithOptions : saveFields,
