@@ -138,6 +138,8 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
             (await api.query(variantAvailabilityStoresDocument, { id: productVariantId! }, headers))
                 .productVariantStoreListings,
         enabled,
+        // The app keeps the previous data of a query by default. The Stores of another variant
+        // are not a placeholder for these.
         placeholderData: undefined,
     });
     const items = (listings.data?.items ?? []).map(({ status, store }) => ({
@@ -196,10 +198,24 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
                 return { store: availabilityStore, rows: availabilityRows(availabilityStore, results) };
             },
             enabled: enabled && toCheck.has(item.id),
+            // As above: never show the answers of another variant or identity in their place.
             placeholderData: undefined,
             retry: false,
         })),
     });
+    /** Why the check cannot run: a Seller context, or a permission the role lacks. */
+    function unavailableReason() {
+        if (!permissionsLoaded || scopeLoading) {
+            return undefined;
+        }
+        if (sellerScope) {
+            return 'seller' as const;
+        }
+        if (!allowed) {
+            return 'permissions' as const;
+        }
+        return undefined;
+    }
     const stores: StoreAvailability[] = listed.map((item, index) => {
         const check = checks[index];
         // A failed check shows no answers, not the ones from before it failed.
@@ -217,15 +233,7 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
         };
     });
     return {
-        /** Why the check cannot run: a Seller context, or a permission the role lacks. */
-        unavailable:
-            !permissionsLoaded || scopeLoading
-                ? undefined
-                : sellerScope
-                  ? ('seller' as const)
-                  : !allowed
-                    ? ('permissions' as const)
-                    : undefined,
+        unavailable: unavailableReason(),
         isLoading: !permissionsLoaded || scopeLoading || listings.isLoading,
         error: listings.error,
         refetch: () => void listings.refetch(),
