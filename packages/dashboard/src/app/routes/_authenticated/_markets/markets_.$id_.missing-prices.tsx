@@ -16,7 +16,7 @@ import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
@@ -265,10 +265,11 @@ function MissingPriceList({
         <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1 text-sm text-muted-foreground">
                 <p>
-                    <Trans>
-                        These variants have no {currencyCode} price for {marketCode}, so they can't be bought
-                        there. Open a variant to add its price.
-                    </Trans>
+                    <Plural
+                        value={totalItems}
+                        one={`# variant has no ${currencyCode} price for ${marketCode}, so it can't be bought there. Open it to add its price.`}
+                        other={`# variants have no ${currencyCode} price for ${marketCode}, so they can't be bought there. Open a variant to add its price.`}
+                    />
                 </p>
                 <PreviewNote preview={preview} />
             </div>
@@ -340,13 +341,18 @@ function PreviewNote({ preview }: Readonly<{ preview: ReturnType<typeof useBuyer
     return (
         <p>
             <Trans>
-                Buyer prices are for a guest in sales channel {channelCode}. A converted price is not a
-                catalog price: those variants still count as missing.
+                Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the
+                price strategy still gives one, such as a converted price. It is not a catalog price.
             </Trans>
         </p>
     );
 }
 
+/**
+ * The buyer price of a row, only where it is not the gap the page is about: every row misses its
+ * catalog price, so a missing buyer price shows nothing. A price the buyer price strategy gives,
+ * such as a converted one, a reason the variant is not for sale, or an unknown result does.
+ */
 function PreviewBadge({
     preview,
     result,
@@ -358,29 +364,25 @@ function PreviewBadge({
 }>) {
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
-    if (preview.unavailable || preview.noChannel || preview.failed || !preview.channelCode) {
+    if (preview.unavailable || preview.noChannel || preview.failed || preview.isPending) {
         return null;
     }
-    if (preview.isPending) {
-        return <LoadingState variant="spinner" label={<Trans>Checking the buyer price…</Trans>} />;
-    }
     const state: PreviewState = previewState(result?.current);
-    if (state.kind === 'unavailable') {
-        // Not for sale in this context: the reason comes first, a price would not help yet
-        return (
-            <PurchasableStatus
-                status={{ isPurchasable: false, reason: state.reason as NotPurchasableReason | undefined }}
-                compact
-            />
-        );
-    }
+    // The labels of PurchasableStatus, so they share its translations
+    const reasons: Record<string, string> = {
+        NOT_LISTED: t`Not listed`,
+        MARKET_EXCLUDED: t`Excluded in this Market`,
+        NOT_IN_SALES_CHANNEL: t`Not in this sales channel`,
+        NOT_VISIBLE_TO_BUYER: t`Not visible to buyer`,
+        PRICE_MISSING: t`Price missing`,
+        NO_BUYER_PRICE: t`Price on request`,
+        OUT_OF_STOCK: t`Out of stock`,
+    };
     let tone: Tone;
     let label: string;
     switch (state.kind) {
         case 'missing':
-            tone = 'critical';
-            label = t`No buyer price`;
-            break;
+            return null;
         case 'priced': {
             tone = 'success';
             if (state.amount == null) {
@@ -393,12 +395,16 @@ function PreviewBadge({
             }
             break;
         }
+        case 'unavailable':
+            tone = 'warning';
+            label = (state.reason && reasons[state.reason]) || t`Not purchasable`;
+            break;
         default:
             tone = 'neutral';
             label = t`Buyer price unknown`;
     }
     return (
-        <StatusBadge tone={tone} data-preview={state.kind}>
+        <StatusBadge appearance="icon" tone={tone} data-preview={state.kind}>
             {label}
         </StatusBadge>
     );
