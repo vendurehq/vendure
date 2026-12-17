@@ -6051,7 +6051,7 @@
                   "title": "ContentLanguageMenu",
                   "slug": "content-language-menu",
                   "file": "docs/reference/dashboard/components/content-language-menu.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "CopyableText",
@@ -6393,7 +6393,7 @@
                   "title": "TranslatableFormFieldWrapper",
                   "slug": "translatable-form-field-wrapper",
                   "file": "docs/reference/dashboard/form-components/translatable-form-field-wrapper.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6433,7 +6433,7 @@
                   "title": "UseContentLanguages",
                   "slug": "use-content-languages",
                   "file": "docs/reference/dashboard/hooks/use-content-languages.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "UseCustomFieldConfig",
@@ -6659,25 +6659,25 @@
                   "title": "Page",
                   "slug": "page",
                   "file": "docs/reference/dashboard/page-layout/page.mdx",
-                  "lastModified": "2026-12-02T08:41:05+01:00"
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
                   "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
-                  "lastModified": "2026-12-15T16:26:36Z"
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-12-15T16:26:36Z"
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "PageTitle",
                   "slug": "page-title",
                   "file": "docs/reference/dashboard/page-layout/page-title.mdx",
-                  "lastModified": "2026-12-15T16:26:36Z"
+                  "lastModified": "2026-12-17T22:09:56+01:00"
                 },
                 {
                   "title": "UsePageBlock",
@@ -6686,7 +6686,7 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 }
               ],
-              "lastModified": "2026-12-15T16:26:36Z"
+              "lastModified": "2026-12-17T22:09:56+01:00"
             },
             {
               "title": "Providers",
@@ -6874,7 +6874,7 @@
               "title": "Global Settings",
               "slug": "global-settings",
               "file": "docs/user-guide/settings/global-settings.mdx",
-              "lastModified": "2026-11-18T10:53:30+01:00"
+              "lastModified": "2026-12-17T22:09:56+01:00"
             },
             {
               "title": "Administrators & Roles",
@@ -6919,7 +6919,7 @@
           "title": "Localization",
           "slug": "localization",
           "file": "docs/user-guide/localization/index.mdx",
-          "lastModified": "2026-11-05T13:13:02+01:00"
+          "lastModified": "2026-12-17T22:09:56+01:00"
         }
       ],
       "hidden": true,
