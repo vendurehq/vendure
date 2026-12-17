@@ -4,7 +4,7 @@ import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DataSource, In, QueryRunner } from 'typeorm';
+import { DataSource, In, IsNull, Not, QueryRunner } from 'typeorm';
 import type { SqljsDriver } from 'typeorm/driver/sqljs/SqljsDriver';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -361,6 +361,30 @@ describe('preBackfillOrderPricingSnapshot()', () => {
                 },
             }),
         ).rejects.toThrow('interrupted');
+        await preBackfill();
+        expect((await dump()).staging).toEqual(single.staging);
+    });
+
+    it('fills again an order that changed after a stopped first run filled it', async () => {
+        const single = await dump();
+        await reset();
+        let chunks = 0;
+        await expect(
+            preBackfill({
+                chunkSize: 1,
+                log: () => {
+                    if (++chunks === 2) {
+                        throw new Error('interrupted');
+                    }
+                },
+            }),
+        ).rejects.toThrow('interrupted');
+        const orders = dataSource.getRepository('Order');
+        const [filled] = await orders.find({ where: { v4Total: Not(IsNull()) }, order: { id: 'ASC' } });
+        expect(filled).toBeDefined();
+        const markerThatMovesUpdatedAt = { v4PricingMeta: { marker: true } };
+        await orders.update({ id: (filled as { id: string }).id }, markerThatMovesUpdatedAt);
+
         await preBackfill();
         expect((await dump()).staging).toEqual(single.staging);
     });
