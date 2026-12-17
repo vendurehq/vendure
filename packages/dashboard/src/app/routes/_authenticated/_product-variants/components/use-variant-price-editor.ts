@@ -6,6 +6,7 @@ import {
 } from '@/vdb/framework/form-engine/form-schema-tools.js';
 import { deepEqual, transformRelationFields } from '@/vdb/framework/form-engine/utils.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
+import type { VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
@@ -251,27 +252,26 @@ export function useVariantPriceEditor(
                     const upserts = group.filter(row => !row.remove);
                     const removals = group.filter(row => row.remove);
                     const expected = (row: PriceRow) => expectation(before.get(priceKey(row))?.read);
-                    const result = (
-                        await api.mutate(
-                            savePriceListEntryChangesDocument,
-                            {
-                                input: {
-                                    upserts: upserts.map(row => ({
-                                        priceListId: row.list.id,
-                                        entry: entryInput(row),
-                                        expected: expected(row),
-                                    })),
-                                    removals: removals.map(row => ({
-                                        priceListId: row.list.id,
-                                        productVariantId: id,
-                                        minQuantity: row.minQuantity,
-                                        expected: expected(row),
-                                    })),
-                                },
-                            },
-                            headers,
-                        )
-                    ).savePriceListEntryChanges;
+                    // Typed here, as in the Market price editor: the mutation's types are not
+                    // inferred from the literal.
+                    const input: VariablesOf<typeof savePriceListEntryChangesDocument>['input'] = {
+                        upserts: upserts.map(row => ({
+                            priceListId: row.list.id,
+                            entry: entryInput(row),
+                            expected: expected(row),
+                        })),
+                        removals: removals.map(row => ({
+                            priceListId: row.list.id,
+                            productVariantId: id,
+                            minQuantity: row.minQuantity,
+                            expected: expected(row),
+                        })),
+                    };
+                    const { savePriceListEntryChanges: result } = await api.mutate(
+                        savePriceListEntryChangesDocument,
+                        { input },
+                        headers,
+                    );
                     if (!result.saved) {
                         // Nothing was saved. Name the problem of each failed price, and keep the
                         // others as drafts too.
