@@ -5,6 +5,27 @@ generated: true
 
 
 
+<a name="acceptadministratorinvite"></a>
+
+## acceptAdministratorInvite
+
+<GraphQLDoc
+  type="mutation"
+  typeName="acceptAdministratorInvite"
+  typeLinks={{
+    AcceptAdministratorInviteResult: '/reference/graphql-api/admin/object-types#acceptadministratorinviteresult',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Accepts an Administrator invite with the token from the invite email, and sets the
+Administrator's password. Upon success, the Administrator is signed in. The token works once.
+"""
+type Mutation {
+  acceptAdministratorInvite(token: String!, password: String!): AcceptAdministratorInviteResult!
+}`}
+</GraphQLDoc>
+
 <a name="addcustomerstogroup"></a>
 
 ## addCustomersToGroup
@@ -393,7 +414,13 @@ type Mutation {
     CreateAdministratorInput: '/reference/graphql-api/admin/input-types#createadministratorinput',
   }}
 >
-{`"""Create a new Administrator"""
+{`"""
+Create a new Administrator.
+
+Without a \`password\`, the Administrator is invited instead: the first configured admin
+AuthenticationStrategy which can invite them does so. With the NativeAuthenticationStrategy,
+that means an \`AdministratorInvitedEvent\` whose token the EmailPlugin sends as an invite link.
+"""
 type Mutation {
   createAdministrator(input: CreateAdministratorInput!): Administrator!
 }`}
@@ -2430,7 +2457,9 @@ When \`authOptions.requireVerification\` is on, a Customer who has not verified 
 marked as verified when they complete the reset. No \`AccountVerifiedEvent\` is published.
 
 Throws for a Customer with no User (a guest checkout), and for a User with no native
-authentication method, since neither has a native credential to reset.
+authentication method, since neither has a native credential to reset. Also throws when
+\`authOptions.shopAuthenticationStrategy\` has no \`NativeAuthenticationStrategy\`, since the Shop API
+then cannot complete the reset.
 """
 type Mutation {
   requestCustomerPasswordReset(id: ID!): Success!
@@ -2459,6 +2488,27 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="resendadministratorinvite"></a>
+
+## resendAdministratorInvite
+
+<GraphQLDoc
+  type="mutation"
+  typeName="resendAdministratorInvite"
+  typeLinks={{
+    Administrator: '/reference/graphql-api/admin/object-types#administrator',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Sends an invited Administrator a new invite. The link in the previous invite stops working.
+Fails if the Administrator has already accepted their invite or was created with a password.
+"""
+type Mutation {
+  resendAdministratorInvite(administratorId: ID!): Administrator!
+}`}
+</GraphQLDoc>
+
 <a name="resetpassword"></a>
 
 ## resetPassword
@@ -2478,6 +2528,27 @@ signed in.
 """
 type Mutation {
   resetPassword(token: String!, password: String!): ResetPasswordResult!
+}`}
+</GraphQLDoc>
+
+<a name="revokeadministratorinvite"></a>
+
+## revokeAdministratorInvite
+
+<GraphQLDoc
+  type="mutation"
+  typeName="revokeAdministratorInvite"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Deletes an Administrator who has not yet accepted their invite. Fails if the Administrator
+has accepted it or was created with a password, so that it cannot delete an active Administrator.
+"""
+type Mutation {
+  revokeAdministratorInvite(administratorId: ID!): DeletionResponse!
 }`}
 </GraphQLDoc>
 

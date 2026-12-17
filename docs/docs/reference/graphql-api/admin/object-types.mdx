@@ -5,6 +5,24 @@ generated: true
 
 
 
+<a name="acceptadministratorinviteresult"></a>
+
+## AcceptAdministratorInviteResult
+
+<GraphQLDoc
+  type="union"
+  typeName="AcceptAdministratorInviteResult"
+  typeLinks={{
+    CurrentUser: '/reference/graphql-api/admin/object-types#currentuser',
+    AdministratorInviteTokenInvalidError: '/reference/graphql-api/admin/object-types#administratorinvitetokeninvaliderror',
+    AdministratorInviteTokenExpiredError: '/reference/graphql-api/admin/object-types#administratorinvitetokenexpirederror',
+    PasswordValidationError: '/reference/graphql-api/admin/object-types#passwordvalidationerror',
+    NativeAuthStrategyError: '/reference/graphql-api/admin/object-types#nativeauthstrategyerror',
+  }}
+>
+{`union AcceptAdministratorInviteResult = CurrentUser | AdministratorInviteTokenInvalidError | AdministratorInviteTokenExpiredError | PasswordValidationError | NativeAuthStrategyError`}
+</GraphQLDoc>
+
 <a name="activescope"></a>
 
 ## ActiveScope
@@ -140,6 +158,26 @@ type ActiveScope {
 }`}
 </GraphQLDoc>
 
+<a name="adminauthenticationstrategy"></a>
+
+## AdminAuthenticationStrategy
+
+<GraphQLDoc
+  type="type"
+  typeName="AdminAuthenticationStrategy"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+  }}
+>
+{`"""An AuthenticationStrategy configured for the Admin API."""
+type AdminAuthenticationStrategy {
+  name: String!
+  """Whether the strategy implements \`inviteAdministrator\`, so that Administrators can be created without a password."""
+  canInviteAdministrators: Boolean!
+}`}
+</GraphQLDoc>
+
 <a name="administrator"></a>
 
 ## Administrator
@@ -153,6 +191,7 @@ type ActiveScope {
     String: '/reference/graphql-api/admin/object-types#string',
     Asset: '/reference/graphql-api/admin/object-types#asset',
     User: '/reference/graphql-api/admin/object-types#user',
+    AdministratorInvite: '/reference/graphql-api/admin/object-types#administratorinvite',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -165,7 +204,93 @@ type ActiveScope {
   emailAddress: String!
   avatar: Asset
   user: User!
+  """The pending invite, or null once the Administrator has accepted it or if they were created with a password."""
+  invite: AdministratorInvite
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="administratorinvite"></a>
+
+## AdministratorInvite
+
+<GraphQLDoc
+  type="type"
+  typeName="AdministratorInvite"
+  typeLinks={{
+    AdministratorInviteStatus: '/reference/graphql-api/admin/enums#administratorinvitestatus',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    Administrator: '/reference/graphql-api/admin/object-types#administrator',
+  }}
+>
+{`type AdministratorInvite {
+  status: AdministratorInviteStatus!
+  """When the latest invite was sent."""
+  invitedAt: DateTime!
+  """When the latest invite link stops working, based on the \`verificationTokenDuration\` auth option."""
+  expiresAt: DateTime!
+  """The Administrator who sent the latest invite, or null if they are deleted or not visible to the active user."""
+  invitedBy: Administrator
+}`}
+</GraphQLDoc>
+
+<a name="administratorinviteresult"></a>
+
+## AdministratorInviteResult
+
+<GraphQLDoc
+  type="union"
+  typeName="AdministratorInviteResult"
+  typeLinks={{
+    InvitedAdministrator: '/reference/graphql-api/admin/object-types#invitedadministrator',
+    AdministratorInviteTokenInvalidError: '/reference/graphql-api/admin/object-types#administratorinvitetokeninvaliderror',
+    AdministratorInviteTokenExpiredError: '/reference/graphql-api/admin/object-types#administratorinvitetokenexpirederror',
+  }}
+>
+{`union AdministratorInviteResult = InvitedAdministrator | AdministratorInviteTokenInvalidError | AdministratorInviteTokenExpiredError`}
+</GraphQLDoc>
+
+<a name="administratorinvitetokenexpirederror"></a>
+
+## AdministratorInviteTokenExpiredError
+
+<GraphQLDoc
+  type="type"
+  typeName="AdministratorInviteTokenExpiredError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Returned if the token of an Administrator invite is valid, but has expired according to the
+\`verificationTokenDuration\` setting in the AuthOptions.
+"""
+type AdministratorInviteTokenExpiredError {
+  errorCode: ErrorCode!
+  message: String!
+}`}
+</GraphQLDoc>
+
+<a name="administratorinvitetokeninvaliderror"></a>
+
+## AdministratorInviteTokenInvalidError
+
+<GraphQLDoc
+  type="type"
+  typeName="AdministratorInviteTokenInvalidError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Returned if the token of an Administrator invite does not match a pending invite. The invite may
+have been accepted, resent or revoked.
+"""
+type AdministratorInviteTokenInvalidError {
+  errorCode: ErrorCode!
+  message: String!
 }`}
 </GraphQLDoc>
 
@@ -2607,6 +2732,25 @@ type InvalidCredentialsError {
 type InvalidFulfillmentHandlerError {
   errorCode: ErrorCode!
   message: String!
+}`}
+</GraphQLDoc>
+
+<a name="invitedadministrator"></a>
+
+## InvitedAdministrator
+
+<GraphQLDoc
+  type="type"
+  typeName="InvitedAdministrator"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""The Administrator a pending invite is for."""
+type InvitedAdministrator {
+  emailAddress: String!
+  firstName: String!
+  lastName: String!
 }`}
 </GraphQLDoc>
 
@@ -6223,6 +6367,7 @@ type SellerTranslation {
     String: '/reference/graphql-api/admin/object-types#string',
     PermissionDefinition: '/reference/graphql-api/admin/object-types#permissiondefinition',
     Int: '/reference/graphql-api/admin/object-types#int',
+    AdminAuthenticationStrategy: '/reference/graphql-api/admin/object-types#adminauthenticationstrategy',
     CustomFields: '/reference/graphql-api/admin/object-types#customfields',
     EntityCustomFields: '/reference/graphql-api/admin/object-types#entitycustomfields',
   }}
@@ -6234,6 +6379,8 @@ type SellerTranslation {
   moneyStrategyPrecision: Int!
   """The number of CustomerPools. With one pool, every Store shares one customer base. Since 4.0.0"""
   customerPoolCount: Int!
+  """The AuthenticationStrategies configured for the Admin API, in the order of the \`adminAuthenticationStrategy\` auth option."""
+  adminAuthenticationStrategies: [AdminAuthenticationStrategy!]!
   """
   This field is deprecated in v2.2 in favor of the entityCustomFields field,
   which allows custom fields to be defined on user-supplies entities.

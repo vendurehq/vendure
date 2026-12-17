@@ -58,6 +58,27 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="administratorinvite"></a>
+
+## administratorInvite
+
+<GraphQLDoc
+  type="query"
+  typeName="administratorInvite"
+  typeLinks={{
+    AdministratorInviteResult: '/reference/graphql-api/admin/object-types#administratorinviteresult',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Looks up the invite with the given token, so that the page which accepts it can show who it is
+for. Looking it up does not use the token up: only \`acceptAdministratorInvite\` does.
+"""
+type Query {
+  administratorInvite(token: String!): AdministratorInviteResult!
+}`}
+</GraphQLDoc>
+
 <a name="administrators"></a>
 
 ## administrators

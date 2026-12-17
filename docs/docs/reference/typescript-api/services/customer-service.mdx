@@ -2,7 +2,7 @@
 title: "CustomerService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/customer.service.ts" sourceLine="92" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/customer.service.ts" sourceLine="97" packageName="@vendure/core" />
 
 Contains methods relating to [Customer](/reference/typescript-api/entities/customer#customer) entities.
 
@@ -164,6 +164,9 @@ marked as verified when they complete the reset. No [AccountVerifiedEvent](/refe
 
 A Customer with no User (a guest checkout), or whose User has no native authentication method,
 has no native credential to reset, and is rejected.
+
+The request is also rejected when `authOptions.shopAuthenticationStrategy` has no
+[NativeAuthenticationStrategy](/reference/typescript-api/auth/native-authentication-strategy#nativeauthenticationstrategy), since the Shop API then cannot complete the reset.
 ### requestUpdateEmailAddress
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, newEmailAddress: string) => Promise<boolean | EmailAddressConflictError>`}   />

@@ -2,7 +2,7 @@
 title: "AuthenticationStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/auth/authentication-strategy.ts" sourceLine="23" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/auth/authentication-strategy.ts" sourceLine="24" packageName="@vendure/core" />
 
 An AuthenticationStrategy defines how a User (which can be a Customer in the Shop API or
 and Administrator in the Admin API) may be authenticated.
@@ -22,6 +22,7 @@ interface AuthenticationStrategy<Data = unknown> extends InjectableStrategy {
     defineInputType(): DocumentNode;
     authenticate(ctx: RequestContext, data: Data): Promise<User | false | string>;
     onLogOut?(ctx: RequestContext, user: User): Promise<void>;
+    inviteAdministrator?(ctx: RequestContext, administrator: Administrator): Promise<void>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -87,6 +88,28 @@ A `string` return could be used to describe what error happened, otherwise `fals
 
 Called when a user logs out, and may perform any required tasks
 related to the user logging out with the external provider.
+### inviteAdministrator
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, administrator: <a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>) => Promise<void>`}  since="3.9.0" experimental="true" />
+
+Invites an Administrator who was created without a password, so that they can set up
+their own way of signing in. Only Admin API strategies use this method.
+
+Vendure calls it after the `createAdministrator` mutation saves an Administrator without a
+password, and again for each `resendAdministratorInvite`. By then the Administrator and their
+User are saved, the Roles are assigned, and `administrator.invitedAt` and
+`administrator.invitedBy` are set. The User has `verified: false` and no authentication
+methods unless an earlier invite added one.
+
+A resent invite must stop the previous one from working.
+
+The Dashboard offers to invite an Administrator only when one of the configured
+`adminAuthenticationStrategy` strategies implements this method. If several do, Vendure
+uses the first one.
+
+The [NativeAuthenticationStrategy](/reference/typescript-api/auth/native-authentication-strategy#nativeauthenticationstrategy) implements this by giving the User a native
+credential with no password and a verification token, and publishing an
+[AdministratorInvitedEvent](/reference/typescript-api/events/event-types#administratorinvitedevent).
 
 
 </div>

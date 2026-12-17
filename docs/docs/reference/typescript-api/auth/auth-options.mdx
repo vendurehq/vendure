@@ -113,6 +113,9 @@ Sets the length of time that a verification token is valid for, after which the 
 
 If passed as a number should represent milliseconds and if passed as a string describes a time span per
 [zeit/ms](https://github.com/zeit/ms.js).  Eg: `60`, `'2 days'`, `'10h'`, `'7d'`
+
+The expiry of an Administrator invite, as shown in the invite email and the admin UI, is also
+calculated from this value. A custom `verificationTokenStrategy` should use the same lifetime.
 ### superadminCredentials
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/superadmin-credentials#superadmincredentials'>SuperadminCredentials</a>`}   />
@@ -178,6 +181,9 @@ policy, which you can do like this:
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/verification-token-strategy#verificationtokenstrategy'>VerificationTokenStrategy</a>`} default={`<a href='/reference/typescript-api/auth/default-verification-token-strategy#defaultverificationtokenstrategy'>DefaultVerificationTokenStrategy</a>`}  since="3.2.0"  />
 
 Allows you to customize the way verification tokens are generated.
+
+Administrator invites show an expiry of `verificationTokenDuration` after the invite was sent,
+so a strategy which validates tokens for a different length of time should use that option too.
 ### entityAccessControlStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/entity-access-control-strategy#entityaccesscontrolstrategy'>EntityAccessControlStrategy</a>`} default={`<a href='/reference/typescript-api/auth/entity-access-control-strategy#defaultentityaccesscontrolstrategy'>DefaultEntityAccessControlStrategy</a>`}  since="3.6.0" experimental="true" />
