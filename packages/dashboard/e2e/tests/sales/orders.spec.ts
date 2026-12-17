@@ -909,6 +909,43 @@ test.describe('Orders', () => {
         expect(body.data.modifyOrder.__typename).toBe('Order');
     });
 
+    test('should show the error and keep the preview open when confirming a modification fails', async ({
+        page,
+    }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await confirmQuantityChangeAnsweredWith(page, {
+            data: null,
+            errors: [{ message: 'ERP unavailable' }],
+        });
+
+        await expect(page.getByText('Failed to modify order')).toBeVisible({ timeout: 5_000 });
+        await expect(page.getByText('ERP unavailable')).toBeVisible();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/orders/${orderId}/modify`));
+    });
+
+    test('should show the error and keep the preview open when confirming a modification returns an error result', async ({
+        page,
+    }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await confirmQuantityChangeAnsweredWith(page, {
+            data: {
+                modifyOrder: {
+                    __typename: 'NoChangesSpecifiedError',
+                    errorCode: 'NO_CHANGES_SPECIFIED_ERROR',
+                    message: 'No changes were specified',
+                },
+            },
+        });
+
+        await expect(page.getByText('Failed to modify order')).toBeVisible({ timeout: 5_000 });
+        await expect(page.getByText('No changes were specified')).toBeVisible();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await expect(page).toHaveURL(new RegExp(`/orders/${orderId}/modify`));
+    });
+
     // #3389 — existing tax descriptions should be available when adding a surcharge
     test('should suggest existing tax descriptions when adding a surcharge', async ({ page }) => {
         test.setTimeout(60_000);
@@ -2533,6 +2570,36 @@ async function createModifyingOrder(page: Page): Promise<string> {
     `,
         { id: orderId },
     );
+
+    return orderId;
+}
+
+async function confirmQuantityChangeAnsweredWith(page: Page, confirmResponse: object): Promise<string> {
+    const orderId = await createModifyingOrder(page);
+
+    await page.route('**/admin-api**', async route => {
+        const postData = route.request().postData() ?? '';
+        if (postData.includes('mutation ModifyOrder(') && postData.includes('"dryRun":false')) {
+            await route.fulfill({
+                contentType: 'application/json',
+                body: JSON.stringify(confirmResponse),
+            });
+            return;
+        }
+        await route.fallback();
+    });
+
+    await page.goto(`/orders/${orderId}/modify`);
+    await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+
+    const quantityInput = page.getByTestId('order-line-quantity').first();
+    await quantityInput.fill('2');
+    await quantityInput.press('Enter');
+    await page.getByRole('button', { name: /Preview/i }).click();
+
+    const confirmButton = page.getByRole('dialog').getByRole('button', { name: 'Confirm' });
+    await expect(confirmButton).toBeEnabled({ timeout: 10_000 });
+    await confirmButton.click();
 
     return orderId;
 }
