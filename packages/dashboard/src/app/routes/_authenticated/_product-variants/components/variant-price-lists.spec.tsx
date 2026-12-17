@@ -397,7 +397,12 @@ describe('variant price editor', () => {
                     upserts: [
                         {
                             priceListId: 'shared',
-                            entry: { productVariantId: 'variant', minQuantity: 1, type: 'FIXED_PRICE', price: 12000 },
+                            entry: {
+                                productVariantId: 'variant',
+                                minQuantity: 1,
+                                type: 'FIXED_PRICE',
+                                price: 12000,
+                            },
                             expected: read('shared-1', 10000),
                         },
                     ],
@@ -444,7 +449,9 @@ describe('variant price editor', () => {
         expect(mutate).toHaveBeenCalledTimes(1);
         const [document, { input }] = mutate.mock.calls[0];
         expect(document).toBe(savePriceListEntryChangesDocument);
-        expect(input.upserts.map(({ priceListId, entry, expected }) => [priceListId, entry.price, expected])).toEqual([
+        expect(
+            input.upserts.map(({ priceListId, entry, expected }) => [priceListId, entry.price, expected]),
+        ).toEqual([
             ['base', 12000, read('base-1', 10000)],
             ['at', 11000, read('at-1', 10900)],
         ]);
