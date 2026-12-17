@@ -42,11 +42,12 @@ const THOUSANDS = { ',': /^\d{1,3}(?:,\d{3})+$/, '.': /^\d{1,3}(?:\.\d{3})+$/ };
  * - With both `,` and `.`, the last one is the decimal point and the other one groups thousands.
  * - Several of the same separator group thousands: `1,234,567` or `1.234.567`.
  * - One `.` is the decimal point.
- * - One `,` is a decimal comma, unless more digits follow it than the currency has decimals. Three
- *   digits after it, in a currency with three or more decimals, could be either, so neither is read.
+ * - One `,` is a decimal comma. In a price it is read only when no more digits follow it than
+ *   `decimals`, the money precision of the server. Three digits after it, at a precision of three or
+ *   more, could be either, so neither is read. A discount has no `decimals`: its comma is decimal.
  * Thousands groups must have three digits each, so a mistyped group is not read as an amount.
  */
-function decimalText(value: string, precision: number): string | undefined {
+function decimalText(value: string, decimals: number | undefined): string | undefined {
     const commas = value.split(',').length - 1;
     const dots = value.split('.').length - 1;
     const grouped = (integer: string, separator: ',' | '.') =>
@@ -62,7 +63,7 @@ function decimalText(value: string, precision: number): string | undefined {
     }
     if (commas === 1) {
         const digits = value.length - value.indexOf(',') - 1;
-        if (digits > precision || (digits === 3 && precision >= 3)) {
+        if (decimals !== undefined && (digits > decimals || (digits === 3 && decimals >= 3))) {
             return undefined;
         }
         return value.replace(',', '.');
@@ -79,12 +80,14 @@ export function parseValue(
     list: VariantPriceList,
     precision: number,
 ): ParsedValue {
-    const value = decimalText(change.value.trim(), precision);
-    if (value === undefined || !/^(?:\d+\.?\d*|\.\d+)$/.test(value)) {
+    const discount = change.type === 'PERCENTAGE_DISCOUNT';
+    const value = decimalText(change.value.trim(), discount ? undefined : precision);
+    // Digits with at most one `.`. The pattern reads each character once, so a long cell stays fast.
+    if (value === undefined || !/^(?=\.?\d)\d*(?:\.\d*)?$/.test(value)) {
         return { ok: false, error: 'notANumber' };
     }
     const amount = Number(value);
-    if (change.type === 'PERCENTAGE_DISCOUNT') {
+    if (discount) {
         if (!allowsPercentage(list)) {
             return { ok: false, error: 'fixedOnly' };
         }
