@@ -1,11 +1,11 @@
 import { PaginatedListDataTableKey } from '@/vdb/components/shared/paginated-list-data-table.js';
-import { api } from '@/vdb/graphql/api.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useSetListingStatus } from '@/vdb/hooks/use-set-listing-status.js';
-import type { DashboardScope } from '@/vdb/utils/scope.js';
+import type { DashboardScope, ScopeCoverage } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
@@ -73,8 +73,18 @@ export function buildListingFilterVariables<T extends { options?: { filter?: Rec
     };
 }
 
+/**
+ * True when the Listings page offers its Store picker: to an administrator of several Stores or
+ * with a global role assignment. An administrator of one Store has nothing to pick, and a Seller
+ * lists their own Listings.
+ */
+export function canPickListingsStore(scope: DashboardScope | undefined, coverage: ScopeCoverage): boolean {
+    return scope?.kind !== 'SELLER' && (coverage.global || coverage.storeIds.length > 1);
+}
+
 export function useListings() {
-    const { scope } = useScope();
+    const { scope, coverage } = useScope();
+    const scopedApi = useScopedApi();
     const { scopes } = useAuth();
     const { hasPermissions } = usePermissions();
     const queryClient = useQueryClient();
@@ -93,7 +103,7 @@ export function useListings() {
 
     const createMutation = useMutation({
         mutationFn: (input: { productVariantId: string; storeId?: string; sellerId: string }) =>
-            api.mutate(createListingDocument, { input }),
+            scopedApi.mutate(createListingDocument, { input }),
         onSuccess: async () => {
             toast.success(t`Listing created`);
             await queryClient.invalidateQueries({ queryKey: [PaginatedListDataTableKey] });
@@ -123,6 +133,7 @@ export function useListings() {
     return {
         ...mode,
         hasStoreAccess,
+        canPickStore: canPickListingsStore(scope, coverage),
         canCreateListing,
         newDialogOpen,
         setNewDialogOpen,

@@ -25,6 +25,17 @@ export function validateStoreSearch(search: Record<string, unknown>): StoreSearc
     return language;
 }
 
+/**
+ * Validates the search of a list page whose Store picker sets its `store` search param, such as the
+ * order list: the `store`, and the list's own params, such as its page and filters.
+ */
+export function validateStoreListSearch(
+    search: Record<string, unknown>,
+): StoreSearch & Record<string, unknown> {
+    const { store, ...rest } = search;
+    return { ...rest, ...validateStoreSearch({ store }) };
+}
+
 /** The `store` search param of the global scope, for "All Stores". */
 export const ALL_STORES_SEARCH = 'all';
 

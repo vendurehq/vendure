@@ -1,11 +1,20 @@
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo } from 'react';
+
+import { StorePicker } from '../../../common/settings-store/store-picker.js';
+import {
+    getStoreSearch,
+    getStoreSearchScope,
+    validateStoreListSearch,
+} from '../../../common/store-search.js';
 
 import { ListingStatusActions } from './components/listing-status-actions.js';
 import { ListingStatusBadge } from './components/listing-status-badge.js';
@@ -15,8 +24,48 @@ import { listingsListDocument } from './listings.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_listings/listings')({
     component: ListingsPage,
+    // The Store the list shows, `all` for every Store, or the Dashboard's scope without one
+    validateSearch: validateStoreListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Listings</Trans> }),
 });
+
+/** The Listings page works in the Store of its `store` search param, which its Store picker sets. */
+function ListingsPage() {
+    const { store } = Route.useSearch();
+    const navigate = Route.useNavigate();
+    return (
+        <LocalScopeProvider
+            scope={getStoreSearchScope(store)}
+            onScopeChange={next =>
+                navigate({
+                    to: '.',
+                    search: prev => ({ ...prev, store: getStoreSearch(next), page: undefined }),
+                })
+            }
+        >
+            <ListingList />
+        </LocalScopeProvider>
+    );
+}
+
+/**
+ * Picks the Store of the Listings page, with "All Stores" for an administrator with a global role
+ * assignment.
+ */
+function ListingsStorePicker() {
+    const { scope, canUseGlobal, setScope } = useScope();
+    return (
+        <StorePicker
+            value={scope?.kind === 'STORE' ? scope.storeId : undefined}
+            onChange={storeId => setScope({ kind: 'STORE', storeId })}
+            allStores={
+                canUseGlobal
+                    ? { selected: scope?.kind === 'GLOBAL', onSelect: () => setScope({ kind: 'GLOBAL' }) }
+                    : undefined
+            }
+        />
+    );
+}
 
 function BatchedStoreCell({
     storeId,
@@ -34,11 +83,12 @@ function BatchedStoreCell({
     return <span>{labelFor({ kind: 'STORE', storeId })}</span>;
 }
 
-function ListingsPage() {
+function ListingList() {
     const { t } = useLingui();
     const {
         isSellerScope,
         hasStoreAccess,
+        canPickStore,
         showPendingPreset,
         showSellerColumn,
         showStoreColumn,
@@ -185,6 +235,11 @@ function ListingsPage() {
                 },
             }}
         >
+            {canPickStore ? (
+                <ActionBarItem itemId="store-picker">
+                    <ListingsStorePicker />
+                </ActionBarItem>
+            ) : null}
             {showPendingPreset ? (
                 <ActionBarItem itemId="pending-preset-button">
                     <Button

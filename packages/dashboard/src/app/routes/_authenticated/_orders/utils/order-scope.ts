@@ -2,7 +2,12 @@ import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js'
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { DashboardScope, getScopeCoverage } from '@/vdb/utils/scope.js';
 
-import { getStoreSearchScope, StoreSearch, validateStoreSearch } from '../../../../common/store-search.js';
+import {
+    getStoreSearchScope,
+    StoreSearch,
+    validateStoreListSearch,
+    validateStoreSearch,
+} from '../../../../common/store-search.js';
 
 /** The search params of an order's pages. */
 export type OrderSearch = StoreSearch;
@@ -50,9 +55,4 @@ export function loadOrderScope(context: any, scope: DashboardScope | undefined) 
  * The search params of the order list: its `store`, and the list's own params, such as its page
  * and filters.
  */
-export function validateOrderListSearch(
-    search: Record<string, unknown>,
-): OrderSearch & Record<string, unknown> {
-    const { store, ...rest } = search;
-    return { ...rest, ...validateOrderSearch({ store }) };
-}
+export const validateOrderListSearch = validateStoreListSearch;
