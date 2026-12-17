@@ -48,6 +48,11 @@ msgstr ""
 msgid "The countries stay available in other zones."
 msgstr ""
 
+#. placeholder {0}: audiences.channels.get(id) ?? id
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Sales channel · {0}"
+msgstr "Försäljningskanal · {0}"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Next page"
 msgstr ""
@@ -72,6 +77,10 @@ msgstr "Textstil"
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "No products found."
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Customer · {id}"
+msgstr "Kund · {id}"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Product options"
@@ -250,6 +259,10 @@ msgstr "Radåtgärder"
 msgid "Countries in one Market share its prices and settings."
 msgstr "Länder på samma marknad har samma priser och inställningar."
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Beats the Market price for this audience."
+msgstr "Går före marknadspriset för den här målgruppen."
+
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Manage Languages"
@@ -260,6 +273,10 @@ msgstr "Hantera språk"
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Duplicating... ({0}/{1})"
 msgstr "Duplicerar... ({0}/{1})"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "No sales channel sells in this Market."
+msgstr "Ingen försäljningskanal säljer på den här marknaden."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Deleted successfully"
@@ -331,6 +348,10 @@ msgstr "Välj kampanj"
 msgid "Search (command palette)"
 msgstr "Sök (kommandopalett)"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Base list setting"
+msgstr "Inställning för basprislista"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Default price"
 msgstr ""
@@ -376,6 +397,11 @@ msgstr "{0, plural, one {Det gick inte att ta bort {1} lagerplats: {messages}} o
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr ""
+
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
+msgstr "Din roll kan inte skapa prislistor, och den här marknaden har ingen egen prislista än. Be en administratör som hanterar priserna i {0} om hjälp."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
@@ -446,6 +472,11 @@ msgstr "Det finns inga objekt att visa ännu."
 msgid "Order items"
 msgstr "Orderrader"
 
+#. placeholder {0}: audiences.groups.get(id) ?? id
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Customer group · {0}"
+msgstr "Kundgrupp · {0}"
+
 #: src/lib/components/shared/asset/asset-properties.tsx
 msgid "File Size"
 msgstr "Filstorlek"
@@ -472,9 +503,17 @@ msgstr ""
 msgid "When enabled, this variant is available in every Store where it is listed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Could not load sales channels."
+msgstr "Det gick inte att läsa in försäljningskanalerna."
+
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 #~ msgid "Loading top products…"
 #~ msgstr "Läser in topprodukter…"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Same priority: the lower price wins."
+msgstr "Samma prioritet: det lägre priset gäller."
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Go to dashboard"
@@ -815,6 +854,10 @@ msgstr "Returnera till lager"
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Visibility"
 msgstr "Synlighet"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Choose a Market"
+msgstr "Välj en marknad"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -1242,6 +1285,11 @@ msgstr "Flytta kollektioner"
 msgid "Roles"
 msgstr ""
 
+#. placeholder {0}: market.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "{0} sells to {names}"
+msgstr "{0} säljer till {names}"
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Assortment list"
 msgstr ""
@@ -1408,6 +1456,7 @@ msgstr "Beställningsutkastet är redo att slutföras"
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Markets"
@@ -1475,6 +1524,11 @@ msgstr "Kort datum"
 msgid "Select one or more Stores to pause {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Remove Market price"
+msgstr "Ta bort marknadspris"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Available currencies"
 #~ msgstr "Tillgängliga valutor"
@@ -1485,6 +1539,10 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Search customers..."
 msgstr "Sök kunder..."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "{name}, list-wide adjustment"
+msgstr "{name}, justering för hela listan"
 
 #. placeholder {0}: selectedIds.size
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -1626,6 +1684,7 @@ msgstr "Visa lösenord"
 msgid "Remove stock locations from Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
@@ -1703,6 +1762,10 @@ msgstr "Ange återbetalningsnotering"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
 msgstr "Beställningsrad borttagen"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "The Market price keeps priority {MARKET_PRICE_PRIORITY}. To change which price wins, edit these lists."
+msgstr "Marknadspriset behåller prioritet {MARKET_PRICE_PRIORITY}. Redigera de här listorna om du vill ändra vilket pris som gäller."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
@@ -2342,6 +2405,10 @@ msgstr ""
 msgid "Email address"
 msgstr "E-postadress"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Could not load Markets."
+msgstr "Kunde inte läsa in marknader."
+
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Set up a base price list for this Seller first."
 msgstr "Skapa först en basprislista för den här säljaren."
@@ -2392,6 +2459,10 @@ msgstr "Inga resultat hittades"
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Set a shipping address and select a shipping method"
 msgstr "Ange en leveransadress och välj en fraktmetod"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "incl. {rate}% tax ({country})"
+msgstr "inkl. {rate} % skatt ({country})"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
@@ -2459,6 +2530,10 @@ msgstr "Priser inkluderar skatt för standardskattzon"
 msgid "This field is required"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Estimate for a guest"
+msgstr "Uppskatta för en gäst"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Total refund:"
 msgstr "Total återbetalning:"
@@ -2482,6 +2557,11 @@ msgstr "Visa jobbresultat"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The variant is not in these Stores. <0>List it under Stores</0>."
 msgstr "Varianten finns inte i de här butikerna. <0>Lägg till den under Butiker</0>."
+
+#. placeholder {0}: market.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Remove the Market price of {0}?"
+msgstr "Ta bort marknadspriset för {0}?"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-sheet.tsx
 msgid "Test your shipping methods by simulating a new order."
@@ -2619,6 +2699,11 @@ msgstr "Adress borttagen"
 #~ msgid "Only roles assigned to your account are available."
 #~ msgstr "Endast roller som är tilldelade ditt konto är tillgängliga."
 
+#. placeholder {0}: list.priority
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Priority {0}"
+msgstr "Prioritet {0}"
+
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Cancel {cancellableCount} jobs}}"
 msgstr "{cancellableCount, plural, one {Avbryt {cancellableCount} jobb} other {Avbryt {cancellableCount} jobb}}"
@@ -2719,6 +2804,10 @@ msgstr "{count, plural, one {# fel} other {# fel}}"
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to create option group"
 msgstr "Misslyckades att skapa alternativgrupp"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Save Market price"
+msgstr "Spara marknadspris"
 
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "True"
@@ -2857,8 +2946,9 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "Problem med butiksinställningen"
 
-#~ msgid "Now"
-#~ msgstr "Nu"
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Now"
+msgstr "Nu"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2872,6 +2962,10 @@ msgstr "Problem med butiksinställningen"
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Channels"
 #~ msgstr "Kanaler"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Audience"
+msgstr "Målgrupp"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View converted to global successfully"
@@ -2932,6 +3026,10 @@ msgstr "Gå tillbaka"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "+ {leftOver} more"
 msgstr "+ {leftOver} till"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Your role cannot read sales channels, so buyer prices are not estimated."
+msgstr "Din roll kan inte visa försäljningskanaler, så köparpriserna uppskattas inte."
 
 #. placeholder {0}: selectedRowIds.length
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
@@ -3119,6 +3217,11 @@ msgstr "Laddar globala inställningar..."
 msgid "Share Project"
 msgstr "Dela projekt"
 
+#. placeholder {0}: formatDate(list.validUntil)
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Ends {0}."
+msgstr "Slutar {0}."
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Address updated successfully"
 msgstr "Adress uppdaterad"
@@ -3240,6 +3343,7 @@ msgstr "Sök i prislistor…"
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
@@ -3340,6 +3444,10 @@ msgstr "Ny skattekategori"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Listings"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Choose a Store"
+msgstr "Välj en butik"
 
 #~ msgid "Add option"
 #~ msgstr "Lägg till alternativ"
@@ -3467,6 +3575,10 @@ msgstr ""
 msgid "Create customer"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Could not estimate the buyer prices"
+msgstr "Det gick inte att uppskatta köparpriserna"
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "When enabled, a product is available in the shop"
 #~ msgstr "När aktiverad är produkten tillgänglig i butiken"
@@ -3549,6 +3661,12 @@ msgstr "<0>Öppna butiken</0> för att se vilka försäljningskanaler som tillå
 msgid "On hand"
 msgstr ""
 
+#. placeholder {0}: buyer.name
+#. placeholder {1}: channel.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
+msgstr "Uppskattning för {0}, antal {quantity}, via försäljningskanalen {1}."
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -3591,6 +3709,7 @@ msgstr "En kontroll kunde inte köras"
 msgid "A reason for the refund is required"
 msgstr "En anledning för återbetalningen krävs"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
@@ -3701,7 +3820,12 @@ msgstr "Kunderna delar konton med butikerna i standardgruppen."
 msgid "Payment method"
 msgstr "Betalningsmetod"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "You can still save the price without the estimate."
+msgstr "Du kan ändå spara priset utan uppskattningen."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Destination"
 msgstr ""
 
@@ -3747,6 +3871,7 @@ msgstr "Välj antal att leverera och konfigurera leveranshanterare"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Sales channel"
 msgstr "Försäljningskanal"
@@ -3939,6 +4064,10 @@ msgstr ""
 msgid "Refund shipping"
 msgstr "Återbetala frakt"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Only the first {listed} of {total} Markets of this Store are listed."
+msgstr "Bara de första {listed} av butikens {total} marknader visas."
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -3957,6 +4086,10 @@ msgstr "Misslyckades att duplicera global vy"
 msgid "Showing {shown} of {total} • {selected} selected"
 msgstr "Visar {shown} av {total} • {selected} valda"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Open price list"
+msgstr "Öppna prislista"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-shipping-method-sheet.tsx
 msgid "Test Shipping Method"
 msgstr "Testa fraktmetod"
@@ -3965,6 +4098,11 @@ msgstr "Testa fraktmetod"
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "Facet Values"
 #~ msgstr "Facettvärden"
+
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Markets of {0}"
+msgstr "Marknader för {0}"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Successfully updated asset"
@@ -4005,6 +4143,10 @@ msgstr "Logga ut"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "excl. tax, gross unknown"
+msgstr "exkl. skatt, bruttobelopp okänt"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Prices saved. Other variant changes are unsaved."
@@ -4484,6 +4626,11 @@ msgstr "Registrerad"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "Kunde inte ange leveransadress för beställningen: {0}"
 
+#. placeholder {0}: result.priceListId
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Price list {0}"
+msgstr "Prislista {0}"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Cancel Job"
 msgstr "Avbryt jobb"
@@ -4627,6 +4774,10 @@ msgstr "Det gick inte att läsa in försäljningskanalerna"
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
 msgstr "Värden"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "A price for this Market applies in all of them. To charge a different price in one country, give that country its own Market first."
+msgstr "Ett pris för den här marknaden gäller i alla dessa länder. Om du vill ta ett annat pris i ett land ger du först landet en egen marknad."
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Customer set for order"
@@ -5050,6 +5201,10 @@ msgstr ""
 msgid "Add facet values"
 msgstr "Lägg till facettvärden"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "New Market price"
+msgstr "Nytt marknadspris"
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers only these products and variants."
 msgstr ""
@@ -5137,6 +5292,11 @@ msgstr "{0, plural, one {Flyttar # kollektion till toppnivå} other {Flyttar # k
 msgid "Refund only partially completed"
 msgstr ""
 
+#. placeholder {0}: formatCurrency(current, market.currencyCode)
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "The Market price is {0} now."
+msgstr "Marknadspriset är nu {0}."
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/providers/format-messages.ts
@@ -5182,6 +5342,10 @@ msgstr "Tillagd"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer history"
 msgstr "Kundhistorik"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "The list for this Market price is not only this Market’s price"
+msgstr "Listan för det här marknadspriset innehåller inte bara den här marknadens pris"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #~ msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
@@ -5446,6 +5610,12 @@ msgstr "Ange filterkriterier för kolumnen {columnName}"
 msgid "{0}% off"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Set Market price"
+msgstr "Ange marknadspris"
+
 #: src/lib/utils/get-locale-fallback-placeholder.ts
 msgid "Fallback: {value}"
 msgstr "Reservvärde: {value}"
@@ -5474,6 +5644,11 @@ msgstr "Åsidosätt"
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Select a state"
 msgstr "Välj ett tillstånd"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "every country"
+msgstr "alla länder"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
@@ -5550,6 +5725,10 @@ msgstr ""
 msgid "Added to group"
 msgstr "Tillagd i grupp"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "One price for the buyers of one Market. It is saved in a public price list of the Store for that Market, so the shared price and the other Markets keep theirs."
+msgstr "Ett pris för köparna på en marknad. Det sparas i en offentlig prislista för butiken för den marknaden, så att det delade priset och de andra marknaderna behåller sina."
+
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "All sales channels"
 msgstr "Alla försäljningskanaler"
@@ -5568,6 +5747,10 @@ msgstr ""
 #: src/lib/framework/defaults.ts
 #~ msgid "Insights"
 #~ msgstr "Insikter"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "After removal"
+msgstr "Efter borttagning"
 
 #~ msgid "Create Variants"
 #~ msgstr "Skapa varianter"
@@ -5664,6 +5847,10 @@ msgstr "Be en butiksadministratör tilldela delade eller separata lagerplatser."
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Remove asset"
 msgstr "Koppla bort tillgång"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Someone else changed this Market price while you were editing. The prices below are current again. Check them and save again."
+msgstr "Någon annan ändrade det här marknadspriset medan du redigerade. Priserna nedan är aktuella igen. Kontrollera dem och spara igen."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Market coverage unknown"
@@ -5787,6 +5974,11 @@ msgstr ""
 msgid "More actions"
 msgstr "Fler åtgärder"
 
+#. placeholder {0}: countries[0].name
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Only buyers in {0} pay this price. Other Markets keep their price."
+msgstr "Bara köpare i {0} betalar det här priset. Andra marknader behåller sitt pris."
+
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm action"
 msgstr ""
@@ -5802,6 +5994,11 @@ msgstr "Ny kampanj"
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Started"
 msgstr ""
+
+#. placeholder {0}: countries.length
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "{0} countries"
+msgstr "{0} länder"
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Request a new link"
@@ -5965,6 +6162,10 @@ msgstr "Skatt"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Misslyckades att ändra beställning"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Updating…"
+msgstr "Uppdaterar…"
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 msgid "Includes tax at {taxRate}%"
@@ -6299,9 +6500,18 @@ msgstr ""
 msgid "Facet values"
 msgstr "Facettvärden"
 
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Some price lists of {0} could not be checked. Ask an administrator who manages its prices whether another list beats this price."
+msgstr "Vissa prislistor för {0} kunde inte kontrolleras. Fråga en administratör som hanterar butikens priser om en annan lista går före det här priset."
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "The settings of the Market which is created with the Store."
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Buyer"
+msgstr "Köpare"
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search the Dashboard"
@@ -6380,6 +6590,7 @@ msgid "Select a country"
 msgstr "Välj ett land"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -6534,6 +6745,10 @@ msgstr ""
 #~ msgid "e.g. Size"
 #~ msgstr "t.ex. Storlek"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "{hidden} more destinations are not estimated."
+msgstr "Ytterligare {hidden} destinationer uppskattas inte."
+
 #: src/lib/providers/format-messages.ts
 msgid "More pages"
 msgstr "Fler sidor"
@@ -6582,6 +6797,7 @@ msgstr "Ny lagerplats"
 #~ msgid "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 #~ msgstr "{successfulRefundCount} betalning(ar) återbetalades före felet. Kontrollera orderhistoriken för detaljer."
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Enter a valid amount of zero or more."
 msgstr "Ange ett giltigt belopp på minst noll."
@@ -6705,6 +6921,10 @@ msgstr ""
 msgid "Percentage off the base price"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Other prices in this Market"
+msgstr "Andra priser på den här marknaden"
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -6781,6 +7001,10 @@ msgstr "Rubrik 1"
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Excludes tax, as the Market’s prices do."
+msgstr "Exklusive skatt, som marknadens priser."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select Available Languages"
@@ -6888,6 +7112,10 @@ msgstr ""
 msgid "Some prices are unsaved."
 msgstr "Vissa priser har inte sparats."
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Tax basis"
+msgstr "Skatteregel"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
 msgstr ""
@@ -6956,6 +7184,10 @@ msgstr "Inga widgetar att visa. Använd \"Redigera layout\" för att lägga till
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
 msgstr "{0} varianter"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Choose a sales channel and a quantity to estimate the buyer price."
+msgstr "Välj en försäljningskanal och ett antal för att uppskatta köparpriset."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -7073,6 +7305,15 @@ msgstr "{0, plural, one {Välj # tillgång} other {Välj # tillgångar}}"
 msgid "AND"
 msgstr "OCH"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Every country, Market tax setup"
+msgstr "Alla länder, marknadens skatteinställning"
+
+#. placeholder {0}: list.priority
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Priority {0} instead of {MARKET_PRICE_PRIORITY}"
+msgstr "Prioritet {0} i stället för {MARKET_PRICE_PRIORITY}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "Misslyckades att skapa kundgrupp"
@@ -7091,6 +7332,7 @@ msgstr "Inga resultat hittades."
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -7207,6 +7449,14 @@ msgstr "Misslyckades att avbryta betalning"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No setup gaps found."
 msgstr "Inga brister i inställningen hittades."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Includes tax, as the Market’s prices do."
+msgstr "Inklusive skatt, som marknadens priser."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Buyers then pay the price in the After removal column. The empty list stays in Price lists for the next Market price."
+msgstr "Köparna betalar då priset i kolumnen ”Efter borttagning”. Den tomma listan finns kvar under ”Prislistor” för nästa marknadspris."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
@@ -7412,6 +7662,11 @@ msgstr "Ta bort alternativgrupp"
 msgid "Description"
 msgstr "Beskrivning"
 
+#. placeholder {0}: market.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Price in {0}"
+msgstr "Pris på marknaden {0}"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
 msgstr ""
@@ -7445,6 +7700,10 @@ msgstr "Något gick fel"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove order line: {0}"
 msgstr "Kunde inte ta bort orderraden: {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "List-wide adjustment"
+msgstr "Justering för hela listan"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Street Address 2"
@@ -7491,6 +7750,10 @@ msgstr "Andra butiker"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add a manual payment of {0}"
 msgstr "Lägg till manuell betalning på {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Guest"
+msgstr "Gäst"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is in"
@@ -7615,6 +7878,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Edit the address details below."
 msgstr "Redigera adressuppgifterna nedan."
+
+#. placeholder {0}: formatDate(list.validFrom)
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Starts {0}."
+msgstr "Börjar {0}."
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Successfully created tax category"
@@ -8330,10 +8598,15 @@ msgstr "Kupongkoder borttagna"
 #~ msgid "products"
 #~ msgstr "produkter"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Other Market, not changed"
+msgstr "Annan marknad, oförändrad"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
@@ -8472,6 +8745,10 @@ msgstr ""
 msgid "Manage tags"
 msgstr "Hantera taggar"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "incl. tax as entered, tax rate unknown"
+msgstr "inkl. skatt enligt inmatat belopp, okänd skattesats"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Do not track)"
 msgstr ""
@@ -8507,6 +8784,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {Facettvärden har uppdaterats för # produkt} other {Facettvärden har uppdaterats för # produkter}}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Choose customer"
+msgstr "Välj kund"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
@@ -8720,6 +9001,16 @@ msgstr "Fel vara"
 msgid "Summary of modifications"
 msgstr "Sammanfattning av ändringar"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "incl. tax, rate not shown"
+msgstr "inkl. skatt, skattesatsen visas inte"
+
+#. placeholder {0}: list.name
+#. placeholder {1}: list.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "{0} ({1}) differs from a Market price list in:"
+msgstr "{0} ({1}) skiljer sig från en marknadsprislista i:"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Track inventory at this location"
 #~ msgstr ""
@@ -8769,6 +9060,10 @@ msgstr "Återuppbygg sökindex"
 msgid "Running"
 msgstr "Körs"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Buyer, quantity and sales channel of the estimate"
+msgstr "Köpare, antal och försäljningskanal för uppskattningen"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 60 seconds"
 msgstr "Var 60:e sekund"
@@ -8806,6 +9101,10 @@ msgstr "Avbryt ändring"
 msgid "Actions for {0}"
 msgstr "Åtgärder för {0}"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Your role cannot read the Markets of this Store."
+msgstr "Din roll kan inte visa butikens marknader."
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search and select product variants from the catalog"
 msgstr ""
@@ -8829,6 +9128,10 @@ msgstr "Länk-URL"
 #: src/lib/framework/defaults.ts
 msgid "Roles"
 msgstr "Roller"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Keep price"
+msgstr "Behåll priset"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
@@ -8945,6 +9248,10 @@ msgstr ""
 msgid "State / Province"
 msgstr "Region / Provins"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Your role cannot check what buyers pay here. Ask an administrator who manages prices in this Store to review the price."
+msgstr "Din roll kan inte kontrollera vad köpare betalar här. Be en administratör som hanterar priserna i den här butiken att granska priset."
+
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Filter channels"
 #~ msgstr ""
@@ -9014,6 +9321,10 @@ msgstr "ID"
 #: src/lib/components/shared/error-page.tsx
 msgid "Access denied"
 msgstr "Åtkomst nekad"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "The Dashboard does not write prices into it and cannot create a second list with its code. Change it back, or ask the person who changed it."
+msgstr "Dashboarden skriver inte priser i den och kan inte skapa en andra lista med samma kod. Ändra tillbaka den eller fråga personen som ändrade den."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Copy ID"
@@ -9112,6 +9423,10 @@ msgstr ""
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Variants"
 msgstr "Varianter"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Market price saved"
+msgstr "Marknadspriset har sparats"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -9346,6 +9661,10 @@ msgstr "Innehåll"
 msgid "New Sales Channel"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Could not load the Market price of this variant"
+msgstr "Kunde inte läsa in marknadspriset för den här varianten"
+
 #~ msgid "Failed to cancel {rejected} jobs"
 #~ msgstr ""
 
@@ -9482,6 +9801,10 @@ msgstr ""
 msgid "Select items to refund and optionally return to stock"
 msgstr "Välj artiklar att återbetala och eventuellt returnera till lager"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Enter a whole number of 1 or more."
+msgstr "Ange ett heltal på minst 1."
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
@@ -9557,6 +9880,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "New product variant"
 msgstr "Ny produktvariant"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Could not save the Market price."
+msgstr "Kunde inte spara marknadspriset."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund transitioned"
@@ -9725,6 +10052,10 @@ msgstr "Den konfigurerade prisberäkningen kunde inte kontrolleras."
 msgid "Search stores..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Only the first {listed} of {total} sales channels of this Store are listed."
+msgstr "Bara de första {listed} av butikens {total} försäljningskanaler visas."
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
 msgstr "Produkt skapad"
@@ -9859,6 +10190,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause products in Store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "After saving"
+msgstr "Efter sparning"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -10013,6 +10348,11 @@ msgstr "Servern bekräftade inte alla priser."
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Load more markets to edit ({0} of {1})"
 msgstr "Läs in fler marknader att redigera ({0} av {1})"
+
+#. placeholder {0}: channel.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
+msgstr "Uppskattning för en gästköpare, antal {quantity}, via försäljningskanalen {0}."
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
@@ -10175,6 +10515,7 @@ msgstr "Overifierad"
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "Antal"
@@ -10398,6 +10739,11 @@ msgstr ""
 msgid "New Collection"
 msgstr "Ny kollektion"
 
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Your role cannot save prices for this Market. Ask an administrator who manages prices in {0}."
+msgstr "Din roll kan inte spara priser för den här marknaden. Be en administratör som hanterar priserna i {0} om hjälp."
+
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Failed to create market"
 msgstr ""
@@ -10529,6 +10875,10 @@ msgstr "Inga åtgärder tillgängliga"
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "tax basis unknown"
+msgstr "okänd skatteregel"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Failed to update channel"
@@ -10635,6 +10985,14 @@ msgstr "Är du säker på att du vill ta bort denna alternativgrupp från produk
 msgid "Description (alt)"
 msgstr "Beskrivning (alt)"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Add a Market"
+msgstr "Lägg till en marknad"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
+msgstr "Skatten beräknas med varje destinations skattesats. Det kontrolleras inte vilken marknad en webbutik skickar köpare till, och inte heller varukorgar, kampanjer eller leverans."
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "Välj betalningsmetod"
@@ -10656,6 +11014,10 @@ msgstr "Ingen betalning eller återbetalning krävs för dessa ändringar."
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "All possible variant combinations already exist."
 msgstr "Alla möjliga variantkombinationer finns redan."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Enabled setting"
+msgstr "Inställning för aktivering"
 
 #: src/lib/hooks/use-channel-availability-list.tsx
 #~ msgid "Hidden in this channel"
@@ -10926,6 +11288,10 @@ msgstr "Vi kunde inte läsa in denna sida"
 msgid "Failed to update facet"
 msgstr "Misslyckades att uppdatera facett"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Ask an administrator to set up a separate Market."
+msgstr "Be en administratör att skapa en separat marknad."
+
 #: src/lib/hooks/use-widget-filters.ts
 msgid "useWidgetFilters must be used within a WidgetFiltersProvider"
 msgstr "useWidgetFilters måste användas inom en WidgetFiltersProvider"
@@ -11011,6 +11377,10 @@ msgstr "0 av 0"
 msgid "Edit image"
 msgstr "Redigera bild"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Save or cancel the price changes first."
+msgstr "Spara eller avbryt prisändringarna först."
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Manage Variants"
 msgstr "Hantera varianter"
@@ -11080,6 +11450,10 @@ msgstr "Be en butiksadministratör kontrollera om priser saknas."
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Sparar..."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "incl. {rate}% tax"
+msgstr "inkl. {rate} % skatt"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11173,6 +11547,10 @@ msgstr "Misslyckades att lägga till alternativvärde"
 msgid "Add option value to {groupName}"
 msgstr "Lägg till alternativvärde till {groupName}"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Source unknown"
+msgstr "Okänd källa"
+
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No stores found."
@@ -11218,6 +11596,10 @@ msgstr "Fler formateringsalternativ"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} artikel/artiklar återbetalade"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Market price removed"
+msgstr "Marknadspriset har tagits bort"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
 msgstr "Ny e-post:"
@@ -11235,6 +11617,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
 msgid "Deleted the price"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Start or end dates"
+msgstr "Start- eller slutdatum"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Available:"
@@ -11424,6 +11810,11 @@ msgstr ""
 msgid "Available Conditions"
 msgstr "Tillgängliga villkor"
 
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "No other price list of {0} can beat this price in the Market."
+msgstr "Ingen annan prislista för {0} kan gå före det här priset på marknaden."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Checked {shownMarkets} of {totalMarkets} Markets. <0>Open the Store</0> to see the rest."
 msgstr "Kontrollerade {shownMarkets} av {totalMarkets} marknader. <0>Öppna butiken</0> för att se resten."
@@ -11560,6 +11951,10 @@ msgstr "Fast pris"
 #: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
 msgid "Add location"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "What buyers pay per unit"
+msgstr "Vad köpare betalar per enhet"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Failed to update value"
