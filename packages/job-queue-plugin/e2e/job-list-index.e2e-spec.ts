@@ -110,4 +110,18 @@ describe('JobListIndexService startup migration', () => {
 
         expect(await redis.zrange(queue.toKey('queue:email:wait'), 0, -1)).toEqual([waiting.id]);
     });
+
+    it('does not list a job which is cancelled while the migration is running', async () => {
+        const cancelled = await queue.add('email', {});
+        const readMetadata = redis.hmget.bind(redis);
+        vi.spyOn(redis, 'hmget').mockImplementation(async (key, ...fields) => {
+            const metadata = await readMetadata(key, ...fields);
+            await cancelled.remove();
+            return metadata;
+        });
+
+        await service.migrateExistingJobs();
+
+        expect(await redis.zrange(queue.toKey('queue:email:wait'), 0, -1)).toEqual([]);
+    });
 });

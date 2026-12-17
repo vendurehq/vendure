@@ -271,12 +271,17 @@ export class JobListIndexService {
                                 .flatMap(job => [job.timestamp, job.id])
                                 .filter((id): id is string | number => id != null);
                             // A worker takes waiting jobs while we index them, so do not re-add
-                            // one which an event has already moved to another state.
+                            // one which has been removed or which an event has moved to another state.
                             if (state === 'wait') {
                                 const otherKeys = this.allStates
                                     .filter(otherState => otherState !== state)
                                     .map(otherState => this.createSortedSetKey(queueName, otherState));
-                                (pipeline as any)[addIfNotIndexed.name](indexedKey, ...otherKeys, ...args);
+                                (pipeline as any)[addIfNotIndexed.name](
+                                    indexedKey,
+                                    ...otherKeys,
+                                    this.createQueueItemKey(''),
+                                    ...args,
+                                );
                             } else {
                                 pipeline.zadd(indexedKey, ...args);
                             }
