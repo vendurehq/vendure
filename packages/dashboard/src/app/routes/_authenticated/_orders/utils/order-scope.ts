@@ -1,4 +1,5 @@
 import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { DashboardScope, getScopeCoverage } from '@/vdb/utils/scope.js';
 
 /** The search params of an order's pages. */
@@ -9,6 +10,15 @@ export interface OrderSearch {
 
 export function validateOrderSearch(search: Record<string, unknown>): OrderSearch {
     return typeof search.store === 'string' && search.store ? { store: search.store } : {};
+}
+
+/**
+ * The search params of a link to another page of the same order: the Store which the page works
+ * in, so that the next page reads the order there too.
+ */
+export function useOrderSearch(): { store: string } | undefined {
+    const storeId = useLocalScope()?.scope.storeId;
+    return storeId ? { store: storeId } : undefined;
 }
 
 /** The scope an order's page reads the order in: the Store of the `store` search param. */

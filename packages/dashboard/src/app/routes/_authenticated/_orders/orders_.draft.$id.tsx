@@ -53,7 +53,7 @@ import {
     unsetShippingAddressForDraftOrderDocument,
 } from './orders.graphql.js';
 import { loadDraftOrder } from './utils/order-detail-loaders.js';
-import { validateOrderSearch } from './utils/order-scope.js';
+import { useOrderSearch, validateOrderSearch } from './utils/order-scope.js';
 import {
     DraftCompletionState,
     getDraftCompletionBlocker,
@@ -93,6 +93,7 @@ function DraftOrderPage() {
 
 function DraftOrder() {
     const scopedApi = useScopedApi();
+    const orderSearch = useOrderSearch();
     const params = Route.useParams();
     const { t } = useLingui();
     const navigate = useNavigate();
@@ -409,7 +410,7 @@ function DraftOrder() {
                     toast.success(t`Draft order completed`);
                     refreshOrderAndShippingMethods();
                     setTimeout(() => {
-                        navigate({ to: `/orders/$id`, params: { id: order.id } });
+                        navigate({ to: `/orders/$id`, params: { id: order.id }, search: orderSearch });
                     }, 500);
                     break;
                 default:

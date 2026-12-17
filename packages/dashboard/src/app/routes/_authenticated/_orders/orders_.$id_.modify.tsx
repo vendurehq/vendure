@@ -39,7 +39,7 @@ import {
 } from './components/use-transition-order-to-state.js';
 import { draftOrderEligibleShippingMethodsDocument, orderDetailDocument } from './orders.graphql.js';
 import { loadModifyingOrder } from './utils/order-detail-loaders.js';
-import { validateOrderSearch } from './utils/order-scope.js';
+import { useOrderSearch, validateOrderSearch } from './utils/order-scope.js';
 import { AddressFragment } from './utils/order-types.js';
 import { computePendingOrder, hasUnsettledModifications } from './utils/order-utils.js';
 import { useModifyOrder } from './utils/use-modify-order.js';
@@ -80,6 +80,7 @@ function ModifyOrderPage() {
 
 function ModifyOrder() {
     const scopedApi = useScopedApi();
+    const orderSearch = useOrderSearch();
     const params = Route.useParams();
     const navigate = useNavigate({ from: '/orders/$id/modify' });
     const { t } = useLingui();
@@ -241,7 +242,7 @@ function ModifyOrder() {
     const onSuccess = async () => {
         const queryKey = getDetailQueryOptions(orderDetailDocument, { id: entity.id }).queryKey;
         await queryClient.invalidateQueries({ queryKey });
-        await navigate({ to: `/orders/$id`, params: { id: entity?.id } });
+        await navigate({ to: `/orders/$id`, params: { id: entity?.id }, search: orderSearch });
     };
 
     const handleCancelModificationClick = async () => {
@@ -276,7 +277,7 @@ function ModifyOrder() {
                 queryClient.removeQueries({ queryKey, exact: true });
                 setPreviewOpen(false);
                 try {
-                    await navigate({ to: `/orders/$id`, params: { id: entity?.id } });
+                    await navigate({ to: `/orders/$id`, params: { id: entity?.id }, search: orderSearch });
                 } catch {
                     // The page stays. The saved modification spent its preview, so the dialog closes.
                     setSubmission(null);

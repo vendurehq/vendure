@@ -31,6 +31,7 @@ import {
     setOrderCustomFieldsDocument,
     transitionOrderToStateDocument,
 } from '../orders.graphql.js';
+import { useOrderSearch } from '../utils/order-scope.js';
 import {
     canAddFulfillment,
     canCancelOrderWithoutRefund,
@@ -81,6 +82,7 @@ export function OrderDetailShared({
     beforeOrderTable,
 }: Readonly<OrderDetailSharedProps>) {
     const scopedApi = useScopedApi();
+    const orderSearch = useOrderSearch();
     const { t } = useLingui();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
@@ -160,13 +162,13 @@ export function OrderDetailShared({
                 state: 'Modifying',
             });
             await refreshPage();
-            await navigate({ to: `/orders/$id/modify`, params: { id: entity.id } });
+            await navigate({ to: `/orders/$id/modify`, params: { id: entity.id }, search: orderSearch });
         } catch (error) {
             toast(t`Failed to modify order`, {
                 description: error instanceof Error ? error.message : 'Unknown error',
             });
         }
-    }, [entity, transitionOrderToStateMutation, refreshPage, navigate, t]);
+    }, [entity, transitionOrderToStateMutation, refreshPage, navigate, orderSearch, t]);
 
     const ModifyMenuItem = useCallback(
         () => (

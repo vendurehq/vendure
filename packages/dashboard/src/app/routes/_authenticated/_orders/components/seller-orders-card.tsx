@@ -7,6 +7,7 @@ import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useQuery } from '@tanstack/react-query';
 
 import { sellerOrdersDocument } from '../orders.graphql.js';
+import { useOrderSearch } from '../utils/order-scope.js';
 import { getSeller } from '../utils/order-utils.js';
 
 export interface SellerOrdersCardProps {
@@ -15,6 +16,7 @@ export interface SellerOrdersCardProps {
 
 export function SellerOrdersCard({ orderId }: Readonly<SellerOrdersCardProps>) {
     const scopedApi = useScopedApi();
+    const orderSearch = useOrderSearch();
     const { formatCurrency } = useLocalFormat();
     const { data, isLoading, error } = useQuery({
         queryKey: ['seller-orders', orderId],
@@ -46,6 +48,7 @@ export function SellerOrdersCard({ orderId }: Readonly<SellerOrdersCardProps>) {
                             <DetailPageButton
                                 label={sellerOrder.code}
                                 href={`/orders/${orderId}/seller-orders/${sellerOrder.id}`}
+                                search={orderSearch}
                             />
                             <div className="text-sm font-medium">
                                 {formatCurrency(sellerOrder.totalWithTax, sellerOrder.currencyCode)}

@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
     // The scope which the route loader gives the page, and the scope the page works in
     loaderScope: undefined as object | undefined,
     pageScope: undefined as object | undefined,
+    // The page's scope, as useLocalScope gives it inside the page
+    localScope: undefined as object | undefined,
     query: vi.fn(),
     // The order query of the order routes
     orderQuery: vi.fn(),
@@ -45,6 +47,7 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
 // The Lingui macros compile to this module
 vi.mock('@lingui/react', () => ({ Trans: () => null, useLingui: () => ({ _: () => '' }) }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: mocks.query } }));
+vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: () => mocks.localScope }));
 vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal => ({
     ...(await importOriginal()),
     LocalScopeProvider: ({ scope, children }: { scope?: object; children: ReactNode }) => {
@@ -186,6 +189,7 @@ describe('ModifyOrderPage', () => {
         mocks.entities = {};
         mocks.loaderScope = undefined;
         mocks.pageScope = undefined;
+        mocks.localScope = undefined;
         vi.clearAllMocks();
     });
 
@@ -493,6 +497,24 @@ describe('ModifyOrderPage', () => {
             // The saved changes are not offered again
             expect(previewButton().disabled).toBe(true);
             expect(mocks.transition.selectNextState).not.toHaveBeenCalled();
+        });
+
+        // OSS-2005
+        it("leaves for the order in the page's Store", async () => {
+            mocks.localScope = { scope: { kind: 'STORE', storeId: '2' } };
+            await refetch(orderA(1));
+            adjustShirt(12);
+            openPreview();
+            const input = mocks.previewDialogProps.modifyOrderInput;
+            mocks.transition.transitionToState.mockResolvedValue(undefined);
+
+            await act(() => mocks.previewDialogProps.onResolve(savedAs(input)));
+
+            expect(mocks.navigate).toHaveBeenCalledWith({
+                to: '/orders/$id',
+                params: { id: 'A' },
+                search: { store: '2' },
+            });
         });
 
         describe('leaving for the order through the order routes', () => {
