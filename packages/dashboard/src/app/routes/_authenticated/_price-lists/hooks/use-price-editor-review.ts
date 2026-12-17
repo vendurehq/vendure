@@ -112,6 +112,10 @@ export function usePriceEditorReview({
     const failed = new Map<string, NotChecked>();
     requests.forEach((request, index) => {
         const query = previewQueries[index];
+        // A check that is running counts as not checked yet, also when it has earlier results.
+        if (query.isFetching) {
+            return;
+        }
         for (const result of query.data ?? []) {
             results.set(
                 rowKey({
@@ -148,7 +152,10 @@ export function usePriceEditorReview({
         counts: reviewCounts(plan.rows, results),
         /** Every check has returned or failed. */
         settled: open && rows.every(row => row.notChecked !== 'loading'),
-        requests: { done: previewQueries.filter(query => !query.isPending).length, total: requests.length },
+        requests: {
+            done: previewQueries.filter(query => !query.isPending && !query.isFetching).length,
+            total: requests.length,
+        },
         retry: retryable.length ? () => retryable.forEach(query => void query.refetch()) : undefined,
     };
 }

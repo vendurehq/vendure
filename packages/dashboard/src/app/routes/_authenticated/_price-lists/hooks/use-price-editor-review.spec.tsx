@@ -265,4 +265,35 @@ describe('usePriceEditorReview()', () => {
         expect(result.settled).toBe(false);
         expect(previews()).toHaveLength(2);
     });
+
+    // #6459 review — earlier results are not enough to save on: the checks run again first
+    it('holds Save while the checks run again after the review reopens', async () => {
+        answer({});
+        await render();
+        await settle();
+        expect(result.settled).toBe(true);
+        await render(false);
+        const answered = query.getMockImplementation()!;
+        let release!: () => void;
+        const held = new Promise<void>(resolve => (release = resolve));
+        query.mockImplementation(async (document: unknown, variables: never) => {
+            if (document === priceEditorPreviewDocument) {
+                await held;
+            }
+            return answered(document, variables);
+        });
+
+        await render();
+
+        const cached = queryClient.getQueryCache().findAll({ queryKey: ['priceEditorReview'] });
+        expect(cached.length).toBeGreaterThan(0);
+        expect(cached.every(entry => entry.state.data)).toBe(true);
+        expect(result.settled).toBe(false);
+        expect(result.rows.map(row => row.notChecked)).toEqual(['loading', 'loading']);
+
+        await act(async () => release());
+        await settle();
+        expect(result.settled).toBe(true);
+        expect(previews()).toHaveLength(4);
+    });
 });
