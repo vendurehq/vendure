@@ -215,3 +215,30 @@ test.describe('Markets in the All Stores scope', () => {
         });
     });
 });
+
+// OSS-2005 — an administrator of all Stores picks the Store on the page, whatever the Dashboard's
+// scope, and another Store's Market opens in the global scope
+test.describe('Markets with the Dashboard on a Store', () => {
+    test("should list and open another Store's Markets", async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInStore(page, crudStoreId);
+            await page.goto('/markets');
+            const picker = page.getByTestId('store-picker');
+            // The Dashboard's Store is the default
+            await expect(picker).toContainText(`e2e-markets-crud-${suffix}`, { timeout: 10_000 });
+
+            await picker.click();
+            await page.getByPlaceholder('Search stores...').fill(storeCode);
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await expect(picker).toContainText(storeCode);
+            const row = page.locator('tbody').getByText(storeCode, { exact: true });
+            await expect(row).toBeVisible({ timeout: 10_000 });
+            await saveScreenshot(page, 'oss-2005-3d-markets-global-admin-in-store');
+
+            await row.click();
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+            await expect(page.getByTestId('catalog-item-list-product').getByText('None')).toBeVisible();
+            await expect(page.getByTestId('scope-switcher')).toContainText(`e2e-markets-crud-${suffix}`);
+        });
+    });
+});

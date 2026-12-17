@@ -127,3 +127,38 @@ test.describe('Sales channels in the All Stores scope', () => {
         });
     });
 });
+
+// OSS-2005 — an administrator of all Stores picks the Store on the page, whatever the Dashboard's
+// scope, and another Store's SalesChannel opens in the global scope with that Store's Markets
+test.describe('Sales channels with the Dashboard on a Store', () => {
+    test("should list and open another Store's SalesChannels", async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInStore(page, crudStoreId);
+            await page.goto('/sales-channels');
+            const picker = page.getByTestId('store-picker');
+            // The Dashboard's Store is the default
+            await expect(picker).toContainText(`e2e-sales-channels-crud-${suffix}`, { timeout: 10_000 });
+
+            await picker.click();
+            await page.getByPlaceholder('Search stores...').fill(storeCode);
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await expect(picker).toContainText(storeCode);
+            // The default SalesChannel of a Store has the Store's code
+            const row = page.locator('tbody').getByText(storeCode, { exact: true });
+            await expect(row).toBeVisible({ timeout: 10_000 });
+
+            await row.click();
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+            const dp = new BaseDetailPage(page, {
+                newPath: '/sales-channels/new',
+                pathPrefix: '/sales-channels/',
+                newTitle: 'New sales channel',
+            });
+            await expect(dp.formItem('Default market').getByRole('combobox')).toBeEnabled({
+                timeout: 10_000,
+            });
+            await expect(page.getByText('Could not load market choices')).toHaveCount(0);
+            await saveScreenshot(page, 'oss-2005-3d-sales-channel-global-admin-in-store');
+        });
+    });
+});
