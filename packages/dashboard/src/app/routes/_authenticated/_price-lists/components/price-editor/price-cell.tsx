@@ -118,7 +118,8 @@ export function PriceCellInput({
     type: EntryType;
     list: VariantPriceList;
     label: string;
-    onCommit: (text: string, key: CommitKey) => void;
+    /** Returns true when it moved focus itself, so that Tab does not move it again. */
+    onCommit: (text: string, key: CommitKey) => boolean | void;
     onCancel?: () => void;
     /** Shown as a button in the input when the cell has a stored entry to remove. */
     onRemove?: () => void;
@@ -134,13 +135,19 @@ export function PriceCellInput({
             run();
         }
     };
+    const commit = (key: CommitKey, event?: KeyboardEvent<HTMLInputElement>) =>
+        end(() => {
+            if (onCommit(value, key)) {
+                event?.preventDefault();
+            }
+        });
     const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
         event.stopPropagation();
         if (event.key === 'Enter') {
             event.preventDefault();
-            end(() => onCommit(value, 'Enter'));
+            commit('Enter');
         } else if (event.key === 'Tab') {
-            end(() => onCommit(value, event.shiftKey ? 'ShiftTab' : 'Tab'));
+            commit(event.shiftKey ? 'ShiftTab' : 'Tab', event);
         } else if (event.key === 'Escape' && onCancel) {
             event.preventDefault();
             end(onCancel);
@@ -163,7 +170,7 @@ export function PriceCellInput({
                     const length = event.target.value.length;
                     event.target.setSelectionRange(length, length);
                 }}
-                onBlur={() => end(() => onCommit(value, 'blur'))}
+                onBlur={() => commit('blur')}
             />
             <InputGroupAddon align="inline-end">
                 <InputGroupText>{percent ? '%' : list.currencyCode}</InputGroupText>

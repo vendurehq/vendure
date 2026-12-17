@@ -166,20 +166,22 @@ export function PriceEditorGrid({
         }
     };
 
+    /**
+     * Commits the edit and moves to the next cell. Returns whether it moved: past the end of a row,
+     * Tab keeps its default and leaves the grid from the edited cell.
+     */
     const commit = (variant: PriceEditorVariant, priceColumn: PriceColumn, text: string, key: CommitKey) => {
         if (!edit) {
-            return;
+            return false;
         }
         editing.commit(variant, priceColumn, text);
         setEdit(undefined);
         if (key === 'blur') {
-            return;
+            return false;
         }
-        const next =
-            key === 'Enter' || key === 'Tab' || key === 'ShiftTab'
-                ? afterCommit(key === 'Enter' ? 'Enter' : 'Tab', key === 'ShiftTab', edit, size)
-                : undefined;
+        const next = afterCommit(key === 'Enter' ? 'Enter' : 'Tab', key === 'ShiftTab', edit, size);
         focus(next ?? edit);
+        return next !== undefined;
     };
 
     return (

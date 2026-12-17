@@ -315,6 +315,21 @@ test.describe('price editor', () => {
         await expect(cell(page, 0, 1)).toContainText('20% off');
     });
 
+    // #6458 review — Tab commits an edit and moves to the next cell in the row, Shift+Tab back
+    test('commits with Tab and moves along the row', async ({ page }) => {
+        await openVariants(page, [eurBaseId, contractId]);
+        await cell(page, 2, 0).click();
+        await page.keyboard.type('77');
+        await page.keyboard.press('Tab');
+        await expect(cell(page, 2, 0)).toHaveAttribute('data-draft', 'set');
+        await expect(cell(page, 2, 1)).toBeFocused();
+
+        await page.keyboard.type('5');
+        await page.keyboard.press('Shift+Tab');
+        await expect(cell(page, 2, 1)).toHaveAttribute('data-draft', 'set');
+        await expect(cell(page, 2, 0)).toBeFocused();
+    });
+
     // OSS-2003 — a value that is not a price blocks Save; undo and redo step through the changes
     test('refuses what is not a price, and undoes and redoes a change', async ({ page }) => {
         await openVariants(page, [eurBaseId, contractId]);
