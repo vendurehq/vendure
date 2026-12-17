@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     MAX_PRICE_COLUMNS,
+    MAX_SEARCH_LENGTH,
     MAX_SOURCE_IDS,
     parseIds,
     parseSource,
@@ -77,6 +78,32 @@ describe('validatePriceEditorSearch', () => {
     it('caps the columns', () => {
         const lists = Array.from({ length: 30 }, (_, i) => String(i + 1)).join(',');
         expect(validatePriceEditorSearch({ lists }).lists?.split(',')).toHaveLength(MAX_PRICE_COLUMNS);
+    });
+
+    // OSS-2003 — the filter, the search and the tier view come from the URL, so each is checked
+    it('keeps a known filter and the tier view, and drops anything else', () => {
+        expect(validatePriceEditorSearch({ filter: 'missing', tiers: 'all' })).toMatchObject({
+            filter: 'missing',
+            tiers: 'all',
+        });
+        for (const filter of ['all', 'MISSING', 'toString', 1, ['changed'], { kind: 'errors' }]) {
+            expect(validatePriceEditorSearch({ filter }).filter).toBeUndefined();
+        }
+        expect(validatePriceEditorSearch({ tiers: true }).tiers).toBeUndefined();
+    });
+
+    it('trims and caps the search, and keeps it only for a source that can be searched', () => {
+        const products = 'products:1';
+        expect(validatePriceEditorSearch({ source: products, q: '  jacket  ' }).q).toBe('jacket');
+        expect(validatePriceEditorSearch({ source: 'variants:1', q: 1234 }).q).toBe('1234');
+        expect(validatePriceEditorSearch({ source: products, q: '   ' }).q).toBeUndefined();
+        expect(validatePriceEditorSearch({ source: products, q: { $ne: '' } }).q).toBeUndefined();
+        expect(validatePriceEditorSearch({ source: products, q: 'x'.repeat(500) }).q).toHaveLength(
+            MAX_SEARCH_LENGTH,
+        );
+        expect(validatePriceEditorSearch({ source: 'list:1', q: 'jacket' }).q).toBeUndefined();
+        expect(validatePriceEditorSearch({ source: 'missing:1', q: 'jacket' }).q).toBeUndefined();
+        expect(validatePriceEditorSearch({ q: 'jacket' }).q).toBeUndefined();
     });
 });
 
