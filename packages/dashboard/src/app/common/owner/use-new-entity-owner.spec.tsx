@@ -108,6 +108,35 @@ describe('useNewEntityOwner()', () => {
         owner.unmount();
     });
 
+    it('defaults to the Store of the link, such as the Store a list was filtered by', () => {
+        const owner = renderOwner(true, '3');
+        expect(owner.current()).toMatchObject({
+            owner: { kind: 'STORE', storeId: '3' },
+            isComplete: true,
+            pageScope: { kind: 'STORE', storeId: '3' },
+            createdSearch: { store: '3' },
+        });
+        owner.unmount();
+    });
+
+    it('asks for the Store when the link names an owner the record cannot have', () => {
+        const owner = renderOwner(true, 'all');
+        expect(owner.current()).toMatchObject({ owner: { kind: 'STORE' }, isComplete: false });
+        owner.unmount();
+    });
+
+    it('opens the record of an administrator who cannot pick the owner in the Store of the link', () => {
+        mocks.canUseGlobal = false;
+        const owner = renderOwner(true, '3');
+        expect(owner.current()).toMatchObject({
+            canPickOwner: false,
+            pageScope: { kind: 'STORE', storeId: '3' },
+            ownerInput: undefined,
+            createdSearch: { store: '3' },
+        });
+        owner.unmount();
+    });
+
     it.each([
         ['3', { kind: 'STORE', storeId: '3' }],
         ['all', { kind: 'GLOBAL' }],

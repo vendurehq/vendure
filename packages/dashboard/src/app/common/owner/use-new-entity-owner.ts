@@ -10,7 +10,12 @@ import {
 } from '../../routes/_authenticated/_roles/utils/role-owner.js';
 import { getStoreSearch, getStoreSearchScope } from '../store-search.js';
 
-import { getDefaultNewOwner, getNewOwnerPageScope, toOwnerInput } from './new-entity-owner.js';
+import {
+    getDefaultNewOwner,
+    getNewOwnerPageScope,
+    ownerFromStoreSearch,
+    toOwnerInput,
+} from './new-entity-owner.js';
 
 /**
  * The owner of a new record, such as a Promotion, picked on its page. Only an administrator with a
@@ -30,15 +35,18 @@ export function useNewEntityOwner({
     /** The owner kinds the record can have. Pass a constant: the default owner is memoized on it. */
     kinds: readonly RoleOwnerKind[];
     isNew: boolean;
-    /** The page's `store` search param. */
+    /**
+     * The page's `store` search param. On a new record's page it is the default owner, such as the
+     * Store a list was filtered by.
+     */
     store?: string;
 }) {
     const { scope, isGlobal, canUseGlobal, stores } = useScope();
     const onlyStoreId = stores.totalItems === 1 ? stores.items[0]?.id : undefined;
-    const defaultOwner = useMemo(
-        () => getDefaultNewOwner(kinds, ownerFromActiveScope(scope, isGlobal), onlyStoreId),
-        [kinds, scope, isGlobal, onlyStoreId],
-    );
+    const defaultOwner = useMemo(() => {
+        const linkOwner = isNew ? ownerFromStoreSearch(store) : undefined;
+        return getDefaultNewOwner(kinds, linkOwner ?? ownerFromActiveScope(scope, isGlobal), onlyStoreId);
+    }, [kinds, isNew, store, scope, isGlobal, onlyStoreId]);
     const [picked, setPicked] = useState<RoleScope | undefined>();
     const canPickOwner = isNew && canUseGlobal;
     const owner = canPickOwner ? (picked ?? defaultOwner) : undefined;
@@ -62,7 +70,7 @@ export function useNewEntityOwner({
          * The search params of the created record's page: the scope it was created in, so that the
          * page reads it there, also when the Dashboard's scope can't see it.
          */
-        createdSearch: canPickOwner && pageScope ? { store: getStoreSearch(pageScope) } : undefined,
+        createdSearch: isNew && pageScope ? { store: getStoreSearch(pageScope) } : undefined,
     };
 }
 
