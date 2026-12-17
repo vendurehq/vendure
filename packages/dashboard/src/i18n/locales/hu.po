@@ -1876,8 +1876,8 @@ msgid "Failed to create product"
 msgstr "Termék létrehozása sikertelen"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Adminisztráció"
+#~ msgid "Administration"
+#~ msgstr "Adminisztráció"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -5846,6 +5846,7 @@ msgstr "A globális nézet sikeresen átnevezve"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Vissza"
 
@@ -7394,6 +7395,11 @@ msgstr "Csak a listázott globális termékek és gyűjtemények szerepelnek. Az
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Nincsenek megjeleníthető widgetek. Használja az „Elrendezés szerkesztése\" lehetőséget widgetek hozzáadásához."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Továbbiak"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7556,7 +7562,7 @@ msgstr "Nincs találat."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
-msgstr ""
+msgstr "Áruház"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8275,6 +8281,11 @@ msgstr "Fizetés teljesítve"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Kiszállítva"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Szervezet"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -9709,6 +9720,11 @@ msgid "Sellers"
 msgstr "Eladók"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Értékesítés"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Beállítások"
@@ -9896,6 +9912,11 @@ msgstr "Minden widget el van rejtve. Használja a „Widget hozzáadása\" gombo
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Raktárhelyek"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Áruház"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10375,6 +10396,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Opció hozzáadása"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, vissza"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

@@ -1858,8 +1858,8 @@ msgid "Failed to create product"
 msgstr "Mahsulotni yaratib bo'lmadi"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "Boshqaruv"
+#~ msgid "Administration"
+#~ msgstr "Boshqaruv"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -5791,6 +5791,7 @@ msgstr "Global koʻrinish nomi oʻzgartirildi"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "Orqaga"
 
@@ -7327,6 +7328,11 @@ msgstr "Faqat ro'yxatga kiritilgan global mahsulotlar va to'plamlar kiritiladi. 
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Ko'rsatiladigan vidjetlar yo'q. Vidjet qo'shish uchun \"Tartibni tahrirlash\" dan foydalaning."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "Yana"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7489,7 +7495,7 @@ msgstr "Natija topilmadi."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
-msgstr ""
+msgstr "Doʻkon"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8196,6 +8202,11 @@ msgstr "To'lov yakunlangan"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Jo'natilgan"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "Tashkilot"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -9609,6 +9620,11 @@ msgid "Sellers"
 msgstr "Sotuvchilar"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "Savdo"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "Sozlamalar"
@@ -9790,6 +9806,11 @@ msgstr "Barcha vidjetlar yashirilgan. Ularni qaytarish uchun \"Vidjet qo'shish\"
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "Zaxira joylashuvlari"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "Doʻkon"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10257,6 +10278,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "Variant qo'shish"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, orqaga"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

@@ -1876,8 +1876,8 @@ msgid "Failed to create product"
 msgstr "יצירת המוצר נכשלה"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "ניהול"
+#~ msgid "Administration"
+#~ msgstr "ניהול"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -5856,6 +5856,7 @@ msgstr "שם התצוגה הגלובלית שונה בהצלחה"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "חזרה"
 
@@ -7404,6 +7405,11 @@ msgstr "רק מוצרים ואוספים גלובליים שנוספו לרשי�
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "אין ווידג'טים להצגה. השתמש ב\"עריכת פריסה\" כדי להוסיף ווידג'טים."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "עוד"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7566,7 +7572,7 @@ msgstr "לא נמצאו תוצאות."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
-msgstr ""
+msgstr "חנות"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8285,6 +8291,11 @@ msgstr "התשלום סולק"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "נשלח"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "ארגון"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -9719,6 +9730,11 @@ msgid "Sellers"
 msgstr "מוכרים"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "מכירות"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "הגדרות"
@@ -9906,6 +9922,11 @@ msgstr "כל הווידג'טים מוסתרים. השתמש בכפתור \"הו�
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "מיקומי מלאי"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "חנות"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10385,6 +10406,10 @@ msgstr "ישראל ישראלי"
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "הוסף אפשרות"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, חזרה"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

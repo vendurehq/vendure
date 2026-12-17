@@ -1870,8 +1870,8 @@ msgid "Failed to create product"
 msgstr "상품 생성 실패"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "관리"
+#~ msgid "Administration"
+#~ msgstr "관리"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -5840,6 +5840,7 @@ msgstr "전역 뷰 이름이 변경되었습니다"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "뒤로"
 
@@ -7385,6 +7386,11 @@ msgstr "등록된 글로벌 상품과 컬렉션만 포함됩니다. 새로 가�
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr ""
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "더 보기"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7544,7 +7550,7 @@ msgstr "검색 결과가 없습니다."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
-msgstr ""
+msgstr "스토어"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8257,6 +8263,11 @@ msgstr "결제 완료"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "배송됨"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "조직"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -9688,6 +9699,11 @@ msgid "Sellers"
 msgstr "판매자"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "판매"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "설정"
@@ -9872,6 +9888,11 @@ msgstr ""
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "재고 위치"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "스토어"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10336,6 +10357,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "옵션 추가"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}, 뒤로"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

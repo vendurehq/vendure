@@ -1876,8 +1876,8 @@ msgid "Failed to create product"
 msgstr "创建商品失败"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "管理"
+#~ msgid "Administration"
+#~ msgstr "管理"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -5856,6 +5856,7 @@ msgstr "全局视图已成功重命名"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "返回"
 
@@ -7404,6 +7405,11 @@ msgstr "仅包含已上架的全局商品和集合。新导入的商品也需要
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "没有可显示的小部件。请使用“编辑布局”添加小部件。"
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "更多"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7566,7 +7572,7 @@ msgstr "未找到结果。"
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
-msgstr ""
+msgstr "店铺"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8285,6 +8291,11 @@ msgstr "支付已完成"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "已发货"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "组织"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -9719,6 +9730,11 @@ msgid "Sellers"
 msgstr "卖家"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "销售"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "设置"
@@ -9906,6 +9922,11 @@ msgstr "所有小部件均已隐藏。请使用“添加小部件”按钮将其
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "库存位置"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "店铺"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10385,6 +10406,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "添加选项"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}，返回"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"

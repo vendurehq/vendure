@@ -1876,8 +1876,8 @@ msgid "Failed to create product"
 msgstr "ایجاد محصول ناموفق بود"
 
 #: src/lib/components/layout/nav-main.tsx
-msgid "Administration"
-msgstr "مدیریت"
+#~ msgid "Administration"
+#~ msgstr "مدیریت"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -5856,6 +5856,7 @@ msgstr "نام نمای عمومی با موفقیت تغییر کرد"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/layout/nav-main.tsx
 msgid "Back"
 msgstr "بازگشت"
 
@@ -7404,6 +7405,11 @@ msgstr "فقط محصولات و مجموعه‌های سراسری فهرست�
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "ابزارکی برای نمایش وجود ندارد. برای افزودن ابزارک‌ها از «ویرایش چیدمان» استفاده کنید."
 
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "More"
+msgstr "بیشتر"
+
 #. placeholder {0}: formatNumber(row.original.productVariantCount as number)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
@@ -7566,7 +7572,7 @@ msgstr "نتیجه‌ای یافت نشد."
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
-msgstr ""
+msgstr "فروشگاه"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -8285,6 +8291,11 @@ msgstr "پرداخت تسویه شده"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "ارسال شده"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Organization"
+msgstr "سازمان"
 
 #: src/lib/providers/format-messages.ts
 msgid "pagination"
@@ -9719,6 +9730,11 @@ msgid "Sellers"
 msgstr "فروشندگان"
 
 #. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Selling"
+msgstr "فروش"
+
+#. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Settings"
 msgstr "تنظیمات"
@@ -9906,6 +9922,11 @@ msgstr "همه ابزارک‌ها پنهان هستند. برای بازگرد�
 #: src/lib/framework/defaults.ts
 msgid "Stock Locations"
 msgstr "محل‌های انبار"
+
+#. js-lingui-explicit-id
+#: src/lib/components/layout/settings-level.ts
+msgid "Store"
+msgstr "فروشگاه"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -10385,6 +10406,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Add Option"
 msgstr "افزودن گزینه"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "{title}, back"
+msgstr "{title}، بازگشت"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Save option group"
