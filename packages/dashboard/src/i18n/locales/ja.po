@@ -4722,6 +4722,11 @@ msgstr "再試行"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "販売チャネル"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "販売者"
 
@@ -4764,6 +4769,11 @@ msgstr "状態"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "在庫レベル"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts

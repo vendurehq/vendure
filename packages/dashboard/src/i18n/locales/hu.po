@@ -4715,6 +4715,11 @@ msgstr "Újrapróbálkozások"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "Értékesítési csatorna"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "Eladó"
 
@@ -4757,6 +4762,11 @@ msgstr "Állapot"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "Készletszintek"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts

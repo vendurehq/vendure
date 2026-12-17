@@ -4718,6 +4718,11 @@ msgstr "Nieuwe pogingen"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "Verkoopkanaal"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "Verkoper"
 
@@ -4760,6 +4765,11 @@ msgstr "Status"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "Voorraadniveaus"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts

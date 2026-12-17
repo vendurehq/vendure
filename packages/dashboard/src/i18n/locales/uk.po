@@ -4722,6 +4722,11 @@ msgstr "Повторні спроби"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "Канал продажів"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "Продавець"
 
@@ -4764,6 +4769,11 @@ msgstr "Стан"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "Рівні запасів"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts

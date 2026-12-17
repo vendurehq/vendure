@@ -4722,6 +4722,11 @@ msgstr "Ponavljanja"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "Prodajni kanal"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "Prodavač"
 
@@ -4764,6 +4769,11 @@ msgstr "Stanje"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "Razine zaliha"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts

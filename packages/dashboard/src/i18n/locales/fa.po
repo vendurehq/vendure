@@ -4722,6 +4722,11 @@ msgstr "تلاش‌های مجدد"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "کانال فروش"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "فروشنده"
 
@@ -4764,6 +4769,11 @@ msgstr "وضعیت"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "سطوح موجودی"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts

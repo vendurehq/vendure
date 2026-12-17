@@ -4737,6 +4737,11 @@ msgstr "Опити"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "Канал за продажби"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "Продавач"
 
@@ -4779,6 +4784,11 @@ msgstr "Състояние"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "Нива на наличност"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts

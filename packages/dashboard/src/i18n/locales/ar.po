@@ -4722,6 +4722,11 @@ msgstr "إعادة المحاولة"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "قناة المبيعات"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "البائع"
 
@@ -4764,6 +4769,11 @@ msgstr "الحالة"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "مستويات المخزون"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
