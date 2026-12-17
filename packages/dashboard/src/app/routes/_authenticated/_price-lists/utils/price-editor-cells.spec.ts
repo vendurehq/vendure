@@ -11,6 +11,7 @@ import {
     missingSourceColumns,
     priceCell,
     reachLabel,
+    tierCell,
     storedEntry,
     withDrafts,
     type EditorEntry,
@@ -227,11 +228,54 @@ describe('priceCell', () => {
     });
 });
 
+describe('tierCell', () => {
+    const baseReach = columnReach(base, stores, false);
+    const ten = entry('eu-base', 900, { id: 'ten', minQuantity: 10 });
+    const one = entry('eu-base', 1000, { id: 'one' });
+
+    it("shows the list's own entry at the tier's minimum quantity", () => {
+        expect(tierCell(variant([one, ten]), base, baseReach, 10)).toEqual({
+            kind: 'price',
+            entry: ten,
+            amount: 900,
+        });
+        const discount = entry('at', null, { type: 'PERCENTAGE_DISCOUNT', percentage: 5, minQuantity: 5 });
+        expect(tierCell(variant([discount]), austria, columnReach(austria, stores, false), 5)).toMatchObject({
+            kind: 'percentage',
+            percentage: 5,
+        });
+    });
+
+    // OSS-2003 — buyers who order 50 get the list's tier from 10, not its price at quantity 1
+    it('shows the nearest tier below a tier without its own entry', () => {
+        expect(tierCell(variant([one, ten]), base, baseReach, 50)).toEqual({ kind: 'lowerTier', entry: ten });
+        expect(tierCell(variant([one, ten]), base, baseReach, 5)).toEqual({ kind: 'lowerTier', entry: one });
+        // An entry without a value is no tier
+        const empty = entry('eu-base', null, { minQuantity: 20 });
+        expect(tierCell(variant([one, empty]), base, baseReach, 20)).toEqual({
+            kind: 'lowerTier',
+            entry: one,
+        });
+    });
+
+    it('shows the list-wide adjustment, else not set, without a tier at or below it', () => {
+        const saleReach = columnReach(sale, stores, false);
+        expect(tierCell(variant([]), sale, saleReach, 10)).toEqual({ kind: 'listWide', percentage: 10 });
+        expect(tierCell(variant([ten]), base, baseReach, 5).kind).toBe('notSet');
+        expect(tierCell(variant([entry('shared', 1000)]), base, baseReach, 10).kind).toBe('notSet');
+    });
+
+    it('says not listed when no Store the list reaches lists the variant', () => {
+        expect(tierCell(variant([], ['fr']), base, baseReach, 10).kind).toBe('notListed');
+        expect(tierCell(variant([ten], ['fr']), base, baseReach, 10).kind).toBe('price');
+    });
+});
+
 describe('columnCells', () => {
     const baseReach = columnReach(base, stores, false);
     const rows = [
-        { ...variant([entry('eu-base', 1200)]), overflow: false },
-        { ...variant([]), id: 'big', overflow: true },
+        { key: 'v1:1', minQuantity: 1, variant: { ...variant([entry('eu-base', 1200)]), overflow: false } },
+        { key: 'big:1', minQuantity: 1, variant: { ...variant([]), id: 'big', overflow: true } },
     ];
 
     it('reads every column when the entries of every list were read', () => {
@@ -251,10 +295,33 @@ describe('columnCells', () => {
         expect([...cells.values()].map(cell => cell.kind)).toEqual(['loading', 'loading']);
     });
 
+    it('shows the cell of each row at its minimum quantity', () => {
+        const tiered = {
+            ...variant([entry('eu-base', 1200), entry('eu-base', 900, { minQuantity: 10 })]),
+            overflow: false,
+        };
+        const cells = columnCells(
+            [
+                { key: 'v1:1', minQuantity: 1, variant: tiered },
+                { key: 'v1:10', minQuantity: 10, variant: tiered },
+                { key: 'v1:50', minQuantity: 50, variant: tiered },
+            ],
+            base,
+            baseReach,
+            [shared],
+            undefined,
+        );
+        expect([...cells.entries()].map(([key, cell]) => [key, cell.kind])).toEqual([
+            ['v1:1', 'price'],
+            ['v1:10', 'price'],
+            ['v1:50', 'lowerTier'],
+        ]);
+    });
+
     it('shows no price of a variant with more entries than the editor reads', () => {
         const cells = columnCells(rows, base, baseReach, [shared], new Set(['eu-base', 'shared']));
-        expect(cells.get(rows[0].id)?.kind).toBe('price');
-        expect(cells.get('big')?.kind).toBe('overflow');
+        expect(cells.get('v1:1')?.kind).toBe('price');
+        expect(cells.get('big:1')?.kind).toBe('overflow');
     });
 });
 

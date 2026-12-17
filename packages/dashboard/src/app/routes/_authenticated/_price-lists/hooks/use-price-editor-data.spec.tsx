@@ -24,6 +24,7 @@ import {
 import { priceListDetailDocument, priceListListDocument } from '../price-lists.graphql.js';
 import { columnCells, columnReach } from '../utils/price-editor-cells.js';
 import type { PriceEditorSource } from '../utils/price-editor-search.js';
+import { rowKey } from '../utils/price-editor-tiers.js';
 
 import { usePriceEditorData } from './use-price-editor-data.js';
 import type { VariantPriceList } from './use-variant-price-lists.js';
@@ -170,7 +171,10 @@ function deferred<T>() {
 /** The cell of a variant in a column, as the editor computes it from the hook's data. */
 function cell(data: Data, column: VariantPriceList, variantId: string) {
     const reach = columnReach(column, data.stores, data.global);
-    return columnCells(data.variants, column, reach, data.sharedDefaults, data.loadedListIds).get(variantId);
+    const rows = data.variants.map(variant => ({ key: rowKey(variant.id, 1), minQuantity: 1, variant }));
+    return columnCells(rows, column, reach, data.sharedDefaults, data.loadedListIds).get(
+        rowKey(variantId, 1),
+    );
 }
 
 function Harness({
