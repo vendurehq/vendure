@@ -178,6 +178,24 @@ describe('LocalScopeProvider', () => {
         expect(seen?.scope.market?.code).toBe('default-1');
     });
 
+    it('sends a Seller in a Store with both headers', async () => {
+        const { sellerHeaderKey } = uiConfig.api;
+        outer.coverage = { global: false, storeIds: [], sellerIds: ['5'] };
+        await render({ scope: { kind: 'SELLER', sellerId: '5', storeId: '1' } });
+
+        expect(apiQueryMock).toHaveBeenCalledWith(
+            expect.anything(),
+            {},
+            {
+                [sellerHeaderKey]: '5',
+                [storeHeaderKey]: '1',
+            },
+        );
+        expect(seen?.local?.isCovered).toBe(true);
+        expect(seen?.scope.store?.id).toBe('1');
+        expect(seen?.scope.isGlobal).toBe(false);
+    });
+
     it('sends a global page scope without the scope headers', async () => {
         outer.coverage = { global: true, storeIds: [], sellerIds: [] };
         await render({ scope: { kind: 'GLOBAL' } });
