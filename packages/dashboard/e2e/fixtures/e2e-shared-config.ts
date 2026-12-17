@@ -6,6 +6,7 @@ import {
     CustomFields,
     dummyPaymentHandler,
     LanguageCode,
+    PaymentMethodEligibilityChecker,
     RefundDestinationStrategy,
     RequestContext,
     ShippingCalculator,
@@ -243,6 +244,19 @@ export const e2eCustomFields: CustomFields = {
 };
 
 export const e2ePaymentMethodHandlers = [dummyPaymentHandler];
+
+/**
+ * An eligibility checker with no arguments, so a test can select it without filling in a form. The
+ * core default list of payment eligibility checkers is empty.
+ */
+export const e2ePaymentMethodEligibilityCheckers = [
+    new PaymentMethodEligibilityChecker({
+        code: 'e2e-always-eligible',
+        description: [{ languageCode: LanguageCode.en, value: 'Always eligible' }],
+        args: {},
+        check: () => true,
+    }),
+];
 
 /**
  * A refund destination which always succeeds, used to exercise the non-default destination

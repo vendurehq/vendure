@@ -25,6 +25,7 @@ import { VENDURE_PORT } from './constants.js';
 import {
     e2eCollectionFilters,
     e2eCustomFields,
+    e2ePaymentMethodEligibilityCheckers,
     e2ePaymentMethodHandlers,
     e2eRefundDestinations,
     e2eShippingCalculators,
@@ -126,6 +127,7 @@ export default async function globalSetup() {
         },
         paymentOptions: {
             paymentMethodHandlers: e2ePaymentMethodHandlers,
+            paymentMethodEligibilityCheckers: e2ePaymentMethodEligibilityCheckers,
             refundDestinations: e2eRefundDestinations,
         },
         // Default test strategy emits a non-parseable URL that crashes VendureImage.
