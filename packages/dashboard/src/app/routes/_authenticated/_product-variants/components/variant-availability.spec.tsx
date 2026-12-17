@@ -1,6 +1,6 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -116,7 +116,10 @@ describe('VariantAvailability', () => {
         container = document.createElement('div');
         document.body.append(container);
         root = createRoot(container);
-        client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        // As in the app, which keeps the previous data of a query by default.
+        client = new QueryClient({
+            defaultOptions: { queries: { retry: false, placeholderData: keepPreviousData } },
+        });
         query.mockImplementation(async (document: unknown, variables: Record<string, any>) => {
             if (document === variantAvailabilityStoresDocument) {
                 return { productVariantStoreListings: { totalItems: listings.length, items: listings } };
@@ -204,9 +207,9 @@ describe('VariantAvailability', () => {
         await render();
         await waitFor(() => expect(row('availability-row-europe-switzerland')).toBeTruthy());
         expect(row('availability-row-europe-switzerland').textContent).toContain(
-            'There is no price in CHF, the currency of this Market.',
+            'The variant has a price in this Store, but not in the currency of this Market.',
         );
-        expect(link('availability-row-europe-switzerland', 'Add a price').getAttribute('href')).toBe(
+        expect(link('availability-row-europe-switzerland', 'Add a price in CHF').getAttribute('href')).toBe(
             '/product-variants/v1#variant-prices',
         );
     });
@@ -215,6 +218,10 @@ describe('VariantAvailability', () => {
         await render();
         await waitFor(() => expect(row('availability-row-europe-austria')).toBeTruthy());
         expect(row('availability-row-europe-austria').dataset.outcome).toBe('MARKET_EXCLUDED');
+        // The same sentence as the purchasable status of the variant list.
+        expect(row('availability-row-europe-austria').textContent).toContain(
+            'This Market excludes the variant or its product.',
+        );
         expect(link('availability-row-europe-austria', 'Open the Market').getAttribute('href')).toBe(
             '/markets/at?variantId=v1',
         );
@@ -227,6 +234,104 @@ describe('VariantAvailability', () => {
         expect(link('availability-row-europe-uk', 'Open the Store').getAttribute('href')).toBe(
             '/stores/eu?variantId=v1',
         );
+    });
+
+    it('gives each row of a Market whose sales channels disagree a test id of its own', async () => {
+        const answer = query.getMockImplementation()!;
+        query.mockImplementation(async (document: unknown, variables: Record<string, any>) => {
+            if (document === variantAvailabilityStoreDocument && variables.id === 'eu') {
+                const allowsFrance = { allowedMarkets: [{ id: 'fr', code: 'fr' }] };
+                return {
+                    store: {
+                        ...(details.eu as object),
+                        markets: { totalItems: 1, items: [market('fr', 'france', 'EUR')] },
+                        salesChannels: {
+                            totalItems: 2,
+                            items: [
+                                { ...web, ...allowsFrance },
+                                { id: 'app', code: 'app', isDefault: false, ...allowsFrance },
+                            ],
+                        },
+                    },
+                };
+            }
+            if (
+                document === variantAvailabilityPreviewDocument &&
+                variables.input.selections[0].storeId === 'eu'
+            ) {
+                return {
+                    previewBuyerPrices: [
+                        preview('fr', { status: 'PRICED', isPurchasable: true }),
+                        {
+                            marketId: 'fr',
+                            salesChannelId: 'app',
+                            current: {
+                                status: 'PRICED',
+                                isPurchasable: false,
+                                reason: 'NOT_IN_SALES_CHANNEL',
+                            },
+                        },
+                    ],
+                };
+            }
+            return answer(document, variables);
+        });
+        await render();
+        await waitFor(() => expect(row('availability-row-europe-france-web')).toBeTruthy());
+        expect(row('availability-row-europe-france-web').dataset.outcome).toBe('purchasable');
+        expect(row('availability-row-europe-france-app').dataset.outcome).toBe('NOT_IN_SALES_CHANNEL');
+    });
+
+    it('gives the row of a Store without a Market a test id no Market can take', async () => {
+        const answer = query.getMockImplementation()!;
+        query.mockImplementation(async (document: unknown, variables: Record<string, any>) =>
+            document === variantAvailabilityStoreDocument && variables.id === 'eu'
+                ? { store: { ...(details.eu as object), markets: { totalItems: 0, items: [] } } }
+                : answer(document, variables),
+        );
+        await render();
+        await waitFor(() => expect(row('availability-no-market-europe').dataset.outcome).toBe('no-market'));
+    });
+
+    it('previews at most 50 Market and sales channel pairs of a Store, and says how many Markets it checked', async () => {
+        const answer = query.getMockImplementation()!;
+        const codes = ['a', 'b', 'c', 'd', 'e', 'f'];
+        query.mockImplementation(async (document: unknown, variables: Record<string, any>) => {
+            if (document === variantAvailabilityStoreDocument && variables.id === 'eu') {
+                return {
+                    store: {
+                        id: 'eu',
+                        markets: { totalItems: 6, items: codes.map(code => market(code, code, 'EUR')) },
+                        salesChannels: {
+                            totalItems: 10,
+                            items: Array.from({ length: 10 }, (_, i) => ({
+                                id: `c${i}`,
+                                code: `c${i}`,
+                                isDefault: i === 0,
+                                allowedMarkets: codes.map(code => ({ id: code, code })),
+                            })),
+                        },
+                    },
+                };
+            }
+            if (
+                document === variantAvailabilityPreviewDocument &&
+                variables.input.selections[0].storeId === 'eu'
+            ) {
+                return { previewBuyerPrices: [] };
+            }
+            return answer(document, variables);
+        });
+        listings = [{ status: 'LISTED', store: { id: 'eu', code: 'europe' } }];
+        await render();
+        await waitFor(() => expect(row('availability-more-europe')).toBeTruthy());
+        const requests = calls(variantAvailabilityPreviewDocument);
+        expect(requests).toHaveLength(5);
+        expect(requests.flatMap(([, variables]) => variables.input.selections)).toHaveLength(50);
+        expect(row('availability-more-europe').textContent).toBe(
+            'Checked 5 of 6 Markets. Open the Store to see the rest.',
+        );
+        expect(screen.queryByTestId('availability-row-europe-f')).toBeNull();
     });
 
     it('names the Stores without the variant in one row, and checks none of them', async () => {
@@ -302,7 +407,7 @@ describe('VariantAvailability', () => {
         expect(query).not.toHaveBeenCalled();
     });
 
-    // NGL-1: a role that can read the variant still sees whether it sells in the active Store
+    // A role that can read the variant still sees whether it sells in the active Store
     it('shows the answer for the active Store when the role cannot run the check', async () => {
         Object.assign(role, { permissions: false, scope: 'STORE' });
         await render({ purchasable: { isPurchasable: false, reason: 'PRICE_MISSING' } });
@@ -316,7 +421,7 @@ describe('VariantAvailability', () => {
         expect(query).not.toHaveBeenCalled();
     });
 
-    // NGL-2: the Seller scope is the cause, not the role
+    // The Seller scope is the cause, not the role
     it('asks for a Store in a Seller scope, and nothing of the server', async () => {
         role.scope = 'SELLER';
         await render();
@@ -328,7 +433,7 @@ describe('VariantAvailability', () => {
         expect(query).not.toHaveBeenCalled();
     });
 
-    // NGL-3: an answer the server did not give blames no cause
+    // An answer the server did not give blames no cause
     it('says which unknown answers come from the price calculation', async () => {
         const answer = query.getMockImplementation()!;
         query.mockImplementation(async (document: unknown, variables: Record<string, any>) => {
@@ -370,7 +475,7 @@ describe('VariantAvailability', () => {
         expect(calls(variantAvailabilityStoreDocument)).toHaveLength(4);
     });
 
-    // NGL-2: a check that was running when the save landed may have read the variant before it
+    // A check that was running when the save landed may have read the variant before it
     it('checks a Store again when a save lands while its check is still running', async () => {
         const answer = query.getMockImplementation()!;
         let answerFromBeforeTheSave: (value: unknown) => void = () => {};
@@ -409,7 +514,7 @@ describe('VariantAvailability', () => {
         expect(row('availability-row-europe-france').dataset.outcome).toBe('MARKET_EXCLUDED');
     });
 
-    // NGL-1: a sales channel past the loaded page may sell into the Market
+    // A sales channel past the loaded page may sell into the Market
     it('does not claim that no sales channel sells into a Market when it loaded only some', async () => {
         const answer = query.getMockImplementation()!;
         query.mockImplementation((document: unknown, variables: Record<string, any>) => {
@@ -441,6 +546,9 @@ describe('VariantAvailability', () => {
         await render({ variantId: 'v2' });
         await waitFor(() => expect(calls(variantAvailabilityStoresDocument).length).toBe(2));
         expect(screen.queryByTestId('availability-row-europe-france')).toBeNull();
+        // Nor the Stores of the other variant, which the app would keep as a placeholder.
+        expect(screen.queryByTestId('availability-store-europe')).toBeNull();
+        expect(screen.queryByTestId('availability-not-listed')).toBeNull();
     });
 
     it('says when the page holds changes the answers do not include', async () => {

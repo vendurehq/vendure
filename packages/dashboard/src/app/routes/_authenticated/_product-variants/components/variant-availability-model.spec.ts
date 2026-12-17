@@ -133,7 +133,7 @@ describe('availabilityRows', () => {
         ]);
     });
 
-    // NGL-1: a sales channel past the loaded page may sell into the Market, so "no sales channel" would be false
+    // A sales channel past the loaded page may sell into the Market, so "no sales channel" would be false
     it('does not know whether a Market sells when the Store has sales channels it did not load', () => {
         const eu = store({ salesChannels: { items: [channel('web', ['fr'], true)], totalItems: 60 } });
         const rows = availabilityRows(eu, [result('fr', 'web', priced)]);
@@ -185,7 +185,7 @@ describe('availabilityRows', () => {
         expect(rows.map(row => row.outcome.kind)).toEqual(['unknown', 'unknown']);
     });
 
-    // NGL-3: only a result with the UNKNOWN status blames the price calculation
+    // Only a result with the UNKNOWN status blames the price calculation
     it('blames the price calculation only for an UNKNOWN status, and a missing answer for nothing', () => {
         const eu = store({
             markets: { items: [market('fr'), market('ch', 'CHF'), market('at')], totalItems: 3 },

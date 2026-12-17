@@ -8,7 +8,7 @@ import { usePricesRevision } from './use-prices-revision.js';
 
 type Entries = { dataUpdatedAt: number; isFetchedAfterMount: boolean };
 
-// NGL-2: a save restarts the running availability checks, so the first load of the prices must not count as one
+// A save restarts the running availability checks, so the first load of the prices must not count as one
 describe('usePricesRevision', () => {
     let container: HTMLDivElement;
     let root: Root;
