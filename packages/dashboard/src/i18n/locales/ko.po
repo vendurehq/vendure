@@ -12086,6 +12086,10 @@ msgstr "고객을 그룹에 추가하는 데 실패했습니다"
 #~ msgid "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Prices {from}–{to} of {of}"
+msgstr "가격 {from}–{to} / {of}"
+
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "You do not hold every permission of the role here"
 msgstr ""

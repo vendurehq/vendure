@@ -278,6 +278,8 @@ export function usePriceEditorData(
         listHeaders,
         market,
         variants: noRows ? [] : (rows.data?.items ?? []),
+        // A list's variants can only be paged by its entries, so its total counts prices, not variants.
+        pagesByEntry: source?.kind === 'list',
         totalItems: paged
             ? sourcePage.data?.totalItems
             : source?.kind === 'variants'

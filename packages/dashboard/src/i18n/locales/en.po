@@ -12147,6 +12147,10 @@ msgstr "Failed to add customer to group"
 #~ msgid "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 #~ msgstr "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Prices {from}–{to} of {of}"
+msgstr "Prices {from}–{to} of {of}"
+
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "You do not hold every permission of the role here"
 msgstr "You do not hold every permission of the role here"

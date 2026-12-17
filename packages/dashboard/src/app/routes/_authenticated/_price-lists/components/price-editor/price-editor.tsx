@@ -54,6 +54,14 @@ export function PriceEditor({
     const tableRef = useRef<HTMLTableElement>(null);
     const { hidden, showNext } = useHiddenColumns(tableRef, isMobile ? 0 : columns.length);
     const [focused, setFocused] = useState<FocusedCell>();
+    const { t } = useLingui();
+    const { formatNumber } = useLocalFormat();
+    const formatRange = data.pagesByEntry
+        ? ({ start, end, total }: { start: number; end: number; total: number }) => {
+              const [from, to, of] = [start, end, total].map(formatNumber);
+              return t`Prices ${from}–${to} of ${of}`;
+          }
+        : undefined;
 
     return (
         <Card data-testid="price-editor">
@@ -103,13 +111,13 @@ export function PriceEditor({
                     />
                 </CardTable>
             )}
-            <CardFooter className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t">
+            <CardFooter className="flex-col items-stretch gap-2 border-t">
                 {!isMobile && !data.noColumns && variants.length > 0 && <StatusLine focused={focused} />}
                 <TablePagination
-                    className="ms-auto"
                     page={page}
                     pageSize={PRICE_EDITOR_PAGE_SIZE}
                     totalItems={data.totalItems}
+                    formatRange={formatRange}
                     isLoading={data.isFetching}
                     onPageChange={onPageChange}
                 />
