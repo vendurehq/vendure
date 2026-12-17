@@ -8,6 +8,7 @@ import { useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 
+import { OrderStoreLabel } from '../../_orders/components/order-list-cells.js';
 import { customerOrderListDocument } from '../customers.graphql.js';
 
 interface CustomerOrderTableProps {
@@ -26,6 +27,8 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
         <PaginatedListDataTable
             title={title}
             listQuery={customerOrderListDocument}
+            // The customer is a query variable, which the default key leaves out
+            transformQueryKey={key => [...key, customerId]}
             transformVariables={variables => {
                 return {
                     ...variables,
@@ -39,6 +42,8 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
                 type: false,
                 currencyCode: false,
                 total: false,
+                // On a page in one Store, every order is in that Store
+                storeId: false,
             }}
             customizeColumns={{
                 total: {
@@ -69,9 +74,15 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
                     header: () => t`State`,
                     cell: OrderStateCell,
                 },
+                // The link opens the order in its Store, also with the Store column hidden
                 code: {
                     header: () => t`Code`,
+                    meta: { dependencies: ['storeId'] },
                     cell: OrderCodeCell,
+                },
+                storeId: {
+                    cell: ({ row }) =>
+                        row.original.storeId ? <OrderStoreLabel storeId={row.original.storeId} /> : null,
                 },
             }}
             page={page}

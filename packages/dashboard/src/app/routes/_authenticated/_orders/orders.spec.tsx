@@ -73,6 +73,9 @@ vi.mock('@/vdb/hooks/use-dynamic-translations.js', () => ({
     useDynamicTranslations: () => ({ getTranslatedFieldName: (name: string) => name }),
 }));
 
+import { includeOnlySelectedListFields } from '@/vdb/framework/document-introspection/include-only-selected-list-fields.js';
+import { print } from 'graphql';
+
 import { Route } from './orders.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -173,4 +176,21 @@ describe('the order list', () => {
         });
         expect(options.state.columnVisibility.salesChannelId).toBe(false);
     });
+
+    // The Store column is hidden by default, and its visibility is a setting of each administrator
+    it.each(['code', 'customer'])(
+        'reads the Store of each order for its %s link, with the Store column hidden',
+        async column => {
+            await renderPage();
+            const { listQuery, customizeColumns } = mocks.listPage!;
+            const query = includeOnlySelectedListFields(listQuery, [
+                {
+                    name: column,
+                    isCustomField: false,
+                    dependencies: customizeColumns[column].meta?.dependencies,
+                },
+            ]);
+            expect(print(query)).toMatch(/\bstoreId\b/);
+        },
+    );
 });
