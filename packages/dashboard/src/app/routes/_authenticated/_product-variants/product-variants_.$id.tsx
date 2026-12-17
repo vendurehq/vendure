@@ -7,8 +7,6 @@ import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js'
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { NavigationConfirmation } from '@/vdb/components/shared/navigation-confirmation.js';
-import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
-import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
 import { ProductVariantStoreListingsBlock } from '@/vdb/components/shared/store-listings-block.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
@@ -57,7 +55,14 @@ import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-
 
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
+import { usePricesRevision } from './components/use-prices-revision.js';
 import { useVariantPriceEditor } from './components/use-variant-price-editor.js';
+import {
+    VARIANT_PRICES_ANCHOR,
+    VARIANT_STOCK_ANCHOR,
+    VARIANT_STORES_ANCHOR,
+    VariantAvailability,
+} from './components/variant-availability.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';
 import { VariantPriceDetail } from './components/variant-price-detail.js';
 import { VariantPriceLists, VariantPriceListsAnchor } from './components/variant-price-lists.js';
@@ -91,7 +96,7 @@ const pendingSkeleton: DetailPageSkeletonLayout = {
         { column: 'main', blockId: 'price-and-tax', rows: 2, title: true },
         { column: 'main', blockId: 'stock', rows: 4, title: true },
         { column: 'main', blockId: 'variant-stores', content: 'list', rows: 2, title: true },
-        { column: 'side', blockId: 'purchasable', content: 'list', rows: 1, title: true },
+        { column: 'main', blockId: 'variant-availability', content: 'list', rows: 2, title: true },
         { column: 'side', blockId: 'facet-values', content: 'field', title: true },
     ],
 };
@@ -156,10 +161,8 @@ function ProductVariantForm() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { isGlobal, scope, store, market, isLoading: isScopeLoading } = useScope();
+    const { isGlobal, store, market, isLoading: isScopeLoading } = useScope();
     const { markets } = useMarketPicker();
-    // The purchasable status exists per Store (global or Seller without a Store has none)
-    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
     const { hasPermissions } = usePermissions();
     // Inline option creation calls createProductOption, which requires create permissions
     // server-side — gate the create-new path so it fails with a clear message, not a toast.
@@ -184,6 +187,9 @@ function ProductVariantForm() {
 
     const pricesSaved = useRef(false);
     const saving = useRef(false);
+    // Counts the saves of the variant, so the availability card checks it again. Saved prices
+    // count through `pricesRevision`.
+    const [savedRevision, setSavedRevision] = useState(0);
     const { form, submitHandler, entity, isPending, resetForm, refreshEntity } = useDetailPage({
         pageId,
         queryDocument: addCustomFields(productVariantDetailDocument, {
@@ -247,6 +253,7 @@ function ProductVariantForm() {
                     : t`Successfully updated product variant`,
             );
             pricesSaved.current = false;
+            setSavedRevision(revision => revision + 1);
             resetForm();
             if (creatingNewEntity) {
                 navigate({ to: `../${(data as any)?.[0]?.id}`, from: Route.id });
@@ -315,6 +322,7 @@ function ProductVariantForm() {
             taxCategoryId,
         },
     );
+    const pricesRevision = usePricesRevision(priceEditor.context.entries);
     const optionGroups = entity?.product.optionGroups ?? [];
 
     // Seed the per-group free-text values from the variant's currently assigned options
@@ -802,6 +810,7 @@ function ProductVariantForm() {
                 />
 
                 <PageBlock column="main" blockId="price-and-tax" title={<Trans>Price and tax</Trans>}>
+                    <PageAnchor id={VARIANT_PRICES_ANCHOR} />
                     {creatingNewEntity ? (
                         <div>
                             {activePrices.map((price, displayIndex) => {
@@ -906,6 +915,7 @@ function ProductVariantForm() {
                     />
                 )}
                 <PageBlock column="main" blockId="stock" title={<Trans>Stock</Trans>}>
+                    <PageAnchor id={VARIANT_STOCK_ANCHOR} />
                     <DetailFormGrid>
                         <FormFieldWrapper
                             control={form.control}
@@ -1195,6 +1205,7 @@ function ProductVariantForm() {
                 </PageBlock>
                 {entity && (
                     <PageBlock column="main" blockId="variant-stores" title={<Trans>Stores</Trans>}>
+                        <PageAnchor id={VARIANT_STORES_ANCHOR} />
                         <ProductVariantStoreListingsBlock
                             productVariantId={entity.id}
                             isSellerOwned={entity.product.owner?.kind === 'SELLER'}
@@ -1203,14 +1214,23 @@ function ProductVariantForm() {
                 )}
 
                 {entity && (
-                    <PageBlock column="side" blockId="purchasable" title={<Trans>Purchasable</Trans>}>
-                        {hasNoStore ? (
-                            <PickAStorePrompt
-                                message={<Trans>Pick a Store to see whether the variant can be bought</Trans>}
-                            />
-                        ) : (
-                            <PurchasableStatus status={entity.purchasable} />
-                        )}
+                    <PageBlock
+                        column="main"
+                        blockId="variant-availability"
+                        title={<Trans>Availability</Trans>}
+                        description={
+                            <Trans>
+                                Whether a guest can buy this variant in each Market, and what to fix.
+                            </Trans>
+                        }
+                    >
+                        <VariantAvailability
+                            variantId={entity.id}
+                            productId={entity.product.id}
+                            revision={[savedRevision, pricesRevision]}
+                            unsaved={variantDirty || priceEditor.isDirty}
+                            purchasable={entity.purchasable}
+                        />
                     </PageBlock>
                 )}
                 <PageBlock column="side" blockId="facet-values" title={<Trans>Facet values</Trans>}>
@@ -1231,4 +1251,9 @@ function ProductVariantForm() {
             </PageLayout>
         </Page>
     );
+}
+
+// Where a fix link on the availability card lands. It clears the sticky action bar.
+function PageAnchor({ id }: Readonly<{ id: string }>) {
+    return <div id={id} className="scroll-mt-28" />;
 }
