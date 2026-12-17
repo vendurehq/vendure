@@ -3,6 +3,7 @@ import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, within } from '@testing-library/dom';
+import { GraphQLRequestError } from 'awesome-graphql-client';
 import { getOperationAST } from 'graphql';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -49,6 +50,18 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
 }));
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+
+/** The error the GraphQL client throws, which prefixes the server's message with its own text. */
+function apiError(message: string, code: string) {
+    const extensions = { code };
+    return new GraphQLRequestError({
+        query: 'mutation CreateProductVariants { createProductVariants(input: []) { id } }',
+        response: new Response(),
+        message,
+        extensions,
+        fieldErrors: [{ message, locations: [], extensions }],
+    });
+}
 const product = { productId: '1', productName: 'T-shirt' };
 const allStores = { scope: { kind: 'GLOBAL' }, isGlobal: true };
 const vienna = { scope: { kind: 'STORE', storeId: '2' }, isGlobal: false, store: { id: '2' } };
@@ -427,20 +440,12 @@ describe('variant generation field names', () => {
                     ? 'Check the SKU, price and stock, then try again.'
                     : 'Check the SKUs, prices and stock, then try again.';
             await openForm(route);
-            mutate.mockRejectedValueOnce(
-                Object.assign(new Error('The SKU "TEE" is already in use'), {
-                    extensions: { code: 'USER_INPUT_ERROR' },
-                }),
-            );
+            mutate.mockRejectedValueOnce(apiError('The SKU "TEE" is already in use', 'USER_INPUT_ERROR'));
             await submit();
             expect(toast.error).toHaveBeenLastCalledWith(title, {
                 description: 'The SKU "TEE" is already in use',
             });
-            mutate.mockRejectedValueOnce(
-                Object.assign(new Error('Internal error: storeId'), {
-                    extensions: { code: 'INTERNAL_SERVER_ERROR' },
-                }),
-            );
+            mutate.mockRejectedValueOnce(apiError('Internal error: storeId', 'INTERNAL_SERVER_ERROR'));
             await submit();
             expect(toast.error).toHaveBeenLastCalledWith(title, { description: hint });
         },

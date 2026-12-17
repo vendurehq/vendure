@@ -17,5 +17,7 @@ const USER_FACING_ERROR_CODES: ReadonlySet<unknown> = new Set([
 /** The API's message for an error the user can act on. Undefined for any other error. */
 export function getUserFacingErrorMessage(error: unknown) {
     if (!USER_FACING_ERROR_CODES.has(getApiErrorCode(error))) return undefined;
-    return (error as Error).message || undefined;
+    // The client prefixes its own text to `message`, so the server's message is read from the first error.
+    const message = (error as { fieldErrors?: Array<{ message?: unknown }> }).fieldErrors?.[0]?.message;
+    return typeof message === 'string' && message ? message : undefined;
 }

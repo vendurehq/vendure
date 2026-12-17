@@ -1,17 +1,30 @@
+import { GraphQLRequestError } from 'awesome-graphql-client';
 import { describe, expect, it } from 'vitest';
 
 import { getUserFacingErrorMessage } from './api-error.js';
 import { isForbiddenError } from './is-forbidden-error.js';
 
-const apiError = (message: string, code?: string) =>
-    Object.assign(new Error(message), { extensions: code ? { code } : undefined });
+/** The error the GraphQL client throws, which prefixes the server's message with its own text. */
+function apiError(message: string, code?: string) {
+    const extensions = code ? { code } : undefined;
+    return new GraphQLRequestError({
+        query: 'mutation { createProductVariants(input: []) { id } }',
+        response: new Response(),
+        message,
+        extensions,
+        fieldErrors: code ? [{ message, locations: [], extensions }] : undefined,
+    });
+}
 
 describe('getUserFacingErrorMessage', () => {
-    it.each(['USER_INPUT_ERROR', 'FORBIDDEN', 'ENTITY_NOT_FOUND'])('returns the API message for %s', code => {
-        expect(getUserFacingErrorMessage(apiError('The SKU "TEE" is already in use', code))).toBe(
-            'The SKU "TEE" is already in use',
-        );
-    });
+    it.each(['USER_INPUT_ERROR', 'FORBIDDEN', 'ENTITY_NOT_FOUND'])(
+        'returns the server message without the client prefix for %s',
+        code => {
+            const error = apiError('The SKU "TEE" is already in use', code);
+            expect(error.message).toBe('GraphQL Request Error: The SKU "TEE" is already in use');
+            expect(getUserFacingErrorMessage(error)).toBe('The SKU "TEE" is already in use');
+        },
+    );
 
     it.each(['INTERNAL_SERVER_ERROR', 'GRAPHQL_VALIDATION_FAILED', 'BAD_USER_INPUT', 'UNAUTHORIZED'])(
         'returns nothing for %s',
