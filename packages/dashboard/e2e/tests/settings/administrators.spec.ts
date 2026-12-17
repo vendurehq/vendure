@@ -263,7 +263,7 @@ test.describe('Administrators', () => {
             test('an invalid invite link shows the invalid link page', async ({ page }) => {
                 await page.goto('/accept-invite?token=invalid-token');
                 await expect(page.getByText('This invite link is invalid or has expired')).toBeVisible();
-                await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
+                await expect(page.getByRole('link', { name: 'Back to sign in' })).toBeVisible();
                 await expect(page.getByRole('button', { name: /request a new/i })).toHaveCount(0);
             });
 
