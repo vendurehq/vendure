@@ -1,5 +1,7 @@
 import { graphql } from '@/vdb/graphql/graphql.js';
 
+import { buyerPriceResultFragment } from '../../../_product-variants/components/market-price/market-price.graphql.js';
+
 /**
  * The rows of the price editor: the variants with their entries. `$entries` names the lists the
  * editor reads, so a variant with entries in many other lists does not fill its page with them.
@@ -82,3 +84,25 @@ export const validatePriceEditorChangesDocument = graphql(`
         }
     }
 `);
+
+/** What buyers pay now and with the changes, for the selections of one review request. */
+export const priceEditorPreviewDocument = graphql(
+    `
+        query PriceEditorPreview($input: BuyerPricePreviewInput!) {
+            previewBuyerPrices(input: $input) {
+                productVariantId
+                storeId
+                marketId
+                quantity
+                currencyCode
+                current {
+                    ...BuyerPriceResult
+                }
+                proposed {
+                    ...BuyerPriceResult
+                }
+            }
+        }
+    `,
+    [buyerPriceResultFragment],
+);
