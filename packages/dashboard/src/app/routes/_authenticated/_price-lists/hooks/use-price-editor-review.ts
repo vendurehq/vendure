@@ -94,8 +94,6 @@ export function usePriceEditorReview({
             queryKey: ['priceEditorReview', request.input, headers],
             enabled: open,
             retry: false,
-            // The results of other drafts are never shown for these.
-            placeholderData: undefined,
             queryFn: () =>
                 limit(async () => {
                     const { previewBuyerPrices } = await api.query(
