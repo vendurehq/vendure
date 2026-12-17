@@ -138,9 +138,9 @@ test.describe('price editor', () => {
     // OSS-2003 — the missing prices of a Market open in the price editor, with the Store's base list
     test('opens the missing prices of a Market', async ({ page }) => {
         await page.goto(`/markets/${marketId}/missing-prices`);
-        await page.getByRole('link', { name: 'Compare prices' }).click();
+        await page.getByRole('link', { name: 'Edit prices' }).click();
         await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
-        await expect(page.getByRole('heading', { name: 'Compare prices' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Edit prices' })).toBeVisible();
 
         const rows = grid(page).getByRole('row').filter({ hasText: 'Laptop' });
         await expect(rows).toHaveCount(variantIds.length - 1);
@@ -162,7 +162,9 @@ test.describe('price editor', () => {
         await expect(second.nth(0)).toContainText('Missing');
         await expect(second.nth(1)).toContainText('Not set');
 
-        await expect(status(page)).toHaveText('Select a price to see where it comes from.');
+        await expect(status(page)).toHaveText(
+            'Select a price to see where it comes from. Press Enter or type to change it.',
+        );
         await first.nth(0).click();
         await expect(status(page)).toContainText('Stored price, from quantity 1');
         // One tab stop: the arrow keys move between the cells
@@ -264,5 +266,153 @@ test.describe('price editor', () => {
     test('shows no variants for an unknown source', async ({ page }) => {
         await page.goto('/price-lists/edit-prices?source=orders:1');
         await expect(page.getByText('No variants to price')).toBeVisible();
+    });
+
+    // The tests below save prices, so they run after the ones that read the starting prices.
+    const cell = (page: Page, row: number, column: number) =>
+        grid(page).locator(`[data-cell="${row}:${column}"]`);
+    const input = (page: Page) => grid(page).getByRole('textbox');
+    const saveButton = (page: Page) => page.getByRole('button', { name: /^Save \d+ prices?/ });
+
+    // OSS-2003 — type into a cell, or press Enter to change its price; Save writes every change
+    test('edits a price and a discount, and saves them', async ({ page }) => {
+        await openVariants(page, [eurBaseId, contractId]);
+        await expect(page.getByRole('heading', { name: 'Edit prices' })).toBeVisible();
+        await expect(saveButton(page)).toBeDisabled();
+
+        // Typing starts the edit with that character
+        await cell(page, 1, 0).click();
+        await page.keyboard.type('999.5');
+        await expect(input(page)).toHaveValue('999.5');
+        await page.keyboard.press('Enter');
+        await expect(cell(page, 1, 0)).toHaveAttribute('data-draft', 'set');
+        await expect(cell(page, 1, 0)).toContainText('999.50');
+        // Enter moves down a row
+        await expect(cell(page, 2, 0)).toBeFocused();
+
+        // A discount stays a discount
+        await cell(page, 0, 1).click();
+        await page.keyboard.press('Enter');
+        await expect(input(page)).toHaveValue('15');
+        await input(page).fill('20');
+        await page.keyboard.press('Enter');
+        await expect(cell(page, 0, 1)).toContainText('20% off');
+        await cell(page, 0, 1).click();
+        await expect(status(page)).toContainText('Unsaved. Stored now: 15% off.');
+        await saveScreenshot(page, 'price-editor-drafts');
+
+        await expect(saveButton(page)).toHaveText('Save 2 prices');
+        await saveButton(page).click();
+        await expect(page.getByText('Saved 2 prices')).toBeVisible();
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
+        await expect(saveButton(page)).toBeDisabled();
+
+        await page.reload();
+        await expect(cell(page, 1, 0)).toContainText('999.50');
+        await expect(cell(page, 0, 1)).toContainText('20% off');
+    });
+
+    // OSS-2003 — a value that is not a price blocks Save; undo and redo step through the changes
+    test('refuses what is not a price, and undoes and redoes a change', async ({ page }) => {
+        await openVariants(page, [eurBaseId, contractId]);
+        await cell(page, 2, 0).click();
+        await page.keyboard.type('12.345');
+        await page.keyboard.press('Enter');
+        await expect(cell(page, 2, 0)).toHaveAttribute('aria-invalid', 'true');
+        await expect(page.getByText('1 value is not a price')).toBeVisible();
+        await expect(saveButton(page)).toHaveText('Save 1 price');
+        await expect(saveButton(page)).toBeDisabled();
+        await cell(page, 2, 0).click();
+        await expect(status(page)).toContainText('Too many decimals');
+
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(cell(page, 2, 0)).not.toHaveAttribute('data-draft');
+        await expect(cell(page, 2, 0)).toContainText('Missing');
+        await page.keyboard.press('ControlOrMeta+Shift+z');
+        await expect(cell(page, 2, 0)).toHaveAttribute('aria-invalid', 'true');
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(cell(page, 2, 0)).not.toHaveAttribute('data-draft');
+
+        // A base list takes fixed prices only
+        await cell(page, 2, 0).click();
+        await page.keyboard.type('10%');
+        await page.keyboard.press('Enter');
+        await cell(page, 2, 0).click();
+        await expect(status(page)).toContainText('This list takes fixed prices only');
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
+    });
+
+    // OSS-2003 — removing a price says what applies once it is gone
+    test('removes a price, and says what applies then', async ({ page }) => {
+        await openVariants(page, [eurBaseId, contractId]);
+        await cell(page, 0, 1).click();
+        await page.keyboard.press('Delete');
+        await expect(cell(page, 0, 1)).toHaveAttribute('data-draft', 'remove');
+        await expect(cell(page, 0, 1)).toContainText('Removed');
+        await expect(status(page)).toContainText('Removed when you save. Then:');
+        await expect(status(page)).toContainText('No price in this list.');
+        await saveButton(page).click();
+        await expect(page.getByText('Saved 1 price')).toBeVisible();
+        await expect(cell(page, 0, 1)).not.toHaveAttribute('data-draft');
+        await expect(cell(page, 0, 1)).toContainText('Not set');
+    });
+
+    // OSS-2003 — a price someone else changed fails its check, and saves after a reload
+    test('marks a price someone else changed, and saves it after a reload', async ({ page }) => {
+        await openVariants(page, [eurBaseId]);
+        await expect(cell(page, 0, 0)).toContainText('1,234.56');
+        await fixtures.gql(
+            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
+            {
+                id: eurBaseId,
+                entries: [{ productVariantId: variantIds[0], type: 'FIXED_PRICE', price: 111111 }],
+            },
+            storeCode,
+        );
+        await cell(page, 0, 0).click();
+        await page.keyboard.press('Enter');
+        await input(page).fill('2000');
+        await page.keyboard.press('Enter');
+        await saveButton(page).click();
+
+        const notice = page.getByTestId('price-editor-save-notice');
+        await expect(notice).toContainText('The price is unsaved.');
+        await expect(cell(page, 0, 0)).toHaveAttribute('aria-invalid', 'true');
+        await cell(page, 0, 0).click();
+        await expect(status(page)).toContainText('Changed by someone else since you opened it');
+        await saveScreenshot(page, 'price-editor-stale');
+
+        await notice.getByRole('button', { name: 'Reload changed prices' }).click();
+        await cell(page, 0, 0).click();
+        await expect(status(page)).toContainText('Unsaved. Stored now:');
+        await expect(status(page)).toContainText('1,111.11');
+        await saveButton(page).click();
+        await expect(page.getByText('Saved 1 price')).toBeVisible();
+        await expect(notice).toHaveCount(0);
+        await expect(cell(page, 0, 0)).toContainText('2,000.00');
+    });
+
+    // OSS-2003 — leaving the page with unsaved changes asks first
+    test('asks before leaving with unsaved changes', async ({ page }) => {
+        await openVariants(page, [eurBaseId]);
+        await cell(page, 0, 0).click();
+        await page.keyboard.type('5');
+        await page.keyboard.press('Enter');
+        await expect(cell(page, 0, 0)).toHaveAttribute('data-draft', 'set');
+
+        const leave = page
+            .getByRole('navigation', { name: 'breadcrumb' })
+            .getByRole('link', { name: 'Price lists' });
+        await leave.click();
+        const dialog = page.getByRole('dialog', { name: 'Confirm navigation' });
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
+        await expect(cell(page, 0, 0)).toHaveAttribute('data-draft', 'set');
+
+        await leave.click();
+        await dialog.getByRole('button', { name: 'Confirm' }).click();
+        await expect(page).toHaveURL(/\/price-lists(\?|$)/);
     });
 });
