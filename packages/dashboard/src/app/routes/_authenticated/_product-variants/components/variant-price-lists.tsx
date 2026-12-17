@@ -45,6 +45,7 @@ import {
 } from '../utils/variant-prices.js';
 
 import { AddVariantPrice } from './add-variant-price.js';
+import { SetMarketPrice } from './market-price/set-market-price.js';
 import type { VariantPriceEditor } from './use-variant-price-editor.js';
 import { VariantPriceDetail } from './variant-price-detail.js';
 
@@ -677,6 +678,7 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
             )}
             <div className="flex flex-wrap items-center gap-2">
                 {canAdd && <AddVariantPrice editor={editor} />}
+                <SetMarketPrice editor={editor} />
                 {!canReadLists && (
                     <span className="text-sm text-muted-foreground">
                         <Trans>Price list access is required to add prices.</Trans>

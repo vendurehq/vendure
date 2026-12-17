@@ -317,6 +317,7 @@ export function useVariantPriceEditor(
     }
 
     return {
+        id,
         context,
         priceFields,
         taxCategoryId: detail.taxCategoryId,
