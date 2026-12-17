@@ -104,9 +104,18 @@ export function draftHasError(draft: Draft, failures: ReadonlyMap<string, unknow
 /** The parts of the editor's URL that a saved selection keeps. The page always starts at 1. */
 const SELECTION_KEYS = ['source', 'lists', 'filter', 'q', 'tiers'] as const;
 
+/**
+ * The URL a saved selection keeps. Changed and Errors follow the drafts of one session, so only a
+ * filter of stored prices is kept.
+ */
+function keptSearch(search: PriceEditorSearch): PriceEditorSearch {
+    return isStoredFilter(search.filter) ? search : { ...search, filter: undefined };
+}
+
 /** A view as the saved views store it: one `{ id, value }` per part of the URL. */
 export function selectionFilters(search: PriceEditorSearch) {
-    return SELECTION_KEYS.flatMap(id => (search[id] == null ? [] : [{ id, value: search[id] }]));
+    const kept = keptSearch(search);
+    return SELECTION_KEYS.flatMap(id => (kept[id] == null ? [] : [{ id, value: kept[id] }]));
 }
 
 /**
@@ -120,5 +129,5 @@ export function selectionSearch(filters: ReadonlyArray<{ id: string; value: unkn
             values[item.id] = item.value;
         }
     }
-    return validatePriceEditorSearch(values);
+    return keptSearch(validatePriceEditorSearch(values));
 }

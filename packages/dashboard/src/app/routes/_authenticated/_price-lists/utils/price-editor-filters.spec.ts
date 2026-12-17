@@ -167,6 +167,19 @@ describe('selectionFilters and selectionSearch', () => {
         expect(selectionSearch(filters)).toEqual({ ...search, page: undefined });
     });
 
+    // OSS-2003 — Changed and Errors follow the drafts of one session, so a selection does not keep them
+    it('keeps Missing and Overrides, but not Changed or Errors', () => {
+        for (const filter of ['changed', 'errors'] as const) {
+            const filters = selectionFilters({ source: 'products:1', filter, q: 'jacket' });
+            expect(filters.map(item => item.id)).toEqual(['source', 'q']);
+            expect(selectionSearch([...filters, { id: 'filter', value: filter }]).filter).toBeUndefined();
+        }
+        expect(selectionFilters({ source: 'list:4', filter: 'overrides' })).toEqual([
+            { id: 'source', value: 'list:4' },
+            { id: 'filter', value: 'overrides' },
+        ]);
+    });
+
     // OSS-2003 — a saved selection is stored data, so it is checked like a typed URL
     it('drops what a saved selection should not hold', () => {
         const filters = [
