@@ -95,6 +95,30 @@ const storeSalesChannelsDocument = graphql(`
     }
 `);
 
+const storeListsByIdDocument = graphql(`
+    query StoreListsById(
+        $id: ID!
+        $marketOptions: MarketListOptions
+        $salesChannelOptions: SalesChannelListOptions
+    ) {
+        store(id: $id) {
+            id
+            markets(options: $marketOptions) {
+                items {
+                    id
+                    code
+                }
+            }
+            salesChannels(options: $salesChannelOptions) {
+                items {
+                    id
+                    token
+                }
+            }
+        }
+    }
+`);
+
 const createStoreDocument = graphql(
     `
         mutation CreateStore($input: CreateStoreInput!) {
@@ -429,6 +453,22 @@ describe('Store Admin API', () => {
                 id: storeB.storeId,
             });
             expect(withSalesChannels?.salesChannels.items).toEqual([{ token: storeB.token }]);
+        });
+
+        it("filters a Store's Markets and SalesChannels by id", async () => {
+            const { store: all } = await adminClient.query(storeListsByIdDocument, { id: storeB.storeId });
+            const market = all?.markets.items.find(m => m.code === 'ch');
+            const salesChannel = all?.salesChannels.items[0];
+            if (!market || !salesChannel) {
+                throw new Error('Store B has no "ch" Market or no SalesChannel');
+            }
+            const { store } = await adminClient.query(storeListsByIdDocument, {
+                id: storeB.storeId,
+                marketOptions: { filter: { id: { in: [market.id] }, storeId: { eq: storeB.storeId } } },
+                salesChannelOptions: { filter: { id: { eq: salesChannel.id } } },
+            });
+            expect(store?.markets.items).toEqual([market]);
+            expect(store?.salesChannels.items).toEqual([salesChannel]);
         });
 
         it('updates a Store with its default SalesChannel', async () => {
