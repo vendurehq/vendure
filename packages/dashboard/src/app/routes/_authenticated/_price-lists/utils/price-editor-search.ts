@@ -94,6 +94,11 @@ export function canOpenPriceEditor(hasPermissions: (permissions: string[]) => bo
     return hasPermissions(['ReadCatalog', 'ReadProduct']) && hasPermissions(['ReadCatalog', 'ReadPriceList']);
 }
 
+/** Whether the role can change price lists, so the price editor edits rather than compares. */
+export function canEditPrices(hasPermissions: (permissions: string[]) => boolean) {
+    return hasPermissions(['UpdateCatalog', 'UpdatePriceList']);
+}
+
 /** The link that opens the price editor on a source. */
 export function priceEditorLink(source: PriceEditorSource) {
     return { to: '/price-lists/edit-prices', search: { source: sourceParam(source) } } as const;
