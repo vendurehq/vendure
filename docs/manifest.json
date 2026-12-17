@@ -1370,7 +1370,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-17T00:05:58Z"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -3784,7 +3784,7 @@
                   "title": "OrderProcess",
                   "slug": "order-process",
                   "file": "docs/reference/typescript-api/orders/order-process.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "OrderRecalculationStrategy",
@@ -4160,7 +4160,7 @@
                   "title": "Allow Decorator",
                   "slug": "allow-decorator",
                   "file": "docs/reference/typescript-api/request/allow-decorator.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "Api Decorator",
@@ -4184,7 +4184,7 @@
                   "title": "DeserializedCachedSession",
                   "slug": "deserialized-cached-session",
                   "file": "docs/reference/typescript-api/request/deserialized-cached-session.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "IdArgumentDecoder",
@@ -4202,43 +4202,43 @@
                   "title": "RequestContext",
                   "slug": "request-context",
                   "file": "docs/reference/typescript-api/request/request-context.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "RequestContextScope",
                   "slug": "request-context-scope",
                   "file": "docs/reference/typescript-api/request/request-context-scope.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "RequestContextService",
                   "slug": "request-context-service",
                   "file": "docs/reference/typescript-api/request/request-context-service.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "SerializedMarket",
                   "slug": "serialized-market",
                   "file": "docs/reference/typescript-api/request/serialized-market.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "SerializedSalesChannel",
                   "slug": "serialized-sales-channel",
                   "file": "docs/reference/typescript-api/request/serialized-sales-channel.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "SerializedSeller",
                   "slug": "serialized-seller",
                   "file": "docs/reference/typescript-api/request/serialized-seller.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "SerializedStore",
                   "slug": "serialized-store",
                   "file": "docs/reference/typescript-api/request/serialized-store.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "Transaction Decorator",
@@ -4808,7 +4808,7 @@
                   "title": "StoreReadinessService",
                   "slug": "store-readiness-service",
                   "file": "docs/reference/typescript-api/services/store-readiness-service.mdx",
-                  "lastModified": "2026-12-17T01:21:41Z"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "StoreService",
@@ -5938,7 +5938,7 @@
                   "title": "Mutations",
                   "slug": "mutations",
                   "file": "docs/reference/graphql-api/admin/mutations.mdx",
-                  "lastModified": "2026-12-17T00:05:58Z"
+                  "lastModified": "2026-12-17T06:49:27Z"
                 },
                 {
                   "title": "Queries",
