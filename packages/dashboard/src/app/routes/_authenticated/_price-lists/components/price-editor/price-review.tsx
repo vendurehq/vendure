@@ -149,7 +149,7 @@ function useWinningLists(open: boolean, review: PriceEditorReview, data: PriceEd
         ),
     ]
         .filter((id): id is string => !!id && !known.has(id))
-        .sort()
+        .sort((a, b) => a.localeCompare(b))
         .slice(0, 100);
     return useQuery({
         queryKey: ['priceEditorReviewLists', missing, data.listHeaders],
@@ -167,7 +167,7 @@ function useWinningLists(open: boolean, review: PriceEditorReview, data: PriceEd
 }
 
 /** The label of Save. More than one part says so, because each part saves on its own. */
-export function SaveLabel({ count, parts }: Readonly<{ count: number; parts: number }>) {
+function SaveLabel({ count, parts }: Readonly<{ count: number; parts: number }>) {
     if (parts > 1) {
         return (
             <Trans>
