@@ -8,24 +8,29 @@ import {
     ownerFromActiveScope,
     RoleOwnerKind,
 } from '../../routes/_authenticated/_roles/utils/role-owner.js';
+import { getStoreSearch, getStoreSearchScope } from '../store-search.js';
 
 import { getDefaultNewOwner, getNewOwnerPageScope, toOwnerInput } from './new-entity-owner.js';
 
 /**
  * The owner of a new record, such as a Promotion, picked on its page. Only an administrator with a
  * global role assignment picks it. Anyone else creates the record in the Dashboard's scope, as
- * before, and gets no `owner` input and no page scope.
+ * before, and gets no `owner` input.
  *
- * Call it outside the page's `LocalScopeProvider`, and give the provider `pageScope`: the page
- * then works in the owner's Store, so its lookups and its create mutation use that Store.
+ * Call it outside the page's `LocalScopeProvider`, and give the provider `pageScope`: a new page
+ * then works in the owner's Store, so its lookups and its create mutation use that Store. Any other
+ * page works in the scope of its `store` search param, such as the Store a record was created in.
  */
 export function useNewEntityOwner({
     kinds,
     isNew,
+    store,
 }: {
     /** The owner kinds the record can have. Pass a constant: the default owner is memoized on it. */
     kinds: readonly RoleOwnerKind[];
     isNew: boolean;
+    /** The page's `store` search param. */
+    store?: string;
 }) {
     const { scope, isGlobal, canUseGlobal, stores } = useScope();
     const onlyStoreId = stores.totalItems === 1 ? stores.items[0]?.id : undefined;
@@ -37,6 +42,7 @@ export function useNewEntityOwner({
     const canPickOwner = isNew && canUseGlobal;
     const owner = canPickOwner ? (picked ?? defaultOwner) : undefined;
     const isComplete = !canPickOwner || isCompleteOwner(owner);
+    const pageScope = canPickOwner ? getNewOwnerPageScope(owner) : getStoreSearchScope(store);
 
     return {
         owner,
@@ -47,12 +53,15 @@ export function useNewEntityOwner({
         canPickOwner,
         /** False while the picked kind still needs its Store or Seller: the record can't be created yet. */
         isComplete,
-        /** The scope the new page works in, or undefined for the Dashboard's. */
-        pageScope: canPickOwner ? getNewOwnerPageScope(owner) : undefined,
+        /** The scope the page works in, or undefined for the Dashboard's. */
+        pageScope,
         /** The `owner` of the create input, or undefined to let the server use the context's. */
         ownerInput: canPickOwner && isCompleteOwner(owner) ? toOwnerInput(owner) : undefined,
-        /** The search params of the created record's page: the Store it can be read in. */
-        createdSearch: owner?.kind === 'STORE' && owner.storeId ? { store: owner.storeId } : undefined,
+        /**
+         * The search params of the created record's page: the scope it was created in, so that the
+         * page reads it there, also when the Dashboard's scope can't see it.
+         */
+        createdSearch: canPickOwner && pageScope ? { store: getStoreSearch(pageScope) } : undefined,
     };
 }
 

@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 
 import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
 import { NewEntityOwner, useNewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getStoreSearchScope, validateStoreSearch } from '../../../common/store-search.js';
 import { RoleOwnerKind } from '../_roles/utils/role-owner.js';
 
 import { PromotionActionsSelector } from './components/promotion-actions-selector.js';
@@ -64,8 +65,12 @@ export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$i
             ],
         },
     },
+    // A record created in another Store than the Dashboard's opens with that Store
+    validateSearch: validateStoreSearch,
+    loaderDeps: ({ search }) => ({ store: search.store }),
     loader: detailPageRouteLoader({
         pageId,
+        localScope: location => getStoreSearchScope(validateStoreSearch(location.search).store),
         queryDocument: promotionDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -79,7 +84,12 @@ export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$i
 
 function PromotionDetailPage() {
     const params = Route.useParams();
-    const newOwner = useNewEntityOwner({ kinds: OWNER_KINDS, isNew: params.id === NEW_ENTITY_PATH });
+    const { store } = Route.useSearch();
+    const newOwner = useNewEntityOwner({
+        kinds: OWNER_KINDS,
+        isNew: params.id === NEW_ENTITY_PATH,
+        store,
+    });
     return (
         <LocalScopeProvider scope={newOwner.pageScope}>
             <PromotionDetail newOwner={newOwner} />
@@ -147,7 +157,7 @@ function PromotionDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                 );
                 resetForm();
                 if (creatingNewEntity) {
-                    await navigate({ to: `../$id`, params: { id: data.id } });
+                    await navigate({ to: `../$id`, params: { id: data.id }, search: newOwner.createdSearch });
                 }
             } else {
                 toast.error(

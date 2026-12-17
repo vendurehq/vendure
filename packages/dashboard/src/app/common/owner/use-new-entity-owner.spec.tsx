@@ -24,10 +24,10 @@ import { NewEntityOwner, useNewEntityOwner } from './use-new-entity-owner.js';
 
 const STORE_OR_SELLER = ['STORE', 'SELLER'] as const;
 
-function renderOwner(isNew = true) {
+function renderOwner(isNew = true, store?: string) {
     let result: NewEntityOwner | undefined;
     function Probe() {
-        result = useNewEntityOwner({ kinds: STORE_OR_SELLER, isNew });
+        result = useNewEntityOwner({ kinds: STORE_OR_SELLER, isNew, store });
         return null;
     }
     const root = createRoot(document.createElement('div'));
@@ -75,7 +75,7 @@ describe('useNewEntityOwner()', () => {
         expect(owner.current()).toMatchObject({
             pageScope: { kind: 'GLOBAL' },
             ownerInput: { kind: 'SELLER', sellerId: '4' },
-            createdSearch: undefined,
+            createdSearch: { store: 'all' },
         });
         owner.unmount();
     });
@@ -103,7 +103,17 @@ describe('useNewEntityOwner()', () => {
             isComplete: true,
             pageScope: undefined,
             ownerInput: undefined,
+            createdSearch: undefined,
         });
+        owner.unmount();
+    });
+
+    it.each([
+        ['3', { kind: 'STORE', storeId: '3' }],
+        ['all', { kind: 'GLOBAL' }],
+    ])('runs the page of an existing record in the scope of ?store=%s', (store, scope) => {
+        const owner = renderOwner(false, store);
+        expect(owner.current().pageScope).toEqual(scope);
         owner.unmount();
     });
 });
