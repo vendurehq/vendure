@@ -6,9 +6,10 @@ import {
     ComboboxItem,
     ComboboxList,
 } from '@/vdb/components/ui/combobox.js';
-import { api } from '@/vdb/graphql/api.js';
 import { AssetFragment, assetFragment } from '@/vdb/graphql/fragments.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -80,12 +81,15 @@ export function ProductVariantSelector({
     const debouncedSearch = useDebounce(search, 500);
     const anchor = useRef<HTMLButtonElement>(null);
     const labelId = useId();
+    // Inside a page's scope, such as an order's Store, the search finds that Store's variants
+    const scopedApi = useScopedApi();
+    const scopeKey = useLocalScope()?.queryKey;
 
     const { data, isFetching } = useQuery({
-        queryKey: ['productVariants', debouncedSearch],
+        queryKey: ['productVariants', debouncedSearch, scopeKey],
         enabled: debouncedSearch.length > 0,
         queryFn: () =>
-            api.query(productVariantListDocument, {
+            scopedApi.query(productVariantListDocument, {
                 options: {
                     take: 10,
                     filter: {
