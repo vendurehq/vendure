@@ -2522,6 +2522,28 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="savepricelistentrychanges"></a>
+
+## savePriceListEntryChanges
+
+<GraphQLDoc
+  type="mutation"
+  typeName="savePriceListEntryChanges"
+  typeLinks={{
+    PriceListEntryChangesResult: '/reference/graphql-api/admin/object-types#pricelistentrychangesresult',
+    PriceListEntryChangesInput: '/reference/graphql-api/admin/input-types#pricelistentrychangesinput',
+  }}
+>
+{`"""
+Saves changes to the entries of one or more PriceLists together: every change, or none. Each
+change states the entry it is based on, and nothing is saved if that entry has changed since.
+Since 4.0.0
+"""
+type Mutation {
+  savePriceListEntryChanges(input: PriceListEntryChangesInput!): PriceListEntryChangesResult!
+}`}
+</GraphQLDoc>
+
 <a name="setactiveadministratoravatar"></a>
 
 ## setActiveAdministratorAvatar

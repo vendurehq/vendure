@@ -1775,6 +1775,28 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="validatepricelistentrychanges"></a>
+
+## validatePriceListEntryChanges
+
+<GraphQLDoc
+  type="query"
+  typeName="validatePriceListEntryChanges"
+  typeLinks={{
+    PriceListEntryChangesValidation: '/reference/graphql-api/admin/object-types#pricelistentrychangesvalidation',
+    PriceListEntryChangesInput: '/reference/graphql-api/admin/input-types#pricelistentrychangesinput',
+  }}
+>
+{`"""
+Checks changes to the entries of one or more PriceLists as savePriceListEntryChanges does, and
+saves nothing. The entries can change before a save, which checks everything again.
+Since 4.0.0
+"""
+type Query {
+  validatePriceListEntryChanges(input: PriceListEntryChangesInput!): PriceListEntryChangesValidation!
+}`}
+</GraphQLDoc>
+
 <a name="zone"></a>
 
 ## zone
