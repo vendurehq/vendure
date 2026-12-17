@@ -45,6 +45,7 @@ import {
 } from '../utils/variant-prices.js';
 
 import { AddVariantPrice } from './add-variant-price.js';
+import { SetMarketPrice } from './market-price/set-market-price.js';
 import type { VariantPriceEditor } from './use-variant-price-editor.js';
 import { VariantPriceDetail } from './variant-price-detail.js';
 
@@ -372,7 +373,8 @@ function ListPrices({
         return (
             <section data-testid="variant-price-list">
                 <PriceField
-                    key={editor.revision}
+                    // Keyed by row for the same reason as the rows of a list below.
+                    key={`${editor.revision}:${indexes[0]}`}
                     editor={editor}
                     index={indexes[0]}
                     reach={reach}
@@ -501,7 +503,10 @@ function ListPrices({
                     ))}
                 {entries.map(({ row, index }) => (
                     <PriceField
-                        key={`${editor.revision}:${priceKey(row)}`}
+                        // The form fields of a price are named by its row. A price whose row changes,
+                        // as when a refetch inserts a price before it, gets new fields: renaming a
+                        // field unregisters its old name and deletes the amount of the price now there.
+                        key={`${editor.revision}:${index}:${priceKey(row)}`}
                         editor={editor}
                         index={index}
                         reach={reach}
@@ -677,6 +682,7 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
             )}
             <div className="flex flex-wrap items-center gap-2">
                 {canAdd && <AddVariantPrice editor={editor} />}
+                <SetMarketPrice editor={editor} />
                 {!canReadLists && (
                     <span className="text-sm text-muted-foreground">
                         <Trans>Price list access is required to add prices.</Trans>
