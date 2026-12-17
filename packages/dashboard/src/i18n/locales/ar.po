@@ -7360,6 +7360,7 @@ msgstr "تحديد اللغات المتاحة"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Edit prices"
 msgstr "تعديل الأسعار"
 
@@ -9500,6 +9501,10 @@ msgstr "تفاصيل الدفع"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Leave empty to allow all current and future Markets of this Store."
 msgstr "اتركه فارغًا للسماح بكل الأسواق الحالية والمستقبلية لهذا المتجر."
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{max, plural, one {Select up to # product} other {Select up to # products}}"
+msgstr "{max, plural, zero {اختر حتى # منتج} one {اختر منتجًا واحدًا على الأكثر} two {اختر منتجين على الأكثر} few {اختر حتى # منتجات} many {اختر حتى # منتجًا} other {اختر حتى # منتج}}"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"
