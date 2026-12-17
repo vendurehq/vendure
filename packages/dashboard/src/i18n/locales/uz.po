@@ -1193,8 +1193,8 @@ msgid "Choose an allowed Market for visits without a Market code. Leave blank to
 msgstr "Bozor kodisiz tashriflar uchun ruxsat etilgan bozorni tanlang. Bo'sh qoldirilsa, ruxsat etilgan bo'lsa do'konning standart bozori, aks holda birinchi ruxsat etilgan bozor ishlatiladi."
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
-msgid "Switch to this Store to view its settings."
-msgstr "Sozlamalarini ko'rish uchun ushbu do'konga o'ting."
+#~ msgid "Switch to this Store to view its settings."
+#~ msgstr "Sozlamalarini ko'rish uchun ushbu do'konga o'ting."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The Store has no Market to sell in. <0>Add a Market</0>."

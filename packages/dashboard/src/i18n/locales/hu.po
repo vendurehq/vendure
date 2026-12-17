@@ -1211,8 +1211,8 @@ msgid "Choose an allowed Market for visits without a Market code. Leave blank to
 msgstr "Válasszon engedélyezett piacot a piackód nélküli látogatásokhoz. Ha üresen hagyja, az áruház alapértelmezett piaca lesz érvényes, ha engedélyezett, különben az első engedélyezett piac."
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
-msgid "Switch to this Store to view its settings."
-msgstr "Váltson erre az áruházra a beállításai megtekintéséhez."
+#~ msgid "Switch to this Store to view its settings."
+#~ msgstr "Váltson erre az áruházra a beállításai megtekintéséhez."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The Store has no Market to sell in. <0>Add a Market</0>."

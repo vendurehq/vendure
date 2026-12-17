@@ -24,6 +24,7 @@ import { TriangleAlert } from 'lucide-react';
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { EnumSelect } from '../../../common/enum-select.js';
 import { StockLocationMultiSelector } from '../../../common/relation-multi-selectors.js';
+import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
 import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
 import {
     getSettingsPageScope,
@@ -284,6 +285,9 @@ function SalesChannelDetail({ settingsStore }: Readonly<{ settingsStore: Setting
                 ) : storeId ? (
                     <PageBlock column="side" blockId="sales-channel-store" title={<Trans>Store</Trans>}>
                         <div className="flex flex-col gap-3 text-sm">
+                            {settingsStore.storeId && !settingsStore.needsStore ? (
+                                <SettingsStoreLabel storeId={settingsStore.storeId} />
+                            ) : null}
                             <PermissionGuard requires={['ReadStore']}>
                                 <TextLink
                                     render={

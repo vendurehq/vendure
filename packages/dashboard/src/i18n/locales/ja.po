@@ -1211,8 +1211,8 @@ msgid "Choose an allowed Market for visits without a Market code. Leave blank to
 msgstr "マーケットコードのない訪問に使う許可済みマーケットを選択します。空欄の場合、許可されていればストアのデフォルトマーケット、そうでなければ最初の許可済みマーケットが使われます。"
 
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
-msgid "Switch to this Store to view its settings."
-msgstr "設定を表示するには、このストアに切り替えてください。"
+#~ msgid "Switch to this Store to view its settings."
+#~ msgstr "設定を表示するには、このストアに切り替えてください。"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "The Store has no Market to sell in. <0>Add a Market</0>."

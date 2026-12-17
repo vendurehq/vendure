@@ -1,6 +1,7 @@
 import { Button } from '@/vdb/components/ui/button.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
@@ -16,7 +17,14 @@ export function StoreMarketsTable({
     storeId,
     defaultMarketId,
     variantId,
-}: Readonly<{ storeId: string; defaultMarketId: string; variantId?: string }>) {
+    dashboardScope,
+}: Readonly<{
+    storeId: string;
+    defaultMarketId: string;
+    variantId?: string;
+    /** The Dashboard's scope, which the price lists and missing prices pages work in. */
+    dashboardScope: DashboardScope | undefined;
+}>) {
     const { hasPermissions } = usePermissions();
     const markets = useStoreMarkets(storeId);
     const channels = useStoreSalesChannels(storeId);
@@ -61,7 +69,8 @@ export function StoreMarketsTable({
                                                 <Link
                                                     to="/markets/$id"
                                                     params={{ id: market.id }}
-                                                    search={{ variantId }}
+                                                    // The Market page reads the Market in its Store
+                                                    search={{ variantId, storeId }}
                                                     preload={false}
                                                 />
                                             }
@@ -164,7 +173,7 @@ export function StoreMarketsTable({
                             <Trans>All markets</Trans>
                         </TextLink>
                     </div>
-                    <StorePriceCoverage storeId={storeId} />
+                    <StorePriceCoverage storeId={storeId} dashboardScope={dashboardScope} />
                 </>
             )}
         </div>
