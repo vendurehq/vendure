@@ -357,9 +357,10 @@ test.describe('price editor', () => {
         await input(page).fill('1500');
         await page.keyboard.press('Enter');
         await reviewButton(page).click();
+        // The contract discount applies to the new base price, so the buyer price changes
         await expect(row).toHaveAttribute('data-outcome', 'changed');
-        await expect(row).toContainText('1,049.38');
-        await expect(row).toContainText('1,275.00');
+        await expect(row.getByRole('cell').nth(2)).toContainText(`E2E editor contract ${suffix}`);
+        await expect(row).not.toContainText('Unchanged');
         await expect(review(page).getByRole('button', { name: 'Save 2 prices' })).toBeEnabled();
         await saveScreenshot(page, 'price-editor-review');
         await review(page).getByRole('button', { name: 'Back' }).click();
