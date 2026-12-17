@@ -10026,6 +10026,7 @@ msgid "{count, plural, one {Save # price} other {Save # prices}}"
 msgstr "{count, plural, one {Зберегти # ціну} few {Зберегти # ціни} many {Зберегти # цін} other {Зберегти # ціни}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
