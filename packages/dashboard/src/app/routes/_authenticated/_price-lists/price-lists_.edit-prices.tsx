@@ -1,13 +1,6 @@
+import { NavigationConfirmation } from '@/vdb/components/shared/navigation-confirmation.js';
 import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/vdb/components/ui/dialog.js';
 import { Kbd } from '@/vdb/components/ui/kbd.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
@@ -23,7 +16,7 @@ import {
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { createFileRoute, useBlocker } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { LockKeyhole, PackageSearch, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useMemo } from 'react';
 
@@ -135,7 +128,7 @@ function PriceEditorPage() {
                     )}
                 </FullWidthPageBlock>
             </PageLayout>
-            <LeaveGuard unsaved={editor.drafts.size > 0} />
+            <NavigationConfirmation dirty={editor.drafts.size > 0} allowSearchChanges />
         </Page>
     );
 }
@@ -208,43 +201,6 @@ function SaveButton({ editor }: Readonly<{ editor: PriceEditorSave }>) {
                 <Trans>Save</Trans>
             )}
         </Button>
-    );
-}
-
-/**
- * Asks before leaving the page with unsaved changes. Turning the page or changing the columns
- * stays on it, and keeps the drafts.
- */
-function LeaveGuard({ unsaved }: Readonly<{ unsaved: boolean }>) {
-    const { proceed, reset, status } = useBlocker({
-        shouldBlockFn: ({ current, next }) => unsaved && current.pathname !== next.pathname,
-        withResolver: true,
-        enableBeforeUnload: () => unsaved,
-    });
-    return (
-        <Dialog open={status === 'blocked'} onOpenChange={reset}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>
-                        <Trans>Confirm navigation</Trans>
-                    </DialogTitle>
-                    <DialogDescription>
-                        <Trans>
-                            Are you sure you want to navigate away from this page? Any unsaved changes will be
-                            lost.
-                        </Trans>
-                    </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
-                    <Button variant="outline" onClick={reset}>
-                        <Trans>Cancel</Trans>
-                    </Button>
-                    <Button type="button" onClick={proceed}>
-                        <Trans>Confirm</Trans>
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
     );
 }
 
