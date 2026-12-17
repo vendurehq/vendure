@@ -45,14 +45,3 @@ export function loadOrderScope(context: any, scope: DashboardScope | undefined) 
         !!context.auth?.isAuthenticated,
     );
 }
-
-/**
- * The search params of the order list: its `store`, and the list's own params, such as its page
- * and filters.
- */
-export function validateOrderListSearch(
-    search: Record<string, unknown>,
-): OrderSearch & Record<string, unknown> {
-    const { store, ...rest } = search;
-    return { ...rest, ...validateOrderSearch({ store }) };
-}

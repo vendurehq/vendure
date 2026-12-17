@@ -1,4 +1,3 @@
-import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { StorePickerDialog } from '@/vdb/components/shared/store-picker-dialog.js';
 import {
     CustomerCell,
@@ -21,48 +20,35 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
-import { StorePicker } from '../../../common/settings-store/store-picker.js';
-import { getStoreSearch, getStoreSearchScope } from '../../../common/store-search.js';
+import { ScopeStorePicker } from '../../../common/settings-store/scope-store-picker.js';
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import { OrderSalesChannelLabel, OrderStoreLabel } from './components/order-list-cells.js';
 import { useCreateDraftOrder } from './hooks/use-create-draft-order.js';
 import { orderListDocument } from './orders.graphql.js';
-import { validateOrderListSearch } from './utils/order-scope.js';
 import { getShippingLineLabel, transformOrderListVariables } from './utils/order-utils.js';
 
 export const Route = createFileRoute('/_authenticated/_orders/orders')({
     component: OrderListPage,
     // The Store the list shows, `all` for every Store, or the Dashboard's scope without one
-    validateSearch: validateOrderListSearch,
+    validateSearch: validateStoreListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Orders</Trans> }),
 });
 
 /** The order list works in the Store of its `store` search param, which its Store picker sets. */
 function OrderListPage() {
     const { store } = Route.useSearch();
-    const navigate = Route.useNavigate();
     return (
-        <LocalScopeProvider
-            scope={getStoreSearchScope(store)}
-            onScopeChange={next =>
-                navigate({
-                    to: '.',
-                    search: (prev: Record<string, unknown>) => ({
-                        ...prev,
-                        store: getStoreSearch(next),
-                        page: undefined,
-                    }),
-                })
-            }
-        >
+        <StoreSearchScope store={store}>
             <OrderList />
-        </LocalScopeProvider>
+        </StoreSearchScope>
     );
 }
 
 function OrderList() {
     const serverConfig = useServerConfig();
-    const { scope, coverage, canUseGlobal, setScope } = useScope();
+    const { scope, coverage } = useScope();
     const { hasPermissions } = usePermissions();
     const isSellerScope = scope?.kind === 'SELLER';
     const canFilterBySeller = !isSellerScope && hasPermissions(['ReadSeller']);
@@ -220,18 +206,7 @@ function OrderList() {
         >
             {canPickStore ? (
                 <ActionBarItem itemId="store-picker">
-                    <StorePicker
-                        value={scope?.kind === 'STORE' ? scope.storeId : undefined}
-                        onChange={storeId => setScope({ kind: 'STORE', storeId })}
-                        allStores={
-                            canUseGlobal
-                                ? {
-                                      selected: scope?.kind === 'GLOBAL',
-                                      onSelect: () => setScope({ kind: 'GLOBAL' }),
-                                  }
-                                : undefined
-                        }
-                    />
+                    <ScopeStorePicker />
                 </ActionBarItem>
             ) : null}
             <ActionBarItem itemId="create-draft-button">

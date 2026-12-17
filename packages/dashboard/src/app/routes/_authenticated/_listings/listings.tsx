@@ -7,6 +7,10 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
+import { ScopeStorePicker } from '../../../common/settings-store/scope-store-picker.js';
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { validateStoreListSearch } from '../../../common/store-search.js';
+
 import { ListingStatusActions } from './components/listing-status-actions.js';
 import { ListingStatusBadge } from './components/listing-status-badge.js';
 import { NewListingDialog } from './components/new-listing-dialog.js';
@@ -15,8 +19,20 @@ import { listingsListDocument } from './listings.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_listings/listings')({
     component: ListingsPage,
+    // The Store the list shows, `all` for every Store, or the Dashboard's scope without one
+    validateSearch: validateStoreListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Listings</Trans> }),
 });
+
+/** The Listings page works in the Store of its `store` search param, which its Store picker sets. */
+function ListingsPage() {
+    const { store } = Route.useSearch();
+    return (
+        <StoreSearchScope store={store}>
+            <ListingList />
+        </StoreSearchScope>
+    );
+}
 
 function BatchedStoreCell({
     storeId,
@@ -34,11 +50,12 @@ function BatchedStoreCell({
     return <span>{labelFor({ kind: 'STORE', storeId })}</span>;
 }
 
-function ListingsPage() {
+function ListingList() {
     const { t } = useLingui();
     const {
         isSellerScope,
         hasStoreAccess,
+        canPickStore,
         showPendingPreset,
         showSellerColumn,
         showStoreColumn,
@@ -185,6 +202,11 @@ function ListingsPage() {
                 },
             }}
         >
+            {canPickStore ? (
+                <ActionBarItem itemId="store-picker">
+                    <ScopeStorePicker />
+                </ActionBarItem>
+            ) : null}
             {showPendingPreset ? (
                 <ActionBarItem itemId="pending-preset-button">
                     <Button

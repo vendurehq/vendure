@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { getStoreSearch, getStoreSearchScope, validateStoreSearch } from './store-search.js';
+import {
+    getStoreSearch,
+    getStoreSearchScope,
+    validateStoreListSearch,
+    validateStoreSearch,
+} from './store-search.js';
 
 // OSS-2005 — a page of an order or a customer reads its record in the Store of its link
 describe('validateStoreSearch', () => {
@@ -50,5 +55,20 @@ describe('getStoreSearch', () => {
 
     it('is undefined for a Seller scope', () => {
         expect(getStoreSearch({ kind: 'SELLER', sellerId: '4' })).toBeUndefined();
+    });
+});
+
+// OSS-2005 — the Store picker of a list, such as Listings, sets its `store` search param
+describe('validateStoreListSearch', () => {
+    it("keeps the Store and the list's own params", () => {
+        expect(validateStoreListSearch({ store: 2, page: 3, sort: 'code' })).toEqual({
+            store: '2',
+            page: 3,
+            sort: 'code',
+        });
+    });
+
+    it('drops an empty Store', () => {
+        expect(validateStoreListSearch({ store: '', page: 3 })).toEqual({ page: 3 });
     });
 });
