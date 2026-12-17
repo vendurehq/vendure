@@ -611,9 +611,9 @@ msgstr "Weet u zeker dat u deze variant wilt verwijderen?"
 msgid "{0, plural, one {Moving # collection into the selected collection} other {Moving # collections into the selected collection}}"
 msgstr "{0, plural, one {# collectie verplaatsen naar de geselecteerde collectie} other {# collecties verplaatsen naar de geselecteerde collectie}}"
 
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
-#~ msgid "Dismiss"
-#~ msgstr ""
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Dismiss"
+msgstr "Sluiten"
 
 #. placeholder {0}: formatCurrency(inherited, list.currencyCode)
 #. placeholder {1}: source.list.name
@@ -1215,7 +1215,7 @@ msgstr "{enabledCount} varianten aanmaken"
 msgid "Payment #{0} transitioned to {1}"
 msgstr "Betaling #{0} overgegaan naar {1}"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "from {listName}"
 msgstr "uit {listName}"
 
@@ -1488,6 +1488,7 @@ msgstr ""
 msgid "Metadata"
 msgstr "Metadata"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2127,6 +2128,7 @@ msgctxt "date-range"
 msgid "This month"
 msgstr "Deze maand"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
@@ -2147,6 +2149,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
 #~ msgstr "Annuleren van bestelartikelen mislukt"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Too many decimals"
+msgstr "Te veel decimalen"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -2485,6 +2491,10 @@ msgstr "Facetten zoeken..."
 #: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "Geen resultaten gevonden"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{unsaved, plural, one {Saved {saved} of {total} prices. # is unsaved.} other {Saved {saved} of {total} prices. # are unsaved.}}"
+msgstr "{unsaved, plural, one {{saved} van {total} prijzen opgeslagen. # is niet opgeslagen.} other {{saved} van {total} prijzen opgeslagen. # zijn niet opgeslagen.}}"
 
 #~ msgid "Current status"
 #~ msgstr "Huidige status"
@@ -2861,6 +2871,10 @@ msgstr "Marktprijs opslaan"
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "True"
 msgstr "Waar"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Checking part {part} of {parts}…"
+msgstr "Deel {part} van {parts} controleren…"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -3291,6 +3305,10 @@ msgstr "Aangemaakt"
 #~ msgid "Hidden"
 #~ msgstr "Verborgen"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Not a price. Type an amount such as 12.50, or a discount such as 10%."
+msgstr "Geen prijs. Typ een bedrag zoals 12,50 of een korting zoals 10%."
+
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Loading addresses..."
 msgstr "Adressen laden..."
@@ -3504,12 +3522,20 @@ msgstr "Kies een winkel"
 #~ msgid "Partial refund completed"
 #~ msgstr "Gedeeltelijke restitutie voltooid"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Removed when you save. Then:"
+msgstr "Wordt verwijderd bij opslaan. Daarna:"
+
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 #~ msgstr "{0, plural, one {{entityIdsLength} {entityLabel} toegewezen aan {1} kanaal} other {{entityIdsLength} {entityLabel} toegewezen aan {2} kanalen}}"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Leave blank to keep the default sales channel's token."
 msgstr "Laat leeg om het token van het standaardverkoopkanaal te behouden."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Unsaved. This list has no price for it yet."
+msgstr "Niet opgeslagen. Deze lijst heeft er nog geen prijs voor."
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -3560,6 +3586,11 @@ msgstr "Geen wijzigingen aangebracht"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Set up a Market with a currency first."
 msgstr "Stel eerst een markt met een valuta in."
+
+#. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
+msgstr "{0, plural, one {# waarde is geen prijs} other {# waarden zijn geen prijzen}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -3696,10 +3727,6 @@ msgstr "Klantengroepen zoeken..."
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "Terugbetaling vereist"
-
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Select a price to see where it comes from."
-msgstr "Selecteer een prijs om te zien waar die vandaan komt."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select collections"
@@ -3853,6 +3880,10 @@ msgstr ""
 msgid "The catalog will inherit {0} from {1}."
 msgstr "De catalogus zal {0} overnemen van {1}."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Each part saves fully or not at all. The cells marked in red say why theirs failed."
+msgstr "Elk deel wordt volledig of helemaal niet opgeslagen. De rood gemarkeerde cellen geven aan waarom hun deel mislukte."
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
 msgstr "Profiel succesvol bijgewerkt"
@@ -3898,6 +3929,10 @@ msgstr "Bewerken"
 
 #~ msgid "Variant updated successfully"
 #~ msgstr "Variant succesvol bijgewerkt"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Removed"
+msgstr "Verwijderd"
 
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No featured asset"
@@ -4053,6 +4088,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to assign option group"
 msgstr "Toewijzen van optiegroep mislukt"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Saving part {part} of {parts}…"
+msgstr "Deel {part} van {parts} opslaan…"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
@@ -4913,6 +4952,10 @@ msgstr ""
 msgid "Assign existing"
 msgstr "Bestaande toewijzen"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Unsaved. Stored now: {before}."
+msgstr "Niet opgeslagen. Nu opgeslagen: {before}."
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -4992,6 +5035,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer verified"
 msgstr "Klant geverifieerd"
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Could not save the prices"
+msgstr "De prijzen konden niet worden opgeslagen"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Add sales channel"
@@ -5080,6 +5127,10 @@ msgstr "Meer weergaven"
 msgid "Edit the selected image properties"
 msgstr "De eigenschappen van de geselecteerde afbeelding bewerken"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Changed by someone else since you opened it"
+msgstr "Door iemand anders gewijzigd sinds u het opende"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Exclusions"
 msgstr ""
@@ -5096,7 +5147,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "{successCount} facetten succesvol verwijderd uit kanaal"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "Vanaf {minQuantity}"
@@ -5178,6 +5229,7 @@ msgstr "Selecteer een doelcollectie"
 msgid "Review the changes before applying them to the order."
 msgstr "Bekijk de wijzigingen voordat u ze toepast op de bestelling."
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Redo"
 msgstr "Opnieuw"
@@ -5547,7 +5599,7 @@ msgstr "Nieuw land"
 msgid "Check the SKUs, prices and stock, then try again."
 msgstr "Controleer de SKU’s, de prijzen en de voorraad en probeer het opnieuw."
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -6288,6 +6340,10 @@ msgstr "begin"
 msgid "Failed to rotate API key"
 msgstr "Roteren van API Key mislukt"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Select a price to see where it comes from. Press Enter or type to change it."
+msgstr "Selecteer een prijs om te zien waar die vandaan komt. Druk op Enter of typ om die te wijzigen."
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "in"
 msgstr "in"
@@ -6499,6 +6555,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Excluded"
 msgstr "Niet inbegrepen"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
+msgstr "{saved, plural, one {{saved} prijs opgeslagen} other {{saved} prijzen opgeslagen}}"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -6876,7 +6936,7 @@ msgstr "Selecteer item"
 msgid "Time"
 msgstr "Tijd"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "{percentage}% off list-wide"
 msgstr "{percentage}% korting op de hele lijst"
 
@@ -7080,6 +7140,13 @@ msgstr "Exclusief belasting, zoals de prijzen van de markt."
 msgid "Select Available Languages"
 msgstr "Selecteer beschikbare talen"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Edit prices"
+msgstr "Prijzen bewerken"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
 msgstr ""
@@ -7159,7 +7226,7 @@ msgstr ""
 msgid "Draft order deleted"
 msgstr "Conceptbestelling verwijderd"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "{percentage}% markup list-wide"
 msgstr "{percentage}% opslag op de hele lijst"
 
@@ -7349,7 +7416,7 @@ msgstr "Selecteer facetwaarde"
 #~ msgstr "Kan niet uit actief kanaal verwijderen"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Not set"
 msgstr "Niet ingesteld"
@@ -8064,6 +8131,10 @@ msgstr ""
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "Alle mogelijke bestelstatussen en hun overgangen. De huidige status is gemarkeerd."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{total, plural, one {The price is unsaved.} other {None of the # prices are saved.}}"
+msgstr "{total, plural, one {De prijs is niet opgeslagen.} other {Geen van de # prijzen is opgeslagen.}}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Kits"
 msgstr ""
@@ -8224,6 +8295,8 @@ msgstr ""
 msgid "Tags"
 msgstr "Tags"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Remove price"
 msgstr "Prijs verwijderen"
@@ -8824,8 +8897,9 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Weergave succesvol verwijderd"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9052,6 +9126,11 @@ msgstr "Nieuwe verzendmethode"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Add the price lists whose prices you want to see."
 msgstr "Voeg de prijslijsten toe waarvan u de prijzen wilt zien."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Price of {variantName} in {listName}"
+msgstr "Prijs van {variantName} in {listName}"
 
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
@@ -9397,6 +9476,10 @@ msgstr "Ingeschakeld"
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "The role belongs to another Store or Seller"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Could not read the changed prices again. Your changes are kept."
+msgstr "De gewijzigde prijzen konden niet opnieuw worden gelezen. Je wijzigingen blijven bewaard."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/providers/format-messages.ts
@@ -9935,7 +10018,12 @@ msgstr "Selecteer artikelen om te restitueren en optioneel terug te brengen naar
 msgid "Enter a whole number of 1 or more."
 msgstr "Voer een geheel getal van 1 of hoger in."
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Save # price} other {Save # prices}}"
+msgstr "{count, plural, one {# prijs opslaan} other {# prijzen opslaan}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10373,6 +10461,10 @@ msgstr "Lage voorraad"
 msgid "New Market"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "A discount is above 0% and at most 100%."
+msgstr "Een korting ligt boven 0% en is hoogstens 100%."
+
 #: src/app/routes/_authenticated/_shipping-methods/components/price-display.tsx
 msgid "ex. tax:"
 msgstr "excl. BTW:"
@@ -10435,7 +10527,6 @@ msgstr "Overgaan naar geselecteerde status"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "Compare prices"
 msgstr "Prijzen vergelijken"
@@ -10808,6 +10899,10 @@ msgstr ""
 msgid "Loading date"
 msgstr "Datum laden"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Save {count} prices in {parts} parts"
+msgstr "{count} prijzen in {parts} delen opslaan"
+
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -10840,7 +10935,7 @@ msgstr "kleiner dan"
 msgid "We could not load the Stores of this variant."
 msgstr "De winkels van deze variant konden niet worden geladen."
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Missing"
 msgstr "Ontbreekt"
 
@@ -11300,6 +11395,10 @@ msgstr ""
 msgid "Pause in Store…"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Reload changed prices"
+msgstr "Gewijzigde prijzen opnieuw laden"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
 msgstr "Terugbetalings-ID"
@@ -11621,6 +11720,10 @@ msgstr ""
 msgid "View result"
 msgstr "Resultaat bekijken"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "This list takes fixed prices only"
+msgstr "Deze lijst accepteert alleen vaste prijzen"
+
 #: src/app/routes/_authenticated/_price-lists/hooks/use-duplicate-price-list.ts
 msgid "Failed to copy the price list"
 msgstr ""
@@ -11890,7 +11993,7 @@ msgstr "Belastinggrondslag"
 msgid "Load more"
 msgstr "Meer laden"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Loading"
 msgstr "Laden"
 
@@ -12035,6 +12138,11 @@ msgstr "Laden..."
 #: src/lib/components/data-input/combination-mode-input.tsx
 msgid "Combine with the condition before"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Your role can't change this list"
+msgstr "Uw rol mag deze lijst niet wijzigen"
 
 #: src/lib/providers/auth.tsx
 #~ msgid "You do not have access to any channel"
@@ -12214,6 +12322,10 @@ msgstr ""
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "Verkopers zoeken..."
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Another price in this part failed."
+msgstr "Een andere prijs in dit deel is mislukt."
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Successfully created promotion"

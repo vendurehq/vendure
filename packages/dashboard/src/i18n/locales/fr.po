@@ -611,9 +611,9 @@ msgstr "Êtes-vous sûr de vouloir supprimer cette variante ?"
 msgid "{0, plural, one {Moving # collection into the selected collection} other {Moving # collections into the selected collection}}"
 msgstr "{0, plural, one {Déplacement de # collection vers la collection sélectionnée} other {Déplacement de # collections vers la collection sélectionnée}}"
 
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
-#~ msgid "Dismiss"
-#~ msgstr ""
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Dismiss"
+msgstr "Ignorer"
 
 #. placeholder {0}: formatCurrency(inherited, list.currencyCode)
 #. placeholder {1}: source.list.name
@@ -1215,7 +1215,7 @@ msgstr "Créer {enabledCount} variantes"
 msgid "Payment #{0} transitioned to {1}"
 msgstr "Le paiement #{0} est passé à l'état {1}"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "from {listName}"
 msgstr "de {listName}"
 
@@ -1488,6 +1488,7 @@ msgstr ""
 msgid "Metadata"
 msgstr "Métadonnées"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2124,6 +2125,7 @@ msgctxt "date-range"
 msgid "This month"
 msgstr "Ce mois-ci"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
@@ -2144,6 +2146,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
 #~ msgstr "Échec de l'annulation des articles de la commande"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Too many decimals"
+msgstr "Trop de décimales"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -2482,6 +2488,10 @@ msgstr "Rechercher des facettes..."
 #: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "Aucun résultat trouvé"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{unsaved, plural, one {Saved {saved} of {total} prices. # is unsaved.} other {Saved {saved} of {total} prices. # are unsaved.}}"
+msgstr "{unsaved, plural, one {{saved} prix sur {total} enregistrés. # n’est pas enregistré.} many {{saved} prix sur {total} enregistrés. # ne sont pas enregistrés.} other {{saved} prix sur {total} enregistrés. # ne sont pas enregistrés.}}"
 
 #~ msgid "Current status"
 #~ msgstr "Statut actuel"
@@ -2858,6 +2868,10 @@ msgstr "Enregistrer le prix du marché"
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "True"
 msgstr "Vrai"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Checking part {part} of {parts}…"
+msgstr "Vérification de la partie {part} sur {parts}…"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -3288,6 +3302,10 @@ msgstr "Créé"
 #~ msgid "Hidden"
 #~ msgstr "Masqué"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Not a price. Type an amount such as 12.50, or a discount such as 10%."
+msgstr "Ce n’est pas un prix. Saisissez un montant comme 12,50 ou une remise comme 10%."
+
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Loading addresses..."
 msgstr "Chargement des adresses..."
@@ -3501,12 +3519,20 @@ msgstr "Choisir une boutique"
 #~ msgid "Partial refund completed"
 #~ msgstr "Remboursement partiel effectué"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Removed when you save. Then:"
+msgstr "Supprimé à l’enregistrement. Ensuite :"
+
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 #~ msgstr "{0, plural, one {Assignation réussie : {entityIdsLength} {entityLabel} à {1} canal} many {Assignation réussie : {entityIdsLength} {entityLabel} à {2} de canaux} other {Assignation réussie : {entityIdsLength} {entityLabel} à {2} canaux}}"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Leave blank to keep the default sales channel's token."
 msgstr "Laissez vide pour conserver le jeton du canal de vente par défaut."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Unsaved. This list has no price for it yet."
+msgstr "Non enregistré. Cette liste n’a pas encore de prix pour cette variante."
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -3557,6 +3583,11 @@ msgstr "Aucune modification apportée"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Set up a Market with a currency first."
 msgstr "Configurez d’abord un marché avec une devise."
+
+#. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
+msgstr "{0, plural, one {# valeur n’est pas un prix} many {# valeurs ne sont pas des prix} other {# valeurs ne sont pas des prix}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -3693,10 +3724,6 @@ msgstr "Rechercher des groupes de clients..."
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "Remboursement requis"
-
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Select a price to see where it comes from."
-msgstr "Sélectionnez un prix pour voir d’où il vient."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select collections"
@@ -3850,6 +3877,10 @@ msgstr ""
 msgid "The catalog will inherit {0} from {1}."
 msgstr "Le catalogue héritera du prix {0} de {1}."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Each part saves fully or not at all. The cells marked in red say why theirs failed."
+msgstr "Chaque partie est enregistrée entièrement ou pas du tout. Les cellules marquées en rouge indiquent pourquoi leur partie a échoué."
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
 msgstr "Profil mis à jour avec succès"
@@ -3902,6 +3933,10 @@ msgstr "Modifier"
 
 #~ msgid "Variant updated successfully"
 #~ msgstr "Variante mise à jour avec succès"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Removed"
+msgstr "Supprimé"
 
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No featured asset"
@@ -4057,6 +4092,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to assign option group"
 msgstr "Échec de l'assignation du groupe d'options"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Saving part {part} of {parts}…"
+msgstr "Enregistrement de la partie {part} sur {parts}…"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
@@ -4917,6 +4956,10 @@ msgstr ""
 msgid "Assign existing"
 msgstr "Associer un groupe d'options existant"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Unsaved. Stored now: {before}."
+msgstr "Non enregistré. Valeur enregistrée : {before}."
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -4999,6 +5042,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer verified"
 msgstr "Client vérifié"
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Could not save the prices"
+msgstr "Impossible d’enregistrer les prix"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Add sales channel"
@@ -5087,6 +5134,10 @@ msgstr "Plus de vues"
 msgid "Edit the selected image properties"
 msgstr "Modifier les propriétés de l'image sélectionnée"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Changed by someone else since you opened it"
+msgstr "Modifié par quelqu’un d’autre depuis que vous l’avez ouvert"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Exclusions"
 msgstr ""
@@ -5103,7 +5154,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "Suppression réussie de {successCount} facettes du canal"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "Dès {minQuantity}"
@@ -5185,6 +5236,7 @@ msgstr "Veuillez sélectionner une collection cible"
 msgid "Review the changes before applying them to the order."
 msgstr "Examinez les modifications avant de les appliquer à la commande."
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Redo"
 msgstr "Rétablir"
@@ -5554,7 +5606,7 @@ msgstr "Nouveau pays"
 msgid "Check the SKUs, prices and stock, then try again."
 msgstr "Vérifiez les SKU, les prix et les stocks, puis réessayez."
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -6295,6 +6347,10 @@ msgstr "début"
 msgid "Failed to rotate API key"
 msgstr "Échec du renouvellement de la clé API"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Select a price to see where it comes from. Press Enter or type to change it."
+msgstr "Sélectionnez un prix pour voir d’où il vient. Appuyez sur Entrée ou tapez pour le modifier."
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "in"
 msgstr "dans"
@@ -6506,6 +6562,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Excluded"
 msgstr "Non incluse"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
+msgstr "{saved, plural, one {{saved} prix enregistré} many {{saved} prix enregistrés} other {{saved} prix enregistrés}}"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -6883,7 +6943,7 @@ msgstr "Sélectionner un élément"
 msgid "Time"
 msgstr "Heure"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "{percentage}% off list-wide"
 msgstr "{percentage} % de remise sur toute la liste"
 
@@ -7087,6 +7147,13 @@ msgstr "Hors taxes, comme les prix du marché."
 msgid "Select Available Languages"
 msgstr "Sélectionner les langues disponibles"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Edit prices"
+msgstr "Modifier les prix"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
 msgstr "D'autres paiements ont peut-être été remboursés. Les articles de la commande n'ont pas été annulés. Vérifiez les paiements de la commande avant de réessayer."
@@ -7166,7 +7233,7 @@ msgstr "Adresse existante"
 msgid "Draft order deleted"
 msgstr "Brouillon de commande supprimé"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "{percentage}% markup list-wide"
 msgstr "{percentage} % de majoration sur toute la liste"
 
@@ -7356,7 +7423,7 @@ msgstr "Sélectionner une valeur de facette"
 #~ msgstr "Impossible de supprimer du canal actif"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Not set"
 msgstr "Non défini"
@@ -8071,6 +8138,10 @@ msgstr ""
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "Les états de la commande et les changements d'état possibles. L'état actuel est mis en surbrillance."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{total, plural, one {The price is unsaved.} other {None of the # prices are saved.}}"
+msgstr "{total, plural, one {Le prix n’est pas enregistré.} many {Aucun des # prix n’est enregistré.} other {Aucun des # prix n’est enregistré.}}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Kits"
 msgstr ""
@@ -8231,6 +8302,8 @@ msgstr ""
 msgid "Tags"
 msgstr "Étiquettes"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Remove price"
 msgstr "Supprimer le prix"
@@ -8831,8 +8904,9 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Vue supprimée avec succès"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9059,6 +9133,11 @@ msgstr "Nouvelle méthode d'expédition"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Add the price lists whose prices you want to see."
 msgstr "Ajoutez les listes de prix dont vous voulez voir les prix."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Price of {variantName} in {listName}"
+msgstr "Prix de {variantName} dans {listName}"
 
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
@@ -9401,6 +9480,10 @@ msgstr "Activé"
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "The role belongs to another Store or Seller"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Could not read the changed prices again. Your changes are kept."
+msgstr "Impossible de relire les prix modifiés. Vos modifications sont conservées."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/providers/format-messages.ts
@@ -9939,7 +10022,12 @@ msgstr "Sélectionnez les articles à rembourser et, si nécessaire, à remettre
 msgid "Enter a whole number of 1 or more."
 msgstr "Saisissez un nombre entier supérieur ou égal à 1."
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Save # price} other {Save # prices}}"
+msgstr "{count, plural, one {Enregistrer # prix} many {Enregistrer # prix} other {Enregistrer # prix}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10377,6 +10465,10 @@ msgstr "Stock faible"
 msgid "New Market"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "A discount is above 0% and at most 100%."
+msgstr "Une remise est supérieure à 0 % et au plus égale à 100 %."
+
 #: src/app/routes/_authenticated/_shipping-methods/components/price-display.tsx
 msgid "ex. tax:"
 msgstr "HT :"
@@ -10439,7 +10531,6 @@ msgstr "Passer à l'état sélectionné"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "Compare prices"
 msgstr "Comparer les prix"
@@ -10812,6 +10903,10 @@ msgstr "La langue par défaut est utilisée si aucune langue n'est définie."
 msgid "Loading date"
 msgstr "Chargement de la date"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Save {count} prices in {parts} parts"
+msgstr "Enregistrer {count} prix en {parts} parties"
+
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -10844,7 +10939,7 @@ msgstr "inférieur à"
 msgid "We could not load the Stores of this variant."
 msgstr "Impossible de charger les boutiques de cette variante."
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Missing"
 msgstr "Manquant"
 
@@ -11304,6 +11399,10 @@ msgstr ""
 msgid "Pause in Store…"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Reload changed prices"
+msgstr "Recharger les prix modifiés"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
 msgstr "ID de remboursement"
@@ -11625,6 +11724,10 @@ msgstr "Échec du remboursement du premier paiement"
 msgid "View result"
 msgstr "Voir le résultat"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "This list takes fixed prices only"
+msgstr "Cette liste n’accepte que des prix fixes"
+
 #: src/app/routes/_authenticated/_price-lists/hooks/use-duplicate-price-list.ts
 msgid "Failed to copy the price list"
 msgstr ""
@@ -11894,7 +11997,7 @@ msgstr "Base d'imposition"
 msgid "Load more"
 msgstr "Charger plus"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Loading"
 msgstr "Chargement"
 
@@ -12039,6 +12142,11 @@ msgstr "Chargement..."
 #: src/lib/components/data-input/combination-mode-input.tsx
 msgid "Combine with the condition before"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Your role can't change this list"
+msgstr "Votre rôle ne peut pas modifier cette liste"
 
 #: src/lib/providers/auth.tsx
 #~ msgid "You do not have access to any channel"
@@ -12218,6 +12326,10 @@ msgstr "Échec de l'annulation de la commande"
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "Rechercher des vendeurs..."
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Another price in this part failed."
+msgstr "Un autre prix de cette partie a échoué."
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Successfully created promotion"

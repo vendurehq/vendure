@@ -611,9 +611,9 @@ msgstr "確定要刪除此變體嗎？"
 msgid "{0, plural, one {Moving # collection into the selected collection} other {Moving # collections into the selected collection}}"
 msgstr "{0, plural, other {正在將 # 個集合移動到所選集合}}"
 
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
-#~ msgid "Dismiss"
-#~ msgstr ""
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Dismiss"
+msgstr "關閉"
 
 #. placeholder {0}: formatCurrency(inherited, list.currencyCode)
 #. placeholder {1}: source.list.name
@@ -1215,7 +1215,7 @@ msgstr "建立 {enabledCount} 個變體"
 msgid "Payment #{0} transitioned to {1}"
 msgstr "付款 #{0} 已轉換到 {1}"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "from {listName}"
 msgstr "來自 {listName}"
 
@@ -1488,6 +1488,7 @@ msgstr ""
 msgid "Metadata"
 msgstr "中繼資料"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -2124,6 +2125,7 @@ msgctxt "date-range"
 msgid "This month"
 msgstr "本月"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
@@ -2144,6 +2146,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Failed to cancel order items"
 #~ msgstr "取消訂單商品失敗"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Too many decimals"
+msgstr "小數位數過多"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -2482,6 +2488,10 @@ msgstr "搜尋屬性..."
 #: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "找不到結果"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{unsaved, plural, one {Saved {saved} of {total} prices. # is unsaved.} other {Saved {saved} of {total} prices. # are unsaved.}}"
+msgstr "{unsaved, plural, other {已儲存 {total} 個價格中的 {saved} 個。# 個未儲存。}}"
 
 #~ msgid "Current status"
 #~ msgstr "目前狀態"
@@ -2858,6 +2868,10 @@ msgstr "儲存市場價格"
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "True"
 msgstr "是"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Checking part {part} of {parts}…"
+msgstr "正在檢查第 {part} 部分，共 {parts} 部分…"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -3288,6 +3302,10 @@ msgstr "已建立"
 #~ msgid "Hidden"
 #~ msgstr "隱藏"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Not a price. Type an amount such as 12.50, or a discount such as 10%."
+msgstr "不是價格。請輸入金額（如 12.50）或折扣（如 10%）。"
+
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Loading addresses..."
 msgstr "正在載入地址..."
@@ -3501,12 +3519,20 @@ msgstr "選擇商店"
 #~ msgid "Partial refund completed"
 #~ msgstr "部分退款已完成"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Removed when you save. Then:"
+msgstr "儲存時移除。之後："
+
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 #~ msgstr "{0, plural, other {已將 {entityIdsLength} 個{entityLabel}指派到 {2} 個通路}}"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Leave blank to keep the default sales channel's token."
 msgstr "留空以保留預設銷售通路的權杖。"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Unsaved. This list has no price for it yet."
+msgstr "未儲存。此價目表中尚無其價格。"
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
@@ -3557,6 +3583,11 @@ msgstr "未進行修改"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Set up a Market with a currency first."
 msgstr "請先設定市場並指定幣別。"
+
+#. placeholder {0}: editor.invalid
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{0, plural, one {# value is not a price} other {# values are not prices}}"
+msgstr "{0, plural, other {# 個值不是價格}}"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -3693,10 +3724,6 @@ msgstr "搜尋客戶群組..."
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "需要退款"
-
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
-msgid "Select a price to see where it comes from."
-msgstr "選擇一個價格以查看其來源。"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select collections"
@@ -3850,6 +3877,10 @@ msgstr ""
 msgid "The catalog will inherit {0} from {1}."
 msgstr "目錄將沿用 {1} 的價格 {0}。"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Each part saves fully or not at all. The cells marked in red say why theirs failed."
+msgstr "每個部分要麼全部儲存，要麼完全不儲存。標紅的儲存格說明其所在部分失敗的原因。"
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
 msgstr "已成功更新個人資料"
@@ -3902,6 +3933,10 @@ msgstr "編輯"
 
 #~ msgid "Variant updated successfully"
 #~ msgstr "變體已成功更新"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "Removed"
+msgstr "已移除"
 
 #: src/lib/components/shared/entity-assets.tsx
 msgid "No featured asset"
@@ -4057,6 +4092,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to assign option group"
 msgstr "指派選項群組失敗"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Saving part {part} of {parts}…"
+msgstr "正在儲存第 {part} 部分，共 {parts} 部分…"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
@@ -4917,6 +4956,10 @@ msgstr ""
 msgid "Assign existing"
 msgstr "指派現有"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Unsaved. Stored now: {before}."
+msgstr "未儲存。目前儲存：{before}。"
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -4999,6 +5042,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer verified"
 msgstr "客戶已驗證"
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Could not save the prices"
+msgstr "無法儲存價格"
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Add sales channel"
@@ -5087,6 +5134,10 @@ msgstr "更多檢視"
 msgid "Edit the selected image properties"
 msgstr "編輯所選圖片的屬性"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Changed by someone else since you opened it"
+msgstr "自您開啟後已被他人變更"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Exclusions"
 msgstr ""
@@ -5103,7 +5154,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "已成功從通路中移除 {successCount} 個屬性"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "{minQuantity} 件起"
@@ -5185,6 +5236,7 @@ msgstr "請選取目標集合"
 msgid "Review the changes before applying them to the order."
 msgstr "在將變更套用到訂單之前，請先檢閱變更。"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Redo"
 msgstr "重做"
@@ -5554,7 +5606,7 @@ msgstr "新增國家"
 msgid "Check the SKUs, prices and stock, then try again."
 msgstr "請檢查各變體的 SKU、價格和庫存，然後再試一次。"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -6295,6 +6347,10 @@ msgstr "開始"
 msgid "Failed to rotate API key"
 msgstr "輪換 API Key 失敗"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Select a price to see where it comes from. Press Enter or type to change it."
+msgstr "選擇一個價格以查看其來源。按 Enter 鍵或直接輸入即可變更。"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "in"
 msgstr "在"
@@ -6506,6 +6562,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Excluded"
 msgstr "未含稅"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
+msgstr "{saved, plural, other {已儲存 {saved} 個價格}}"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -6883,7 +6943,7 @@ msgstr "選取項目"
 msgid "Time"
 msgstr "時間"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "{percentage}% off list-wide"
 msgstr "整份價目表折扣 {percentage}%"
 
@@ -7087,6 +7147,13 @@ msgstr "未稅，與市場價格一致。"
 msgid "Select Available Languages"
 msgstr "選取可用語言"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Edit prices"
+msgstr "編輯價格"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
 msgstr ""
@@ -7166,7 +7233,7 @@ msgstr ""
 msgid "Draft order deleted"
 msgstr "草稿訂單已刪除"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "{percentage}% markup list-wide"
 msgstr "整份價目表加價 {percentage}%"
 
@@ -7356,7 +7423,7 @@ msgstr "選取屬性值"
 #~ msgstr "無法從活動頻道中移除"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Not set"
 msgstr "未設定"
@@ -8071,6 +8138,10 @@ msgstr ""
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "所有可能的訂單狀態及其轉換。目前狀態已醒目標示。"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{total, plural, one {The price is unsaved.} other {None of the # prices are saved.}}"
+msgstr "{total, plural, other {# 個價格均未儲存。}}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Kits"
 msgstr ""
@@ -8231,6 +8302,8 @@ msgstr ""
 msgid "Tags"
 msgstr "標籤"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Remove price"
 msgstr "移除價格"
@@ -8831,8 +8904,9 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "檢視已成功刪除"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -9059,6 +9133,11 @@ msgstr "新增配送方式"
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "Add the price lists whose prices you want to see."
 msgstr "新增要查看其價格的價目表。"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Price of {variantName} in {listName}"
+msgstr "{variantName} 在 {listName} 中的價格"
 
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
@@ -9401,6 +9480,10 @@ msgstr "已啟用"
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "The role belongs to another Store or Seller"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Could not read the changed prices again. Your changes are kept."
+msgstr "無法重新讀取已變更的價格。您的變更已保留。"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/providers/format-messages.ts
@@ -9939,7 +10022,12 @@ msgstr "選擇要退款的商品，可選擇退回庫存"
 msgid "Enter a whole number of 1 or more."
 msgstr "請輸入大於或等於 1 的整數。"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Save # price} other {Save # prices}}"
+msgstr "{count, plural, other {儲存 # 個價格}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10377,6 +10465,10 @@ msgstr "低庫存"
 msgid "New Market"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "A discount is above 0% and at most 100%."
+msgstr "折扣須大於 0% 且不超過 100%。"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/price-display.tsx
 msgid "ex. tax:"
 msgstr "不含稅："
@@ -10439,7 +10531,6 @@ msgstr "轉換到選定狀態"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 msgid "Compare prices"
 msgstr "比較價格"
@@ -10812,6 +10903,10 @@ msgstr ""
 msgid "Loading date"
 msgstr "正在載入日期"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Save {count} prices in {parts} parts"
+msgstr "分 {parts} 部分儲存 {count} 個價格"
+
 #: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
@@ -10844,7 +10939,7 @@ msgstr "小於"
 msgid "We could not load the Stores of this variant."
 msgstr "無法載入此變體的商店。"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Missing"
 msgstr "缺少"
 
@@ -11304,6 +11399,10 @@ msgstr ""
 msgid "Pause in Store…"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Reload changed prices"
+msgstr "重新載入已變更的價格"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
 msgstr "退款 ID"
@@ -11625,6 +11724,10 @@ msgstr ""
 msgid "View result"
 msgstr "檢視結果"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
+msgid "This list takes fixed prices only"
+msgstr "此價目表僅接受固定價格"
+
 #: src/app/routes/_authenticated/_price-lists/hooks/use-duplicate-price-list.ts
 msgid "Failed to copy the price list"
 msgstr ""
@@ -11894,7 +11997,7 @@ msgstr "稅基"
 msgid "Load more"
 msgstr "載入更多"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Loading"
 msgstr "載入中"
 
@@ -12039,6 +12142,11 @@ msgstr "正在載入..."
 #: src/lib/components/data-input/combination-mode-input.tsx
 msgid "Combine with the condition before"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Your role can't change this list"
+msgstr "您的角色無法變更此價目表"
 
 #: src/lib/providers/auth.tsx
 #~ msgid "You do not have access to any channel"
@@ -12218,6 +12326,10 @@ msgstr ""
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "搜尋賣家..."
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-editor-save.ts
+msgid "Another price in this part failed."
+msgstr "此部分中的另一個價格儲存失敗。"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Successfully created promotion"

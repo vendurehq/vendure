@@ -1,3 +1,5 @@
+import { PRICE_LIST_PERMISSIONS } from '../../_product-variants/utils/variant-prices.js';
+
 /** Variants per page of the price editor. */
 export const PRICE_EDITOR_PAGE_SIZE = 25;
 
@@ -92,6 +94,11 @@ export function validatePriceEditorSearch(search: Record<string, unknown>): Pric
  */
 export function canOpenPriceEditor(hasPermissions: (permissions: string[]) => boolean) {
     return hasPermissions(['ReadCatalog', 'ReadProduct']) && hasPermissions(['ReadCatalog', 'ReadPriceList']);
+}
+
+/** Whether the role can change price lists, so the price editor edits rather than compares. */
+export function canEditPrices(hasPermissions: (permissions: string[]) => boolean) {
+    return hasPermissions(PRICE_LIST_PERMISSIONS);
 }
 
 /** The link that opens the price editor on a source. */

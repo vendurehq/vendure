@@ -37,6 +37,7 @@ import { updateProductVariantDocument } from '../product-variants.graphql.js';
 import {
     allowsPercentage,
     parsePrice,
+    PRICE_LIST_PERMISSIONS,
     priceKey,
     priceTarget,
     priceValue,
@@ -59,13 +60,12 @@ export function useVariantPriceEditor(
     const { t } = useLingui();
     const context = useVariantPriceLists(id);
     const { hasGlobalPermissions, hasPermissions } = usePermissions();
-    const listPermissions = ['UpdateCatalog', 'UpdatePriceList'];
     const productPermissions = ['UpdateCatalog', 'UpdateProduct'];
     const access = {
         product,
         scope: context.scope,
-        globalLists: hasGlobalPermissions(listPermissions),
-        updateLists: hasPermissions(listPermissions),
+        globalLists: hasGlobalPermissions(PRICE_LIST_PERMISSIONS),
+        updateLists: hasPermissions(PRICE_LIST_PERMISSIONS),
         globalProducts: hasGlobalPermissions(productPermissions),
         updateProducts: hasPermissions(productPermissions),
     };
