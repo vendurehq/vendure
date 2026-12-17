@@ -216,7 +216,7 @@ test.describe('Listings', () => {
         }
     });
 
-    // OSS-2005 — the Listings page picks its Store, so it no longer needs the Dashboard's Store switcher
+    // OSS-2005 — the Store picker of the Listings page sets the Store which the list shows and approves in
     test('lets an administrator of all Stores pick the Store of the list', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
         try {

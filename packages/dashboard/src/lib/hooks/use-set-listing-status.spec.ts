@@ -6,14 +6,24 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-    scopedMutate: vi.fn(),
+    mutate: vi.fn(),
     scope: { kind: 'STORE', storeId: '2' } as Record<string, unknown>,
+    requestHeaders: { 'vendure-store': '2' },
 }));
 
-vi.mock('@/vdb/hooks/use-scoped-api.js', () => ({ useScopedApi: () => ({ mutate: mocks.scopedMutate }) }));
+vi.mock('@/vdb/graphql/api.js', () => ({
+    api: { mutate: mocks.mutate, query: vi.fn(), uploadWithProgress: vi.fn() },
+    WITHOUT_SCOPE_HEADERS: {},
+}));
+// The page's LocalScopeProvider, whose request headers `useScopedApi()` sends
+vi.mock('@/vdb/hooks/use-local-scope.js', () => ({
+    useLocalScope: () => ({ requestHeaders: mocks.requestHeaders }),
+}));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ scope: mocks.scope }) }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({ usePermissions: () => ({ hasPermissions: () => true }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import { setListingStatusDocument } from '@/vdb/graphql/listing.graphql.js';
 
 import { getAllowedListingActions, useSetListingStatus } from './use-set-listing-status.js';
 
@@ -106,7 +116,7 @@ describe('getAllowedListingActions', () => {
 // OSS-2005 — the Listings page can show another Store than the Dashboard's
 describe('useSetListingStatus', () => {
     it("sends the status in the page's scope, whose Store it checks the actions in", async () => {
-        mocks.scopedMutate.mockResolvedValue({ setListingStatus: { id: '7', status: 'APPROVED' } });
+        mocks.mutate.mockResolvedValue({ setListingStatus: { id: '7', status: 'APPROVED' } });
         const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
         let hook: ReturnType<typeof useSetListingStatus> | undefined;
         function Probe() {
@@ -131,7 +141,11 @@ describe('useSetListingStatus', () => {
         await act(async () => {
             await hook!.approveAsync('7');
         });
-        expect(mocks.scopedMutate).toHaveBeenCalledWith(expect.anything(), { id: '7', status: 'APPROVED' });
+        expect(mocks.mutate).toHaveBeenCalledWith(
+            setListingStatusDocument,
+            { id: '7', status: 'APPROVED' },
+            mocks.requestHeaders,
+        );
         await act(async () => root.unmount());
     });
 });

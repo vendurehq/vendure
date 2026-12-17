@@ -122,7 +122,7 @@ export function getAllowedListingActions(
 export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
     const { invalidateQueryKeys, silent, onSuccess, onError } = options;
     const { scope } = useScope();
-    // In the page's scope, whose Store the actions are checked in
+    // Sends the mutation in the page's scope inside a LocalScopeProvider, and in the Dashboard's scope outside one
     const scopedApi = useScopedApi();
     const { hasPermissions } = usePermissions();
     const queryClient = useQueryClient();

@@ -1,9 +1,9 @@
 import { PaginatedListDataTableKey } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { api } from '@/vdb/graphql/api.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useSetListingStatus } from '@/vdb/hooks/use-set-listing-status.js';
 import type { DashboardScope, ScopeCoverage } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
@@ -84,7 +84,6 @@ export function canPickListingsStore(scope: DashboardScope | undefined, coverage
 
 export function useListings() {
     const { scope, coverage } = useScope();
-    const scopedApi = useScopedApi();
     const { scopes } = useAuth();
     const { hasPermissions } = usePermissions();
     const queryClient = useQueryClient();
@@ -103,7 +102,7 @@ export function useListings() {
 
     const createMutation = useMutation({
         mutationFn: (input: { productVariantId: string; storeId?: string; sellerId: string }) =>
-            scopedApi.mutate(createListingDocument, { input }),
+            api.mutate(createListingDocument, { input }),
         onSuccess: async () => {
             toast.success(t`Listing created`);
             await queryClient.invalidateQueries({ queryKey: [PaginatedListDataTableKey] });
