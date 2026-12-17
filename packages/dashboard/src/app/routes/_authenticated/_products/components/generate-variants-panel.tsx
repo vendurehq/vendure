@@ -6,6 +6,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/u
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -19,7 +20,6 @@ import { generateVariantCombinations, OptionGroup } from '../utils/variant-combi
 import {
     buildCreateVariantInput,
     formatVariantOptionNames,
-    getUserFacingErrorMessage,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
     VariantDraftReset,

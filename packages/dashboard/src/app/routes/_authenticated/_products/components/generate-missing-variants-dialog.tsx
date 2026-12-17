@@ -13,6 +13,7 @@ import {
 import { Form } from '@/vdb/components/ui/form.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Save, Sparkles } from 'lucide-react';
@@ -25,7 +26,6 @@ import { OptionGroup, partitionVariantCombinations } from '../utils/variant-comb
 import {
     buildCreateVariantInput,
     formatVariantOptionNames,
-    getUserFacingErrorMessage,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
     VariantDraftReset,
