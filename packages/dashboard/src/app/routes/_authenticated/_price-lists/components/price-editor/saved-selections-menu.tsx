@@ -1,4 +1,5 @@
 import { Button } from '@/vdb/components/ui/button.js';
+import { ConfirmDialog } from '@/vdb/components/ui/confirm-dialog.js';
 import {
     Dialog,
     DialogClose,
@@ -36,6 +37,9 @@ import type { PriceEditorSearch } from '../../utils/price-editor-search.js';
 /** Saving or deleting a selection shows one toast, which the next one replaces. */
 const TOAST_ID = 'price-editor-selection';
 
+/** The longest name a selection can have. */
+const MAX_SELECTION_NAME_LENGTH = 100;
+
 /** A saved view holds no table columns here: the price lists in the columns are part of its filters. */
 const NO_COLUMN_CONFIG = { columnOrder: [], columnVisibility: {} };
 
@@ -45,7 +49,8 @@ type Scope = SavedView['scope'];
  * Saved selections: views of the editor kept by name. Each holds the source of the rows, the
  * price lists in the columns, the filter, the search and the tier view, never prices or drafts.
  * They are saved views of the settings store: an administrator's own, or global ones that every
- * administrator sees, which a role that manages global views can save and delete.
+ * administrator sees, which a role that manages global views can save and delete. Each delete asks
+ * first, as the saved views of a list do.
  */
 export function SavedSelectionsMenu({
     search,
@@ -58,20 +63,30 @@ export function SavedSelectionsMenu({
     const { savedViewsAreAvailable, userViews, globalViews, canManageGlobalViews, deleteView } =
         useSavedViews();
     const [saving, setSaving] = useState(false);
+    // The view to delete stays set while the dialog closes, so its name stays in the title.
+    const [removing, setRemoving] = useState<SavedView>();
+    const [confirming, setConfirming] = useState(false);
     const { t } = useLingui();
     if (!savedViewsAreAvailable) {
         return null;
     }
     const deletable = [...userViews, ...(canManageGlobalViews ? globalViews : [])];
+    const askToRemove = (view: SavedView) => {
+        setRemoving(view);
+        setConfirming(true);
+    };
+    // A failed delete keeps the dialog open, so the user can try again.
     const remove = async (view: SavedView) => {
         const name = view.name;
         try {
             await deleteView(view.id);
-            toast.success(t`Deleted ${name}`, { id: TOAST_ID });
-        } catch {
+        } catch (error) {
             toast.error(t`Could not delete ${name}`, { id: TOAST_ID });
+            throw error;
         }
+        toast.success(t`Deleted ${name}`, { id: TOAST_ID });
     };
+    const removingName = removing?.name ?? '';
     // A saved view is stored data: it goes through the same check as a typed URL.
     const item = (view: SavedView) => (
         <DropdownMenuItem key={view.id} onClick={() => onOpen(selectionSearch(view.filters))}>
@@ -110,7 +125,7 @@ export function SavedSelectionsMenu({
                                     <DropdownMenuItem
                                         key={view.id}
                                         variant="destructive"
-                                        onClick={() => void remove(view)}
+                                        onClick={() => askToRemove(view)}
                                     >
                                         {view.name}
                                     </DropdownMenuItem>
@@ -120,6 +135,20 @@ export function SavedSelectionsMenu({
                     )}
                 </DropdownMenuContent>
             </DropdownMenu>
+            <ConfirmDialog
+                open={confirming}
+                onOpenChange={setConfirming}
+                variant="destructive"
+                title={t`Delete ${removingName}?`}
+                description={
+                    removing?.scope === 'global'
+                        ? t`Every administrator loses this selection. Prices do not change.`
+                        : t`The selection is deleted. Prices do not change.`
+                }
+                confirmLabel={t`Delete`}
+                cancelLabel={t`Cancel`}
+                onConfirm={() => (removing ? remove(removing) : undefined)}
+            />
             <Dialog open={saving} onOpenChange={setSaving}>
                 <DialogContent data-testid="save-selection-dialog">
                     {saving && <SaveSelectionForm search={search} onSaved={() => setSaving(false)} />}
@@ -189,7 +218,7 @@ function SaveSelectionForm({
                     <Input
                         id="save-selection-name"
                         autoFocus
-                        maxLength={100}
+                        maxLength={MAX_SELECTION_NAME_LENGTH}
                         value={value}
                         aria-invalid={taken || undefined}
                         onChange={event => setValue(event.target.value)}

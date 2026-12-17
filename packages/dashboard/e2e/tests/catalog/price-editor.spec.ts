@@ -964,6 +964,16 @@ test.describe('price editor', () => {
             page.getByRole('menu', { name: 'Delete' }).getByRole('menuitem', { name }),
         ).toBeFocused();
         await page.keyboard.press('Enter');
+        // A delete asks first. Cancel keeps the selection.
+        const confirm = page.getByRole('alertdialog', { name: `Delete ${name}?` });
+        await expect(confirm).toContainText('Prices do not change.');
+        await confirm.getByRole('button', { name: 'Cancel' }).click();
+        await expect(confirm).toBeHidden();
+        await savedSelections(page).click();
+        await expect(page.getByRole('menuitem', { name })).toHaveCount(1);
+        await page.getByRole('menuitem', { name: 'Delete' }).press('ArrowRight');
+        await page.keyboard.press('Enter');
+        await confirm.getByRole('button', { name: 'Delete' }).click();
         await expect(page.getByText(`Deleted ${name}`)).toBeVisible();
         await savedSelections(page).click();
         await expect(page.getByRole('menuitem', { name })).toHaveCount(0);
