@@ -135,9 +135,13 @@ export function permissionsForOwner(
 }
 
 /**
- * The owner picked when the owner kind is switched: the active scope's owner when it is of that
- * kind, otherwise a Store or Seller still to be picked.
+ * The owner picked when the owner kind is switched. `undefined` means "use the default owner",
+ * which is returned when the default owner is of that kind. Otherwise it is a Store or Seller
+ * still to be picked.
  */
-export function ownerForKind(kind: RoleOwnerKind, activeOwner: RoleScope | undefined): RoleScope | undefined {
-    return activeOwner?.kind === kind ? undefined : { kind };
+export function ownerForKind(
+    kind: RoleOwnerKind,
+    defaultOwner: RoleScope | undefined,
+): RoleScope | undefined {
+    return defaultOwner?.kind === kind ? undefined : { kind };
 }

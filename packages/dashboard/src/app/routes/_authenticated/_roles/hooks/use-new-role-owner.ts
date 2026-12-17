@@ -61,6 +61,11 @@ export function useNewRoleOwner() {
         sellerIds: choices.sellerIds,
         /** True when there is more than one owner to choose from. */
         canPickOwner: canChooseRoleOwner(choices),
+        /**
+         * True when the user may create a Role for some owner. This is checked against all the
+         * user's role assignments, not against the Dashboard's scope.
+         */
+        canCreate: kinds.length > 0,
         isComplete: isCompleteOwner(owner),
         requestHeaders,
     };

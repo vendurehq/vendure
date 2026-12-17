@@ -3,7 +3,12 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures, startInAllStores, startInDefaultStore } from '../../utils/scope-fixtures.js';
+import {
+    ScopeFixtures,
+    setDashboardScope,
+    startInAllStores,
+    startInDefaultStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 const detailPage = (page: Page) =>
@@ -584,7 +589,6 @@ test.describe('Role owners and assignment scopes', () => {
         await expect(page.getByTestId('add-role-assignment')).toContainText(sellerName);
     });
 
-    // OSS-2005 — the owner of a new role never comes from the sidebar
     test('a new role is shared for a global admin with the sidebar on a Store', async ({ page, browser }) => {
         await startInDefaultStore(page, browser);
         const dp = detailPage(page);
@@ -595,7 +599,6 @@ test.describe('Role owners and assignment scopes', () => {
     });
 });
 
-// OSS-2005 — an administrator who may create roles in two Stores picks the owner among those
 test.describe('The owner of a new role for an administrator of two Stores', () => {
     test.describe.configure({ mode: 'serial' });
 
@@ -650,7 +653,7 @@ test.describe('The owner of a new role for an administrator of two Stores', () =
             await expect(page.getByRole('option', { name: new RegExp(storeC) })).toHaveCount(0);
             // The picker opens with an animation
             await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
-            await saveScreenshot(page, 'oss-2005-4-role-owner-two-stores', { fullPage: false });
+            await saveScreenshot(page, 'role-owner-two-stores', { fullPage: false });
             await page.getByRole('option', { name: storeB, exact: true }).click();
             await expect(page.getByTestId('role-owner-picked')).toHaveText(storeB);
             await expect(page.getByTestId('role-owner-note')).toContainText(
@@ -663,6 +666,76 @@ test.describe('The owner of a new role for an administrator of two Stores', () =
             fixtures.roleIds.push(page.url().split('/').pop() as string);
             await expect(page.getByTestId('role-owner-note')).toContainText(
                 `This role is owned by ${storeB}`,
+            );
+        } finally {
+            await session.close();
+        }
+    });
+});
+
+test.describe('A new role created in another Store than the sidebar', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
+    const storeA = `role-creator-a-${suffix}`;
+    const storeB = `role-creator-b-${suffix}`;
+    let fixtures: ScopeFixtures;
+    let storeBId = '';
+    let email = '';
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        const storeAId = await fixtures.createStore(storeA);
+        storeBId = await fixtures.createStore(storeB);
+        const creatorRoleId = await fixtures.createRole({
+            code: `e2e-role-creator-${suffix}`,
+            description: `E2E role creator ${suffix}`,
+            permissions: ['CreateRole', 'ReadRole', 'UpdateRole', 'ReadCatalog'],
+        });
+        const readerRoleId = await fixtures.createRole({
+            code: `e2e-role-reader-${suffix}`,
+            description: `E2E role reader ${suffix}`,
+            permissions: ['ReadRole', 'ReadCatalog'],
+        });
+        await fixtures.createAdministrator(`role-creator-${suffix}`, [
+            { roleId: creatorRoleId, scope: { kind: 'STORE', storeId: storeAId } },
+            { roleId: readerRoleId, scope: { kind: 'STORE', storeId: storeBId } },
+        ]);
+        email = `role-creator-${suffix}@test.com`;
+    });
+
+    test.afterAll(async () => {
+        await fixtures?.cleanUp();
+    });
+
+    test('creates a role in their Store with the sidebar on a Store where they may not', async ({
+        browser,
+    }) => {
+        const session = await fixtures.signIn(browser, email);
+        const { page } = session;
+        try {
+            await page.goto('/roles');
+            await setDashboardScope(page, { kind: 'STORE', storeId: storeBId });
+            // The sidebar is on Store B, where they may not create roles
+            await expect(page.getByRole('button', { name: storeB, exact: true })).toBeVisible();
+            const newButton = page.getByRole('link', { name: 'New Role' });
+            await expect(newButton).toBeVisible();
+            await newButton.click();
+
+            const dp = detailPage(page);
+            await dp.expectNewPageLoaded();
+            await dp.fillInput('Description', `E2E role of A ${suffix}`);
+            await dp.fillInput('Code', `e2e-role-of-a-${suffix}`);
+            // Store A is the only owner offered
+            await expect(page.getByTestId('role-owner-note')).toContainText(
+                `This role will be owned by ${storeA}`,
+            );
+            await dp.clickCreate();
+            await dp.expectSuccessToast(/Successfully created role/);
+            await dp.expectNavigatedToExisting();
+            fixtures.roleIds.push(page.url().split('/').pop() as string);
+            await expect(page.getByTestId('role-owner-note')).toContainText(
+                `This role is owned by ${storeA}`,
             );
         } finally {
             await session.close();

@@ -112,22 +112,25 @@ function RoleDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New role</Trans> : (entity?.description ?? '')}</PageTitle>
             <PageActionBar>
-                <ActionBarItem
-                    itemId="save-button"
-                    requiresPermission={creatingNewEntity ? ['CreateRole'] : ['UpdateRole']}
-                >
-                    <Button
-                        type="submit"
-                        disabled={
-                            !form.formState.isDirty ||
-                            !form.formState.isValid ||
-                            isPending ||
-                            (creatingNewEntity && !newOwner.isComplete)
-                        }
+                {/* A new Role needs CreateRole for one of the owners offered, not in the Dashboard's scope */}
+                {(!creatingNewEntity || newOwner.canCreate) && (
+                    <ActionBarItem
+                        itemId="save-button"
+                        requiresPermission={creatingNewEntity ? undefined : ['UpdateRole']}
                     >
-                        {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
-                    </Button>
-                </ActionBarItem>
+                        <Button
+                            type="submit"
+                            disabled={
+                                !form.formState.isDirty ||
+                                !form.formState.isValid ||
+                                isPending ||
+                                (creatingNewEntity && !newOwner.isComplete)
+                            }
+                        >
+                            {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
+                        </Button>
+                    </ActionBarItem>
+                )}
             </PageActionBar>
             <PageLayout>
                 <PageBlock column="main" blockId="main-form">

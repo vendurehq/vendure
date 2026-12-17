@@ -226,7 +226,6 @@ describe('toRoleScope', () => {
     });
 });
 
-// OSS-2005 — the scope of a new role assignment never comes from the Dashboard's scope
 describe('defaultGrantScopes and defaultScopeKind', () => {
     const startKind = (role: GrantableRole, scopes: UserScopes) =>
         defaultScopeKind(
@@ -247,7 +246,7 @@ describe('defaultGrantScopes and defaultScopeKind', () => {
         expect(defaultGrantScopes(superAdminRole, globalAdmin, scopesByName)).toEqual([{ kind: 'GLOBAL' }]);
     });
 
-    it('starts a shared role on all Stores for an administrator who grants it globally, as before', () => {
+    it('starts a shared role on all Stores for an administrator who grants it globally', () => {
         expect(defaultGrantScopes(sharedRole, globalAdmin, scopesByName)).toEqual([]);
         expect(startKind(sharedRole, globalAdmin)).toBe('GLOBAL');
     });

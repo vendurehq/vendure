@@ -448,7 +448,6 @@ test.describe('Administrator role assignment scopes', () => {
 
     test('assigns a role in a second Store', async ({ page }) => {
         await openAddRow(page);
-        // OSS-2005 — a shared role starts on all Stores for a global admin, not on the sidebar's Store
         await expect(scopeSelect(page)).toHaveValue('GLOBAL');
         await scopeSelect(page).selectOption('STORE');
         await expect(page.getByRole('button', { name: 'Remove default-store' })).toHaveCount(0);
@@ -590,7 +589,6 @@ test.describe('Role assignment scopes for a Store administrator', () => {
         await saveScreenshot(page, 'c1-scope-picker-refused');
     });
 
-    // OSS-2005 — an administrator of two Stores picks the Store of an assignment, among their own
     test('picks no Store for a role grantable in two Stores, and offers no other Store', async ({ page }) => {
         await page.goto('/login');
         await page.getByPlaceholder('Email').fill(email);
@@ -614,7 +612,7 @@ test.describe('Role assignment scopes for a Store administrator', () => {
         await expect(page.getByRole('option', { name: new RegExp(storeC) })).toHaveCount(0);
         // The picker opens with an animation
         await page.evaluate(() => Promise.allSettled(document.getAnimations().map(a => a.finished)));
-        await saveScreenshot(page, 'oss-2005-4-assignment-scope-two-stores', { fullPage: false });
+        await saveScreenshot(page, 'assignment-scope-two-stores', { fullPage: false });
         await page.getByRole('option', { name: storeB, exact: true }).click();
         await page.keyboard.press('Escape');
         await expect(page.getByRole('button', { name: 'Assign role', exact: true })).toBeEnabled();

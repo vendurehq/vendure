@@ -68,16 +68,15 @@ describe('permissionsForOwner', () => {
 });
 
 describe('ownerForKind', () => {
-    it("goes back to the active scope's owner when switching to its kind", () => {
-        const active = { kind: 'STORE' as const, storeId: '2' };
-        // Undefined means the active scope's owner is used
-        expect(ownerForKind('STORE', active)).toBeUndefined();
-        expect(ownerForKind('SELLER', active)).toEqual({ kind: 'SELLER' });
-        expect(ownerForKind('GLOBAL', active)).toEqual({ kind: 'GLOBAL' });
+    it('goes back to the default owner when switching to its kind', () => {
+        const defaultOwner = { kind: 'STORE' as const, storeId: '2' };
+        // Undefined means the default owner is used
+        expect(ownerForKind('STORE', defaultOwner)).toBeUndefined();
+        expect(ownerForKind('SELLER', defaultOwner)).toEqual({ kind: 'SELLER' });
+        expect(ownerForKind('GLOBAL', defaultOwner)).toEqual({ kind: 'GLOBAL' });
     });
 });
 
-// OSS-2005 — the owner of a new Role never comes from the Dashboard's scope
 describe('the owner of a new Role', () => {
     const scopesByName: PermissionScopesByName = new Map([['CreateRole', ['GLOBAL', 'STORE', 'SELLER']]]);
     const ownerFor = (scopes: UserScopes) => {
@@ -90,7 +89,7 @@ describe('the owner of a new Role', () => {
         };
     };
 
-    it('is shared by default for an administrator who may create shared Roles, as before', () => {
+    it('is shared by default for an administrator who may create shared Roles', () => {
         const { kinds, canChoose, owner, choices } = ownerFor({
             global: ['CreateRole'],
             stores: [{ storeId: '2', permissions: [] }],
