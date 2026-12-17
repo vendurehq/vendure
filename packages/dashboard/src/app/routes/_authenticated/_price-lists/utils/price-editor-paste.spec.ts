@@ -150,6 +150,13 @@ describe('pasteChanges', () => {
         // Row 1 and 2 of column 0 are read-only. "3" falls past the last column, row 3 past the last row.
         expect(result).toMatchObject({ prices: 2, readOnly: 2, dropped: 4 });
     });
+
+    it('reads only the cells of the page from a large block, and counts the rest as dropped', () => {
+        const block = Array.from({ length: 500 }, () => Array.from({ length: 20 }, () => '1'));
+        const result = pasteChanges(block, range(0, 0), size, editable, 2);
+        expect(result.changes).toHaveLength(size.rows * size.columns);
+        expect(result.dropped).toBe(500 * 20 - size.rows * size.columns);
+    });
 });
 
 describe('fillChanges', () => {
