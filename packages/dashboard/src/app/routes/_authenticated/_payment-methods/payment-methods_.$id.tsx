@@ -25,6 +25,10 @@ import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+
 import { PaymentEligibilityCheckerSelector } from './components/payment-eligibility-checker-selector.js';
 import { PaymentHandlerSelector } from './components/payment-handler-selector.js';
 import {
@@ -34,6 +38,9 @@ import {
 } from './payment-methods.graphql.js';
 
 const pageId = 'payment-method-detail';
+
+/** A PaymentMethod is owned by a Store: the one its create mutation is sent in. */
+const OWNER_KINDS = ['STORE'] as const;
 
 export const Route = createFileRoute('/_authenticated/_payment-methods/payment-methods_/$id')({
     component: PaymentMethodDetailPage,
@@ -60,8 +67,10 @@ export const Route = createFileRoute('/_authenticated/_payment-methods/payment-m
             ],
         },
     },
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: paymentMethodDetailDocument,
         breadcrumb(_isNew, entity) {
             return [
@@ -74,6 +83,14 @@ export const Route = createFileRoute('/_authenticated/_payment-methods/payment-m
 });
 
 function PaymentMethodDetailPage() {
+    return (
+        <NewEntityOwnerScope kinds={OWNER_KINDS}>
+            {newOwner => <PaymentMethodDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
+    );
+}
+
+function PaymentMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
@@ -130,7 +147,7 @@ function PaymentMethodDetailPage() {
             );
             resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: `../$id`, params: { id: data.id } });
+                await navigate({ to: `../$id`, params: { id: data.id }, search: newOwner.createdSearch });
             }
         },
         onError: err => {
@@ -156,6 +173,7 @@ function PaymentMethodDetailPage() {
                     <Button
                         type="submit"
                         disabled={
+                            !newOwner.isComplete ||
                             !form.formState.isDirty ||
                             !form.formState.isValid ||
                             isPending ||
@@ -168,6 +186,7 @@ function PaymentMethodDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newEntityOwnerBlock(newOwner)}
                 <PageBlock column="side" blockId="enabled">
                     <FormFieldWrapper
                         control={form.control}

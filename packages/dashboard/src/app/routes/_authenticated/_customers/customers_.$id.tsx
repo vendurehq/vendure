@@ -43,7 +43,11 @@ import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { getStoreSearchScope, validateStoreSearch } from '../../../common/store-search.js';
+import {
+    getLocationStoreScope,
+    getStoreSearchScope,
+    storeSearchRouteOptions,
+} from '../../../common/store-search.js';
 
 import { CustomerAddressCard } from './components/customer-address-card.js';
 import { CustomerAddressForm } from './components/customer-address-form.js';
@@ -97,11 +101,10 @@ export const Route = createFileRoute('/_authenticated/_customers/customers_/$id'
     },
     // A customer is in the customer pool of a Store. A link from a page of another Store, such as
     // an order's, gives that Store, so that the page reads the customer in its pool.
-    validateSearch: validateStoreSearch,
-    loaderDeps: ({ search }) => ({ store: search.store }),
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
-        localScope: location => getStoreSearchScope(validateStoreSearch(location.search).store),
+        localScope: getLocationStoreScope,
         queryDocument: () =>
             addCustomFields(customerDetailDocument, {
                 includeNestedFragments: ['Address'],

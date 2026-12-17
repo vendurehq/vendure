@@ -46,9 +46,6 @@ export function loadOrderScope(context: any, scope: DashboardScope | undefined) 
     );
 }
 
-/** The `store` search param of the order list in the global scope, for "All Stores". */
-export const ALL_STORES_SEARCH = 'all';
-
 /**
  * The search params of the order list: its `store`, and the list's own params, such as its page
  * and filters.
@@ -58,23 +55,4 @@ export function validateOrderListSearch(
 ): OrderSearch & Record<string, unknown> {
     const { store, ...rest } = search;
     return { ...rest, ...validateOrderSearch({ store }) };
-}
-
-/**
- * The scope the order list works in: the Store of its `store` search param, the global scope for
- * `all`, or the Dashboard's scope without one.
- */
-export function getOrderListScope(store: string | undefined): DashboardScope | undefined {
-    if (!store) {
-        return undefined;
-    }
-    return store === ALL_STORES_SEARCH ? { kind: 'GLOBAL' } : { kind: 'STORE', storeId: store };
-}
-
-/** The `store` search param of the order list in a scope. A Seller scope has none. */
-export function getOrderListStore(scope: DashboardScope): string | undefined {
-    if (scope.kind === 'GLOBAL') {
-        return ALL_STORES_SEARCH;
-    }
-    return scope.kind === 'STORE' ? scope.storeId : undefined;
 }

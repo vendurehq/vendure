@@ -22,11 +22,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
+import { getStoreSearch, getStoreSearchScope } from '../../../common/store-search.js';
 
 import { OrderSalesChannelLabel, OrderStoreLabel } from './components/order-list-cells.js';
 import { useCreateDraftOrder } from './hooks/use-create-draft-order.js';
 import { orderListDocument } from './orders.graphql.js';
-import { getOrderListScope, getOrderListStore, validateOrderListSearch } from './utils/order-scope.js';
+import { validateOrderListSearch } from './utils/order-scope.js';
 import { getShippingLineLabel, transformOrderListVariables } from './utils/order-utils.js';
 
 export const Route = createFileRoute('/_authenticated/_orders/orders')({
@@ -42,13 +43,13 @@ function OrderListPage() {
     const navigate = Route.useNavigate();
     return (
         <LocalScopeProvider
-            scope={getOrderListScope(store)}
+            scope={getStoreSearchScope(store)}
             onScopeChange={next =>
                 navigate({
                     to: '.',
                     search: (prev: Record<string, unknown>) => ({
                         ...prev,
-                        store: getOrderListStore(next),
+                        store: getStoreSearch(next),
                         page: undefined,
                     }),
                 })
