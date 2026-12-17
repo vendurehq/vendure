@@ -184,7 +184,7 @@ must be disabled while this is not empty, or load these rows first.
 </div>
 ## BulkAction
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="140" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="152" packageName="@vendure/dashboard" since="3.4.0" />
 
 A bulk action is a component that will be rendered in the bulk actions dropdown.
 
@@ -197,19 +197,31 @@ The component receives the following props:
 
 The `table` object can be used to clear row selection after the action completes.
 
+A list can show the rows of another Store than the Dashboard's, such as the Store which the
+"Sold in" picker of the product list picked. The server then only finds those rows in that
+Store. Send the action's requests with `useScopedApi()` instead of `api`, so they run in the
+Store which lists the rows. Outside such a list, `useScopedApi()` returns `api`.
+
 *Example*
 
 ```tsx
-import { BulkActionComponent, DataTableBulkActionItem, usePaginatedList } from '@vendure/dashboard';
+import {
+    BulkActionComponent,
+    DataTableBulkActionItem,
+    usePaginatedList,
+    useScopedApi,
+} from '@vendure/dashboard';
 
 // This is an example of a bulk action that shows some typical
 // uses of the provided props
 export const MyBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
   const { refetchPaginatedList } = usePaginatedList();
+  // Runs in the Store of the list's rows
+  const scopedApi = useScopedApi();
 
   const doTheAction = async () => {
-    // Actual logic of the action
-    // goes here...
+    // Actual logic of the action goes here, such as
+    // await scopedApi.mutate(myMutationDocument, { ids: selection.map(row => row.id) });
 
     // On success, we refresh the list
     refetchPaginatedList();
@@ -277,7 +289,7 @@ The React component that will be rendered as the bulk action item.
 </div>
 ## BulkActionGroup
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="163" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="175" packageName="@vendure/dashboard" since="3.4.0" />
 
 A group of bulk actions that are visually separated in the dropdown menu.
 Optionally includes a translatable label rendered as a `DropdownMenuLabel`.
@@ -306,7 +318,7 @@ The bulk actions in this group.
 </div>
 ## BulkActionsInput
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="210" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="222" packageName="@vendure/dashboard" since="3.4.0" />
 
 Bulk actions input supports three formats:
 
