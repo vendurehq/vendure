@@ -476,17 +476,24 @@ export function usePriceEditorData(
     // 5. The variants of a filter or a search, in the order of the source. A filter of stored
     // prices compares the columns, so it waits for them. Its key starts like the rows', so a save
     // reads it again.
-    const storedColumns: StoredColumns | undefined =
-        stored && lists.data && stores.data && readIds
-            ? {
-                  readIds,
-                  columns: lists.data.columns.map(list => ({
-                      list,
-                      reach: columnReach(list, stores.data, global),
-                  })),
-                  sharedDefaults: lists.data.sharedDefaults,
-              }
-            : undefined;
+    const storedColumns = useMemo(
+        (): StoredColumns | undefined =>
+            stored && lists.data && stores.data
+                ? {
+                      readIds: [
+                          ...new Set(
+                              [...lists.data.columns, ...lists.data.sharedDefaults].map(list => list.id),
+                          ),
+                      ],
+                      columns: lists.data.columns.map(list => ({
+                          list,
+                          reach: columnReach(list, stores.data, global),
+                      })),
+                      sharedDefaults: lists.data.sharedDefaults,
+                  }
+                : undefined,
+        [stored, lists.data, stores.data, global],
+    );
     const selection = useQuery({
         queryKey: [
             'priceEditorVariants',
@@ -567,13 +574,14 @@ export function usePriceEditorData(
         (fromEntries && !narrowed
             ? rows.isSuccess && (noColumns || lists.isSuccess)
             : noColumns || (rows.isSuccess && lists.isSuccess));
-    const loaded = noRows ? [] : (rows.data?.items ?? []);
-    const variants =
-        filtersPage && stored && storedColumns
+    const variants = useMemo(() => {
+        const loaded = noRows ? [] : (rows.data?.items ?? []);
+        return filtersPage && stored && storedColumns
             ? loaded.filter(variant =>
                   storedMatch(stored, variant, storedColumns.columns, storedColumns.sharedDefaults),
               )
             : loaded;
+    }, [noRows, rows.data, filtersPage, stored, storedColumns]);
     return {
         canRead,
         global,
