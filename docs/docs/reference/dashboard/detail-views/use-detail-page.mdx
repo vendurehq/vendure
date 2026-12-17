@@ -4,7 +4,7 @@ generated: true
 ---
 ## useDetailPage
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="327" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="342" packageName="@vendure/dashboard" since="3.3.0" />
 
 **Status: Developer Preview**
 
@@ -80,7 +80,7 @@ Parameters
 
 ## DetailPageOptions
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="54" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="55" packageName="@vendure/dashboard" since="3.3.0" />
 
 Options used to configure the result of the `useDetailPage` hook.
 
@@ -182,7 +182,8 @@ setValuesForCreate: params => ({ companyId: params.companyId }),
 <MemberInfo kind="property" type={`() => HeadersInit | undefined`}  since="4.0.0"  />
 
 Request headers for the create mutation, for example the scope headers of the Store or
-Seller which is to own the new entity. Without them, it is sent in the active scope.
+Seller which is to own the new entity. Without them, it is sent in the page's scope inside a
+[LocalScopeProvider](/reference/dashboard/components/local-scope-provider#localscopeprovider), and otherwise in the Dashboard's scope.
 ### transformCreateVariables
 
 <MemberInfo kind="property" type={`(variables: VariablesOf<C>) => VariablesOf<C>`}  since="3.8.0"  />
@@ -248,9 +249,39 @@ The function to call when the update is successful.
 
 
 </div>
+## getDetailQueryOptions
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="214" packageName="@vendure/dashboard" />
+
+The query options of a detail page's entity, which its route loader prefetches and
+[useDetailPage](/reference/dashboard/detail-views/use-detail-page#usedetailpage) reads. With a `scope`, such as that of a [LocalScopeProvider](/reference/dashboard/components/local-scope-provider#localscopeprovider), the
+entity is read in that scope, under a query key which starts with the key without one, so that
+invalidating that key also invalidates it.
+
+```ts title="Signature"
+function getDetailQueryOptions<T, V extends { id: string }>(document: TypedDocumentNode<T, V> | DocumentNode, variables: V, options: Partial<Parameters<typeof queryOptions>[0]> = {}, scope?: { requestHeaders?: Record<string, string>; queryKey?: string }): DefinedInitialDataOptions
+```
+Parameters
+
+### document
+
+<MemberInfo kind="parameter" type={`TypedDocumentNode<T, V> | DocumentNode`} />
+
+### variables
+
+<MemberInfo kind="parameter" type={`V`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`Partial<Parameters<typeof queryOptions>[0]>`} />
+
+### scope
+
+<MemberInfo kind="parameter" type={`{ requestHeaders?: Record<string, string>; queryKey?: string }`} />
+
 ## UseDetailPageResult
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="245" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="260" packageName="@vendure/dashboard" since="3.3.0" />
 
 
 

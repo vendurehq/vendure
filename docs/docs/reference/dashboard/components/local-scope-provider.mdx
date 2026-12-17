@@ -1,0 +1,156 @@
+---
+title: "LocalScopeProvider"
+generated: true
+---
+## LocalScopeProvider
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/local-scope-provider.tsx" sourceLine="244" packageName="@vendure/dashboard" since="4.0.0" />
+
+Makes a part of the Dashboard work in a scope of its own: a Store and Market, a Seller, or the
+global scope. Inside it, [useScope](/reference/dashboard/hooks/use-scope#usescope), [usePermissions](/reference/dashboard/hooks/use-permissions#usepermissions) and
+[useDashboardUserContext](/reference/dashboard/hooks/use-dashboard-user-context#usedashboardusercontext) return that scope, its Store and its Market, and the lists and
+detail pages send their requests in it. The rest of the Dashboard keeps its scope.
+
+A scope which the administrator's role assignments don't cover is not used: the page works in
+the Dashboard's scope, and [useLocalScope](/reference/dashboard/hooks/use-local-scope#uselocalscope) returns `isCovered: false`.
+
+Requests which a component sends itself with `api.query()` or `api.mutate()` use the Dashboard's
+scope unless they pass the `requestHeaders` of [useLocalScope](/reference/dashboard/hooks/use-local-scope#uselocalscope).
+
+*Example*
+
+```tsx
+const { store } = Route.useSearch();
+const navigate = Route.useNavigate();
+
+<LocalScopeProvider
+    scope={store ? { kind: 'STORE', storeId: store } : undefined}
+    onScopeChange={next => navigate({ search: prev => ({ ...prev, store: next.storeId }) })}
+>
+    <OrderList />
+</LocalScopeProvider>
+```
+
+```ts title="Signature"
+function LocalScopeProvider(props: Readonly<LocalScopeProviderProps>): void
+```
+Parameters
+
+### props
+
+<MemberInfo kind="parameter" type={`Readonly<<a href='/reference/dashboard/components/local-scope-provider#localscopeproviderprops'>LocalScopeProviderProps</a>>`} />
+
+## LocalScopeRequest
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/local-scope-provider.tsx" sourceLine="59" packageName="@vendure/dashboard" since="4.0.0" />
+
+How to send a request in a page's scope, as [getLocalScopeRequest](/reference/dashboard/components/local-scope-provider#getlocalscoperequest) returns it.
+
+```ts title="Signature"
+interface LocalScopeRequest {
+    requestHeaders: Record<string, string>;
+    queryKey: string;
+}
+```
+
+<div className="members-wrapper">
+
+### requestHeaders
+
+<MemberInfo kind="property" type={`Record<string, string>`}   />
+
+
+### queryKey
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## getLocalScopeRequest
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/local-scope-provider.tsx" sourceLine="94" packageName="@vendure/dashboard" since="4.0.0" />
+
+The request headers and query key part of a page's scope, or undefined when there is no scope or
+the role assignments don't cover it. [LocalScopeProvider](/reference/dashboard/components/local-scope-provider#localscopeprovider) and route loaders, such as
+`detailPageRouteLoader` with its `localScope` option, both use it, so that a loader
+prefetches the query which the page then reads.
+
+```ts title="Signature"
+function getLocalScopeRequest(scope: DashboardScope | undefined, coverage: ScopeCoverage): LocalScopeRequest | undefined
+```
+Parameters
+
+### scope
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a> | undefined`} />
+
+### coverage
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/hooks/use-scope#scopecoverage'>ScopeCoverage</a>`} />
+
+## loadLocalScope
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/local-scope-provider.tsx" sourceLine="152" packageName="@vendure/dashboard" since="4.0.0" />
+
+Loads a page's scope before the page renders, for a route loader, and returns how the page will
+send its requests, as [LocalScopeProvider](/reference/dashboard/components/local-scope-provider#localscopeprovider) then does. A Store or Seller which the server
+refuses, such as a deleted Store, gives undefined: the page works in the Dashboard's scope. A
+refused Market is left out.
+
+```ts title="Signature"
+function loadLocalScope(queryClient: QueryClient, scope: DashboardScope | undefined, coverage: ScopeCoverage, isAuthenticated: boolean): Promise<LocalScopeRequest | undefined>
+```
+Parameters
+
+### queryClient
+
+<MemberInfo kind="parameter" type={`QueryClient`} />
+
+### scope
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a> | undefined`} />
+
+### coverage
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/hooks/use-scope#scopecoverage'>ScopeCoverage</a>`} />
+
+### isAuthenticated
+
+<MemberInfo kind="parameter" type={`boolean`} />
+
+## LocalScopeProviderProps
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/local-scope-provider.tsx" sourceLine="188" packageName="@vendure/dashboard" since="4.0.0" />
+
+The props of [LocalScopeProvider](/reference/dashboard/components/local-scope-provider#localscopeprovider).
+
+```ts title="Signature"
+interface LocalScopeProviderProps {
+    scope: DashboardScope | undefined;
+    onScopeChange?: (scope: DashboardScope) => void;
+    children: React.ReactNode;
+}
+```
+
+<div className="members-wrapper">
+
+### scope
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a> | undefined`}   />
+
+
+### onScopeChange
+
+<MemberInfo kind="property" type={`(scope: <a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a>) => void`}   />
+
+
+### children
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+
+
+
+</div>
