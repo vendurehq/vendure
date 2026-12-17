@@ -317,19 +317,17 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
     const currentPath = routerState.location.pathname;
     const basePath = router.basepath || '';
 
+    // The current path without the basepath, starting with / whether or not the basepath ends with one
+    const cleanPath = React.useMemo(() => {
+        const normalizedCurrentPath = basePath
+            ? currentPath.replace(new RegExp(`^${escapeRegexChars(basePath)}`), '')
+            : currentPath;
+        return normalizedCurrentPath.startsWith('/') ? normalizedCurrentPath : `/${normalizedCurrentPath}`;
+    }, [currentPath, basePath]);
+
     // Helper to check if a path is active
     const isPathActive = React.useCallback(
         (itemUrl: string) => {
-            // Remove basepath prefix from current path for comparison
-            const normalizedCurrentPath = basePath
-                ? currentPath.replace(new RegExp(`^${escapeRegexChars(basePath)}`), '')
-                : currentPath;
-
-            // Ensure normalized path starts with /
-            const cleanPath = normalizedCurrentPath.startsWith('/')
-                ? normalizedCurrentPath
-                : `/${normalizedCurrentPath}`;
-
             // Special handling for root path
             if (itemUrl === '/') {
                 return cleanPath === '/' || cleanPath === '';
@@ -338,7 +336,7 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
             // For other paths, check exact match or prefix match
             return cleanPath === itemUrl || cleanPath.startsWith(`${itemUrl}/`);
         },
-        [currentPath, basePath],
+        [cleanPath],
     );
 
     // Helper to find the top sections containing the active route
@@ -538,15 +536,12 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
     // The page the Back row of the Settings level returns to: the last page outside Settings,
     // with its search params, so a filtered list comes back filtered. Home after a reload.
     const [backTo, setBackTo] = React.useState<BackTarget>({ pathname: '/', search: {} });
-    const normalizedPath = basePath
-        ? currentPath.replace(new RegExp(`^${escapeRegexChars(basePath)}`), '') || '/'
-        : currentPath;
     const currentSearch = routerState.location.search as Record<string, unknown>;
     React.useEffect(() => {
         if (!inSettings) {
-            setBackTo({ pathname: normalizedPath, search: currentSearch });
+            setBackTo({ pathname: cleanPath, search: currentSearch });
         }
-    }, [inSettings, normalizedPath, currentSearch]);
+    }, [inSettings, cleanPath, currentSearch]);
 
     // Close the mobile sidebar on route change, except when the route changes because the
     // admin goes into Settings or back: the sidebar stays open to show the other level.

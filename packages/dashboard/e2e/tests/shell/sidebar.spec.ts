@@ -97,8 +97,9 @@ test.describe('Dashboard shell sidebar', () => {
         await expect(page).toHaveURL(/\/tax-rates(?:\?.*)?$/);
         await expect(back).toBeVisible();
 
+        // Back to the list it came from, not to a path under the current Settings page
         await back.click();
-        await expect(page).toHaveURL(/\/orders(?:\?.*)?$/);
+        await expect(page).toHaveURL(url => /^(\/dashboard)?\/orders$/.test(url.pathname));
         await expect(sidebar.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
     });
 
