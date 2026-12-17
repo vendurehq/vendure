@@ -2,6 +2,7 @@ import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { CountryIdSelector } from '@/vdb/components/shared/country-id-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { ZoneSelector } from '@/vdb/components/shared/zone-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -28,9 +29,16 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
+import { NewEntityOwner, useNewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { RoleOwnerKind } from '../_roles/utils/role-owner.js';
+
 import { createTaxRateDocument, taxRateDetailDocument, updateTaxRateDocument } from './tax-rates.graphql.js';
 
 const pageId = 'tax-rate-detail';
+
+/** A TaxRate is shared or owned by a Store. */
+const OWNER_KINDS: readonly RoleOwnerKind[] = ['GLOBAL', 'STORE'];
 
 type TargetType = 'zone' | 'country';
 
@@ -61,6 +69,16 @@ export const Route = createFileRoute('/_authenticated/_tax-rates/tax-rates_/$id'
 
 function TaxRateDetailPage() {
     const params = Route.useParams();
+    const newOwner = useNewEntityOwner({ kinds: OWNER_KINDS, isNew: params.id === NEW_ENTITY_PATH });
+    return (
+        <LocalScopeProvider scope={newOwner.pageScope}>
+            <TaxRateDetail newOwner={newOwner} />
+        </LocalScopeProvider>
+    );
+}
+
+function TaxRateDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
+    const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
@@ -71,6 +89,9 @@ function TaxRateDetailPage() {
         pageId,
         queryDocument: taxRateDetailDocument,
         createDocument: createTaxRateDocument,
+        // The owner picked on the page. Without one, the server uses the context's: shared in the
+        // global scope, else the active Store
+        transformCreateInput: values => ({ ...values, owner: newOwner.ownerInput }),
         updateDocument: updateTaxRateDocument,
         setValuesForUpdate: entity => {
             return {
@@ -134,13 +155,23 @@ function TaxRateDetailPage() {
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateTaxRate']}>
                     <Button
                         type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                        disabled={
+                            !form.formState.isDirty ||
+                            !form.formState.isValid ||
+                            isPending ||
+                            !newOwner.isComplete
+                        }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newOwner.canPickOwner && (
+                    <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
+                        <NewEntityOwnerPicker newOwner={newOwner} />
+                    </PageBlock>
+                )}
                 <PageBlock column="side" blockId="enabled">
                     <FormFieldWrapper
                         control={form.control}

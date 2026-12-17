@@ -1,5 +1,6 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
@@ -20,6 +21,10 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
+import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
+import { NewEntityOwner, useNewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { RoleOwnerKind } from '../_roles/utils/role-owner.js';
+
 import {
     createStockLocationDocument,
     stockLocationDetailQuery,
@@ -27,6 +32,9 @@ import {
 } from './stock-locations.graphql.js';
 
 const pageId = 'stock-location-detail';
+
+/** A StockLocation is owned by a Store or a Seller, never shared. */
+const OWNER_KINDS: readonly RoleOwnerKind[] = ['STORE', 'SELLER'];
 
 export const Route = createFileRoute('/_authenticated/_stock-locations/stock-locations_/$id')({
     component: StockLocationDetailPage,
@@ -59,6 +67,16 @@ export const Route = createFileRoute('/_authenticated/_stock-locations/stock-loc
 
 function StockLocationDetailPage() {
     const params = Route.useParams();
+    const newOwner = useNewEntityOwner({ kinds: OWNER_KINDS, isNew: params.id === NEW_ENTITY_PATH });
+    return (
+        <LocalScopeProvider scope={newOwner.pageScope}>
+            <StockLocationDetail newOwner={newOwner} />
+        </LocalScopeProvider>
+    );
+}
+
+function StockLocationDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
+    const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
@@ -76,11 +94,11 @@ function StockLocationDetailPage() {
                 customFields: entity.customFields,
             };
         },
-        // The page has no owner field: the generated form would send the first OwnerKind, GLOBAL,
-        // which a StockLocation can't have. Without an owner, it is owned by the active Store.
+        // The generated form would send the first OwnerKind, GLOBAL, which a StockLocation can't
+        // have. The owner is the one picked on the page. Without one, it is the active Store.
         transformCreateInput: values => {
             const { owner: _owner, ...input } = values as typeof values & { owner?: unknown };
-            return input;
+            return { ...input, owner: newOwner.ownerInput };
         },
         params: { id: params.id },
         onSuccess: async data => {
@@ -113,13 +131,23 @@ function StockLocationDetailPage() {
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateStockLocation']}>
                     <Button
                         type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                        disabled={
+                            !form.formState.isDirty ||
+                            !form.formState.isValid ||
+                            isPending ||
+                            !newOwner.isComplete
+                        }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newOwner.canPickOwner && (
+                    <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
+                        <NewEntityOwnerPicker newOwner={newOwner} />
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="main-form">
                     <DetailFormGrid>
                         <FormFieldWrapper

@@ -3,6 +3,7 @@ import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
@@ -27,6 +28,10 @@ import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
+import { NewEntityOwner, useNewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { RoleOwnerKind } from '../_roles/utils/role-owner.js';
+
 import { PromotionActionsSelector } from './components/promotion-actions-selector.js';
 import { PromotionConditionsSelector } from './components/promotion-conditions-selector.js';
 import {
@@ -36,6 +41,9 @@ import {
 } from './promotions.graphql.js';
 
 const pageId = 'promotion-detail';
+
+/** A Promotion is owned by a Store or a Seller, never shared. */
+const OWNER_KINDS: readonly RoleOwnerKind[] = ['STORE', 'SELLER'];
 
 export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$id')({
     component: PromotionDetailPage,
@@ -71,6 +79,16 @@ export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$i
 
 function PromotionDetailPage() {
     const params = Route.useParams();
+    const newOwner = useNewEntityOwner({ kinds: OWNER_KINDS, isNew: params.id === NEW_ENTITY_PATH });
+    return (
+        <LocalScopeProvider scope={newOwner.pageScope}>
+            <PromotionDetail newOwner={newOwner} />
+        </LocalScopeProvider>
+    );
+}
+
+function PromotionDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
+    const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
@@ -82,8 +100,8 @@ function PromotionDetailPage() {
         transformCreateInput: values => {
             return {
                 ...values,
-                // The form has no owner fields; without one, the server gives the active Store
-                owner: undefined,
+                // The owner picked on the page. Without one, the server gives the active Store
+                owner: newOwner.ownerInput,
                 startsAt: values.startsAt || undefined,
                 endsAt: values.endsAt || undefined,
                 conditions: values.conditions.filter(c => c.code !== ''),
@@ -162,7 +180,8 @@ function PromotionDetailPage() {
                             !form.formState.isValid ||
                             isPending ||
                             !conditionsArgsValid ||
-                            !actionsArgsValid
+                            !actionsArgsValid ||
+                            !newOwner.isComplete
                         }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
@@ -170,6 +189,11 @@ function PromotionDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newOwner.canPickOwner && (
+                    <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
+                        <NewEntityOwnerPicker newOwner={newOwner} />
+                    </PageBlock>
+                )}
                 <PageBlock column="side" blockId="enabled">
                     <FormFieldWrapper
                         control={form.control}

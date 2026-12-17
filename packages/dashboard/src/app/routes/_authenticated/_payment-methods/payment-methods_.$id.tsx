@@ -1,6 +1,7 @@
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
@@ -25,6 +26,10 @@ import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
+import { NewEntityOwner, useNewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { RoleOwnerKind } from '../_roles/utils/role-owner.js';
+
 import { PaymentEligibilityCheckerSelector } from './components/payment-eligibility-checker-selector.js';
 import { PaymentHandlerSelector } from './components/payment-handler-selector.js';
 import {
@@ -34,6 +39,9 @@ import {
 } from './payment-methods.graphql.js';
 
 const pageId = 'payment-method-detail';
+
+/** A PaymentMethod is owned by a Store: the one its create mutation is sent in. */
+const OWNER_KINDS: readonly RoleOwnerKind[] = ['STORE'];
 
 export const Route = createFileRoute('/_authenticated/_payment-methods/payment-methods_/$id')({
     component: PaymentMethodDetailPage,
@@ -74,6 +82,16 @@ export const Route = createFileRoute('/_authenticated/_payment-methods/payment-m
 });
 
 function PaymentMethodDetailPage() {
+    const params = Route.useParams();
+    const newOwner = useNewEntityOwner({ kinds: OWNER_KINDS, isNew: params.id === NEW_ENTITY_PATH });
+    return (
+        <LocalScopeProvider scope={newOwner.pageScope}>
+            <PaymentMethodDetail newOwner={newOwner} />
+        </LocalScopeProvider>
+    );
+}
+
+function PaymentMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
@@ -160,7 +178,8 @@ function PaymentMethodDetailPage() {
                             !form.formState.isValid ||
                             isPending ||
                             !checkerArgsValid ||
-                            !handlerArgsValid
+                            !handlerArgsValid ||
+                            !newOwner.isComplete
                         }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
@@ -168,6 +187,11 @@ function PaymentMethodDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newOwner.canPickOwner && (
+                    <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
+                        <NewEntityOwnerPicker newOwner={newOwner} />
+                    </PageBlock>
+                )}
                 <PageBlock column="side" blockId="enabled">
                     <FormFieldWrapper
                         control={form.control}
