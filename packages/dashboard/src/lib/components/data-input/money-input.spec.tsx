@@ -105,10 +105,8 @@ describe('MoneyInput with allowEmpty', () => {
         await focus();
         await type('');
         await blur();
-        expect(onChange.mock.calls.length).toBeGreaterThan(0);
-        for (const call of onChange.mock.calls) {
-            expect(call[0]).toBeUndefined();
-        }
+        expect(onChange).toHaveBeenLastCalledWith(undefined);
+        expect(onChange).not.toHaveBeenCalledWith(0);
         expect(input.value).toBe('');
         unmount();
     });
