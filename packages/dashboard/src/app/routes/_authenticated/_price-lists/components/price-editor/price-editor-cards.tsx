@@ -1,3 +1,4 @@
+import { Checkbox } from '@/vdb/components/ui/checkbox.js';
 import { useLingui } from '@lingui/react/macro';
 import { CardRow, CardRows } from '@vendure-io/ui/components/atoms/card';
 
@@ -10,19 +11,41 @@ import { VariantName, type CellEditing, type PriceColumn } from './price-editor-
 /**
  * The phone layout: each variant is a section, with one row per list under its name. The list
  * row names where the list applies and the list, and ends with the value: an input when the role
- * can change it, with what buyers get without an entry under it.
+ * can change it, with what buyers get without an entry under it. A checkbox by each name picks the
+ * variants that Adjust prices changes.
  */
 export function PriceEditorCards({
     variants,
     columns,
     editing,
-}: Readonly<{ variants: PriceEditorVariant[]; columns: PriceColumn[]; editing: CellEditing }>) {
+    checked,
+    onCheckedChange,
+}: Readonly<{
+    variants: PriceEditorVariant[];
+    columns: PriceColumn[];
+    editing: CellEditing;
+    checked: ReadonlySet<string>;
+    onCheckedChange: (checked: ReadonlySet<string>) => void;
+}>) {
     const { t } = useLingui();
     return (
         <CardRows>
             {variants.map(variant => (
                 <section key={variant.id} aria-label={variant.name} data-testid="price-editor-variant">
-                    <CardRow className="bg-muted/50">
+                    <CardRow className="gap-3 bg-muted/50">
+                        <Checkbox
+                            aria-label={t`Select ${variant.name}`}
+                            checked={checked.has(variant.id)}
+                            onCheckedChange={isChecked => {
+                                const next = new Set(checked);
+                                if (isChecked) {
+                                    next.add(variant.id);
+                                } else {
+                                    next.delete(variant.id);
+                                }
+                                onCheckedChange(next);
+                            }}
+                        />
                         <VariantName variant={variant} />
                     </CardRow>
                     {!variant.overflow &&

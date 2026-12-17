@@ -3,10 +3,12 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Card, CardContent, CardFooter, CardHeader, CardTable } from '@/vdb/components/ui/card.js';
 import { TablePagination } from '@/vdb/components/ui/data-table-components.js';
 import { Progress, ProgressLabel } from '@/vdb/components/ui/progress.js';
+import { toast } from '@/vdb/components/ui/sonner.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
+import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { ArrowRight, Columns3, PackageSearch, Trash2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -14,6 +16,14 @@ import { useMemo, useRef, useState } from 'react';
 import type { PriceEditorData, PriceEditorVariant } from '../../hooks/use-price-editor-data.js';
 import type { PriceEditorSave } from '../../hooks/use-price-editor-save.js';
 import { usePriceAudiences } from '../../hooks/use-variant-price-lists.js';
+import {
+    clampSelection,
+    firstCell,
+    rangeCells,
+    rangeOf,
+    type GridSelection,
+} from '../../utils/grid-navigation.js';
+import { adjustedChange, adjustPrice, adjustTargets, type Adjustment } from '../../utils/price-adjust.js';
 import {
     columnCells,
     columnReach,
@@ -33,6 +43,7 @@ import {
 } from '../../utils/price-editor-drafts.js';
 import { PRICE_EDITOR_PAGE_SIZE } from '../../utils/price-editor-search.js';
 
+import { AdjustPricesDialog } from './adjust-prices-dialog.js';
 import { useValueErrorMessage } from './price-cell.js';
 import { PriceColumnPicker } from './price-column-picker.js';
 import { PriceEditorCards } from './price-editor-cards.js';
@@ -42,6 +53,9 @@ import {
     type CellEditing,
     type PriceColumn,
 } from './price-editor-grid.js';
+
+/** A selected cell, which Adjust prices may change. */
+type SelectedCell = { variant: PriceEditorVariant; column: PriceColumn };
 
 /**
  * The price editor's card: the column picker on top, the grid of variants and lists (a stack of
@@ -82,6 +96,12 @@ export function PriceEditor({
     const tableRef = useRef<HTMLTableElement>(null);
     const { hidden, showNext } = useHiddenColumns(tableRef, isMobile ? 0 : columns.length);
     const [focused, setFocused] = useState<{ variantId: string; listId: string }>();
+    const [selection, setSelection] = useState<GridSelection>(firstCell);
+    // The variants checked on a phone, where there is no range to select.
+    const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
+    const [adjust, setAdjust] = useState<
+        { open: boolean } & ReturnType<typeof adjustTargets<SelectedCell>>
+    >();
     const { t } = useLingui();
     const { formatNumber } = useLocalFormat();
     const messageOf = useValueErrorMessage();
@@ -203,6 +223,55 @@ export function PriceEditor({
         };
     })();
 
+    /**
+     * The cells Adjust prices acts on: the grid's range, or every list of the checked variants on
+     * a phone. Read when the dialog opens, and kept while it closes.
+     */
+    const adjustCells = (): SelectedCell[] => {
+        if (!variants.length || !columns.length) {
+            return [];
+        }
+        if (isMobile) {
+            return variants
+                .filter(variant => checked.has(variant.id))
+                .flatMap(variant => columns.map(column => ({ variant, column })));
+        }
+        const size = { rows: variants.length, columns: columns.length };
+        return rangeCells(rangeOf(clampSelection(selection, size))).map(({ row, column }) => ({
+            variant: variants[row],
+            column: columns[column],
+        }));
+    };
+    const openAdjust = () =>
+        setAdjust({
+            open: true,
+            ...adjustTargets(
+                adjustCells(),
+                ({ variant, column }) => ({
+                    editable: editing.editable(variant, column),
+                    content: editing.content(variant, column),
+                    list: column.list,
+                }),
+                precision,
+            ),
+        });
+    /** Sets each selected fixed price to its adjusted price, as one undo step, and says how many changed. */
+    const applyAdjustment = (adjustment: Adjustment) => {
+        if (!adjust || editing.busy) {
+            return;
+        }
+        const changes = adjust.targets.flatMap(({ cell: { variant, column }, price }) => {
+            const result = adjustPrice(price, adjustment);
+            return result.ok ? [{ variant, column, change: adjustedChange(result.price, precision) }] : [];
+        });
+        const changed = editing.apply(changes).length;
+        if (changed) {
+            toast.success(plural(changed, { one: 'Adjusted # price', other: 'Adjusted # prices' }));
+        } else {
+            toast.info(t`No prices changed`);
+        }
+    };
+
     const focusedVariant = focused && shown.find(variant => variant.id === focused.variantId);
     const focusedColumn = focused && columns.find(column => column.list.id === focused.listId);
 
@@ -220,6 +289,17 @@ export function PriceEditor({
                         onChange={onColumnsChange}
                     />
                     <div className="flex items-center gap-2">
+                        {!data.noColumns && variants.length > 0 && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={editing.busy}
+                                onClick={openAdjust}
+                            >
+                                <Trans>Adjust prices</Trans>
+                            </Button>
+                        )}
                         {editor.invalid > 0 && (
                             <StatusBadge tone="critical">
                                 <Plural
@@ -255,7 +335,13 @@ export function PriceEditor({
                         />
                     </CardContent>
                 ) : isMobile ? (
-                    <PriceEditorCards variants={variants} columns={columns} editing={editing} />
+                    <PriceEditorCards
+                        variants={variants}
+                        columns={columns}
+                        editing={editing}
+                        checked={checked}
+                        onCheckedChange={setChecked}
+                    />
                 ) : (
                     <CardTable aria-busy={data.isFetching}>
                         <PriceEditorGrid
@@ -264,6 +350,8 @@ export function PriceEditor({
                             audiences={audiences}
                             tableRef={tableRef}
                             editing={editing}
+                            selection={selection}
+                            onSelectionChange={setSelection}
                             onFocusCell={setFocused}
                         />
                     </CardTable>
@@ -282,6 +370,21 @@ export function PriceEditor({
                     />
                 </CardFooter>
             </Card>
+            <AdjustPricesDialog
+                open={!!adjust?.open}
+                onOpenChange={open => setAdjust(current => current && { ...current, open })}
+                selection={
+                    adjust && {
+                        targets: adjust.targets.map(({ cell, price }) => ({
+                            price,
+                            currencyCode: cell.column.list.currencyCode,
+                        })),
+                        skipped: adjust.skipped,
+                    }
+                }
+                precision={precision}
+                onAdjust={applyAdjustment}
+            />
         </div>
     );
 }

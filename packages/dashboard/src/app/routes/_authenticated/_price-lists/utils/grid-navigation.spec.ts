@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { afterCommit, gridCommand, inRange, rangeCells, rangeOf } from './grid-navigation.js';
+import { afterCommit, clampSelection, gridCommand, inRange, rangeCells, rangeOf } from './grid-navigation.js';
 
 const size = { rows: 3, columns: 4 };
 const at = { row: 1, column: 1 };
@@ -101,6 +101,20 @@ describe('ranges', () => {
             { row: 1, column: 1 },
             { row: 1, column: 2 },
         ]);
+    });
+});
+
+describe('clampSelection', () => {
+    it('keeps the focused cell and the far corner inside a smaller page', () => {
+        const selection = { active: { row: 1, column: 2 }, extent: { row: 24, column: 4 } };
+        expect(clampSelection(selection, { rows: 10, columns: 3 })).toEqual({
+            active: { row: 1, column: 2 },
+            extent: { row: 9, column: 2 },
+        });
+        expect(clampSelection(selection, { rows: 0, columns: 0 })).toEqual({
+            active: { row: 0, column: 0 },
+            extent: { row: 0, column: 0 },
+        });
     });
 });
 

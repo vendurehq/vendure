@@ -10,6 +10,7 @@ import { ENTRIES_PER_VARIANT, type PriceEditorVariant } from '../../hooks/use-pr
 import type { usePriceAudiences, VariantPriceList } from '../../hooks/use-variant-price-lists.js';
 import {
     afterCommit,
+    clampSelection,
     gridCommand,
     inRange,
     rangeOf,
@@ -146,6 +147,8 @@ export function PriceEditorGrid({
     audiences,
     tableRef,
     editing,
+    selection,
+    onSelectionChange,
     onFocusCell,
 }: Readonly<{
     variants: PriceEditorVariant[];
@@ -153,33 +156,26 @@ export function PriceEditorGrid({
     audiences: ReturnType<typeof usePriceAudiences>;
     tableRef: RefObject<HTMLTableElement | null>;
     editing: CellEditing;
+    /** The focused cell and the range it spans. The editor keeps it, so Adjust prices can read it. */
+    selection: GridSelection;
+    onSelectionChange: (selection: GridSelection) => void;
     onFocusCell: (focused: { variantId: string; listId: string }) => void;
 }>) {
     const { t } = useLingui();
-    const [selection, setSelection] = useState<GridSelection>({
-        active: { row: 0, column: 0 },
-        extent: { row: 0, column: 0 },
-    });
     const [edit, setEdit] = useState<GridPosition & { initial: string }>();
     const size = { rows: variants.length, columns: columns.length };
-    // A page with fewer rows or columns keeps the tab stop and the range inside the grid.
-    const clamp = (at: GridPosition) => ({
-        row: Math.min(at.row, Math.max(size.rows - 1, 0)),
-        column: Math.min(at.column, Math.max(size.columns - 1, 0)),
-    });
-    const active = clamp(selection.active);
-    const extent = clamp(selection.extent);
+    const { active, extent } = clampSelection(selection, size);
     const range = rangeOf({ active, extent });
     const spans = range.top !== range.bottom || range.left !== range.right;
 
     const cellElement = (at: GridPosition) =>
         tableRef.current?.querySelector<HTMLElement>(`[data-cell="${at.row}:${at.column}"]`);
     const focus = (next: GridPosition) => {
-        setSelection({ active: next, extent: next });
+        onSelectionChange({ active: next, extent: next });
         cellElement(next)?.focus();
     };
     const extendTo = (to: GridPosition) => {
-        setSelection({ active, extent: to });
+        onSelectionChange({ active, extent: to });
         cellElement(to)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
     const throughTextField = (copied?: string) => {
@@ -411,10 +407,10 @@ export function PriceEditorGrid({
                                         if (event.shiftKey) {
                                             // Focus stays on the focused cell, and no text gets selected.
                                             event.preventDefault();
-                                            setSelection({ active, extent: position });
+                                            onSelectionChange({ active, extent: position });
                                             cellElement(active)?.focus({ preventScroll: true });
                                         } else {
-                                            setSelection({ active: position, extent: position });
+                                            onSelectionChange({ active: position, extent: position });
                                         }
                                     }}
                                     onFocus={event => {
@@ -423,7 +419,7 @@ export function PriceEditorGrid({
                                         }
                                         // Focus that comes back to the focused cell keeps its range.
                                         if (!current) {
-                                            setSelection({ active: position, extent: position });
+                                            onSelectionChange({ active: position, extent: position });
                                         }
                                         onFocusCell({
                                             variantId: variant.id,
