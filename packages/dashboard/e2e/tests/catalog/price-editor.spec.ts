@@ -797,7 +797,7 @@ test.describe('price editor', () => {
         await expect(review(page)).toHaveCount(0);
 
         const { productVariant } = await fixtures.gql(
-            `query ($id: ID!, $listId: ID!) { productVariant(id: $id) { priceListEntries(options: { filter: { priceListId: { eq: $listId } } }) { items { id minQuantity price } } } }`,
+            `query ($id: ID!, $listId: String!) { productVariant(id: $id) { priceListEntries(options: { filter: { priceListId: { eq: $listId } } }) { items { id minQuantity price } } } }`,
             { id: variantIds[0], listId: eurBaseId },
             storeCode,
         );
