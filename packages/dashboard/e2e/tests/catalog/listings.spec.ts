@@ -278,4 +278,67 @@ test.describe('Listings', () => {
             await fixtures.cleanUp();
         }
     });
+
+    // OSS-2005 — an administrator of two Stores, without a global role assignment, picks between them
+    test('lets an administrator of two Stores pick between them', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `listings-two-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const sellerId = await fixtures.createSeller(`Listings Two Seller ${suffix}`);
+            const variantName = `Listings Two Mug ${suffix}`;
+            const { variantId } = await fixtures.createProduct(variantName);
+            for (const listingStoreId of [defaultStoreId, storeId]) {
+                await fixtures.gql(
+                    `mutation ($input: CreateListingInput!) { createListing(input: $input) { id } }`,
+                    { input: { productVariantId: variantId, storeId: listingStoreId, sellerId } },
+                );
+            }
+            const roleId = await fixtures.createRole({
+                code: `listings-two-stores-${suffix}`,
+                description: 'Listings in two Stores',
+                permissions: ['ReadCatalog', 'ReadProduct', 'ApproveListing', 'UpdateListing', 'ReadSeller'],
+            });
+            const name = `listings-two-admin-${suffix}`;
+            await fixtures.createAdministrator(name, [
+                { roleId, scope: { kind: 'STORE', storeId: defaultStoreId } },
+                { roleId, scope: { kind: 'STORE', storeId } },
+            ]);
+            const { page, close } = await fixtures.signIn(browser, `${name}@test.com`);
+            try {
+                await startInStore(page, defaultStoreId);
+                await page.goto('/listings');
+                await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
+                    timeout: 15_000,
+                });
+                const rows = page.locator('tbody tr').filter({ hasText: variantName });
+                await expect(rows).toHaveCount(1, { timeout: 15_000 });
+
+                const picker = page.getByTestId('store-picker');
+                await picker.click();
+                // Without a global role assignment there is no "All Stores"
+                await expect(page.getByRole('option', { name: 'All Stores', exact: true })).toHaveCount(0);
+                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(rows).toHaveCount(1, { timeout: 15_000 });
+
+                const approval = page.waitForRequest(
+                    request =>
+                        request.url().includes('/admin-api') &&
+                        (request.postData() ?? '').includes('setListingStatus'),
+                );
+                await rows.getByRole('button', { name: 'Approve' }).click();
+                expect((await approval).headers()['vendure-store']).toBe(storeId);
+                await expect(rows.getByTestId('listing-status-approved')).toBeVisible({ timeout: 10_000 });
+                await saveScreenshot(page, 'oss-2005-7b-listings-two-store-admin');
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
 });
