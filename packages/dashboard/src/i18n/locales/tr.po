@@ -158,6 +158,10 @@ msgstr "Harici kimlik doğrulama stratejisi kullanılıyor: {strategy}"
 msgid "Select payment methods"
 msgstr "Ödeme yöntemlerini seçin"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is paused in this Store. <0>Resume it under Stores</0>."
+msgstr "Varyant bu mağazada duraklatıldı. <0>Mağazalar altında devam ettirin</0>."
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
 msgstr "Bir neden seçin..."
@@ -550,6 +554,10 @@ msgstr "Rol başarıyla oluşturuldu"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "Henüz seçenek grubu tanımlanmamış. Varyantlar ortak bir özellikte farklılaştığında seçenek grupları ekleyin (örn. Beden, Renk, Malzeme). Onlar olmadan, varyantları aşağıda tek tek ekleyin."
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this sales channel does not offer the variant."
+msgstr "Bu satış kanalının ürün yelpazesi varyantı sunmuyor."
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "Bu varyantı silmek istediğinizden emin misiniz?"
@@ -718,6 +726,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "View fulfilled items ({0})"
 msgstr "Teslim edilen ürünleri görüntüle ({0})"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check where this variant sells."
+msgstr "Rolünüz bu varyantın nerede satıldığını kontrol edemiyor."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total cannot be negative"
@@ -1067,6 +1079,10 @@ msgstr "Pazar kodu olmayan ziyaretler için izin verilen bir pazar seçin. Boş 
 msgid "Switch to this Store to view its settings."
 msgstr "Ayarlarını görmek için bu mağazaya geçin."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The Store has no Market to sell in. <0>Add a Market</0>."
+msgstr "Mağazanın satış yapacağı bir pazarı yok. <0>Pazar ekleyin</0>."
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
 msgstr "Stok konumu ekle"
@@ -1087,7 +1103,6 @@ msgstr ""
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "Seçilen dönem için {currencyCode} cinsinden son {ORDER_SAMPLE_SIZE} siparişteki en çok satanlar"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr ""
@@ -1171,7 +1186,7 @@ msgstr "Seçenek değeri ekle"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The price strategy gives no price for the buyer."
-msgstr ""
+msgstr "Fiyat stratejisi alıcı için fiyat vermiyor."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -2008,6 +2023,10 @@ msgstr "Öncesine satır ekle"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check"
+msgstr "Kontrol et"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Transition to {suggestedState}"
 msgstr "{suggestedState} durumuna geç"
@@ -2314,7 +2333,6 @@ msgstr ""
 msgid "Assets"
 msgstr "Varlıklar"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -2336,6 +2354,10 @@ msgstr "Önce bu satıcı için bir temel fiyat listesi oluşturun."
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove coupon code from order: {0}"
 msgstr "Kupon kodu siparişten kaldırılamadı: {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "This shows the saved variant. Save your changes to check them."
+msgstr "Bu, kaydedilmiş varyantı gösterir. Değişikliklerinizi kontrol etmek için kaydedin."
 
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
@@ -2456,6 +2478,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View job result"
 msgstr "İş sonucunu görüntüle"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is not in these Stores. <0>List it under Stores</0>."
+msgstr "Varyant bu mağazalarda yok. <0>Mağazalar altında listeleyin</0>."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-sheet.tsx
 msgid "Test your shipping methods by simulating a new order."
@@ -2731,6 +2757,10 @@ msgstr "Ürünleri seçin"
 msgid "is before"
 msgstr "öncesinde"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Whether a guest can buy this variant in each Market, and what to fix."
+msgstr "Bir misafirin bu varyantı her pazarda satın alıp alamayacağı ve neyin düzeltilmesi gerektiği."
+
 #: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -2890,6 +2920,10 @@ msgstr ""
 msgid "Latest Orders"
 msgstr "Son Siparişler"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
+msgstr "Mağazanın hiçbir satış kanalı bu pazara satış yapmıyor. Pazara bir satış kanalında izin vermek için <0>mağazayı açın</0>."
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
 msgstr "Geri dön"
@@ -2929,6 +2963,10 @@ msgstr "Gezinme kısayolları kullanılabilir. Vurgulanan bir tuşa basın."
 msgid "Delete"
 msgstr "Sil"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Not checked yet."
+msgstr "Henüz kontrol edilmedi."
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Disable"
 msgstr "Devre dışı bırak"
@@ -2951,6 +2989,10 @@ msgstr "Ülke oluşturulamadı"
 #: src/lib/framework/defaults.ts
 msgid "Countries"
 msgstr "Ülkeler"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel"
+msgstr "Satış kanalı yok"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -3281,7 +3323,6 @@ msgstr "Posta Kodu"
 msgid "Inc. Tax"
 msgstr "Vergi dahil"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
@@ -3368,6 +3409,10 @@ msgstr "Tüm pazarlar"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "Varsayılan kargo bölgesi"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check this Store."
+msgstr "Rolünüz bu mağazayı kontrol edemiyor."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Ask a Store administrator to check the sales channels for this Market."
@@ -3496,6 +3541,7 @@ msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} işaretlendi. Kaldırmak için Geri tuşuna tekrar basın."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
 msgstr "Hangi satış kanallarının bu pazara izin verdiğini ve hangilerinin onu varsayılan olarak kullandığını görmek için <0>mağazayı açın</0>."
 
@@ -3545,6 +3591,7 @@ msgstr "Bir kontrol çalıştırılamadı"
 msgid "A reason for the refund is required"
 msgstr "İade için bir neden gereklidir"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
 msgstr ""
@@ -3928,8 +3975,8 @@ msgid "Theme"
 msgstr "Tema"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The active Market excludes the variant or its product."
-msgstr ""
+#~ msgid "The active Market excludes the variant or its product."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -4809,6 +4856,10 @@ msgstr "Verileri görüntüle"
 msgid "Delete View"
 msgstr "Görünümü Sil"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+msgstr "{totalSalesChannels} satış kanalından {shownSalesChannels} tanesi kontrol edildi. Geri kalanını görmek için <0>mağazayı açın</0>."
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
 msgstr "Vergi ülkesi varsayılan bölgenin dışında"
@@ -5157,8 +5208,8 @@ msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligibl
 msgstr "{0, plural, one {# uygun kargo yöntemi bulundu} other {# uygun kargo yöntemi bulundu}}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant has a price in this Store, but not in the currency of the active Market."
-msgstr ""
+#~ msgid "The variant has a price in this Store, but not in the currency of the active Market."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
@@ -5285,7 +5336,7 @@ msgstr "Yeni ülke"
 msgid "Check the SKUs, prices and stock, then try again."
 msgstr "Tüm SKU kodlarını, fiyatları ve stokları kontrol edip tekrar deneyin."
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5549,6 +5600,10 @@ msgstr "Koyu"
 msgid "Log in as {customerName}"
 msgstr ""
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of this Market."
+msgstr "Varyantın bu mağazada fiyatı var, ancak bu pazarın para biriminde yok."
+
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
 msgstr "Test Sonuçları"
@@ -5804,7 +5859,6 @@ msgstr "Slug ayarlandı"
 msgid "Restore {0}"
 msgstr ""
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -6082,6 +6136,10 @@ msgstr "Varlıkları seçin"
 msgid "Charges"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "All Markets"
+msgstr "Tüm pazarlar"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr "Bu sunucu mağaza kurulumunu kontrol edemiyor."
@@ -6107,6 +6165,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -6145,7 +6204,7 @@ msgstr "Yeniden sıralamak için sürükleyin"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr ""
+msgstr "Varyant veya ürünü bu mağazada etkin değil ya da burada fiyatı yok."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -6624,7 +6683,6 @@ msgstr "Bazı fiyatlar ve varyanttaki değişiklikler kaydedilmedi."
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6665,7 +6723,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
-msgstr ""
+msgstr "Varyant envanterini takip ediyor ve satılabilir stoku yok."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -6713,15 +6771,13 @@ msgid "Assigned"
 msgstr "Atanmış"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
-#~ msgid "Availability"
-#~ msgstr ""
+msgid "Availability"
+msgstr "Satın alınabilirlik"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
 msgstr "Başlık 1"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
@@ -6837,8 +6893,8 @@ msgid "Refund pending"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Pick a Store to see whether the variant can be bought"
-msgstr ""
+#~ msgid "Pick a Store to see whether the variant can be bought"
+#~ msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -7190,6 +7246,10 @@ msgstr "Varyantları filtrele..."
 msgid "Add note"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the Market</0> to sell it there."
+msgstr "Orada satmak için <0>pazarı açın</0>."
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Başka bir para biriminde fiyat ekle"
@@ -7329,6 +7389,10 @@ msgstr "Tarih aralığını temizle"
 msgid "View duplicated successfully"
 msgstr "Görünüm başarıyla çoğaltıldı"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
+msgstr "Kontrol için mağazaları, pazarları, satış kanallarını ve fiyat listelerini okuma izni gerekir."
+
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7351,6 +7415,10 @@ msgstr "Açıklama"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Market"
+msgstr "Pazar yok"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -7411,6 +7479,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "Bu hafta"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Other Stores"
+msgstr "Diğer mağazalar"
 
 #~ msgid "Successfully created product option group"
 #~ msgstr "Ürün seçenek grubu başarıyla oluşturuldu"
@@ -8187,8 +8259,8 @@ msgstr "Anahtarı Döndür"
 #~ msgstr "Ürün varyantları oluşturulamadı"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of the sales channel does not offer the variant."
-msgstr ""
+#~ msgid "The assortment of the sales channel does not offer the variant."
+#~ msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -8299,6 +8371,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Verified"
 msgstr "Doğrulandı"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Showing {shownStores} of {totalStores} Stores."
+msgstr "{totalStores} mağazadan {shownStores} tanesi gösteriliyor."
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -9101,6 +9177,10 @@ msgstr "Siparişin Modifying durumuna girmeden önceki durumu bulunamadı"
 msgid "Select a fulfillment handler"
 msgstr "Bir gönderim işleyici seçin"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Check the stock</0>."
+msgstr "<0>Stoku kontrol edin</0>."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
 msgstr "Koleksiyon güncellenemedi"
@@ -9115,7 +9195,7 @@ msgstr "En çok satan ürünler yüklenemedi"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The buyer cannot see the variant or its product."
-msgstr ""
+msgstr "Alıcı, varyantı veya ürününü göremiyor."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
@@ -9188,6 +9268,10 @@ msgstr "Etiket ekle..."
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Search customer groups"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "This Market excludes the variant or its product."
+msgstr "Bu pazar, varyantı veya ürününü hariç tutuyor."
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -9327,6 +9411,10 @@ msgstr "Müşteri güncellenemedi"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check the <0>product</0> and the <1>prices</1>."
+msgstr "<0>Ürünü</0> ve <1>fiyatları</1> kontrol edin."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select promotions"
@@ -9625,6 +9713,10 @@ msgstr ""
 msgid "Cancel order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The configured price calculation could not be checked."
+msgstr "Yapılandırılmış fiyat hesaplaması kontrol edilemedi."
+
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -9787,6 +9879,10 @@ msgstr ""
 msgid "New shipping method"
 msgstr "Yeni kargo yöntemi"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Add a price in {currencyCode}</0>."
+msgstr "<0>{currencyCode} cinsinden fiyat ekleyin</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
 msgstr "Her 10 saniyede"
@@ -9823,9 +9919,9 @@ msgstr "vergi hariç:"
 msgid "Successfully added option value"
 msgstr "Seçenek değeri başarıyla eklendi"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
@@ -9890,6 +9986,7 @@ msgstr "Varsayılan olarak envanteri izle"
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Paused"
@@ -9987,6 +10084,10 @@ msgstr "{start}–{end} / {total}"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
 msgstr "Eklenecek yeni özellik değerleri:"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check {code}"
+msgstr "{code} öğesini kontrol et"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -10245,6 +10346,10 @@ msgstr ""
 msgid "less than"
 msgstr "küçüktür"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not load the Stores of this variant."
+msgstr "Bu varyantın mağazaları yüklenemedi."
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
 msgstr ""
@@ -10382,6 +10487,10 @@ msgstr "Seçilen dönemdeki yeni kayıtlar"
 
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "{entityIdsLength} {entityType} kanala başarıyla atandı"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not check this Store."
+msgstr "Bu mağaza kontrol edilemedi."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
@@ -10727,6 +10836,10 @@ msgstr ""
 msgid "View job data"
 msgstr "İş verilerini görüntüle"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check returned no clear answer for this Market."
+msgstr "Kontrol bu pazar için net bir yanıt vermedi."
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Move to the top level"
 msgstr "Üst düzeye taşı"
@@ -10926,9 +11039,11 @@ msgstr ""
 msgid "greater than or equal"
 msgstr "büyük eşittir"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
-msgstr ""
+msgstr "Satın alınabilirlik durumunu görmek için bir mağaza seçin"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -11309,6 +11424,10 @@ msgstr ""
 msgid "Available Conditions"
 msgstr "Kullanılabilir koşullar"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownMarkets} of {totalMarkets} Markets. <0>Open the Store</0> to see the rest."
+msgstr "{totalMarkets} pazardan {shownMarkets} tanesi kontrol edildi. Geri kalanını görmek için <0>mağazayı açın</0>."
+
 #: src/lib/components/data-table/data-table-active-filters-popover.tsx
 #~ msgid "Active filters"
 #~ msgstr "Etkin filtreler"
@@ -11406,6 +11525,10 @@ msgstr "Henüz mevcut olmayan seçenek kombinasyonları için varyantlar oluştu
 msgid "Fulfillment ID"
 msgstr "Teslimat ID"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the sales channel</0> to offer it there."
+msgstr "Orada sunmak için <0>satış kanalını açın</0>."
+
 #~ msgid "Select payments to refund"
 #~ msgstr "İade edilecek ödemeleri seçin"
 
@@ -11450,6 +11573,10 @@ msgstr "API anahtarı oluşturulamadı"
 #: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Customize Store colors"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Store has this variant."
+msgstr "Hiçbir mağazada bu varyant yok."
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"
@@ -11576,6 +11703,10 @@ msgstr "Varyant"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Successfully updated global settings"
 msgstr "Genel ayarlar başarıyla güncellendi"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "In a Seller scope, switch to a Store to see where this variant sells."
+msgstr "Satıcı kapsamında, bu varyantın nerede satıldığını görmek için bir mağazaya geçin."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"

@@ -158,6 +158,10 @@ msgstr "Korištenje vanjske strategije autentifikacije: {strategy}"
 msgid "Select payment methods"
 msgstr "Odaberite načine plaćanja"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is paused in this Store. <0>Resume it under Stores</0>."
+msgstr "Varijanta je pauzirana u ovoj trgovini. <0>Nastavite je pod Trgovine</0>."
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
 msgstr "Odaberite razlog..."
@@ -550,6 +554,10 @@ msgstr "Uloga uspješno stvorena"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "Još nisu definirane grupe opcija. Dodajte grupe opcija kada se varijante razlikuju po zajedničkom svojstvu (npr. Veličina, Boja, Materijal). Bez njih dodajte varijante jednu po jednu ispod."
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this sales channel does not offer the variant."
+msgstr "Asortiman ovog prodajnog kanala ne nudi varijantu."
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "Jeste li sigurni da želite obrisati ovu varijantu?"
@@ -718,6 +726,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "View fulfilled items ({0})"
 msgstr "Prikaži izvršene stavke ({0})"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check where this variant sells."
+msgstr "Vaša uloga ne može provjeriti gdje se ova varijanta prodaje."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total cannot be negative"
@@ -1067,6 +1079,10 @@ msgstr "Odaberite dopušteno tržište za posjete bez koda tržišta. Prazno pol
 msgid "Switch to this Store to view its settings."
 msgstr "Prijeđite na ovu trgovinu za prikaz njezinih postavki."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The Store has no Market to sell in. <0>Add a Market</0>."
+msgstr "Trgovina nema tržište na kojem bi prodavala. <0>Dodajte tržište</0>."
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
 msgstr "Dodaj lokaciju zaliha"
@@ -1087,7 +1103,6 @@ msgstr ""
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "Najprodavaniji proizvodi iz posljednjih {ORDER_SAMPLE_SIZE} narudžbi u {currencyCode} za odabrano razdoblje"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr ""
@@ -1171,7 +1186,7 @@ msgstr "Dodaj vrijednost opcije"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The price strategy gives no price for the buyer."
-msgstr ""
+msgstr "Cjenovna strategija ne daje cijenu za kupca."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -2008,6 +2023,10 @@ msgstr "Dodaj redak prije"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check"
+msgstr "Provjeri"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Transition to {suggestedState}"
 msgstr "Prijelaz u {suggestedState}"
@@ -2314,7 +2333,6 @@ msgstr ""
 msgid "Assets"
 msgstr "Datoteke"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -2336,6 +2354,10 @@ msgstr "Prvo postavite osnovni cjenik za ovog prodavača."
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove coupon code from order: {0}"
 msgstr "Nije uspjelo uklanjanje koda kupona iz narudžbe: {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "This shows the saved variant. Save your changes to check them."
+msgstr "Prikazana je spremljena varijanta. Spremite promjene kako biste ih provjerili."
 
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
@@ -2456,6 +2478,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View job result"
 msgstr "Pregled rezultata zadatka"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is not in these Stores. <0>List it under Stores</0>."
+msgstr "Varijanta nije u ovim trgovinama. <0>Dodajte je pod Trgovine</0>."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-sheet.tsx
 msgid "Test your shipping methods by simulating a new order."
@@ -2731,6 +2757,10 @@ msgstr "Odaberite proizvode"
 msgid "is before"
 msgstr "je prije"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Whether a guest can buy this variant in each Market, and what to fix."
+msgstr "Može li gost kupiti ovu varijantu na svakom tržištu i što treba popraviti."
+
 #: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -2890,6 +2920,10 @@ msgstr ""
 msgid "Latest Orders"
 msgstr "Najnovije narudžbe"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
+msgstr "Nijedan prodajni kanal trgovine ne prodaje na ovo tržište. <0>Otvorite trgovinu</0> kako biste dopustili tržište u prodajnom kanalu."
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
 msgstr "Natrag"
@@ -2929,6 +2963,10 @@ msgstr "Dostupne su tipke za navigaciju. Pritisnite istaknutu tipku."
 msgid "Delete"
 msgstr "Obriši"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Not checked yet."
+msgstr "Još nije provjereno."
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Disable"
 msgstr "Onemogući"
@@ -2951,6 +2989,10 @@ msgstr "Stvaranje zemlje nije uspjelo"
 #: src/lib/framework/defaults.ts
 msgid "Countries"
 msgstr "Zemlje"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel"
+msgstr "Nema prodajnog kanala"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -3281,7 +3323,6 @@ msgstr "Poštanski broj"
 msgid "Inc. Tax"
 msgstr "S porezom"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
@@ -3368,6 +3409,10 @@ msgstr "Sva tržišta"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "Zadana zona dostave"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check this Store."
+msgstr "Vaša uloga ne može provjeriti ovu trgovinu."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Ask a Store administrator to check the sales channels for this Market."
@@ -3496,6 +3541,7 @@ msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} označeno. Ponovno pritisnite Backspace za uklanjanje."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
 msgstr "<0>Otvorite trgovinu</0> i provjerite koji prodajni kanali dopuštaju ovo tržište i koji ga upotrebljavaju kao zadano."
 
@@ -3545,6 +3591,7 @@ msgstr "Provjeru nije bilo moguće pokrenuti"
 msgid "A reason for the refund is required"
 msgstr "Potreban je razlog povrata"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
 msgstr ""
@@ -3928,8 +3975,8 @@ msgid "Theme"
 msgstr "Tema"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The active Market excludes the variant or its product."
-msgstr ""
+#~ msgid "The active Market excludes the variant or its product."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -4809,6 +4856,10 @@ msgstr "Pregled podataka"
 msgid "Delete View"
 msgstr "Obriši prikaz"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+msgstr "Provjereno {shownSalesChannels} od {totalSalesChannels} prodajnih kanala. <0>Otvorite trgovinu</0> da biste vidjeli ostatak."
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
 msgstr "Porezna zemlja izvan zadane zone"
@@ -5157,8 +5208,8 @@ msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligibl
 msgstr "{0, plural, one {Pronađen # prikladan način dostave} few {Pronađena # prikladna načina dostave} other {Pronađeno # prikladnih načina dostave}}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant has a price in this Store, but not in the currency of the active Market."
-msgstr ""
+#~ msgid "The variant has a price in this Store, but not in the currency of the active Market."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
@@ -5285,7 +5336,7 @@ msgstr "Nova država"
 msgid "Check the SKUs, prices and stock, then try again."
 msgstr "Provjerite SKU oznake, cijene i stanje zaliha pa pokušajte ponovno."
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5549,6 +5600,10 @@ msgstr "Tamna"
 msgid "Log in as {customerName}"
 msgstr ""
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of this Market."
+msgstr "Varijanta ima cijenu u ovoj trgovini, ali ne u valuti ovog tržišta."
+
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
 msgstr "Rezultati testa"
@@ -5804,7 +5859,6 @@ msgstr "URL naziv je postavljen"
 msgid "Restore {0}"
 msgstr ""
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -6082,6 +6136,10 @@ msgstr "Odaberite datoteke"
 msgid "Charges"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "All Markets"
+msgstr "Sva tržišta"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr "Ovaj poslužitelj ne može provjeriti postavke trgovine."
@@ -6107,6 +6165,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -6145,7 +6204,7 @@ msgstr "Povucite za promjenu redoslijeda"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr ""
+msgstr "Varijanta ili njezin proizvod nije omogućen u ovoj trgovini ili ovdje nema cijenu."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -6624,7 +6683,6 @@ msgstr "Neke cijene i izmjene varijante nisu spremljene."
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6665,7 +6723,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
-msgstr ""
+msgstr "Varijanta prati svoju zalihu i nema zalihe za prodaju."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -6713,15 +6771,13 @@ msgid "Assigned"
 msgstr "Dodijeljeno"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
-#~ msgid "Availability"
-#~ msgstr ""
+msgid "Availability"
+msgstr "Dostupnost"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
 msgstr "Naslov 1"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
@@ -6837,8 +6893,8 @@ msgid "Refund pending"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Pick a Store to see whether the variant can be bought"
-msgstr ""
+#~ msgid "Pick a Store to see whether the variant can be bought"
+#~ msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -7190,6 +7246,10 @@ msgstr "Filtriraj varijante..."
 msgid "Add note"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the Market</0> to sell it there."
+msgstr "<0>Otvorite tržište</0> kako biste je ondje prodavali."
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Dodaj cijenu u drugoj valuti"
@@ -7329,6 +7389,10 @@ msgstr "Obriši raspon datuma"
 msgid "View duplicated successfully"
 msgstr "Prikaz uspješno dupliciran"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
+msgstr "Provjera zahtijeva dozvolu za čitanje trgovina, tržišta, prodajnih kanala i cjenika."
+
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7351,6 +7415,10 @@ msgstr "Opis"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Market"
+msgstr "Nema tržišta"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -7411,6 +7479,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "Ovaj tjedan"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Other Stores"
+msgstr "Ostale trgovine"
 
 #~ msgid "Successfully created product option group"
 #~ msgstr "Grupa opcija proizvoda uspješno stvorena"
@@ -8187,8 +8259,8 @@ msgstr "Rotiraj ključ"
 #~ msgstr "Stvaranje varijanti proizvoda nije uspjelo"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of the sales channel does not offer the variant."
-msgstr ""
+#~ msgid "The assortment of the sales channel does not offer the variant."
+#~ msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -8299,6 +8371,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Verified"
 msgstr "Verificiran"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Showing {shownStores} of {totalStores} Stores."
+msgstr "Prikazano {shownStores} od {totalStores} trgovina."
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -9101,6 +9177,10 @@ msgstr "Nije pronađeno stanje u kojem je narudžba bila prije prelaska u stanje
 msgid "Select a fulfillment handler"
 msgstr "Odaberite obrađivač isporuke"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Check the stock</0>."
+msgstr "<0>Provjerite zalihu</0>."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
 msgstr "Ažuriranje kolekcije nije uspjelo"
@@ -9115,7 +9195,7 @@ msgstr "Nismo mogli učitati najprodavanije proizvode"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The buyer cannot see the variant or its product."
-msgstr ""
+msgstr "Kupac ne može vidjeti varijantu ni njezin proizvod."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
@@ -9188,6 +9268,10 @@ msgstr "Dodaj oznake..."
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Search customer groups"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "This Market excludes the variant or its product."
+msgstr "Ovo tržište isključuje varijantu ili njezin proizvod."
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -9327,6 +9411,10 @@ msgstr "Ažuriranje kupca nije uspjelo"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check the <0>product</0> and the <1>prices</1>."
+msgstr "Provjerite <0>proizvod</0> i <1>cijene</1>."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select promotions"
@@ -9625,6 +9713,10 @@ msgstr ""
 msgid "Cancel order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The configured price calculation could not be checked."
+msgstr "Konfigurirani izračun cijene nije bilo moguće provjeriti."
+
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -9787,6 +9879,10 @@ msgstr ""
 msgid "New shipping method"
 msgstr "Novi način dostave"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Add a price in {currencyCode}</0>."
+msgstr "<0>Dodajte cijenu u valuti {currencyCode}</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
 msgstr "Svakih 10 sekundi"
@@ -9823,9 +9919,9 @@ msgstr "bez PDV-a:"
 msgid "Successfully added option value"
 msgstr "Vrijednost opcije uspješno dodana"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
@@ -9890,6 +9986,7 @@ msgstr "Prati zalihe prema zadanim postavkama"
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Paused"
@@ -9987,6 +10084,10 @@ msgstr "{start}–{end} od {total}"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
 msgstr "Nove vrijednosti svojstava za dodavanje:"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check {code}"
+msgstr "Provjeri {code}"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -10245,6 +10346,10 @@ msgstr ""
 msgid "less than"
 msgstr "manje od"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not load the Stores of this variant."
+msgstr "Nismo mogli učitati trgovine ove varijante."
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
 msgstr ""
@@ -10382,6 +10487,10 @@ msgstr "Nove registracije u odabranom razdoblju"
 
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "Uspješno dodijeljeno {entityIdsLength} {entityType} kanalu"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not check this Store."
+msgstr "Nismo mogli provjeriti ovu trgovinu."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
@@ -10727,6 +10836,10 @@ msgstr ""
 msgid "View job data"
 msgstr "Pregled podataka zadatka"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check returned no clear answer for this Market."
+msgstr "Provjera nije dala jasan odgovor za ovo tržište."
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Move to the top level"
 msgstr "Premjesti na najvišu razinu"
@@ -10926,9 +11039,11 @@ msgstr ""
 msgid "greater than or equal"
 msgstr "veće ili jednako"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
-msgstr ""
+msgstr "Odaberite trgovinu da biste vidjeli status dostupnosti za kupnju"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -11309,6 +11424,10 @@ msgstr ""
 msgid "Available Conditions"
 msgstr "Dostupni uvjeti"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownMarkets} of {totalMarkets} Markets. <0>Open the Store</0> to see the rest."
+msgstr "Provjereno {shownMarkets} od {totalMarkets} tržišta. <0>Otvorite trgovinu</0> da biste vidjeli ostatak."
+
 #: src/lib/components/data-table/data-table-active-filters-popover.tsx
 #~ msgid "Active filters"
 #~ msgstr "Aktivni filteri"
@@ -11406,6 +11525,10 @@ msgstr "Izradite varijante za kombinacije opcija koje još ne postoje. Kombinaci
 msgid "Fulfillment ID"
 msgstr "ID izvršenja"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the sales channel</0> to offer it there."
+msgstr "<0>Otvorite prodajni kanal</0> kako biste je ondje nudili."
+
 #~ msgid "Select payments to refund"
 #~ msgstr "Odaberite plaćanja za povrat"
 
@@ -11450,6 +11573,10 @@ msgstr "Stvaranje API ključa nije uspjelo"
 #: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Customize Store colors"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Store has this variant."
+msgstr "Nijedna trgovina nema ovu varijantu."
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"
@@ -11576,6 +11703,10 @@ msgstr "Varijanta"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Successfully updated global settings"
 msgstr "Globalne postavke uspješno ažurirane"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "In a Seller scope, switch to a Store to see where this variant sells."
+msgstr "U opsegu prodavača prijeđite na trgovinu da biste vidjeli gdje se ova varijanta prodaje."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"
