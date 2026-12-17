@@ -425,7 +425,7 @@ export function PriceEditor({
                         global={data.global}
                         onChange={onColumnsChange}
                     />
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {!data.noColumns && anyTiers && (
                             <Toggle
                                 variant="outline"
@@ -476,6 +476,7 @@ export function PriceEditor({
                     </div>
                     <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
                         <RowFilter
+                            compact={isMobile}
                             filter={search.filter}
                             changed={drafts.size}
                             errors={errors}
@@ -840,11 +841,14 @@ function CellDescription({
  * default, those with drafts, or those with errors. Errors shows only while there are any.
  */
 function RowFilter({
+    compact,
     filter,
     changed,
     errors,
     onChange,
 }: Readonly<{
+    /** On a phone the items stand apart, so they can wrap onto a second line. */
+    compact: boolean;
     filter: PriceEditorFilter | undefined;
     changed: number;
     errors: number;
@@ -855,6 +859,8 @@ function RowFilter({
         <ToggleGroup
             variant="outline"
             size="sm"
+            spacing={compact ? 1 : 0}
+            className="max-w-full flex-wrap"
             aria-label={t`Show rows`}
             value={[filter ?? 'all']}
             onValueChange={values => {
