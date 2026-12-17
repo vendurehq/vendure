@@ -179,6 +179,10 @@ msgstr "Изберете причина..."
 msgid "Implicit"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price, so buyers in the Markets this list reaches can't buy it."
+msgstr "Няма цена, затова купувачите в пазарите, до които стига тази листа, не могат да го купят."
+
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
@@ -431,6 +435,7 @@ msgstr "Проектът на поръчката е завършен"
 msgid "Tracking at {stockLocationName}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "No matching Markets"
 msgstr "Няма съответстващи пазари"
@@ -782,6 +787,10 @@ msgstr "Общата сума за възстановяване не може д
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "View details"
 msgstr "Виж подробности"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price in this list. Buyers get the next list that applies."
+msgstr "Няма цена в тази листа. Купувачите получават следващата приложима листа."
 
 #~ msgid "Month to date"
 #~ msgstr "Месец до днес"
@@ -1172,6 +1181,10 @@ msgstr "Управлявайте глобални запазени изглед�
 msgid "Search payment methods..."
 msgstr "Търсете начини на плащане..."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
+msgid "Reach not fully loaded"
+msgstr "Обхватът не е зареден напълно"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr "Повторно изграждане на индекса"
@@ -1207,6 +1220,10 @@ msgstr "Създаване на {enabledCount} варианта"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
 msgstr "Плащане №{0} е прехвърлено на {1}"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "from {listName}"
+msgstr "от {listName}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
@@ -1690,8 +1707,8 @@ msgstr "Покажи парола"
 msgid "Remove stock locations from Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Public"
@@ -1854,8 +1871,8 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer"
 msgstr "Клиент"
 
@@ -2076,6 +2093,10 @@ msgstr "Няма намерени продукти"
 msgid "Configure available languages for your Stores"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
+msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
+msgstr "{markets, plural, one {# пазар} other {# пазара}} в {stores, plural, one {# магазин} other {# магазина}}"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Set Store price"
 msgstr "Задай цена за магазина"
@@ -2269,6 +2290,7 @@ msgid "Not placed"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
@@ -2406,6 +2428,10 @@ msgstr ""
 msgid "Assets"
 msgstr "Медия"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Loading prices…"
+msgstr "Зареждане на цените…"
+
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -2482,6 +2508,10 @@ msgstr "Изкл"
 msgid "Failed to update customer pool"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "You can't see these prices"
+msgstr "Не можете да видите тези цени"
+
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from right"
 msgstr "Преоразмери изображението отдясно"
@@ -2540,6 +2570,10 @@ msgstr "Цените включват данък за данъчна зона п
 msgid "This field is required"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{hidden, plural, one {# more column} other {# more columns}}"
+msgstr "{hidden, plural, one {още # колона} other {още # колони}}"
+
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Estimate for a guest"
 msgstr "Прогноза за гост"
@@ -2558,6 +2592,10 @@ msgstr "Липсваща данъчна ставка"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Open the Store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored price, from quantity 1"
+msgstr "Запазена цена, от количество 1"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -2601,6 +2639,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr ", {0} избрани"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Price lists in the columns"
+msgstr "Ценови листи в колоните"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #~ msgid "User & Store (legacy)"
@@ -3479,6 +3521,10 @@ msgstr "Оставете празно, за да запазите токена �
 msgid "Discounts for the modified order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price lists to compare"
+msgstr "Няма ценови листи за сравнение"
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Column options"
 msgstr ""
@@ -3656,6 +3702,10 @@ msgstr "Търсене на клиентски групи..."
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "Изисква се възстановяване"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Select a price to see where it comes from."
+msgstr "Изберете цена, за да видите откъде идва."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select collections"
@@ -3885,10 +3935,10 @@ msgstr "Добавена е бележка"
 msgid "Select quantities to fulfill and configure the fulfillment handler"
 msgstr "Изберете количества за изпълнение и конфигурирайте манипулатора за изпълнение"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Sales channel"
 msgstr "Канал за продажби"
 
@@ -5521,6 +5571,7 @@ msgstr "Нова държава"
 msgid "Check the SKUs, prices and stock, then try again."
 msgstr "Проверете SKU кодовете, цените и наличностите и опитайте отново."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -5614,8 +5665,8 @@ msgstr ""
 msgid "Adding {0} surcharge(s)"
 msgstr "Добавяне на {0} надценка(и)"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer group"
 msgstr "Група клиенти"
 
@@ -5808,6 +5859,11 @@ msgstr ""
 msgid "The variant has a price in this Store, but not in the currency of this Market."
 msgstr "Вариантът има цена в този магазин, но не във валутата на този пазар."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "No variants to price"
+msgstr "Няма варианти за ценообразуване"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
 msgstr "Резултати от теста"
@@ -5873,6 +5929,7 @@ msgstr "Премахване на ресурса"
 msgid "Someone else changed this Market price while you were editing. The prices below are current again. Check them and save again."
 msgstr "Някой друг промени тази цена за пазара, докато я редактирахте. Цените по-долу отново са актуални. Проверете ги и запазете отново."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Market coverage unknown"
 msgstr "Не е известно кои пазари са обхванати"
@@ -5880,6 +5937,10 @@ msgstr "Не е известно кои пазари са обхванати"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Open this page from a price list or from the missing prices of a Market."
+msgstr "Отворете тази страница от ценова листа или от липсващите цени на пазар."
 
 #. placeholder {0}: action.label
 #. placeholder {0}: entry.type.replace(/_/g, ' ').toLowerCase()
@@ -6067,6 +6128,10 @@ msgstr "Последно използван"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Is default tax category"
 msgstr "Това е данъчна категория по подразбиране"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No Store price. Buyers get {amount} from {listName}."
+msgstr "Няма цена на магазина. Купувачите получават {amount} от {listName}."
 
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug is set"
@@ -6479,6 +6544,10 @@ msgstr ""
 msgid "Available languages"
 msgstr "Налични езици"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price for this variant. The list-wide adjustment applies."
+msgstr "Няма цена за този вариант. Прилага се корекцията за цялата листа."
+
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Expires"
 msgstr ""
@@ -6831,6 +6900,10 @@ msgstr "Изберете елемент"
 msgid "Time"
 msgstr "Час"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{percentage}% off list-wide"
+msgstr "{percentage}% отстъпка за цялата листа"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "The products and variants of the Store's catalog which are not sold in this Market."
 msgstr ""
@@ -7039,6 +7112,10 @@ msgstr ""
 msgid "Change selected products"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "More than {max} prices. Open the variant to see them."
+msgstr "Повече от {max} цени. Отворете варианта, за да ги видите."
+
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} item(s)"
@@ -7106,6 +7183,10 @@ msgstr ""
 msgid "Draft order deleted"
 msgstr "Черновата на поръчката е изтрита"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{percentage}% markup list-wide"
+msgstr "{percentage}% надценка за цялата листа"
+
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
@@ -7140,6 +7221,10 @@ msgstr "Данъчен режим"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
+msgid "{markets, plural, one {# Market} other {# Markets}}"
+msgstr "{markets, plural, one {# пазар} other {# пазара}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Pick a Store to see whether the variant can be bought"
@@ -7179,6 +7264,10 @@ msgstr ""
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "Изберете продавач"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Could not load the prices"
+msgstr "Цените не можаха да се заредят"
 
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Another price in this save failed."
@@ -7284,6 +7373,7 @@ msgstr "Изберете атрибутна стойност"
 #~ msgstr "Не може да се премахне от активния канал"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Not set"
 msgstr "Не е зададено"
@@ -7860,6 +7950,10 @@ msgctxt "theme"
 msgid "Light"
 msgstr "Светъл"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "It takes access to the catalog and to price lists. Ask an administrator for access."
+msgstr "Нужен е достъп до каталога и до ценовите листи. Поискайте достъп от администратор."
+
 #: src/lib/components/data-table/data-table-view-options.tsx
 msgid "Reset"
 msgstr "Нулиране"
@@ -8161,6 +8255,7 @@ msgstr "Етикети"
 msgid "Remove price"
 msgstr "Премахни цената"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"
 msgstr ""
@@ -8382,6 +8477,10 @@ msgstr "Образец на график"
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Show granted only"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored discount off the base price, from quantity 1"
+msgstr "Запазена отстъпка от базовата цена, от количество 1"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Could not load prices"
@@ -8755,6 +8854,7 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Изгледът е изтрит успешно"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
@@ -8899,6 +8999,10 @@ msgstr "Несъответствие на разширението на заяв
 #~ msgid "Filter channels..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
+msgid "Every {currencyCode} Market"
+msgstr "Всеки пазар в {currencyCode}"
+
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
 msgstr "публичен"
@@ -8973,6 +9077,10 @@ msgstr "Персонализирани полета"
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 msgid "New Shipping Method"
 msgstr "Нов метод на доставка"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Add the price lists whose prices you want to see."
+msgstr "Добавете ценовите листи, чиито цени искате да видите."
 
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
@@ -10342,6 +10450,13 @@ msgstr "Само за четене"
 msgid "Transition to selected state"
 msgstr "Преход към избрано състояние"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Compare prices"
+msgstr "Сравняване на цени"
+
 #~ msgid "Last 30 days"
 #~ msgstr "Последните 30 дни"
 
@@ -10399,6 +10514,10 @@ msgstr "Прогноза за купувач гост, количество {qua
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
 msgstr "Методът на доставка е създаден успешно"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No Store this list reaches sells this variant."
+msgstr "Нито един магазин, до който стига тази листа, не продава този вариант."
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "New Customer Group"
@@ -10636,6 +10755,10 @@ msgstr "Създайте първия си клиент"
 msgid "Reason"
 msgstr "Причина"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Add price lists"
+msgstr "Добавяне на ценови листи"
+
 #. placeholder {0}: item.valueList?.totalItems || 0
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "{0, plural, one {# value} other {# values}}"
@@ -10736,6 +10859,10 @@ msgstr "по-малко от"
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "We could not load the Stores of this variant."
 msgstr "Не успяхме да заредим магазините на този вариант."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Missing"
+msgstr "Липсва"
 
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
@@ -12140,6 +12267,7 @@ msgid "Private"
 msgstr "Частно"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
