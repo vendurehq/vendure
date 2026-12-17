@@ -67,3 +67,18 @@ export const priceEditorStoresDocument = graphql(`
         }
     }
 `);
+
+/** Checks one part of a save as the save would, and writes nothing. */
+export const validatePriceEditorChangesDocument = graphql(`
+    query ValidatePriceEditorChanges($input: PriceListEntryChangesInput!) {
+        validatePriceListEntryChanges(input: $input) {
+            valid
+            failures {
+                kind
+                index
+                code
+                message
+            }
+        }
+    }
+`);

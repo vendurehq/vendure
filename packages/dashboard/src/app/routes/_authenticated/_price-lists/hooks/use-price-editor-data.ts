@@ -290,6 +290,7 @@ export function usePriceEditorData(
         scope,
         listKey: ['priceEditorLists', ...identity],
         listHeaders,
+        readHeaders: headers,
         market,
         variants: noRows ? [] : (rows.data?.items ?? []),
         loadedListIds,
