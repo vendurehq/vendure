@@ -138,9 +138,19 @@ describe('usePriceEditorReview()', () => {
     let queryClient: QueryClient;
     let result: Review;
     let errors: unknown[];
+    let loaded: { stores: EditorStores | undefined; storesFailed: boolean };
+    const retryStores = vi.fn();
 
     function Harness({ open, drafts }: Readonly<{ open: boolean; drafts: Draft[] }>) {
-        result = usePriceEditorReview({ open, drafts, stores, global: true, precision: 2, headers: {} });
+        result = usePriceEditorReview({
+            open,
+            drafts,
+            ...loaded,
+            retryStores,
+            global: true,
+            precision: 2,
+            headers: {},
+        });
         return null;
     }
 
@@ -166,6 +176,8 @@ describe('usePriceEditorReview()', () => {
 
     beforeEach(() => {
         errors = [];
+        loaded = { stores, storesFailed: false };
+        retryStores.mockReset();
         root = createRoot(document.createElement('div'), { onUncaughtError: error => errors.push(error) });
         // The Dashboard's defaults: no retries here, and the previous data kept on a key change
         queryClient = new QueryClient({
@@ -295,5 +307,34 @@ describe('usePriceEditorReview()', () => {
         await settle();
         expect(result.settled).toBe(true);
         expect(previews()).toHaveLength(4);
+    });
+
+    // #6459 review — nothing is checked or reported as unreached before the Stores and Markets load
+    it('waits for the Stores, and offers to load them again when they fail', async () => {
+        answer({});
+        loaded = { stores: undefined, storesFailed: false };
+        await render();
+
+        expect(result.stores).toBe('loading');
+        expect(result.settled).toBe(false);
+        expect(result.unreached).toEqual([]);
+        expect(result.retry).toBeUndefined();
+
+        loaded = { stores: undefined, storesFailed: true };
+        await render();
+
+        expect(result.stores).toBe('failed');
+        expect(result.settled).toBe(false);
+        expect(result.unreached).toEqual([]);
+        result.retry!();
+        expect(retryStores).toHaveBeenCalledOnce();
+
+        loaded = { stores, storesFailed: false };
+        await render();
+        await settle();
+
+        expect(result.stores).toBe('loaded');
+        expect(result.settled).toBe(true);
+        expect(result.rows.map(row => row.result?.proposed?.price)).toEqual([12000, 12000]);
     });
 });

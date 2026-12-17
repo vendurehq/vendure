@@ -66,6 +66,8 @@ export function PriceReview({
         open,
         drafts,
         stores: data.stores,
+        storesFailed: data.storesFailed,
+        retryStores: data.retry,
         global: data.global,
         precision: editor.precision,
         headers: data.readHeaders,
@@ -188,6 +190,10 @@ function ReviewSummary({ review, parts }: Readonly<{ review: PriceEditorReview; 
             {review.settled ? (
                 <p className="text-foreground">
                     {t`${plural(checked, { one: '# buyer price', other: '# buyer prices' })} checked in ${plural(markets, { one: '# Market', other: '# Markets' })}.`}
+                </p>
+            ) : review.stores === 'failed' ? (
+                <p className="text-destructive-text">
+                    <Trans>Not checked: the Markets could not be loaded</Trans>
                 </p>
             ) : (
                 <Progress value={review.requests.done} max={Math.max(review.requests.total, 1)}>

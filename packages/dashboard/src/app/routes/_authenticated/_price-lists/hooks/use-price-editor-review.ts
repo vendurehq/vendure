@@ -17,6 +17,7 @@ import {
     rowKey,
     type NotChecked,
     type PreviewRow,
+    type ReviewPlan,
     type ReviewRow,
     type StoreChannels,
 } from '../utils/price-editor-review.js';
@@ -24,6 +25,9 @@ import {
 /** A row of the review: its result, or why it has none. */
 export type ReviewRowState = ReviewRow &
     ({ result: PreviewRow; notChecked?: undefined } | { result?: undefined; notChecked: NotChecked });
+
+/** Before the Stores and Markets load, nothing is planned: no row, and no draft reaches no Market. */
+const noPlan: ReviewPlan = { rows: [], sellerDrafts: [], unreached: [] };
 
 /**
  * What buyers pay now and with the drafts, while the review is open. It reads the sales channels of
@@ -35,13 +39,18 @@ export function usePriceEditorReview({
     open,
     drafts,
     stores,
+    storesFailed,
+    retryStores,
     global,
     precision,
     headers,
 }: {
     open: boolean;
     drafts: Draft[];
+    /** The Stores and their Markets, undefined until they load. */
     stores: EditorStores | undefined;
+    storesFailed: boolean;
+    retryStores: () => void;
     global: boolean;
     precision: number;
     headers: Record<string, string>;
@@ -82,7 +91,7 @@ export function usePriceEditorReview({
     // Each Store adds its rows to the requests once its sales channels arrive. The query keys hold
     // the inputs, so requests that are built again with the same input are not sent again. The
     // requests exist only while the review is open.
-    const plan = reviewPlan(prices, stores, channels, global);
+    const plan = stores ? reviewPlan(prices, stores, channels, global) : noPlan;
     const requests = open
         ? reviewRequests(
               plan.rows.filter(row => !rowBlocker(row, channels.get(row.storeId))),
@@ -140,21 +149,26 @@ export function usePriceEditorReview({
             notChecked: rowBlocker(row, channels.get(row.storeId)) ?? failed.get(row.key) ?? 'loading',
         };
     });
-    const retryable = [...channelQueries, ...previewQueries].filter(
-        query => query.isError && !isForbiddenError(query.error),
-    );
+    const retries = [
+        ...(storesFailed ? [retryStores] : []),
+        ...[...channelQueries, ...previewQueries]
+            .filter(query => query.isError && !isForbiddenError(query.error))
+            .map(query => () => void query.refetch()),
+    ];
     return {
+        /** Whether the Stores and Markets that the checks need are loaded. */
+        stores: stores ? ('loaded' as const) : storesFailed ? ('failed' as const) : ('loading' as const),
         rows,
         sellerDrafts: plan.sellerDrafts,
         unreached: plan.unreached,
         counts: reviewCounts(plan.rows, results),
         /** Every check has returned or failed. */
-        settled: open && rows.every(row => row.notChecked !== 'loading'),
+        settled: open && !!stores && rows.every(row => row.notChecked !== 'loading'),
         requests: {
             done: previewQueries.filter(query => !query.isPending && !query.isFetching).length,
             total: requests.length,
         },
-        retry: retryable.length ? () => retryable.forEach(query => void query.refetch()) : undefined,
+        retry: retries.length ? () => retries.forEach(retry => retry()) : undefined,
     };
 }
 
