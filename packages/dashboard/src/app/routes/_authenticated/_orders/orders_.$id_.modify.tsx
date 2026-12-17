@@ -1,4 +1,5 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
@@ -11,9 +12,9 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { getDetailQueryOptions, useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { type CreateAddressInput } from '@/vdb/graphql/common-operations.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -38,6 +39,7 @@ import {
 } from './components/use-transition-order-to-state.js';
 import { draftOrderEligibleShippingMethodsDocument, orderDetailDocument } from './orders.graphql.js';
 import { loadModifyingOrder } from './utils/order-detail-loaders.js';
+import { useOrderSearch, validateOrderSearch } from './utils/order-scope.js';
 import { AddressFragment } from './utils/order-types.js';
 import { computePendingOrder, hasUnsettledModifications } from './utils/order-utils.js';
 import { useModifyOrder } from './utils/use-modify-order.js';
@@ -58,18 +60,27 @@ export const Route = createFileRoute('/_authenticated/_orders/orders_/$id_/modif
             ],
         },
     },
-    loader: async ({ context, params }) => loadModifyingOrder(context, params),
+    validateSearch: validateOrderSearch,
+    loaderDeps: ({ search }) => ({ store: search.store }),
+    loader: async ({ context, params, deps }) => loadModifyingOrder(context, params, deps.store),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
 function ModifyOrderPage() {
     const params = Route.useParams();
+    const { scope } = Route.useLoaderData();
     // The router reuses the page when only the order ID changes. The key makes the pending
     // modifications, and all other state on the page, belong to one order.
-    return <ModifyOrder key={params.id} />;
+    return (
+        <LocalScopeProvider scope={scope}>
+            <ModifyOrder key={params.id} />
+        </LocalScopeProvider>
+    );
 }
 
 function ModifyOrder() {
+    const scopedApi = useScopedApi();
+    const orderSearch = useOrderSearch();
     const params = Route.useParams();
     const navigate = useNavigate({ from: '/orders/$id/modify' });
     const { t } = useLingui();
@@ -114,7 +125,8 @@ function ModifyOrder() {
         refetch: refetchShippingMethods,
     } = useQuery({
         queryKey: ['eligibleShippingMethods', entity?.id],
-        queryFn: () => api.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
+        queryFn: () =>
+            scopedApi.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
         enabled: !!entity?.shippingAddress?.streetLine1,
         // The key carries the order id, so the app-wide keepPreviousData default would
         // show one order's shipping methods on another. An explicit undefined is needed
@@ -230,7 +242,7 @@ function ModifyOrder() {
     const onSuccess = async () => {
         const queryKey = getDetailQueryOptions(orderDetailDocument, { id: entity.id }).queryKey;
         await queryClient.invalidateQueries({ queryKey });
-        await navigate({ to: `/orders/$id`, params: { id: entity?.id } });
+        await navigate({ to: `/orders/$id`, params: { id: entity?.id }, search: orderSearch });
     };
 
     const handleCancelModificationClick = async () => {
@@ -258,14 +270,14 @@ function ModifyOrder() {
                 ? await transitionToState('ArrangingAdditionalPayment')
                 : await transitionToPreModifyingState();
             if (!transitionError) {
-                // The order route loads the order from the cache when it holds it. The cached order is
-                // still in Modifying, which would send the route back here, so it is dropped and the
-                // route fetches the order. Leaving waits for no refetch on this page.
+                // The order route takes the order's details from the cache when it holds them. The
+                // cached order is still in Modifying, so it is dropped in each scope which holds it, and
+                // the route fetches the order. Leaving waits for no refetch on this page.
                 const queryKey = getDetailQueryOptions(orderDetailDocument, { id: entity.id }).queryKey;
-                queryClient.removeQueries({ queryKey, exact: true });
+                queryClient.removeQueries({ queryKey });
                 setPreviewOpen(false);
                 try {
-                    await navigate({ to: `/orders/$id`, params: { id: entity?.id } });
+                    await navigate({ to: `/orders/$id`, params: { id: entity?.id }, search: orderSearch });
                 } catch {
                     // The page stays. The saved modification spent its preview, so the dialog closes.
                     setSubmission(null);
@@ -320,7 +332,11 @@ function ModifyOrder() {
                 </PageBlock>
 
                 <PageBlock column="main" blockId="add-surcharge" title={<Trans>Add surcharge</Trans>}>
-                    <AddSurchargeForm onAddSurcharge={addSurcharge} taxDescriptions={taxDescriptions} />
+                    <AddSurchargeForm
+                        onAddSurcharge={addSurcharge}
+                        taxDescriptions={taxDescriptions}
+                        currencyCode={entity.currencyCode}
+                    />
                 </PageBlock>
 
                 <PageBlock

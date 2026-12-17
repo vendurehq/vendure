@@ -8,7 +8,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/vdb/components/ui/alert-dialog.js';
-import { api } from '@/vdb/graphql/api.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -28,9 +28,10 @@ export function CancelOrderDialog({
     onOpenChange,
     onSettled,
 }: Readonly<CancelOrderDialogProps>) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const cancelOrderMutation = useMutation({
-        mutationFn: api.mutate(cancelOrderDocument),
+        mutationFn: scopedApi.mutate(cancelOrderDocument),
     });
 
     const handleConfirm = async () => {

@@ -11,9 +11,10 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
-import { api } from '@/vdb/graphql/api.js';
 import { type CreateCustomerInput } from '@/vdb/graphql/common-operations.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -88,11 +89,14 @@ function CustomerSearch({
     const debouncedSearchTerm = useDebounce(searchTerm, 300);
     const anchor = useRef<HTMLButtonElement>(null);
     const labelId = useId();
+    // On a page with its own scope, such as an order's page, the customers are those of its Store
+    const scopedApi = useScopedApi();
+    const scopeKey = useLocalScope()?.queryKey;
 
     const { data, isFetching } = useQuery({
-        queryKey: ['customers', debouncedSearchTerm],
+        queryKey: ['customers', debouncedSearchTerm, scopeKey],
         queryFn: () =>
-            api.query(customersDocument, {
+            scopedApi.query(customersDocument, {
                 options: {
                     sort: { lastName: 'ASC' },
                     filter: debouncedSearchTerm

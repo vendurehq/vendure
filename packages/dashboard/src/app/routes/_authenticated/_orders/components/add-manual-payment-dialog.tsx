@@ -14,8 +14,8 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { api } from '@/vdb/graphql/api.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -37,13 +37,14 @@ interface FormData {
 }
 
 export function AddManualPaymentDialog({ order, onSuccess }: Readonly<AddManualPaymentDialogProps>) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [open, setOpen] = useState(false);
 
     const addManualPaymentMutation = useMutation({
-        mutationFn: api.mutate(addManualPaymentToOrderDocument),
+        mutationFn: scopedApi.mutate(addManualPaymentToOrderDocument),
         onSuccess: (result: any) => {
             const { addManualPaymentToOrder } = result;
             if (addManualPaymentToOrder.__typename === 'Order') {

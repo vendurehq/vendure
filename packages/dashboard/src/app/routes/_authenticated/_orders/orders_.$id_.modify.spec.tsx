@@ -1,6 +1,7 @@
 import { keepPreviousData, QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
-import { act, type ComponentType, Suspense } from 'react';
+import { print } from 'graphql';
+import { act, type ComponentType, type ReactNode, Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -8,6 +9,11 @@ import { Route } from './orders_.$id_.modify.js';
 
 const mocks = vi.hoisted(() => ({
     orderId: 'A',
+    // The scope which the route loader gives the page, and the scope the page works in
+    loaderScope: undefined as object | undefined,
+    pageScope: undefined as object | undefined,
+    // The page's scope, as useLocalScope gives it inside the page
+    localScope: undefined as object | undefined,
     query: vi.fn(),
     // The order query of the order routes
     orderQuery: vi.fn(),
@@ -34,6 +40,7 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
     createFileRoute: () => (options: object) => ({
         options,
         useParams: () => ({ id: mocks.orderId }),
+        useLoaderData: () => ({ scope: mocks.loaderScope }),
     }),
     Link: () => null,
     useNavigate: () => mocks.navigate,
@@ -41,9 +48,22 @@ vi.mock('@tanstack/react-router', async importOriginal => ({
 // The Lingui macros compile to this module
 vi.mock('@lingui/react', () => ({ Trans: () => null, useLingui: () => ({ _: () => '' }) }));
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: mocks.query } }));
+vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: () => mocks.localScope }));
+vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal => ({
+    ...(await importOriginal()),
+    LocalScopeProvider: ({ scope, children }: { scope?: object; children: ReactNode }) => {
+        mocks.pageScope = scope;
+        return children;
+    },
+}));
 vi.mock('@/vdb/framework/page/use-detail-page.js', () => ({
-    getDetailQueryOptions: (_document: unknown, variables: { id: string }) => ({
-        queryKey: ['order'],
+    getDetailQueryOptions: (
+        _document: unknown,
+        variables: { id: string },
+        _options: unknown,
+        scope?: { queryKey?: string },
+    ) => ({
+        queryKey: ['order', ...(scope?.queryKey ? [scope.queryKey] : [])],
         queryFn: () => mocks.orderQuery(variables.id),
     }),
     useDetailPage: ({ params }: { params: { id: string } }) => ({
@@ -173,12 +193,43 @@ describe('ModifyOrderPage', () => {
         mocks.buttons = [];
         mocks.previewDialogRenders = [];
         mocks.entities = {};
+        mocks.loaderScope = undefined;
+        mocks.pageScope = undefined;
+        mocks.localScope = undefined;
         vi.clearAllMocks();
     });
 
     afterEach(() => {
         act(() => root.unmount());
         queryClient.clear();
+    });
+
+    // OSS-2005
+    it("works in the order's Store and Market, which the route loader gives", async () => {
+        mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
+        mocks.loaderScope = { kind: 'STORE', storeId: '2', marketCode: 'eu' };
+
+        await renderOrder('A');
+
+        expect(mocks.pageScope).toEqual({ kind: 'STORE', storeId: '2', marketCode: 'eu' });
+    });
+
+    // OSS-2005
+    it("gives the surcharge form the order's currency", async () => {
+        mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
+        mocks.entities.A = {
+            id: 'A',
+            currencyCode: 'EUR',
+            shippingAddress: { streetLine1: '1 Street' },
+            couponCodes: [],
+            lines: [],
+            lineGroups: [],
+            nextStates: [],
+        };
+
+        await renderOrder('A');
+
+        expect(mocks.surchargeFormProps.currencyCode).toBe('EUR');
     });
 
     // OSS-1785
@@ -454,16 +505,44 @@ describe('ModifyOrderPage', () => {
             expect(mocks.transition.selectNextState).not.toHaveBeenCalled();
         });
 
+        // OSS-2005
+        it("leaves for the order in the page's Store", async () => {
+            mocks.localScope = { scope: { kind: 'STORE', storeId: '2' } };
+            await refetch(orderA(1));
+            adjustShirt(12);
+            openPreview();
+            const input = mocks.previewDialogProps.modifyOrderInput;
+            mocks.transition.transitionToState.mockResolvedValue(undefined);
+
+            await act(() => mocks.previewDialogProps.onResolve(savedAs(input)));
+
+            expect(mocks.navigate).toHaveBeenCalledWith({
+                to: '/orders/$id',
+                params: { id: 'A' },
+                search: { store: '2' },
+            });
+        });
+
         describe('leaving for the order through the order routes', () => {
             /**
              * The order routes with their loaders, on the modify page of order A. After the save, the
-             * server returns the order from `serverOrder`. Each route load is recorded.
+             * server returns the order from `serverOrder`. Each route load is recorded. With a Store,
+             * order A is in that Store, and the page works in it.
              */
-            async function orderRoutes(serverOrder: () => Promise<object>) {
+            async function orderRoutes(
+                serverOrder: () => Promise<object>,
+                { storeId = undefined as string | undefined } = {},
+            ) {
                 const { loadModifyingOrder, loadRegularOrder } = await vi.importActual<
                     typeof import('./utils/order-detail-loaders.js')
                 >('./utils/order-detail-loaders.js');
-                const context = { queryClient };
+                const context = {
+                    queryClient,
+                    auth: {
+                        isAuthenticated: true,
+                        scopes: { global: ['SuperAdmin'], stores: [], sellers: [] },
+                    },
+                };
                 // Each route load, and whether it loaded the page or redirected
                 const loads: string[] = [];
                 const recorded =
@@ -496,11 +575,21 @@ describe('ModifyOrderPage', () => {
                     routeTree: rootRoute.addChildren([orderRoute, modifyRoute]),
                     history: createMemoryHistory({ initialEntries: ['/orders/A/modify'] }),
                 });
-                mocks.orderQuery.mockResolvedValueOnce({ order: orderA(1) });
+                // The server answers the loaders' read of the order's state as it answers the page's query
+                mocks.query.mockImplementation(async (document, variables) => {
+                    if (print(document).includes('activeScope')) {
+                        return { activeScope: { isGlobal: false, store: null, market: null, seller: null } };
+                    }
+                    if (print(document).includes('query GetOrderScope(')) {
+                        return mocks.orderQuery(variables.id);
+                    }
+                    return { eligibleShippingMethodsForDraftOrder: [] };
+                });
+                mocks.orderQuery.mockResolvedValue({ order: { ...orderA(1), storeId } });
                 await router.load();
                 // The modify page observes the order, as useDetailPage does
                 const observer = new QueryObserver(queryClient, {
-                    queryKey: ['order'],
+                    queryKey: ['order', ...(storeId ? [`local-scope:STORE:${storeId}::`] : [])],
                     queryFn: () => mocks.orderQuery('A'),
                     staleTime: Infinity,
                 });
@@ -543,6 +632,27 @@ describe('ModifyOrderPage', () => {
 
                 // The order page takes the order from the server, which is no longer being modified
                 expect(loads).toEqual(['/orders/A/modify loaded', '/orders/A loaded']);
+            });
+
+            // OSS-2005
+            it("loads the order page with the order the server returns after the save, in the order's Store", async () => {
+                const { loads } = await orderRoutes(
+                    async () => ({
+                        order: { ...orderA(12, [], 'ArrangingAdditionalPayment'), storeId: '2' },
+                    }),
+                    { storeId: '2' },
+                );
+
+                await saveShirtChange();
+                await act(() =>
+                    vi.waitFor(() => expect(loads.length).toBeGreaterThan(1), { timeout: 3_000 }),
+                );
+
+                expect(loads).toEqual(['/orders/A/modify loaded', '/orders/A loaded']);
+                // The page's order in the Store is the server's, not the one which was being modified
+                expect(queryClient.getQueryData(['order', 'local-scope:STORE:2::'])).toEqual({
+                    order: expect.objectContaining({ state: 'ArrangingAdditionalPayment' }),
+                });
             });
 
             it('leaves for the order while the order does not load', async () => {

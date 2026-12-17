@@ -4,10 +4,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/pop
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
-import { api } from '@/vdb/graphql/api.js';
 import { type CreateAddressInput } from '@/vdb/graphql/common-operations.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -86,6 +86,7 @@ export function CustomerAddressSelector({
     currentAddress,
     submitLabel,
 }: Readonly<CustomerAddressSelectorProps>) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const [open, setOpen] = useState(defaultOpen);
     const [activeTab, setActiveTab] = useState<string>('existing');
@@ -96,7 +97,7 @@ export function CustomerAddressSelector({
     const { data, isPending, isError, fetchStatus, refetch } = useQuery<CustomerAddressesQuery>({
         queryKey: ['customerAddresses', customerId],
         queryFn: () =>
-            api.query(
+            scopedApi.query(
                 addCustomFields(getCustomerAddressesDocument, { includeNestedFragments: ['Address'] }),
                 { customerId: customerId ?? '' },
             ),

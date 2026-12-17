@@ -16,9 +16,9 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
-import { api } from '@/vdb/graphql/api.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { ResultOf, VariablesOf } from 'gql.tada';
@@ -82,6 +82,7 @@ export function OrderModificationPreviewDialog({
     onResolve,
     onConfirmingChange,
 }: Readonly<OrderModificationPreviewDialogProps>) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
     const orderLineCustomFields = useCustomFieldConfig('OrderLine');
@@ -96,8 +97,10 @@ export function OrderModificationPreviewDialog({
     });
     // The modification is previewed twice: re-applying the promotions, and keeping the discounts
     // the order was paid with. When the two differ, the administrator chooses.
-    const previewMutation = useMutation({ mutationFn: api.mutate(modifyOrderWithCustomFields) });
-    const keptDiscountsPreviewMutation = useMutation({ mutationFn: api.mutate(modifyOrderWithCustomFields) });
+    const previewMutation = useMutation({ mutationFn: scopedApi.mutate(modifyOrderWithCustomFields) });
+    const keptDiscountsPreviewMutation = useMutation({
+        mutationFn: scopedApi.mutate(modifyOrderWithCustomFields),
+    });
     const [promotionChoice, setPromotionChoice] = useState<PromotionFreezeChoiceValue | null>(null);
     // Set while a confirmation is sent, and after it saved the modification, so a second activation
     // before the next render sends nothing
@@ -124,7 +127,7 @@ export function OrderModificationPreviewDialog({
 
     const confirmMutation = useMutation({
         mutationFn: (input: ModifyOrderInput) =>
-            api.mutate(
+            scopedApi.mutate(
                 addCustomFields(modifyOrderDocument, {
                     includeNestedFragments: ['OrderLine', 'Fulfillment'],
                 }),
