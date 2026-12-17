@@ -25,6 +25,7 @@ test.describe('price editor', () => {
     // Enough EUR lists to fill the 20 columns, with one more to try past the limit
     const extraIds: string[] = [];
     let variantIds: string[];
+    let laptopId: string;
     let ownSession: NonNullable<BrowserContextOptions['storageState']>;
 
     test.use({ storageState: async ({}, use) => use(ownSession) });
@@ -46,6 +47,7 @@ test.describe('price editor', () => {
             `query { products(options: { filter: { name: { eq: "Laptop" } } }) { items { id variants { id } } } }`,
         );
         const laptop = products.items[0];
+        laptopId = laptop.id;
         variantIds = laptop.variants.map((variant: { id: string }) => variant.id);
         await fixtures.gql(
             `mutation ($input: SetProductsStoreListingInput!) {
@@ -608,5 +610,103 @@ test.describe('price editor', () => {
         await expect(cell(page, 2, 0)).not.toHaveAttribute('data-draft');
         await page.keyboard.press('ControlOrMeta+z');
         await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
+    });
+
+    /** Prices variants of the Laptop in a list, from the first variant on, in minor units. */
+    const setPrices = (listId: string, code: string, prices: number[]) =>
+        fixtures.gql(
+            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
+            {
+                id: listId,
+                entries: prices.map((price, index) => ({
+                    productVariantId: variantIds[index],
+                    type: 'FIXED_PRICE',
+                    price,
+                })),
+            },
+            code,
+        );
+    const adjustDialog = (page: Page) => page.getByTestId('adjust-prices-dialog');
+
+    // OSS-2003 — Adjust prices raises the fixed prices of a range in two Stores by 5%, in whole cents, as one undo step
+    test('adjusts the fixed prices of a range in two Stores', async ({ page }) => {
+        // A second Store with its own EUR base list. Both Stores show in the global scope.
+        const otherCode = `e2e-price-editor-other-${suffix}`;
+        const otherStoreId = await fixtures.createStore(otherCode);
+        await fixtures.createMarket(otherCode, `${otherCode}-eur`, 'EUR');
+        await fixtures.gql(
+            `mutation ($input: SetProductsStoreListingInput!) {
+                setProductsStoreListing(input: $input) { storeId }
+            }`,
+            { input: { storeIds: [otherStoreId], productIds: [laptopId], status: 'LISTED' } },
+        );
+        const { priceLists } = await fixtures.gql(
+            `query { priceLists(options: { filter: { currencyCode: { eq: "EUR" }, isBase: { eq: true } } }) { items { id owner { storeId } } } }`,
+            undefined,
+            otherCode,
+        );
+        const otherBaseId = priceLists.items.find((list: any) => list.owner?.storeId === otherStoreId).id;
+        await setPrices(eurBaseId, storeCode, [200000, 99950]);
+        await setPrices(otherBaseId, otherCode, [1999, 100]);
+        await page.addInitScript(
+            ({ key, settingsKey }) => {
+                const scope = { kind: 'GLOBAL' };
+                localStorage.setItem(key, JSON.stringify(scope));
+                const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
+                localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: scope }));
+            },
+            { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS },
+        );
+
+        await openVariants(page, [eurBaseId, otherBaseId]);
+        await expect(cell(page, 0, 0)).toContainText('2,000.00');
+        await expect(cell(page, 1, 1)).toContainText('1.00');
+        await cell(page, 0, 0).click();
+        await cell(page, 1, 1).click({ modifiers: ['Shift'] });
+        await page.getByRole('button', { name: 'Adjust prices' }).click();
+        const dialog = adjustDialog(page);
+        await expect(dialog.getByRole('heading', { name: 'Adjust 4 prices' })).toBeVisible();
+        await expect(dialog).toContainText('Only fixed prices change.');
+        await dialog.getByLabel('Percentage').fill('5');
+        await expect(dialog).toContainText('2,000.00 becomes');
+        await expect(dialog).toContainText('2,100.00');
+        await saveScreenshot(page, 'price-editor-adjust');
+        await dialog.getByRole('button', { name: 'Adjust 4 prices' }).click();
+
+        await expect(page.locator('[data-sonner-toast]')).toHaveText('Adjusted 4 prices');
+        await expect(cell(page, 0, 0)).toContainText('2,100.00');
+        // 999.50 × 1.05 = 1,049.475: a half cent rounds away from zero
+        await expect(cell(page, 1, 0)).toContainText('1,049.48');
+        // 19.99 × 1.05 = 20.9895
+        await expect(cell(page, 0, 1)).toContainText('20.99');
+        await expect(cell(page, 1, 1)).toContainText('1.05');
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(4);
+
+        await cell(page, 0, 0).click();
+        await page.keyboard.press('ControlOrMeta+z');
+        await expect(grid(page).locator('[data-draft]')).toHaveCount(0);
+        await expect(cell(page, 1, 0)).toContainText('999.50');
+    });
+
+    // OSS-2003 — on a phone, Adjust prices changes every list of the checked variants
+    test('adjusts the prices of the checked variants on a phone', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openVariants(page, [eurBaseId]);
+        const variants = page.getByTestId('price-editor-variant');
+        const dialog = adjustDialog(page);
+        await page.getByRole('button', { name: 'Adjust prices' }).click();
+        await expect(dialog).toContainText('Check the variants whose prices you want to adjust.');
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+        await variants.first().getByRole('checkbox').click();
+        await page.getByRole('button', { name: 'Adjust prices' }).click();
+        await expect(dialog.getByRole('heading', { name: 'Adjust 1 price' })).toBeVisible();
+        await dialog.getByLabel('Change').selectOption('decreaseAmount');
+        await dialog.getByLabel('Amount').fill('2500');
+        await expect(dialog).toContainText('1 price would fall below zero');
+        await expect(dialog.getByRole('button', { name: 'Adjust 1 price' })).toBeDisabled();
+        await dialog.getByLabel('Amount').fill('100');
+        await dialog.getByRole('button', { name: 'Adjust 1 price' }).click();
+        await expect(variants.first().getByRole('textbox')).toHaveValue('1900.00');
     });
 });
