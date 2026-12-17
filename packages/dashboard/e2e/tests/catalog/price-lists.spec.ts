@@ -3,7 +3,12 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
-import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import {
+    ScopeFixtures,
+    setDashboardScope,
+    startInAllStores,
+    startInDefaultStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -134,7 +139,7 @@ test.describe('price lists', () => {
         await page.getByRole('button', { name: 'Create' }).click();
         await expect(page.getByText('Created the price list')).toBeVisible();
         await expect(page).toHaveURL(/\/price-lists\/(?!new)[^/]+$/);
-        priceListId = page.url().split('/').pop()!;
+        priceListId = new URL(page.url()).pathname.split('/').pop()!;
 
         // The validity window is set through the API: the date pickers are the shared DateTimeInput
         await fixtures.gql(
@@ -328,6 +333,57 @@ test.describe('price lists', () => {
         await page.reload();
         await expect(price).toHaveValue('1300.00');
         await expect(discount).toHaveValue('20');
+    });
+
+    // OSS-2005 — a new list's owner is picked on its page, not taken from the sidebar
+    test('picks the owner of a new list in All Stores', async ({ page }) => {
+        await startInAllStores(page);
+        await page.goto('/price-lists/new');
+        await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+        const ownerKind = page.getByRole('combobox', { name: 'Owner' });
+        // A list can be shared, so All Stores gives a shared list
+        await expect(ownerKind).toHaveValue('GLOBAL');
+        // The picker names the owner, so the label below it is not repeated
+        await expect(page.getByTestId('price-list-owner')).toHaveCount(0);
+
+        await ownerKind.selectOption('STORE');
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
+        await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+        await expect(page.getByRole('option', { name: storeCode, exact: true })).toBeHidden();
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
+        // The currencies are those of the Markets of the Store picked
+        const currency = page.getByLabel('Currency', { exact: true });
+        await expect
+            .poll(async () =>
+                (
+                    await currency
+                        .locator('option')
+                        .evaluateAll(options => options.map(o => (o as HTMLOptionElement).value))
+                )
+                    .filter(Boolean)
+                    .sort(),
+            )
+            .toEqual(['EUR', 'USD']);
+        await saveScreenshot(page, 'oss-2005-3b-price-list-owner-store');
+    });
+
+    // OSS-2005 — a shared new list can have the currencies of every Store, also with the Dashboard
+    // on one Store, whose Markets it doesn't read
+    test('offers a shared new list the currencies of every Store, with the Dashboard on a Store', async ({
+        page,
+        browser,
+    }) => {
+        await startInDefaultStore(page, browser);
+        await page.goto('/price-lists/new');
+        await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+        await page.getByRole('combobox', { name: 'Owner' }).selectOption('GLOBAL');
+        // EUR is the currency of this run's Store only
+        const currency = page.getByLabel('Currency', { exact: true });
+        await expect(currency.locator('option[value="EUR"]')).toHaveCount(1);
+        await expect(currency.locator('option[value="USD"]')).toHaveCount(1);
     });
 });
 
