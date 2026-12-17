@@ -33,6 +33,43 @@ export type ValueError = 'notANumber' | 'decimals' | 'percentRange' | 'fixedOnly
 
 export type ParsedValue = { ok: true; amount: number } | { ok: false; error: ValueError };
 
+/** Digits in groups of three after the first group, such as `1,234,567` or `1.234.567`. */
+const THOUSANDS = { ',': /^\d{1,3}(?:,\d{3})+$/, '.': /^\d{1,3}(?:\.\d{3})+$/ };
+
+/**
+ * A typed or pasted number with `.` as its decimal point, or undefined when it is not one that can
+ * be read without a guess. Spreadsheets copy amounts with thousands separators, in either style:
+ * - With both `,` and `.`, the last one is the decimal point and the other one groups thousands.
+ * - Several of the same separator group thousands: `1,234,567` or `1.234.567`.
+ * - One `.` is the decimal point.
+ * - One `,` is a decimal comma, unless more digits follow it than the currency has decimals. Three
+ *   digits after it, in a currency with three or more decimals, could be either, so neither is read.
+ * Thousands groups must have three digits each, so a mistyped group is not read as an amount.
+ */
+function decimalText(value: string, precision: number): string | undefined {
+    const commas = value.split(',').length - 1;
+    const dots = value.split('.').length - 1;
+    const grouped = (integer: string, separator: ',' | '.') =>
+        THOUSANDS[separator].test(integer) ? integer.split(separator).join('') : undefined;
+    if (commas && dots) {
+        const point = value.lastIndexOf(',') > value.lastIndexOf('.') ? ',' : '.';
+        const at = value.lastIndexOf(point);
+        const integer = grouped(value.slice(0, at), point === ',' ? '.' : ',');
+        return integer === undefined ? undefined : `${integer}.${value.slice(at + 1)}`;
+    }
+    if (commas > 1 || dots > 1) {
+        return grouped(value, commas ? ',' : '.');
+    }
+    if (commas === 1) {
+        const digits = value.length - value.indexOf(',') - 1;
+        if (digits > precision || (digits === 3 && precision >= 3)) {
+            return undefined;
+        }
+        return value.replace(',', '.');
+    }
+    return value;
+}
+
 /**
  * The amount of a typed value: minor units for a fixed price, or the percentage off. Zero is a
  * price. A discount is above 0% and at most 100%, and only lists that allow it take one.
@@ -42,8 +79,8 @@ export function parseValue(
     list: VariantPriceList,
     precision: number,
 ): ParsedValue {
-    const value = change.value.trim().replace(',', '.');
-    if (!/^(?:\d+\.?\d*|\.\d+)$/.test(value)) {
+    const value = decimalText(change.value.trim(), precision);
+    if (value === undefined || !/^(?:\d+\.?\d*|\.\d+)$/.test(value)) {
         return { ok: false, error: 'notANumber' };
     }
     const amount = Number(value);
@@ -112,7 +149,8 @@ export const MAX_UNDO_STEPS = 100;
 
 export const noDrafts: DraftState = { drafts: new Map(), undo: [], redo: [] };
 
-function sameDraft(a: Draft | undefined, b: Draft | undefined) {
+/** Whether two drafts of a cell make the same change on the same read. */
+export function sameDraft(a: Draft | undefined, b: Draft | undefined) {
     return JSON.stringify(a?.change) === JSON.stringify(b?.change) && a?.read === b?.read;
 }
 

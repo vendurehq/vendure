@@ -74,6 +74,30 @@ describe('parseValue', () => {
         expect(parseValue(set('1.234'), base, 2)).toEqual({ ok: false, error: 'decimals' });
     });
 
+    it('reads thousands separators, and reads nothing it would have to guess', () => {
+        const amount = (value: string, precision = 2) => parseValue(set(value), base, precision);
+        // With both separators, the last one is the decimal point
+        expect(amount('1,234.50')).toEqual({ ok: true, amount: 123450 });
+        expect(amount('1.234,50')).toEqual({ ok: true, amount: 123450 });
+        expect(amount('1,234,567.89')).toEqual({ ok: true, amount: 123456789 });
+        // Several of one separator group thousands, in groups of three
+        expect(amount('1,234,567')).toEqual({ ok: true, amount: 123456700 });
+        expect(amount('1.234.567')).toEqual({ ok: true, amount: 123456700 });
+        expect(amount('12,34.5')).toEqual({ ok: false, error: 'notANumber' });
+        expect(amount('1,23,456')).toEqual({ ok: false, error: 'notANumber' });
+        // One comma is a decimal comma, unless more digits follow than the currency has decimals
+        expect(amount('12,5')).toEqual({ ok: true, amount: 1250 });
+        expect(amount('1,234')).toEqual({ ok: false, error: 'notANumber' });
+        expect(amount('1,23', 3)).toEqual({ ok: true, amount: 1230 });
+        expect(amount('1,2345', 4)).toEqual({ ok: true, amount: 12345 });
+        // Three digits after one comma, in a currency with three or more decimals, could be either
+        expect(amount('1,234', 3)).toEqual({ ok: false, error: 'notANumber' });
+        expect(amount('1,234', 4)).toEqual({ ok: false, error: 'notANumber' });
+        // One dot is the decimal point
+        expect(amount('1.234', 3)).toEqual({ ok: true, amount: 1234 });
+        expect(parseValue(set('12,5', 'PERCENTAGE_DISCOUNT'), sale, 2)).toEqual({ ok: true, amount: 12.5 });
+    });
+
     it('takes a discount above 0% and at most 100%, only in a list that allows one', () => {
         expect(parseValue(set('20', 'PERCENTAGE_DISCOUNT'), sale, 2)).toEqual({ ok: true, amount: 20 });
         expect(parseValue(set('0', 'PERCENTAGE_DISCOUNT'), sale, 2)).toEqual({
