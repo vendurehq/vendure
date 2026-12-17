@@ -325,7 +325,7 @@ describe('OrderLine entity', () => {
                 ...line.cancellationLines,
                 {
                     quantity,
-                    ...line.cancelUnits(quantity),
+                    ...line.removeCancelledUnits(quantity),
                     createdAt: new Date(line.cancellationLines.length),
                 } as CancellationLine,
             ];
@@ -414,6 +414,7 @@ describe('OrderLine entity', () => {
                 expect([first, second]).toEqual([600, 1801]);
                 expect(first + second).toBe(2401);
             });
+
             it('refunds a cancellation without a pricedExactly value at its recorded value', () => {
                 const line = quotedLineWithTaxAmount(2471, 495);
                 recordCancellation(line, 5);
@@ -536,6 +537,12 @@ describe('OrderLine entity', () => {
                 },
             );
 
+            it('refunds no more than all its units when a refund asks for more units than it has', () => {
+                const line = lineThatLostItsQuote();
+
+                expect(line.getRefundAmountForUnits(25, 0)).toBe(741 + 15 * 149);
+            });
+
             it('refunds each cancellation by its own pricedExactly value', () => {
                 const line = new OrderLine({
                     quotedLinePrice: 2470,
@@ -630,6 +637,14 @@ describe('OrderLine entity', () => {
                 expect(line.getRefundAmountForUnits(5, 0)).toBe(665);
                 recordCancellation(line, 5);
                 expect(line.getRefundAmountForUnits(15, 5)).toBe(1995);
+            });
+
+            it('refunds without looking at earlier refunds, unlike a line priced exactly', () => {
+                const line = lineWithOrderDiscount();
+                recordCancellation(line, 5);
+
+                expect(line.refundDependsOnEarlierRefunds()).toBe(false);
+                expect(quotedLineWithTaxAmount(2471, 495).refundDependsOnEarlierRefunds()).toBe(true);
             });
         });
     });

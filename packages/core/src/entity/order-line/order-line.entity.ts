@@ -402,7 +402,12 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     }
 
     /** @internal */
-    cancelUnits(quantity: number): { price: number; priceWithTax: number; pricedExactly: boolean } {
+    refundDependsOnEarlierRefunds(): boolean {
+        return this.getRefundParts().length > 0;
+    }
+
+    /** @internal */
+    removeCancelledUnits(quantity: number): { price: number; priceWithTax: number; pricedExactly: boolean } {
         const priceBefore = this.proratedLinePrice;
         const priceWithTaxBefore = this.proratedLinePriceWithTax;
         const pricedExactly = this.isPricedExactly();

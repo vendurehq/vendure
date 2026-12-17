@@ -751,9 +751,15 @@ export class PaymentService {
             where: { id: In(inputs.map(input => input.orderLineId)) },
             relations: { cancellationLines: true },
         });
-        const previousRefunds = lines.length
+        const lineIdsDependingOnEarlierRefunds = lines
+            .filter(line => line.refundDependsOnEarlierRefunds())
+            .map(line => line.id);
+        const previousRefunds = lineIdsDependingOnEarlierRefunds.length
             ? await this.connection.getRepository(ctx, RefundLine).find({
-                  where: { orderLineId: In(lines.map(line => line.id)), refund: { state: Not('Failed') } },
+                  where: {
+                      orderLineId: In(lineIdsDependingOnEarlierRefunds),
+                      refund: { state: Not('Failed') },
+                  },
               })
             : [];
         let total = 0;
