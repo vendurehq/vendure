@@ -64,6 +64,48 @@ This keeps refreshing explicit and per-widget: the dashboard deliberately does n
 window focus, so a widget whose key omits the prefix simply won't participate in page-level
 refreshes.
 
+## The Store of the widgets
+
+The Insights page shows one Store. An administrator of several Stores picks it in the page's
+**Store** select, and the Dashboard's own scope stays as it is. In the All Stores scope the page
+shows the first Store, because figures of several Stores would add up amounts in different
+currencies.
+
+The page works in that Store through a [`LocalScopeProvider`](/reference/dashboard/components/local-scope-provider).
+Inside a widget:
+
+- [`useScope()`](/reference/dashboard/hooks/use-scope) returns the page's Store and Market, for
+  example for the currency of an amount.
+- Send requests with [`useScopedApi()`](/reference/dashboard/hooks/use-scoped-api) instead of `api`,
+  so that they go to the page's Store.
+- Add the `queryKey` of [`useLocalScope()`](/reference/dashboard/hooks/use-local-scope) to your
+  query key, so that each Store has its own cached data.
+
+```tsx title="custom-widget.tsx"
+import {
+    DashboardBaseWidget,
+    INSIGHTS_WIDGET_QUERY_KEY,
+    useLocalScope,
+    useScopedApi,
+    useWidgetFilters,
+} from '@vendure/dashboard';
+import { useQuery } from '@tanstack/react-query';
+
+export function CustomWidget() {
+    const { dateRange } = useWidgetFilters();
+    const scopedApi = useScopedApi();
+    const localScopeKey = useLocalScope()?.queryKey;
+    const { data } = useQuery({
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'my-widget', dateRange, localScopeKey],
+        queryFn: () => scopedApi.query(myWidgetDocument, { from: dateRange.from, to: dateRange.to }),
+    });
+    return <DashboardBaseWidget id="custom-widget" title="Custom Widget">{/* ... */}</DashboardBaseWidget>;
+}
+```
+
+A widget that sends its requests with `api` gets the data of the Dashboard's scope, which can be
+another Store than the one the page shows.
+
 :::note[Be honest about sampled data]
 Some data cannot be aggregated or sorted efficiently by the API (for example, best sellers or
 low-stock variants), so a widget may only inspect a bounded sample (e.g. the most recent 100
