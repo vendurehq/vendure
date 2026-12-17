@@ -193,7 +193,7 @@ function ProductList() {
                 <ScopeStorePicker label={<Trans>Sold in</Trans>} />
             </ActionBarItem>
             <ActionBarItem itemId="create-button" requiresPermission={['CreateProduct', 'CreateCatalog']}>
-                <Button render={<Link to="./new" />}>
+                <Button render={<Link to="./new" search={storeSearch ?? {}} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Product</Trans>
                 </Button>
