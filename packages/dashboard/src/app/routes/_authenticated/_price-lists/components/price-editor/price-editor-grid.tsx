@@ -203,13 +203,15 @@ export function PriceEditorGrid({
     /**
      * Says what a paste, a fill or a removal did. A paste says how many prices it changed and what
      * it left out. A fill or a removal of a range speaks only when it changed nothing because the
-     * cells are read-only; on one read-only cell it stays silent. A new message replaces the last.
+     * cells are read-only; on one read-only cell it stays silent. A new message replaces the last,
+     * and sonner keeps the fields of the last one that a new one leaves out, so each one sets its
+     * `description`.
      */
     const report = (result: RangeChanges, applied: Array<Draft | undefined>, action: RangeAction) => {
         const { readOnly, dropped } = result;
         if (action !== 'paste') {
             if (spans && !applied.length && readOnly > 0) {
-                toast.warning(readOnlyNote(readOnly), { id: RANGE_TOAST });
+                toast.warning(readOnlyNote(readOnly), { id: RANGE_TOAST, description: undefined });
             }
             return;
         }
@@ -226,12 +228,13 @@ export function PriceEditorGrid({
             counts.invalid > 0 &&
                 plural(counts.invalid, { one: '# value is not a price', other: '# values are not prices' }),
         ].filter(note => note !== false);
-        const title =
-            prices > 0
-                ? plural(prices, { one: 'Pasted # price', other: 'Pasted # prices' })
-                : t`No prices changed`;
+        // Values that are not prices change their cells too, so they count as a change.
+        const changed = applied.length > 0;
+        const title = changed
+            ? plural(prices, { one: 'Pasted # price', other: 'Pasted # prices' })
+            : t`No prices changed`;
         if (!notes.length) {
-            (prices > 0 ? toast.success : toast.info)(title, { id: RANGE_TOAST });
+            (changed ? toast.success : toast.info)(title, { id: RANGE_TOAST, description: undefined });
             return;
         }
         toast.warning(title, {
@@ -278,6 +281,12 @@ export function PriceEditorGrid({
         if (!command || !variant || !priceColumn) {
             return;
         }
+        // A held key acts on the range once. Focus is back on the cell after a copy or a paste, so
+        // the repeats reach the grid.
+        if (event.repeat && ['copy', 'paste', 'remove', 'fill'].includes(command.kind)) {
+            event.preventDefault();
+            return;
+        }
         // Copy and paste keep the key's default: the browser copies from or pastes into the text
         // field that the key moved focus to.
         if (command.kind === 'copy' || command.kind === 'paste') {
@@ -285,10 +294,6 @@ export function PriceEditorGrid({
             return;
         }
         event.preventDefault();
-        // A held key changes the range once.
-        if (event.repeat && (command.kind === 'remove' || command.kind === 'fill')) {
-            return;
-        }
         switch (command.kind) {
             case 'move':
                 return focus(command.to);

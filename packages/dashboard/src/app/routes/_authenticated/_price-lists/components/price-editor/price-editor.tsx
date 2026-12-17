@@ -184,6 +184,8 @@ export function PriceEditor({
                     const cell = cellOf(variant, column);
                     return { key: cell.key, draft: draftOf(cell, change, precision) };
                 });
+                // `applyDrafts` skips the same cells, but inside a state update, which can't return
+                // them. The grid needs them now to say what changed.
                 const changed = next.filter(({ key, draft }) => !sameDraft(drafts.get(key), draft));
                 editor.apply(changed);
                 return changed.map(({ draft }) => draft);
