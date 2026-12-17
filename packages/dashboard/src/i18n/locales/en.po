@@ -1096,7 +1096,6 @@ msgstr "You don't have permission to view market settings"
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr "Price on request"
@@ -2319,7 +2318,6 @@ msgstr "Job Queue"
 msgid "Assets"
 msgstr "Assets"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr "Not in this sales channel"
@@ -3302,7 +3300,6 @@ msgstr "Postal Code"
 msgid "Inc. Tax"
 msgstr "Inc. Tax"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr "Out of stock"
@@ -5292,7 +5289,6 @@ msgid "New country"
 msgstr "New country"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5811,7 +5807,6 @@ msgstr "Slug is set"
 msgid "Restore {0}"
 msgstr "Restore {0}"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr "Excluded in this Market"
@@ -6630,7 +6625,6 @@ msgstr "Some prices and the variant changes are unsaved."
 msgid "Keep the discounts the order was paid with"
 msgstr "Keep the discounts the order was paid with"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6726,7 +6720,6 @@ msgstr "Availability"
 msgid "Heading 1"
 msgstr "Heading 1"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr "Not visible to buyer"
@@ -10715,6 +10708,10 @@ msgstr "The token of the Store's default sales channel."
 msgid "View job data"
 msgstr "View job data"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check returned no clear answer for this Market."
+msgstr "The check returned no clear answer for this Market."
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Move to the top level"
 msgstr "Move to the top level"
@@ -10910,6 +10907,8 @@ msgstr "Failed to create store"
 msgid "greater than or equal"
 msgstr "greater than or equal"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
 msgstr "Pick a Store to see purchasable status"
@@ -11550,6 +11549,10 @@ msgstr "Variant"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Successfully updated global settings"
 msgstr "Successfully updated global settings"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "In a Seller scope, switch to a Store to see where this variant sells."
+msgstr "In a Seller scope, switch to a Store to see where this variant sells."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"
