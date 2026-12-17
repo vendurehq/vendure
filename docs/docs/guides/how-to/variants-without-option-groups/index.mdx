@@ -186,8 +186,17 @@ query {
 
 This returns the shortest variant that fits. If you need the closest match in any direction, fetch the candidates and compare them in your storefront code.
 
+## Telling the variants apart
+
+Without options, the variant name is the only text that tells one box from another in the Dashboard tables, on order lines and in `search` results. Custom fields do not appear there by default.
+
+- Put the measurements in each variant name, for example "Folding box 430 x 310 x 210". The `DefaultSearchPlugin` indexes the name, so a search for `430` then finds that variant.
+- In the Dashboard, the **Simple product** button names its variant after the product. Rename it on the variant page before you add more sizes.
+- The **Add variant** dialog asks for a name, SKU, price and stock level only. Open the new variant afterwards to fill in its measurements.
+- The variant tables hide custom field columns by default. Administrators can turn them on in the table settings menu.
+
 ## Limitations
 
-- **No duplicate check.** Vendure does not compare custom field values between variants, so it accepts two variants with the same dimensions. It does not enforce unique SKUs either. If duplicates matter to you, check for them in your import script or in a plugin.
-- **Mixing with option groups.** As soon as a product has an option group, each of its variants needs a combination of options that no other variant has. Two "Brown" variants with different dimensions are rejected, because both have the same single option.
+- **No duplicate check.** Vendure does not compare custom field values between variants, so it accepts two variants with the same dimensions. It does not enforce unique SKUs either. If duplicates matter to you, check for them in your import script, or in a plugin that subscribes to the [ProductVariantEvent](/reference/typescript-api/events/event-types#productvariantevent).
+- **Mixing with option groups.** As soon as a product has an option group, each of its variants needs a combination of options that no other variant has. Two "Brown" variants with different dimensions are rejected, because both have the same single option. Store the colour as a custom field too, for example a `string` field with an `options` list, or create one product per colour.
 - **Search.** The `DefaultSearchPlugin` does not index custom fields. The queries in this guide use `variantList`, not the `search` query. The [`@vendure-community/elasticsearch-plugin`](https://github.com/vendurehq/community-plugins) can add custom fields to its index through its `customProductVariantMappings` option.
