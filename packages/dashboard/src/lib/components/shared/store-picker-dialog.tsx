@@ -9,6 +9,7 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { RadioGroup, RadioGroupItem } from '@/vdb/components/ui/radio-group.js';
 import { EmptyState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { useStorePickerOptions } from '@/vdb/hooks/use-store-listings.js';
 import { formatStoreLabel } from '@/vdb/utils/store-listings.js';
@@ -36,13 +37,21 @@ export interface StorePickerDialogProps {
     isPending?: boolean;
     /** Optional permissions required on each Store to allow selecting it. */
     requiredPermissions?: readonly string[];
+    /**
+     * Lets the administrator pick one Store only, such as the Store a new record is created in.
+     * `onConfirm` then gets one id.
+     *
+     * @default true
+     */
+    multiple?: boolean;
     onConfirm: (storeIds: string[]) => void;
 }
 
 /**
  * @description
- * Paged, searchable multi-select dialog for picking one or more Stores that the active
- * administrator covers. Stores where the administrator lacks `requiredPermissions` are disabled.
+ * Paged, searchable dialog for picking one or more Stores that the active administrator covers,
+ * or one only with `multiple={false}`. Stores where the administrator lacks
+ * `requiredPermissions` are disabled.
  *
  * @docsCategory components
  * @docsPage StorePickerDialog
@@ -56,6 +65,7 @@ export function StorePickerDialog({
     confirmLabel,
     isPending = false,
     requiredPermissions,
+    multiple = true,
     onConfirm,
 }: Readonly<StorePickerDialogProps>) {
     const { t } = useLingui();
@@ -77,6 +87,38 @@ export function StorePickerDialog({
             prev.includes(storeId) ? prev.filter(id => id !== storeId) : [...prev, storeId],
         );
     };
+
+    const rowClassName = (allowed: boolean) =>
+        allowed
+            ? 'flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-muted/50'
+            : 'flex items-center gap-3 px-3 py-2 text-sm text-muted-foreground cursor-not-allowed';
+
+    const storeRows = stores.items.map(store => {
+        const allowed = stores.canSelectStore(store.id);
+        const label = formatStoreLabel(store.code, defaultStoreLabel);
+        return (
+            <label
+                key={store.id}
+                className={rowClassName(allowed)}
+                data-testid={`store-picker-option-${store.code}`}
+            >
+                {multiple ? (
+                    <Checkbox
+                        checked={selectedStoreIds.includes(store.id)}
+                        disabled={!allowed}
+                        onCheckedChange={() => {
+                            if (allowed) {
+                                toggleStore(store.id);
+                            }
+                        }}
+                    />
+                ) : (
+                    <RadioGroupItem value={store.id} disabled={!allowed} />
+                )}
+                <span className="truncate">{label}</span>
+            </label>
+        );
+    });
 
     const handleConfirm = () => {
         if (selectedStoreIds.length === 0 || isPending) {
@@ -107,34 +149,16 @@ export function StorePickerDialog({
                             <LoadingState variant="spinner" label={<Trans>Loading stores...</Trans>} />
                         ) : stores.items.length === 0 ? (
                             <EmptyState size="sm" icon={<Store />} title={<Trans>No stores found.</Trans>} />
+                        ) : multiple ? (
+                            storeRows
                         ) : (
-                            stores.items.map(store => {
-                                const allowed = stores.canSelectStore(store.id);
-                                const checked = selectedStoreIds.includes(store.id);
-                                const label = formatStoreLabel(store.code, defaultStoreLabel);
-                                return (
-                                    <label
-                                        key={store.id}
-                                        className={
-                                            allowed
-                                                ? 'flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-muted/50'
-                                                : 'flex items-center gap-3 px-3 py-2 text-sm text-muted-foreground cursor-not-allowed'
-                                        }
-                                        data-testid={`store-picker-option-${store.code}`}
-                                    >
-                                        <Checkbox
-                                            checked={checked}
-                                            disabled={!allowed}
-                                            onCheckedChange={() => {
-                                                if (allowed) {
-                                                    toggleStore(store.id);
-                                                }
-                                            }}
-                                        />
-                                        <span className="truncate">{label}</span>
-                                    </label>
-                                );
-                            })
+                            <RadioGroup
+                                value={selectedStoreIds[0] ?? ''}
+                                onValueChange={storeId => setSelectedStoreIds([storeId as string])}
+                                className="gap-0 divide-y"
+                            >
+                                {storeRows}
+                            </RadioGroup>
                         )}
                         {stores.hasNextPage ? (
                             <div className="p-2 text-center">

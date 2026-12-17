@@ -1,3 +1,5 @@
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
+import { StorePickerDialog } from '@/vdb/components/shared/store-picker-dialog.js';
 import {
     CustomerCell,
     OrderCodeCell,
@@ -10,40 +12,65 @@ import { NoOrdersIllustration } from '@/vdb/components/ui/illustrations.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
-import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { scopeSellersDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation } from '@tanstack/react-query';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
-import { createDraftOrderDocument, orderListDocument } from './orders.graphql.js';
+import { StorePicker } from '../../../common/settings-store/store-picker.js';
+
+import { OrderSalesChannelLabel, OrderStoreLabel } from './components/order-list-cells.js';
+import { useCreateDraftOrder } from './hooks/use-create-draft-order.js';
+import { orderListDocument } from './orders.graphql.js';
+import { getOrderListScope, getOrderListStore, validateOrderListSearch } from './utils/order-scope.js';
 import { getShippingLineLabel, transformOrderListVariables } from './utils/order-utils.js';
 
 export const Route = createFileRoute('/_authenticated/_orders/orders')({
     component: OrderListPage,
+    // The Store the list shows, `all` for every Store, or the Dashboard's scope without one
+    validateSearch: validateOrderListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Orders</Trans> }),
 });
 
+/** The order list works in the Store of its `store` search param, which its Store picker sets. */
 function OrderListPage() {
+    const { store } = Route.useSearch();
+    const navigate = Route.useNavigate();
+    return (
+        <LocalScopeProvider
+            scope={getOrderListScope(store)}
+            onScopeChange={next =>
+                navigate({
+                    to: '.',
+                    search: (prev: Record<string, unknown>) => ({
+                        ...prev,
+                        store: getOrderListStore(next),
+                        page: undefined,
+                    }),
+                })
+            }
+        >
+            <OrderList />
+        </LocalScopeProvider>
+    );
+}
+
+function OrderList() {
     const serverConfig = useServerConfig();
-    const { scope } = useScope();
+    const { scope, coverage, canUseGlobal, setScope } = useScope();
     const { hasPermissions } = usePermissions();
     const isSellerScope = scope?.kind === 'SELLER';
     const canFilterBySeller = !isSellerScope && hasPermissions(['ReadSeller']);
-    const navigate = useNavigate();
+    const canReadSalesChannels = hasPermissions(['ReadSettings', 'ReadSalesChannel']);
+    // An administrator of one Store has nothing to pick
+    const canPickStore = coverage.global || coverage.storeIds.length > 1;
+    const draftOrder = useCreateDraftOrder();
     const { t } = useLingui();
     const { getTranslatedFieldName } = useDynamicTranslations();
-    const { mutate: createDraftOrder } = useMutation({
-        mutationFn: api.mutate(createDraftOrderDocument),
-        onSuccess: (result: ResultOf<typeof createDraftOrderDocument>) => {
-            navigate({ to: '/orders/draft/$id', params: { id: result.createDraftOrder.id } });
-        },
-    });
     return (
         <ListPage
             pageId="order-list"
@@ -82,6 +109,7 @@ function OrderListPage() {
                     columnVisibility: {
                         ...options.state?.columnVisibility,
                         ...(isSellerScope ? { seller: false } : {}),
+                        ...(canReadSalesChannels ? {} : { salesChannelId: false }),
                     },
                 },
             })}
@@ -102,6 +130,24 @@ function OrderListPage() {
                 },
                 customer: {
                     cell: CustomerCell,
+                },
+                storeId: {
+                    header: () => <Trans>Store</Trans>,
+                    cell: ({ row }) =>
+                        row.original.storeId ? <OrderStoreLabel storeId={row.original.storeId} /> : null,
+                },
+                market: {
+                    header: () => <Trans>Market</Trans>,
+                    cell: ({ row }) => row.original.market?.code,
+                },
+                // Its code is readable with the ReadSettings or ReadSalesChannel permission only
+                salesChannelId: {
+                    header: () => <Trans>Sales channel</Trans>,
+                    enableHiding: canReadSalesChannels,
+                    cell: ({ row }) =>
+                        row.original.salesChannelId ? (
+                            <OrderSalesChannelLabel salesChannelId={row.original.salesChannelId} />
+                        ) : null,
                 },
                 seller: {
                     header: () => <Trans>Seller</Trans>,
@@ -125,7 +171,7 @@ function OrderListPage() {
                     cell: ({ row }) => row.original.customer?.emailAddress,
                 },
             }}
-            defaultColumnOrder={['code', 'customer', 'state', 'totalWithTax', 'orderPlacedAt']}
+            defaultColumnOrder={['code', 'customer', 'storeId', 'state', 'totalWithTax', 'orderPlacedAt']}
             defaultVisibility={{
                 id: false,
                 customerEmailAddress: false,
@@ -136,6 +182,8 @@ function OrderListPage() {
                 type: false,
                 currencyCode: false,
                 sellerId: false,
+                market: false,
+                salesChannelId: false,
             }}
             facetedFilters={{
                 state: {
@@ -166,11 +214,35 @@ function OrderListPage() {
                     : {}),
             }}
         >
+            {canPickStore ? (
+                <ActionBarItem itemId="store-picker">
+                    <StorePicker
+                        value={scope?.kind === 'STORE' ? scope.storeId : undefined}
+                        onChange={storeId => setScope({ kind: 'STORE', storeId })}
+                        onSelectAllStores={canUseGlobal ? () => setScope({ kind: 'GLOBAL' }) : undefined}
+                    />
+                </ActionBarItem>
+            ) : null}
             <ActionBarItem itemId="create-draft-button">
-                <Button onClick={() => createDraftOrder({})}>
+                <Button onClick={draftOrder.create} disabled={draftOrder.isPending}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>Draft order</Trans>
                 </Button>
+                <StorePickerDialog
+                    open={draftOrder.isPickingStore}
+                    onOpenChange={draftOrder.setPickingStore}
+                    title={<Trans>Choose a Store</Trans>}
+                    description={
+                        <Trans>
+                            The draft order is created in this Store, with its products, prices and customers.
+                        </Trans>
+                    }
+                    confirmLabel={<Trans>Create</Trans>}
+                    isPending={draftOrder.isPending}
+                    requiredPermissions={['CreateOrder']}
+                    multiple={false}
+                    onConfirm={([storeId]) => draftOrder.createInStore(storeId)}
+                />
             </ActionBarItem>
         </ListPage>
     );
