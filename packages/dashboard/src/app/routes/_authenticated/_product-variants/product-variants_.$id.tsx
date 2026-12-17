@@ -289,7 +289,12 @@ function ProductVariantForm() {
             setSavedRevision(revision => revision + 1);
             resetForm();
             if (creatingNewEntity) {
-                navigate({ to: `../${(data as any)?.[0]?.id}`, from: Route.id });
+                navigate({
+                    to: `../${(data as any)?.[0]?.id}`,
+                    from: Route.id,
+                    // The new variant opens in the Store it was created in
+                    search: storeSearch ?? {},
+                });
             }
         },
         onError: err => {

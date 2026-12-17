@@ -5,9 +5,9 @@ import { Trans } from '@lingui/react/macro';
 import { useMemo } from 'react';
 
 /**
- * Names the Store a page reads and saves in when its link sets another scope than the Dashboard's,
- * for the action bar of a page without a Store picker. Renders nothing when the page works in the
- * Dashboard's scope, which the sidebar names.
+ * Names the Store a page reads and saves in when its link sets one, also when that is the
+ * Dashboard's own Store, for the action bar of a page without a Store picker. Renders nothing when
+ * the link sets none: the page then works in the Dashboard's scope, which the sidebar names.
  */
 export function PageStoreLabel() {
     const localScope = useLocalScope();
