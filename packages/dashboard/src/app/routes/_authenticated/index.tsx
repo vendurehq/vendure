@@ -1,5 +1,6 @@
 import { DateRangePicker } from '@/vdb/components/date-range-picker.js';
 import { RoutePending } from '@/vdb/components/layout/route-pending.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { RefreshIcon } from '@/vdb/components/shared/refresh-icon.js';
 import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -46,11 +47,14 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { useInsightsRefresh } from '@/vdb/hooks/use-insights-refresh.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { z } from '@/vdb/lib/zod.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { useLingui as useLinguiRuntime } from '@lingui/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
@@ -58,14 +62,24 @@ import { endOfDay, startOfMonth } from 'date-fns';
 import { PlusIcon, Sparkles, SquarePen, XIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { StorePicker } from '../../common/settings-store/store-picker.js';
+import { ALL_STORES_SEARCH, getStoreSearch, validateStoreSearch } from '../../common/store-search.js';
+
+import { canPickHomeStore, resolveHomeScope } from './components/home-store.js';
 import { SetupChecklist, useLateFindingsToast, useSetupChecklist } from './components/setup-checklist.js';
 
+// `?setup=true` opens the setup checklist, as the "Setup" item of the user menu does.
+const homeSearchSchema = z.object({
+    setup: z.boolean().optional().catch(undefined),
+});
+
 export const Route = createFileRoute('/_authenticated/')({
-    // `?setup=true` opens the setup checklist, as the "Setup" item of the user menu does.
-    validateSearch: z.object({
-        setup: z.boolean().optional().catch(undefined),
+    // `?store=` names the Store which Home shows, as its Store select sets it
+    validateSearch: (search: Record<string, unknown>) => ({
+        ...homeSearchSchema.parse(search),
+        ...validateStoreSearch(search),
     }),
-    component: DashboardPage,
+    component: HomePage,
 });
 
 // Multi-instance widgets keep a unique instanceId; single-instance widgets keep instanceId === widgetId.
@@ -106,7 +120,62 @@ function DelayedPending() {
     ) : null;
 }
 
-function DashboardPage() {
+/**
+ * Home works in one Store, which its widgets and the setup checklist show: see
+ * {@link resolveHomeScope}.
+ */
+function HomePage() {
+    const { store } = Route.useSearch();
+    const navigate = Route.useNavigate();
+    const { scope, coverage, stores } = useScope();
+    // Home offers no "All Stores"
+    const pickedStoreId = store === ALL_STORES_SEARCH ? undefined : store;
+    const homeScope = resolveHomeScope({
+        scope,
+        coverage,
+        pickedStoreId,
+        firstStoreId: stores.items[0]?.id,
+        storeCount: stores.totalItems,
+    });
+    const dropRefusedStore = useCallback(
+        () => void navigate({ search: prev => ({ ...prev, store: undefined }), replace: true }),
+        [navigate],
+    );
+    // Until the Stores are known, Home doesn't know whether it shows a Store of its own
+    if (stores.isLoading && (scope?.kind === 'GLOBAL' || !!pickedStoreId)) {
+        return (
+            <div className="relative">
+                <DelayedPending />
+            </div>
+        );
+    }
+    return (
+        <LocalScopeProvider
+            scope={homeScope}
+            onScopeChange={next => navigate({ search: prev => ({ ...prev, store: getStoreSearch(next) }) })}
+        >
+            <RefusedHomeStore onRefused={dropRefusedStore} />
+            <DashboardPage dashboardScope={scope} />
+        </LocalScopeProvider>
+    );
+}
+
+/**
+ * Leaves a Store the server refuses, such as a deleted Store in a link, for the Store Home shows
+ * without a pick. Home would otherwise work in the Dashboard's scope, also in All Stores.
+ */
+function RefusedHomeStore({ onRefused }: Readonly<{ onRefused: () => void }>) {
+    const local = useLocalScope();
+    const isRefused = !!local && !local.isCovered;
+    useEffect(() => {
+        if (isRefused) {
+            onRefused();
+        }
+    }, [isRefused, onRefused]);
+    return null;
+}
+
+function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardScope | undefined }>) {
     const search = Route.useSearch();
     const [widgets, setWidgets] = useState<DashboardWidgetInstance[]>([]);
     // Hidden widgets keep their layout so re-adding restores position/size.
@@ -389,8 +458,19 @@ function DashboardPage() {
     const hasPickerOptions = hiddenWidgets.length > 0 || multiInstanceWidgets.length > 0;
 
     const isMobile = useIsMobile();
+    const { scope, coverage, setScope, stores } = useScope();
     // An array, not a fragment, so PageActionBar sees each ActionBarItem.
     const filterControls = [
+        ...(canPickHomeStore({ coverage, storeCount: stores.totalItems })
+            ? [
+                  <ActionBarItem key="store-picker" itemId="store-picker">
+                      <StorePicker
+                          value={scope?.kind === 'STORE' ? scope.storeId : undefined}
+                          onChange={storeId => setScope({ kind: 'STORE', storeId })}
+                      />
+                  </ActionBarItem>,
+              ]
+            : []),
         <ActionBarItem key="date-range-picker" itemId="date-range-picker">
             <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
         </ActionBarItem>,
@@ -513,7 +593,7 @@ function DashboardPage() {
                         {/* The keys keep the widgets mounted when the checklist appears or goes away. */}
                         {setupChecklist.visible && !setupChecklist.isLate && (
                             <FullWidthPageBlock key="home-setup-checklist" blockId="setup-checklist">
-                                <SetupChecklist state={setupChecklist} />
+                                <SetupChecklist state={setupChecklist} dashboardScope={dashboardScope} />
                             </FullWidthPageBlock>
                         )}
                         <FullWidthPageBlock key="home-widgets" blockId="widgets">
@@ -561,7 +641,11 @@ function DashboardPage() {
                         {/* A key of its own: with the key of the card above, React would move the widgets. */}
                         {setupChecklist.isLate && (
                             <FullWidthPageBlock key="home-late-setup-checklist" blockId="setup-checklist">
-                                <SetupChecklist state={setupChecklist} ref={lateChecklistRef} />
+                                <SetupChecklist
+                                    state={setupChecklist}
+                                    dashboardScope={dashboardScope}
+                                    ref={lateChecklistRef}
+                                />
                             </FullWidthPageBlock>
                         )}
                     </PageLayout>

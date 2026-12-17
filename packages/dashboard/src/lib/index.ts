@@ -388,6 +388,7 @@ export * from './hooks/use-floating-bulk-actions.js';
 export * from './hooks/use-grantable-roles.js';
 export * from './hooks/use-grouped-permissions.js';
 export * from './hooks/use-insights-refresh.js';
+export * from './hooks/use-insights-widget-scope.js';
 export * from './hooks/use-job-queue-polling.js';
 export * from './hooks/use-local-format.js';
 export * from './hooks/use-local-scope.js';
