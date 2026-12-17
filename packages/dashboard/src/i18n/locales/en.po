@@ -3705,12 +3705,6 @@ msgstr "New tax category"
 msgid "Listings"
 msgstr "Listings"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
-#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
-#: src/app/routes/_authenticated/_products/products.tsx
-msgid "Sold in"
-msgstr "Sold in"
-
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Choose a Store"
@@ -7309,6 +7303,12 @@ msgstr "The products and variants of the Store's catalog which are not sold in t
 #: src/lib/framework/defaults.ts
 msgid "Listings"
 msgstr "Listings"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
+#: src/app/routes/_authenticated/_products/products.tsx
+msgid "Sold in"
+msgstr "Sold in"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
