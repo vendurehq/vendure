@@ -133,8 +133,7 @@ test.describe('Administrators', () => {
             await dp.fillInput('Email Address or identifier', emailAddress);
             await dp.selectPopoverOption(page.getByRole('combobox'), 'SuperAdmin');
 
-            // Inviting is the default, so no password fields are shown
-            await expect(page.getByText('Email them an invite link')).toBeVisible();
+            await page.getByText('Email them an invite link').click();
             await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
             await page.getByRole('button', { name: 'Send invite' }).click();
@@ -159,7 +158,7 @@ test.describe('Administrators', () => {
             return client;
         }
 
-        test('creating an administrator sends an invite by default', async ({ page }) => {
+        test('creating an administrator with the invite option sends an invite', async ({ page }) => {
             await inviteAdministrator(page, inviteeEmail, 'Novak');
 
             const lp = listPage(page);

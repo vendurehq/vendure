@@ -93,7 +93,7 @@ function AdministratorDetailPage() {
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const { canInvite, canSetPassword } = useAdministratorSignInOptions();
-    const [chosenSignInMethod, setChosenSignInMethod] = useState<SignInMethod>('invite');
+    const [chosenSignInMethod, setChosenSignInMethod] = useState<SignInMethod>('password');
     const signInMethod = getEffectiveSignInMethod(chosenSignInMethod, canInvite, canSetPassword);
     const [confirmPassword, setConfirmPassword] = useState('');
     const inviting = creatingNewEntity && signInMethod === 'invite';

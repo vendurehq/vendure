@@ -80,7 +80,7 @@ export class AdminDetailComponent
     selectedRolePermissions: { [channelId: string]: PermissionsByChannel } = {} as any;
     selectedChannelId: string | null = null;
     readonly signInOptions = getAdministratorSignInOptions(this.serverConfigService);
-    signInMethod: AdministratorSignInMethod = this.signInOptions.canInvite ? 'invite' : 'password';
+    signInMethod: AdministratorSignInMethod = this.signInOptions.canSetPassword ? 'password' : 'invite';
     readonly signInMethods: Array<{ id: AdministratorSignInMethod; label: string; description: string }> = [
         {
             id: 'invite',
