@@ -1986,6 +1986,8 @@ test.describe('purchasable status of variants', () => {
                 const card = page.getByTestId('variant-availability');
                 const row = (marketCode: string) =>
                     card.getByTestId(`availability-row-${storeCode}-${marketCode}`);
+                // The router writes an id that reads as a number in JSON quotes: `?variantId=%2212%22`
+                const returnTo = `\\?variantId=(%22)?${variantId}(%22)?$`;
 
                 await expect(row(storeCode)).toHaveAttribute('data-outcome', 'purchasable');
 
@@ -2001,12 +2003,12 @@ test.describe('purchasable status of variants', () => {
                 await expect(row(`gbp-${stamp}`)).toHaveAttribute('data-outcome', 'no-sales-channel');
                 await expect(
                     row(`gbp-${stamp}`).getByRole('link', { name: 'Open the Store' }),
-                ).toHaveAttribute('href', new RegExp(`/stores/${storeId}\\?variantId=${variantId}$`));
+                ).toHaveAttribute('href', new RegExp(`/stores/${storeId}${returnTo}`));
 
                 await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
                 await saveScreenshot(page, 'oss-2004-variant-availability');
                 await row(`chf-${stamp}`).getByRole('link', { name: 'Open the Market' }).click();
-                await expect(page).toHaveURL(new RegExp(`/markets/${chfId}\\?variantId=${variantId}$`));
+                await expect(page).toHaveURL(new RegExp(`/markets/${chfId}${returnTo}`));
                 await page.getByRole('link', { name: 'Return to variant' }).first().click();
                 await expect(page).toHaveURL(new RegExp(`/product-variants/${variantId}$`));
                 await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
