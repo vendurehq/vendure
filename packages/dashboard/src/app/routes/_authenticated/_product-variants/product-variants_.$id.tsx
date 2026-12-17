@@ -161,7 +161,7 @@ function ProductVariantForm() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { isGlobal, scope, store, market, isLoading: isScopeLoading } = useScope();
+    const { isGlobal, store, market, isLoading: isScopeLoading } = useScope();
     const { markets } = useMarketPicker();
     const { hasPermissions } = usePermissions();
     // Inline option creation calls createProductOption, which requires create permissions
