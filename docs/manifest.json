@@ -153,7 +153,7 @@
           "title": "User Management",
           "slug": "user-management",
           "file": "docs/guides/core-concepts/user-management/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-17T14:50:37Z"
         },
         {
           "title": "Roles",
@@ -195,7 +195,7 @@
           "title": "Email",
           "slug": "email",
           "file": "docs/guides/core-concepts/email/index.mdx",
-          "lastModified": "2026-10-02T14:50:54+02:00"
+          "lastModified": "2026-12-17T13:07:45+01:00"
         },
         {
           "title": "Shipping",
@@ -268,7 +268,7 @@
           "title": "Events",
           "slug": "events",
           "file": "docs/guides/developer-guide/events/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-17T14:50:37Z"
         },
         {
           "title": "Migrations",
@@ -366,7 +366,7 @@
           "title": "Worker & Job Queue",
           "slug": "worker-job-queue",
           "file": "docs/guides/developer-guide/worker-job-queue/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-17T14:50:37Z"
         },
         {
           "title": "Settings Store",
@@ -565,6 +565,12 @@
           "slug": "telemetry",
           "file": "docs/guides/how-to/telemetry/index.mdx",
           "lastModified": "2026-12-11T21:01:59+01:00"
+        },
+        {
+          "title": "Variants Without Option Groups",
+          "slug": "variants-without-option-groups",
+          "file": "docs/guides/how-to/variants-without-option-groups/index.mdx",
+          "lastModified": "2026-12-17T14:27:29+01:00"
         }
       ]
     },
@@ -693,7 +699,7 @@
               "title": "Relation Selector Components",
               "slug": "relation-selectors",
               "file": "docs/guides/extending-the-dashboard/custom-form-components/relation-selectors.mdx",
-              "lastModified": "2026-11-17T15:39:33+01:00"
+              "lastModified": "2026-12-17T13:40:25+01:00"
             }
           ],
           "lastModified": "2026-07-15T13:23:53+02:00"
@@ -816,7 +822,7 @@
           "title": "Customer Accounts",
           "slug": "customer-accounts",
           "file": "docs/guides/storefront/customer-accounts/index.mdx",
-          "lastModified": "2026-08-20T10:51:33+02:00"
+          "lastModified": "2026-12-17T13:47:45+01:00"
         }
       ]
     },
@@ -951,7 +957,7 @@
           "title": "Logging & Observability",
           "slug": "observability",
           "file": "docs/guides/mcp-server/observability/index.mdx",
-          "lastModified": "2026-10-01T12:32:35+02:00"
+          "lastModified": "2026-12-17T13:40:25+01:00"
         },
         {
           "title": "Administration",
@@ -1631,6 +1637,12 @@
                   "lastModified": "2026-12-04T09:54:32Z"
                 },
                 {
+                  "title": "NormalizeStructCustomFieldValue",
+                  "slug": "normalize-struct-custom-field-value",
+                  "file": "docs/reference/typescript-api/custom-fields/normalize-struct-custom-field-value.mdx",
+                  "lastModified": "2026-12-17T12:42:25Z"
+                },
+                {
                   "title": "StructCustomFieldConfig",
                   "slug": "struct-custom-field-config",
                   "file": "docs/reference/typescript-api/custom-fields/struct-custom-field-config.mdx",
@@ -1647,6 +1659,12 @@
                   "slug": "typed-custom-single-field-config",
                   "file": "docs/reference/typescript-api/custom-fields/typed-custom-single-field-config.mdx",
                   "lastModified": "2026-12-04T09:54:32Z"
+                },
+                {
+                  "title": "UserHasPermissionsOnCustomField",
+                  "slug": "user-has-permissions-on-custom-field",
+                  "file": "docs/reference/typescript-api/custom-fields/user-has-permissions-on-custom-field.mdx",
+                  "lastModified": "2026-12-17T12:42:25Z"
                 },
                 {
                   "title": "ValidateCustomFieldValue",
