@@ -651,7 +651,6 @@ export function VariantPriceInput({
         onChange: (value: string) => void;
     }
 >) {
-    const { t } = useLingui();
     return (
         <MoneyInput
             key={currency}
@@ -662,7 +661,6 @@ export function VariantPriceInput({
             // An empty currency hides the symbol that MoneyInput would take from the sidebar Market.
             currency={currency ?? ''}
             disabled={!currency}
-            placeholder={t`None`}
         />
     );
 }

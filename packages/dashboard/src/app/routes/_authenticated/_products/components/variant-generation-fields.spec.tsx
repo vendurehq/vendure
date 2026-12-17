@@ -420,10 +420,14 @@ describe('variant generation field names', () => {
     it('rejects stock that is negative or not a whole number in the add dialog', async () => {
         useScope.mockReturnValue(vienna);
         await openForm('add');
-        const stock = screen.getByRole('spinbutton', { name: 'Stock level' });
+        const stock = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Stock level' });
         for (const value of ['-3', '1.5']) {
             await act(async () => fireEvent.change(stock, { target: { value } }));
+            // The input's min and step stop the Create button. Submitting the form reaches the schema.
+            expect(stock.validity.valid).toBe(false);
             await submit();
+            await act(async () => fireEvent.submit(stock.form!));
+            await flush();
             expect(mutate).not.toHaveBeenCalled();
             expect(screen.getByText('Stock must be a non-negative integer')).toBeTruthy();
         }
