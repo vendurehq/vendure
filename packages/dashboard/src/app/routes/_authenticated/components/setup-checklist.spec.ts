@@ -1,4 +1,4 @@
-import { setupI18n } from '@lingui/core';
+import { i18n as globalI18n, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -269,7 +269,9 @@ describe('useSetupChecklist', () => {
 // OSS-2002 — a price gap opens the exact variants that miss the Market's price, and leads back to setup
 describe('SetupChecklist', () => {
     it("links a Market's price gap to its variants, and other findings to their page", async () => {
-        const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
+        // The count labels use the `plural` macro, which reads the global instance
+        const i18n = globalI18n;
+        i18n.loadAndActivate({ locale: 'en', messages: {} });
         const gap = {
             code: 'store.market.missing-prices',
             severity: 'WARNING',
