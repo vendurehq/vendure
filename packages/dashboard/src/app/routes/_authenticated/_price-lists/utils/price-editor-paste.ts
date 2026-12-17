@@ -104,23 +104,27 @@ export function pasteChanges(
     precision: number,
 ): RangeChanges {
     const result = noChanges();
-    const one = values.length === 1 && values[0].length === 1 ? values[0][0] : undefined;
-    const placed =
-        one === undefined
-            ? values.flatMap((line, row) =>
-                  line.map((value, column) => ({ row: range.top + row, column: range.left + column, value })),
-              )
-            : rangeCells(range).map(at => ({ ...at, value: one }));
-    for (const { value, ...at } of placed) {
+    const place = (at: GridPosition, value: string) => {
         if (!value) {
-            continue;
+            return;
         }
         if (at.row >= size.rows || at.column >= size.columns) {
             result.dropped++;
-            continue;
+            return;
         }
         const cell = cellAt(at);
         add(result, at, cell, typedChange(value, cell.type), precision);
+    };
+    if (values.length === 1 && values[0].length === 1) {
+        for (const at of rangeCells(range)) {
+            place(at, values[0][0]);
+        }
+        return result;
+    }
+    for (const [row, line] of values.entries()) {
+        for (const [column, value] of line.entries()) {
+            place({ row: range.top + row, column: range.left + column }, value);
+        }
     }
     return result;
 }

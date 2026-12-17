@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/vdb/lib/utils.js';
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 
 import { ENTRIES_PER_VARIANT, type PriceEditorVariant } from '../../hooks/use-price-editor-data.js';
 import type { usePriceAudiences, VariantPriceList } from '../../hooks/use-variant-price-lists.js';
@@ -157,9 +157,6 @@ export function PriceEditorGrid({
         extent: { row: 0, column: 0 },
     });
     const [edit, setEdit] = useState<GridPosition & { initial: string }>();
-    // The clipboard goes through a hidden text field: every browser copies from and pastes into
-    // a text field, and no clipboard permission is needed.
-    const bridge = useRef<HTMLTextAreaElement>(null);
     const size = { rows: variants.length, columns: columns.length };
     // A page with fewer rows or columns keeps the tab stop and the range inside the grid.
     const clamp = (at: GridPosition) => ({
@@ -181,9 +178,16 @@ export function PriceEditorGrid({
         setSelection({ active, extent: to });
         cellElement(to)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     };
-    const backToGrid = () => {
-        if (document.activeElement === bridge.current) {
-            cellElement(active)?.focus({ preventScroll: true });
+    const throughTextField = (copied?: string) => {
+        const host = tableRef.current?.parentElement;
+        if (host) {
+            clipboardField(
+                host,
+                t`Prices`,
+                copied,
+                () => cellElement(active)?.focus({ preventScroll: true }),
+                paste,
+            );
         }
     };
 
@@ -226,22 +230,10 @@ export function PriceEditorGrid({
         if (!command || !variant || !priceColumn) {
             return;
         }
-        // Copy and paste keep the key's default, so the browser copies from or pastes into the
-        // hidden text field that the key moved focus to.
-        if (command.kind === 'copy') {
-            const target = bridge.current;
-            if (target) {
-                target.value = copyText(range, contentAt);
-                target.focus({ preventScroll: true });
-                target.select();
-            }
-            return;
-        }
-        if (command.kind === 'paste') {
-            if (bridge.current) {
-                bridge.current.value = '';
-                bridge.current.focus({ preventScroll: true });
-            }
+        // Copy and paste keep the key's default: the browser copies from or pastes into the text
+        // field that the key moved focus to.
+        if (command.kind === 'copy' || command.kind === 'paste') {
+            throughTextField(command.kind === 'copy' ? copyText(range, contentAt) : undefined);
             return;
         }
         event.preventDefault();
@@ -295,155 +287,183 @@ export function PriceEditorGrid({
     };
 
     return (
-        <>
-            <Table
-                ref={tableRef}
-                pinFirstColumn
-                role="grid"
-                aria-label={t`Prices`}
-                aria-rowcount={variants.length + 1}
-                aria-colcount={columns.length + 1}
-                aria-multiselectable
-                className="table-fixed"
-            >
-                <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                        <TableHead className="w-56 align-bottom">
-                            <Trans>Variant</Trans>
+        <Table
+            ref={tableRef}
+            pinFirstColumn
+            role="grid"
+            aria-label={t`Prices`}
+            aria-rowcount={variants.length + 1}
+            aria-colcount={columns.length + 1}
+            aria-multiselectable
+            className="table-fixed"
+        >
+            <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-56 align-bottom">
+                        <Trans>Variant</Trans>
+                    </TableHead>
+                    {columns.map(({ list, reach }) => (
+                        <TableHead
+                            key={list.id}
+                            className="h-auto w-56 py-2 align-bottom whitespace-normal"
+                            data-list-id={list.id}
+                        >
+                            <PriceColumnHeader list={list} reach={reach} audiences={audiences} />
                         </TableHead>
-                        {columns.map(({ list, reach }) => (
-                            <TableHead
-                                key={list.id}
-                                className="h-auto w-56 py-2 align-bottom whitespace-normal"
-                                data-list-id={list.id}
-                            >
-                                <PriceColumnHeader list={list} reach={reach} audiences={audiences} />
-                            </TableHead>
-                        ))}
-                    </TableRow>
-                </TableHeader>
-                <TableBody onKeyDown={onKeyDown}>
-                    {variants.map((variant, rowIndex) => (
-                        <TableRow key={variant.id} className="hover:bg-transparent">
-                            <TableCell role="rowheader" className="max-w-56">
-                                <VariantName variant={variant} />
-                            </TableCell>
-                            {columns.map((priceColumn, columnIndex) => {
-                                const cell = priceColumn.cells.get(variant.id);
-                                const position = { row: rowIndex, column: columnIndex };
-                                const current = rowIndex === active.row && columnIndex === active.column;
-                                const selected = spans && inRange(range, rowIndex, columnIndex);
-                                const draft = editing.draft(variant, priceColumn);
-                                const problem = editing.problem(variant, priceColumn);
-                                const editable = editing.editable(variant, priceColumn);
-                                const editingThis = edit?.row === rowIndex && edit.column === columnIndex;
-                                const variantName = variant.name;
-                                const listName = priceColumn.list.name;
-                                return (
-                                    <TableCell
-                                        key={priceColumn.list.id}
-                                        role="gridcell"
-                                        data-cell={`${rowIndex}:${columnIndex}`}
-                                        data-cell-kind={cell?.kind}
-                                        data-draft={draft?.change.kind}
-                                        aria-readonly={!editable}
-                                        aria-invalid={!!problem || undefined}
-                                        aria-selected={selected}
-                                        tabIndex={current && !editingThis ? 0 : -1}
-                                        // Tailwind's outline width needs an outline style: `outline-none` sets none.
-                                        className={cn(
-                                            'text-end outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                                            selected && 'bg-muted',
-                                            draft && 'border-s-2 border-s-primary',
-                                            problem &&
-                                                'outline-solid outline-1 -outline-offset-1 outline-destructive',
-                                            editingThis && 'py-1',
-                                        )}
-                                        onMouseDown={event => {
-                                            if (edit || editingThis) {
-                                                return;
-                                            }
-                                            if (event.shiftKey) {
-                                                // Focus stays on the focused cell, and no text gets selected.
-                                                event.preventDefault();
-                                                setSelection({ active, extent: position });
-                                                cellElement(active)?.focus({ preventScroll: true });
-                                            } else {
-                                                setSelection({ active: position, extent: position });
-                                            }
-                                        }}
-                                        onFocus={event => {
-                                            if (event.target !== event.currentTarget) {
-                                                return;
-                                            }
-                                            // Focus that comes back to the focused cell keeps its range.
-                                            if (!current) {
-                                                setSelection({ active: position, extent: position });
-                                            }
-                                            onFocusCell({
-                                                variantId: variant.id,
-                                                listId: priceColumn.list.id,
-                                            });
-                                        }}
-                                        onDoubleClick={() => {
-                                            if (editable && !editingThis) {
-                                                const initial = editing.value(variant, priceColumn).text;
-                                                setEdit({ ...position, initial });
-                                            }
-                                        }}
-                                    >
-                                        {editingThis ? (
-                                            <PriceCellInput
-                                                initial={edit.initial}
-                                                type={editing.value(variant, priceColumn).type}
-                                                list={priceColumn.list}
-                                                label={t`Price of ${variantName} in ${listName}`}
-                                                onCommit={(text, key) =>
-                                                    commit(variant, priceColumn, text, key)
-                                                }
-                                                onCancel={() => {
-                                                    setEdit(undefined);
-                                                    focus(edit);
-                                                }}
-                                            />
-                                        ) : (
-                                            cell && (
-                                                <DraftCellView
-                                                    cell={cell}
-                                                    list={priceColumn.list}
-                                                    draft={draft}
-                                                    invalid={editing.invalid(variant, priceColumn)}
-                                                />
-                                            )
-                                        )}
-                                    </TableCell>
-                                );
-                            })}
-                        </TableRow>
                     ))}
-                </TableBody>
-            </Table>
-            <textarea
-                ref={bridge}
-                aria-hidden
-                tabIndex={-1}
-                className="pointer-events-none fixed start-0 top-0 size-px resize-none opacity-0"
-                onCopy={event => {
-                    // The whole range goes on the clipboard, whatever part of it the browser selected.
-                    event.clipboardData.setData('text/plain', event.currentTarget.value);
-                    event.preventDefault();
-                    backToGrid();
-                }}
-                onPaste={event => {
-                    event.preventDefault();
-                    backToGrid();
-                    paste(event.clipboardData.getData('text/plain'));
-                }}
-                // When the browser copied or pasted nothing, focus still returns to the grid.
-                onKeyUp={backToGrid}
-            />
-        </>
+                </TableRow>
+            </TableHeader>
+            <TableBody onKeyDown={onKeyDown}>
+                {variants.map((variant, rowIndex) => (
+                    <TableRow key={variant.id} className="hover:bg-transparent">
+                        <TableCell role="rowheader" className="max-w-56">
+                            <VariantName variant={variant} />
+                        </TableCell>
+                        {columns.map((priceColumn, columnIndex) => {
+                            const cell = priceColumn.cells.get(variant.id);
+                            const position = { row: rowIndex, column: columnIndex };
+                            const current = rowIndex === active.row && columnIndex === active.column;
+                            const selected = spans && inRange(range, rowIndex, columnIndex);
+                            const draft = editing.draft(variant, priceColumn);
+                            const problem = editing.problem(variant, priceColumn);
+                            const editable = editing.editable(variant, priceColumn);
+                            const editingThis = edit?.row === rowIndex && edit.column === columnIndex;
+                            const variantName = variant.name;
+                            const listName = priceColumn.list.name;
+                            return (
+                                <TableCell
+                                    key={priceColumn.list.id}
+                                    role="gridcell"
+                                    data-cell={`${rowIndex}:${columnIndex}`}
+                                    data-cell-kind={cell?.kind}
+                                    data-draft={draft?.change.kind}
+                                    aria-readonly={!editable}
+                                    aria-invalid={!!problem || undefined}
+                                    aria-selected={selected}
+                                    tabIndex={current && !editingThis ? 0 : -1}
+                                    // Tailwind's outline width needs an outline style: `outline-none` sets none.
+                                    className={cn(
+                                        'text-end outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                                        selected && 'bg-muted',
+                                        draft && 'border-s-2 border-s-primary',
+                                        problem &&
+                                            'outline-solid outline-1 -outline-offset-1 outline-destructive',
+                                        editingThis && 'py-1',
+                                    )}
+                                    onMouseDown={event => {
+                                        if (edit || editingThis) {
+                                            return;
+                                        }
+                                        if (event.shiftKey) {
+                                            // Focus stays on the focused cell, and no text gets selected.
+                                            event.preventDefault();
+                                            setSelection({ active, extent: position });
+                                            cellElement(active)?.focus({ preventScroll: true });
+                                        } else {
+                                            setSelection({ active: position, extent: position });
+                                        }
+                                    }}
+                                    onFocus={event => {
+                                        if (event.target !== event.currentTarget) {
+                                            return;
+                                        }
+                                        // Focus that comes back to the focused cell keeps its range.
+                                        if (!current) {
+                                            setSelection({ active: position, extent: position });
+                                        }
+                                        onFocusCell({
+                                            variantId: variant.id,
+                                            listId: priceColumn.list.id,
+                                        });
+                                    }}
+                                    onDoubleClick={() => {
+                                        if (editable && !editingThis) {
+                                            const initial = editing.value(variant, priceColumn).text;
+                                            setEdit({ ...position, initial });
+                                        }
+                                    }}
+                                >
+                                    {editingThis ? (
+                                        <PriceCellInput
+                                            initial={edit.initial}
+                                            type={editing.value(variant, priceColumn).type}
+                                            list={priceColumn.list}
+                                            label={t`Price of ${variantName} in ${listName}`}
+                                            onCommit={(text, key) => commit(variant, priceColumn, text, key)}
+                                            onCancel={() => {
+                                                setEdit(undefined);
+                                                focus(edit);
+                                            }}
+                                        />
+                                    ) : (
+                                        cell && (
+                                            <DraftCellView
+                                                cell={cell}
+                                                list={priceColumn.list}
+                                                draft={draft}
+                                                invalid={editing.invalid(variant, priceColumn)}
+                                            />
+                                        )
+                                    )}
+                                </TableCell>
+                            );
+                        })}
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
     );
+}
+
+/**
+ * Copies or pastes through a text field that exists only while the key is down. Every browser
+ * copies from and pastes into a focused text field without asking for a permission, also where it
+ * fires no clipboard event on a grid cell. Focus goes back to the cell right after, and the field
+ * is gone again. `copied` is the text to copy; without it the field takes a paste.
+ */
+function clipboardField(
+    host: HTMLElement,
+    label: string,
+    copied: string | undefined,
+    returnFocus: () => void,
+    onPaste: (text: string) => void,
+) {
+    const field = document.createElement('textarea');
+    field.setAttribute('aria-label', label);
+    field.tabIndex = -1;
+    field.className = 'pointer-events-none fixed start-0 top-0 size-px resize-none opacity-0';
+    field.value = copied ?? '';
+    let ended = false;
+    const end = (focusBack: boolean) => {
+        if (!ended) {
+            ended = true;
+            if (focusBack) {
+                returnFocus();
+            }
+            field.remove();
+        }
+    };
+    field.addEventListener('copy', event => {
+        // The whole range goes on the clipboard, whatever part of it the browser selected.
+        event.clipboardData?.setData('text/plain', field.value);
+        event.preventDefault();
+        end(true);
+    });
+    field.addEventListener('paste', event => {
+        event.preventDefault();
+        const text = event.clipboardData?.getData('text/plain') ?? '';
+        end(true);
+        onPaste(text);
+    });
+    // When the browser copied or pasted nothing, releasing the key ends it.
+    field.addEventListener('keyup', () => end(true));
+    // Focus that the operator moved elsewhere stays there.
+    field.addEventListener('blur', () => end(false));
+    host.append(field);
+    field.focus({ preventScroll: true });
+    if (copied !== undefined) {
+        field.select();
+    }
 }
 
 /**

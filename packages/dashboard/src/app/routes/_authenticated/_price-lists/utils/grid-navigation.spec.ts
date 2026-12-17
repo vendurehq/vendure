@@ -77,7 +77,13 @@ describe('gridCommand', () => {
         expect(command('v', { ctrlKey: true })).toEqual({ kind: 'paste' });
         expect(command('d', { ctrlKey: true })).toEqual({ kind: 'fill', direction: 'down' });
         expect(command('R', { metaKey: true })).toEqual({ kind: 'fill', direction: 'right' });
+        // Shift, Alt and F5 keep the browser's own reload and bookmark keys
         expect(command('r', { metaKey: true, shiftKey: true })).toBeUndefined();
+        expect(command('R', { ctrlKey: true, shiftKey: true })).toBeUndefined();
+        expect(command('d', { ctrlKey: true, shiftKey: true })).toBeUndefined();
+        expect(command('r', { ctrlKey: true, altKey: true })).toBeUndefined();
+        expect(command('F5')).toBeUndefined();
+        expect(command('r')).toBeUndefined();
         expect(command('c', { ctrlKey: true, altKey: true })).toBeUndefined();
         expect(command('d')).toBeUndefined();
     });
