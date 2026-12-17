@@ -14,36 +14,54 @@ export interface RoleOwnerPickerProps {
     owner: RoleScope | undefined;
     onKindChange: (kind: RoleOwnerKind) => void;
     onChange: (owner: RoleScope) => void;
+    /** The owner kinds offered, in this order. All three by default. One kind needs no kind select. */
+    kinds?: readonly RoleOwnerKind[];
 }
 
+const ALL_OWNER_KINDS: readonly RoleOwnerKind[] = ['GLOBAL', 'STORE', 'SELLER'];
+
 /**
- * Picks the owner of a new Role: shared, a Store or a Seller. A select picks the kind and a
- * searchable, paged list picks the Store or Seller.
+ * Picks the owner of a new Role, or of another new record: shared, a Store or a Seller. A select
+ * picks the kind and a searchable, paged list picks the Store or Seller.
  *
  * Placeholder UI: the state comes from `useNewRoleOwner`, so a redesign only replaces this file.
  */
-export function RoleOwnerPicker({ owner, onKindChange, onChange }: Readonly<RoleOwnerPickerProps>) {
+export function RoleOwnerPicker({
+    owner,
+    onKindChange,
+    onChange,
+    kinds = ALL_OWNER_KINDS,
+}: Readonly<RoleOwnerPickerProps>) {
     const { t } = useLingui();
     const [search, setSearch] = useState('');
-    const kind = owner?.kind ?? 'GLOBAL';
+    const kind = owner?.kind ?? kinds[0];
+    const kindLabels: Record<RoleOwnerKind, string> = {
+        GLOBAL: t`Shared`,
+        STORE: t`A Store`,
+        SELLER: t`A Seller`,
+    };
     const entityKind = kind === 'GLOBAL' ? undefined : kind;
     const { items, ...list } = useScopeEntityPages({ kind: entityKind, ids: 'ALL', search });
     const picked = owner && (owner.storeId || owner.sellerId) ? owner : undefined;
 
     return (
         <div className="flex flex-col gap-2" data-testid="role-owner-picker">
-            <NativeSelect
-                aria-label={t`Owner`}
-                value={kind}
-                onChange={event => {
-                    setSearch('');
-                    onKindChange(event.target.value as RoleOwnerKind);
-                }}
-            >
-                <NativeSelectOption value="GLOBAL">{t`Shared`}</NativeSelectOption>
-                <NativeSelectOption value="STORE">{t`A Store`}</NativeSelectOption>
-                <NativeSelectOption value="SELLER">{t`A Seller`}</NativeSelectOption>
-            </NativeSelect>
+            {kinds.length > 1 && (
+                <NativeSelect
+                    aria-label={t`Owner`}
+                    value={kind}
+                    onChange={event => {
+                        setSearch('');
+                        onKindChange(event.target.value as RoleOwnerKind);
+                    }}
+                >
+                    {kinds.map(option => (
+                        <NativeSelectOption key={option} value={option}>
+                            {kindLabels[option]}
+                        </NativeSelectOption>
+                    ))}
+                </NativeSelect>
+            )}
             {entityKind && (
                 <div className="flex items-center gap-2">
                     <ScopeEntityCombobox
