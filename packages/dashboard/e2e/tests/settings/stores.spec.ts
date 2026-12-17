@@ -4,7 +4,7 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores, startInStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Stores replace the old Channel pages (phase 10, P10-2). A new Store gets its default Market and
@@ -224,6 +224,55 @@ test.describe('Store settings', () => {
     test('should hide store color controls without DashboardPlugin', async ({ page }) => {
         await openStore(page);
         await expect(page.getByText('Appearance')).toHaveCount(0);
+    });
+});
+
+// OSS-2005 — the Store page reads the Markets and sales channels of the Store it shows, also while
+// the Dashboard works in another Store, and opens them in that Store
+test.describe('Store settings with the Dashboard on another Store', () => {
+    const storeCode = `e2e-store-other-${Date.now()}`;
+    let fixtures: ScopeFixtures;
+    let storeId: string;
+    let defaultStoreId: string;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        defaultStoreId = await fixtures.defaultStoreId();
+        storeId = await fixtures.createStore(storeCode);
+    });
+
+    test.afterAll(async () => {
+        await fixtures?.cleanUp();
+    });
+
+    test("should show and open the store's markets and sales channels", async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInStore(page, defaultStoreId);
+            await detailPage(page).gotoExisting(storeId);
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+            await expect(page.getByTestId('scope-switcher')).toContainText('default-store');
+            const markets = page.getByTestId('store-markets');
+            await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
+            await expect(
+                page.getByTestId('store-sales-channels').getByRole('link', { name: storeCode }),
+            ).toBeVisible();
+            await expect(page.getByText('Switch to this Store to view its settings.')).toHaveCount(0);
+
+            // The price check runs in the Store too
+            const check = page.waitForRequest(
+                request =>
+                    request.url().includes('/admin-api') &&
+                    (request.postData() ?? '').includes('storeReadiness'),
+            );
+            await markets.getByRole('button', { name: 'Check for missing prices' }).click();
+            expect((await check).headers()['vendure-store']).toBe(storeId);
+            await markets.scrollIntoViewIfNeeded();
+            await saveScreenshot(page, 'oss-2005-7-store-in-other-store');
+
+            await markets.getByRole('link', { name: storeCode }).click();
+            await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?storeId=${storeId}$`));
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+        });
     });
 });
 
