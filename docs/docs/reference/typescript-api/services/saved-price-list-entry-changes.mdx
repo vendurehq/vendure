@@ -1,0 +1,37 @@
+---
+title: "SavedPriceListEntryChanges"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="96" packageName="@vendure/core" since="4.0.0" />
+
+The result of `PriceListService.saveEntryChanges()`. `saved` is false, and `entries` empty, if
+nothing was saved because of the failures.
+
+```ts title="Signature"
+interface SavedPriceListEntryChanges {
+    saved: boolean;
+    entries: PriceListEntry[];
+    failures: PriceListEntryChangeFailure[];
+}
+```
+
+<div className="members-wrapper">
+
+### saved
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### entries
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>[]`}   />
+
+
+### failures
+
+<MemberInfo kind="property" type={`PriceListEntryChangeFailure[]`}   />
+
+
+
+
+</div>

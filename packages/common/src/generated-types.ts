@@ -462,6 +462,119 @@ export type BuyerPrice = {
   productVariantId: Scalars['ID']['output'];
 };
 
+export type BuyerPricePreview = {
+  __typename?: 'BuyerPricePreview';
+  currencyCode: CurrencyCode;
+  current: BuyerPricePreviewResult;
+  destinationCountryCode?: Maybe<Scalars['String']['output']>;
+  marketId: Scalars['ID']['output'];
+  productVariantId: Scalars['ID']['output'];
+  /** Null when the request contains no changes. */
+  proposed?: Maybe<BuyerPricePreviewResult>;
+  quantity: Scalars['Int']['output'];
+  salesChannelId: Scalars['ID']['output'];
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  storeId: Scalars['ID']['output'];
+};
+
+/**
+ * One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
+ * distinct quantities. Up to 50 changes apply together. Each entry can change only once.
+ * All selections and changes must be accessible to the administrator.
+ */
+export type BuyerPricePreviewInput = {
+  newMarketPrices?: InputMaybe<Array<BuyerPricePreviewMarketPriceInput>>;
+  removals?: InputMaybe<Array<BuyerPricePreviewRemovalInput>>;
+  selections: Array<BuyerPricePreviewSelectionInput>;
+  upserts?: InputMaybe<Array<BuyerPricePreviewUpsertInput>>;
+};
+
+/**
+ * A fixed price at quantity one on a new enabled, public Store list for just this Market and
+ * its currency. The list has priority 1 and no validity dates. No list is created.
+ */
+export type BuyerPricePreviewMarketPriceInput = {
+  marketId: Scalars['ID']['input'];
+  price: Scalars['Money']['input'];
+  pricesIncludeTax: Scalars['Boolean']['input'];
+  productVariantId: Scalars['ID']['input'];
+  storeId: Scalars['ID']['input'];
+};
+
+export type BuyerPricePreviewRemovalInput = {
+  minQuantity?: Scalars['Int']['input'];
+  priceListId: Scalars['ID']['input'];
+  productVariantId: Scalars['ID']['input'];
+};
+
+export type BuyerPricePreviewResult = {
+  __typename?: 'BuyerPricePreviewResult';
+  /** The resolved unit amount before the configured tax calculation. */
+  amount?: Maybe<Scalars['Money']['output']>;
+  applicableTaxRate?: Maybe<Scalars['Float']['output']>;
+  estimatedPriceWithTax?: Maybe<Scalars['Money']['output']>;
+  includedTaxRate?: Maybe<Scalars['Float']['output']>;
+  /** Null when availability could not be established. */
+  isPurchasable?: Maybe<Scalars['Boolean']['output']>;
+  /** The winning entry's tier, or null for a list-wide adjustment or unknown source. */
+  minQuantity?: Maybe<Scalars['Int']['output']>;
+  /** Net buyer unit price, when known. */
+  price?: Maybe<Scalars['Money']['output']>;
+  priceListId?: Maybe<Scalars['ID']['output']>;
+  /** Whether the resolved amount includes tax, taking the Market default into account. */
+  pricesIncludeTax?: Maybe<Scalars['Boolean']['output']>;
+  reason?: Maybe<NotPurchasableReason>;
+  source: BuyerPricePreviewSource;
+  status: BuyerPricePreviewStatus;
+  /** The country used to look up the applicable tax rate, if any. */
+  taxCountryCode?: Maybe<Scalars['String']['output']>;
+  taxStatus: BuyerPricePreviewTaxStatus;
+  taxZoneId?: Maybe<Scalars['ID']['output']>;
+};
+
+export type BuyerPricePreviewSelectionInput = {
+  /**
+   * Omit for a buyer without a Customer. Provide companyId only when a configured company
+   * buyer target can independently list that Customer's memberships in a sessionless Shop
+   * context without the claimed Company. An unverified Company rejects the whole request.
+   */
+  buyer?: InputMaybe<PurchasableBuyerInput>;
+  /** Shipping country for tax estimation. Omit to use the Market defaults. */
+  destinationCountryCode?: InputMaybe<Scalars['String']['input']>;
+  marketId: Scalars['ID']['input'];
+  productVariantId: Scalars['ID']['input'];
+  quantity?: Scalars['Int']['input'];
+  salesChannelId: Scalars['ID']['input'];
+  /** Omit for the shop's own offer. */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
+  storeId: Scalars['ID']['input'];
+};
+
+export enum BuyerPricePreviewSource {
+  NEW_MARKET_PRICE = 'NEW_MARKET_PRICE',
+  PRICE_LIST_ADJUSTMENT = 'PRICE_LIST_ADJUSTMENT',
+  PRICE_LIST_ENTRY = 'PRICE_LIST_ENTRY',
+  UNKNOWN = 'UNKNOWN'
+}
+
+export enum BuyerPricePreviewStatus {
+  MISSING = 'MISSING',
+  PRICED = 'PRICED',
+  UNAVAILABLE = 'UNAVAILABLE',
+  /** The configured calculation could not be simulated reliably. */
+  UNKNOWN = 'UNKNOWN'
+}
+
+export enum BuyerPricePreviewTaxStatus {
+  ESTIMATED = 'ESTIMATED',
+  UNKNOWN = 'UNKNOWN'
+}
+
+export type BuyerPricePreviewUpsertInput = {
+  entry: CreatePriceListEntryInput;
+  priceListId: Scalars['ID']['input'];
+};
+
 /** Returned if an attempting to cancel lines from an Order which is still active */
 export type CancelActiveOrderError = ErrorResult & {
   __typename?: 'CancelActiveOrderError';
@@ -3732,6 +3845,12 @@ export type Mutation = {
   rotateApiKey: RotateApiKeyResult;
   runPendingSearchIndexUpdates: Success;
   runScheduledTask: Success;
+  /**
+   * Saves changes to the entries of one or more PriceLists together: every change, or none. Each
+   * change states the entry it is based on, and nothing is saved if that entry has changed since.
+   * Since 4.0.0
+   */
+  savePriceListEntryChanges: PriceListEntryChangesResult;
   /** Upload, replace or remove the active Administrator's profile picture */
   setActiveAdministratorAvatar: Administrator;
   /**
@@ -4567,6 +4686,11 @@ export type MutationRotateApiKeyArgs = {
 
 export type MutationRunScheduledTaskArgs = {
   id: Scalars['String']['input'];
+};
+
+
+export type MutationSavePriceListEntryChangesArgs = {
+  input: PriceListEntryChangesInput;
 };
 
 
@@ -6151,6 +6275,105 @@ export type PriceListEntry = Node & {
   updatedAt: Scalars['DateTime']['output'];
 };
 
+/**
+ * A change which cannot be saved. `index` is the position of the change in `upserts` or `removals`.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryChangeFailure = {
+  __typename?: 'PriceListEntryChangeFailure';
+  code: PriceListEntryChangeFailureCode;
+  index: Scalars['Int']['output'];
+  kind: PriceListEntryChangeKind;
+  message: Scalars['String']['output'];
+  minQuantity: Scalars['Int']['output'];
+  priceListId: Scalars['ID']['output'];
+  productVariantId: Scalars['ID']['output'];
+};
+
+/**
+ * Why a change to a PriceListEntry cannot be saved.
+ *
+ * @since 4.0.0
+ */
+export enum PriceListEntryChangeFailureCode {
+  /** Another change of the request changes the same entry */
+  DUPLICATE_CHANGE = 'DUPLICATE_CHANGE',
+  /** The entry's updatedAt, type, price or percentage differs from what was read */
+  ENTRY_CHANGED = 'ENTRY_CHANGED',
+  /** No entry was expected, but the list has one */
+  ENTRY_EXISTS = 'ENTRY_EXISTS',
+  /** An entry was expected, but the list has none */
+  ENTRY_MISSING = 'ENTRY_MISSING',
+  /** The entry was removed and created again after it was read */
+  ENTRY_REPLACED = 'ENTRY_REPLACED',
+  /** The entry breaks a rule of its list, or one of its custom fields is invalid */
+  INVALID_ENTRY = 'INVALID_ENTRY',
+  /** The expectation does not give exactly the fields its `exists` needs, or a removal expects no entry */
+  INVALID_EXPECTATION = 'INVALID_EXPECTATION',
+  /** The list's owner cannot price the variant */
+  VARIANT_NOT_ALLOWED = 'VARIANT_NOT_ALLOWED'
+}
+
+/** @since 4.0.0 */
+export enum PriceListEntryChangeKind {
+  REMOVAL = 'REMOVAL',
+  UPSERT = 'UPSERT'
+}
+
+/**
+ * Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
+ * `minQuantity`, and each entry may be changed once. At most 50 changes in total.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryChangesInput = {
+  removals?: InputMaybe<Array<PriceListEntryRemovalChangeInput>>;
+  upserts?: InputMaybe<Array<PriceListEntryUpsertChangeInput>>;
+};
+
+/** @since 4.0.0 */
+export type PriceListEntryChangesResult = {
+  __typename?: 'PriceListEntryChangesResult';
+  /** The saved entries, in the order of the upserts. Empty if nothing was saved. */
+  entries: Array<PriceListEntry>;
+  failures: Array<PriceListEntryChangeFailure>;
+  /** True if every change was saved. False if none was, because of the failures. */
+  saved: Scalars['Boolean']['output'];
+};
+
+/** @since 4.0.0 */
+export type PriceListEntryChangesValidation = {
+  __typename?: 'PriceListEntryChangesValidation';
+  failures: Array<PriceListEntryChangeFailure>;
+  /** True if no change fails */
+  valid: Scalars['Boolean']['output'];
+};
+
+/**
+ * The entry which a change is based on, as it was read. `exists` is false if the list had no entry for
+ * the variant and `minQuantity`, and the other fields are left out. Otherwise they are those of the
+ * entry: `id`, `updatedAt`, `type`, and `price` for a `FIXED_PRICE` entry or `percentage` for a
+ * `PERCENTAGE_DISCOUNT` entry.
+ *
+ * The values are compared too, because some databases store `updatedAt` in whole seconds, so two
+ * writes in the same second can leave it unchanged.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryExpectationInput = {
+  exists: Scalars['Boolean']['input'];
+  id?: InputMaybe<Scalars['ID']['input']>;
+  percentage?: InputMaybe<Scalars['Float']['input']>;
+  price?: InputMaybe<Scalars['Money']['input']>;
+  type?: InputMaybe<PriceListEntryType>;
+  /**
+   * Compared in milliseconds. On MySQL, MariaDB and SQLite a write may store it in whole seconds, so
+   * a change to custom fields alone in the same second as the read is not detected.
+   */
+  updatedAt?: InputMaybe<Scalars['DateTime']['input']>;
+};
+
 export type PriceListEntryFilterParameter = {
   _and?: InputMaybe<Array<PriceListEntryFilterParameter>>;
   _or?: InputMaybe<Array<PriceListEntryFilterParameter>>;
@@ -6186,6 +6409,18 @@ export type PriceListEntryListOptions = {
   take?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/**
+ * Removes an existing entry.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryRemovalChangeInput = {
+  expected: PriceListEntryExpectationInput;
+  minQuantity?: Scalars['Int']['input'];
+  priceListId: Scalars['ID']['input'];
+  productVariantId: Scalars['ID']['input'];
+};
+
 export type PriceListEntrySortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
@@ -6210,6 +6445,17 @@ export enum PriceListEntryType {
   /** The entry's `percentage` is taken off the variant's base price */
   PERCENTAGE_DISCOUNT = 'PERCENTAGE_DISCOUNT'
 }
+
+/**
+ * Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryUpsertChangeInput = {
+  entry: CreatePriceListEntryInput;
+  expected: PriceListEntryExpectationInput;
+  priceListId: Scalars['ID']['input'];
+};
 
 export type PriceListFilterParameter = {
   _and?: InputMaybe<Array<PriceListFilterParameter>>;
@@ -7190,6 +7436,11 @@ export type Query = {
   paymentMethodHandlers: Array<ConfigurableOperationDefinition>;
   paymentMethods: PaymentMethodList;
   pendingSearchIndexUpdates: Scalars['Int']['output'];
+  /**
+   * Compares buyer unit prices in explicitly selected contexts, in input order. This does not
+   * verify storefront routing or quote an order, delivery or promotions. Since 4.0.0
+   */
+  previewBuyerPrices: Array<BuyerPricePreview>;
   /** Used for real-time previews of the contents of a Collection */
   previewCollectionVariants: ProductVariantList;
   /**
@@ -7277,6 +7528,14 @@ export type Query = {
    */
   storeReadiness: StoreReadinessReport;
   /**
+   * The product variants that a store.market.missing-prices finding counts: those the Market's
+   * Store lists without a catalog price in the Market's currency, by Product, then by ID. The count
+   * and the list come from the same query. A converted price or another price from the
+   * ProductVariantBuyerPriceStrategy is not a catalog price: previewBuyerPrices shows it. Needs
+   * ReadSettings, and ReadCatalog or ReadProduct, on the Market's Store. It writes nothing.
+   */
+  storeReadinessMissingPrices: StoreReadinessMissingPriceList;
+  /**
    * Lists the Stores the active administrator holds any permission in: every Store for an
    * administrator with a global role assignment. A Seller assignment covers no Store. With a
    * poolId, only those of them whose customers come from that CustomerPool. Since 4.0.0
@@ -7290,6 +7549,12 @@ export type Query = {
   taxRates: TaxRateList;
   testEligibleShippingMethods: Array<ShippingMethodQuote>;
   testShippingMethod: TestShippingMethodResult;
+  /**
+   * Checks changes to the entries of one or more PriceLists as savePriceListEntryChanges does, and
+   * saves nothing. The entries can change before a save, which checks everything again.
+   * Since 4.0.0
+   */
+  validatePriceListEntryChanges: PriceListEntryChangesValidation;
   zone?: Maybe<Zone>;
   zones: ZoneList;
 };
@@ -7478,6 +7743,11 @@ export type QueryPaymentMethodsArgs = {
 };
 
 
+export type QueryPreviewBuyerPricesArgs = {
+  input: BuyerPricePreviewInput;
+};
+
+
 export type QueryPreviewCollectionVariantsArgs = {
   input: PreviewCollectionVariantsInput;
   options?: InputMaybe<ProductVariantListOptions>;
@@ -7662,6 +7932,12 @@ export type QueryStoreReadinessArgs = {
 };
 
 
+export type QueryStoreReadinessMissingPricesArgs = {
+  marketId: Scalars['ID']['input'];
+  options?: InputMaybe<StoreReadinessMissingPricesOptions>;
+};
+
+
 export type QueryStoresArgs = {
   options?: InputMaybe<StoreListOptions>;
   poolId?: InputMaybe<Scalars['ID']['input']>;
@@ -7705,6 +7981,11 @@ export type QueryTestEligibleShippingMethodsArgs = {
 
 export type QueryTestShippingMethodArgs = {
   input: TestShippingMethodInput;
+};
+
+
+export type QueryValidatePriceListEntryChangesArgs = {
+  input: PriceListEntryChangesInput;
 };
 
 
@@ -8981,6 +9262,8 @@ export type StoreReadinessFinding = {
   dashboardUrl?: Maybe<Scalars['String']['output']>;
   fixes: Array<StoreReadinessFix>;
   message: Scalars['String']['output'];
+  /** The Market and the count of a store.market.missing-prices finding. */
+  missingPrices?: Maybe<StoreReadinessMissingPrices>;
   severity: StoreReadinessSeverity;
   storeId?: Maybe<Scalars['ID']['output']>;
   taxCategoryId?: Maybe<Scalars['ID']['output']>;
@@ -8998,6 +9281,35 @@ export type StoreReadinessFix = {
   description: Scalars['String']['output'];
   input: Scalars['JSON']['output'];
   path: Array<Scalars['String']['output']>;
+};
+
+/** A page of the variants without a catalog price in one Market, and the Market. */
+export type StoreReadinessMissingPriceList = {
+  __typename?: 'StoreReadinessMissingPriceList';
+  currencyCode: CurrencyCode;
+  items: Array<ProductVariant>;
+  marketCode: Scalars['String']['output'];
+  marketId: Scalars['ID']['output'];
+  storeId: Scalars['ID']['output'];
+  totalItems: Scalars['Int']['output'];
+};
+
+/** The listed variants without a catalog price in one Market. storeReadinessMissingPrices lists them. */
+export type StoreReadinessMissingPrices = {
+  __typename?: 'StoreReadinessMissingPrices';
+  currencyCode: CurrencyCode;
+  marketCode: Scalars['String']['output'];
+  marketId: Scalars['ID']['output'];
+  storeId: Scalars['ID']['output'];
+  /** How many listed variants have no catalog price in the Market. */
+  totalItems: Scalars['Int']['output'];
+};
+
+export type StoreReadinessMissingPricesOptions = {
+  /** Skips the first n variants. */
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Takes n variants, at most 100. Defaults to 25. */
+  take?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type StoreReadinessReport = {

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatMoneyInputValue, getMoneyInputStep } from './money-input-utils.js';
+import {
+    formatMoneyInputValue,
+    formatOptionalMoneyInputValue,
+    getMoneyInputStep,
+} from './money-input-utils.js';
 
 // #5447: MoneyInput must display and round-trip at moneyStrategyPrecision decimals
 describe('MoneyInput precision helpers', () => {
@@ -27,5 +31,17 @@ describe('MoneyInput precision helpers', () => {
         expect(getMoneyInputStep(2)).toBe(0.01);
         expect(getMoneyInputStep(3)).toBe(0.001);
         expect(getMoneyInputStep(0)).toBe(1);
+    });
+});
+
+describe('formatOptionalMoneyInputValue', () => {
+    it('formats no amount as an empty string', () => {
+        expect(formatOptionalMoneyInputValue(undefined, 2)).toBe('');
+        expect(formatOptionalMoneyInputValue(null, 2)).toBe('');
+    });
+
+    it('formats zero and other amounts like formatMoneyInputValue', () => {
+        expect(formatOptionalMoneyInputValue(0, 2)).toBe('0.00');
+        expect(formatOptionalMoneyInputValue(275, 3)).toBe('0.275');
     });
 });

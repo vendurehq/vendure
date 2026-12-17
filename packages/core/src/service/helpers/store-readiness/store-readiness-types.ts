@@ -20,6 +20,7 @@ export { StoreReadinessSeverity } from '@vendure/common/lib/generated-types';
 export type {
     StoreReadinessFinding,
     StoreReadinessFix,
+    StoreReadinessMissingPrices,
     StoreReadinessReport,
 } from '@vendure/common/lib/generated-types';
 
@@ -126,7 +127,7 @@ export function countryMembers(zone: Zone) {
 /** Where a finding points and how to follow it up, besides its code and message. */
 export type FindingTarget = Pick<
     StoreReadinessFinding,
-    'storeId' | 'zoneId' | 'countryCode' | 'taxCategoryId' | 'dashboardUrl'
+    'storeId' | 'zoneId' | 'countryCode' | 'taxCategoryId' | 'dashboardUrl' | 'missingPrices'
 >;
 
 /**

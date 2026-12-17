@@ -37,6 +37,56 @@ generated: true
 }`}
 </GraphQLDoc>
 
+<a name="buyerpricepreviewsource"></a>
+
+## BuyerPricePreviewSource
+
+<GraphQLDoc
+  type="enum"
+  typeName="BuyerPricePreviewSource"
+  typeLinks={{}}
+>
+{`enum BuyerPricePreviewSource {
+  PRICE_LIST_ENTRY
+  PRICE_LIST_ADJUSTMENT
+  NEW_MARKET_PRICE
+  UNKNOWN
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewstatus"></a>
+
+## BuyerPricePreviewStatus
+
+<GraphQLDoc
+  type="enum"
+  typeName="BuyerPricePreviewStatus"
+  typeLinks={{}}
+>
+{`enum BuyerPricePreviewStatus {
+  PRICED
+  MISSING
+  UNAVAILABLE
+  """The configured calculation could not be simulated reliably."""
+  UNKNOWN
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewtaxstatus"></a>
+
+## BuyerPricePreviewTaxStatus
+
+<GraphQLDoc
+  type="enum"
+  typeName="BuyerPricePreviewTaxStatus"
+  typeLinks={{}}
+>
+{`enum BuyerPricePreviewTaxStatus {
+  ESTIMATED
+  UNKNOWN
+}`}
+</GraphQLDoc>
+
 <a name="currencycode"></a>
 
 ## CurrencyCode
@@ -1311,6 +1361,56 @@ enum PermissionScope {
   GLOBAL
   STORE
   SELLER
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrychangefailurecode"></a>
+
+## PriceListEntryChangeFailureCode
+
+<GraphQLDoc
+  type="enum"
+  typeName="PriceListEntryChangeFailureCode"
+  typeLinks={{}}
+>
+{`"""
+Why a change to a PriceListEntry cannot be saved.
+
+@since 4.0.0
+"""
+enum PriceListEntryChangeFailureCode {
+  """Another change of the request changes the same entry"""
+  DUPLICATE_CHANGE
+  """The entry breaks a rule of its list, or one of its custom fields is invalid"""
+  INVALID_ENTRY
+  """The expectation does not give exactly the fields its \`exists\` needs, or a removal expects no entry"""
+  INVALID_EXPECTATION
+  """The list's owner cannot price the variant"""
+  VARIANT_NOT_ALLOWED
+  """No entry was expected, but the list has one"""
+  ENTRY_EXISTS
+  """An entry was expected, but the list has none"""
+  ENTRY_MISSING
+  """The entry was removed and created again after it was read"""
+  ENTRY_REPLACED
+  """The entry's updatedAt, type, price or percentage differs from what was read"""
+  ENTRY_CHANGED
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrychangekind"></a>
+
+## PriceListEntryChangeKind
+
+<GraphQLDoc
+  type="enum"
+  typeName="PriceListEntryChangeKind"
+  typeLinks={{}}
+>
+{`"""@since 4.0.0"""
+enum PriceListEntryChangeKind {
+  UPSERT
+  REMOVAL
 }`}
 </GraphQLDoc>
 

@@ -5,6 +5,9 @@
 
 export type OwnerKind = 'GLOBAL' | 'STORE' | 'SELLER';
 
+/** The most changes one `savePriceListEntryChanges` takes. The server rejects more. */
+export const MAX_ENTRY_CHANGES = 50;
+
 export interface PriceListOwner {
     kind: OwnerKind;
     storeId?: string | null;
@@ -139,6 +142,11 @@ export function toEntryInput(entry: PriceListEntryFormValue) {
 
 /** The code prefix of the global default lists, which no other global list may take. */
 export const GLOBAL_DEFAULT_CODE_PREFIX = 'default-';
+
+/** The code of the shared default list of a currency. */
+export function sharedDefaultCode(currencyCode: string) {
+    return GLOBAL_DEFAULT_CODE_PREFIX + currencyCode.toLowerCase();
+}
 
 /**
  * What the server lets a list set, by its kind. A base list (a Store's or a Seller's) always

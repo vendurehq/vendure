@@ -18,6 +18,7 @@ const entryFragment = graphql(
     `
         fragment VariantPriceEntry on PriceListEntry {
             id
+            updatedAt
             type
             price
             percentage
@@ -96,12 +97,12 @@ const groupsDocument = graphql(`
 
 // The Dashboard defaults to keepPreviousData. Disable it on these queries so a
 // different variant, scope or list search cannot show the previous results.
-const noPreviousData = { placeholderData: undefined };
+export const noPreviousData = { placeholderData: undefined };
 
 // Resolve only the audience ids in view. Keep the ids when the role cannot
 // read those records. Individual customers' details stay on the list page.
 export function usePriceAudiences(
-    context: ReturnType<typeof useVariantPriceLists>,
+    context: Pick<ReturnType<typeof useVariantPriceLists>, 'scope'> & { listKey: readonly unknown[] },
     lists: VariantPriceList[],
 ) {
     const { hasPermissions } = usePermissions();

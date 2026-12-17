@@ -12,8 +12,8 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { api } from '@/vdb/graphql/api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
+import { getUserFacingErrorMessage } from '@/vdb/utils/api-error.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Save, Sparkles } from 'lucide-react';
@@ -21,7 +21,6 @@ import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { createProductVariantsDocument } from '../products.graphql.js';
 import { OptionGroup, partitionVariantCombinations } from '../utils/variant-combinations.js';
 
 import {
@@ -29,6 +28,7 @@ import {
     formatVariantOptionNames,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantDraftReset,
     VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
@@ -110,7 +110,7 @@ function GenerateMissingVariantsForm({
     onSuccess: () => void;
 }>) {
     const { t } = useLingui();
-    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults(productId);
 
     const { existing, missing } = useMemo(
         () =>
@@ -132,10 +132,11 @@ function GenerateMissingVariantsForm({
     });
 
     const createVariantsMutation = useMutation({
-        mutationFn: api.mutate(createProductVariantsDocument),
+        mutationFn: pricing.createVariants,
     });
 
     const handleCreate = form.handleSubmit(async formValues => {
+        if (!pricing.canCreate || createVariantsMutation.isPending) return;
         const variantsToCreate = missing
             .filter(v => formValues.variants[v.id]?.enabled)
             .map(v =>
@@ -155,13 +156,16 @@ function GenerateMissingVariantsForm({
             onSuccess();
         } catch (error) {
             toast.error(t`Failed to create variants`, {
-                description: error instanceof Error ? error.message : t`Unknown error`,
+                description:
+                    getUserFacingErrorMessage(error) ?? t`Check the SKUs, prices and stock, then try again.`,
             });
         }
     });
 
     const watchedVariants = useWatch({ control: form.control, name: 'variants' });
     const enabledCount = missing.filter(v => watchedVariants?.[v.id]?.enabled).length;
+    // Existing rows span all three value columns even when there is no stock field.
+    const priceColSpan = pricing.sendsStock ? 1 : 2;
 
     if (missing.length === 0) {
         return (
@@ -195,12 +199,14 @@ function GenerateMissingVariantsForm({
                                 <TableHead>
                                     <Trans>SKU</Trans>
                                 </TableHead>
-                                <TableHead>
+                                <TableHead colSpan={priceColSpan}>
                                     <Trans>Price</Trans>
                                 </TableHead>
-                                <TableHead className="w-[130px]">
-                                    <Trans>Stock on Hand</Trans>
-                                </TableHead>
+                                {pricing.sendsStock && (
+                                    <TableHead className="w-[130px]">
+                                        <Trans>Stock on Hand</Trans>
+                                    </TableHead>
+                                )}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -245,7 +251,8 @@ function GenerateMissingVariantsForm({
                                             variantId={variant.id}
                                             variantName={variantName}
                                             currency={currencyCode}
-                                            stockDisabled={!pricing.sendsStock}
+                                            showStock={pricing.sendsStock}
+                                            priceColSpan={priceColSpan}
                                         />
                                     </TableRow>
                                 );
@@ -274,6 +281,7 @@ function GenerateMissingVariantsForm({
                     </Button>
                 </DialogFooter>
             </div>
+            <VariantDraftReset pricing={pricing} />
         </Form>
     );
 }

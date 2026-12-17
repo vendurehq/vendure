@@ -23,7 +23,7 @@ export const MARKET_DETAIL_PAGE_ID = 'market-detail';
  * The form, the mutations and the permission checks of the Market detail page. A new Market is
  * created in the Store given by `storeId`, or in the active Store.
  */
-export function useMarketDetail(id: string, storeId: string | undefined) {
+export function useMarketDetail(id: string, storeId: string | undefined, variantId?: string) {
     const navigate = useNavigate();
     const { t } = useLingui();
     const { refresh } = useScope();
@@ -94,7 +94,7 @@ export function useMarketDetail(id: string, storeId: string | undefined) {
             refresh();
             detail.resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: '/markets/$id', params: { id: data.id } });
+                await navigate({ to: '/markets/$id', params: { id: data.id }, search: { variantId } });
             }
         },
         onError: err => {

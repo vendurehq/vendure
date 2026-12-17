@@ -1,4 +1,5 @@
 import { formatMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
+import { deepEqual } from '@/vdb/framework/form-engine/utils.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 
 import type {
@@ -8,13 +9,20 @@ import type {
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
 import {
     canEditPriceList,
-    GLOBAL_DEFAULT_CODE_PREFIX,
+    sharedDefaultCode,
     priceListFieldRules,
     type PriceListOwner,
 } from '../../_price-lists/utils/price-list-input.js';
 
 // minQuantity is a signed 32-bit integer in the database and in the GraphQL input.
 export const MAX_QUANTITY = 2_147_483_647;
+
+/** The fields of a stored entry that a change to it expects to find unchanged. */
+export type EntryRead = Pick<VariantPriceEntry, 'id' | 'updatedAt' | 'type' | 'price' | 'percentage'>;
+
+export function readOf({ id, updatedAt, type, price, percentage }: EntryRead): EntryRead {
+    return { id, updatedAt, type, price, percentage };
+}
 
 export interface PriceRow {
     list: VariantPriceList;
@@ -24,17 +32,33 @@ export interface PriceRow {
     value: string;
     customFields?: Record<string, unknown>;
     remove?: boolean;
+    /** The stored entry as it was read, which a change to it expects to find unchanged. */
+    read?: EntryRead;
 }
 
 export function priceKey(row: PriceRow) {
     return `${row.list.id}:${row.minQuantity}`;
 }
 
+/**
+ * Puts a draft over the price that is stored now, when someone else changed the price it was
+ * based on. The draft keeps what the operator changed: the amount and type, a removal, and
+ * custom fields that differ from the price as it was read. Undefined when nothing is left to do.
+ */
+export function rebaseDraft(draft: PriceRow, read: PriceRow | undefined, stored: PriceRow | undefined) {
+    if (draft.remove) {
+        return stored ? { ...stored, remove: true } : undefined;
+    }
+    const customFields =
+        stored && read && deepEqual(draft.customFields, read.customFields)
+            ? stored.customFields
+            : draft.customFields;
+    return { ...draft, id: stored?.id, read: stored?.read, customFields };
+}
+
 export function isSharedDefault(list: VariantPriceList) {
     return (
-        !list.isBase &&
-        list.owner?.kind === 'GLOBAL' &&
-        list.code === GLOBAL_DEFAULT_CODE_PREFIX + list.currencyCode.toLowerCase()
+        !list.isBase && list.owner?.kind === 'GLOBAL' && list.code === sharedDefaultCode(list.currencyCode)
     );
 }
 
