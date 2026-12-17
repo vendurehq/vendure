@@ -253,12 +253,16 @@ export const EditProductPricesBulkAction: BulkActionComponent<any> = ({ selected
     if (!canOpenPriceEditor(hasPermissions) || !canEditPrices(hasPermissions)) {
         return null;
     }
+    // A readable name for the number in the message that translators see
+    const max = MAX_SOURCE_IDS;
     return (
         <DataTableBulkActionItem
             label={<Trans>Edit prices</Trans>}
             icon={Table2Icon}
             disabled={selectedRowIds.length > MAX_SOURCE_IDS}
-            disabledReason={<Trans>Select up to {MAX_SOURCE_IDS} products</Trans>}
+            disabledReason={
+                <Plural value={max} one="Select up to # product" other="Select up to # products" />
+            }
             onClick={() => void navigate(priceEditorLink({ kind: 'products', ids: selectedRowIds }))}
         />
     );
