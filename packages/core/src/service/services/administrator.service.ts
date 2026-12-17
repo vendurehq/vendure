@@ -816,13 +816,13 @@ export class AdministratorService {
     /**
      * @description
      * Resolves to `true` if the administrator ID belongs to the only Administrator
-     * with SuperAdmin permissions.
+     * with SuperAdmin permissions who can sign in. An Administrator with a pending invite cannot.
      */
     private async isSoleSuperadmin(ctx: RequestContext, id: ID) {
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
         const allAdmins = await this.connection.getRepository(ctx, Administrator).find({
             relations: { user: { roles: true } },
-            where: { deletedAt: IsNull() },
+            where: { deletedAt: IsNull(), invitedAt: IsNull() },
         });
         const superAdmins = allAdmins.filter(
             admin => !!admin.user.roles.find(r => idsAreEqual(r.id, superAdminRole.id)),
