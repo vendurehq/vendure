@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { getDefaultNewOwner, getNewOwnerPageScope, toOwnerInput } from './new-entity-owner.js';
+import {
+    getDefaultNewOwner,
+    getNewOwnerPageScope,
+    ownerFromStoreSearch,
+    toOwnerInput,
+} from './new-entity-owner.js';
 
 // OSS-2005 — a new record's owner is chosen on its page, not taken from the sidebar
 describe('getDefaultNewOwner', () => {
@@ -48,6 +53,17 @@ describe('getNewOwnerPageScope', () => {
     it('is undefined while the Store or Seller is not picked', () => {
         expect(getNewOwnerPageScope({ kind: 'STORE' })).toBeUndefined();
         expect(getNewOwnerPageScope(undefined)).toBeUndefined();
+    });
+});
+
+describe('ownerFromStoreSearch', () => {
+    it('is the Store of the link, or the shared owner for `all`', () => {
+        expect(ownerFromStoreSearch('3')).toEqual({ kind: 'STORE', storeId: '3' });
+        expect(ownerFromStoreSearch('all')).toEqual({ kind: 'GLOBAL' });
+    });
+
+    it('is undefined without a Store', () => {
+        expect(ownerFromStoreSearch(undefined)).toBeUndefined();
     });
 });
 

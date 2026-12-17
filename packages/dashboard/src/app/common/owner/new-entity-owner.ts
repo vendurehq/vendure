@@ -1,7 +1,12 @@
 import { RoleScope } from '@/vdb/utils/role-grants.js';
 import { DashboardScope } from '@/vdb/utils/scope.js';
 
-import { isCompleteOwner, RoleOwnerKind } from '../../routes/_authenticated/_roles/utils/role-owner.js';
+import {
+    isCompleteOwner,
+    ownerFromActiveScope,
+    RoleOwnerKind,
+} from '../../routes/_authenticated/_roles/utils/role-owner.js';
+import { getStoreSearchScope } from '../store-search.js';
 
 /**
  * The owner a new record gets before the administrator picks one. It is the owner of the
@@ -21,6 +26,15 @@ export function getDefaultNewOwner(
         return { kind: 'STORE', storeId: onlyStoreId };
     }
     return { kind: kinds[0] };
+}
+
+/**
+ * The owner which the `store` search param of a new record's page names, as a link from a list
+ * filtered by one Store does: that Store, or the shared owner for `all`.
+ */
+export function ownerFromStoreSearch(store: string | undefined): RoleScope | undefined {
+    const scope = getStoreSearchScope(store);
+    return scope && ownerFromActiveScope(scope, scope.kind === 'GLOBAL');
 }
 
 /**

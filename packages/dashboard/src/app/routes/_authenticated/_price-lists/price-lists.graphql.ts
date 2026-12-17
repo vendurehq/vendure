@@ -147,6 +147,13 @@ export const deletePriceListEntriesDocument = graphql(`
  * The Markets a list can name: those of the owner Store, those of the Stores the owner Seller sells
  * in, or the context's Markets for a global owner.
  */
+/** The currencies of the Markets of every Store the context reads, for a shared list. */
+export const priceListCurrencyCodesDocument = graphql(`
+    query PriceListCurrencyCodes {
+        marketCurrencyCodes
+    }
+`);
+
 export const priceListMarketsDocument = graphql(`
     query PriceListMarkets($storeId: ID, $sellerId: ID, $options: MarketListOptions) {
         markets(storeId: $storeId, sellerId: $sellerId, options: $options) {

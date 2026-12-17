@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { withOwnSession } from '../../utils/own-session.js';
 import {
     ScopeFixtures,
     setDashboardScope,
@@ -411,6 +412,23 @@ test.describe('The owner of a new Promotion', () => {
         promotionIds.push(id);
         await expect(page).toHaveURL(/[?&]store=all\b/);
         expect(await ownerOf(id)).toEqual({ kind: 'SELLER', storeId: null, sellerId });
+    });
+
+    // OSS-2005 — "New" on a list filtered by one Store creates the record in that Store. The page
+    // ends in the Store, which the suite deletes, so the test runs in a session of its own.
+    test('defaults a new Promotion to the Store the list is filtered by', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            const filters = [{ id: 'ownerFilter', value: [`store:${storeId}`] }];
+            await page.goto(`/promotions?filters=${encodeURIComponent(JSON.stringify(filters))}`);
+            await page.getByRole('link', { name: 'New Promotion' }).click();
+
+            await expect(page).toHaveURL(storeSearch(storeId));
+            await expect(page.getByRole('heading', { name: 'New promotion' })).toBeVisible();
+            await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+            await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
+            await saveScreenshot(page, 'oss-2005-3b-promotion-owner-from-list-filter');
+        });
     });
 
     test('offers no owner to an administrator of one Store', async ({ browser }) => {

@@ -11,6 +11,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { useNewRecordSearch } from '../../../common/owner/use-new-record-search.js';
+
 import {
     DeletePromotionsBulkAction,
     DuplicatePromotionsBulkAction,
@@ -24,6 +26,7 @@ export const Route = createFileRoute('/_authenticated/_promotions/promotions')({
 
 function PromotionListPage() {
     const owner = useOwnerColumn();
+    const newRecordSearch = useNewRecordSearch();
     const { t } = useLingui();
     return (
         <ListPage
@@ -66,7 +69,7 @@ function PromotionListPage() {
             }}
             emptyStateAction={
                 <PermissionGuard requires={['CreatePromotion']}>
-                    <Button render={<Link to="./new" />}>
+                    <Button render={<Link to="./new" search={newRecordSearch} />}>
                         <PlusIcon className="mr-2 h-4 w-4" />
                         <Trans>Create your first promotion</Trans>
                     </Button>
@@ -87,7 +90,7 @@ function PromotionListPage() {
             ]}
         >
             <ActionBarItem itemId="create-button" requiresPermission={['CreatePromotion']}>
-                <Button render={<Link to="./new" />}>
+                <Button render={<Link to="./new" search={newRecordSearch} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Promotion</Trans>
                 </Button>
