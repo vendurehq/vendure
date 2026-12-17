@@ -38,9 +38,8 @@ export const Route = createFileRoute('/_authenticated/_orders/orders')({
 
 /** The order list works in the Store of its `store` search param, which its Store picker sets. */
 function OrderListPage() {
-    const { store } = Route.useSearch();
     return (
-        <StoreSearchScope store={store}>
+        <StoreSearchScope>
             <OrderList />
         </StoreSearchScope>
     );

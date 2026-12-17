@@ -26,9 +26,8 @@ export const Route = createFileRoute('/_authenticated/_listings/listings')({
 
 /** The Listings page works in the Store of its `store` search param, which its Store picker sets. */
 function ListingsPage() {
-    const { store } = Route.useSearch();
     return (
-        <StoreSearchScope store={store}>
+        <StoreSearchScope>
             <ListingList />
         </StoreSearchScope>
     );

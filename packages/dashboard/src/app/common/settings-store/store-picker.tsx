@@ -15,7 +15,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useDebounce } from '@uidotdev/usehooks';
 import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
 import { ChevronsUpDown } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -27,6 +27,8 @@ export interface StorePickerProps {
      * called when it is picked. Leave it out to offer Stores only.
      */
     allStores?: { selected: boolean; onSelect: () => void };
+    /** What the trigger names the picked Store. Defaults to "Store". */
+    label?: ReactNode;
 }
 
 /** An option of the picker: "All Stores", which `allStores` adds, or a Store. */
@@ -40,7 +42,7 @@ const itemKey = (item: StorePickerItem) => (item.kind === 'all' ? 'all-stores' :
  * Picks the Store a page shows, such as a settings page in the All Stores scope, from the paged
  * and searchable list of the Stores the administrator covers.
  */
-export function StorePicker({ value, onChange, allStores }: Readonly<StorePickerProps>) {
+export function StorePicker({ value, onChange, allStores, label }: Readonly<StorePickerProps>) {
     const { t } = useLingui();
     const [open, setOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -112,9 +114,7 @@ export function StorePicker({ value, onChange, allStores }: Readonly<StorePicker
                     <Button variant="outline" type="button" className="gap-2" data-testid="store-picker" />
                 }
             >
-                <span className="text-muted-foreground">
-                    <Trans>Store</Trans>
-                </span>
+                <span className="text-muted-foreground">{label ?? <Trans>Store</Trans>}</span>
                 <span>{triggerLabel}</span>
                 <ChevronsUpDown className="h-4 w-4" />
             </ComboboxPrimitive.Trigger>

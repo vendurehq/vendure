@@ -6,6 +6,7 @@ import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
 import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
@@ -16,6 +17,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useDebounce } from '@uidotdev/usehooks';
 import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
+
+import { canPickScopeStore, ScopeStorePicker } from '../../../common/settings-store/scope-store-picker.js';
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import {
     AssignFacetValuesToProductVariantsBulkAction,
@@ -30,7 +35,9 @@ import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-fil
 import { productVariantListDocument } from './product-variants.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants')({
-    component: ProductListPage,
+    component: ProductVariantListPage,
+    // The Store which sells the variants listed, `all` for every Store, or the Dashboard's scope without one
+    validateSearch: validateStoreListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Product Variants</Trans> }),
 });
 
@@ -48,14 +55,26 @@ const PickAStoreForPurchasableCell = () => (
 );
 const disabledColumn = { meta: { disabled: true } };
 
-function ProductListPage() {
+/**
+ * The variant list works in the Store of its `store` search param, which its "Sold in" picker and
+ * its "Pick a Store" prompts set. Prices, stock and purchasable status then show for that Store.
+ */
+function ProductVariantListPage() {
+    return (
+        <StoreSearchScope>
+            <ProductVariantList />
+        </StoreSearchScope>
+    );
+}
+
+function ProductVariantList() {
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
     const owner = useOwnerColumn(variantOwnerColumn);
     const purchasableFilter = usePurchasableVariantFilter('product-variant-list', debouncedSearchTerm);
-    const { scope, store } = useScope();
+    const { scope, store, coverage } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
 
@@ -249,6 +268,12 @@ function ProductListPage() {
                     : {}
             }
             route={Route}
-        ></ListPage>
+        >
+            {canPickScopeStore(scope, coverage) ? (
+                <ActionBarItem itemId="store-picker">
+                    <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+                </ActionBarItem>
+            ) : null}
+        </ListPage>
     );
 }

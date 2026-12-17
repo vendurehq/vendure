@@ -26,7 +26,14 @@ vi.mock('virtual:admin-api-schema', async () => {
 });
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
 vi.mock('@/vdb/hooks/use-page.js', () => ({ usePage: () => ({ pageId: 'product-detail' }) }));
-vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => ({ scope: { kind: 'GLOBAL' } }) }));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ scope: { kind: 'GLOBAL' }, coverage: { global: false, storeIds: [], sellerIds: [] } }),
+}));
+// The table and the list pick their Store in their own scope
+vi.mock('@/vdb/components/shared/local-scope-provider.js', async importOriginal => ({
+    ...(await importOriginal()),
+    LocalScopeProvider: ({ children }: { children: unknown }) => children,
+}));
 vi.mock('@/vdb/hooks/use-local-format.js', () => ({ useLocalFormat: () => ({}) }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
     useUserSettings: () => ({ setTableSettings: () => undefined }),

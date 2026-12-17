@@ -1,5 +1,6 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import {
     PaginatedListDataTable,
     PaginatedListRefresherRegisterFn,
@@ -10,10 +11,12 @@ import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 
+import { canPickScopeStore, ScopeStorePicker } from '../../../../common/settings-store/scope-store-picker.js';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
@@ -40,9 +43,16 @@ const disabledColumn = { meta: { disabled: true } };
 const promptColumnMeta = { width: '10rem' };
 
 export function ProductVariantsTable(props: Readonly<ProductVariantsTableProps>) {
+    // The Store whose variants, prices and stock the table shows: the Dashboard's scope until the
+    // table's "Sold in" picker or a "Pick a Store" prompt picks one
+    const [scope, setScope] = useState<DashboardScope>();
     // The page can stay mounted when the product changes. The key gives each product its own component
     // state: the selection, the page, the sorting, the filters and the rows shown while a query loads.
-    return <VariantsOfProductTable key={props.productId} {...props} />;
+    return (
+        <LocalScopeProvider scope={scope} onScopeChange={setScope}>
+            <VariantsOfProductTable key={props.productId} {...props} />
+        </LocalScopeProvider>
+    );
 }
 
 function VariantsOfProductTable({
@@ -55,9 +65,12 @@ function VariantsOfProductTable({
     const { setTableSettings } = useUserSettings();
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
-    const { scope, store } = useScope();
+    const { scope, store, coverage } = useScope();
     // Prices and stock exist per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    const storePicker = canPickScopeStore(scope, coverage) ? (
+        <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+    ) : null;
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([]);
@@ -66,7 +79,16 @@ function VariantsOfProductTable({
     return (
         <PaginatedListDataTable
             title={title}
-            actions={actions}
+            actions={
+                storePicker ? (
+                    <>
+                        {storePicker}
+                        {actions}
+                    </>
+                ) : (
+                    actions
+                )
+            }
             registerRefresher={registerRefresher}
             listQuery={productVariantListDocument}
             transformVariables={variables => ({

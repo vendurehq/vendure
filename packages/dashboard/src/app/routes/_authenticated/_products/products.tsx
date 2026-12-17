@@ -12,12 +12,17 @@ import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wra
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ListRestart, PlusIcon } from 'lucide-react';
 import { useCallback } from 'react';
 import { toast } from 'sonner';
+
+import { canPickScopeStore, ScopeStorePicker } from '../../../common/settings-store/scope-store-picker.js';
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import {
     AssignFacetValuesToProductsBulkAction,
@@ -33,6 +38,8 @@ import { productListDocument, reindexDocument } from './products.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_products/products')({
     component: ProductListPage,
+    // The Store which sells the products listed, `all` for every Store, or the Dashboard's scope without one
+    validateSearch: validateStoreListSearch,
     loader: () => ({ breadcrumb: () => <Trans>Products</Trans> }),
 });
 
@@ -44,8 +51,18 @@ function SlugCell({ getValue }: Readonly<{ getValue: () => unknown }>) {
 // with an image and a row without one have one height.
 const thumbnail = <Skeleton className="size-[50px] rounded-sm" />;
 
+/** The product list works in the Store of its `store` search param, which its "Sold in" picker sets. */
 function ProductListPage() {
+    return (
+        <StoreSearchScope>
+            <ProductList />
+        </StoreSearchScope>
+    );
+}
+
+function ProductList() {
     const owner = useOwnerColumn();
+    const { scope, coverage } = useScope();
     const { t } = useLingui();
     const reindexMutation = useMutation({
         mutationFn: () => api.mutate(reindexDocument, {}),
@@ -166,6 +183,11 @@ function ProductListPage() {
                 [{ component: DeleteProductsBulkAction }],
             ]}
         >
+            {canPickScopeStore(scope, coverage) ? (
+                <ActionBarItem itemId="store-picker">
+                    <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+                </ActionBarItem>
+            ) : null}
             <ActionBarItem itemId="create-button" requiresPermission={['CreateProduct', 'CreateCatalog']}>
                 <Button render={<Link to="./new" />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
