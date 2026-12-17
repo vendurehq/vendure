@@ -266,7 +266,7 @@ function ReviewSummary({ review, parts }: Readonly<{ review: PriceEditorReview; 
                 <p>
                     <Plural
                         value={seller}
-                        one="# change to a Seller's prices is not checked."
+                        one="# change to Seller prices is not checked."
                         other="# changes to Seller prices are not checked."
                     />
                 </p>

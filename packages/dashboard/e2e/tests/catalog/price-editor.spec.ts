@@ -295,7 +295,7 @@ test.describe('price editor', () => {
         await save.click();
     };
 
-    // OSS-2003 — type into a cell, or press Enter to change its price; Save writes every change
+    // OSS-2003 — type into a cell, or press Enter to change its price; saving from the review writes every change
     test('edits a price and a discount, and saves them', async ({ page }) => {
         await openVariants(page, [eurBaseId, contractId]);
         await expect(page.getByRole('heading', { name: 'Edit prices' })).toBeVisible();

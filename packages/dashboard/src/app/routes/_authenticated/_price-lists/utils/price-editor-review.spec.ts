@@ -330,7 +330,7 @@ describe('concurrencyLimit()', () => {
         expect(most).toBe(3);
     });
 
-    // #6459 review — a task that arrives as another finishes must not take the slot of a waiting one
+    // OSS-2003 — the limit holds when a new task arrives just as another finishes and one is waiting
     it('holds the limit when a new task arrives as a task finishes', async () => {
         for (let ticks = 0; ticks < 10; ticks++) {
             const limit = concurrencyLimit(1);
