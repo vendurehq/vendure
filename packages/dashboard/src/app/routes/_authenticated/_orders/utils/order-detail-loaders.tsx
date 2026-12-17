@@ -61,6 +61,8 @@ function redirectSearch(store: string | undefined) {
  * Returns the scope the order's page works in, the order's Store and Market, for the page's
  * `LocalScopeProvider`. The page's detail query in that scope gets the order which the loader read,
  * so that the page doesn't read it again: the order is the same in each scope which can read it.
+ * The page refreshes only its own query, so the loader's read leaves the cache, and the next load
+ * of one of the order's pages reads the order's current state.
  */
 async function loadOrderPageScope(
     context: any,
@@ -81,6 +83,7 @@ async function loadOrderPageScope(
         context.queryClient.setQueryData(pageQueryKey, readState?.data, {
             updatedAt: readState?.dataUpdatedAt,
         });
+        context.queryClient.removeQueries({ queryKey: readQueryKey, exact: true });
     }
     return scope;
 }

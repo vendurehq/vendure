@@ -203,11 +203,12 @@ describe('the scope of an order page', () => {
         expect(result.scope).toEqual({ kind: 'STORE', storeId: '2', marketCode: 'eu' });
         // One read, which the page's query in the order's scope gets
         expect(orderQueryHeaders()).toEqual([headersOf({ kind: 'STORE', storeId: '3' })]);
-        const pageQuery = context.queryClient
-            .getQueryCache()
-            .findAll()
-            .find(query => query.queryKey.includes('local-scope:STORE:2::eu'));
-        expect(pageQuery?.state.data).toEqual({ order: expect.objectContaining({ id: '1', storeId: '2' }) });
+        // Only the page's query keeps it, so that the next load reads the order's current state
+        const orderQueries = context.queryClient.getQueryCache().findAll({ queryKey: ['DetailPage'] });
+        expect(orderQueries.map(query => query.queryKey.at(-1))).toEqual(['local-scope:STORE:2::eu']);
+        expect(orderQueries[0].state.data).toEqual({
+            order: expect.objectContaining({ id: '1', storeId: '2' }),
+        });
     });
 
     it('keeps the Store of the link for an order without a Store', async () => {
