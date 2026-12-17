@@ -6905,6 +6905,7 @@ type StoreListingVariantCounts {
     StoreReadinessSeverity: '/reference/graphql-api/admin/enums#storereadinessseverity',
     ID: '/reference/graphql-api/admin/object-types#id',
     StoreReadinessFix: '/reference/graphql-api/admin/object-types#storereadinessfix',
+    StoreReadinessMissingPrices: '/reference/graphql-api/admin/object-types#storereadinessmissingprices',
   }}
 >
 {`type StoreReadinessFinding {
@@ -6919,6 +6920,8 @@ type StoreListingVariantCounts {
   fixes: [StoreReadinessFix!]!
   """A Dashboard path where a person can fix the finding, such as /shipping-methods."""
   dashboardUrl: String
+  """The Market and the count of a store.market.missing-prices finding."""
+  missingPrices: StoreReadinessMissingPrices
 }`}
 </GraphQLDoc>
 
@@ -6944,6 +6947,57 @@ type StoreReadinessFix {
   path: [String!]!
   input: JSON!
   description: String!
+}`}
+</GraphQLDoc>
+
+<a name="storereadinessmissingpricelist"></a>
+
+## StoreReadinessMissingPriceList
+
+<GraphQLDoc
+  type="type"
+  typeName="StoreReadinessMissingPriceList"
+  typeLinks={{
+    ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+  }}
+>
+{`"""A page of the variants without a catalog price in one Market, and the Market."""
+type StoreReadinessMissingPriceList {
+  items: [ProductVariant!]!
+  totalItems: Int!
+  storeId: ID!
+  marketId: ID!
+  marketCode: String!
+  currencyCode: CurrencyCode!
+}`}
+</GraphQLDoc>
+
+<a name="storereadinessmissingprices"></a>
+
+## StoreReadinessMissingPrices
+
+<GraphQLDoc
+  type="type"
+  typeName="StoreReadinessMissingPrices"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`"""The listed variants without a catalog price in one Market. storeReadinessMissingPrices lists them."""
+type StoreReadinessMissingPrices {
+  storeId: ID!
+  marketId: ID!
+  marketCode: String!
+  currencyCode: CurrencyCode!
+  """How many listed variants have no catalog price in the Market."""
+  totalItems: Int!
 }`}
 </GraphQLDoc>
 

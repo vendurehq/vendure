@@ -45,9 +45,19 @@ interface PurchasableStatusProps {
 
 
 </div>
-## PurchasableStatus
+## useNotPurchasableReasonLabels
 
 <GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/purchasable-status.tsx" sourceLine="44" packageName="@vendure/dashboard" since="4.0.0" />
+
+The short, translated label of each [NotPurchasableReason](/reference/dashboard/components/purchasable-status#notpurchasablereason), as the badge of
+[PurchasableStatus](/reference/dashboard/components/purchasable-status#purchasablestatus) shows it.
+
+```ts title="Signature"
+function useNotPurchasableReasonLabels(): Record<NotPurchasableReason, string>
+```
+## PurchasableStatus
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/purchasable-status.tsx" sourceLine="66" packageName="@vendure/dashboard" since="4.0.0" />
 
 Shows whether a ProductVariant can be bought in the active Store, Market and SalesChannel: a
 badge with "Purchasable" or the reason it is not, and one line which explains the reason.
