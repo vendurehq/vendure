@@ -1370,7 +1370,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-16T23:01:24Z"
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -1744,7 +1744,7 @@
                   "title": "LockRowOptions",
                   "slug": "lock-row-options",
                   "file": "docs/reference/typescript-api/data-access/lock-row-options.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "Pool Scope",
@@ -1768,7 +1768,7 @@
                   "title": "TransactionalConnection",
                   "slug": "transactional-connection",
                   "file": "docs/reference/typescript-api/data-access/transactional-connection.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "TypeOrmFindOptions",
@@ -4631,10 +4631,16 @@
                   "lastModified": "2026-12-12T23:46:50+01:00"
                 },
                 {
+                  "title": "PriceListEntryCustomFieldsValidator",
+                  "slug": "price-list-entry-custom-fields-validator",
+                  "file": "docs/reference/typescript-api/services/price-list-entry-custom-fields-validator.mdx",
+                  "lastModified": "2026-12-17T00:05:58Z"
+                },
+                {
                   "title": "PriceListService",
                   "slug": "price-list-service",
                   "file": "docs/reference/typescript-api/services/price-list-service.mdx",
-                  "lastModified": "2026-12-10T17:17:28+01:00"
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "ProductOptionGroupService",
@@ -4707,6 +4713,12 @@
                   "slug": "sales-channel-service",
                   "file": "docs/reference/typescript-api/services/sales-channel-service.mdx",
                   "lastModified": "2026-12-12T23:46:50+01:00"
+                },
+                {
+                  "title": "SavedPriceListEntryChanges",
+                  "slug": "saved-price-list-entry-changes",
+                  "file": "docs/reference/typescript-api/services/saved-price-list-entry-changes.mdx",
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "SearchService",
@@ -4827,6 +4839,12 @@
                   "slug": "user-service",
                   "file": "docs/reference/typescript-api/services/user-service.mdx",
                   "lastModified": "2026-12-12T23:46:50+01:00"
+                },
+                {
+                  "title": "ValidatedPriceListEntryChanges",
+                  "slug": "validated-price-list-entry-changes",
+                  "file": "docs/reference/typescript-api/services/validated-price-list-entry-changes.mdx",
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "ZoneService",
@@ -5908,31 +5926,31 @@
                   "title": "Enums",
                   "slug": "enums",
                   "file": "docs/reference/graphql-api/admin/enums.mdx",
-                  "lastModified": "2026-12-16T23:01:24Z"
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/admin/input-types.mdx",
-                  "lastModified": "2026-12-16T23:01:24Z"
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "Mutations",
                   "slug": "mutations",
                   "file": "docs/reference/graphql-api/admin/mutations.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "Queries",
                   "slug": "queries",
                   "file": "docs/reference/graphql-api/admin/queries.mdx",
-                  "lastModified": "2026-12-16T23:01:24Z"
+                  "lastModified": "2026-12-17T00:05:58Z"
                 },
                 {
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-16T23:01:24Z"
+                  "lastModified": "2026-12-17T00:05:58Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
