@@ -51,7 +51,7 @@ function cell(list: VariantPriceList, variantId: string): DraftCell {
     return {
         key: cellKey(list.id, variantId),
         list,
-        variant: { id: variantId, name: `Variant ${variantId}` },
+        variant: { id: variantId, name: `Variant ${variantId}`, storeIds: [] },
         minQuantity: 1,
         read: stored,
     };
