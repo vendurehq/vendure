@@ -214,6 +214,22 @@ test.describe('price lists', () => {
         await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toHaveCount(1);
     });
 
+    // OSS-2003 — the variants of a list open in the price editor, next to the Store's base prices
+    test('opens the variants of the list in the price editor', async ({ page }) => {
+        await page.goto(`/price-lists/${priceListId}`);
+        await entriesTable(page).getByRole('link', { name: 'Edit prices' }).click();
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
+        const grid = page.getByRole('grid', { name: 'Prices' });
+        const headers = grid.getByRole('columnheader');
+        await expect(headers.nth(1)).toContainText('E2E contract');
+        await expect(headers.nth(2)).toContainText('EUR');
+        const row = grid.getByRole('row').filter({ hasText: 'Laptop' });
+        await expect(row).toHaveCount(1);
+        // The list's only entry starts at quantity 10
+        await expect(row.getByRole('gridcell').nth(0)).toContainText('Not set');
+        await expect(row.getByRole('gridcell').nth(1)).toContainText('1,234.56');
+    });
+
     test('duplicates the list in another currency', async ({ page }) => {
         await page.goto(`/price-lists/${priceListId}`);
         const duplicate = page.getByTestId('duplicate-price-list');
