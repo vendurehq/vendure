@@ -306,11 +306,6 @@ msgstr "賣家"
 msgid "Options"
 msgstr "選項"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Growth"
-msgstr ""
-
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Loading top products…"
 msgstr "正在載入熱銷商品…"
@@ -665,6 +660,7 @@ msgstr "無法載入庫存水準"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "城市"
 
@@ -678,10 +674,6 @@ msgstr "管理員"
 #~ msgid "Gross price: <0/>"
 #~ msgstr "總價：<0/>"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Start free trial"
-msgstr ""
-
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 msgid "Go to next page"
@@ -694,6 +686,10 @@ msgstr "移除連結"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "此欄位為唯讀"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -765,10 +761,6 @@ msgstr "建立 {enabledCount} 個變體"
 msgid "Payment #{0} transitioned to {1}"
 msgstr "付款 #{0} 已轉換到 {1}"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for collections with Vendure Platform: {names}} other {# more for collections with Vendure Platform: {names}}}"
-msgstr ""
-
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 msgid "Error loading customer history: {0}"
@@ -826,10 +818,6 @@ msgstr "移動集合"
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Roles"
 msgstr "角色"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "More with Vendure Platform"
-msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
@@ -1171,6 +1159,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "建立商品失敗"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1539,10 +1531,6 @@ msgstr "找不到結果"
 msgid "Set a shipping address and select a shipping method"
 msgstr "設定收貨地址並選擇配送方式"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for products with Vendure Platform: {names}} other {# more for products with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
 msgstr "關閉"
@@ -1611,18 +1599,25 @@ msgstr "透過模擬新訂單來測試您的配送方式。"
 msgid "No items selected"
 msgstr "未選取項目"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr "，已選取 {0} 項"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Scale"
-#~ msgstr ""
-
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "找不到國家"
+
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+msgid "Toggle sidebar"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1873,10 +1868,6 @@ msgstr "之前"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set customer for order: {0}"
 msgstr "為訂單設定客戶失敗：{0}"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for roles with Vendure Platform: {names}} other {# more for roles with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Size"
@@ -2292,10 +2283,6 @@ msgstr "無屬性值"
 msgid "A reason for the refund is required"
 msgstr "需要提供退款原因"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "More with Platform"
-msgstr ""
-
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Could not remove option group"
 msgstr "無法移除選項群組"
@@ -2369,10 +2356,6 @@ msgstr "付款方式"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Destination"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Or add it to this project:"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2463,10 +2446,6 @@ msgstr "從區域移除"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select from globally available languages for this channel"
 msgstr "從此通路的全域可用語言中選取"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for customers with Vendure Platform: {names}} other {# more for customers with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
@@ -3267,10 +3246,6 @@ msgstr "新增稅務類別"
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "目前通路無可用庫存位置"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Enterprise"
-#~ msgstr ""
-
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
 msgstr "已成功建立通路"
@@ -3495,12 +3470,6 @@ msgstr "新增客戶"
 msgid "Image"
 msgstr "圖片"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Upgrade to {tierLabel}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully created administrator"
 msgstr "成功建立管理員"
@@ -3704,10 +3673,6 @@ msgstr "昨天"
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "確定要從此區域移除 {0} {1} 嗎？"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Growth"
-#~ msgstr ""
-
 #. placeholder {0}: addedSurcharges.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} surcharge(s)"
@@ -3749,7 +3714,6 @@ msgstr "未選取標籤"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
 msgid "Back"
 msgstr "返回"
 
@@ -3816,6 +3780,10 @@ msgstr "儲存變更"
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search products..."
 msgstr "搜尋商品..."
+
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
@@ -4004,6 +3972,10 @@ msgstr "簡單產品"
 msgid "Job Queue"
 msgstr "工作佇列"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
 msgstr "請在關閉前確認您已儲存 API Key。"
@@ -4086,6 +4058,10 @@ msgstr "管理全域檢視"
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "處理中..."
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
@@ -4199,11 +4175,6 @@ msgstr ""
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Scale"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -4685,10 +4656,6 @@ msgstr "{0, plural, other {無法刪除 {2} 個庫存地點}}"
 msgid "Unsaved view"
 msgstr "未儲存的檢視"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Talk to sales"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{rejected, plural, one {{0}} other {{1}}}"
 #~ msgstr ""
@@ -4835,6 +4802,10 @@ msgstr "沒有符合目前篩選條件的項目。請嘗試清除篩選條件以
 msgid "Filter variants..."
 msgstr "篩選變體..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "新增另一種貨幣的價格"
@@ -4864,6 +4835,10 @@ msgstr "標題 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "更新庫存位置失敗"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -5320,10 +5295,6 @@ msgstr "超級管理員"
 #~ msgid "Some resources are down"
 #~ msgstr "部分資源已關閉"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more with Vendure Platform: {names}} other {# more with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from left"
 msgstr "從左側調整圖片大小"
@@ -5496,10 +5467,6 @@ msgstr "排程模式"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
 msgstr "付款失敗"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for orders with Vendure Platform: {names}} other {# more for orders with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Add channel"
@@ -5968,10 +5935,6 @@ msgstr "取消修改"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
 msgstr "對表格套用篩選器，然後按一下「儲存檢視」開始。"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Starter"
-#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Link URL"
@@ -6500,6 +6463,10 @@ msgstr "權杖"
 msgid "Fulfilling..."
 msgstr "正在履行..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "搜尋集合..."
@@ -6521,11 +6488,6 @@ msgstr "{0} 的預覽"
 msgid "Successfully updated seller"
 msgstr "已成功更新賣家"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "{tierLabel} plan"
-msgstr ""
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Failed to transition order to state"
 msgstr "將訂單轉換到狀態失敗"
@@ -6534,11 +6496,6 @@ msgstr "將訂單轉換到狀態失敗"
 #: src/lib/components/shared/history-timeline/history-timeline-with-grouping.tsx
 msgid "Show all ({0})"
 msgstr "顯示全部 ({0})"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Starter"
-msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Failed to create tax rate"
@@ -6574,6 +6531,10 @@ msgstr "輸入後按 Enter 或逗號新增..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "編輯備註"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "找不到資源。請嘗試調整篩選條件。"
@@ -6996,11 +6957,6 @@ msgstr "選擇資源"
 msgid "Email update verified"
 msgstr "電子郵件更新已驗證"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Enterprise"
-msgstr ""
-
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is between"
 msgstr "在之間"
@@ -7225,6 +7181,10 @@ msgstr "新增篩選器以預覽集合內容。"
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Subtotal"
 msgstr "小計"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
@@ -7625,6 +7585,7 @@ msgstr "底線"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 msgid "Close"
 msgstr "關閉"
 

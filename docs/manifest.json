@@ -662,7 +662,7 @@
           "title": "Deployment",
           "slug": "deployment",
           "file": "docs/guides/extending-the-dashboard/deployment/index.mdx",
-          "lastModified": "2026-10-22T09:05:51+02:00"
+          "lastModified": "2026-12-17T11:41:58+01:00"
         },
         {
           "title": "Tech Stack",
@@ -2184,7 +2184,7 @@
                   "title": "PlatformPromotion",
                   "slug": "platform-promotion",
                   "file": "docs/reference/typescript-api/extensions-api/platform-promotion.mdx",
-                  "lastModified": "2026-10-22T09:05:51+02:00"
+                  "lastModified": "2026-12-17T11:41:58+01:00"
                 }
               ],
               "lastModified": "2026-10-19T19:05:00Z"
@@ -4505,7 +4505,7 @@
                   "title": "ConfigurableOperationSentence",
                   "slug": "configurable-operation-sentence",
                   "file": "docs/reference/dashboard/components/configurable-operation-sentence.mdx",
-                  "lastModified": "2026-07-24T20:32:25+02:00"
+                  "lastModified": "2026-12-16T08:11:41Z"
                 },
                 {
                   "title": "CopyableText",
@@ -4611,7 +4611,7 @@
                   "title": "DefineDashboardExtension",
                   "slug": "define-dashboard-extension",
                   "file": "docs/reference/dashboard/extensions-api/define-dashboard-extension.mdx",
-                  "lastModified": "2026-10-22T08:19:54Z"
+                  "lastModified": "2026-12-17T11:41:58+01:00"
                 },
                 {
                   "title": "DetailForms",
@@ -4654,12 +4654,6 @@
                   "slug": "page-blocks",
                   "file": "docs/reference/dashboard/extensions-api/page-blocks.mdx",
                   "lastModified": "2026-07-29T16:21:34+02:00"
-                },
-                {
-                  "title": "PlatformPromotion",
-                  "slug": "platform-promotion",
-                  "file": "docs/reference/dashboard/extensions-api/platform-promotion.mdx",
-                  "lastModified": "2026-10-22T09:05:51+02:00"
                 },
                 {
                   "title": "RefundDestinations",
@@ -4715,7 +4709,7 @@
                   "title": "DateTimeInput",
                   "slug": "date-time-input",
                   "file": "docs/reference/dashboard/form-components/date-time-input.mdx",
-                  "lastModified": "2026-07-15T13:23:53+02:00"
+                  "lastModified": "2026-12-16T08:11:41Z"
                 },
                 {
                   "title": "FormFieldWrapper",
@@ -4931,25 +4925,25 @@
                   "title": "Page",
                   "slug": "page",
                   "file": "docs/reference/dashboard/page-layout/page.mdx",
-                  "lastModified": "2026-10-22T08:19:54Z"
+                  "lastModified": "2026-12-17T11:41:58+01:00"
                 },
                 {
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
                   "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
-                  "lastModified": "2026-12-04T15:53:02Z"
+                  "lastModified": "2026-12-17T11:41:58+01:00"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-12-04T15:53:02Z"
+                  "lastModified": "2026-12-17T11:41:58+01:00"
                 },
                 {
                   "title": "PageTitle",
                   "slug": "page-title",
                   "file": "docs/reference/dashboard/page-layout/page-title.mdx",
-                  "lastModified": "2026-12-04T15:53:02Z"
+                  "lastModified": "2026-12-17T11:41:58+01:00"
                 },
                 {
                   "title": "UsePageBlock",
@@ -4958,7 +4952,7 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 }
               ],
-              "lastModified": "2026-12-04T15:53:02Z"
+              "lastModified": "2026-12-17T11:41:58+01:00"
             },
             {
               "title": "Vite Plugin",
@@ -4969,7 +4963,7 @@
                   "title": "VendureDashboardPlugin",
                   "slug": "vendure-dashboard-plugin",
                   "file": "docs/reference/dashboard/vite-plugin/vendure-dashboard-plugin.mdx",
-                  "lastModified": "2026-11-12T14:28:48+01:00"
+                  "lastModified": "2026-12-17T11:41:58+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"

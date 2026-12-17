@@ -290,11 +290,6 @@ msgstr "Vânzători"
 msgid "Options"
 msgstr "Opțiuni"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Growth"
-msgstr ""
-
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Loading top products…"
 msgstr "Se încarcă cele mai vândute produse…"
@@ -637,6 +632,7 @@ msgstr "Nu s-au putut încărca nivelurile de stoc"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "Oraș"
 
@@ -650,10 +646,6 @@ msgstr "Administratori"
 #~ msgid "Gross price: <0/>"
 #~ msgstr "Preț brut: <0/>"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Start free trial"
-msgstr ""
-
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 msgid "Go to next page"
@@ -666,6 +658,10 @@ msgstr "Elimină link"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "Acest câmp este doar în citire"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -737,10 +733,6 @@ msgstr "Creează {enabledCount} variante"
 msgid "Payment #{0} transitioned to {1}"
 msgstr "Plata #{0} a trecut la {1}"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for collections with Vendure Platform: {names}} other {# more for collections with Vendure Platform: {names}}}"
-msgstr ""
-
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 msgid "Error loading customer history: {0}"
@@ -798,10 +790,6 @@ msgstr "Mută Colecții"
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Roles"
 msgstr "Roluri"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "More with Vendure Platform"
-msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
@@ -1143,6 +1131,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "Nu s-a putut crea produsul"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1503,10 +1495,6 @@ msgstr "Nu s-au găsit rezultate"
 msgid "Set a shipping address and select a shipping method"
 msgstr "Setează o adresă de livrare și selectează o metodă de livrare"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for products with Vendure Platform: {names}} other {# more for products with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
 msgstr "Oprit"
@@ -1575,18 +1563,25 @@ msgstr "Testați metodele de livrare simulând o comandă nouă."
 msgid "No items selected"
 msgstr "Nu sunt selectate elemente"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr ", {0} selectate"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Scale"
-#~ msgstr ""
-
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "Nu s-au găsit țări"
+
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+msgid "Toggle sidebar"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1825,10 +1820,6 @@ msgstr "înainte"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set customer for order: {0}"
 msgstr "Nu s-a putut seta clientul pentru comandă: {0}"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for roles with Vendure Platform: {names}} other {# more for roles with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Size"
@@ -2231,10 +2222,6 @@ msgstr "Fără valori atribut"
 msgid "A reason for the refund is required"
 msgstr "Este necesar un motiv pentru rambursare"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "More with Platform"
-msgstr ""
-
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Could not remove option group"
 msgstr "Nu s-a putut elimina grupul de opțiuni"
@@ -2302,10 +2289,6 @@ msgstr "Metodă de plată"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Destination"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Or add it to this project:"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2396,10 +2379,6 @@ msgstr "Elimină din zonă"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select from globally available languages for this channel"
 msgstr "Selectează din limbile disponibile global pentru acest canal"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for customers with Vendure Platform: {names}} other {# more for customers with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
@@ -3192,10 +3171,6 @@ msgstr "Nu poți muta o colecție în propriul descendent"
 msgid "New Tax Category"
 msgstr "Categorie de Taxă Nouă"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Enterprise"
-#~ msgstr ""
-
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
 msgstr "Canalul a fost creat cu succes"
@@ -3411,12 +3386,6 @@ msgstr "Client nou"
 msgid "Image"
 msgstr "Imagine"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Upgrade to {tierLabel}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully created administrator"
 msgstr "Administratorul a fost creat cu succes"
@@ -3616,10 +3585,6 @@ msgstr "Ieri"
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Ești sigur că vrei să elimini {0} {1} din această zonă?"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Growth"
-#~ msgstr ""
-
 #. placeholder {0}: addedSurcharges.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} surcharge(s)"
@@ -3661,7 +3626,6 @@ msgstr "Nu sunt selectate etichete"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
 msgid "Back"
 msgstr "Înapoi"
 
@@ -3724,6 +3688,10 @@ msgstr "Salvează modificările"
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search products..."
 msgstr "Caută produse..."
+
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
@@ -3912,6 +3880,10 @@ msgstr "Produs simplu"
 msgid "Job Queue"
 msgstr "Coadă de joburi"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
 msgstr "Confirmă că ai salvat cheia API înainte de a închide."
@@ -3994,6 +3966,10 @@ msgstr "Gestionează Vizualizări Globale"
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Se procesează..."
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
@@ -4107,11 +4083,6 @@ msgstr ""
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Scale"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -4578,10 +4549,6 @@ msgstr "{0, plural, one {Ștergerea a {1} locație de stoc a eșuat} few {Șterg
 msgid "Unsaved view"
 msgstr "Vizualizare nesalvată"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Talk to sales"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{rejected, plural, one {{0}} other {{1}}}"
 #~ msgstr ""
@@ -4724,6 +4691,10 @@ msgstr "Niciun element nu corespunde filtrelor actuale. Încearcă să le șterg
 msgid "Filter variants..."
 msgstr "Filtrează variantele..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Adaugă un preț în altă monedă"
@@ -4753,6 +4724,10 @@ msgstr "Heading 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "Nu s-a putut actualiza locația de stoc"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -5188,10 +5163,6 @@ msgstr "Etichete"
 msgid "Super Admin"
 msgstr "Super Administrator"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more with Vendure Platform: {names}} other {# more with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from left"
 msgstr "Redimensionează imaginea din stânga"
@@ -5364,10 +5335,6 @@ msgstr "Model de planificare"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
 msgstr "Plată eșuată"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for orders with Vendure Platform: {names}} other {# more for orders with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Add channel"
@@ -5816,10 +5783,6 @@ msgstr "Anulează modificarea"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
 msgstr "Aplică filtre la tabel și apasă \"Salvează vizualizare\" pentru a începe."
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Starter"
-#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Link URL"
@@ -6324,6 +6287,10 @@ msgstr "Token"
 msgid "Fulfilling..."
 msgstr "Se livrează..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "Caută colecții..."
@@ -6345,11 +6312,6 @@ msgstr "Previzualizare a {0}"
 msgid "Successfully updated seller"
 msgstr "Vânzătorul a fost actualizat cu succes"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "{tierLabel} plan"
-msgstr ""
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Failed to transition order to state"
 msgstr "Nu s-a putut schimba statusul comenzii"
@@ -6358,11 +6320,6 @@ msgstr "Nu s-a putut schimba statusul comenzii"
 #: src/lib/components/shared/history-timeline/history-timeline-with-grouping.tsx
 msgid "Show all ({0})"
 msgstr "Afișează toate ({0})"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Starter"
-msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Failed to create tax rate"
@@ -6398,6 +6355,10 @@ msgstr "Tastează și apasă Enter sau virgulă pentru a adăuga..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Editează nota"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #~ msgid "No assets found. Try adjusting your filters."
 #~ msgstr "Nu s-au găsit resurse. Încearcă să ajustezi filtrele."
@@ -6808,11 +6769,6 @@ msgstr "Selectează resurse"
 msgid "Email update verified"
 msgstr "Actualizare email verificată"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Enterprise"
-msgstr ""
-
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is between"
 msgstr "este între"
@@ -7029,6 +6985,10 @@ msgstr "Adaugă filtre pentru a previzualiza conținutul colecției."
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Subtotal"
 msgstr "Subtotal"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
@@ -7421,6 +7381,7 @@ msgstr "Subliniat"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 msgid "Close"
 msgstr "Închide"
 

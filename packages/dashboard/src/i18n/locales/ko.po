@@ -302,11 +302,6 @@ msgstr "판매자"
 msgid "Options"
 msgstr "옵션"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Growth"
-msgstr ""
-
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Loading top products…"
 msgstr ""
@@ -653,6 +648,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "도시"
 
@@ -666,10 +662,6 @@ msgstr "관리자"
 #~ msgid "Gross price: <0/>"
 #~ msgstr "총 가격: <0/>"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Start free trial"
-msgstr ""
-
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 msgid "Go to next page"
@@ -682,6 +674,10 @@ msgstr "링크 제거"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "이 필드는 읽기 전용입니다"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -753,10 +749,6 @@ msgstr "{enabledCount}개 변형 생성"
 msgid "Payment #{0} transitioned to {1}"
 msgstr "결제 #{0}이(가) {1}(으)로 전환되었습니다"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for collections with Vendure Platform: {names}} other {# more for collections with Vendure Platform: {names}}}"
-msgstr ""
-
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 msgid "Error loading customer history: {0}"
@@ -814,10 +806,6 @@ msgstr "컬렉션 이동"
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Roles"
 msgstr "역할"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "More with Vendure Platform"
-msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
@@ -1163,6 +1151,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "상품 생성 실패"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1531,10 +1523,6 @@ msgstr "결과를 찾을 수 없습니다"
 msgid "Set a shipping address and select a shipping method"
 msgstr "배송지 주소를 설정하고 배송 방법을 선택하세요"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for products with Vendure Platform: {names}} other {# more for products with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
 msgstr "끄기"
@@ -1603,18 +1591,25 @@ msgstr "새 주문을 시뮬레이션하여 배송 방법을 테스트하세요.
 msgid "No items selected"
 msgstr "선택한 항목 없음"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr ", {0}개 선택됨"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Scale"
-#~ msgstr ""
-
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "국가를 찾을 수 없습니다"
+
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+msgid "Toggle sidebar"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1865,10 +1860,6 @@ msgstr "이전"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set customer for order: {0}"
 msgstr "주문의 고객 설정 실패: {0}"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for roles with Vendure Platform: {names}} other {# more for roles with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Size"
@@ -2284,10 +2275,6 @@ msgstr "속성 값 없음"
 msgid "A reason for the refund is required"
 msgstr "환불 사유가 필요합니다"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "More with Platform"
-msgstr ""
-
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Could not remove option group"
 msgstr "옵션 그룹을 제거할 수 없습니다"
@@ -2355,10 +2342,6 @@ msgstr "결제 방법"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Destination"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Or add it to this project:"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2449,10 +2432,6 @@ msgstr "지역에서 제거"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select from globally available languages for this channel"
 msgstr "이 채널에서 전역적으로 사용 가능한 언어 중 선택"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for customers with Vendure Platform: {names}} other {# more for customers with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
@@ -3249,10 +3228,6 @@ msgstr "새 세금 카테고리"
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "현재 채널에 사용 가능한 재고 위치가 없습니다"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Enterprise"
-#~ msgstr ""
-
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
 msgstr "채널이 생성되었습니다"
@@ -3477,12 +3452,6 @@ msgstr "새 고객"
 msgid "Image"
 msgstr "이미지"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Upgrade to {tierLabel}"
-msgstr ""
-
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully created administrator"
 msgstr "관리자가 생성되었습니다"
@@ -3686,10 +3655,6 @@ msgstr "어제"
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "이 지역에서 {0}개 {1}을(를) 제거하시겠습니까?"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Growth"
-#~ msgstr ""
-
 #. placeholder {0}: addedSurcharges.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} surcharge(s)"
@@ -3731,7 +3696,6 @@ msgstr "선택한 태그 없음"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
 msgid "Back"
 msgstr "뒤로"
 
@@ -3797,6 +3761,10 @@ msgstr "변경사항 저장"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search products..."
+msgstr ""
+
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -3986,6 +3954,10 @@ msgstr "단순 상품"
 msgid "Job Queue"
 msgstr "작업 큐"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
 msgstr "닫기 전에 API 키를 저장했는지 확인하세요."
@@ -4064,6 +4036,10 @@ msgstr "전역 뷰 관리"
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "처리 중..."
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "123 Main St"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
@@ -4177,11 +4153,6 @@ msgstr ""
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
-msgstr ""
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Scale"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -4660,10 +4631,6 @@ msgstr "{0, plural, other {{2}개 재고 위치 삭제 실패}}"
 msgid "Unsaved view"
 msgstr ""
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "Talk to sales"
-msgstr ""
-
 #: src/lib/components/shared/assigned-channels.tsx
 msgid "Cannot remove from active channel"
 msgstr "활성 채널에서는 제거할 수 없습니다"
@@ -4802,6 +4769,10 @@ msgstr ""
 msgid "Filter variants..."
 msgstr "변형 필터링..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "다른 통화로 가격 추가"
@@ -4831,6 +4802,10 @@ msgstr "제목 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "재고 위치 업데이트 실패"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -5283,10 +5258,6 @@ msgstr "최고 관리자"
 #~ msgid "Some resources are down"
 #~ msgstr "일부 리소스가 다운되었습니다"
 
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more with Vendure Platform: {names}} other {# more with Vendure Platform: {names}}}"
-msgstr ""
-
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from left"
 msgstr ""
@@ -5459,10 +5430,6 @@ msgstr "일정 패턴"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
 msgstr "결제 실패"
-
-#: src/lib/components/platform-promotion/platform-promotion-page-card.tsx
-msgid "{count, plural, one {# more for orders with Vendure Platform: {names}} other {# more for orders with Vendure Platform: {names}}}"
-msgstr ""
 
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Add channel"
@@ -5923,10 +5890,6 @@ msgstr "수정 취소"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
 msgstr "테이블에 필터를 적용하고 \"뷰 저장\"을 클릭하여 시작하세요."
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#~ msgid "Starter"
-#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Link URL"
@@ -6435,6 +6398,10 @@ msgstr "토큰"
 msgid "Fulfilling..."
 msgstr "이행 중..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr ""
@@ -6456,11 +6423,6 @@ msgstr "{0} 미리보기"
 msgid "Successfully updated seller"
 msgstr "판매자가 업데이트되었습니다"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgid "{tierLabel} plan"
-msgstr ""
-
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Failed to transition order to state"
 msgstr "주문 상태 전환 실패"
@@ -6469,11 +6431,6 @@ msgstr "주문 상태 전환 실패"
 #: src/lib/components/shared/history-timeline/history-timeline-with-grouping.tsx
 msgid "Show all ({0})"
 msgstr "모두 표시 ({0})"
-
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Starter"
-msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Failed to create tax rate"
@@ -6509,6 +6466,10 @@ msgstr "입력한 후 Enter 또는 쉼표를 눌러 추가..."
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "메모 편집"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "John Doe"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "No assets found. Try adjusting your filters."
@@ -6924,11 +6885,6 @@ msgstr "에셋 선택"
 msgid "Email update verified"
 msgstr "이메일 업데이트가 확인되었습니다"
 
-#: src/lib/components/platform-promotion/platform-promo.tsx
-msgctxt "Vendure Platform plan name"
-msgid "Enterprise"
-msgstr ""
-
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is between"
 msgstr "사이"
@@ -7149,6 +7105,10 @@ msgstr "컬렉션 내용을 미리 보려면 필터를 추가하세요."
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Subtotal"
 msgstr "소계"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
@@ -7549,6 +7509,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 msgid "Close"
 msgstr "닫기"
 
