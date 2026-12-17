@@ -1090,6 +1090,7 @@ msgstr "By"
 msgid "Default billing"
 msgstr ""
 
+#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
@@ -3647,6 +3648,7 @@ msgstr "Ny skattekategori"
 msgid "Listings"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Choose a Store"
 msgstr "Velg en butikk"
@@ -4102,6 +4104,7 @@ msgstr "Notat lagt til"
 msgid "Select quantities to fulfill and configure the fulfillment handler"
 msgstr "Velg antall å oppfylle og konfigurer oppfyllelsesbehandleren"
 
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
@@ -4719,6 +4722,11 @@ msgstr "Nye forsøk"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.salesChannelId"
+msgstr "Salgskanal"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.seller"
 msgstr "Selger"
 
@@ -4761,6 +4769,11 @@ msgstr "Tilstand"
 #: src/i18n/common-strings.ts
 msgid "fieldName.stockLevels"
 msgstr "Lagernivåer"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.storeId"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5391,6 +5404,10 @@ msgstr "Vennligst velg en målsamling"
 msgid "Review the changes before applying them to the order."
 msgstr "Gjennomgå endringene før du bruker dem på bestillingen."
 
+#: src/app/routes/_authenticated/_orders/hooks/use-create-draft-order.ts
+msgid "Failed to create draft order"
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Redo"
@@ -5739,6 +5756,7 @@ msgstr "Slett global visning"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -6443,6 +6461,10 @@ msgstr "Enkelt produkt"
 msgid "Job Queue"
 msgstr "Jobbkø"
 
+#: src/app/routes/_authenticated/_orders/orders.tsx
+msgid "The draft order is created in this Store, with its products, prices and customers."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "More actions for {name}"
 msgstr "Flere handlinger for {name}"
@@ -6927,6 +6949,7 @@ msgid "Select a country"
 msgstr "Velg et land"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
@@ -7720,6 +7743,7 @@ msgstr "Ingen resultater funnet."
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx

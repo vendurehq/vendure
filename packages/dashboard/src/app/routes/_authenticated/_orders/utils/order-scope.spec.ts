@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { getOrderScope } from './order-scope.js';
+import {
+    getOrderListScope,
+    getOrderListStore,
+    getOrderScope,
+    validateOrderListSearch,
+} from './order-scope.js';
 
 // OSS-2005
 describe('getOrderScope', () => {
@@ -23,5 +28,28 @@ describe('getOrderScope', () => {
     it('is the Store the order was read in for an order without a Store', () => {
         expect(getOrderScope({ storeId: null }, '3')).toEqual({ kind: 'STORE', storeId: '3' });
         expect(getOrderScope({ storeId: null }, undefined)).toBeUndefined();
+    });
+});
+
+describe('the Store of the order list', () => {
+    it('keeps the other search params', () => {
+        expect(validateOrderListSearch({ store: 2, page: 3, sort: 'code' })).toEqual({
+            store: '2',
+            page: 3,
+            sort: 'code',
+        });
+        expect(validateOrderListSearch({ store: '', page: 3 })).toEqual({ page: 3 });
+    });
+
+    it('is a Store, every Store for `all`, or the Dashboard scope without one', () => {
+        expect(getOrderListScope('2')).toEqual({ kind: 'STORE', storeId: '2' });
+        expect(getOrderListScope('all')).toEqual({ kind: 'GLOBAL' });
+        expect(getOrderListScope(undefined)).toBeUndefined();
+    });
+
+    it('goes back to the search param from the scope picked', () => {
+        expect(getOrderListStore({ kind: 'STORE', storeId: '2', marketCode: 'eu' })).toBe('2');
+        expect(getOrderListStore({ kind: 'GLOBAL' })).toBe('all');
+        expect(getOrderListStore({ kind: 'SELLER', sellerId: '4' })).toBeUndefined();
     });
 });

@@ -27,6 +27,12 @@ export const orderListDocument = graphql(`
                 total
                 totalWithTax
                 currencyCode
+                storeId
+                market {
+                    id
+                    code
+                }
+                salesChannelId
                 sellerId
                 seller {
                     id
@@ -428,6 +434,17 @@ export const createDraftOrderDocument = graphql(`
     mutation CreateDraftOrder {
         createDraftOrder {
             id
+            storeId
+        }
+    }
+`);
+
+/** The code of a SalesChannel, which names it in the order list */
+export const orderSalesChannelDocument = graphql(`
+    query GetOrderSalesChannel($id: ID!) {
+        salesChannel(id: $id) {
+            id
+            code
         }
     }
 `);
