@@ -775,7 +775,6 @@ msgstr "Neverificat: verificarea a eșuat"
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
-#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -3478,6 +3477,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to unset billing address for order: {0}"
 msgstr "Nu s-a putut elimina adresa de facturare a comenzii: {0}"
+
+#: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
+msgid "Only an administrator of all Stores can manage customer pools."
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
@@ -6523,7 +6526,6 @@ msgstr "Taxă"
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
-#: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Nu s-a putut modifica comanda"
 
@@ -7332,14 +7334,10 @@ msgstr ""
 msgid "Other prices in this Market"
 msgstr "Alte prețuri pe această piață"
 
-#: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/common/owner/new-entity-owner-scope.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
-#: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
-#: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
-#: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Owner"
@@ -7784,6 +7782,7 @@ msgid "No results found."
 msgstr "Nu s-au găsit rezultate."
 
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
@@ -8440,6 +8439,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "List in Store…"
+msgstr ""
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "The customer joins the customer pool of this Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
@@ -12485,8 +12488,8 @@ msgid "This variant has no prices in any price list."
 msgstr ""
 
 #: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
-msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
-msgstr ""
+#~ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
