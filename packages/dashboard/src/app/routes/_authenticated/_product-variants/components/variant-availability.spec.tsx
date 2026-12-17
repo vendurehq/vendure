@@ -304,6 +304,45 @@ describe('VariantAvailability', () => {
         expect(row('availability-row-europe-france').dataset.outcome).toBe('purchasable');
     });
 
+    // NGL-2: a check that was running when the save landed may have read the variant before it
+    it('checks a Store again when a save lands while its check is still running', async () => {
+        const answer = query.getMockImplementation()!;
+        let answerFromBeforeTheSave: (value: unknown) => void = () => {};
+        let previews = 0;
+        query.mockImplementation((document: unknown, variables: Record<string, any>) => {
+            if (
+                document !== variantAvailabilityPreviewDocument ||
+                variables.input.selections[0].storeId !== 'eu'
+            ) {
+                return answer(document, variables);
+            }
+            previews++;
+            if (previews === 1) {
+                return new Promise(resolve => {
+                    answerFromBeforeTheSave = resolve;
+                });
+            }
+            return Promise.resolve({
+                previewBuyerPrices: [
+                    preview('fr', { status: 'UNAVAILABLE', isPurchasable: false, reason: 'MARKET_EXCLUDED' }),
+                ],
+            });
+        });
+        await render();
+        await waitFor(() => expect(previews).toBe(1));
+        await render({ revision: 1 });
+        await waitFor(() =>
+            expect(row('availability-row-europe-france').dataset.outcome).toBe('MARKET_EXCLUDED'),
+        );
+        await act(async () => {
+            answerFromBeforeTheSave({
+                previewBuyerPrices: [preview('fr', { status: 'PRICED', isPurchasable: true })],
+            });
+        });
+        expect(previews).toBe(2);
+        expect(row('availability-row-europe-france').dataset.outcome).toBe('MARKET_EXCLUDED');
+    });
+
     // NGL-1: a sales channel past the loaded page may sell into the Market
     it('does not claim that no sales channel sells into a Market when it loaded only some', async () => {
         const answer = query.getMockImplementation()!;

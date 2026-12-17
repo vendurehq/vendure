@@ -147,7 +147,9 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
     const toCheck = storesToCheck(items, opened);
     const listed = items.filter(item => item.status !== 'NOT_LISTED');
     // A save checks every Store again, and the answers stay on screen until the new ones arrive.
-    // A check that is still running is not started a second time.
+    // A check that is still running starts over, since it may have read the variant before the
+    // save. That costs a second request, which is better than a wrong answer. The check is
+    // cancelled first, because a refetch joins a running first check instead of restarting it.
     const queryClient = useQueryClient();
     const revisionHash = hashKey([revision]);
     const checkedRevision = useRef(revisionHash);
@@ -156,10 +158,10 @@ export function useVariantAvailability(productVariantId: string | undefined, rev
             return;
         }
         checkedRevision.current = revisionHash;
-        void queryClient.invalidateQueries(
-            { queryKey: [...variantAvailabilityQueryKey(productVariantId), 'check'] },
-            { cancelRefetch: false },
-        );
+        const checksKey = [...variantAvailabilityQueryKey(productVariantId), 'check'];
+        void queryClient
+            .cancelQueries({ queryKey: checksKey })
+            .then(() => queryClient.invalidateQueries({ queryKey: checksKey }));
     }, [queryClient, revisionHash, productVariantId]);
     const checks = useQueries({
         queries: listed.map(item => ({
