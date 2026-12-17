@@ -2445,4 +2445,58 @@ test.describe('the Store whose prices the variants show', () => {
             await fixtures.cleanUp();
         }
     });
+
+    // OSS-2005 — the Store picker of the variant page sets the Store of its prices, stock and Stores block
+    test('runs the variant page in the Store picked, while the Dashboard stays on All Stores', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `variant-page-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const productName = `Variant Page Jug ${suffix}`;
+            const { variantId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                await page.goto(`/product-variants/${variantId}`);
+                const stores = page.getByTestId('variant-stores-block');
+                // All Stores lists every Store, and has no Store to inherit the stock settings from
+                await expect(stores.getByTestId('store-listing-row-default-store')).toBeVisible({
+                    timeout: 15_000,
+                });
+                const trackInventory = page.locator('#field-trackInventory');
+                await expect(trackInventory).toHaveText('Inherit from Store');
+
+                const detailRequest = page.waitForRequest(
+                    request =>
+                        request.url().includes('/admin-api') &&
+                        (request.postData() ?? '').includes('productVariant(') &&
+                        request.headers()['vendure-store'] === storeId,
+                );
+                const picker = page.getByTestId('store-picker');
+                await expect(picker).toContainText('Store');
+                await pickStore(page, picker, storeCode);
+                await detailRequest;
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(picker).toContainText(storeCode);
+                // The Stores block and the stock settings are those of the Store picked
+                await expect(stores.getByTestId(`store-listing-row-${storeCode}`)).toBeVisible({
+                    timeout: 15_000,
+                });
+                await expect(stores.getByTestId('store-listing-row-default-store')).toHaveCount(0);
+                await expect(trackInventory).toContainText('Inherit from Store (');
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-9-variant-page-store');
+
+                // A reload keeps the Store of the link
+                await page.reload();
+                await expect(page.getByTestId('store-picker')).toContainText(storeCode, { timeout: 15_000 });
+                await expect(stores.getByTestId('store-listing-row-default-store')).toHaveCount(0);
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
 });
