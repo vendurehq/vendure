@@ -148,6 +148,10 @@ msgstr "Nessun canale consente questo mercato"
 msgid "Add products to create a test order"
 msgstr "Aggiungi prodotti per creare un ordine di prova"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Percentage"
+msgstr "Percentuale"
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create address"
 msgstr "Impossibile creare indirizzo"
@@ -325,6 +329,8 @@ msgstr "Tipo"
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: group.name
+#. placeholder {0}: variant.name
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
@@ -497,6 +503,10 @@ msgstr "Dimensione del file"
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{before} becomes {after}"
+msgstr "{before} diventa {after}"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -1818,6 +1828,11 @@ msgstr "Il prezzo del mercato mantiene la priorità {MARKET_PRICE_PRIORITY}. Per
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Adjust prices"
+msgstr "Modifica prezzi"
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
 msgstr ""
@@ -2180,6 +2195,7 @@ msgstr ""
 #~ msgid "Failed to cancel order items"
 #~ msgstr "Impossibile annullare gli articoli dell'ordine"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Too many decimals"
 msgstr "Troppi decimali"
@@ -2845,6 +2861,10 @@ msgstr "{productCount, plural, one {Questo gruppo di opzioni è utilizzato da un
 msgid "My Saved Views"
 msgstr "Le mie viste salvate"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by an amount"
+msgstr "Aumenta di un importo"
+
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "New Customer Pool"
 msgstr ""
@@ -3449,6 +3469,7 @@ msgstr "Cerca listini…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -4977,6 +4998,7 @@ msgid "Select order"
 msgstr "Seleziona ordine"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "No prices changed"
 msgstr "Nessun prezzo modificato"
 
@@ -5391,6 +5413,7 @@ msgstr "Copia"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Amount"
 msgstr "Importo"
 
@@ -5989,6 +6012,10 @@ msgstr ""
 msgid "Add customer"
 msgstr "Aggiungi cliente"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{changed, plural, one {Adjusted # price} other {Adjusted # prices}}"
+msgstr "{changed, plural, one {# prezzo modificato} many {# prezzi modificati} other {# prezzi modificati}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
@@ -6543,6 +6570,10 @@ msgstr "Tutti i mercati"
 msgid "This server cannot check the store setup."
 msgstr "Questo server non può controllare la configurazione del negozio."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Type a number, such as 5 or 2.5."
+msgstr "Inserisci un numero, ad esempio 5 o 2,5."
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully created seller"
 msgstr "Venditore creato con successo"
@@ -6736,6 +6767,10 @@ msgstr "Totale ordini"
 msgid "No eligible shipping methods found for this order."
 msgstr "Nessun metodo di spedizione idoneo trovato per questo ordine."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
+msgstr "{tooLarge, plural, one {# prezzo sarebbe troppo alto} many {# prezzi sarebbero troppo alti} other {# prezzi sarebbero troppo alti}}"
+
 #: src/app/routes/_authenticated/_products/components/product-options-table.tsx
 msgid "Add product option"
 msgstr "Aggiungi opzione prodotto"
@@ -6875,6 +6910,10 @@ msgstr ""
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "An amount needs prices in one currency. These are in {currencyList}."
+msgstr "Un importo richiede prezzi in un’unica valuta. Questi sono in {currencyList}."
+
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
@@ -6951,6 +6990,10 @@ msgstr ""
 
 #~ msgid "e.g. Size"
 #~ msgstr "es. Taglia"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
+msgstr "{belowZero, plural, one {# prezzo scenderebbe sotto zero} many {# prezzi scenderebbero sotto zero} other {# prezzi scenderebbero sotto zero}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "{hidden} more destinations are not estimated."
@@ -7405,6 +7448,10 @@ msgstr "Non è stato possibile salvare un altro prezzo di questo salvataggio."
 msgid "Your image is cropped to fit wherever it appears."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Only fixed prices change."
+msgstr "Cambiano solo i prezzi fissi."
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
@@ -7735,6 +7782,10 @@ msgstr "{entityIdsLength, plural, one {Impossibile aggiornare i valori attributo
 msgid "No items match your current filters. Try clearing them to see more."
 msgstr "Nessun elemento corrisponde ai filtri attuali. Prova a rimuoverli per vedere più risultati."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by an amount"
+msgstr "Riduci di un importo"
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Filter variants..."
 msgstr "Filtra varianti..."
@@ -7985,6 +8036,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "Questa settimana"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Change"
+msgstr "Modifica"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Other Stores"
@@ -8669,6 +8724,10 @@ msgstr ""
 msgid "Reset selection"
 msgstr "Reimposta selezione"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by a percentage"
+msgstr "Riduci di una percentuale"
+
 #: src/app/routes/_authenticated/_orders/components/order-address.tsx
 msgid "No address"
 msgstr "Nessun indirizzo"
@@ -8887,6 +8946,10 @@ msgstr "Regioni"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
 msgstr "Trascina i file qui per caricarli"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by a percentage"
+msgstr "Aumenta di una percentuale"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
@@ -9972,6 +10035,10 @@ msgstr "Impossibile caricare il prezzo del mercato di questa variante"
 #~ msgid "Failed to cancel {rejected} jobs"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{count, plural, one {Adjust # price} other {Adjust # prices}}"
+msgstr "{count, plural, one {Modifica # prezzo} many {Modifica # prezzi} other {Modifica # prezzi}}"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to convert global view to personal view"
 msgstr "Impossibile convertire vista globale in vista personale"
@@ -10527,6 +10594,10 @@ msgstr "Binario"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Successfully updated option group"
 msgstr "Gruppo di opzioni aggiornato con successo"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Check the variants whose prices you want to adjust."
+msgstr "Seleziona le varianti di cui vuoi modificare i prezzi."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "The discounts the order was paid with were kept"
@@ -11458,6 +11529,10 @@ msgstr "Visualizza processo ordine"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate view"
 msgstr "Impossibile duplicare vista"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{skipped, plural, one {# selected cell is skipped: it is empty, inherited, read-only or a discount.} other {# selected cells are skipped: they are empty, inherited, read-only or discounts.}}"
+msgstr "{skipped, plural, one {# cella selezionata viene saltata: è vuota, ereditata, di sola lettura o uno sconto.} many {# celle selezionate vengono saltate: sono vuote, ereditate, di sola lettura o sconti.} other {# celle selezionate vengono saltate: sono vuote, ereditate, di sola lettura o sconti.}}"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default shipping address"

@@ -148,6 +148,10 @@ msgstr "Hech bir kanal bu bozorga ruxsat bermaydi"
 msgid "Add products to create a test order"
 msgstr "Test buyurtma uchun mahsulot qo'shing"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Percentage"
+msgstr "Foiz"
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create address"
 msgstr "Manzil yaratib bo'lmadi"
@@ -322,6 +326,8 @@ msgstr "Turi"
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: group.name
+#. placeholder {0}: variant.name
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
@@ -488,6 +494,10 @@ msgstr "Fayl hajmi"
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{before} becomes {after}"
+msgstr "{before} → {after} bo‘ladi"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -1800,6 +1810,11 @@ msgstr "Bozor narxi {MARKET_PRICE_PRIORITY} ustuvorligini saqlab qoladi. Qaysi n
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Adjust prices"
+msgstr "Narxlarni moslash"
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
 msgstr ""
@@ -2162,6 +2177,7 @@ msgstr ""
 #~ msgid "Failed to cancel order items"
 #~ msgstr "Buyurtma elementlarini bekor qilib bo'lmadi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Too many decimals"
 msgstr "Kasr xonalari juda ko‘p"
@@ -2815,6 +2831,10 @@ msgstr "{productCount, plural, one {Ushbu optsiya guruhidan yana bitta mahsulot 
 msgid "My Saved Views"
 msgstr "Saqlangan ko'rinishlarim"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by an amount"
+msgstr "Summaga oshirish"
+
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "New Customer Pool"
 msgstr ""
@@ -3413,6 +3433,7 @@ msgstr "Narxlar ro‘yxatini qidirish…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -4928,6 +4949,7 @@ msgid "Select order"
 msgstr "Buyurtmani tanlang"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "No prices changed"
 msgstr "Hech qanday narx oʻzgarmadi"
 
@@ -5329,6 +5351,7 @@ msgstr "Nusxalash"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Amount"
 msgstr "Miqdor"
 
@@ -5921,6 +5944,10 @@ msgstr ""
 msgid "Add customer"
 msgstr "Mijoz qoʻshish"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{changed, plural, one {Adjusted # price} other {Adjusted # prices}}"
+msgstr "{changed, plural, one {# ta narx moslandi} other {# ta narx moslandi}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
@@ -6475,6 +6502,10 @@ msgstr "Barcha bozorlar"
 msgid "This server cannot check the store setup."
 msgstr "Bu server do‘kon sozlamalarini tekshira olmaydi."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Type a number, such as 5 or 2.5."
+msgstr "Raqam kiriting, masalan 5 yoki 2,5."
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully created seller"
 msgstr "Sotuvchi yaratildi"
@@ -6668,6 +6699,10 @@ msgstr "Jami buyurtmalar"
 msgid "No eligible shipping methods found for this order."
 msgstr "Bu buyurtma uchun mos yetkazib berish usullari topilmadi."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
+msgstr "{tooLarge, plural, one {# ta narx juda katta bo‘ladi} other {# ta narx juda katta bo‘ladi}}"
+
 #: src/app/routes/_authenticated/_products/components/product-options-table.tsx
 msgid "Add product option"
 msgstr "Mahsulot tanlovini qo'shish"
@@ -6807,6 +6842,10 @@ msgstr "tugash"
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "An amount needs prices in one currency. These are in {currencyList}."
+msgstr "Summa uchun narxlar bitta valyutada boʻlishi kerak. Bular {currencyList} valyutalarida."
+
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
@@ -6880,6 +6919,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table.tsx
 msgid "Reorder row"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
+msgstr "{belowZero, plural, one {# ta narx noldan pastga tushadi} other {# ta narx noldan pastga tushadi}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "{hidden} more destinations are not estimated."
@@ -7328,6 +7371,10 @@ msgstr "Ushbu saqlashdagi boshqa narx saqlanmadi."
 msgid "Your image is cropped to fit wherever it appears."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Only fixed prices change."
+msgstr "Faqat qat’iy narxlar o‘zgaradi."
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
@@ -7655,6 +7702,10 @@ msgstr "{entityIdsLength, plural, one {# ta mahsulot uchun faset qiymatlarini ya
 msgid "No items match your current filters. Try clearing them to see more."
 msgstr "Joriy filtrlarga mos elementlar yo'q. Ko'proq ko'rish uchun ularni tozalab ko'ring."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by an amount"
+msgstr "Summaga kamaytirish"
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Filter variants..."
 msgstr "Variantlarni filtrlash..."
@@ -7905,6 +7956,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "Bu hafta"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Change"
+msgstr "O‘zgarish"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Other Stores"
@@ -8571,6 +8626,10 @@ msgstr ""
 msgid "Reset selection"
 msgstr "Tanlovni tiklash"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by a percentage"
+msgstr "Foizga kamaytirish"
+
 #: src/app/routes/_authenticated/_orders/components/order-address.tsx
 msgid "No address"
 msgstr "Manzil yo'q"
@@ -8786,6 +8845,10 @@ msgstr "Hududlar"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
 msgstr "Yuklash uchun fayllarni shu yerga tashlang"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by a percentage"
+msgstr "Foizga oshirish"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
@@ -9856,6 +9919,10 @@ msgstr "Bu variantning bozor narxini yuklab bo‘lmadi"
 #~ msgid "Failed to cancel {rejected} jobs"
 #~ msgstr "{rejected} ta vazifani bekor qilib bo'lmadi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{count, plural, one {Adjust # price} other {Adjust # prices}}"
+msgstr "{count, plural, one {# ta narxni moslash} other {# ta narxni moslash}}"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to convert global view to personal view"
 msgstr "Global ko'rinishni shaxsiyga aylantirib bo'lmadi"
@@ -10396,6 +10463,10 @@ msgstr "Ikkilik"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Successfully updated option group"
 msgstr "Optsiya guruhi muvaffaqiyatli yangilandi"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Check the variants whose prices you want to adjust."
+msgstr "Narxlarini moslamoqchi bo‘lgan variantlarni belgilang."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "The discounts the order was paid with were kept"
@@ -11318,6 +11389,10 @@ msgstr "Buyurtma jarayonini ko'rish"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate view"
 msgstr "Ko'rinishni nusxalash amalga oshmadi"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{skipped, plural, one {# selected cell is skipped: it is empty, inherited, read-only or a discount.} other {# selected cells are skipped: they are empty, inherited, read-only or discounts.}}"
+msgstr "{skipped, plural, one {Tanlangan # ta katak o‘tkazib yuboriladi: ular bo‘sh, meros olingan, faqat o‘qish uchun yoki chegirma.} other {Tanlangan # ta katak o‘tkazib yuboriladi: ular bo‘sh, meros olingan, faqat o‘qish uchun yoki chegirma.}}"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default shipping address"
