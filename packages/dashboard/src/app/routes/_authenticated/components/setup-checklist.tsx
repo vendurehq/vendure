@@ -7,6 +7,7 @@ import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -14,9 +15,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ActionNeeded, type ActionNeededItem } from '@vendure-io/ui/components/molecules/action-needed';
 import { CircleCheck } from 'lucide-react';
-import { type Ref, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 
 import { missingPricesLink } from '../_markets/utils/missing-prices.js';
+
+import { getFindingLink } from './home-store.js';
 
 export const storeReadinessDocument = graphql(`
     query StoreReadinessForSetupChecklist($storeIds: [ID!]) {
@@ -210,6 +213,18 @@ function findingKeys(findings: readonly Finding[]): string[] {
     });
 }
 
+/** The button of a finding, or none without a link: see {@link getFindingLink}. */
+function FindingButton({
+    link,
+    children,
+}: Readonly<{ link: ReturnType<typeof getFindingLink>; children: ReactNode }>) {
+    return link ? (
+        <Button variant="outline" size="sm" render={<Link to={link.to} search={link.search} />}>
+            {children}
+        </Button>
+    ) : undefined;
+}
+
 /**
  * @description
  * Lists what needs the administrator on the active Store, with a button to the page that fixes
@@ -218,8 +233,14 @@ function findingKeys(findings: readonly Finding[]): string[] {
  */
 export function SetupChecklist({
     state,
+    dashboardScope,
     ref,
-}: Readonly<{ state: SetupChecklistState; ref?: Ref<HTMLDivElement> }>) {
+}: Readonly<{
+    state: SetupChecklistState;
+    /** The Dashboard's scope, which the pages of the findings' buttons work in. */
+    dashboardScope: DashboardScope | undefined;
+    ref?: Ref<HTMLDivElement>;
+}>) {
     const { report, isPending, isError, storeId, storeCode } = state;
     const { i18n } = useLingui();
     const { hasPermissions } = usePermissions();
@@ -249,9 +270,15 @@ export function SetupChecklist({
                         </Button>
                     ) : undefined
                 ) : finding.dashboardUrl ? (
-                    <Button variant="outline" size="sm" render={<Link to={finding.dashboardUrl} />}>
+                    <FindingButton
+                        link={getFindingLink({
+                            dashboardUrl: finding.dashboardUrl,
+                            homeStoreId: storeId,
+                            dashboardScope,
+                        })}
+                    >
                         {i18n._(copy.action)}
-                    </Button>
+                    </FindingButton>
                 ) : undefined,
             };
         })

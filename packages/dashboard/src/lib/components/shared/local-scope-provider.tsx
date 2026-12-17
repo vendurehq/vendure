@@ -114,6 +114,9 @@ function scopeQueryOptions(
         queryKey: ['activeScope', getScopeKey(scope), isAuthenticated],
         queryFn: () => api.query(activeScopeDocument, {}, requestHeaders).then(result => result.activeScope),
         retry: false,
+        // The query client keeps the previous data by default. The Store and Market of the scope
+        // before would then show as those of the new one, which is no longer loading.
+        placeholderData: undefined,
     });
 }
 

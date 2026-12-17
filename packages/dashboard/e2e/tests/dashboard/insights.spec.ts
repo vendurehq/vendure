@@ -316,13 +316,15 @@ test.describe('Store of Home', () => {
     });
 
     /** Answers the setup check of each Store with a finding that names the Store. */
+    /** Answers the readiness check with a finding which names the Store of the request's header. */
     async function mockReadinessPerStore(page: Page) {
         await page.route('**/admin-api**', async route => {
-            const body = route.request().postDataJSON() as { query?: string; variables?: any } | null;
+            const body = route.request().postDataJSON() as { query?: string } | null;
             if (!body?.query?.includes('StoreReadinessForSetupChecklist')) {
                 return route.fallback();
             }
-            const [checkedStoreId] = body.variables.storeIds as string[];
+            // The server checks the Store of the header, whose permissions apply
+            const checkedStoreId = route.request().headers()['vendure-store'] ?? 'of no header';
             await route.fulfill({
                 status: 200,
                 contentType: 'application/json',

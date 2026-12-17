@@ -34,19 +34,45 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => {
     return { usePermissions: () => ({ hasPermissions }) };
 });
 
-// The admin of one Store: Home works in the Dashboard's Store and offers no Store select
-vi.mock('@/vdb/hooks/use-scope.js', () => {
-    const scope = {
-        scope: { kind: 'STORE', storeId: '1' },
-        stores: { items: [{ id: '1' }], isLoading: false },
-        coverage: { global: false, storeIds: ['1'], sellerIds: [] },
-        setScope: () => undefined,
-    };
-    return { useScope: () => scope };
+// The admin of one Store by default: Home works in the Dashboard's Store and offers no Store select
+const oneStoreAdmin = () => ({
+    scope: { kind: 'STORE', storeId: '1' } as Record<string, unknown>,
+    stores: { items: [{ id: '1' }], totalItems: 1, isLoading: false },
+    coverage: { global: false, storeIds: ['1'], sellerIds: [] as string[] },
+    setScope: (next: unknown) => home.onScopeChange?.(next),
 });
+const home = vi.hoisted(() => ({
+    scope: undefined as unknown as Record<string, any>,
+    providerScope: 'no page rendered' as unknown,
+    local: undefined as { isCovered: boolean } | undefined,
+    // The page's setScope() calls it, as inside a LocalScopeProvider
+    onScopeChange: undefined as ((scope: unknown) => void) | undefined,
+}));
+home.scope = oneStoreAdmin();
+
+vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: () => home.scope }));
+vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: () => home.local }));
 
 vi.mock('@/vdb/components/shared/local-scope-provider.js', () => ({
-    LocalScopeProvider: ({ children }: { children: React.ReactNode }) => children,
+    LocalScopeProvider: ({
+        scope,
+        onScopeChange,
+        children,
+    }: {
+        scope?: unknown;
+        onScopeChange?: (scope: unknown) => void;
+        children: React.ReactNode;
+    }) => {
+        home.providerScope = scope;
+        home.onScopeChange = onScopeChange;
+        return children;
+    },
+}));
+
+vi.mock('../../../app/common/settings-store/store-picker.js', () => ({
+    StorePicker: ({ onChange }: { onChange: (storeId: string) => void }) => (
+        <button data-testid="store-picker" onClick={() => onChange('2')} />
+    ),
 }));
 
 vi.mock('@/vdb/hooks/use-insights-refresh.js', () => ({
@@ -291,5 +317,117 @@ describe('Insights page pending view while the setup check runs', () => {
         await render(false);
         await pass(1000);
         expect(isPendingShown()).toBe(false);
+    });
+});
+
+// OSS-2005 — Home shows one Store, which an administrator of several Stores picks on the page
+describe('Store of Home', () => {
+    let container: HTMLDivElement;
+    let root: Root;
+    let HomePage: React.ComponentType;
+    let navigate: ReturnType<typeof vi.fn>;
+    let Route: { useSearch: () => unknown; useNavigate: () => unknown };
+
+    const allStoresAdmin = (storeCount: number) => ({
+        scope: { kind: 'GLOBAL' },
+        stores: {
+            items: Array.from({ length: storeCount }, (_, i) => ({ id: String(i + 1) })),
+            totalItems: storeCount,
+            isLoading: false,
+        },
+        coverage: { global: true, storeIds: [], sellerIds: [] },
+        setScope: (next: unknown) => home.onScopeChange?.(next),
+    });
+
+    const render = async () => {
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={setupI18n({ locale: 'en', messages: { en: {} } })}>
+                    <HomePage />
+                </I18nProvider>,
+            );
+        });
+    };
+    const picker = () => container.querySelector<HTMLButtonElement>('[data-testid="store-picker"]');
+    /** The search the last navigation computes from `prev`. */
+    const nextSearch = (prev: Record<string, unknown>) => navigate.mock.lastCall?.[0].search(prev);
+
+    beforeAll(async () => {
+        HomePage = await loadDashboardPage();
+        ({ Route } = await import('../../../app/routes/_authenticated/index.js'));
+    }, 60_000);
+
+    beforeEach(() => {
+        navigate = vi.fn();
+        vi.spyOn(Route, 'useNavigate').mockReturnValue(navigate);
+        vi.spyOn(Route, 'useSearch').mockReturnValue({});
+        home.providerScope = 'no page rendered';
+        home.local = undefined;
+        userSettings.current = {
+            settings: { hiddenWidgets: [] },
+            settingsReady: true,
+            settingsInitializedAt: 1,
+            saveWidgetInstanceLayouts: vi.fn(),
+            setHiddenWidgets: vi.fn(),
+            updateWidgetInstanceConfig: vi.fn(),
+        };
+        container = document.createElement('div');
+        root = createRoot(container);
+    });
+
+    afterEach(async () => {
+        await act(async () => root.unmount());
+        home.scope = oneStoreAdmin();
+    });
+
+    it('shows the first Store in the All Stores scope, and picks another on the page', async () => {
+        home.scope = allStoresAdmin(2);
+        await render();
+        expect(home.providerScope).toEqual({ kind: 'STORE', storeId: '1' });
+
+        await act(async () => picker()!.click());
+        expect(nextSearch({ setup: true })).toEqual({ setup: true, store: '2' });
+    });
+
+    it('stays in the global scope of an installation with one Store, without a Store select', async () => {
+        home.scope = allStoresAdmin(1);
+        await render();
+        expect(home.providerScope).toBeUndefined();
+        expect(picker()).toBeNull();
+    });
+
+    it('ignores a Store in the link which the role assignments do not cover', async () => {
+        home.scope = {
+            ...oneStoreAdmin(),
+            stores: { items: [{ id: '1' }, { id: '2' }], totalItems: 2, isLoading: false },
+            coverage: { global: false, storeIds: ['1', '2'], sellerIds: [] },
+        };
+        vi.spyOn(Route, 'useSearch').mockReturnValue({ store: '9' });
+        await render();
+        expect(home.providerScope).toBeUndefined();
+        expect(picker()).not.toBeNull();
+    });
+
+    it('leaves a Store the server refuses, such as a deleted one', async () => {
+        home.scope = allStoresAdmin(2);
+        home.local = { isCovered: false };
+        vi.spyOn(Route, 'useSearch').mockReturnValue({ store: '2' });
+        await render();
+        expect(home.providerScope).toEqual({ kind: 'STORE', storeId: '2' });
+        expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ replace: true }));
+        expect(nextSearch({ setup: true, store: '2' })).toEqual({ setup: true, store: undefined });
+    });
+
+    it('shows the pending view while it waits for the Stores in the All Stores scope', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            home.scope = { ...allStoresAdmin(0), stores: { items: [], totalItems: 0, isLoading: true } };
+            await render();
+            expect(home.providerScope).toBe('no page rendered');
+            await act(async () => vi.advanceTimersByTimeAsync(router.options.defaultPendingMs));
+            expect(container.querySelector('[data-testid="route-pending"]')).not.toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

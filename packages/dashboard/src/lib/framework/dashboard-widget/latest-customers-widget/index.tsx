@@ -1,8 +1,7 @@
 import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
-import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
-import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -18,7 +17,6 @@ import {
 import { Users } from 'lucide-react';
 
 import { DashboardBaseWidget } from '../base-widget.js';
-import { keepDataOfSameStore } from '../widget-scope.js';
 import { ListRowsSkeleton } from '../widget-skeletons.js';
 
 import { latestCustomersQuery } from './latest-customers-widget.graphql.js';
@@ -27,15 +25,13 @@ const WIDGET_ID = 'latest-customers-widget';
 const MAX_ITEMS = 10;
 
 export function LatestCustomersWidget() {
-    // Home's Store, which its Store select picks
-    const scopedApi = useScopedApi();
-    const localScopeKey = useLocalScope()?.queryKey;
+    const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { dateRange } = useWidgetFilters();
 
     const { data, isPending, isError, refetch } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'latest-customers-widget', dateRange, localScopeKey],
-        placeholderData: keepDataOfSameStore(localScopeKey),
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'latest-customers-widget', dateRange, scopeKey],
+        placeholderData,
         queryFn: () =>
             scopedApi.query(latestCustomersQuery, {
                 options: {

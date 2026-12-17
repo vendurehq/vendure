@@ -1,0 +1,78 @@
+---
+title: "UseInsightsWidgetScope"
+generated: true
+---
+## useInsightsWidgetScope
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-insights-widget-scope.ts" sourceLine="79" packageName="@vendure/dashboard" since="4.0.0" />
+
+Gives an Insights widget the Store of the Insights page. The page shows one Store, which an
+administrator of several Stores picks on the page, so it can be another Store than the
+Dashboard's. Inside the page, `useScope()` returns that Store and its Market, for example for
+the currency of an amount.
+
+Send the widget's requests with the returned `api`, add `queryKey` as the last part of the
+query key, and pass `placeholderData` to the query.
+
+*Example*
+
+```tsx
+const { dateRange } = useWidgetFilters();
+const { api, queryKey, placeholderData } = useInsightsWidgetScope();
+const { data } = useQuery({
+    queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'my-widget', dateRange, queryKey],
+    queryFn: () => api.query(myWidgetDocument, { from: dateRange.from, to: dateRange.to }),
+    placeholderData,
+});
+```
+
+```ts title="Signature"
+function useInsightsWidgetScope(): InsightsWidgetScope
+```
+## InsightsWidgetPlaceholderData
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-insights-widget-scope.ts" sourceLine="14" packageName="@vendure/dashboard" since="4.0.0" />
+
+The `placeholderData` of an Insights widget query, as [useInsightsWidgetScope](/reference/dashboard/hooks/use-insights-widget-scope#useinsightswidgetscope) returns it.
+
+```ts title="Signature"
+type InsightsWidgetPlaceholderData = <TData>(
+    previousData: TData | undefined,
+    previousQuery: { queryKey: readonly unknown[] } | undefined,
+) => TData | undefined
+```
+## InsightsWidgetScope
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-insights-widget-scope.ts" sourceLine="28" packageName="@vendure/dashboard" since="4.0.0" />
+
+What an Insights widget needs to show the Store of the Insights page, as
+[useInsightsWidgetScope](/reference/dashboard/hooks/use-insights-widget-scope#useinsightswidgetscope) returns it.
+
+```ts title="Signature"
+interface InsightsWidgetScope {
+    api: typeof api;
+    queryKey: string | undefined;
+    placeholderData: InsightsWidgetPlaceholderData;
+}
+```
+
+<div className="members-wrapper">
+
+### api
+
+<MemberInfo kind="property" type={`typeof api`}   />
+
+
+### queryKey
+
+<MemberInfo kind="property" type={`string | undefined`}   />
+
+
+### placeholderData
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-insights-widget-scope#insightswidgetplaceholderdata'>InsightsWidgetPlaceholderData</a>`}   />
+
+
+
+
+</div>

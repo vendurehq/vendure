@@ -1,10 +1,9 @@
 import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -22,7 +21,6 @@ import { Package } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { DashboardBaseWidget } from '../base-widget.js';
-import { keepDataOfSameStore } from '../widget-scope.js';
 import { ListRowsSkeleton } from '../widget-skeletons.js';
 
 import { topProductsOrdersQuery } from './top-products-widget.graphql.js';
@@ -47,9 +45,7 @@ interface AggregatedProduct {
 }
 
 export function TopProductsWidget() {
-    // Home's Store, which its Store select picks
-    const scopedApi = useScopedApi();
-    const localScopeKey = useLocalScope()?.queryKey;
+    const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { formatCurrency, formatNumber } = useLocalFormat();
     const { market, store } = useScope();
@@ -62,8 +58,8 @@ export function TopProductsWidget() {
     const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
 
     const { data, isPending, isError, refetch } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'top-products-widget', dateRange, currencyCode, localScopeKey],
-        placeholderData: keepDataOfSameStore(localScopeKey),
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'top-products-widget', dateRange, currencyCode, scopeKey],
+        placeholderData,
         queryFn: () =>
             scopedApi.query(topProductsOrdersQuery, {
                 options: {

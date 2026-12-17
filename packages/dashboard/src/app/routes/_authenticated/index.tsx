@@ -47,12 +47,14 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { useInsightsRefresh } from '@/vdb/hooks/use-insights-refresh.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { z } from '@/vdb/lib/zod.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { useLingui as useLinguiRuntime } from '@lingui/react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
@@ -125,33 +127,55 @@ function DelayedPending() {
 function HomePage() {
     const { store } = Route.useSearch();
     const navigate = Route.useNavigate();
-    const { scope, stores } = useScope();
+    const { scope, coverage, stores } = useScope();
+    // Home offers no "All Stores"
+    const pickedStoreId = store === ALL_STORES_SEARCH ? undefined : store;
     const homeScope = resolveHomeScope({
         scope,
-        // Home offers no "All Stores"
-        pickedStoreId: store === ALL_STORES_SEARCH ? undefined : store,
+        coverage,
+        pickedStoreId,
         firstStoreId: stores.items[0]?.id,
+        storeCount: stores.totalItems,
     });
-    // In the All Stores scope, Home waits for the first Store
-    if (scope?.kind === 'GLOBAL' && !homeScope && stores.isLoading) {
-        return null;
+    const dropRefusedStore = useCallback(
+        () => void navigate({ search: prev => ({ ...prev, store: undefined }), replace: true }),
+        [navigate],
+    );
+    // Until the Stores are known, Home doesn't know whether it shows a Store of its own
+    if (stores.isLoading && (scope?.kind === 'GLOBAL' || !!pickedStoreId)) {
+        return (
+            <div className="relative">
+                <DelayedPending />
+            </div>
+        );
     }
     return (
         <LocalScopeProvider
             scope={homeScope}
-            onScopeChange={next =>
-                navigate({
-                    to: '.',
-                    search: (prev: Record<string, unknown>) => ({ ...prev, store: getStoreSearch(next) }),
-                })
-            }
+            onScopeChange={next => navigate({ search: prev => ({ ...prev, store: getStoreSearch(next) }) })}
         >
-            <DashboardPage />
+            <RefusedHomeStore onRefused={dropRefusedStore} />
+            <DashboardPage dashboardScope={scope} />
         </LocalScopeProvider>
     );
 }
 
-function DashboardPage() {
+/**
+ * Leaves a Store the server refuses, such as a deleted Store in a link, for the Store Home shows
+ * without a pick. Home would otherwise work in the Dashboard's scope, also in All Stores.
+ */
+function RefusedHomeStore({ onRefused }: Readonly<{ onRefused: () => void }>) {
+    const local = useLocalScope();
+    const isRefused = !!local && !local.isCovered;
+    useEffect(() => {
+        if (isRefused) {
+            onRefused();
+        }
+    }, [isRefused, onRefused]);
+    return null;
+}
+
+function DashboardPage({ dashboardScope }: Readonly<{ dashboardScope: DashboardScope | undefined }>) {
     const search = Route.useSearch();
     const [widgets, setWidgets] = useState<DashboardWidgetInstance[]>([]);
     // Hidden widgets keep their layout so re-adding restores position/size.
@@ -434,10 +458,10 @@ function DashboardPage() {
     const hasPickerOptions = hiddenWidgets.length > 0 || multiInstanceWidgets.length > 0;
 
     const isMobile = useIsMobile();
-    const { scope, coverage, setScope } = useScope();
+    const { scope, coverage, setScope, stores } = useScope();
     // An array, not a fragment, so PageActionBar sees each ActionBarItem.
     const filterControls = [
-        ...(canPickHomeStore(coverage)
+        ...(canPickHomeStore({ coverage, storeCount: stores.totalItems })
             ? [
                   <ActionBarItem key="store-picker" itemId="store-picker">
                       <StorePicker
@@ -569,7 +593,7 @@ function DashboardPage() {
                         {/* The keys keep the widgets mounted when the checklist appears or goes away. */}
                         {setupChecklist.visible && !setupChecklist.isLate && (
                             <FullWidthPageBlock key="home-setup-checklist" blockId="setup-checklist">
-                                <SetupChecklist state={setupChecklist} />
+                                <SetupChecklist state={setupChecklist} dashboardScope={dashboardScope} />
                             </FullWidthPageBlock>
                         )}
                         <FullWidthPageBlock key="home-widgets" blockId="widgets">
@@ -617,7 +641,11 @@ function DashboardPage() {
                         {/* A key of its own: with the key of the card above, React would move the widgets. */}
                         {setupChecklist.isLate && (
                             <FullWidthPageBlock key="home-late-setup-checklist" blockId="setup-checklist">
-                                <SetupChecklist state={setupChecklist} ref={lateChecklistRef} />
+                                <SetupChecklist
+                                    state={setupChecklist}
+                                    dashboardScope={dashboardScope}
+                                    ref={lateChecklistRef}
+                                />
                             </FullWidthPageBlock>
                         )}
                     </PageLayout>

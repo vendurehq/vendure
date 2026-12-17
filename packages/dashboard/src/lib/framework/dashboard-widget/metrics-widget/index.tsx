@@ -2,10 +2,9 @@ import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segm
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -14,7 +13,6 @@ import { ChartColumn } from 'lucide-react';
 import { useMemo } from 'react';
 
 import { DashboardBaseWidget } from '../base-widget.js';
-import { keepDataOfSameStore } from '../widget-scope.js';
 import { ChartSkeleton } from '../widget-skeletons.js';
 
 import { MetricsChart } from './chart.js';
@@ -31,9 +29,7 @@ interface MetricsWidgetConfig extends Record<string, unknown> {
 }
 
 export function MetricsWidget() {
-    // Home's Store, which its Store select picks
-    const scopedApi = useScopedApi();
-    const localScopeKey = useLocalScope()?.queryKey;
+    const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { formatDate, formatCurrency } = useLocalFormat();
     const { market, store } = useScope();
@@ -51,8 +47,8 @@ export function MetricsWidget() {
     const dataTypeLabel = dataTypeLabels[dataType];
 
     const { data, refetch, isPending, isError } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'dashboard-order-metrics', dataType, dateRange, localScopeKey],
-        placeholderData: keepDataOfSameStore(localScopeKey),
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'dashboard-order-metrics', dataType, dateRange, scopeKey],
+        placeholderData,
         queryFn: () => {
             return scopedApi.query(orderChartDataQuery, {
                 types: [dataType],
