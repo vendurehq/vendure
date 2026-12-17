@@ -17,9 +17,10 @@ import { getDefaultNewOwner, getNewOwnerPageScope, toOwnerInput } from './new-en
  * global role assignment picks it. Anyone else creates the record in the Dashboard's scope, as
  * before, and gets no `owner` input.
  *
- * Call it outside the page's `LocalScopeProvider`, and give the provider `pageScope`: a new page
- * then works in the owner's Store, so its lookups and its create mutation use that Store. Any other
- * page works in the scope of its `store` search param, such as the Store a record was created in.
+ * Call it outside the page's `LocalScopeProvider`, and give the provider `pageScope`, as
+ * `NewEntityOwnerScope` does: a new page then works in the owner's Store, so its lookups and its
+ * create mutation use that Store. Any other page works in the scope of its `store` search param,
+ * such as the Store a record was created in.
  */
 export function useNewEntityOwner({
     kinds,

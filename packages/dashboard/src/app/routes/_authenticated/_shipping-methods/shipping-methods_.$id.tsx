@@ -1,7 +1,6 @@
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
-import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
@@ -25,10 +24,9 @@ import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
-import { NewEntityOwner, useNewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
-import { getStoreSearchScope, validateStoreSearch } from '../../../common/store-search.js';
-import { RoleOwnerKind } from '../_roles/utils/role-owner.js';
+import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
 import { FulfillmentHandlerSelector } from './components/fulfillment-handler-selector.js';
 import { ShippingCalculatorSelector } from './components/shipping-calculator-selector.js';
@@ -43,7 +41,7 @@ import {
 const pageId = 'shipping-method-detail';
 
 /** A shipping method is owned by a Store or a Seller, never shared. */
-const OWNER_KINDS: readonly RoleOwnerKind[] = ['STORE', 'SELLER'];
+const OWNER_KINDS = ['STORE', 'SELLER'] as const;
 
 export const Route = createFileRoute('/_authenticated/_shipping-methods/shipping-methods_/$id')({
     component: ShippingMethodDetailPage,
@@ -63,12 +61,10 @@ export const Route = createFileRoute('/_authenticated/_shipping-methods/shipping
             ],
         },
     },
-    // A record created in another Store than the Dashboard's opens with that Store
-    validateSearch: validateStoreSearch,
-    loaderDeps: ({ search }) => ({ store: search.store }),
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
-        localScope: location => getStoreSearchScope(validateStoreSearch(location.search).store),
+        localScope: getLocationStoreScope,
         queryDocument: shippingMethodDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -81,17 +77,10 @@ export const Route = createFileRoute('/_authenticated/_shipping-methods/shipping
 });
 
 function ShippingMethodDetailPage() {
-    const params = Route.useParams();
-    const { store } = Route.useSearch();
-    const newOwner = useNewEntityOwner({
-        kinds: OWNER_KINDS,
-        isNew: params.id === NEW_ENTITY_PATH,
-        store,
-    });
     return (
-        <LocalScopeProvider scope={newOwner.pageScope}>
-            <ShippingMethodDetail newOwner={newOwner} />
-        </LocalScopeProvider>
+        <NewEntityOwnerScope kinds={OWNER_KINDS}>
+            {newOwner => <ShippingMethodDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
     );
 }
 
@@ -177,14 +166,14 @@ function ShippingMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner 
                     <Button
                         type="submit"
                         disabled={
+                            !newOwner.isComplete ||
                             !form.formState.isDirty ||
                             !form.formState.isValid ||
                             isPending ||
                             !checker?.code ||
                             !calculator?.code ||
                             !checkerArgsValid ||
-                            !calculatorArgsValid ||
-                            !newOwner.isComplete
+                            !calculatorArgsValid
                         }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
@@ -192,11 +181,7 @@ function ShippingMethodDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner 
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {newOwner.canPickOwner && (
-                    <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
-                        <NewEntityOwnerPicker newOwner={newOwner} />
-                    </PageBlock>
-                )}
+                {newEntityOwnerBlock(newOwner)}
                 <PageBlock column="main" blockId="main-form">
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper

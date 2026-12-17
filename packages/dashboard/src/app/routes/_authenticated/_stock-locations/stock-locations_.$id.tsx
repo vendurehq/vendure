@@ -1,6 +1,5 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
-import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
@@ -21,10 +20,9 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 
-import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
-import { NewEntityOwner, useNewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
-import { getStoreSearchScope, validateStoreSearch } from '../../../common/store-search.js';
-import { RoleOwnerKind } from '../_roles/utils/role-owner.js';
+import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
 import {
     createStockLocationDocument,
@@ -35,7 +33,7 @@ import {
 const pageId = 'stock-location-detail';
 
 /** A StockLocation is owned by a Store or a Seller, never shared. */
-const OWNER_KINDS: readonly RoleOwnerKind[] = ['STORE', 'SELLER'];
+const OWNER_KINDS = ['STORE', 'SELLER'] as const;
 
 export const Route = createFileRoute('/_authenticated/_stock-locations/stock-locations_/$id')({
     component: StockLocationDetailPage,
@@ -53,12 +51,10 @@ export const Route = createFileRoute('/_authenticated/_stock-locations/stock-loc
             ],
         },
     },
-    // A record created in another Store than the Dashboard's opens with that Store
-    validateSearch: validateStoreSearch,
-    loaderDeps: ({ search }) => ({ store: search.store }),
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
-        localScope: location => getStoreSearchScope(validateStoreSearch(location.search).store),
+        localScope: getLocationStoreScope,
         queryDocument: stockLocationDetailQuery,
         breadcrumb(isNew, entity) {
             return [
@@ -71,17 +67,10 @@ export const Route = createFileRoute('/_authenticated/_stock-locations/stock-loc
 });
 
 function StockLocationDetailPage() {
-    const params = Route.useParams();
-    const { store } = Route.useSearch();
-    const newOwner = useNewEntityOwner({
-        kinds: OWNER_KINDS,
-        isNew: params.id === NEW_ENTITY_PATH,
-        store,
-    });
     return (
-        <LocalScopeProvider scope={newOwner.pageScope}>
-            <StockLocationDetail newOwner={newOwner} />
-        </LocalScopeProvider>
+        <NewEntityOwnerScope kinds={OWNER_KINDS}>
+            {newOwner => <StockLocationDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
     );
 }
 
@@ -132,6 +121,7 @@ function StockLocationDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }
         },
     });
 
+    const { isDirty, isValid } = form.formState;
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>
@@ -141,23 +131,14 @@ function StockLocationDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateStockLocation']}>
                     <Button
                         type="submit"
-                        disabled={
-                            !form.formState.isDirty ||
-                            !form.formState.isValid ||
-                            isPending ||
-                            !newOwner.isComplete
-                        }
+                        disabled={!isDirty || !isValid || isPending || !newOwner.isComplete}
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {newOwner.canPickOwner && (
-                    <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
-                        <NewEntityOwnerPicker newOwner={newOwner} />
-                    </PageBlock>
-                )}
+                {newEntityOwnerBlock(newOwner)}
                 <PageBlock column="main" blockId="main-form">
                     <DetailFormGrid>
                         <FormFieldWrapper

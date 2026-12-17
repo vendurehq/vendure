@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-    getOrderListScope,
-    getOrderListStore,
-    getOrderScope,
-    validateOrderListSearch,
-} from './order-scope.js';
+import { getOrderScope, validateOrderListSearch } from './order-scope.js';
 
 // OSS-2005
 describe('getOrderScope', () => {
@@ -39,17 +34,5 @@ describe('the Store of the order list', () => {
             sort: 'code',
         });
         expect(validateOrderListSearch({ store: '', page: 3 })).toEqual({ page: 3 });
-    });
-
-    it('is a Store, every Store for `all`, or the Dashboard scope without one', () => {
-        expect(getOrderListScope('2')).toEqual({ kind: 'STORE', storeId: '2' });
-        expect(getOrderListScope('all')).toEqual({ kind: 'GLOBAL' });
-        expect(getOrderListScope(undefined)).toBeUndefined();
-    });
-
-    it('goes back to the search param from the scope picked', () => {
-        expect(getOrderListStore({ kind: 'STORE', storeId: '2', marketCode: 'eu' })).toBe('2');
-        expect(getOrderListStore({ kind: 'GLOBAL' })).toBe('all');
-        expect(getOrderListStore({ kind: 'SELLER', sellerId: '4' })).toBeUndefined();
     });
 });

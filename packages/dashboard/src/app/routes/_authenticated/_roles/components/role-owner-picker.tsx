@@ -24,7 +24,8 @@ const ALL_OWNER_KINDS: readonly RoleOwnerKind[] = ['GLOBAL', 'STORE', 'SELLER'];
  * Picks the owner of a new Role, or of another new record: shared, a Store or a Seller. A select
  * picks the kind and a searchable, paged list picks the Store or Seller.
  *
- * Placeholder UI: the state comes from `useNewRoleOwner`, so a redesign only replaces this file.
+ * Placeholder UI: the caller owns the state, as `useNewRoleOwner` or `useNewEntityOwner`, so a
+ * redesign only replaces this file.
  */
 export function RoleOwnerPicker({
     owner,

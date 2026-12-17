@@ -2,7 +2,6 @@ import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { CountryIdSelector } from '@/vdb/components/shared/country-id-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
-import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { ZoneSelector } from '@/vdb/components/shared/zone-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -29,17 +28,16 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
-import { NewEntityOwner, useNewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
-import { getStoreSearchScope, validateStoreSearch } from '../../../common/store-search.js';
-import { RoleOwnerKind } from '../_roles/utils/role-owner.js';
+import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
 import { createTaxRateDocument, taxRateDetailDocument, updateTaxRateDocument } from './tax-rates.graphql.js';
 
 const pageId = 'tax-rate-detail';
 
 /** A TaxRate is shared or owned by a Store. */
-const OWNER_KINDS: readonly RoleOwnerKind[] = ['GLOBAL', 'STORE'];
+const OWNER_KINDS = ['GLOBAL', 'STORE'] as const;
 
 type TargetType = 'zone' | 'country';
 
@@ -55,12 +53,10 @@ export const Route = createFileRoute('/_authenticated/_tax-rates/tax-rates_/$id'
             ],
         },
     },
-    // A record created in another Store than the Dashboard's opens with that Store
-    validateSearch: validateStoreSearch,
-    loaderDeps: ({ search }) => ({ store: search.store }),
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
-        localScope: location => getStoreSearchScope(validateStoreSearch(location.search).store),
+        localScope: getLocationStoreScope,
         queryDocument: taxRateDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -73,17 +69,10 @@ export const Route = createFileRoute('/_authenticated/_tax-rates/tax-rates_/$id'
 });
 
 function TaxRateDetailPage() {
-    const params = Route.useParams();
-    const { store } = Route.useSearch();
-    const newOwner = useNewEntityOwner({
-        kinds: OWNER_KINDS,
-        isNew: params.id === NEW_ENTITY_PATH,
-        store,
-    });
     return (
-        <LocalScopeProvider scope={newOwner.pageScope}>
-            <TaxRateDetail newOwner={newOwner} />
-        </LocalScopeProvider>
+        <NewEntityOwnerScope kinds={OWNER_KINDS}>
+            {newOwner => <TaxRateDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
     );
 }
 
@@ -158,6 +147,7 @@ function TaxRateDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
         form.setValue('regionId', undefined, { shouldDirty: true, shouldValidate: true });
     };
 
+    const { isDirty, isValid } = form.formState;
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New tax rate</Trans> : (entity?.name ?? '')}</PageTitle>
@@ -165,23 +155,14 @@ function TaxRateDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateTaxRate']}>
                     <Button
                         type="submit"
-                        disabled={
-                            !form.formState.isDirty ||
-                            !form.formState.isValid ||
-                            isPending ||
-                            !newOwner.isComplete
-                        }
+                        disabled={!isDirty || !isValid || isPending || !newOwner.isComplete}
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {newOwner.canPickOwner && (
-                    <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
-                        <NewEntityOwnerPicker newOwner={newOwner} />
-                    </PageBlock>
-                )}
+                {newEntityOwnerBlock(newOwner)}
                 <PageBlock column="side" blockId="enabled">
                     <FormFieldWrapper
                         control={form.control}

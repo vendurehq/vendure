@@ -42,3 +42,18 @@ export function getStoreSearch(scope: DashboardScope): string | undefined {
     }
     return scope.kind === 'STORE' ? scope.storeId : undefined;
 }
+
+/**
+ * The route options of a detail page that reads its record in the Store of its `store` search
+ * param, such as a record created in another Store than the Dashboard's. Spread them into the
+ * route, and give its `detailPageRouteLoader` the `localScope` `getLocationStoreScope`.
+ */
+export const storeSearchRouteOptions = {
+    validateSearch: validateStoreSearch,
+    loaderDeps: ({ search }: { search: StoreSearch }) => ({ store: search.store }),
+};
+
+/** The scope of the `store` search param of a location, as the `localScope` of a route loader. */
+export function getLocationStoreScope(location: { search: Record<string, unknown> }) {
+    return getStoreSearchScope(validateStoreSearch(location.search).store);
+}

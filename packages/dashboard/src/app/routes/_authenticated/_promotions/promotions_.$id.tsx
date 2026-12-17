@@ -3,7 +3,6 @@ import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
-import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
@@ -28,10 +27,9 @@ import { useState } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
-import { NewEntityOwner, useNewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
-import { getStoreSearchScope, validateStoreSearch } from '../../../common/store-search.js';
-import { RoleOwnerKind } from '../_roles/utils/role-owner.js';
+import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
 import { PromotionActionsSelector } from './components/promotion-actions-selector.js';
 import { PromotionConditionsSelector } from './components/promotion-conditions-selector.js';
@@ -44,7 +42,7 @@ import {
 const pageId = 'promotion-detail';
 
 /** A Promotion is owned by a Store or a Seller, never shared. */
-const OWNER_KINDS: readonly RoleOwnerKind[] = ['STORE', 'SELLER'];
+const OWNER_KINDS = ['STORE', 'SELLER'] as const;
 
 export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$id')({
     component: PromotionDetailPage,
@@ -65,12 +63,10 @@ export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$i
             ],
         },
     },
-    // A record created in another Store than the Dashboard's opens with that Store
-    validateSearch: validateStoreSearch,
-    loaderDeps: ({ search }) => ({ store: search.store }),
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
-        localScope: location => getStoreSearchScope(validateStoreSearch(location.search).store),
+        localScope: getLocationStoreScope,
         queryDocument: promotionDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -83,17 +79,10 @@ export const Route = createFileRoute('/_authenticated/_promotions/promotions_/$i
 });
 
 function PromotionDetailPage() {
-    const params = Route.useParams();
-    const { store } = Route.useSearch();
-    const newOwner = useNewEntityOwner({
-        kinds: OWNER_KINDS,
-        isNew: params.id === NEW_ENTITY_PATH,
-        store,
-    });
     return (
-        <LocalScopeProvider scope={newOwner.pageScope}>
-            <PromotionDetail newOwner={newOwner} />
-        </LocalScopeProvider>
+        <NewEntityOwnerScope kinds={OWNER_KINDS}>
+            {newOwner => <PromotionDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
     );
 }
 
@@ -186,12 +175,12 @@ function PromotionDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                     <Button
                         type="submit"
                         disabled={
+                            !newOwner.isComplete ||
                             !form.formState.isDirty ||
                             !form.formState.isValid ||
                             isPending ||
                             !conditionsArgsValid ||
-                            !actionsArgsValid ||
-                            !newOwner.isComplete
+                            !actionsArgsValid
                         }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
@@ -199,11 +188,7 @@ function PromotionDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {newOwner.canPickOwner && (
-                    <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
-                        <NewEntityOwnerPicker newOwner={newOwner} />
-                    </PageBlock>
-                )}
+                {newEntityOwnerBlock(newOwner)}
                 <PageBlock column="side" blockId="enabled">
                     <FormFieldWrapper
                         control={form.control}

@@ -2,12 +2,7 @@ import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js'
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { DashboardScope, getScopeCoverage } from '@/vdb/utils/scope.js';
 
-import {
-    getStoreSearch,
-    getStoreSearchScope,
-    StoreSearch,
-    validateStoreSearch,
-} from '../../../../common/store-search.js';
+import { getStoreSearchScope, StoreSearch, validateStoreSearch } from '../../../../common/store-search.js';
 
 /** The search params of an order's pages. */
 export type OrderSearch = StoreSearch;
@@ -61,12 +56,3 @@ export function validateOrderListSearch(
     const { store, ...rest } = search;
     return { ...rest, ...validateOrderSearch({ store }) };
 }
-
-/**
- * The scope the order list works in: the Store of its `store` search param, the global scope for
- * `all`, or the Dashboard's scope without one.
- */
-export const getOrderListScope = getStoreSearchScope;
-
-/** The `store` search param of the order list in a scope. A Seller scope has none. */
-export const getOrderListStore = getStoreSearch;
