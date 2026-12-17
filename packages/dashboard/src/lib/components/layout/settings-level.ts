@@ -1,5 +1,5 @@
-import { BUILT_IN_NAV_ITEM_IDS, BUILT_IN_NAV_SECTION_IDS } from '@/vdb/framework/nav-menu/nav-menu-ids.js';
 import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
+import { BUILT_IN_NAV_ITEM_IDS, BUILT_IN_NAV_SECTION_IDS } from '@/vdb/framework/nav-menu/nav-menu-ids.js';
 
 /**
  * One page in the Settings level of the sidebar, with the id of the section it is registered in,

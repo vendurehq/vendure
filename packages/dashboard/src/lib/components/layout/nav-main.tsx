@@ -31,11 +31,7 @@ import { CommandPaletteTrigger } from './command-palette.js';
 import { NavItemWrapper } from './nav-item-wrapper.js';
 import { getNavSectionLink } from './nav-section-link.js';
 import { buildShortcutMap, isEditableTarget } from './navigation-shortcuts.js';
-import {
-    getSettingsLandingItem,
-    getSettingsLevelGroups,
-    SettingsLevelGroup,
-} from './settings-level.js';
+import { getSettingsLandingItem, getSettingsLevelGroups, SettingsLevelGroup } from './settings-level.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
 /**
@@ -378,13 +374,11 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
     );
     const settingsLanding = getSettingsLandingItem(settingsGroups);
     const settingsSection = resolved.find(s => s.id === BUILT_IN_NAV_SECTION_IDS.Settings);
-    const settingsTitle = settingsSection ? i18n.t(settingsSection.title) : t`Settings`;
+    const settingsTitle = i18n.t(settingsSection?.title ?? 'Settings');
     const SettingsIcon = settingsSection?.icon ?? Settings2;
     // The Settings level shows on every page it lists, detail pages included. It matches on the
     // resolved entries, so a page the admin may not see in the sidebar does not open it.
-    const inSettings = settingsGroups.some(group =>
-        group.entries.some(({ item }) => isPathActive(item.url)),
-    );
+    const inSettings = settingsGroups.some(group => group.entries.some(({ item }) => isPathActive(item.url)));
     const settingsEntryItem = React.useMemo(
         (): NavMenuItem | undefined =>
             settingsLanding && {
@@ -771,13 +765,15 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
                     ) : null}
                 </SidebarLevel>
                 <SidebarLevel value="settings">
-                    <SettingsLevelContent
-                        title={settingsTitle}
-                        groups={settingsGroups}
-                        backTo={backTo}
-                        onBack={keepMobileOpen}
-                        isPathActive={isPathActive}
-                    />
+                    {settingsLanding ? (
+                        <SettingsLevelContent
+                            title={settingsTitle}
+                            groups={settingsGroups}
+                            backTo={backTo}
+                            onBack={keepMobileOpen}
+                            isPathActive={isPathActive}
+                        />
+                    ) : null}
                 </SidebarLevel>
             </SidebarLevels>
         </>
