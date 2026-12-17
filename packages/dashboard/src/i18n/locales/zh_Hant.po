@@ -313,6 +313,8 @@ msgstr "新增更多（已選取 {0} 項）"
 #~ msgid "View values"
 #~ msgstr "檢視值"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
 msgstr "缺少價格"
@@ -1085,6 +1087,7 @@ msgstr ""
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "所選期間內以 {currencyCode} 結算的最近 {ORDER_SAMPLE_SIZE} 筆訂單中的熱銷商品"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr ""
@@ -1125,6 +1128,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
 msgstr "訂單已取消配送地址"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No missing prices"
+msgstr "沒有缺少的價格"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1381,6 +1388,7 @@ msgstr "清除格式"
 msgid "Order draft is ready to be completed"
 msgstr "訂單草稿已準備就緒可以完成"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1424,6 +1432,10 @@ msgstr "新增屬性值"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Choose the shared marker color used for this channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "It takes the settings and the catalog of this Market's Store. Ask a Store administrator for access."
+msgstr "這需要此市場所屬商店的設定和目錄存取權限。請向商店管理員申請存取權限。"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Successfully updated channel"
@@ -1932,6 +1944,12 @@ msgstr "將執行排程任務"
 msgid "New stock location"
 msgstr "新增庫存位置"
 
+#. placeholder {0}: result.marketCode
+#. placeholder {1}: result.currencyCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Every variant this Store sells in {0} has a {1} price."
+msgstr "此商店在 {0} 銷售的每個變體都有 {1} 價格。"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Track)"
 msgstr ""
@@ -2296,6 +2314,7 @@ msgstr ""
 msgid "Assets"
 msgstr "資源"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -3016,6 +3035,10 @@ msgstr "選擇配送費用計算器"
 msgid "Sample Formatting"
 msgstr "範例格式"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr "已按銷售管道 {channelCode} 中的訪客檢查。僅當價格策略仍提供價格（例如換算後的價格）時，列中才會顯示買家價格。這不是目錄價格。"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
@@ -3258,6 +3281,7 @@ msgstr "郵遞區號"
 msgid "Inc. Tax"
 msgstr "含稅"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
@@ -3502,6 +3526,10 @@ msgstr "過去30天"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "無屬性值"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+msgstr "沒有銷售管道在此市場銷售，因此沒有可檢查的買家價格。"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4471,6 +4499,10 @@ msgstr ""
 msgid "Zone"
 msgstr "區域"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Your role can't preview buyer prices, so a converted price would not show here."
+msgstr "您的角色無法預覽買家價格，因此換算後的價格不會在此顯示。"
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/i18n/common-strings.ts
@@ -5253,6 +5285,7 @@ msgstr "新增國家"
 msgid "Check the SKUs, prices and stock, then try again."
 msgstr "請檢查各變體的 SKU、價格和庫存，然後再試一次。"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5771,6 +5804,7 @@ msgstr "Slug 已設定"
 msgid "Restore {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -6286,6 +6320,7 @@ msgstr ""
 msgid "Select a country"
 msgstr "選取一個國家"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -6368,6 +6403,10 @@ msgstr ""
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "選取一種貨幣"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store"
+msgstr "返回商店"
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Update the note content or visibility"
@@ -6585,6 +6624,7 @@ msgstr "部分價格及規格變更尚未儲存。"
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6681,6 +6721,7 @@ msgstr "已指派"
 msgid "Heading 1"
 msgstr "標題 1"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
@@ -7713,6 +7754,10 @@ msgstr ""
 msgid "Manage my views"
 msgstr "管理我的檢視"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Loading variants…"
+msgstr "正在載入變體…"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
 msgstr "訂單總額"
@@ -8298,6 +8343,14 @@ msgstr ""
 msgid "Successfully updated collection"
 msgstr "已成功更新集合"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "You can't see these variants"
+msgstr "您無法查看這些變體"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not check the buyer prices"
+msgstr "無法檢查買家價格"
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
 msgstr "已成功更新付款方式"
@@ -8781,6 +8834,10 @@ msgstr "不追蹤"
 #~ msgid "Remove {selectionLength} {entityType} from this channel?"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} excl. tax"
+msgstr "買家支付 {amount}（未稅）"
+
 #. placeholder {0}: entry.data.fulfillmentId
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Fulfillment #{0} created"
@@ -8852,6 +8909,10 @@ msgstr "現有庫存"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers get a price"
+msgstr "買家可獲得價格"
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9093,6 +9154,10 @@ msgstr "重設您的密碼"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Password reset requested"
 msgstr "已要求重設密碼"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Show variants"
+msgstr "顯示變體"
 
 #~ msgid "Allocated payment amount must equal refund total"
 #~ msgstr "分配的付款金額必須等於退款總額"
@@ -9807,6 +9872,10 @@ msgstr "唯讀"
 msgid "Transition to selected state"
 msgstr "轉換到選定狀態"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "{totalItems, plural, one {# variant has no {currencyCode} price for {marketCode}, so it can't be bought there. Open it to add its price.} other {# variants have no {currencyCode} price for {marketCode}, so they can't be bought there. Open a variant to add its price.}}"
+msgstr "{totalItems, plural, other {# 個變體在 {marketCode} 沒有 {currencyCode} 價格，因此無法在那裡購買。開啟變體以新增價格。}}"
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Entity information"
 msgstr ""
@@ -10061,6 +10130,10 @@ msgstr "重複值「{trimmed}」已存在"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Choose a Store to set its price."
 msgstr "請選擇要設定價格的商店。"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not load the variants"
+msgstr "無法載入變體"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -10368,6 +10441,7 @@ msgstr "新增地址"
 msgid "Successfully updated facet"
 msgstr "已成功更新屬性"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
@@ -10580,6 +10654,10 @@ msgstr "小計"
 msgid "Postal Code (optional)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyer price unknown"
+msgstr "買家價格未知"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "小於"
@@ -10786,6 +10864,10 @@ msgstr "分頁"
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 msgid "New Seller"
 msgstr "新增賣家"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to store setup"
+msgstr "返回商店設定"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
@@ -11116,6 +11198,12 @@ msgstr "移除選項群組 {name}"
 msgid "Minimum quantity"
 msgstr "最低數量"
 
+#. placeholder {0}: result.currencyCode
+#. placeholder {1}: result.marketCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Missing {0} prices in {1}"
+msgstr "{1} 中缺少的 {0} 價格"
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
 msgstr "標題 6"
@@ -11259,6 +11347,10 @@ msgstr ""
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} incl. tax"
+msgstr "買家支付 {amount}（含稅）"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"

@@ -7514,6 +7514,14 @@ export type Query = {
    */
   storeReadiness: StoreReadinessReport;
   /**
+   * The product variants that a store.market.missing-prices finding counts: those the Market's
+   * Store lists without a catalog price in the Market's currency, by Product, then by ID. The count
+   * and the list come from the same query. A converted price or another price from the
+   * ProductVariantBuyerPriceStrategy is not a catalog price: previewBuyerPrices shows it. Needs
+   * ReadSettings, and ReadCatalog or ReadProduct, on the Market's Store. It writes nothing.
+   */
+  storeReadinessMissingPrices: StoreReadinessMissingPriceList;
+  /**
    * Lists the Stores the active administrator holds any permission in: every Store for an
    * administrator with a global role assignment. A Seller assignment covers no Store. With a
    * poolId, only those of them whose customers come from that CustomerPool. Since 4.0.0
@@ -7907,6 +7915,12 @@ export type QueryStoreArgs = {
 
 export type QueryStoreReadinessArgs = {
   storeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+export type QueryStoreReadinessMissingPricesArgs = {
+  marketId: Scalars['ID']['input'];
+  options?: InputMaybe<StoreReadinessMissingPricesOptions>;
 };
 
 
@@ -9234,6 +9248,8 @@ export type StoreReadinessFinding = {
   dashboardUrl?: Maybe<Scalars['String']['output']>;
   fixes: Array<StoreReadinessFix>;
   message: Scalars['String']['output'];
+  /** The Market and the count of a store.market.missing-prices finding. */
+  missingPrices?: Maybe<StoreReadinessMissingPrices>;
   severity: StoreReadinessSeverity;
   storeId?: Maybe<Scalars['ID']['output']>;
   taxCategoryId?: Maybe<Scalars['ID']['output']>;
@@ -9251,6 +9267,35 @@ export type StoreReadinessFix = {
   description: Scalars['String']['output'];
   input: Scalars['JSON']['output'];
   path: Array<Scalars['String']['output']>;
+};
+
+/** A page of the variants without a catalog price in one Market, and the Market. */
+export type StoreReadinessMissingPriceList = {
+  __typename?: 'StoreReadinessMissingPriceList';
+  currencyCode: CurrencyCode;
+  items: Array<ProductVariant>;
+  marketCode: Scalars['String']['output'];
+  marketId: Scalars['ID']['output'];
+  storeId: Scalars['ID']['output'];
+  totalItems: Scalars['Int']['output'];
+};
+
+/** The listed variants without a catalog price in one Market. storeReadinessMissingPrices lists them. */
+export type StoreReadinessMissingPrices = {
+  __typename?: 'StoreReadinessMissingPrices';
+  currencyCode: CurrencyCode;
+  marketCode: Scalars['String']['output'];
+  marketId: Scalars['ID']['output'];
+  storeId: Scalars['ID']['output'];
+  /** How many listed variants have no catalog price in the Market. */
+  totalItems: Scalars['Int']['output'];
+};
+
+export type StoreReadinessMissingPricesOptions = {
+  /** Skips the first n variants. */
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Takes n variants, at most 100. Defaults to 25. */
+  take?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type StoreReadinessReport = {

@@ -38,6 +38,13 @@ interface Finding {
     taxCategoryId: string | null;
     fixes: Array<{ path: string[]; input: any; description: string }>;
     dashboardUrl: string | null;
+    missingPrices: {
+        storeId: string;
+        marketId: string;
+        marketCode: string;
+        currencyCode: CurrencyCode;
+        totalItems: number;
+    } | null;
 }
 
 interface Report {
@@ -79,7 +86,71 @@ const STORE_READINESS = gql`
                     description
                 }
                 dashboardUrl
+                missingPrices {
+                    storeId
+                    marketId
+                    marketCode
+                    currencyCode
+                    totalItems
+                }
             }
+        }
+    }
+`;
+
+const MISSING_PRICES = gql`
+    query MissingPrices($marketId: ID!, $options: StoreReadinessMissingPricesOptions) {
+        storeReadinessMissingPrices(marketId: $marketId, options: $options) {
+            items {
+                id
+                sku
+                name
+            }
+            totalItems
+            storeId
+            marketId
+            marketCode
+            currencyCode
+        }
+    }
+`;
+
+const CREATE_PRICE_LIST = gql`
+    mutation ($input: CreatePriceListInput!) {
+        createPriceList(input: $input) {
+            id
+        }
+    }
+`;
+
+const UPSERT_PRICE_LIST_ENTRIES = gql`
+    mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
+        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
+            id
+        }
+    }
+`;
+
+const DELETE_PRICE_LIST = gql`
+    mutation ($id: ID!) {
+        deletePriceList(id: $id) {
+            result
+        }
+    }
+`;
+
+const CREATE_ROLE = gql`
+    mutation ($input: CreateRoleInput!) {
+        createRole(input: $input) {
+            id
+        }
+    }
+`;
+
+const CREATE_ADMINISTRATOR = gql`
+    mutation ($input: CreateAdministratorInput!) {
+        createAdministrator(input: $input) {
+            id
         }
     }
 `;
@@ -1224,5 +1295,221 @@ describe('storeReadiness', () => {
         } finally {
             await adminClient.asSuperAdmin();
         }
+    });
+
+    it('lists the variants a missing-prices finding counts, and drops each one that gets a price', async () => {
+        // The default Store's context, so its price lists belong to the Store and not to the platform
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { activeScope } = await adminClient.query(gql`
+            query {
+                activeScope {
+                    store {
+                        id
+                    }
+                }
+            }
+        `);
+        const storeId: string = activeScope.store.id;
+        const chf = await createMarket(adminClient, {
+            storeId,
+            code: 'readiness-chf',
+            currencyCode: CurrencyCode.CHF,
+        });
+        const priceListIds: string[] = [];
+        const missingPrices = async (options?: { skip?: number; take?: number }) =>
+            (await adminClient.query(MISSING_PRICES, { marketId: chf.id, options }))
+                .storeReadinessMissingPrices as { items: Array<{ id: string }>; totalItems: number };
+        const chfFinding = async () =>
+            (await check([storeId])).findings.find(
+                f => f.code === 'store.market.missing-prices' && f.missingPrices?.marketId === chf.id,
+            );
+        try {
+            // The finding names its Market as data, and the list has what it counts
+            const finding = await chfFinding();
+            expect(finding?.missingPrices).toEqual({
+                storeId,
+                marketId: chf.id,
+                marketCode: 'readiness-chf',
+                currencyCode: CurrencyCode.CHF,
+                totalItems: 4,
+            });
+            // Only the CHF Market lacks prices: the USD Market has its own
+            expect(
+                (await check([storeId])).findings.filter(f => f.code === 'store.market.missing-prices'),
+            ).toHaveLength(1);
+            const first = await missingPrices({ take: 3 });
+            const rest = await missingPrices({ skip: 3, take: 3 });
+            // The page names its Market, so a page needs nothing else to show it
+            expect(first).toMatchObject({
+                totalItems: 4,
+                storeId,
+                marketId: chf.id,
+                marketCode: 'readiness-chf',
+                currencyCode: CurrencyCode.CHF,
+            });
+            expect(rest.totalItems).toBe(4);
+            expect([...first.items, ...rest.items].map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
+            await expect(missingPrices({ take: 101 })).rejects.toThrow(/Cannot take more than 100/);
+
+            const { createPriceList } = await adminClient.query(CREATE_PRICE_LIST, {
+                input: {
+                    name: 'Swiss prices',
+                    code: 'readiness-chf-prices',
+                    currencyCode: CurrencyCode.CHF,
+                    marketIds: [chf.id],
+                    pricesIncludeTax: false,
+                },
+            });
+            priceListIds.push(createPriceList.id);
+            await adminClient.query(UPSERT_PRICE_LIST_ENTRIES, {
+                priceListId: createPriceList.id,
+                entries: [
+                    // Zero is a price
+                    { productVariantId: 'T_1', type: 'FIXED_PRICE', price: 0 },
+                    // A tier only prices from 10 items: one item still has no price
+                    { productVariantId: 'T_2', type: 'FIXED_PRICE', price: 900, minQuantity: 10 },
+                    // A percentage only changes a price which an entry gives
+                    { productVariantId: 'T_3', type: 'PERCENTAGE_DISCOUNT', percentage: 10 },
+                ],
+            });
+            expect((await missingPrices()).items.map(v => v.id)).toEqual(['T_2', 'T_3', 'T_4']);
+
+            // A Market which excludes a variant does not sell it, so its missing price is no gap
+            await adminClient.query(
+                gql`
+                    mutation ($input: MarketExclusionsInput!) {
+                        addMarketExclusions(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                { input: { marketId: chf.id, productVariantIds: ['T_4'] } },
+            );
+            // OSS-2002 — the finding leaves the excluded variant out of its count, as the list does
+            expect((await missingPrices()).items.map(v => v.id)).toEqual(['T_2', 'T_3']);
+            expect((await chfFinding())?.missingPrices?.totalItems).toBe(2);
+
+            // A price that a global list gives, which the Store inherits, is a price
+            adminClient.setSalesChannelToken(null);
+            const { createPriceList: globalList } = await adminClient.query(CREATE_PRICE_LIST, {
+                input: {
+                    owner: { kind: 'GLOBAL' },
+                    name: 'Global CHF prices',
+                    code: 'readiness-global-chf',
+                    currencyCode: CurrencyCode.CHF,
+                    pricesIncludeTax: false,
+                },
+            });
+            priceListIds.push(globalList.id);
+            await adminClient.query(UPSERT_PRICE_LIST_ENTRIES, {
+                priceListId: globalList.id,
+                entries: [{ productVariantId: 'T_3', type: 'FIXED_PRICE', price: 1200 }],
+            });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+
+            const after = await missingPrices();
+            expect(after).toMatchObject({ items: [{ id: 'T_2' }], totalItems: 1 });
+            expect(after.items).toHaveLength(1);
+            expect((await chfFinding())?.missingPrices?.totalItems).toBe(1);
+
+            // A Store administrator reads the Market only through the Store
+            const { createRole } = await adminClient.query(CREATE_ROLE, {
+                input: {
+                    code: 'missing-prices-reader',
+                    description: 'Missing prices reader',
+                    permissions: ['ReadSettings', 'ReadCatalog'],
+                },
+            });
+            const { createRole: settingsOnly } = await adminClient.query(CREATE_ROLE, {
+                input: {
+                    code: 'missing-prices-settings-only',
+                    description: 'Settings only',
+                    permissions: ['ReadSettings'],
+                },
+            });
+            for (const [email, roleId] of [
+                ['missing-prices@example.test', createRole.id],
+                ['missing-prices-settings@example.test', settingsOnly.id],
+            ]) {
+                await adminClient.query(CREATE_ADMINISTRATOR, {
+                    input: {
+                        firstName: 'Missing',
+                        lastName: 'Prices',
+                        emailAddress: email,
+                        password: 'test',
+                        roleAssignments: [{ roleId, scope: storeScope(storeId) }],
+                    },
+                });
+            }
+            try {
+                await adminClient.asUserWithCredentials('missing-prices@example.test', 'test');
+                expect(await missingPrices()).toEqual(after);
+                // Another Store's context cannot read this Store's list
+                adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
+                await expect(missingPrices()).rejects.toThrow(/not currently authorized/);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+
+                // The finding is for ReadSettings, but the variants need catalog access too
+                await adminClient.asUserWithCredentials('missing-prices-settings@example.test', 'test');
+                expect((await chfFinding())?.missingPrices?.totalItems).toBe(1);
+                await expect(missingPrices()).rejects.toThrow(/not currently authorized/);
+            } finally {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.asSuperAdmin();
+            }
+        } finally {
+            adminClient.setSalesChannelToken(null);
+            for (const id of priceListIds) {
+                await adminClient.query(DELETE_PRICE_LIST, { id });
+            }
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(DELETE_MARKET, { id: chf.id });
+        }
+        expect(codes(await check([storeId]))).not.toContain('store.market.missing-prices');
+    });
+
+    it("reads another Store's Market in a global context, and not in the context of a Store", async () => {
+        const { stores } = await adminClient.query(gql`
+            query {
+                stores {
+                    items {
+                        id
+                        code
+                    }
+                }
+            }
+        `);
+        const second = stores.items.find((c: { code: string }) => c.code === 'second');
+        adminClient.setSalesChannelToken(null);
+        try {
+            const { markets } = await adminClient.query(
+                gql`
+                    query ($storeId: ID) {
+                        markets(storeId: $storeId) {
+                            items {
+                                id
+                            }
+                        }
+                    }
+                `,
+                { storeId: second.id },
+            );
+            const marketId = markets.items[0].id;
+            const { storeReadinessMissingPrices } = await adminClient.query(MISSING_PRICES, { marketId });
+            expect(storeReadinessMissingPrices).toMatchObject({ storeId: second.id, marketId });
+
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await expect(adminClient.query(MISSING_PRICES, { marketId })).rejects.toThrow(
+                /not currently authorized/,
+            );
+        } finally {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        }
+    });
+
+    it('refuses an unknown Market', async () => {
+        await expect(adminClient.query(MISSING_PRICES, { marketId: 'T_999' })).rejects.toThrow(
+            /No Market with the id/,
+        );
     });
 });
