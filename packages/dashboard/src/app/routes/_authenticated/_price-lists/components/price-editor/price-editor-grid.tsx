@@ -194,10 +194,10 @@ export interface CellEditing {
 
 /**
  * The desktop grid: one row per variant, and under it a row per quantity tier when its tiers
- * show; one column per list. The variant column stays in place while the lists scroll under it. The cells form an ARIA grid with one tab stop: the arrow keys
- * move between them, Enter or a digit edits one, and the status line under the grid describes
- * the focused one. Shift with an arrow or a click spans a range, which Delete, copy, paste and
- * fill act on.
+ * show; one column per list. The variant column stays in place while the lists scroll under it.
+ * The cells form an ARIA grid with one tab stop: the arrow keys move between them, Enter or a
+ * digit edits one, and the status line under the grid describes the focused one. Shift with an
+ * arrow or a click spans a range, which Delete, copy, paste and fill act on.
  */
 export function PriceEditorGrid({
     rows,
