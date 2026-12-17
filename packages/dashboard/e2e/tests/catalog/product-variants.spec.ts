@@ -1969,6 +1969,7 @@ test.describe('purchasable status of variants', () => {
                 {
                     input: {
                         id: store.defaultSalesChannel.id,
+                        defaultMarketId: store.defaultMarket.id,
                         allowedMarketIds: [store.defaultMarket.id, eurId, chfId],
                     },
                 },
