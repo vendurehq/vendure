@@ -158,6 +158,10 @@ msgstr "बाह्य प्रमाणीकरण रणनीति प्
 msgid "Select payment methods"
 msgstr "भुक्तानी विधिहरू चयन गर्नुहोस्"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is paused in this Store. <0>Resume it under Stores</0>."
+msgstr "यो भेरियन्ट यो स्टोरमा रोकिएको छ। <0>स्टोरहरू अन्तर्गत यसलाई पुनः सुरु गर्नुहोस्</0>।"
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
 msgstr "कारण छान्नुहोस्..."
@@ -716,6 +720,10 @@ msgstr ""
 msgid "View fulfilled items ({0})"
 msgstr "पूरा गरिएका वस्तुहरू हेर्नुहोस् ({0})"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check where this variant sells."
+msgstr "तपाईंको भूमिकाले यो भेरियन्ट कहाँ बिक्री हुन्छ भनी जाँच गर्न सक्दैन।"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total cannot be negative"
 msgstr "फिर्ता कुल नकारात्मक हुन सक्दैन"
@@ -1064,6 +1072,10 @@ msgstr "बजार कोड नभएका भ्रमणहरूका �
 msgid "Switch to this Store to view its settings."
 msgstr "यसका सेटिङहरू हेर्न यो स्टोरमा स्विच गर्नुहोस्।"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The Store has no Market to sell in. <0>Add a Market</0>."
+msgstr "स्टोरसँग बिक्री गर्ने कुनै बजार छैन। <0>बजार थप्नुहोस्</0>।"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
 msgstr "स्टक स्थान थप्नुहोस्"
@@ -1084,6 +1096,7 @@ msgstr ""
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "चयन गरिएको अवधिका लागि {currencyCode} मा पछिल्ला {ORDER_SAMPLE_SIZE} अर्डरहरूबाट सबैभन्दा धेरै बिक्री भएका उत्पादनहरू"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr ""
@@ -1317,6 +1330,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "कृपया परीक्षण चलाउन उत्पादनहरू थप्नुहोस् र ढुवानी ठेगाना पूरा गर्नुहोस्।"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
+msgstr "बजारले यो भेरियन्ट वा यसको उत्पादनलाई बाहेक गर्छ। त्यहाँ बिक्री गर्न <0>बजार खोल्नुहोस्</0>।"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
@@ -1988,6 +2005,10 @@ msgstr "अघि पङ्क्ति थप्नुहोस्"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check"
+msgstr "जाँच गर्नुहोस्"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Transition to {suggestedState}"
 msgstr "{suggestedState} मा संक्रमण गर्नुहोस्"
@@ -2001,6 +2022,10 @@ msgstr "यो महिना"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
 msgstr "अन्डु गर्नुहोस्"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A buyer visibility rule hides the variant from guests."
+msgstr "खरिदकर्ता दृश्यता नियमले यो भेरियन्टलाई अतिथिहरूबाट लुकाउँछ।"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -2294,6 +2319,7 @@ msgstr ""
 msgid "Assets"
 msgstr "सम्पत्तिहरू"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -2311,6 +2337,10 @@ msgstr "इमेल ठेगाना"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove coupon code from order: {0}"
 msgstr "अर्डरबाट कुपन कोड हटाउन असफल भयो: {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "This shows the saved variant. Save your changes to check them."
+msgstr "यसले सुरक्षित गरिएको भेरियन्ट देखाउँछ। जाँच गर्न आफ्ना परिवर्तनहरू सुरक्षित गर्नुहोस्।"
 
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
@@ -2431,6 +2461,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View job result"
 msgstr "कार्य परिणाम हेर्नुहोस्"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is not in these Stores. <0>List it under Stores</0>."
+msgstr "यो भेरियन्ट यी स्टोरहरूमा छैन। <0>स्टोरहरू अन्तर्गत यसलाई सूचीकृत गर्नुहोस्</0>।"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-sheet.tsx
 msgid "Test your shipping methods by simulating a new order."
@@ -2706,6 +2740,10 @@ msgstr "उत्पादनहरू चयन गर्नुहोस्"
 msgid "is before"
 msgstr "अघि छ"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Whether a guest can buy this variant in each Market, and what to fix."
+msgstr "अतिथिले प्रत्येक बजारमा यो भेरियन्ट किन्न सक्छ कि सक्दैन, र के सुधार्नुपर्छ।"
+
 #: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -2865,6 +2903,10 @@ msgstr ""
 msgid "Latest Orders"
 msgstr "नवीनतम अर्डरहरू"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
+msgstr "स्टोरको कुनै पनि बिक्री च्यानलले यो बजारमा बिक्री गर्दैन। बिक्री च्यानलमा बजारलाई अनुमति दिन <0>स्टोर खोल्नुहोस्</0>।"
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
 msgstr "पछाडि जानुहोस्"
@@ -2904,6 +2946,10 @@ msgstr "नेभिगेसन सर्टकटहरू उपलब्ध 
 msgid "Delete"
 msgstr "मेट्नुहोस्"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Not checked yet."
+msgstr "अझै जाँच गरिएको छैन।"
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Disable"
 msgstr "असक्षम पार्नुहोस्"
@@ -2926,6 +2972,10 @@ msgstr "देश सिर्जना गर्न असफल"
 #: src/lib/framework/defaults.ts
 msgid "Countries"
 msgstr "देशहरू"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel"
+msgstr "बिक्री च्यानल छैन"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -3252,6 +3302,7 @@ msgstr "हुलाक कोड"
 msgid "Inc. Tax"
 msgstr "करसहित"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
@@ -3334,6 +3385,10 @@ msgstr "सबै बजारहरू"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "पूर्वनिर्धारित ढुवानी क्षेत्र"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check this Store."
+msgstr "तपाईंको भूमिकाले यो स्टोर जाँच गर्न सक्दैन।"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Ask a Store administrator to check the sales channels for this Market."
@@ -3507,6 +3562,7 @@ msgstr "एउटा जाँच चल्न सकेन"
 msgid "A reason for the refund is required"
 msgstr "फिर्ताको लागि कारण आवश्यक छ"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
 msgstr ""
@@ -5230,6 +5286,8 @@ msgstr "प्रत्येक ३० सेकेन्ड"
 msgid "New country"
 msgstr "नयाँ देश"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5408,6 +5466,10 @@ msgstr "ग्लोबल दृश्य सफलतापूर्वक प
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #~ msgid "No tags selected"
 #~ msgstr "कुनै ट्यागहरू चयन गरिएको छैन"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
+msgstr "यो बिक्री च्यानलको वर्गीकरणले यो भेरियन्ट प्रस्ताव गर्दैन। <0>बिक्री च्यानल खोल्नुहोस्</0>।"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5744,6 +5806,7 @@ msgstr "स्लग सेट गरिएको छ"
 msgid "Restore {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -6021,6 +6084,10 @@ msgstr "सम्पत्तिहरू चयन गर्नुहोस्"
 msgid "Charges"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "All Markets"
+msgstr "सबै बजारहरू"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr "यो सर्भरले स्टोर सेटअप जाँच गर्न सक्दैन।"
@@ -6046,6 +6113,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -6557,6 +6625,7 @@ msgstr "केही मूल्य र भेरियन्टका पर�
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6645,14 +6714,14 @@ msgid "Assigned"
 msgstr "तोकिएको"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
-#~ msgid "Availability"
-#~ msgstr ""
+msgid "Availability"
+msgstr "उपलब्धता"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
 msgstr "शीर्षक १"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
@@ -6768,8 +6837,8 @@ msgid "Refund pending"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Pick a Store to see whether the variant can be bought"
-msgstr ""
+#~ msgid "Pick a Store to see whether the variant can be bought"
+#~ msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -7120,6 +7189,10 @@ msgstr "भेरियन्टहरू फिल्टर गर्नुह�
 msgid "Add note"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
+msgstr "भेरियन्ट वा यसको उत्पादन असक्षम छ, वा यो स्टोरमा भेरियन्टको मूल्य छैन। <0>उत्पादन</0> र <1>मूल्यहरू</1> जाँच गर्नुहोस्।"
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "अर्को मुद्रामा मूल्य थप्नुहोस्"
@@ -7259,6 +7332,10 @@ msgstr "मिति दायरा खाली गर्नुहोस्"
 msgid "View duplicated successfully"
 msgstr "दृश्य सफलतापूर्वक नक्कल गरियो"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
+msgstr "जाँचका लागि स्टोर, बजार, बिक्री च्यानल र मूल्य सूचीहरू पढ्ने अनुमति चाहिन्छ।"
+
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7281,6 +7358,10 @@ msgstr "विवरण"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Market"
+msgstr "बजार छैन"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -7341,6 +7422,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "यो हप्ता"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Other Stores"
+msgstr "अन्य स्टोरहरू"
 
 #~ msgid "Successfully created product option group"
 #~ msgstr "उत्पादन विकल्प समूह सफलतापूर्वक सिर्जना गरियो"
@@ -7949,6 +8034,10 @@ msgstr "मूल्यहरू लोड गर्न सकिएन"
 msgid "Payment failed"
 msgstr "भुक्तानी असफल भयो"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
+msgstr "यो बजारको मुद्रा {currencyCode} मा कुनै मूल्य छैन। <0>मूल्य थप्नुहोस्</0>।"
+
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #~ msgid "Add channel"
@@ -8222,6 +8311,10 @@ msgstr ""
 msgid "Verified"
 msgstr "प्रमाणित गरिएको"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Showing {shownStores} of {totalStores} Stores."
+msgstr "{totalStores} मध्ये {shownStores} स्टोरहरू देखाइँदै।"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -8389,6 +8482,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "कुनै ढुवानी ठेगाना छैन"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
+msgstr "यो बजार र बिक्री च्यानलमा कुनै स्टक बिक्री गर्न सकिँदैन। <0>स्टक जाँच गर्नुहोस्</0>।"
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -9523,6 +9620,10 @@ msgstr ""
 msgid "Cancel order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The configured price calculation could not be checked."
+msgstr "कन्फिगर गरिएको मूल्य गणना जाँच गर्न सकिएन।"
+
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -9717,9 +9818,9 @@ msgstr "कर बाहेक:"
 msgid "Successfully added option value"
 msgstr "विकल्प मान सफलतापूर्वक थपियो"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
@@ -9780,6 +9881,7 @@ msgstr "पूर्वनिर्धारित रूपमा सूची 
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Paused"
@@ -9869,6 +9971,10 @@ msgstr "{total} मध्ये {start}–{end}"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
 msgstr "थप्नको लागि नयाँ विशेषता मानहरू:"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check {code}"
+msgstr "{code} जाँच गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -10119,6 +10225,10 @@ msgstr ""
 msgid "less than"
 msgstr "भन्दा सानो"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not load the Stores of this variant."
+msgstr "यो भेरियन्टका स्टोरहरू लोड गर्न सकिएन।"
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
 msgstr ""
@@ -10256,6 +10366,10 @@ msgstr "चयन गरिएको अवधिमा नयाँ दर्�
 
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "च्यानलमा {entityIdsLength} {entityType} सफलतापूर्वक असाइन गरियो"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not check this Store."
+msgstr "यो स्टोर जाँच गर्न सकिएन।"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
@@ -10831,6 +10945,10 @@ msgstr "छुटेका मूल्यहरू जाँच गर्न �
 msgid "Saving..."
 msgstr "सुरक्षित गर्दै..."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The price strategy gives a guest no price."
+msgstr "मूल्य रणनीतिले अतिथिलाई कुनै मूल्य दिँदैन।"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
 #~ msgstr ""
@@ -11160,6 +11278,10 @@ msgstr ""
 msgid "Available Conditions"
 msgstr "उपलब्ध सर्तहरू"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownMarkets} of {totalMarkets} Markets. <0>Open the Store</0> to see the rest."
+msgstr "{totalMarkets} मध्ये {shownMarkets} बजारहरू जाँच गरियो। बाँकी हेर्न <0>स्टोर खोल्नुहोस्</0>।"
+
 #: src/lib/components/data-table/data-table-active-filters-popover.tsx
 #~ msgid "Active filters"
 #~ msgstr "सक्रिय फिल्टरहरू"
@@ -11297,6 +11419,10 @@ msgstr "API Key सिर्जना गर्न असफल भयो"
 #: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Customize Store colors"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Store has this variant."
+msgstr "कुनै पनि स्टोरमा यो भेरियन्ट छैन।"
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"

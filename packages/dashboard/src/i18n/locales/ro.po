@@ -158,6 +158,10 @@ msgstr "Folosind strategia de autentificare externă: {strategy}"
 msgid "Select payment methods"
 msgstr "Selectează metodele de plată"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is paused in this Store. <0>Resume it under Stores</0>."
+msgstr "Varianta este suspendată în acest magazin. <0>Reluați-o din Magazine</0>."
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
 msgstr "Alege un motiv..."
@@ -701,6 +705,10 @@ msgstr ""
 msgid "View fulfilled items ({0})"
 msgstr "Vezi articolele livrate ({0})"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check where this variant sells."
+msgstr "Rolul tău nu poate verifica unde se vinde această variantă."
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total cannot be negative"
 msgstr "Totalul rambursării nu poate fi negativ"
@@ -1046,6 +1054,10 @@ msgstr "Alegeți o piață permisă pentru vizitele fără cod de piață. Lăsa
 msgid "Switch to this Store to view its settings."
 msgstr "Comutați la acest magazin pentru a-i vedea setările."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The Store has no Market to sell in. <0>Add a Market</0>."
+msgstr "Magazinul nu are nicio piață în care să vândă. <0>Adăugați o piață</0>."
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
 msgstr "Adaugă locație de stoc"
@@ -1066,6 +1078,7 @@ msgstr ""
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "Cele mai vândute produse din ultimele {ORDER_SAMPLE_SIZE} comenzi în {currencyCode} pentru perioada selectată"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr ""
@@ -1299,6 +1312,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "Te rugăm să adaugi produse și să completezi adresa de livrare pentru a rula testul."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
+msgstr "Piața exclude varianta sau produsul ei. <0>Deschideți piața</0> pentru a o vinde acolo."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
@@ -1970,6 +1987,10 @@ msgstr "Adaugă rând înainte"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check"
+msgstr "Verifică"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Transition to {suggestedState}"
 msgstr "Tranziție la {suggestedState}"
@@ -1983,6 +2004,10 @@ msgstr "Luna aceasta"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
 msgstr "Anulează"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A buyer visibility rule hides the variant from guests."
+msgstr "O regulă de vizibilitate pentru cumpărători ascunde varianta de vizitatori."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -2273,6 +2298,7 @@ msgstr ""
 msgid "Assets"
 msgstr "Resurse"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -2290,6 +2316,10 @@ msgstr "Adresă de email"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove coupon code from order: {0}"
 msgstr "Nu s-a putut elimina codul promoțional din comandă: {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "This shows the saved variant. Save your changes to check them."
+msgstr "Aici apare varianta salvată. Salvați modificările pentru a le verifica."
 
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
@@ -2407,6 +2437,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View job result"
 msgstr "Vizualizează rezultatul job-ului"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is not in these Stores. <0>List it under Stores</0>."
+msgstr "Varianta nu este în aceste magazine. <0>Adăugați-o din Magazine</0>."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-sheet.tsx
 msgid "Test your shipping methods by simulating a new order."
@@ -2673,6 +2707,10 @@ msgstr "Selectează produsele"
 msgid "is before"
 msgstr "este înainte"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Whether a guest can buy this variant in each Market, and what to fix."
+msgstr "Dacă un vizitator poate cumpăra această variantă pe fiecare piață și ce trebuie corectat."
+
 #: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -2832,6 +2870,10 @@ msgstr ""
 msgid "Latest Orders"
 msgstr "Comenzi recente"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
+msgstr "Niciun canal de vânzare al magazinului nu vinde pe această piață. <0>Deschideți magazinul</0> pentru a permite piața într-un canal de vânzare."
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
 msgstr "Înapoi"
@@ -2871,6 +2913,10 @@ msgstr "Comenzi rapide de navigare disponibile. Apasă o tastă evidențiată."
 msgid "Delete"
 msgstr "Șterge"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Not checked yet."
+msgstr "Neverificat încă."
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Disable"
 msgstr "Dezactivează"
@@ -2893,6 +2939,10 @@ msgstr "Nu s-a putut crea țara"
 #: src/lib/framework/defaults.ts
 msgid "Countries"
 msgstr "Țări"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel"
+msgstr "Niciun canal de vânzare"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -3216,6 +3266,7 @@ msgstr "Cod Poștal"
 msgid "Inc. Tax"
 msgstr "Cu taxă"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
@@ -3292,6 +3343,10 @@ msgstr "Toate piețele"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "Zonă de livrare implicită"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check this Store."
+msgstr "Rolul tău nu poate verifica acest magazin."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Ask a Store administrator to check the sales channels for this Market."
@@ -3465,6 +3520,7 @@ msgstr "O verificare nu a putut fi rulată"
 msgid "A reason for the refund is required"
 msgstr "Este necesar un motiv pentru rambursare"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
 msgstr ""
@@ -5168,6 +5224,8 @@ msgstr "La fiecare 30 de secunde"
 msgid "New country"
 msgstr "Țară nouă"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5343,6 +5401,10 @@ msgstr "Vizualizare globală redenumită cu succes"
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #~ msgid "No tags selected"
 #~ msgstr "Nu sunt selectate etichete"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
+msgstr "Sortimentul acestui canal de vânzare nu oferă varianta. <0>Deschideți canalul de vânzare</0>."
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5676,6 +5738,7 @@ msgstr "Identificator-ul URL este setat"
 msgid "Restore {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -5953,6 +6016,10 @@ msgstr "Selectează resursele"
 msgid "Charges"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "All Markets"
+msgstr "Toate piețele"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr "Acest server nu poate verifica configurarea magazinului."
@@ -5978,6 +6045,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -6483,6 +6551,7 @@ msgstr "Unele prețuri și modificările variantei nu au fost salvate."
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6571,14 +6640,14 @@ msgid "Assigned"
 msgstr "Atribuit"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
-#~ msgid "Availability"
-#~ msgstr ""
+msgid "Availability"
+msgstr "Disponibilitate"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
 msgstr "Heading 1"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
@@ -6691,8 +6760,8 @@ msgid "Refund pending"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Pick a Store to see whether the variant can be bought"
-msgstr ""
+#~ msgid "Pick a Store to see whether the variant can be bought"
+#~ msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -7040,6 +7109,10 @@ msgstr "Filtrează variantele..."
 msgid "Add note"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
+msgstr "Varianta sau produsul ei este dezactivat ori varianta nu are preț în acest magazin. Verificați <0>produsul</0> și <1>prețurile</1>."
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Adaugă un preț în altă monedă"
@@ -7179,6 +7252,10 @@ msgstr "Șterge intervalul de date"
 msgid "View duplicated successfully"
 msgstr "Vizualizare duplicată cu succes"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
+msgstr "Verificarea necesită permisiunea de a citi magazine, piețe, canale de vânzare și liste de prețuri."
+
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7201,6 +7278,10 @@ msgstr "Descriere"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Market"
+msgstr "Nicio piață"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -7261,6 +7342,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "Săptămâna aceasta"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Other Stores"
+msgstr "Alte magazine"
 
 #. placeholder {0}: formatCurrency(outstandingAmount, currencyCode)
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
@@ -7854,6 +7939,10 @@ msgstr "Nu s-au putut încărca prețurile"
 msgid "Payment failed"
 msgstr "Plată eșuată"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
+msgstr "Nu există preț în {currencyCode}, moneda acestei piețe. <0>Adăugați un preț</0>."
+
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #~ msgid "Add channel"
@@ -8121,6 +8210,10 @@ msgstr ""
 msgid "Verified"
 msgstr "Verificat"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Showing {shownStores} of {totalStores} Stores."
+msgstr "Se afișează {shownStores} din {totalStores} magazine."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -8279,6 +8372,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "Fără adresă de livrare"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
+msgstr "Nu se poate vinde stoc pe această piață și în acest canal de vânzare. <0>Verificați stocul</0>."
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -9395,6 +9492,10 @@ msgstr ""
 msgid "Cancel order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The configured price calculation could not be checked."
+msgstr "Calculul de preț configurat nu a putut fi verificat."
+
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -9583,9 +9684,9 @@ msgstr "fără taxă:"
 msgid "Successfully added option value"
 msgstr "Valoarea opțiunii a fost adăugată cu succes"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
@@ -9646,6 +9747,7 @@ msgstr "Urmărește inventarul implicit"
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Paused"
@@ -9735,6 +9837,10 @@ msgstr "{start}–{end} din {total}"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
 msgstr "Valori atribut noi de adăugat:"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check {code}"
+msgstr "Verifică {code}"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -9985,6 +10091,10 @@ msgstr ""
 msgid "less than"
 msgstr "mai mic decât"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not load the Stores of this variant."
+msgstr "Nu am putut încărca magazinele acestei variante."
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
 msgstr ""
@@ -10119,6 +10229,10 @@ msgstr "Înregistrări noi în perioada selectată"
 
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "Au fost atribuite cu succes {entityIdsLength} {entityType} canalului"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not check this Store."
+msgstr "Nu am putut verifica acest magazin."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
@@ -10685,6 +10799,10 @@ msgstr "Cereți unui administrator al magazinului să verifice dacă lipsesc pre
 msgid "Saving..."
 msgstr "Se salvează..."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The price strategy gives a guest no price."
+msgstr "Strategia de prețuri nu oferă niciun preț unui vizitator."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
 #~ msgstr ""
@@ -11011,6 +11129,10 @@ msgstr ""
 msgid "Available Conditions"
 msgstr "Condiții disponibile"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownMarkets} of {totalMarkets} Markets. <0>Open the Store</0> to see the rest."
+msgstr "Au fost verificate {shownMarkets} din {totalMarkets} piețe. <0>Deschideți magazinul</0> pentru a vedea restul."
+
 #: src/lib/components/data-table/data-table-active-filters-popover.tsx
 #~ msgid "Active filters"
 #~ msgstr "Filtre active"
@@ -11145,6 +11267,10 @@ msgstr "Nu s-a putut crea cheia API"
 #: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Customize Store colors"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Store has this variant."
+msgstr "Niciun magazin nu are această variantă."
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"

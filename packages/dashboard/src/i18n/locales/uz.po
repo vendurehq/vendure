@@ -158,6 +158,10 @@ msgstr "Tashqi autentifikatsiya strategiyasi: {strategy}"
 msgid "Select payment methods"
 msgstr "To'lov usullarini tanlang"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is paused in this Store. <0>Resume it under Stores</0>."
+msgstr "Variant ushbu do'konda to'xtatilgan. <0>Uni Do'konlar bo'limida davom ettiring</0>."
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
 msgstr "Sababni tanlang..."
@@ -701,6 +705,10 @@ msgstr ""
 msgid "View fulfilled items ({0})"
 msgstr "Bajarilgan elementlarni ko'rish ({0})"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check where this variant sells."
+msgstr "Rolingiz bu variant qayerda sotilishini tekshira olmaydi."
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total cannot be negative"
 msgstr "Pul qaytarish jami manfiy bo'lishi mumkin emas"
@@ -1046,6 +1054,10 @@ msgstr "Bozor kodisiz tashriflar uchun ruxsat etilgan bozorni tanlang. Bo'sh qol
 msgid "Switch to this Store to view its settings."
 msgstr "Sozlamalarini ko'rish uchun ushbu do'konga o'ting."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The Store has no Market to sell in. <0>Add a Market</0>."
+msgstr "Do'konda sotish uchun bozor yo'q. <0>Bozor qo'shing</0>."
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
 msgstr "Zaxira joylashuvini qo‘shish"
@@ -1066,6 +1078,7 @@ msgstr ""
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "Tanlangan davr uchun {currencyCode} valyutasidagi so'nggi {ORDER_SAMPLE_SIZE} buyurtma bo'yicha eng ko'p sotilganlar"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr ""
@@ -1299,6 +1312,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "Sinov uchun mahsulot qo'shing va yetkazib berish manzilini to'ldiring."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
+msgstr "Bozor ushbu variantni yoki uning mahsulotini istisno qiladi. U yerda sotish uchun <0>bozorni oching</0>."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
@@ -1970,6 +1987,10 @@ msgstr "Oldin qator qo'shish"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check"
+msgstr "Tekshirish"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Transition to {suggestedState}"
 msgstr "{suggestedState} holatiga o'tkazish"
@@ -1983,6 +2004,10 @@ msgstr "Bu oy"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
 msgstr "Qaytarish"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "A buyer visibility rule hides the variant from guests."
+msgstr "Xaridorlar uchun ko'rinish qoidasi variantni mehmonlardan yashiradi."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -2273,6 +2298,7 @@ msgstr ""
 msgid "Assets"
 msgstr "Assetlar"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -2290,6 +2316,10 @@ msgstr "Elektron pochta manzili"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove coupon code from order: {0}"
 msgstr "Buyurtmadan kupon kodini olib tashlab bo'lmadi: {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "This shows the saved variant. Save your changes to check them."
+msgstr "Bu saqlangan variantni ko'rsatadi. Tekshirish uchun o'zgarishlaringizni saqlang."
 
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
@@ -2407,6 +2437,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View job result"
 msgstr "Ish natijasini ko'rish"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is not in these Stores. <0>List it under Stores</0>."
+msgstr "Variant ushbu do'konlarda yo'q. <0>Uni Do'konlar bo'limida ro'yxatga qo'shing</0>."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-sheet.tsx
 msgid "Test your shipping methods by simulating a new order."
@@ -2673,6 +2707,10 @@ msgstr "Mahsulotlarni tanlang"
 msgid "is before"
 msgstr "oldin"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Whether a guest can buy this variant in each Market, and what to fix."
+msgstr "Mehmon ushbu variantni har bir bozorda sotib ola oladimi va nimani tuzatish kerak."
+
 #: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -2832,6 +2870,10 @@ msgstr ""
 msgid "Latest Orders"
 msgstr "So'nggi buyurtmalar"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
+msgstr "Do'konning hech bir savdo kanali bu bozorga sotmaydi. Bozorga savdo kanalida ruxsat berish uchun <0>do'konni oching</0>."
+
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
 msgstr "Orqaga"
@@ -2871,6 +2913,10 @@ msgstr "Navigatsiya yorliqlari mavjud. Ajratib ko'rsatilgan tugmani bosing."
 msgid "Delete"
 msgstr "O'chirish"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Not checked yet."
+msgstr "Hali tekshirilmagan."
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Disable"
 msgstr "O'chirib qo'yish"
@@ -2893,6 +2939,10 @@ msgstr "Mamlakatni yaratib bo'lmadi"
 #: src/lib/framework/defaults.ts
 msgid "Countries"
 msgstr "Mamlakatlar"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel"
+msgstr "Savdo kanali yo'q"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -3216,6 +3266,7 @@ msgstr "Pochta indeksi"
 msgid "Inc. Tax"
 msgstr "Soliq bilan"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
@@ -3292,6 +3343,10 @@ msgstr "Barcha bozorlar"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "Standart yetkazib berish hududi"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check this Store."
+msgstr "Rolingiz bu do'konni tekshira olmaydi."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "Ask a Store administrator to check the sales channels for this Market."
@@ -3465,6 +3520,7 @@ msgstr "Tekshiruvni ishga tushirib bo‘lmadi"
 msgid "A reason for the refund is required"
 msgstr "Pul qaytarish uchun sabab talab qilinadi"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
 msgstr ""
@@ -5168,6 +5224,8 @@ msgstr "Har 30 soniyada"
 msgid "New country"
 msgstr "Yangi mamlakat"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5343,6 +5401,10 @@ msgstr "Global koʻrinish nomi oʻzgartirildi"
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #~ msgid "No tags selected"
 #~ msgstr "Hech qanday teg tanlanmagan"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
+msgstr "Ushbu savdo kanalining assortimenti variantni taklif qilmaydi. <0>Savdo kanalini oching</0>."
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5676,6 +5738,7 @@ msgstr "Slug oʻrnatilgan"
 msgid "Restore {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -5953,6 +6016,10 @@ msgstr "Assetlarni tanlang"
 msgid "Charges"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "All Markets"
+msgstr "Barcha bozorlar"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr "Bu server do‘kon sozlamalarini tekshira olmaydi."
@@ -5978,6 +6045,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -6483,6 +6551,7 @@ msgstr "Ayrim narxlar va variantdagi o‘zgarishlar saqlanmadi."
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6571,14 +6640,14 @@ msgid "Assigned"
 msgstr "Tayinlangan"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
-#~ msgid "Availability"
-#~ msgstr ""
+msgid "Availability"
+msgstr "Mavjudlik"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
 msgstr "Sarlavha 1"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
@@ -6691,8 +6760,8 @@ msgid "Refund pending"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Pick a Store to see whether the variant can be bought"
-msgstr ""
+#~ msgid "Pick a Store to see whether the variant can be bought"
+#~ msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -7040,6 +7109,10 @@ msgstr "Variantlarni filtrlash..."
 msgid "Add note"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
+msgstr "Variant yoki uning mahsuloti o'chirilgan, yoki variantning bu do'konda narxi yo'q. <0>Mahsulotni</0> va <1>narxlarni</1> tekshiring."
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Boshqa valyutada narx qo'shish"
@@ -7179,6 +7252,10 @@ msgstr "Sana oralig'ini tozalash"
 msgid "View duplicated successfully"
 msgstr "Ko'rinish nusxalandi"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
+msgstr "Tekshiruv uchun do'konlar, bozorlar, savdo kanallari va narx ro'yxatlarini o'qish ruxsati kerak."
+
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7201,6 +7278,10 @@ msgstr "Tavsif"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Market"
+msgstr "Bozor yo'q"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -7261,6 +7342,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "Bu hafta"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Other Stores"
+msgstr "Boshqa do'konlar"
 
 #. placeholder {0}: formatCurrency(outstandingAmount, currencyCode)
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
@@ -7854,6 +7939,10 @@ msgstr "Narxlarni yuklab bo‘lmadi"
 msgid "Payment failed"
 msgstr "To'lov muvaffaqiyatsiz tugadi"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
+msgstr "Ushbu bozor valyutasi bo'lgan {currencyCode} da narx yo'q. <0>Narx qo'shing</0>."
+
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #~ msgid "Add channel"
@@ -8121,6 +8210,10 @@ msgstr ""
 msgid "Verified"
 msgstr "Tasdiqlangan"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Showing {shownStores} of {totalStores} Stores."
+msgstr "{totalStores} ta do'kondan {shownStores} tasi ko'rsatilmoqda."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -8279,6 +8372,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "Yetkazib berish manzili yo'q"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
+msgstr "Ushbu bozor va savdo kanalida sotiladigan zaxira yo'q. <0>Zaxirani tekshiring</0>."
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -9395,6 +9492,10 @@ msgstr ""
 msgid "Cancel order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The configured price calculation could not be checked."
+msgstr "Sozlangan narx hisob-kitobini tekshirib bo'lmadi."
+
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -9583,9 +9684,9 @@ msgstr "soliqsiz:"
 msgid "Successfully added option value"
 msgstr "Optsiya qiymati muvaffaqiyatli qo'shildi"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
@@ -9646,6 +9747,7 @@ msgstr "Standart bo'yicha omborni kuzatish"
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Paused"
@@ -9735,6 +9837,10 @@ msgstr "{start}–{end} / {total}"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
 msgstr "Qo'shish uchun yangi faset qiymatlari:"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check {code}"
+msgstr "{code} ni tekshirish"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -9985,6 +10091,10 @@ msgstr ""
 msgid "less than"
 msgstr "dan kichik"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not load the Stores of this variant."
+msgstr "Ushbu variantning do'konlarini yuklab bo'lmadi."
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
 msgstr ""
@@ -10119,6 +10229,10 @@ msgstr "Tanlangan davrdagi yangi ro'yxatdan o'tishlar"
 
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "{entityIdsLength} ta {entityType} kanalga muvaffaqiyatli biriktirildi"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not check this Store."
+msgstr "Bu do'konni tekshirib bo'lmadi."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
@@ -10685,6 +10799,10 @@ msgstr "Do'kon administratoridan yetishmayotgan narxlarni tekshirishni so'rang."
 msgid "Saving..."
 msgstr "Saqlanmoqda..."
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The price strategy gives a guest no price."
+msgstr "Narx strategiyasi mehmonga narx bermaydi."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
 #~ msgstr ""
@@ -11011,6 +11129,10 @@ msgstr ""
 msgid "Available Conditions"
 msgstr "Mavjud shartlar"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownMarkets} of {totalMarkets} Markets. <0>Open the Store</0> to see the rest."
+msgstr "{totalMarkets} ta bozordan {shownMarkets} tasi tekshirildi. Qolganlarini ko'rish uchun <0>do'konni oching</0>."
+
 #: src/lib/components/data-table/data-table-active-filters-popover.tsx
 #~ msgid "Active filters"
 #~ msgstr "Faol filtrlar"
@@ -11145,6 +11267,10 @@ msgstr "API kalitini yaratish amalga oshmadi"
 #: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Customize Store colors"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Store has this variant."
+msgstr "Hech bir do'konda bu variant yo'q."
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"
