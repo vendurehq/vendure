@@ -104,6 +104,8 @@ export function useHiddenColumns(table: RefObject<HTMLTableElement | null>, colu
     useLayoutEffect(() => {
         const container = table.current?.parentElement;
         if (!container) {
+            // The phone layout has no table, so no column is hidden.
+            setHidden(0);
             return;
         }
         const measure = () => setHidden(hiddenHeads(container).length);
