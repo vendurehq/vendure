@@ -48,6 +48,11 @@ msgstr ""
 msgid "The countries stay available in other zones."
 msgstr ""
 
+#. placeholder {0}: audiences.channels.get(id) ?? id
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Sales channel · {0}"
+msgstr "Prodejní kanál · {0}"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "Next page"
 msgstr ""
@@ -72,6 +77,10 @@ msgstr "Styl textu"
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "No products found."
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Customer · {id}"
+msgstr "Zákazník · {id}"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Product options"
@@ -127,6 +136,10 @@ msgstr "Nastavit platby"
 msgid "Add at least one item to the order"
 msgstr "Přidejte alespoň jednu položku do objednávky"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No channel allows this Market"
+msgstr "Žádný kanál tento trh nepovoluje"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Add products to create a test order"
 msgstr "Přidejte produkty pro vytvoření testovací objednávky"
@@ -154,6 +167,10 @@ msgstr "Použití externí autentizační strategie: {strategy}"
 msgid "Select payment methods"
 msgstr "Vyberte způsoby platby"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is paused in this Store. <0>Resume it under Stores</0>."
+msgstr "Varianta je v tomto obchodě pozastavená. <0>Obnovte ji v sekci Obchody</0>."
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
 msgstr "Vyberte důvod..."
@@ -161,6 +178,10 @@ msgstr "Vyberte důvod..."
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Implicit"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price, so buyers in the Markets this list reaches can't buy it."
+msgstr "Chybí cena, takže kupující na trzích, na které tento ceník dosáhne, ji nemohou koupit."
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
@@ -230,9 +251,21 @@ msgstr "Zobrazí mobilní postranní panel."
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Globální práh vyprodání"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Product not found"
+msgstr "Produkt nenalezen"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Row actions"
 msgstr "Akce řádku"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Countries in one Market share its prices and settings."
+msgstr "Země na jednom trhu sdílejí ceny i nastavení."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Beats the Market price for this audience."
+msgstr "Pro tuto cílovou skupinu má přednost před cenou trhu."
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -244,6 +277,10 @@ msgstr "Spravovat jazyky"
 #: src/app/common/duplicate-bulk-action.tsx
 msgid "Duplicating... ({0}/{1})"
 msgstr "Duplikování... ({0}/{1})"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "No sales channel sells in this Market."
+msgstr "Na tomto trhu neprodává žádný prodejní kanál."
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Deleted successfully"
@@ -301,6 +338,8 @@ msgstr "Přidat další ({0} vybráno)"
 #~ msgid "View values"
 #~ msgstr "Zobrazit hodnoty"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
 msgstr "Chybějící ceny"
@@ -312,6 +351,10 @@ msgstr "Vyberte akci"
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search (command palette)"
 msgstr "Hledat (paleta příkazů)"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Base list setting"
+msgstr "Nastavení základního ceníku"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Default price"
@@ -359,6 +402,11 @@ msgstr "{0, plural, one {Nepodařilo se smazat {1} skladové místo: {messages}}
 msgid "Shared"
 msgstr ""
 
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in {0}."
+msgstr "Vaše role nemůže vytvářet ceníky a tento trh zatím nemá vlastní ceník. Obraťte se na správce, který spravuje ceny v obchodě {0}."
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
 #~ msgstr "Když je toto povoleno, ceny zadané v katalogu produktů budou zahrnovat DPH pro výchozí daňovou zónu."
@@ -387,6 +435,7 @@ msgstr "Koncept objednávky dokončen"
 msgid "Tracking at {stockLocationName}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "No matching Markets"
 msgstr "Žádné odpovídající trhy"
@@ -428,6 +477,11 @@ msgstr "Zatím nejsou k dispozici žádné položky k zobrazení."
 msgid "Order items"
 msgstr "Položky objednávky"
 
+#. placeholder {0}: audiences.groups.get(id) ?? id
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Customer group · {0}"
+msgstr "Skupina zákazníků · {0}"
+
 #: src/lib/components/shared/asset/asset-properties.tsx
 msgid "File Size"
 msgstr "Velikost souboru"
@@ -454,9 +508,17 @@ msgstr ""
 msgid "When enabled, this variant is available in every Store where it is listed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Could not load sales channels."
+msgstr "Prodejní kanály se nepodařilo načíst."
+
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 #~ msgid "Loading top products…"
 #~ msgstr "Načítání nejprodávanějších produktů…"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Same priority: the lower price wins."
+msgstr "Stejná priorita: platí nižší cena."
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Go to dashboard"
@@ -536,6 +598,10 @@ msgstr "Role úspěšně vytvořena"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "Zatím nejsou definovány žádné skupiny voleb. Přidejte skupiny voleb, pokud se varianty liší sdílenou vlastností (např. Velikost, Barva, Materiál). Bez nich přidávejte varianty jednu po druhé níže."
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this sales channel does not offer the variant."
+msgstr "Sortiment tohoto prodejního kanálu variantu nenabízí."
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "Opravdu chcete smazat tuto variantu?"
@@ -580,7 +646,6 @@ msgid "Failed to create administrator"
 msgstr "Vytvoření administrátora se nezdařilo"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -658,6 +723,10 @@ msgstr ""
 msgid "No widgets to add"
 msgstr "Žádné widgety k přidání"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Seller offers"
+msgstr "Nabídky prodejců"
+
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -669,9 +738,6 @@ msgstr "Žádné widgety k přidání"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -705,6 +771,10 @@ msgstr ""
 msgid "View fulfilled items ({0})"
 msgstr "Zobrazit expedované položky ({0})"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check where this variant sells."
+msgstr "Vaše role nemůže ověřit, kde se tato varianta prodává."
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total cannot be negative"
 msgstr "Celková částka k vrácení nemůže být záporná"
@@ -714,6 +784,10 @@ msgstr "Celková částka k vrácení nemůže být záporná"
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "View details"
 msgstr "Zobrazit podrobnosti"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price in this list. Buyers get the next list that applies."
+msgstr "V tomto ceníku není cena. Kupující dostanou další platný ceník."
 
 #~ msgid "Select a channel to assign {0} {entityType} to"
 #~ msgstr "Vyberte kanál pro přiřazení {0} {entityType}"
@@ -790,6 +864,10 @@ msgstr "Vrátit na sklad"
 msgid "Visibility"
 msgstr "Viditelnost"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Choose a Market"
+msgstr "Vyberte trh"
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -855,6 +933,10 @@ msgstr ""
 msgid "Shipping method is not eligible for this order"
 msgstr "Způsob dopravy není vhodný pro tuto objednávku"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Showing {shown} of {total}"
+msgstr "Zobrazeno {shown} z {total}"
+
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Scroll tabs right"
 msgstr ""
@@ -889,7 +971,7 @@ msgid "Select facet values"
 msgstr "Vyberte hodnoty vlastností"
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Scheduled for {0}"
 msgstr "Naplánováno na {0}"
 
@@ -960,6 +1042,7 @@ msgid "All Stores"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default market"
@@ -991,6 +1074,10 @@ msgstr "Přidat roli"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "All countries"
+msgstr "Všechny země"
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Remove link"
@@ -1036,6 +1123,18 @@ msgstr "Expedované položky"
 msgid "Successfully updated order"
 msgstr "Objednávka úspěšně aktualizována"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Choose an allowed Market for visits without a Market code. Leave blank to use the Store default if allowed, or the first allowed Market."
+msgstr "Pro návštěvy bez kódu trhu zvolte povolený trh. Prázdné pole znamená výchozí trh obchodu, pokud je povolen, jinak první povolený trh."
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Switch to this Store to view its settings."
+msgstr "Přepnutím na tento obchod zobrazíte jeho nastavení."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The Store has no Market to sell in. <0>Add a Market</0>."
+msgstr "Obchod nemá žádný trh, na kterém by prodával. <0>Přidejte trh</0>."
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Add stock location"
 msgstr "Přidat sklad"
@@ -1076,6 +1175,10 @@ msgstr "Spravovat globální uložené pohledy viditelné pro všechny uživatel
 msgid "Search payment methods..."
 msgstr "Hledat způsoby platby..."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
+msgid "Reach not fully loaded"
+msgstr "Dosah není načten celý"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Rebuild index"
 msgstr "Znovu sestavit index"
@@ -1097,6 +1200,10 @@ msgstr ""
 msgid "Shipping address unset for order"
 msgstr "Dodací adresa zrušena pro objednávku"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No missing prices"
+msgstr "Žádné chybějící ceny"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Create {enabledCount} variants"
@@ -1107,6 +1214,10 @@ msgstr "Vytvořit {enabledCount} variant"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Payment #{0} transitioned to {1}"
 msgstr "Platba #{0} převedena na {1}"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "from {listName}"
+msgstr "z {listName}"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
@@ -1121,6 +1232,10 @@ msgstr ""
 #~ msgid "Successfully removed {selectionLength} {entityType} from channel"
 #~ msgstr "Úspěšně odebráno {selectionLength} {entityType} z kanálu"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Could not check price coverage"
+msgstr "Nepodařilo se ověřit dostupnost cen"
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Everyone. A base or shared list is for every buyer."
 msgstr ""
@@ -1131,7 +1246,7 @@ msgstr "Přidat hodnotu volby"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The price strategy gives no price for the buyer."
-msgstr ""
+msgstr "Cenová strategie nedává kupujícímu žádnou cenu."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -1169,6 +1284,10 @@ msgstr "Přidávání..."
 msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "After saving, assign a shared location or create one for this Store in <0>Stock locations</0>."
+msgstr "Po uložení přiřaďte sdílený sklad nebo vytvořte sklad pro tento obchod v části <0>Sklady</0>."
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Move Collections"
@@ -1182,6 +1301,11 @@ msgstr "Přesunout kolekce"
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Roles"
 msgstr ""
+
+#. placeholder {0}: market.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "{0} sells to {names}"
+msgstr "{0} pokrývá {names}"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Assortment list"
@@ -1264,8 +1388,8 @@ msgid "Run Test"
 msgstr "Spustit test"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Whether the Store sells every global product and collection, or only those listed in it."
-msgstr ""
+#~ msgid "Whether the Store sells every global product and collection, or only those listed in it."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 msgid "Shipping method"
@@ -1327,6 +1451,7 @@ msgstr "Výchozí daňová zóna"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Sales channels"
 msgstr ""
@@ -1343,10 +1468,12 @@ msgstr "Vymazat formátování"
 msgid "Order draft is ready to be completed"
 msgstr "Koncept objednávky je připraven k dokončení"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Markets"
@@ -1362,6 +1489,7 @@ msgid "Metadata"
 msgstr "Metadata"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
 msgid "Retry"
@@ -1386,6 +1514,10 @@ msgstr "Nová hodnota vlastnosti"
 #~ msgid "Choose the shared marker color used for this channel."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "It takes the settings and the catalog of this Market's Store. Ask a Store administrator for access."
+msgstr "Vyžaduje to přístup k nastavení a katalogu obchodu tohoto trhu. Požádejte o přístup správce obchodu."
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Successfully updated channel"
 #~ msgstr "Kanál úspěšně aktualizován"
@@ -1409,6 +1541,11 @@ msgstr "Krátké datum"
 msgid "Select one or more Stores to pause {count, plural, one {# selected variant} other {# selected variants}} in."
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Remove Market price"
+msgstr "Odebrat cenu trhu"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Available currencies"
 #~ msgstr "Dostupné měny"
@@ -1419,6 +1556,10 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Search customers..."
 msgstr "Hledat zákazníky..."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "{name}, list-wide adjustment"
+msgstr "{name}, úprava pro celý ceník"
 
 #. placeholder {0}: selectedIds.size
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -1560,15 +1701,16 @@ msgstr "Zobrazit heslo"
 msgid "Remove stock locations from Stores"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Public"
 msgstr "Veřejný"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
-msgid "Defaults to the default pool."
-msgstr ""
+#~ msgid "Defaults to the default pool."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "No listings"
@@ -1637,6 +1779,10 @@ msgstr "Zadejte poznámku k refundu"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
 msgstr "Řádek objednávky odebrán"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "The Market price keeps priority {MARKET_PRICE_PRIORITY}. To change which price wins, edit these lists."
+msgstr "Cena trhu si ponechává prioritu {MARKET_PRICE_PRIORITY}. Chcete-li změnit, která cena platí, upravte tyto ceníky."
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
@@ -1719,8 +1865,8 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer"
 msgstr "Zákazník"
 
@@ -1893,6 +2039,12 @@ msgstr "Plánovaná úloha bude provedena"
 msgid "New stock location"
 msgstr "Nový sklad"
 
+#. placeholder {0}: result.marketCode
+#. placeholder {1}: result.currencyCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Every variant this Store sells in {0} has a {1} price."
+msgstr "Každá varianta, kterou tento obchod prodává na trhu {0}, má cenu v {1}."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Track)"
 msgstr ""
@@ -1915,8 +2067,12 @@ msgid "Shipping address changed"
 msgstr "Doručovací adresa změněna"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "The Market of requests which name none. One of the allowed markets."
-msgstr ""
+#~ msgid "The Market of requests which name none. One of the allowed markets."
+#~ msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Stores in the same pool share customer accounts. Leave blank for the default pool or choose a separate pool before taking orders."
+msgstr "Obchody ve stejné skupině sdílejí zákaznické účty. Pro výchozí skupinu ponechte pole prázdné nebo před příjmem objednávek zvolte samostatnou skupinu."
 
 #: src/lib/components/data-table/data-table-column-header.tsx
 #: src/lib/providers/format-messages.ts
@@ -1930,6 +2086,10 @@ msgstr "Nebyly nalezeny žádné produkty"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Configure available languages for your Stores"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
+msgid "{markets, plural, one {# Market} other {# Markets}} in {stores, plural, one {# Store} other {# Stores}}"
+msgstr "{markets, plural, one {# trh} few {# trhy} many {# trhu} other {# trhů}} v {stores, plural, one {# obchodě} few {# obchodech} many {# obchodu} other {# obchodech}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Set Store price"
@@ -1946,6 +2106,14 @@ msgstr "Přidat řádek před"
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Scroll tabs left"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "Tlačítko „Aktualizovat“ uloží najednou nejvýše {max} cen a vy jste změnili {count}. Vraťte některé změny, uložte a pak je proveďte znovu."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check"
+msgstr "Ověřit"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Transition to {suggestedState}"
@@ -2116,10 +2284,16 @@ msgid "Not placed"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Price lists"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No shipping zone"
+msgstr "Bez dopravní zóny"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
@@ -2223,7 +2397,6 @@ msgstr "Upravit soubor"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Prices include tax"
 msgstr ""
 
@@ -2249,6 +2422,10 @@ msgstr ""
 msgid "Assets"
 msgstr "Soubory"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Loading prices…"
+msgstr "Načítání cen…"
+
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -2258,6 +2435,14 @@ msgstr ""
 msgid "Email address"
 msgstr "E-mailová adresa"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Could not load Markets."
+msgstr "Trhy se nepodařilo načíst."
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a base price list for this Seller first."
+msgstr "Nejprve nastavte základní ceník pro tohoto prodejce."
+
 #: src/lib/components/shared/channel-selector.tsx
 #~ msgid "Select all ({0})"
 #~ msgstr ""
@@ -2266,6 +2451,10 @@ msgstr "E-mailová adresa"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove coupon code from order: {0}"
 msgstr "Nepodařilo se odebrat kupónový kód z objednávky: {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "This shows the saved variant. Save your changes to check them."
+msgstr "Zobrazuje se uložená varianta. Uložte změny, abyste je mohli ověřit."
 
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
@@ -2301,6 +2490,10 @@ msgstr "Nenalezeny žádné výsledky"
 msgid "Set a shipping address and select a shipping method"
 msgstr "Nastavte dodací adresu a vyberte způsob dopravy"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "incl. {rate}% tax ({country})"
+msgstr "vč. daně {rate} % ({country})"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
 msgstr "Vypnuto"
@@ -2308,6 +2501,10 @@ msgstr "Vypnuto"
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Failed to update customer pool"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "You can't see these prices"
+msgstr "Tyto ceny nemůžete vidět"
 
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from right"
@@ -2336,7 +2533,7 @@ msgstr "Nová daňová sazba"
 msgid "Payment transitioned"
 msgstr "Platba převedena"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Excludes tax"
 msgstr "Bez daně"
 
@@ -2367,6 +2564,14 @@ msgstr "Ceny zahrnují DPH pro výchozí daňovou zónu"
 msgid "This field is required"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{hidden, plural, one {# more column} other {# more columns}}"
+msgstr "{hidden, plural, one {další # sloupec} few {další # sloupce} many {dalšího # sloupce} other {dalších # sloupců}}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Estimate for a guest"
+msgstr "Odhadnout pro hosta"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Total refund:"
 msgstr "Celkový refund:"
@@ -2378,15 +2583,27 @@ msgstr "Celkový refund:"
 msgid "Missing tax rate"
 msgstr "Chybějící daňová sazba"
 
-#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Open the Store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored price, from quantity 1"
+msgstr "Uložená cena, od množství 1"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View job result"
 msgstr "Zobrazit výsledek úlohy"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The variant is not in these Stores. <0>List it under Stores</0>."
+msgstr "Varianta v těchto obchodech není. <0>Přidejte ji v sekci Obchody</0>."
+
+#. placeholder {0}: market.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Remove the Market price of {0}?"
+msgstr "Odebrat cenu trhu {0}?"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-sheet.tsx
 msgid "Test your shipping methods by simulating a new order."
@@ -2395,6 +2612,10 @@ msgstr "Otestujte vaše způsoby dopravy simulací nové objednávky."
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "No items selected"
 msgstr "Nejsou vybrány žádné položky"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Open a Market to add countries that share its prices and settings."
+msgstr "Otevřete trh a přidejte země se stejnými cenami a nastavením."
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Phone (optional)"
@@ -2412,6 +2633,10 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr ", {0} vybráno"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Price lists in the columns"
+msgstr "Ceníky ve sloupcích"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #~ msgid "User & Store (legacy)"
@@ -2520,6 +2745,11 @@ msgstr "Adresa smazána"
 #~ msgid "Only roles assigned to your account are available."
 #~ msgstr "K dispozici jsou pouze role přiřazené k vašemu účtu."
 
+#. placeholder {0}: list.priority
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Priority {0}"
+msgstr "Priorita {0}"
+
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Cancel {cancellableCount} jobs}}"
 msgstr "{cancellableCount, plural, one {Zrušit {cancellableCount} úlohu} few {Zrušit {cancellableCount} úlohy} other {Zrušit {cancellableCount} úloh}}"
@@ -2544,6 +2774,10 @@ msgstr "Položka přidána k objednávce"
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "Upravit ohniskový bod"
+
+#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
+msgid "A sales channel can have a different default Market."
+msgstr "Prodejní kanál může mít jiný výchozí trh."
 
 #~ msgid "No sellers found"
 #~ msgstr "Nenalezeni žádní prodejci"
@@ -2617,6 +2851,10 @@ msgstr "{count, plural, one {# chyba} few {# chyby} many {# chyby} other {# chyb
 msgid "Failed to create option group"
 msgstr "Nepodařilo se vytvořit skupinu voleb"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Save Market price"
+msgstr "Uložit cenu trhu"
+
 #: src/lib/components/data-table/filters/data-table-boolean-filter.tsx
 msgid "True"
 msgstr "Pravda"
@@ -2641,6 +2879,10 @@ msgstr ""
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "Tento produkt má existující varianty, ale nejsou definovány žádné skupiny voleb. Před vytvořením nových variant musíte přidat skupiny voleb."
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Included"
+msgstr "Zahrnuta"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select products"
@@ -2649,6 +2891,10 @@ msgstr "Vyberte produkty"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is before"
 msgstr "je před"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Whether a guest can buy this variant in each Market, and what to fix."
+msgstr "Zda host může koupit tuto variantu na každém trhu a co opravit."
 
 #: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
@@ -2746,8 +2992,9 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "Problém s nastavením obchodu"
 
-#~ msgid "Now"
-#~ msgstr "Nyní"
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Now"
+msgstr "Nyní"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2761,6 +3008,10 @@ msgstr "Problém s nastavením obchodu"
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Channels"
 #~ msgstr "Kanály"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Audience"
+msgstr "Cílová skupina"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View converted to global successfully"
@@ -2796,6 +3047,11 @@ msgstr "Nenalezen žádný překlad pro {0}"
 msgid "New Customer"
 msgstr "Nový zákazník"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Store list"
+msgstr "Seznam obchodů"
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Filter assets by tags"
 msgstr ""
@@ -2803,6 +3059,10 @@ msgstr ""
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Latest Orders"
 msgstr "Poslední objednávky"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel of the Store sells into this Market. <0>Open the Store</0> to allow the Market in a sales channel."
+msgstr "Žádný prodejní kanál obchodu neprodává na tento trh. <0>Otevřete obchod</0> a povolte trh v prodejním kanálu."
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Go back"
@@ -2812,6 +3072,10 @@ msgstr "Vrátit se zpět"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "+ {leftOver} more"
 msgstr "+ {leftOver} dalších"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Your role cannot read sales channels, so buyer prices are not estimated."
+msgstr "Vaše role nemůže číst prodejní kanály, proto se ceny pro kupující neodhadují."
 
 #. placeholder {0}: selectedRowIds.length
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
@@ -2843,6 +3107,10 @@ msgstr "Jsou dostupné klávesové zkratky pro navigaci. Stiskněte zvýrazněno
 msgid "Delete"
 msgstr "Smazat"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Not checked yet."
+msgstr "Zatím neověřeno."
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Disable"
 msgstr "Zakázat"
@@ -2865,6 +3133,10 @@ msgstr "Nepodařilo se vytvořit zemi"
 #: src/lib/framework/defaults.ts
 msgid "Countries"
 msgstr "Země"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No sales channel"
+msgstr "Žádný prodejní kanál"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #~ msgid "Loading metrics…"
@@ -2949,12 +3221,17 @@ msgstr "Vyberte kalkulátor dopravy"
 msgid "Sample Formatting"
 msgstr "Ukázka formátování"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr "Zkontrolováno pro hosta v prodejním kanálu {channelCode}. Řádek zobrazí cenu pro kupujícího jen tehdy, když ji cenová strategie přesto poskytne, například přepočtenou cenu. Nejde o katalogovou cenu."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
 msgstr "Nová volba"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Allowed markets"
 msgstr ""
 
@@ -2985,6 +3262,11 @@ msgstr "Načítání globálních nastavení..."
 #: src/lib/components/layout/nav-projects.tsx
 msgid "Share Project"
 msgstr "Sdílet projekt"
+
+#. placeholder {0}: formatDate(list.validUntil)
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Ends {0}."
+msgstr "Končí {0}."
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Address updated successfully"
@@ -3107,6 +3389,7 @@ msgstr "Hledat ceníky…"
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
@@ -3160,9 +3443,17 @@ msgstr "Předchozí"
 msgid "Successfully created product variant"
 msgstr "Varianta produktu úspěšně vytvořena"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Checking prices…"
+msgstr "Kontrola cen…"
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrator"
 msgstr "Vyberte správce"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Connections unavailable"
+msgstr "Propojení nejsou k dispozici"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
@@ -3200,6 +3491,10 @@ msgstr "Nová daňová kategorie"
 msgid "Listings"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Choose a Store"
+msgstr "Vyberte obchod"
+
 #~ msgid "Add option"
 #~ msgstr "Přidat volbu"
 
@@ -3209,9 +3504,17 @@ msgstr ""
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
 #~ msgstr "{0, plural, one {Přiřazeno: {entityIdsLength} {entityLabel} do {1} kanálu} few {Přiřazeno: {entityIdsLength} {entityLabel} do {2} kanálů} many {Přiřazeno: {entityIdsLength} {entityLabel} do {2} kanálu} other {Přiřazeno: {entityIdsLength} {entityLabel} do {2} kanálů}}"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Leave blank to keep the default sales channel's token."
+msgstr "Ponechte prázdné pro zachování tokenu výchozího prodejního kanálu."
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price lists to compare"
+msgstr "Žádné ceníky k porovnání"
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Column options"
@@ -3251,10 +3554,27 @@ msgstr "Nebyly provedeny žádné úpravy"
 #~ msgid "Enabled, but hidden in {channelName}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Set up a Market with a currency first."
+msgstr "Nejprve nastavte trh a jeho měnu."
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All markets"
+msgstr "Všechny trhy"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "Výchozí dopravní zóna"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Your role cannot check this Store."
+msgstr "Vaše role nemůže ověřit tento obchod."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Ask a Store administrator to check the sales channels for this Market."
+msgstr "Požádejte správce obchodu o kontrolu prodejních kanálů tohoto trhu."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
@@ -3305,6 +3625,10 @@ msgstr ""
 msgid "Create customer"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Could not estimate the buyer prices"
+msgstr "Ceny pro kupující se nepodařilo odhadnout"
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "When enabled, a product is available in the shop"
 #~ msgstr "Když je povoleno, produkt je dostupný v obchodě"
@@ -3327,8 +3651,8 @@ msgstr ""
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -3370,6 +3694,10 @@ msgstr "Hledat skupiny zákazníků..."
 msgid "Refund required"
 msgstr "Vyžadován refund"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Select a price to see where it comes from."
+msgstr "Vyberte cenu a uvidíte, odkud pochází."
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select collections"
 msgstr "Vyberte kolekce"
@@ -3378,9 +3706,20 @@ msgstr "Vyberte kolekce"
 msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} označeno. Dalším stisknutím Backspace položku odeberete."
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
+msgstr "<0>Otevřete obchod</0> a ověřte, které prodejní kanály tento trh povolují a které jej používají jako výchozí."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "On hand"
 msgstr ""
+
+#. placeholder {0}: buyer.name
+#. placeholder {1}: channel.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Estimate for {0}, quantity {quantity}, through the {1} sales channel."
+msgstr "Odhad pro {0}, množství {quantity}, přes prodejní kanál {1}."
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -3406,6 +3745,10 @@ msgstr "Posledních 30 dní"
 msgid "No facet values"
 msgstr "Žádné hodnoty vlastností"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+msgstr "Na tomto trhu neprodává žádný prodejní kanál, takže nejsou žádné ceny pro kupující ke kontrole."
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
@@ -3420,6 +3763,8 @@ msgstr "Kontrolu se nepodařilo spustit"
 msgid "A reason for the refund is required"
 msgstr "Je vyžadován důvod vrácení"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Unknown"
 msgstr ""
@@ -3520,12 +3865,21 @@ msgstr "Vyberte kolekci"
 #~ msgid "end"
 #~ msgstr "konec"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Customers share accounts with Stores in the default pool."
+msgstr "Zákazníci sdílejí účty s obchody ve výchozí skupině."
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment method"
 msgstr "Způsob platby"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "You can still save the price without the estimate."
+msgstr "Cenu můžete uložit i bez odhadu."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Destination"
 msgstr ""
 
@@ -3569,9 +3923,10 @@ msgstr "Poznámka přidána"
 msgid "Select quantities to fulfill and configure the fulfillment handler"
 msgstr "Vyberte množství k expedici a nakonfigurujte správce expedice"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 msgid "Sales channel"
 msgstr "Prodejní kanál"
 
@@ -3588,6 +3943,10 @@ msgstr "Začíná"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Duplicate"
 msgstr "Duplikovat"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "First allowed Market"
+msgstr "První povolený trh"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select customer group"
@@ -3635,8 +3994,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
@@ -3761,6 +4118,10 @@ msgstr ""
 msgid "Refund shipping"
 msgstr "Vrátit dopravu"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Only the first {listed} of {total} Markets of this Store are listed."
+msgstr "Zobrazeno je jen prvních {listed} z {total} trhů tohoto obchodu."
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -3779,6 +4140,10 @@ msgstr "Nepodařilo se duplikovat globální pohled"
 msgid "Showing {shown} of {total} • {selected} selected"
 msgstr "Zobrazeno {shown} z {total} • vybráno {selected}"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Open price list"
+msgstr "Otevřít ceník"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-shipping-method-sheet.tsx
 msgid "Test Shipping Method"
 msgstr "Testovat způsob dopravy"
@@ -3787,6 +4152,11 @@ msgstr "Testovat způsob dopravy"
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "Facet Values"
 #~ msgstr "Hodnoty vlastností"
+
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Markets of {0}"
+msgstr "Trhy obchodu {0}"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Successfully updated asset"
@@ -3797,8 +4167,8 @@ msgid "Theme"
 msgstr "Téma"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The active Market excludes the variant or its product."
-msgstr ""
+#~ msgid "The active Market excludes the variant or its product."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -3828,9 +4198,17 @@ msgstr "Odhlásit se"
 msgid "Remove role"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "excl. tax, gross unknown"
+msgstr "bez daně, cena s daní neznámá"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Prices saved. Other variant changes are unsaved."
 msgstr "Ceny byly uloženy. Další změny varianty nebyly uloženy."
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No Markets in this Store"
+msgstr "Tento obchod nemá žádné trhy"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The payment provider did not complete the refund. The order items were not cancelled."
@@ -4302,6 +4680,11 @@ msgstr "Registrovaný"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "Nepodařilo se nastavit doručovací adresu pro objednávku: {0}"
 
+#. placeholder {0}: result.priceListId
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Price list {0}"
+msgstr "Ceník {0}"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Cancel Job"
 msgstr "Zrušit úlohu"
@@ -4364,6 +4747,10 @@ msgstr ""
 msgid "Zone"
 msgstr "Zóna"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Your role can't preview buyer prices, so a converted price would not show here."
+msgstr "Vaše role nemůže zobrazit náhled cen pro kupující, takže přepočtená cena by se zde nezobrazila."
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/i18n/common-strings.ts
@@ -4389,6 +4776,10 @@ msgstr "Čekající"
 #: src/i18n/common-strings.ts
 msgid "fulfillmentState.Shipped"
 msgstr "Odesláno"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Return to variant"
+msgstr "Zpět na variantu"
 
 #: src/lib/components/data-table/save-view-button.tsx
 msgid "Save View"
@@ -4430,9 +4821,17 @@ msgstr "Vybrané položky"
 msgid "Set shipping zone"
 msgstr "Nastavit zónu dopravy"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Could not load sales channels"
+msgstr "Prodejní kanály se nepodařilo načíst"
+
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
 msgstr "Hodnoty"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "A price for this Market applies in all of them. To charge a different price in one country, give that country its own Market first."
+msgstr "Cena pro tento trh platí ve všech těchto zemích. Chcete-li v jedné zemi účtovat jinou cenu, nejprve pro tuto zemi vytvořte vlastní trh."
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Customer set for order"
@@ -4443,7 +4842,6 @@ msgid "Delete this item?"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to delete the price"
 msgstr "Cenu se nepodařilo smazat"
 
@@ -4561,6 +4959,10 @@ msgstr "Spravovat globální pohledy"
 msgid "Select store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "No sales channels in this Store"
+msgstr "Tento obchod nemá žádné prodejní kanály"
+
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
 msgstr "Vložit nový obrázek se zdrojem, názvem a rozměry"
@@ -4658,6 +5060,10 @@ msgstr "Zobrazit data"
 msgid "Delete View"
 msgstr "Smazat pohled"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+msgstr "Ověřeno {shownSalesChannels} z {totalSalesChannels} prodejních kanálů. <0>Otevřete obchod</0> a zobrazte zbytek."
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
 msgstr "Daňová země mimo výchozí zónu"
@@ -4697,6 +5103,7 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "Úspěšně odebráno {successCount} vlastností z kanálu"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "From {minQuantity}"
 msgstr "Od {minQuantity}"
@@ -4721,7 +5128,7 @@ msgstr "Nový produkt"
 msgid "New asset"
 msgstr "Nový soubor"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
 msgstr "Používá daňové nastavení trhu"
 
@@ -4848,6 +5255,10 @@ msgstr ""
 msgid "Add facet values"
 msgstr "Přidat hodnoty vlastností"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "New Market price"
+msgstr "Nová cena trhu"
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers only these products and variants."
 msgstr ""
@@ -4856,9 +5267,9 @@ msgstr ""
 msgid "after"
 msgstr "po"
 
-#: src/app/routes/_authenticated/_system/settings-store.tsx
-#~ msgid "Channel"
-#~ msgstr "Kanál"
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Channel"
+msgstr "Kanál"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -4935,6 +5346,11 @@ msgstr "{0, plural, one {Přesouvání # kolekce na nejvyšší úroveň} few {P
 msgid "Refund only partially completed"
 msgstr ""
 
+#. placeholder {0}: formatCurrency(current, market.currencyCode)
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "The Market price is {0} now."
+msgstr "Cena trhu je nyní {0}."
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/providers/format-messages.ts
@@ -4949,6 +5365,10 @@ msgstr "Vytváření..."
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "Opravdu chcete smazat tento globální pohled? Tuto akci nelze vrátit zpět a ovlivní všechny uživatele."
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price"
+msgstr "Cena obchodu"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 msgid "Remove {label}"
@@ -4977,6 +5397,10 @@ msgstr "Přidáno"
 msgid "Customer history"
 msgstr "Historie zákazníka"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "The list for this Market price is not only this Market’s price"
+msgstr "Ceník této ceny trhu není jen cenou tohoto trhu"
+
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #~ msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
 #~ msgstr "Úspěšně aktualizovány hodnoty vlastností pro {entityIdsLength} {entityType}"
@@ -4989,6 +5413,10 @@ msgstr ""
 msgid "Failed to remove customer from group"
 msgstr "Nepodařilo se odebrat zákazníka ze skupiny"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "How to check"
+msgstr "Jak to ověřit"
+
 #~ msgid "1 property"
 #~ msgstr ""
 
@@ -4998,8 +5426,8 @@ msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligibl
 msgstr "{0, plural, one {Nalezen # vhodný způsob dopravy} few {Nalezeny # vhodné způsoby dopravy} other {Nalezeno # vhodných způsobů dopravy}}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant has a price in this Store, but not in the currency of the active Market."
-msgstr ""
+#~ msgid "The variant has a price in this Store, but not in the currency of the active Market."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
@@ -5108,6 +5536,10 @@ msgstr "Smazat globální pohled"
 msgid "Create"
 msgstr "Vytvořit"
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+msgid "Check the SKU, price and stock, then try again."
+msgstr "Zkontrolujte SKU, cenu a stav zásob a zkuste to znovu."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 30 seconds"
 msgstr "Každých 30 sekund"
@@ -5117,6 +5549,13 @@ msgstr "Každých 30 sekund"
 msgid "New country"
 msgstr "Nová země"
 
+#: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
+#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+msgid "Check the SKUs, prices and stock, then try again."
+msgstr "Zkontrolujte kódy SKU, ceny a stav zásob a zkuste to znovu."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5209,8 +5648,8 @@ msgstr ""
 msgid "Adding {0} surcharge(s)"
 msgstr "Přidávání {0} příplatků"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Customer group"
 msgstr "Skupina zákazníků"
 
@@ -5225,6 +5664,12 @@ msgstr "Nastavte kritéria filtru pro sloupec {columnName}"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "{0}% off"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Set Market price"
+msgstr "Nastavit cenu trhu"
 
 #: src/lib/utils/get-locale-fallback-placeholder.ts
 msgid "Fallback: {value}"
@@ -5255,6 +5700,11 @@ msgstr "Přepsat"
 msgid "Select a state"
 msgstr "Vyberte stav"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "every country"
+msgstr "všechny země"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "+{hiddenCount} more"
 msgstr "+{hiddenCount} další"
@@ -5267,7 +5717,7 @@ msgstr ""
 msgid "This tier already exists. Choose another quantity."
 msgstr "Tato cenová úroveň již existuje. Zvolte jiné množství."
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Includes tax"
 msgstr "Včetně daně"
 
@@ -5330,6 +5780,14 @@ msgstr ""
 msgid "Added to group"
 msgstr "Přidáno do skupiny"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "One price for the buyers of one Market. It is saved in a public price list of the Store for that Market, so the shared price and the other Markets keep theirs."
+msgstr "Jedna cena pro kupující jednoho trhu. Uloží se do veřejného ceníku obchodu pro tento trh, takže sdílená cena i ostatní trhy si ponechají své ceny."
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "All sales channels"
+msgstr "Všechny prodejní kanály"
+
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Add market"
 msgstr ""
@@ -5344,6 +5802,10 @@ msgstr ""
 #: src/lib/framework/defaults.ts
 #~ msgid "Insights"
 #~ msgstr "Přehledy"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "After removal"
+msgstr "Po odebrání"
 
 #~ msgid "Create Variants"
 #~ msgstr "Vytvořit varianty"
@@ -5375,6 +5837,15 @@ msgstr "Tmavý"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Log in as {customerName}"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of this Market."
+msgstr "Varianta má v tomto obchodě cenu, ale ne v měně tohoto trhu."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "No variants to price"
+msgstr "Žádné varianty k ocenění"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -5429,10 +5900,19 @@ msgstr "Vrácení bylo úspěšně zpracováno"
 msgid "Select value"
 msgstr "Vyberte hodnotu"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Ask a Store administrator to assign shared or separate stock locations."
+msgstr "Požádejte správce obchodu o přiřazení sdílených nebo samostatných skladů."
+
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Remove asset"
 msgstr "Odebrat soubor"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Someone else changed this Market price while you were editing. The prices below are current again. Check them and save again."
+msgstr "Někdo jiný změnil tuto cenu trhu, zatímco jste ji upravovali. Níže uvedené ceny jsou opět aktuální. Zkontrolujte je a uložte znovu."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Market coverage unknown"
 msgstr "Není známo, pro které trhy ceník platí"
@@ -5440,6 +5920,10 @@ msgstr "Není známo, pro které trhy ceník platí"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from Store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Open this page from a price list or from the missing prices of a Market."
+msgstr "Otevřete tuto stránku z ceníku nebo z chybějících cen trhu."
 
 #. placeholder {0}: action.label
 #. placeholder {0}: entry.type.replace(/_/g, ' ').toLowerCase()
@@ -5533,6 +6017,10 @@ msgstr ""
 msgid "Failed to delete view"
 msgstr "Nepodařilo se smazat pohled"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Prices cleared because the currency changed from {previous} to {currencyCode}."
+msgstr "Ceny byly vymazány kvůli změně měny z {previous} na {currencyCode}."
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
 #~ msgid "payment methods"
 #~ msgstr "způsoby platby"
@@ -5551,6 +6039,11 @@ msgstr ""
 msgid "More actions"
 msgstr "Další akce"
 
+#. placeholder {0}: countries[0].name
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Only buyers in {0} pay this price. Other Markets keep their price."
+msgstr "Tuto cenu platí jen kupující v zemi {0}. Ostatní trhy si ponechají svou cenu."
+
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm action"
 msgstr ""
@@ -5566,6 +6059,11 @@ msgstr "Nová akce"
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Started"
 msgstr ""
+
+#. placeholder {0}: countries.length
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "{0} countries"
+msgstr "počet zemí: {0}"
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Request a new link"
@@ -5613,6 +6111,10 @@ msgstr "Naposledy použito"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Is default tax category"
 msgstr "Je výchozí daňová kategorie"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No Store price. Buyers get {amount} from {listName}."
+msgstr "Žádná cena obchodu. Kupující dostanou {amount} z {listName}."
 
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug is set"
@@ -5665,6 +6167,10 @@ msgstr "Cena pro {0} ({ownerCode}, {1}), množství {minQuantity}"
 #~ msgid "Channel defaults"
 #~ msgstr "Výchozí nastavení kanálu"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Visit the storefront as a buyer and choose the destination. Check the sales channel, active Market and displayed price. Forcing a Market code skips this test."
+msgstr "Navštivte e-shop jako kupující a vyberte místo doručení. Ověřte prodejní kanál, aktivní trh a zobrazenou cenu. Vynucením kódu trhu tento test přeskočíte."
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
 msgstr "Nepodařilo se vytvořit daňovou kategorii"
@@ -5713,6 +6219,10 @@ msgstr ""
 msgid "View"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Tax"
+msgstr "Daň"
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 #~ msgid "Confirm deletion"
 #~ msgstr "Potvrdit smazání"
@@ -5721,6 +6231,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Failed to modify order"
 msgstr "Nepodařilo se upravit objednávku"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Updating…"
+msgstr "Aktualizace…"
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 msgid "Includes tax at {taxRate}%"
@@ -5736,6 +6250,10 @@ msgstr "Metriky objednávek"
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Confirm new password"
 msgstr "Potvrďte nové heslo"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Ask a Store administrator to create a separate Market for a different local price."
+msgstr "Požádejte správce obchodu o vytvoření samostatného trhu pro jinou místní cenu."
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select display language"
@@ -5843,8 +6361,8 @@ msgid "Product"
 msgstr "Produkt"
 
 #: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
-msgid "Currency, tax and languages are set on the Market."
-msgstr ""
+#~ msgid "Currency, tax and languages are set on the Market."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Rotate API Key"
@@ -5888,6 +6406,10 @@ msgstr "Vyberte soubory"
 msgid "Charges"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "All Markets"
+msgstr "Všechny trhy"
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr "Tento server nemůže zkontrolovat nastavení obchodu."
@@ -5913,6 +6435,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
@@ -5951,7 +6474,7 @@ msgstr "Přetažením změnit pořadí"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr ""
+msgstr "Varianta nebo její produkt není v tomto obchodě povolen, nebo zde nemá cenu."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -5980,6 +6503,10 @@ msgstr "Poznámka"
 msgid "{count, plural, one {Remove {count} customer from this group?} other {Remove {count} customers from this group?}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Excluded"
+msgstr "Nezahrnuta"
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "New sales channel"
@@ -5999,6 +6526,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Available languages"
 msgstr "Dostupné jazyky"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No price for this variant. The list-wide adjustment applies."
+msgstr "Pro tuto variantu není cena. Platí úprava pro celý ceník."
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Expires"
@@ -6042,9 +6573,18 @@ msgstr ""
 msgid "Facet values"
 msgstr "Hodnoty vlastností"
 
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Some price lists of {0} could not be checked. Ask an administrator who manages its prices whether another list beats this price."
+msgstr "Některé ceníky obchodu {0} se nepodařilo zkontrolovat. Zeptejte se správce, který spravuje jeho ceny, zda jiný ceník nemá přednost před touto cenou."
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "The settings of the Market which is created with the Store."
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Buyer"
+msgstr "Kupující"
 
 #: src/lib/components/layout/command-palette.tsx
 msgid "Search the Dashboard"
@@ -6122,12 +6662,17 @@ msgstr ""
 msgid "Select a country"
 msgstr "Vyberte zemi"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
 msgid "Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Store default"
 msgstr ""
 
@@ -6165,7 +6710,6 @@ msgid "Select one or more Stores to remove {count, plural, one {# selected stock
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -6175,6 +6719,10 @@ msgstr "Ano"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Saved addresses"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "No missing prices reported for this Store."
+msgstr "V tomto obchodě nebyly hlášeny chybějící ceny."
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -6193,10 +6741,15 @@ msgstr ""
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "Vyberte měnu"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store"
+msgstr "Zpět na obchod"
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Update the note content or visibility"
@@ -6265,11 +6818,16 @@ msgstr ""
 #~ msgid "e.g. Size"
 #~ msgstr "např. Velikost"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "{hidden} more destinations are not estimated."
+msgstr "Další místa doručení bez odhadu: {hidden}."
+
 #: src/lib/providers/format-messages.ts
 msgid "More pages"
 msgstr "Další stránky"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Could not load Markets"
 msgstr "Trhy se nepodařilo načíst"
 
@@ -6312,6 +6870,7 @@ msgstr "Nový sklad"
 #~ msgid "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 #~ msgstr "{successfulRefundCount} plateb bylo vráceno před selháním. Podrobnosti najdete v historii objednávky."
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Enter a valid amount of zero or more."
 msgstr "Zadejte platnou částku větší nebo rovnou nule."
@@ -6323,6 +6882,10 @@ msgstr "Vybrat položku"
 #: src/lib/providers/format-messages.ts
 msgid "Time"
 msgstr "Čas"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{percentage}% off list-wide"
+msgstr "{percentage} % sleva pro celý ceník"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "The products and variants of the Store's catalog which are not sold in this Market."
@@ -6435,6 +6998,10 @@ msgstr ""
 msgid "Percentage off the base price"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Other prices in this Market"
+msgstr "Další ceny na tomto trhu"
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
@@ -6453,7 +7020,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
-msgstr ""
+msgstr "Varianta sleduje své zásoby a nemá žádné prodejné zásoby."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -6501,9 +7068,8 @@ msgid "Assigned"
 msgstr "Přiřazeno"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
-#~ msgid "Availability"
-#~ msgstr ""
+msgid "Availability"
+msgstr "Dostupnost"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
@@ -6512,6 +7078,10 @@ msgstr "Nadpis 1"
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Excludes tax, as the Market’s prices do."
+msgstr "Bez daně, stejně jako ceny trhu."
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select Available Languages"
@@ -6524,6 +7094,10 @@ msgstr ""
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Change selected products"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "More than {max} prices. Open the variant to see them."
+msgstr "Více než {max} cen. Otevřete variantu, abyste je viděli."
 
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -6542,7 +7116,7 @@ msgstr "Celková daň"
 msgid "Draft order status"
 msgstr "Stav konceptu objednávky"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "Platnost skončila"
 
@@ -6592,6 +7166,10 @@ msgstr ""
 msgid "Draft order deleted"
 msgstr "Koncept objednávky smazán"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "{percentage}% markup list-wide"
+msgstr "{percentage} % přirážka pro celý ceník"
+
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
@@ -6619,13 +7197,21 @@ msgstr ""
 msgid "Some prices are unsaved."
 msgstr "Některé ceny nebyly uloženy."
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Tax basis"
+msgstr "Daňový režim"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
+msgid "{markets, plural, one {# Market} other {# Markets}}"
+msgstr "{markets, plural, one {# trh} few {# trhy} many {# trhu} other {# trhů}}"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Pick a Store to see whether the variant can be bought"
-msgstr ""
+#~ msgid "Pick a Store to see whether the variant can be bought"
+#~ msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
@@ -6662,6 +7248,14 @@ msgstr ""
 msgid "Select seller"
 msgstr "Vybrat prodejce"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Could not load the prices"
+msgstr "Ceny se nepodařilo načíst"
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Another price in this save failed."
+msgstr "Jinou cenu v tomto uložení se nepodařilo uložit."
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
 msgstr ""
@@ -6675,6 +7269,10 @@ msgstr "Načítání štítků..."
 msgid "Successfully created facet"
 msgstr "Vlastnost úspěšně vytvořena"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Only listed global products and collections are included. New imports also need a listing in this Store."
+msgstr "Zahrnuty jsou jen zařazené globální produkty a kolekce. I nové importy je nutné zařadit do nabídky obchodu."
+
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to display. Use \"Edit Layout\" to add widgets."
 msgstr "Žádné widgety k zobrazení. Pro přidání widgetů použijte „Upravit rozložení“."
@@ -6683,6 +7281,10 @@ msgstr "Žádné widgety k zobrazení. Pro přidání widgetů použijte „Upra
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "{0} variants"
 msgstr "{0} variant"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Choose a sales channel and a quantity to estimate the buyer price."
+msgstr "Pro odhad ceny pro kupující vyberte prodejní kanál a množství."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -6754,6 +7356,7 @@ msgstr "Vyberte hodnotu vlastnosti"
 #~ msgstr "Nelze odstranit z aktivního kanálu"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Not set"
 msgstr "Nenastaveno"
@@ -6800,6 +7403,15 @@ msgstr "{0, plural, one {Vybrat # soubor} few {Vybrat # soubory} other {Vybrat #
 msgid "AND"
 msgstr "A"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Every country, Market tax setup"
+msgstr "Všechny země, daňové nastavení trhu"
+
+#. placeholder {0}: list.priority
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Priority {0} instead of {MARKET_PRICE_PRIORITY}"
+msgstr "Priorita {0} místo {MARKET_PRICE_PRIORITY}"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "Nepodařilo se vytvořit skupinu zákazníků"
@@ -6818,6 +7430,8 @@ msgstr "Nebyly nalezeny žádné výsledky."
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -6934,6 +7548,14 @@ msgstr "Nepodařilo se zrušit platbu"
 msgid "No setup gaps found."
 msgstr "Nebyly nalezeny žádné mezery v nastavení."
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Includes tax, as the Market’s prices do."
+msgstr "Včetně daně, stejně jako ceny trhu."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Buyers then pay the price in the After removal column. The empty list stays in Price lists for the next Market price."
+msgstr "Kupující pak zaplatí cenu ze sloupce „Po odebrání“. Prázdný ceník zůstane v sekci „Ceníky“ pro příští cenu trhu."
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
 msgstr "Platba úspěšně zrušena"
@@ -6971,6 +7593,10 @@ msgstr "Filtrovat varianty..."
 #: src/lib/components/shared/history-timeline/history-note-input.tsx
 msgid "Add note"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the Market</0> to sell it there."
+msgstr "<0>Otevřete trh</0>, abyste ji tam mohli prodávat."
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -7111,6 +7737,10 @@ msgstr "Vymazat rozsah dat"
 msgid "View duplicated successfully"
 msgstr "Pohled úspěšně duplikován"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check needs permission to read Stores, Markets, sales channels and price lists."
+msgstr "Ověření vyžaduje oprávnění ke čtení obchodů, trhů, prodejních kanálů a ceníků."
+
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7130,17 +7760,31 @@ msgstr "Odebrat skupinu možností"
 msgid "Description"
 msgstr "Popis"
 
+#. placeholder {0}: market.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Price in {0}"
+msgstr "Cena na trhu {0}"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Every refund destination must draw from a payment"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Market"
+msgstr "Žádný trh"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Countries"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "More channels to check"
+msgstr "Další kanály ke kontrole"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
@@ -7154,6 +7798,10 @@ msgstr "Něco se pokazilo"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to remove order line: {0}"
 msgstr "Nepodařilo se odebrat položku objednávky: {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "List-wide adjustment"
+msgstr "Úprava pro celý ceník"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Street Address 2"
@@ -7189,6 +7837,10 @@ msgctxt "date-range"
 msgid "This week"
 msgstr "Tento týden"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Other Stores"
+msgstr "Ostatní obchody"
+
 #~ msgid "Successfully created product option group"
 #~ msgstr "Skupina možností produktu byla úspěšně vytvořena"
 
@@ -7196,6 +7848,10 @@ msgstr "Tento týden"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add a manual payment of {0}"
 msgstr "Přidat ruční platbu {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Guest"
+msgstr "Host"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is in"
@@ -7209,6 +7865,10 @@ msgstr "E-mail"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Please select at least one facet value or make changes to existing ones"
 msgstr "Vyberte alespoň jednu hodnotu vlastnosti nebo upravte stávající"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Add a separate Market to set a different local price, even in the same currency."
+msgstr "Pro jinou místní cenu přidejte samostatný trh, a to i ve stejné měně."
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
@@ -7273,6 +7933,10 @@ msgctxt "theme"
 msgid "Light"
 msgstr "Světlý"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "It takes access to the catalog and to price lists. Ask an administrator for access."
+msgstr "Je potřeba přístup ke katalogu a k ceníkům. Požádejte administrátora o přístup."
+
 #: src/lib/components/data-table/data-table-view-options.tsx
 msgid "Reset"
 msgstr "Obnovit"
@@ -7316,6 +7980,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Edit the address details below."
 msgstr "Upravte níže uvedené údaje adresy."
+
+#. placeholder {0}: formatDate(list.validFrom)
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Starts {0}."
+msgstr "Začíná {0}."
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Successfully created tax category"
@@ -7515,8 +8184,6 @@ msgstr ""
 #~ msgid "Entity Information"
 #~ msgstr "Informace o entitě"
 
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "Výchozí"
@@ -7528,6 +8195,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Manage my views"
 msgstr "Spravovat moje zobrazení"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Loading variants…"
+msgstr "Načítání variant…"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
@@ -7564,6 +8235,7 @@ msgstr "Štítky"
 msgid "Remove price"
 msgstr "Odebrat cenu"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 msgid "Prices"
 msgstr ""
@@ -7786,6 +8458,10 @@ msgstr "Vzor plánu"
 msgid "Show granted only"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored discount off the base price, from quantity 1"
+msgstr "Uložená sleva ze základní ceny, od množství 1"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Could not load prices"
 msgstr "Ceny se nepodařilo načíst"
@@ -7805,6 +8481,10 @@ msgstr ""
 
 #~ msgid "Failed to update product option group"
 #~ msgstr "Nepodařilo se aktualizovat skupinu možností produktu"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Save as"
+msgstr "Uložit jako"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #~ msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
@@ -7954,8 +8634,8 @@ msgstr "Rotace klíče"
 #~ msgstr "Nepodařilo se vytvořit varianty produktu"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of the sales channel does not offer the variant."
-msgstr ""
+#~ msgid "The assortment of the sales channel does not offer the variant."
+#~ msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -8004,6 +8684,10 @@ msgstr "Nepodařilo se aktualizovat profil"
 msgid "Show permissions"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Includes current and future global products and collections automatically. Items paused in this Store stay paused."
+msgstr "Automaticky zahrnuje stávající i budoucí globální produkty a kolekce. Pozastavené položky zůstanou v obchodě pozastavené."
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
@@ -8021,12 +8705,16 @@ msgstr "Odebrané kódy kupónů"
 #~ msgid "products"
 #~ msgstr "produkty"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Other Market, not changed"
+msgstr "Jiný trh, beze změny"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
-#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Currency"
 msgstr ""
@@ -8063,6 +8751,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Verified"
 msgstr "Ověřený"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Showing {shownStores} of {totalStores} Stores."
+msgstr "Zobrazeno {shownStores} z {totalStores} obchodů."
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -8103,9 +8795,21 @@ msgstr ""
 msgid "Percentage adjustment"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "Někdo jiný během vašich úprav nastavil cenu na {stored}. Tlačítko „Aktualizovat“ uloží vaši změnu."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "Kolekce úspěšně aktualizována"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "You can't see these variants"
+msgstr "Tyto varianty nemůžete zobrazit"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not check the buyer prices"
+msgstr "Ceny pro kupující se nepodařilo zkontrolovat"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
@@ -8127,6 +8831,9 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Pohled úspěšně smazán"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "Sleva {value} %"
@@ -8151,6 +8858,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Manage tags"
 msgstr "Spravovat štítky"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "incl. tax as entered, tax rate unknown"
+msgstr "vč. daně podle zadání, sazba daně neznámá"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Do not track)"
@@ -8187,6 +8898,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
 msgstr "{entityIdsLength, plural, one {Hodnoty vlastností byly úspěšně aktualizovány pro # produkt} few {Hodnoty vlastností byly úspěšně aktualizovány pro # produkty} many {Hodnoty vlastností byly úspěšně aktualizovány pro # produktu} other {Hodnoty vlastností byly úspěšně aktualizovány pro # produktů}}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Choose customer"
+msgstr "Vybrat zákazníka"
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
@@ -8261,6 +8976,10 @@ msgstr "Nesoulad rozšíření dotazu:"
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Filter channels..."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-header.tsx
+msgid "Every {currencyCode} Market"
+msgstr "Každý trh v {currencyCode}"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
@@ -8337,6 +9056,10 @@ msgstr "Vlastní pole"
 msgid "New Shipping Method"
 msgstr "Nový způsob dopravy"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Add the price lists whose prices you want to see."
+msgstr "Přidejte ceníky, jejichž ceny chcete vidět."
+
 #: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
 msgid "Successfully updated customer pool"
 msgstr ""
@@ -8400,6 +9123,16 @@ msgstr "Špatná položka"
 msgid "Summary of modifications"
 msgstr "Souhrn úprav"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "incl. tax, rate not shown"
+msgstr "vč. daně, sazba se nezobrazuje"
+
+#. placeholder {0}: list.name
+#. placeholder {1}: list.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "{0} ({1}) differs from a Market price list in:"
+msgstr "{0} ({1}) se od ceníku trhu liší v těchto bodech:"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Track inventory at this location"
 #~ msgstr ""
@@ -8436,6 +9169,10 @@ msgstr "Naposledy provedeno"
 msgid "Payment details"
 msgstr "Detaily platby"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Leave empty to allow all current and future Markets of this Store."
+msgstr "Ponechte prázdné pro povolení všech současných i budoucích trhů obchodu."
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Rebuild search index"
 msgstr "Přebudovat vyhledávací index"
@@ -8445,9 +9182,17 @@ msgstr "Přebudovat vyhledávací index"
 msgid "Running"
 msgstr "Běží"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Buyer, quantity and sales channel of the estimate"
+msgstr "Kupující, množství a prodejní kanál odhadu"
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 60 seconds"
 msgstr "Každých 60 sekund"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "This variant has more prices than the page reads. Open the variant to see them."
+msgstr "Tato varianta má více cen, než stránka načte. Otevřete variantu a zobrazte je."
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
@@ -8469,6 +9214,10 @@ msgstr "Metadata platby"
 msgid "Select one or more Stores to assign {count, plural, one {# selected stock location} other {# selected stock locations}} to."
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Checking…"
+msgstr "Kontrola…"
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
 msgstr "Zrušit úpravu"
@@ -8477,6 +9226,10 @@ msgstr "Zrušit úpravu"
 #: src/lib/components/shared/entity-assets.tsx
 msgid "Actions for {0}"
 msgstr "Akce pro {0}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Your role cannot read the Markets of this Store."
+msgstr "Vaše role nemůže číst trhy tohoto obchodu."
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search and select product variants from the catalog"
@@ -8502,10 +9255,22 @@ msgstr "URL odkazu"
 msgid "Roles"
 msgstr "Role"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Keep price"
+msgstr "Ponechat cenu"
+
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Could not load price lists"
 msgstr "Ceníky se nepodařilo načíst"
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Ask a Store administrator to check the allowed and default Markets."
+msgstr "Požádejte správce obchodu o kontrolu povolených a výchozích trhů."
+
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "By default, the buyer's country does not select a Market. Without a Market code, Vendure tries the channel default, then the Store default. If neither is allowed, it uses the first allowed Market."
+msgstr "Ve výchozím nastavení země kupujícího neurčuje trh. Bez kódu trhu Vendure zkusí výchozí trh kanálu, pak obchodu. Není-li ani jeden povolen, použije první povolený trh."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Additional payment required"
@@ -8574,6 +9339,10 @@ msgstr "Nesledovat"
 #~ msgid "Remove {selectionLength} {entityType} from this channel?"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} excl. tax"
+msgstr "Kupující platí {amount} bez daně"
+
 #. placeholder {0}: entry.data.fulfillmentId
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Fulfillment #{0} created"
@@ -8593,6 +9362,10 @@ msgstr "Toto je výchozí role a nelze ji upravit"
 msgid "My saved views"
 msgstr "Moje uložené pohledy"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Leaving this empty allows every country. Adding a country does not select this Market on the storefront or remove the country from other Markets."
+msgstr "Prázdné pole povoluje všechny země. Přidání země nevybere tento trh v e-shopu ani neodebere zemi z jiných trhů."
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Other refund destinations"
 msgstr ""
@@ -8600,6 +9373,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "State / Province"
 msgstr "Stát / Kraj"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Your role cannot check what buyers pay here. Ask an administrator who manages prices in this Store to review the price."
+msgstr "Vaše role nemůže zkontrolovat, kolik zde kupující platí. Požádejte správce, který spravuje ceny v tomto obchodě, aby cenu zkontroloval."
 
 #: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Filter channels"
@@ -8642,6 +9419,14 @@ msgstr "Sklad na skladě"
 msgid "New address"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers get a price"
+msgstr "Kupující dostanou cenu"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, buyers get the next list that applies."
+msgstr "Uloženo od množství {minQuantity}. Pod ním kupující dostanou další platný ceník."
+
 #~ msgid "{0} properties"
 #~ msgstr ""
 
@@ -8666,6 +9451,10 @@ msgstr "ID"
 #: src/lib/components/shared/error-page.tsx
 msgid "Access denied"
 msgstr "Přístup odepřen"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "The Dashboard does not write prices into it and cannot create a second list with its code. Change it back, or ask the person who changed it."
+msgstr "Administrátorský panel do tohoto ceníku nezapisuje ceny a nemůže vytvořit druhý ceník s jeho kódem. Vraťte změnu zpět, nebo se obraťte na osobu, která ho změnila."
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Copy ID"
@@ -8765,6 +9554,10 @@ msgstr ""
 msgid "Variants"
 msgstr "Varianty"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Market price saved"
+msgstr "Cena trhu uložena"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Sellers"
@@ -8829,6 +9622,10 @@ msgstr "Nepodařilo se najít stav, ve kterém se objednávka nacházela před p
 msgid "Select a fulfillment handler"
 msgstr "Vyberte zpracovatele vyřízení"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Check the stock</0>."
+msgstr "<0>Zkontrolujte zásoby</0>."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
 msgstr "Nepodařilo se aktualizovat kolekci"
@@ -8843,7 +9640,7 @@ msgstr "Nepodařilo se načíst nejprodávanější produkty"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The buyer cannot see the variant or its product."
-msgstr ""
+msgstr "Kupující nevidí variantu ani její produkt."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
@@ -8865,6 +9662,10 @@ msgstr ""
 msgid "Order modified"
 msgstr "Objednávka upravena"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Create a Store for separate orders and teams. For a new web shop, app or till that shares them, add a sales channel to the existing Store."
+msgstr "Pro oddělené objednávky a týmy vytvořte obchod. Pro e-shop, aplikaci nebo pokladnu, které je sdílejí, přidejte prodejní kanál ke stávajícímu obchodu."
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Add product"
 msgstr ""
@@ -8879,11 +9680,19 @@ msgstr "Obnovte své heslo"
 msgid "Password reset requested"
 msgstr "Požadováno obnovení hesla"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Show variants"
+msgstr "Zobrazit varianty"
+
 #~ msgid "Allocated payment amount must equal refund total"
 #~ msgstr "Přidělená částka platby se musí rovnat celkové částce vrácení"
 
 #~ msgid "e.g. Small"
 #~ msgstr "např. Malá"
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock at {locationName}"
+msgstr "Zásoby v místě {locationName}"
 
 #~ msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
 #~ msgstr "Opravdu chcete odebrat {0} {entityType} z aktuálního kanálu?"
@@ -8904,6 +9713,10 @@ msgstr "Přidat štítky..."
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Search customer groups"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "This Market excludes the variant or its product."
+msgstr "Tento trh vylučuje variantu nebo její produkt."
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -8978,6 +9791,10 @@ msgstr "Obsah"
 msgid "New Sales Channel"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Could not load the Market price of this variant"
+msgstr "Cenu trhu pro tuto variantu se nepodařilo načíst"
+
 #~ msgid "Failed to cancel {rejected} jobs"
 #~ msgstr "Nepodařilo se zrušit {rejected} úloh"
 
@@ -8992,6 +9809,10 @@ msgstr "Nepodařilo se převést globální pohled na osobní pohled"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "The result of the job"
 msgstr "Výsledek úlohy"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Stored from quantity {minQuantity}. Below that, this base list has no price to fall back to."
+msgstr "Uloženo od množství {minQuantity}. Pod ním nemá tento základní ceník žádnou cenu, na kterou by se vrátil."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "The sales channel offers everything the Store sells except these."
@@ -9031,6 +9852,10 @@ msgstr ""
 msgid "Discounts would change"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Ask a Store administrator to review country coverage and pricing."
+msgstr "Požádejte správce obchodu o kontrolu obsluhovaných zemí a cen."
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to update customer"
@@ -9039,6 +9864,10 @@ msgstr "Nepodařilo se aktualizovat zákazníka"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check the <0>product</0> and the <1>prices</1>."
+msgstr "Zkontrolujte <0>produkt</0> a <1>ceny</1>."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select promotions"
@@ -9089,6 +9918,10 @@ msgstr ""
 msgid "We couldn't load the latest customers"
 msgstr "Nepodařilo se načíst nejnovější zákazníky"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Connect a web shop, app or till that shares this Store's orders and team."
+msgstr "Připojte e-shop, aplikaci nebo pokladnu sdílející objednávky a tým tohoto obchodu."
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Failed to load global settings"
 msgstr "Nepodařilo se načíst globální nastavení"
@@ -9101,6 +9934,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select items to refund and optionally return to stock"
 msgstr "Vyberte položky k vrácení a volitelně vraťte na sklad"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Enter a whole number of 1 or more."
+msgstr "Zadejte celé číslo 1 nebo vyšší."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9119,6 +9956,10 @@ msgstr "Náhled úprav objednávky"
 
 #~ msgid "Successfully updated product option group"
 #~ msgstr "Skupina možností produktu byla úspěšně aktualizována"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "No tax zone"
+msgstr "Bez daňové zóny"
 
 #~ msgid "Changes to roles are saved immediately. You can only see and change assignments of roles whose permissions you hold yourself on that channel."
 #~ msgstr ""
@@ -9142,6 +9983,10 @@ msgstr "V tomto vzorku nejsou žádné nízké zásoby"
 #~ msgid "No more facets"
 #~ msgstr "Žádné další fasety"
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Check a cart with items separately. It keeps its original Market until the storefront moves it."
+msgstr "Samostatně ověřte košík s položkami. Zachová původní trh, dokud jej e-shop nepřevede."
+
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search index rebuild started"
 msgstr "Přebudování vyhledávacího indexu spuštěno"
@@ -9151,8 +9996,8 @@ msgid "Collection position updated"
 msgstr "Pozice kolekce aktualizována"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
-msgid "The countries the Market sells into. None means every country."
-msgstr ""
+#~ msgid "The countries the Market sells into. None means every country."
+#~ msgstr ""
 
 #~ msgid "Option group name"
 #~ msgstr "Název skupiny voleb"
@@ -9169,6 +10014,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "New product variant"
 msgstr "Nová varianta produktu"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Could not save the Market price."
+msgstr "Cenu trhu se nepodařilo uložit."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund transitioned"
@@ -9219,7 +10068,6 @@ msgid "Top Products Widget"
 msgstr "Widget nejprodávanějších produktů"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Token"
 msgstr "Token"
@@ -9326,6 +10174,10 @@ msgstr ""
 msgid "Cancel order"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The configured price calculation could not be checked."
+msgstr "Nastavený výpočet ceny nebylo možné ověřit."
+
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -9333,6 +10185,10 @@ msgstr ""
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Search stores..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Only the first {listed} of {total} sales channels of this Store are listed."
+msgstr "Zobrazeno je jen prvních {listed} z {total} prodejních kanálů tohoto obchodu."
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
@@ -9440,6 +10296,10 @@ msgstr "Stav"
 msgid "Okay"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
+#~ msgid "Could not load product options"
+#~ msgstr "Možnosti produktu se nepodařilo načíst"
+
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
 #: src/lib/components/shared/configurable-operation-selector.tsx
 msgid "No options found"
@@ -9465,6 +10325,10 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "After saving"
+msgstr "Po uložení"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -9484,6 +10348,10 @@ msgstr ""
 msgid "New shipping method"
 msgstr "Nový způsob dopravy"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Add a price in {currencyCode}</0>."
+msgstr "<0>Přidejte cenu v {currencyCode}</0>."
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
 msgstr "Každých 10 sekund"
@@ -9496,6 +10364,10 @@ msgstr ""
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Seller listings"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Storefront unverified"
+msgstr "E-shop neověřen"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
@@ -9516,9 +10388,9 @@ msgstr "bez DPH:"
 msgid "Successfully added option value"
 msgstr "Hodnota volby úspěšně přidána"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
@@ -9565,6 +10437,17 @@ msgstr "Pouze pro čtení"
 msgid "Transition to selected state"
 msgstr "Převést na vybraný stav"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Compare prices"
+msgstr "Porovnat ceny"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "{totalItems, plural, one {# variant has no {currencyCode} price for {marketCode}, so it can't be bought there. Open it to add its price.} other {# variants have no {currencyCode} price for {marketCode}, so they can't be bought there. Open a variant to add its price.}}"
+msgstr "{totalItems, plural, one {# varianta nemá cenu v {currencyCode} pro {marketCode}, takže ji tam nelze koupit. Otevřete ji a přidejte její cenu.} few {# varianty nemají cenu v {currencyCode} pro {marketCode}, takže je tam nelze koupit. Otevřete variantu a přidejte její cenu.} many {# varianty nemá cenu v {currencyCode} pro {marketCode}, takže je tam nelze koupit. Otevřete variantu a přidejte její cenu.} other {# variant nemá cenu v {currencyCode} pro {marketCode}, takže je tam nelze koupit. Otevřete variantu a přidejte její cenu.}}"
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Entity information"
 msgstr ""
@@ -9579,6 +10462,7 @@ msgstr "Sledovat zásoby ve výchozím nastavení"
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Paused"
@@ -9588,6 +10472,10 @@ msgstr ""
 msgid "{selected} of {total} selected"
 msgstr "Vybráno {selected} z {total}"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Ask an administrator for access to create variants and view prices."
+msgstr "Požádejte správce o oprávnění vytvářet varianty a zobrazovat ceny."
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Verify"
 msgstr ""
@@ -9596,9 +10484,24 @@ msgstr ""
 msgid "The server did not confirm every price."
 msgstr "Server nepotvrdil všechny ceny."
 
+#. placeholder {0}: markets.items.length
+#. placeholder {1}: markets.total
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Load more markets to edit ({0} of {1})"
+msgstr "Načíst další trhy k úpravě ({0} z {1})"
+
+#. placeholder {0}: channel.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Estimate for a guest buyer, quantity {quantity}, through the {0} sales channel."
+msgstr "Odhad pro hosta, množství {quantity}, přes prodejní kanál {0}."
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Successfully created shipping method"
 msgstr "Způsob dopravy byl úspěšně vytvořen"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "No Store this list reaches sells this variant."
+msgstr "Žádný obchod, na který tento ceník dosáhne, tuto variantu neprodává."
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "New Customer Group"
@@ -9655,6 +10558,10 @@ msgstr "Zákazník nenalezen"
 msgid "SKU: {sku}"
 msgstr "SKU: {sku}"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Shared price"
+msgstr "Sdílená cena"
+
 #: src/lib/providers/format-messages.ts
 msgid "{start}–{end} of {total}"
 msgstr "{start}–{end} z {total}"
@@ -9662,6 +10569,10 @@ msgstr "{start}–{end} z {total}"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
 msgstr "Nové hodnoty vlastností k přidání:"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check {code}"
+msgstr "Ověřit {code}"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
@@ -9749,6 +10660,7 @@ msgstr "Neověřený"
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Quantity"
 msgstr "Množství"
@@ -9771,6 +10683,10 @@ msgstr "Daňová kategorie"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "Někdo jiný během vašich úprav cenu odstranil. Tlačítko „Aktualizovat“ uloží vaši změnu."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
@@ -9802,6 +10718,14 @@ msgstr "Prodejní kanál změněn"
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "Duplicitní hodnota \"{trimmed}\" již existuje"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Choose a Store to set its price."
+msgstr "Vyberte obchod, pro který chcete nastavit cenu."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not load the variants"
+msgstr "Varianty se nepodařilo načíst"
+
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
 msgstr "Vytvořte svého prvního zákazníka"
@@ -9815,6 +10739,10 @@ msgstr "Vytvořte svého prvního zákazníka"
 msgid "Reason"
 msgstr "Důvod"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Add price lists"
+msgstr "Přidat ceníky"
+
 #. placeholder {0}: item.valueList?.totalItems || 0
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "{0, plural, one {# value} other {# values}}"
@@ -9827,6 +10755,10 @@ msgstr "Skupiny zákazníků"
 #: src/lib/components/shared/assigned-channels.tsx
 #~ msgid "Successfully removed {entityType} from channel"
 #~ msgstr "{entityType} úspěšně odebráno z kanálu"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Check for missing prices"
+msgstr "Zkontrolovat chybějící ceny"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -9908,6 +10840,14 @@ msgstr ""
 msgid "less than"
 msgstr "menší než"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not load the Stores of this variant."
+msgstr "Obchody této varianty se nepodařilo načíst."
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Missing"
+msgstr "Chybí"
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
 msgstr ""
@@ -9955,6 +10895,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "New Collection"
 msgstr "Nová kolekce"
+
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Your role cannot save prices for this Market. Ask an administrator who manages prices in {0}."
+msgstr "Vaše role nemůže ukládat ceny pro tento trh. Obraťte se na správce, který spravuje ceny v obchodě {0}."
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Failed to create market"
@@ -10046,6 +10991,10 @@ msgstr "Nové registrace za vybrané období"
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "Úspěšně přiřazeno {entityIdsLength} {entityType} ke kanálu"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "We could not check this Store."
+msgstr "Tento obchod se nepodařilo ověřit."
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
 msgstr ""
@@ -10083,6 +11032,10 @@ msgstr "Žádné akce k dispozici"
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "tax basis unknown"
+msgstr "neznámý daňový režim"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Failed to update channel"
@@ -10104,6 +11057,7 @@ msgstr "Přidat novou adresu"
 msgid "Successfully updated facet"
 msgstr "Vlastnost úspěšně aktualizována"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
@@ -10188,6 +11142,14 @@ msgstr "Opravdu chcete odebrat tuto skupinu možností z produktu?"
 msgid "Description (alt)"
 msgstr "Popis (alt)"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Add a Market"
+msgstr "Přidat trh"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Tax uses each destination’s rate. It does not check which Market a storefront sends buyers to, or carts, promotions and delivery."
+msgstr "Daň používá sazbu každého místa doručení. Nekontroluje se, na který trh e-shop kupující posílá, ani košíky, akce a doprava."
+
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select payment method"
 msgstr "Vyberte způsob platby"
@@ -10209,6 +11171,10 @@ msgstr "Pro tyto změny není vyžadována žádná platba ani refund."
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "All possible variant combinations already exist."
 msgstr "Všechny možné kombinace variant již existují."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Enabled setting"
+msgstr "Nastavení „Povoleno“"
 
 #: src/lib/hooks/use-channel-availability-list.tsx
 #~ msgid "Hidden in this channel"
@@ -10316,6 +11282,10 @@ msgstr "Mezisoučet"
 msgid "Postal Code (optional)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyer price unknown"
+msgstr "Cena pro kupujícího neznámá"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "je menší než"
@@ -10385,13 +11355,25 @@ msgstr ""
 msgid "View job data"
 msgstr "Zobrazit data úlohy"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "The check returned no clear answer for this Market."
+msgstr "Ověření nevrátilo pro tento trh jasnou odpověď."
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Move to the top level"
 msgstr "Přesunout na nejvyšší úroveň"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Markets in the same currency can share a base price. A price list applies to the whole Market."
+msgstr "Trhy se stejnou měnou mohou sdílet základní cenu. Ceník platí pro celý trh."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Negative values allow backorders."
 msgstr ""
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Could not load market choices"
+msgstr "Nepodařilo se načíst výběr trhů"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -10463,6 +11445,10 @@ msgstr "Nepodařilo se načíst tuto stránku"
 msgid "Failed to update facet"
 msgstr "Nepodařilo se aktualizovat vlastnost"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Ask an administrator to set up a separate Market."
+msgstr "Požádejte správce o nastavení samostatného trhu."
+
 #: src/lib/hooks/use-widget-filters.ts
 msgid "useWidgetFilters must be used within a WidgetFiltersProvider"
 msgstr "useWidgetFilters musí být použito v rámci WidgetFiltersProvider"
@@ -10515,6 +11501,10 @@ msgstr "Stránkování"
 msgid "New Seller"
 msgstr "Nový prodejce"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to store setup"
+msgstr "Zpět na nastavení obchodu"
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "Hledat daňové kategorie..."
@@ -10544,6 +11534,10 @@ msgstr "0 z 0"
 msgid "Edit image"
 msgstr "Upravit obrázek"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Save or cancel the price changes first."
+msgstr "Nejprve uložte nebo zrušte změny cen."
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Manage Variants"
 msgstr "Spravovat varianty"
@@ -10572,9 +11566,11 @@ msgstr ""
 msgid "greater than or equal"
 msgstr "větší nebo rovno"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Pick a Store to see purchasable status"
-msgstr ""
+msgstr "Vyberte obchod a zobrazte stav dostupnosti k nákupu"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -10583,6 +11579,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Keep original discounts"
 msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Store prices"
+msgstr "Ceny obchodu"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide in Store…"
@@ -10595,6 +11595,10 @@ msgstr ""
 msgid "Upload cancelled"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Ask a Store administrator to check for missing prices."
+msgstr "Požádejte správce obchodu o kontrolu chybějících cen."
+
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{count, plural, one {# channel} other {# channels}}"
 #~ msgstr "{count, plural, one {# kanál} few {# kanály} many {# kanálu} other {# kanálů}}"
@@ -10603,6 +11607,10 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Ukládání..."
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "incl. {rate}% tax"
+msgstr "vč. daně {rate} %"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -10652,6 +11660,10 @@ msgstr "Hodnota vlastnosti úspěšně aktualizována"
 msgid "Select variants"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Seller price for {label}"
+msgstr "Cena prodejce {label}"
+
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/entity-assets.tsx
@@ -10691,6 +11703,10 @@ msgstr "Nepodařilo se přidat hodnotu volby"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Add option value to {groupName}"
 msgstr "Přidat hodnotu volby do {groupName}"
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "Source unknown"
+msgstr "Zdroj neznámý"
 
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -10737,6 +11753,10 @@ msgstr "Další možnosti formátování"
 msgid "{totalQuantity} item(s) refunded"
 msgstr "{totalQuantity} položek vráceno"
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/use-market-price.ts
+msgid "Market price removed"
+msgstr "Cena trhu odebrána"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "New email:"
 msgstr "Nový e-mail:"
@@ -10754,6 +11774,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
 msgid "Deleted the price"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "Start or end dates"
+msgstr "Datum začátku nebo konce"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Available:"
@@ -10808,8 +11832,8 @@ msgid "Return to the previous scope to finish your price changes."
 msgstr "Vraťte se do předchozího rozsahu a dokončete změny cen."
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
-msgid "None means every Market of the Store."
-msgstr ""
+#~ msgid "None means every Market of the Store."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Successfully created tax rate"
@@ -10831,6 +11855,12 @@ msgstr "Odebrat skupinu voleb {name}"
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 msgid "Minimum quantity"
 msgstr "Minimální množství"
+
+#. placeholder {0}: result.currencyCode
+#. placeholder {1}: result.marketCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Missing {0} prices in {1}"
+msgstr "Chybějící ceny v {0} pro {1}"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
@@ -10857,11 +11887,16 @@ msgstr "Základ daně"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Load more"
 msgstr "Načíst více"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+msgid "Loading"
+msgstr "Načítání"
 
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Could not copy. The error is in the browser console."
@@ -10915,6 +11950,10 @@ msgstr "Platba vypořádána"
 msgid "Add products"
 msgstr "Přidat produkty"
 
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Stock cleared because the stock location changed."
+msgstr "Zásoby byly vymazány kvůli změně skladového místa."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
 msgstr ""
@@ -10931,6 +11970,15 @@ msgstr ""
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
 msgstr "Dostupné podmínky"
+
+#. placeholder {0}: store.code
+#: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
+msgid "No other price list of {0} can beat this price in the Market."
+msgstr "Žádný jiný ceník obchodu {0} nemůže mít na tomto trhu přednost před touto cenou."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownMarkets} of {totalMarkets} Markets. <0>Open the Store</0> to see the rest."
+msgstr "Ověřeno {shownMarkets} z {totalMarkets} trhů. <0>Otevřete obchod</0> a zobrazte zbytek."
 
 #: src/lib/components/data-table/data-table-active-filters-popover.tsx
 #~ msgid "Active filters"
@@ -10971,9 +12019,17 @@ msgstr ""
 msgid "Add item to order..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} incl. tax"
+msgstr "Kupující platí {amount} včetně daně"
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Přidat platbu k objednávce"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Loading markets…"
+msgstr "Načítání trhů…"
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
@@ -11021,6 +12077,10 @@ msgstr "Vytvořte varianty pro kombinace možností, které ještě neexistují.
 msgid "Fulfillment ID"
 msgstr "ID expedice"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the sales channel</0> to offer it there."
+msgstr "<0>Otevřete prodejní kanál</0>, abyste ji tam mohli nabízet."
+
 #~ msgid "Select payments to refund"
 #~ msgstr "Vyberte platby k vrácení"
 
@@ -11053,6 +12113,10 @@ msgstr "Pevná cena"
 msgid "Add location"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
+msgid "What buyers pay per unit"
+msgstr "Kolik kupující platí za kus"
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Failed to update value"
 msgstr "Nepodařilo se aktualizovat hodnotu"
@@ -11066,9 +12130,17 @@ msgstr "Nepodařilo se vytvořit API key"
 msgid "Customize Store colors"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "No Store has this variant."
+msgstr "Žádný obchod tuto variantu nemá."
+
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Could not load pricing and stock"
+msgstr "Ceny a stav zásob se nepodařilo načíst"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
@@ -11085,6 +12157,10 @@ msgstr "Způsob platby je povinný"
 msgid "Hotspot: {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Loading the prices of this list…"
+msgstr "Načítání cen tohoto ceníku…"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to add customer to group"
@@ -11092,6 +12168,10 @@ msgstr "Nepodařilo se přidat zákazníka do skupiny"
 
 #~ msgid "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Prices {from}–{to} of {of}"
+msgstr "Ceny {from}–{to} z {of}"
 
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "You do not hold every permission of the role here"
@@ -11147,6 +12227,10 @@ msgstr "Akce úspěšně vytvořena"
 msgid "Option"
 msgstr "Volba"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-column-picker.tsx
+msgid "Up to {max} price lists. Remove one to add another."
+msgstr "Nejvýše {max} ceníků. Odeberte jeden a přidejte další."
+
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"
 msgstr "Proces objednávky"
@@ -11177,6 +12261,7 @@ msgid "Private"
 msgstr "Soukromé"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -11187,6 +12272,10 @@ msgstr "Varianta"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Successfully updated global settings"
 msgstr "Globální nastavení úspěšně aktualizována"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "In a Seller scope, switch to a Store to see where this variant sells."
+msgstr "V rozsahu prodejce přepněte na obchod, abyste viděli, kde se tato varianta prodává."
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully updated API key"
@@ -11199,6 +12288,10 @@ msgstr "API key úspěšně aktualizován"
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
 msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
+msgid "Store price for {label}"
+msgstr "Cena obchodu {label}"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Valid until"

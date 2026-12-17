@@ -15,6 +15,11 @@ import { PriceListResolver } from '../helpers/price-list-resolver/price-list-res
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { checkDefaultZones } from '../helpers/store-readiness/default-zones.check';
 import { checkMarketTaxCountry } from '../helpers/store-readiness/market-tax-country.check';
+import {
+    findMissingPrices,
+    MissingPricesInput,
+    MissingPricesPage,
+} from '../helpers/store-readiness/missing-prices';
 import { checkPaymentMethods } from '../helpers/store-readiness/payment-methods.check';
 import { checkPrices, noMarkets } from '../helpers/store-readiness/prices.check';
 import { checkSearchIndex } from '../helpers/store-readiness/search-index.check';
@@ -41,6 +46,7 @@ import { checkTaxRates } from '../helpers/store-readiness/tax-rates.check';
 
 import { OrderTestingService } from './order-testing.service';
 import { PaymentMethodService } from './payment-method.service';
+import { ProductVariantService } from './product-variant.service';
 import { RoleService } from './role.service';
 import { ShippingMethodService } from './shipping-method.service';
 import { StockLocationService } from './stock-location.service';
@@ -90,6 +96,7 @@ export class StoreReadinessService {
         private readonly roleService: RoleService,
         private readonly passwordCipher: PasswordCipher,
         private readonly priceListResolver: PriceListResolver,
+        private readonly productVariantService: ProductVariantService,
     ) {}
 
     /**
@@ -306,6 +313,27 @@ export class StoreReadinessService {
             ready: !findings.some(finding => finding.severity === StoreReadinessSeverity.ERROR),
             findings,
         };
+    }
+
+    /**
+     * @description
+     * A page of the variants which a `store.market.missing-prices` finding counts: those the
+     * Market's Store lists without a catalog price in the Market's currency, from the same query as
+     * the count. Needs `ReadSettings`, and `ReadCatalog` or `ReadProduct`, on the Market's Store. A
+     * page takes at most 100 variants, and 25 by default.
+     *
+     * @since 4.0.0
+     */
+    findMissingPrices(ctx: RequestContext, input: MissingPricesInput): Promise<MissingPricesPage> {
+        return findMissingPrices(
+            ctx,
+            {
+                connection: this.connection,
+                roleService: this.roleService,
+                productVariantService: this.productVariantService,
+            },
+            input,
+        );
     }
 
     /**

@@ -241,14 +241,14 @@ describe('allowedPermissionsAt()', () => {
         expect(at(['SuperAdmin', 'UpdateCatalog'], 'seller')).toEqual(['UpdateCatalog']);
     });
 
-    // Aggregate-only @Allow() lists are limited only by the aggregate's own scope tags, so no
-    // resolver should rely on an aggregate permission alone without explicit scope review. Any new
-    // aggregate-only @Allow() fails this test so its Store and Seller scope behaviour is audited.
+    // Aggregate-only @Allow() lists are limited only by the aggregate's own scope tags, so any new
+    // one fails this test to ensure its Store and Seller scope behaviour is audited.
+    // `storeReadinessMissingPrices` checks the Store of the Market and refuses a Seller context.
     it('lists the operations guarded by an aggregate alone', () => {
         const alone = listsWithAggregate
             .filter(list => list.every(p => aggregate.test(p)))
             .map(list => list.join(','));
 
-        expect(alone).toEqual([]);
+        expect(alone).toEqual(['ReadSettings']);
     });
 });

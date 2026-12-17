@@ -214,6 +214,30 @@ test.describe('price lists', () => {
         await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toHaveCount(1);
     });
 
+    // OSS-2003 — the variants of a list open in the price editor, next to the Store's base prices
+    test('opens the variants of the list in the price editor', async ({ page }) => {
+        await page.goto(`/price-lists/${priceListId}`);
+        await entriesTable(page).getByRole('link', { name: 'Compare prices' }).click();
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
+        const grid = page.getByRole('grid', { name: 'Prices' });
+        const headers = grid.getByRole('columnheader');
+        // The list, then the Store's base list of its currency
+        await expect(headers.nth(1)).toContainText('E2E contract');
+        await expect(headers.nth(2)).toContainText('Base prices (USD)');
+        const row = grid.getByRole('row').filter({ hasText: 'Laptop' });
+        await expect(row).toHaveCount(1);
+        // The list's only entry starts at quantity 10, so the cell shows that tier, not "Not set"
+        const tier = row.getByRole('gridcell').nth(0);
+        await expect(tier).toHaveAttribute('data-cell-kind', 'tiered');
+        await expect(tier).toContainText('From 10');
+        await tier.click();
+        await expect(page.getByTestId('price-editor-status')).toContainText('Stored from quantity 10.');
+        // The Store's USD base list holds a price of its own
+        await expect(row.getByRole('gridcell').nth(1)).toHaveAttribute('data-cell-kind', 'price');
+        // A list's variants are paged by its entries, so the range counts prices
+        await expect(page.getByText('Prices 1–1 of 1')).toBeVisible();
+    });
+
     test('duplicates the list in another currency', async ({ page }) => {
         await page.goto(`/price-lists/${priceListId}`);
         const duplicate = page.getByTestId('duplicate-price-list');

@@ -34,6 +34,50 @@ export interface PurchasableStatusProps {
 
 /**
  * @description
+ * The short, translated label of each {@link NotPurchasableReason}, as the badge of
+ * {@link PurchasableStatus} shows it.
+ *
+ * @docsCategory components
+ * @docsPage PurchasableStatus
+ * @since 4.0.0
+ */
+export function useNotPurchasableReasonLabels(): Record<NotPurchasableReason, string> {
+    const { t } = useLingui();
+    return {
+        NOT_LISTED: t`Not listed`,
+        MARKET_EXCLUDED: t`Excluded in this Market`,
+        NOT_IN_SALES_CHANNEL: t`Not in this sales channel`,
+        NOT_VISIBLE_TO_BUYER: t`Not visible to buyer`,
+        PRICE_MISSING: t`Price missing`,
+        NO_BUYER_PRICE: t`Price on request`,
+        OUT_OF_STOCK: t`Out of stock`,
+    };
+}
+
+/**
+ * @description
+ * One sentence for each {@link NotPurchasableReason} in the active language, which says what stops
+ * the sale in this Store and Market. {@link PurchasableStatus} shows it under its badge.
+ *
+ * @docsCategory components
+ * @docsPage PurchasableStatus
+ * @since 4.0.0
+ */
+export function useNotPurchasableReasonHelp(): Record<NotPurchasableReason, string> {
+    const { t } = useLingui();
+    return {
+        NOT_LISTED: t`The variant or its product is not enabled in this Store, or has no price here.`,
+        MARKET_EXCLUDED: t`This Market excludes the variant or its product.`,
+        NOT_IN_SALES_CHANNEL: t`The assortment of this sales channel does not offer the variant.`,
+        NOT_VISIBLE_TO_BUYER: t`The buyer cannot see the variant or its product.`,
+        PRICE_MISSING: t`The variant has a price in this Store, but not in the currency of this Market.`,
+        NO_BUYER_PRICE: t`The price strategy gives no price for the buyer.`,
+        OUT_OF_STOCK: t`The variant tracks its inventory and has no saleable stock.`,
+    };
+}
+
+/**
+ * @description
  * Shows whether a ProductVariant can be bought in the active Store, Market and SalesChannel: a
  * badge with "Purchasable" or the reason it is not, and one line which explains the reason.
  *
@@ -43,27 +87,11 @@ export interface PurchasableStatusProps {
  */
 export function PurchasableStatus({ status, compact }: Readonly<PurchasableStatusProps>) {
     const { t } = useLingui();
+    const labels = useNotPurchasableReasonLabels();
+    const help = useNotPurchasableReasonHelp();
     if (!status) {
         return null;
     }
-    const labels: Record<NotPurchasableReason, string> = {
-        NOT_LISTED: t`Not listed`,
-        MARKET_EXCLUDED: t`Excluded in this Market`,
-        NOT_IN_SALES_CHANNEL: t`Not in this sales channel`,
-        NOT_VISIBLE_TO_BUYER: t`Not visible to buyer`,
-        PRICE_MISSING: t`Price missing`,
-        NO_BUYER_PRICE: t`Price on request`,
-        OUT_OF_STOCK: t`Out of stock`,
-    };
-    const help: Record<NotPurchasableReason, string> = {
-        NOT_LISTED: t`The variant or its product is not enabled in this Store, or has no price here.`,
-        MARKET_EXCLUDED: t`The active Market excludes the variant or its product.`,
-        NOT_IN_SALES_CHANNEL: t`The assortment of the sales channel does not offer the variant.`,
-        NOT_VISIBLE_TO_BUYER: t`The buyer cannot see the variant or its product.`,
-        PRICE_MISSING: t`The variant has a price in this Store, but not in the currency of the active Market.`,
-        NO_BUYER_PRICE: t`The price strategy gives no price for the buyer.`,
-        OUT_OF_STOCK: t`The variant tracks its inventory and has no saleable stock.`,
-    };
     const reason = status.isPurchasable ? undefined : (status.reason ?? undefined);
     const label = status.isPurchasable ? t`Purchasable` : (reason && labels[reason]) || t`Not purchasable`;
     const helpLine = status.isPurchasable

@@ -13,7 +13,6 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/component
 import { Form } from '@/vdb/components/ui/form.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
-import { commonStates, StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { OverriddenFormComponent } from '@/vdb/framework/form-engine/overridden-form-component.js';
 import { type PageBlockProps } from '@/vdb/framework/layout-engine/page-layout.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
@@ -22,9 +21,14 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { MoreHorizontal, Tags, TriangleAlert } from 'lucide-react';
-import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { Controller, useFormState } from 'react-hook-form';
 
+import {
+    PriceListAudience,
+    PriceListStatus,
+    PriceListTaxBasis,
+} from '../../_price-lists/components/price-list-labels.js';
 import {
     usePriceAudiences,
     usePriceOptions,
@@ -40,11 +44,11 @@ import {
     needsBasePrice,
     priceKey,
     readableList,
-    taxBasis,
     type MarketReach,
 } from '../utils/variant-prices.js';
 
 import { AddVariantPrice } from './add-variant-price.js';
+import { SetMarketPrice } from './market-price/set-market-price.js';
 import type { VariantPriceEditor } from './use-variant-price-editor.js';
 import { VariantPriceDetail } from './variant-price-detail.js';
 
@@ -62,38 +66,6 @@ export function VariantPriceListsAnchor({
         return () => onVisibilityChange(false);
     }, [onVisibilityChange]);
     return null;
-}
-
-function ListStatus({ list }: Readonly<{ list: VariantPriceList }>) {
-    const { formatDate } = useLocalFormat();
-    if (!list.enabled) {
-        return (
-            <StatusBadge tone={commonStates.entries.disabled.tone}>
-                <Trans>Disabled</Trans>
-            </StatusBadge>
-        );
-    }
-    if (list.validFrom && Date.parse(list.validFrom) > Date.now()) {
-        return (
-            <StatusBadge tone={commonStates.entries.pending.tone} icon={false}>
-                <Trans>Scheduled for {formatDate(list.validFrom)}</Trans>
-            </StatusBadge>
-        );
-    }
-    if (list.validUntil && Date.parse(list.validUntil) <= Date.now()) {
-        return (
-            <StatusBadge tone={commonStates.entries.expired.tone}>
-                <Trans>Expired</Trans>
-            </StatusBadge>
-        );
-    }
-    return null;
-}
-
-function TaxBasis({ list, reach }: Readonly<{ list: VariantPriceList; reach: MarketReach }>) {
-    const includesTax = taxBasis(list, reach);
-    if (includesTax == null) return <Trans>Uses the Market’s tax setting</Trans>;
-    return includesTax ? <Trans>Includes tax</Trans> : <Trans>Excludes tax</Trans>;
 }
 
 function PriceField({
@@ -301,7 +273,7 @@ function PriceField({
                     </div>
                     {(compactMarket || market) && (
                         <FieldDescription id={`${fieldId}-tax`}>
-                            {compactMarket && <TaxBasis list={list} reach={reach} />}
+                            {compactMarket && <PriceListTaxBasis list={list} reach={reach} />}
                             {/* Its own line: the estimate replaces a skeleton when the tax
                                 rates load, and must not rewrap the line before it. */}
                             {market && (
@@ -372,7 +344,8 @@ function ListPrices({
         return (
             <section data-testid="variant-price-list">
                 <PriceField
-                    key={editor.revision}
+                    // Keyed by row for the same reason as the rows of a list below.
+                    key={`${editor.revision}:${indexes[0]}`}
                     editor={editor}
                     index={indexes[0]}
                     reach={reach}
@@ -394,29 +367,6 @@ function ListPrices({
     const adjustment = list.percentageAdjustment;
     const percentage = entries.some(({ row }) => row.type === 'PERCENTAGE_DISCOUNT') || adjustment != null;
     const fixed = !percentage || entries.some(({ row }) => row.type === 'FIXED_PRICE');
-    const audience = list.targets.map(({ type, targetId }, index) => {
-        const id = targetId ?? '';
-        const value =
-            type === 'customerGroup'
-                ? (audiences.groups.get(id) ?? id)
-                : type === 'salesChannel'
-                  ? (audiences.channels.get(id) ?? id)
-                  : id;
-        const labels: Record<string, string> = {
-            public: t`Public`,
-            customerGroup: t`Customer group`,
-            customer: t`Customer`,
-            salesChannel: t`Sales channel`,
-        };
-        return (
-            <Fragment key={`${type}:${id}`}>
-                {index > 0 && ', '}
-                {labels[type] ?? type}
-                {value && <> · {value}</>}
-            </Fragment>
-        );
-    });
-
     return (
         <section
             className="grid min-w-0 gap-3 @lg:grid-cols-2 @lg:gap-6 py-4 first:pt-0 last:pb-0"
@@ -431,7 +381,7 @@ function ListPrices({
                     ) : (
                         list.name
                     )}
-                    <ListStatus list={list} />
+                    <PriceListStatus list={list} />
                 </div>
                 <p className="text-foreground-secondary">
                     {list.owner && (
@@ -440,7 +390,7 @@ function ListPrices({
                             globalLabel={isSharedDefault(list) ? t`Shared default` : t`Global`}
                         />
                     )}{' '}
-                    · {audience}
+                    · <PriceListAudience list={list} audiences={audiences} />
                 </p>
                 <p className="text-foreground-secondary">
                     {names.length ? (
@@ -460,7 +410,7 @@ function ListPrices({
                     )}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                    {fixed && <TaxBasis list={list} reach={reach} />}
+                    {fixed && <PriceListTaxBasis list={list} reach={reach} />}
                     {fixed && percentage && ' · '}
                     {percentage && <Trans>Discounts use the base price’s tax basis</Trans>}
                 </p>
@@ -501,7 +451,10 @@ function ListPrices({
                     ))}
                 {entries.map(({ row, index }) => (
                     <PriceField
-                        key={`${editor.revision}:${priceKey(row)}`}
+                        // The form fields of a price are named by its row. A price whose row changes,
+                        // as when a refetch inserts a price before it, gets new fields: renaming a
+                        // field unregisters its old name and deletes the amount of the price now there.
+                        key={`${editor.revision}:${index}:${priceKey(row)}`}
                         editor={editor}
                         index={index}
                         reach={reach}
@@ -677,6 +630,7 @@ export function VariantPriceLists({ editor }: Readonly<{ editor: VariantPriceEdi
             )}
             <div className="flex flex-wrap items-center gap-2">
                 {canAdd && <AddVariantPrice editor={editor} />}
+                <SetMarketPrice editor={editor} />
                 {!canReadLists && (
                     <span className="text-sm text-muted-foreground">
                         <Trans>Price list access is required to add prices.</Trans>

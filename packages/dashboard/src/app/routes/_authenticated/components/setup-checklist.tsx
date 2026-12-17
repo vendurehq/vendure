@@ -16,6 +16,8 @@ import { ActionNeeded, type ActionNeededItem } from '@vendure-io/ui/components/m
 import { CircleCheck } from 'lucide-react';
 import { type Ref, useEffect, useRef, useState } from 'react';
 
+import { missingPricesLink } from '../_markets/utils/missing-prices.js';
+
 export const storeReadinessDocument = graphql(`
     query StoreReadinessForSetupChecklist($storeIds: [ID!]) {
         storeReadiness(storeIds: $storeIds) {
@@ -25,6 +27,9 @@ export const storeReadinessDocument = graphql(`
                 severity
                 message
                 dashboardUrl
+                missingPrices {
+                    marketId
+                }
             }
         }
     }
@@ -215,6 +220,9 @@ export function SetupChecklist({
 }: Readonly<{ state: SetupChecklistState; ref?: Ref<HTMLDivElement> }>) {
     const { report, isPending, isError, storeId, storeCode } = state;
     const { i18n } = useLingui();
+    const { hasPermissions } = usePermissions();
+    // The variants page needs catalog access too, as the Store view's link does
+    const canOpenVariants = hasPermissions(['ReadCatalog', 'ReadProduct']);
     const findings = report?.findings ?? [];
     const hasErrors = report?.ready === false;
     const keys = findingKeys(findings);
@@ -227,7 +235,18 @@ export function SetupChecklist({
                 tone: finding.severity === 'ERROR' ? 'critical' : 'warning',
                 title: i18n._(copy.title),
                 description: readableFindingMessage(finding.message, storeCode),
-                action: finding.dashboardUrl ? (
+                // A price gap opens the exact variants that miss the Market's price
+                action: finding.missingPrices ? (
+                    canOpenVariants ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            render={<Link {...missingPricesLink(finding.missingPrices.marketId, 'setup')} />}
+                        >
+                            {i18n._(copy.action)}
+                        </Button>
+                    ) : undefined
+                ) : finding.dashboardUrl ? (
                     <Button variant="outline" size="sm" render={<Link to={finding.dashboardUrl} />}>
                         {i18n._(copy.action)}
                     </Button>

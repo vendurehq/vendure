@@ -1865,10 +1865,13 @@ test.describe('purchasable status of variants', () => {
                 await expect(row).toContainText('Out of stock');
                 await saveScreenshot(page, 'b2a-variant-list-purchasable-column');
 
+                // The variant page shows the status of every Store and Market (OSS-2004)
                 await page.goto(`/product-variants/${variantId}`);
-                const status = page.getByTestId('purchasable-status');
-                await expect(status).toHaveAttribute('data-reason', 'OUT_OF_STOCK');
-                await expect(status).toContainText('no saleable stock');
+                const status = page.getByTestId(/^availability-row-default-store-/).first();
+                await expect(status).toHaveAttribute('data-outcome', 'OUT_OF_STOCK');
+                await expect(status).toContainText(
+                    'The variant tracks its inventory and has no saleable stock.',
+                );
                 await saveScreenshot(page, 'b2a-variant-purchasable');
 
                 await lp.goto();
@@ -1923,9 +1926,94 @@ test.describe('purchasable status of variants', () => {
             try {
                 await page.goto(`/product-variants/${variantId}`);
                 await setDashboardScope(page, { kind: 'STORE', storeId, marketCode });
-                const status = page.getByTestId('purchasable-status');
-                await expect(status).toHaveAttribute('data-reason', 'PRICE_MISSING');
+                const status = page.getByTestId(`availability-row-${storeCode}-${marketCode}`);
+                await expect(status).toHaveAttribute('data-outcome', 'PRICE_MISSING');
                 await expect(status).toContainText('Price missing');
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2004 — the variant page says why the variant cannot sell in each Market, and links to the fix
+    test('explains why a variant cannot sell in each Market and returns from the fix', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-availability-${stamp}`;
+        const name = `E2E Availability ${stamp}`;
+        try {
+            const storeId = await fixtures.createStore(storeCode);
+            const eurId = await fixtures.createMarket(storeCode, `eur-${stamp}`, 'EUR');
+            const chfId = await fixtures.createMarket(storeCode, `chf-${stamp}`, 'CHF');
+            const { variantId } = await fixtures.createProduct(name, {
+                salesChannelToken: storeCode,
+                stockOnHand: 10,
+                trackInventory: true,
+            });
+            await fixtures.gql(
+                `mutation ($input: MarketExclusionsInput!) { addMarketExclusions(input: $input) { id } }`,
+                { input: { marketId: chfId, productVariantIds: [variantId] } },
+                storeCode,
+            );
+            // A Market that no sales channel of the Store sells into
+            const { store } = await fixtures.gql(
+                `query ($id: ID!) { store(id: $id) { defaultMarket { id } defaultSalesChannel { id } } }`,
+                { id: storeId },
+                storeCode,
+            );
+            await fixtures.createMarket(storeCode, `gbp-${stamp}`, 'GBP');
+            await fixtures.gql(
+                `mutation ($input: UpdateSalesChannelInput!) { updateSalesChannel(input: $input) { id } }`,
+                {
+                    input: {
+                        id: store.defaultSalesChannel.id,
+                        defaultMarketId: store.defaultMarket.id,
+                        allowedMarketIds: [store.defaultMarket.id, eurId, chfId],
+                    },
+                },
+                storeCode,
+            );
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-availability-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'STORE', storeId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto(`/product-variants/${variantId}`);
+                await setDashboardScope(page, { kind: 'STORE', storeId });
+                const card = page.getByTestId('variant-availability');
+                const row = (marketCode: string) =>
+                    card.getByTestId(`availability-row-${storeCode}-${marketCode}`);
+                // The router writes an id that reads as a number in JSON quotes: `?variantId=%2212%22`
+                const returnTo = `\\?variantId=(%22)?${variantId}(%22)?$`;
+
+                await expect(row(storeCode)).toHaveAttribute('data-outcome', 'purchasable');
+
+                await expect(row(`eur-${stamp}`)).toHaveAttribute('data-outcome', 'PRICE_MISSING');
+                await expect(row(`eur-${stamp}`)).toContainText(
+                    'The variant has a price in this Store, but not in the currency of this Market.',
+                );
+                await expect(
+                    row(`eur-${stamp}`).getByRole('link', { name: 'Add a price in EUR', exact: true }),
+                ).toHaveAttribute('href', new RegExp(`/product-variants/${variantId}#variant-prices$`));
+
+                await expect(row(`gbp-${stamp}`)).toHaveAttribute('data-outcome', 'no-sales-channel');
+                await expect(
+                    row(`gbp-${stamp}`).getByRole('link', { name: 'Open the Store' }),
+                ).toHaveAttribute('href', new RegExp(`/stores/${storeId}${returnTo}`));
+
+                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
+                await saveScreenshot(page, 'oss-2004-variant-availability');
+                await row(`chf-${stamp}`).getByRole('link', { name: 'Open the Market' }).click();
+                await expect(page).toHaveURL(new RegExp(`/markets/${chfId}${returnTo}`));
+                await page.getByRole('link', { name: 'Return to variant' }).first().click();
+                await expect(page).toHaveURL(new RegExp(`/product-variants/${variantId}$`));
+                await expect(row(`chf-${stamp}`)).toHaveAttribute('data-outcome', 'MARKET_EXCLUDED');
             } finally {
                 await close();
             }

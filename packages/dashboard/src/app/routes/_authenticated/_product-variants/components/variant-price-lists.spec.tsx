@@ -12,10 +12,7 @@ import {
     useVariantPricesSettled,
     type VariantPriceList,
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
-import {
-    deletePriceListEntriesDocument,
-    upsertPriceListEntriesDocument,
-} from '../../_price-lists/price-lists.graphql.js';
+import { savePriceListEntryChangesDocument } from '../../_price-lists/price-lists.graphql.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 import { MAX_QUANTITY } from '../utils/variant-prices.js';
 
@@ -36,6 +33,7 @@ const { query, mutate, error, role, overrides } = vi.hoisted(() => ({
     overrides: [] as Override[],
     role: {
         global: true,
+        globalProducts: false,
         required: false,
         update: true,
         storeId: 'eu',
@@ -66,7 +64,8 @@ vi.mock('@/vdb/hooks/use-permissions.js', () => ({
             role.productOnly
                 ? names.some(name => ['ReadProduct', 'UpdateProduct'].includes(name))
                 : role.update || names.some(name => name.startsWith('Read')),
-        hasGlobalPermissions: () => role.global,
+        hasGlobalPermissions: (names: string[]) =>
+            role.global || (role.globalProducts && names.includes('UpdateProduct')),
     }),
 }));
 vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
@@ -152,15 +151,50 @@ const taxRates = {
         },
     ],
 };
+const READ_AT = '2026-12-01T10:00:00.000Z';
 function entry(priceList: VariantPriceList, price: number, minQuantity = 1) {
     return {
         id: priceList.id + '-' + minQuantity,
+        updatedAt: READ_AT,
         priceList,
         price,
         type: 'FIXED_PRICE',
         minQuantity,
         percentage: null,
         customFields: { note: 'retained' },
+    };
+}
+
+/** What a stored fixed price expects to find unchanged when it is saved. */
+function read(id: string, price: number) {
+    return { exists: true, id, updatedAt: READ_AT, type: 'FIXED_PRICE', price };
+}
+
+function saved(...entries: Array<{ id: string; price?: number; percentage?: number }>) {
+    return {
+        savePriceListEntryChanges: {
+            saved: true,
+            entries: entries.map(({ id, price, percentage }) => ({
+                id,
+                updatedAt: '2026-12-02T10:00:00.000Z',
+                type: price == null ? 'PERCENTAGE_DISCOUNT' : 'FIXED_PRICE',
+                price: price ?? null,
+                percentage: percentage ?? null,
+            })),
+            failures: [],
+        },
+    };
+}
+
+function rejected(
+    ...failures: Array<{ kind: 'UPSERT' | 'REMOVAL'; index: number; message: string; code?: string }>
+) {
+    return {
+        savePriceListEntryChanges: {
+            saved: false,
+            entries: [],
+            failures: failures.map(failure => ({ code: 'ENTRY_CHANGED', ...failure })),
+        },
     };
 }
 
@@ -174,6 +208,7 @@ describe('variant price editor', () => {
         vi.resetAllMocks();
         Object.assign(role, {
             global: true,
+            globalProducts: false,
             required: false,
             update: true,
             storeId: 'eu',
@@ -229,6 +264,11 @@ describe('variant price editor', () => {
         client.setQueryDefaults(['variantPriceOptions'], {
             initialData: { pageParams: [0], pages: [{ items: lists, totalItems: lists.length }] },
         });
+        serve(entries);
+    }
+
+    /** What the server returns from now on. */
+    function serve(entries: ReturnType<typeof entry>[]) {
         query.mockImplementation(async () => ({
             customerGroups: { items: [{ id: 'retailers', name: 'Retailers' }] },
             salesChannels: { items: [] },
@@ -357,14 +397,27 @@ describe('variant price editor', () => {
         await enter(/Price for Default/, '120');
         mutate.mockImplementationOnce(async () => {
             entries[0].price = 12000;
-            return { upsertPriceListEntries: [{ id: entries[0].id }] };
+            return saved({ id: entries[0].id, price: 12000 });
         });
         await save();
         expect(mutate).toHaveBeenCalledExactlyOnceWith(
-            upsertPriceListEntriesDocument,
+            savePriceListEntryChangesDocument,
             {
-                priceListId: 'shared',
-                entries: [{ productVariantId: 'variant', minQuantity: 1, type: 'FIXED_PRICE', price: 12000 }],
+                input: {
+                    upserts: [
+                        {
+                            priceListId: 'shared',
+                            entry: {
+                                productVariantId: 'variant',
+                                minQuantity: 1,
+                                type: 'FIXED_PRICE',
+                                price: 12000,
+                            },
+                            expected: read('shared-1', 10000),
+                        },
+                    ],
+                    removals: [],
+                },
             },
             { global: '1' },
         );
@@ -382,30 +435,140 @@ describe('variant price editor', () => {
         const input = screen.getByRole('textbox', { name: /Price for Regular/ });
         expect(input).toHaveProperty('value', '');
         await enter(/Price for Regular/, '0');
-        mutate.mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'store-entry' }] });
+        mutate.mockResolvedValueOnce(saved({ id: 'store-entry', price: 0 }));
         await save();
         const [, variables, headers] = mutate.mock.calls[0];
-        expect(variables).toMatchObject({ priceListId: 'base', entries: [{ price: 0 }] });
+        expect(variables.input.upserts).toEqual([
+            {
+                priceListId: 'base',
+                entry: { productVariantId: 'variant', minQuantity: 1, type: 'FIXED_PRICE', price: 0 },
+                expected: { exists: false },
+            },
+        ]);
         expect(Object.values(headers)).toEqual(['eu']);
     });
 
-    it('retains failed drafts and retries only the unsaved list after a partial update', async () => {
+    // All list prices of one Update go in one request, which saves all of them or none.
+    it('saves the prices of several lists together, and keeps all of them as drafts when one fails', async () => {
         const entries = [entry(base, 10000), entry(local, 10900)];
         await render(entries, [base], [markets[1]]);
         await enter(/Price for Regular/, '120');
         await enter(/Price for Austria/, '110');
-        mutate
-            .mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'base-1' }] })
-            .mockRejectedValueOnce(new Error('Invalid price'));
+        mutate.mockResolvedValueOnce(rejected({ kind: 'UPSERT', index: 1, message: 'Changed since read' }));
         await save(false);
-        expect(screen.getByText(/Not saved. Invalid price/)).toBeTruthy();
+        expect(mutate).toHaveBeenCalledTimes(1);
+        const [document, { input }] = mutate.mock.calls[0];
+        expect(document).toBe(savePriceListEntryChangesDocument);
+        expect(
+            input.upserts.map(({ priceListId, entry, expected }) => [priceListId, entry.price, expected]),
+        ).toEqual([
+            ['base', 12000, read('base-1', 10000)],
+            ['at', 11000, read('at-1', 10900)],
+        ]);
+        expect(screen.getByText(/Not saved. Changed since read/)).toBeTruthy();
+        expect(screen.getByText(/Not saved. Another price in this save failed./)).toBeTruthy();
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '120');
         expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '110');
         expect(error).toHaveBeenCalledWith(expect.anything(), {
-            description: expect.stringContaining('Austria'),
+            description: expect.stringMatching(/Regular.*Austria/),
         });
-        mutate.mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'at-1' }] });
+        expect(editor.isDirty).toBe(true);
+        mutate.mockResolvedValueOnce(saved({ id: 'base-1', price: 12000 }, { id: 'at-1', price: 11000 }));
         await save();
-        expect(mutate.mock.calls.map(([, variables]) => variables.priceListId)).toEqual(['base', 'at', 'at']);
+        expect(mutate).toHaveBeenCalledTimes(2);
+        // The prices were read again and had not changed, so the retry expects the same entries.
+        expect(
+            mutate.mock.calls[1][1].input.upserts.map(({ priceListId, expected }) => [priceListId, expected]),
+        ).toEqual([
+            ['base', read('base-1', 10000)],
+            ['at', read('at-1', 10900)],
+        ]);
+        expect(editor.isDirty).toBe(false);
+    });
+
+    it('saves list prices and variant-only prices in two calls, so a failed list call keeps the variant price', async () => {
+        role.global = false;
+        role.globalProducts = true;
+        await render([entry(shared, 10000), entry(base, 9000)]);
+        for (const name of ['Default', 'Regular']) {
+            const section = screen.getByText(name).closest('section')!;
+            await act(async () => {
+                fireEvent.click(within(section).getByRole('button', { name: 'Edit shared price' }));
+            });
+        }
+        await enter(/Price for Default/, '120');
+        await enter(/Price for Regular/, '95');
+        mutate.mockImplementation(async document => {
+            if (document === updateProductVariantDocument) return {};
+            throw new Error('Server unavailable');
+        });
+        await save(false);
+        expect(mutate.mock.calls.map(([document]) => document)).toEqual([
+            updateProductVariantDocument,
+            savePriceListEntryChangesDocument,
+        ]);
+        expect(mutate.mock.calls[0][1].input.prices).toEqual([
+            { currencyCode: 'EUR', price: 12000, delete: false, customFields: undefined },
+        ]);
+        expect(screen.getByText(/Not saved. Server unavailable/)).toBeTruthy();
+        expect(screen.getAllByText(/Not saved/)).toHaveLength(1);
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '95');
+        expect(editor.isDirty).toBe(true);
+    });
+
+    it('does not send more list prices than one request takes', async () => {
+        const tiers = Array.from({ length: 51 }, (_, index) => entry(local, 10000, index + 1));
+        await render(tiers, []);
+        await act(async () => {
+            tiers.forEach((_, index) =>
+                editor.form.setValue(`rows.${index}.value`, '90', {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                }),
+            );
+        });
+        await save(false);
+        expect(mutate).not.toHaveBeenCalled();
+        expect(
+            screen.getAllByText(/Not saved. Update can save at most 50 prices at once, and you changed 51\./),
+        ).toHaveLength(51);
+        expect(editor.isDirty).toBe(true);
+    });
+
+    it('reads the prices again after someone else changed them, and retries the drafts against them', async () => {
+        await render([entry(base, 10000), entry(local, 10900)], [base], [markets[1]]);
+        await enter(/Price for Regular/, '120');
+        await enter(/Price for Austria/, '110');
+        // Since the page read them, someone else raised the regular price and removed the Austrian one.
+        const changedAt = '2026-12-01T11:00:00.000Z';
+        serve([{ ...entry(base, 10500), updatedAt: changedAt }]);
+        mutate.mockResolvedValueOnce(
+            rejected(
+                { kind: 'UPSERT', index: 0, message: 'Changed since read' },
+                { kind: 'UPSERT', index: 1, message: 'Missing since read', code: 'ENTRY_MISSING' },
+            ),
+        );
+        await save(false);
+        expect(
+            screen.getByText(/Not saved. Someone else set it to €105\.00 while you were editing\./),
+        ).toBeTruthy();
+        expect(screen.getByText(/Not saved. Someone else removed it while you were editing\./)).toBeTruthy();
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '120');
+        expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '110');
+        expect(editor.isDirty).toBe(true);
+        mutate.mockResolvedValueOnce(saved({ id: 'base-1', price: 12000 }, { id: 'at-1', price: 11000 }));
+        await save();
+        expect(
+            mutate.mock.calls[1][1].input.upserts.map(({ priceListId, entry, expected }) => [
+                priceListId,
+                entry.price,
+                expected,
+            ]),
+        ).toEqual([
+            ['base', 12000, { ...read('base-1', 10500), updatedAt: changedAt }],
+            ['at', 11000, { exists: false }],
+        ]);
+        expect(editor.isDirty).toBe(false);
     });
 
     it('batches wholesale tiers by list, sending only writable custom fields changed on each tier', async () => {
@@ -421,10 +584,10 @@ describe('variant price editor', () => {
             editor.add(wholesale, 10, 'PERCENTAGE_DISCOUNT');
         });
         await enter(/Percentage off.*quantity 10/, '20');
-        mutate.mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'at-1' }, { id: 'at-10' }] });
+        mutate.mockResolvedValueOnce(saved({ id: 'at-1', price: 10900 }, { id: 'at-10', percentage: 20 }));
         await save();
         expect(mutate).toHaveBeenCalledTimes(1);
-        const { entries } = mutate.mock.calls[0][1];
+        const entries = mutate.mock.calls[0][1].input.upserts.map(({ entry }) => entry);
         expect(entries[0].customFields).toEqual({ note: 'new terms' });
         expect(entries[1]).toMatchObject({ minQuantity: 10, percentage: 20, type: 'PERCENTAGE_DISCOUNT' });
         expect(entries[1]).not.toHaveProperty('price');
@@ -435,15 +598,22 @@ describe('variant price editor', () => {
         await act(async () => {
             editor.form.setValue('rows.1.remove', true, { shouldDirty: true });
         });
-        mutate.mockResolvedValueOnce({
-            deletePriceListEntries: { result: 'NOT_DELETED', message: 'In use' },
-        });
+        mutate.mockResolvedValueOnce(rejected({ kind: 'REMOVAL', index: 0, message: 'In use' }));
         await save(false);
         expect(mutate).toHaveBeenCalledExactlyOnceWith(
-            deletePriceListEntriesDocument,
+            savePriceListEntryChangesDocument,
             {
-                priceListId: 'at',
-                ids: ['at-10'],
+                input: {
+                    upserts: [],
+                    removals: [
+                        {
+                            priceListId: 'at',
+                            productVariantId: 'variant',
+                            minQuantity: 10,
+                            expected: read('at-10', 9000),
+                        },
+                    ],
+                },
             },
             { global: '1' },
         );
@@ -704,6 +874,26 @@ describe('variant price editor', () => {
             expect.anything(),
         );
         expect(editor.rows.map(row => row.list.id)).toEqual(['at']);
+        expect(editor.isDirty).toBe(false);
+    });
+
+    // A refetch can put a new price before an editable one, as a saved Market price does. The
+    // editable price then moves to the next row and must not take the new price's amount with it.
+    it('keeps the amount of a price that a refetch inserts before an editable price', async () => {
+        const germany = { ...local, id: 'de', name: 'Germany', code: 'germany', marketIds: ['de'] };
+        await render([entry(base, 10000)], [base], [markets[0]]);
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toBeTruthy();
+        seed([entry(germany, 10900), entry(base, 10000)], [base], [markets[0]]);
+        await act(async () => {
+            await client.invalidateQueries({ queryKey: ['variantPriceListEntries'] });
+        });
+        await waitFor(() => expect(editor.rows).toHaveLength(2));
+        expect(editor.rows.map(row => [row.list.id, row.value])).toEqual([
+            ['de', '109.00'],
+            ['base', '100.00'],
+        ]);
+        expect(screen.getByRole('textbox', { name: /Price for Germany/ })).toHaveProperty('value', '109.00');
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '100.00');
         expect(editor.isDirty).toBe(false);
     });
 });

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AddressBasedTaxZoneStrategy } from '../../../config/tax/address-based-tax-zone-strategy';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { checkFailed } from '../../services/store-readiness.service';
+import { catalogGateFailsCondition } from '../channel-enabled-checker/catalog-gates';
 
 import * as defaultZonesModule from './default-zones.check';
 import { checkDefaultZones } from './default-zones.check';
@@ -42,6 +43,11 @@ import { checkTaxRates } from './tax-rates.check';
 vi.mock('../channel-assignment/store-catalog-membership', async importOriginal => ({
     ...(await importOriginal<typeof import('../channel-assignment/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
+}));
+// The Market exclusions too: they read the junction tables from the connection's metadata
+vi.mock('../channel-enabled-checker/catalog-gates', async importOriginal => ({
+    ...(await importOriginal<typeof import('../channel-enabled-checker/catalog-gates')>()),
+    catalogGateFailsCondition: vi.fn(() => '1 = 0'),
 }));
 
 const ctx = {} as any;
@@ -791,9 +797,24 @@ describe('checkPrices', () => {
                 code: 'store.market.missing-prices',
                 severity: 'ERROR',
                 storeId: 1,
+                // The Market and count as data, so no client reads them from the message
+                missingPrices: {
+                    storeId: 1,
+                    marketId: 2,
+                    marketCode: 'main',
+                    currencyCode: CurrencyCode.EUR,
+                    totalItems: 2,
+                },
             }),
         ]);
         expect(findings[0].message).toMatch(/^2 product variant\(s\) .* in EUR in market "main"/);
+        // OSS-2002 — a variant the Market excludes cannot be bought there, so its missing price is no gap
+        expect(catalogGateFailsCondition).toHaveBeenCalledWith(
+            expect.anything(),
+            { marketId: 2 },
+            'variant',
+            'MARKET_EXCLUDED',
+        );
     });
 
     it('reports a store with no market', async () => {

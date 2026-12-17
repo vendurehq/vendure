@@ -1,6 +1,7 @@
-import { Args, Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Permission, StoreMarketsArgs, StoreSalesChannelsArgs } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { GraphQLResolveInfo } from 'graphql';
 
 import { ForbiddenError } from '../../../common/error/errors';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
@@ -12,6 +13,7 @@ import { MarketService } from '../../../service/services/market.service';
 import { SalesChannelService } from '../../../service/services/sales-channel.service';
 import { StoreService } from '../../../service/services/store.service';
 import { ActiveScope } from '../../common/active-scope';
+import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
@@ -42,6 +44,7 @@ export class StoreAdminEntityResolver {
         private customerPoolService: CustomerPoolService,
         private marketService: MarketService,
         private salesChannelService: SalesChannelService,
+        private idArgumentDecoder: IdArgumentDecoder,
     ) {}
 
     /**
@@ -67,8 +70,10 @@ export class StoreAdminEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() store: Store,
         @Args() args: StoreMarketsArgs,
+        @Info() info: GraphQLResolveInfo,
     ): Promise<PaginatedList<Market>> {
-        return this.marketService.findAllOfStore(ctx, store.id, args.options || undefined);
+        const { options } = this.idArgumentDecoder.decode(info, args);
+        return this.marketService.findAllOfStore(ctx, store.id, options || undefined);
     }
 
     /**
@@ -80,9 +85,11 @@ export class StoreAdminEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() store: Store,
         @Args() args: StoreSalesChannelsArgs,
+        @Info() info: GraphQLResolveInfo,
     ): Promise<PaginatedList<SalesChannel>> {
         assertCanReadSalesChannelsOfStore(ctx, store.id);
-        return this.salesChannelService.findAllOfStore(ctx, store.id, args.options || undefined);
+        const { options } = this.idArgumentDecoder.decode(info, args);
+        return this.salesChannelService.findAllOfStore(ctx, store.id, options || undefined);
     }
 }
 
