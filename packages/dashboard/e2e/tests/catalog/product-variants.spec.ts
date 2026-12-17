@@ -5,7 +5,12 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
+import {
+    ScopeFixtures,
+    setDashboardScope,
+    startInAllStores,
+    startInStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -2441,6 +2446,65 @@ test.describe('the Store whose prices the variants show', () => {
                 await row.evaluate(element => element.scrollIntoView({ block: 'center' }));
                 await saveScreenshot(page, 'oss-2005-8-product-variants-table-store');
             });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — a variant of the Store picked opens in that Store, and the page saves its stock there
+    test('opens a variant of the Store picked in that Store and saves its stock there', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `variant-open-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Variant Open Mug ${suffix}`;
+            const { variantId } = await fixtures.createProduct(productName, {
+                salesChannelToken: storeCode,
+                stockOnHand: 5,
+            });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: `/product-variants?store=${storeId}`,
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().locator(`a[href*="/product-variants/${variantId}"]`).click();
+
+                await expect(page).toHaveURL(
+                    new RegExp(`/product-variants/${variantId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                const onHand = page.getByRole('spinbutton', { name: /^On hand at / });
+                await expect(onHand).toHaveValue('5', { timeout: 15_000 });
+                await onHand.fill('42');
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('UpdateProductVariant'),
+                    ),
+                    page.getByRole('button', { name: 'Update' }).click(),
+                ]);
+                // The page saves in the Store of its link: the Dashboard's Store has no such variant
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                expect((await response.json()).errors).toBeUndefined();
+                await saveScreenshot(page, 'oss-2005-8-variant-page-in-store');
+            });
+
+            const { productVariant } = await fixtures.gql(
+                `query ($id: ID!) { productVariant(id: $id) { stockLevels { stockOnHand } } }`,
+                { id: variantId },
+                storeCode,
+            );
+            expect(productVariant.stockLevels[0].stockOnHand).toBe(42);
         } finally {
             await fixtures.cleanUp();
         }

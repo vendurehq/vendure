@@ -18,8 +18,8 @@ import { useDebounce } from '@uidotdev/usehooks';
 import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
 
-import { canPickScopeStore, ScopeStorePicker } from '../../../common/settings-store/scope-store-picker.js';
-import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { validateStoreListSearch } from '../../../common/store-search.js';
 
 import {
@@ -74,9 +74,11 @@ function ProductVariantList() {
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
     const owner = useOwnerColumn(variantOwnerColumn);
     const purchasableFilter = usePurchasableVariantFilter('product-variant-list', debouncedSearchTerm);
-    const { scope, store, coverage } = useScope();
+    const { scope, store } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    // A variant or product of the picked Store opens in that Store, which can read it
+    const storeSearch = useLocalStoreSearch();
 
     const filterBanner = purchasableFilter.error ? (
         <Alert variant="destructive" data-testid="purchasable-filter-error">
@@ -165,6 +167,7 @@ function ProductVariantList() {
                         <DetailPageButton
                             id={original.id}
                             label={original.name}
+                            search={storeSearch}
                             className="inline-block text-balance wrap-anywhere whitespace-normal"
                         />
                     ),
@@ -177,6 +180,7 @@ function ProductVariantList() {
                         <DetailPageButton
                             href={`/products/${original.product.id}`}
                             label={original.product.name}
+                            search={storeSearch}
                         />
                     ),
                 },
@@ -269,11 +273,9 @@ function ProductVariantList() {
             }
             route={Route}
         >
-            {canPickScopeStore(scope, coverage) ? (
-                <ActionBarItem itemId="store-picker">
-                    <ScopeStorePicker label={<Trans>Sold in</Trans>} />
-                </ActionBarItem>
-            ) : null}
+            <ActionBarItem itemId="store-picker">
+                <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+            </ActionBarItem>
         </ListPage>
     );
 }

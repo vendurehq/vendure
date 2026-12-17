@@ -164,6 +164,28 @@ describe('LocalScopeProvider', () => {
         expect(apiQueryMock).not.toHaveBeenCalled();
     });
 
+    // OSS-2005 — a table without a Store of its own works in the Store of the page around it
+    it("keeps the enclosing page's scope and its headers without a scope of its own", async () => {
+        await act(async () => {
+            root.render(
+                <QueryClientProvider client={queryClient}>
+                    <ScopeContext.Provider value={outer}>
+                        <LocalScopeProvider scope={{ kind: 'STORE', storeId: '1' }}>
+                            <LocalScopeProvider scope={undefined}>
+                                <Probe onRender={s => (seen = s)} />
+                            </LocalScopeProvider>
+                        </LocalScopeProvider>
+                    </ScopeContext.Provider>
+                </QueryClientProvider>,
+            );
+        });
+        await act(() => vi.waitFor(() => expect(seen?.scope.isLoading).toBe(false)));
+
+        expect(seen?.scope.scope).toEqual({ kind: 'STORE', storeId: '1' });
+        expect(seen?.local?.scope).toEqual({ kind: 'STORE', storeId: '1' });
+        expect(seen?.local?.requestHeaders).toEqual({ [storeHeaderKey]: '1' });
+    });
+
     it("gives the page its Store and Market, sent in the page's headers", async () => {
         await render({ scope: { kind: 'STORE', storeId: '1', marketCode: 'ch' } });
 

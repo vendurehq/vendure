@@ -114,4 +114,14 @@ describe('priceEditorLink', () => {
             search: { source: 'missing:2' },
         });
     });
+
+    // OSS-2005 — Edit prices on a list of another Store opens the editor in that Store
+    it('opens the editor in the Store of a list', () => {
+        expect(priceEditorLink({ kind: 'variants', ids: ['4'] }, '3')).toEqual({
+            to: '/price-lists/edit-prices',
+            search: { source: 'variants:4', store: '3' },
+        });
+        expect(validatePriceEditorSearch({ source: 'variants:4', store: 3 }).store).toBe('3');
+        expect(validatePriceEditorSearch({ source: 'variants:4' }).store).toBeUndefined();
+    });
 });

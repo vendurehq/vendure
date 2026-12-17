@@ -726,8 +726,13 @@ export function PaginatedListDataTable<
         ...(localScope?.queryKey ? [localScope.queryKey] : []),
     ];
     const queryKey = transformQueryKey ? transformQueryKey(defaultQueryKey) : defaultQueryKey;
+    // While a query loads, the table keeps the rows it shows, but never those of another page
+    // scope, such as the Store picked before: their prices and stock are that scope's
+    const localScopeKey = localScope?.queryKey;
+    const rowsScopeKey = React.useRef(localScopeKey);
+    const keepsRows = rowsScopeKey.current === localScopeKey;
 
-    const { data, isFetching, isError, error, refetch } = useQuery({
+    const { data, isFetching, isPlaceholderData, isError, error, refetch } = useQuery({
         queryFn: () => {
             // Always invoke onSearchTermChange so callers can use it as a
             // state-sync hook (e.g. collections.tsx gates drag-and-drop on the
@@ -753,8 +758,13 @@ export function PaginatedListDataTable<
         },
         queryKey,
         enabled: queryEnabled,
-        placeholderData: queryEnabled ? keepPreviousData : undefined,
+        placeholderData: queryEnabled && keepsRows ? keepPreviousData : undefined,
     });
+    React.useEffect(() => {
+        if (data !== undefined && !isPlaceholderData) {
+            rowsScopeKey.current = localScopeKey;
+        }
+    }, [data, isPlaceholderData, localScopeKey]);
     let listData = data as any;
     for (const path of paginatedListObjectPath) {
         listData = listData?.[path];

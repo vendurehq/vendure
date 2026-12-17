@@ -18,6 +18,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { FileX2, LockKeyhole, PackageSearch, Redo2, TriangleAlert, Undo2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
 import { PRICE_LIST_PERMISSIONS } from '../_product-variants/utils/variant-prices.js';
 
 import { PriceEditor, type PriceEditorViewChange } from './components/price-editor/price-editor.js';
@@ -37,7 +38,7 @@ import {
 const pageId = 'price-editor';
 
 export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/edit-prices')({
-    component: PriceEditorPage,
+    component: PriceEditorRoute,
     validateSearch: validatePriceEditorSearch,
     loader: () => ({
         breadcrumb: [
@@ -46,6 +47,15 @@ export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/
         ],
     }),
 });
+
+/** The editor works in the Store of its `store` search param, such as the Store of a list. */
+function PriceEditorRoute() {
+    return (
+        <StoreSearchScope>
+            <PriceEditorPage />
+        </StoreSearchScope>
+    );
+}
 
 /**
  * The prices of a set of variants in several price lists side by side, to change them together.

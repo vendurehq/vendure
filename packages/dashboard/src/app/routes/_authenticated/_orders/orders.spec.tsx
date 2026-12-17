@@ -141,15 +141,19 @@ describe('the order list', () => {
         expect(mocks.storePicker?.allStores.selected).toBe(true);
     });
 
-    // A Seller scope covers part of the orders, and a loading scope none yet: neither is "All Stores"
-    it.each([
-        ['a Seller', { kind: 'SELLER', sellerId: '4' }],
-        ['a loading', undefined],
-    ])('shows neither a Store nor "All Stores" as picked in %s scope', async (_, scope) => {
-        mocks.scope = scope;
+    // A loading scope covers no orders yet: it is not "All Stores"
+    it('shows neither a Store nor "All Stores" as picked while the scope loads', async () => {
+        mocks.scope = undefined;
         await renderPage();
         expect(mocks.storePicker?.value).toBeUndefined();
         expect(mocks.storePicker?.allStores.selected).toBe(false);
+    });
+
+    // OSS-2005 — a Seller lists their own orders, as on the Products list
+    it('has no Store picker in a Seller scope', async () => {
+        mocks.scope = { kind: 'SELLER', sellerId: '4' };
+        await renderPage();
+        expect(mocks.storePicker).toBeUndefined();
     });
 
     it('offers Stores only to an administrator of several Stores', async () => {
