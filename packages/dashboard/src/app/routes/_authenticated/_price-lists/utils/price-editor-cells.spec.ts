@@ -11,10 +11,13 @@ import {
     missingSourceColumns,
     priceCell,
     reachLabel,
+    storedEntry,
+    withDrafts,
     type EditorEntry,
     type EditorStores,
     type EditorVariant,
 } from './price-editor-cells.js';
+import { cellKey, type Draft } from './price-editor-drafts.js';
 import { sharedDefaultCode } from './price-list-input.js';
 
 const eu = { kind: 'STORE', storeId: 'eu', sellerId: null } as const;
@@ -288,5 +291,50 @@ describe('default columns', () => {
 
     it('names the shared default of a currency', () => {
         expect(sharedDefaultCode('USD')).toBe('default-usd');
+    });
+});
+
+describe('withDrafts', () => {
+    const draft = (list: VariantPriceList, change: Draft['change']): Draft => ({
+        key: cellKey(list.id, 'v1'),
+        list,
+        variant: { id: 'v1', name: 'Jacket / S' },
+        minQuantity: 1,
+        read: undefined,
+        change,
+    });
+    const drafts = (...items: Draft[]) => new Map(items.map(item => [item.key, item]));
+    const reach = columnReach(base, stores, false);
+
+    it('shows a typed price in place of the stored one', () => {
+        const [shown] = withDrafts(
+            [variant([entry('eu-base', 10000)])],
+            drafts(draft(base, { kind: 'set', type: 'FIXED_PRICE', value: '120' })),
+            2,
+        );
+        expect(priceCell(shown, base, reach, [shared])).toMatchObject({ kind: 'price', amount: 12000 });
+    });
+
+    it('shows what a removal falls back to, also from a changed shared default', () => {
+        const [shown] = withDrafts(
+            [variant([entry('eu-base', 10000), entry('shared', 9000)])],
+            drafts(
+                draft(base, { kind: 'remove' }),
+                draft(shared, { kind: 'set', type: 'FIXED_PRICE', value: '95' }),
+            ),
+            2,
+        );
+        expect(priceCell(shown, base, reach, [shared])).toMatchObject({ kind: 'inherited', amount: 9500 });
+    });
+
+    it('keeps the stored entry under a value that is not a price', () => {
+        const stored = variant([entry('eu-base', 10000)]);
+        const [shown] = withDrafts(
+            [stored],
+            drafts(draft(base, { kind: 'set', type: 'FIXED_PRICE', value: '12x' })),
+            2,
+        );
+        expect(priceCell(shown, base, reach, [shared])).toMatchObject({ kind: 'price', amount: 10000 });
+        expect(storedEntry(stored, 'eu-base')).toMatchObject({ id: 'eu-base-entry', price: 10000 });
     });
 });

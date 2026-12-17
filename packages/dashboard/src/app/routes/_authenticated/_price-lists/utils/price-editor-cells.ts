@@ -1,6 +1,7 @@
 import { marketPriceListCodes } from '../../_product-variants/components/market-price/dedicated-list.js';
 import {
     comparePrices,
+    type EntryRead,
     inheritedPrice,
     isSharedDefault,
     marketReach,
@@ -9,6 +10,7 @@ import {
 } from '../../_product-variants/utils/variant-prices.js';
 import type { PriceStores, VariantPriceList } from '../hooks/use-variant-price-lists.js';
 
+import { cellKey, parseValue, type Draft } from './price-editor-drafts.js';
 import { MAX_PRICE_COLUMNS } from './price-editor-search.js';
 
 /** A stored entry of a variant, as the editor reads it. */
@@ -175,6 +177,76 @@ export function priceCell(
         return { kind: 'missing' };
     }
     return { kind: 'notSet' };
+}
+
+/** The stored entry of a variant in a list from a quantity, as a change to it expects to find it. */
+export function storedEntry(variant: EditorVariant, listId: string, minQuantity = 1): EntryRead | undefined {
+    const entry = variant.entries.find(
+        item => item.priceListId === listId && item.minQuantity === minQuantity,
+    );
+    return (
+        entry && {
+            id: entry.id,
+            updatedAt: entry.updatedAt,
+            type: entry.type,
+            price: entry.price ?? null,
+            percentage: entry.percentage ?? null,
+        }
+    );
+}
+
+/**
+ * The variants with their drafts in place of their entries: a valid value replaces or adds the
+ * entry, and a removal drops it. So every cell shows what buyers get once the drafts are saved,
+ * also a Store base list that falls back to a changed shared default. A draft that is not a price
+ * changes nothing.
+ */
+export function withDrafts<V extends EditorVariant>(
+    variants: V[],
+    drafts: ReadonlyMap<string, Draft>,
+    precision: number,
+): V[] {
+    if (!drafts.size) {
+        return variants;
+    }
+    const byVariant = new Map<string, Draft[]>();
+    for (const draft of drafts.values()) {
+        byVariant.set(draft.variant.id, [...(byVariant.get(draft.variant.id) ?? []), draft]);
+    }
+    return variants.map(variant => {
+        const own = byVariant.get(variant.id);
+        if (!own) {
+            return variant;
+        }
+        const replaced = new Set<string>();
+        const added: EditorEntry[] = [];
+        for (const draft of own) {
+            const { change, read, list, minQuantity } = draft;
+            if (change.kind === 'remove') {
+                replaced.add(draft.key);
+                continue;
+            }
+            const parsed = parseValue(change, list, precision);
+            if (!parsed.ok) {
+                continue;
+            }
+            replaced.add(draft.key);
+            added.push({
+                id: read?.id ?? '',
+                updatedAt: read?.updatedAt ?? '',
+                type: change.type,
+                ...(change.type === 'FIXED_PRICE'
+                    ? { price: parsed.amount, percentage: null }
+                    : { price: null, percentage: parsed.amount }),
+                minQuantity,
+                priceListId: list.id,
+            });
+        }
+        const entries = variant.entries.filter(
+            item => !replaced.has(cellKey(item.priceListId, variant.id, item.minQuantity)),
+        );
+        return { ...variant, entries: [...entries, ...added] };
+    });
 }
 
 /** Whether an entry holds a value: a fixed price or a discount. */
