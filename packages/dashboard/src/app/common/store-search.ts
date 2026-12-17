@@ -68,6 +68,18 @@ export const storeSearchRouteOptions = {
     loaderDeps: ({ search }: { search: StoreSearch }) => ({ store: search.store }),
 };
 
+/**
+ * The search of a breadcrumb to another page of the same records, such as from a variant to its
+ * product: `{ store }`, so the link stays in the Store of the page's location. Without a `store`
+ * param there is none.
+ */
+export function getLocationStoreSearch(location: {
+    search: Record<string, unknown>;
+}): { store: string } | undefined {
+    const { store } = validateStoreSearch(location.search);
+    return store ? { store } : undefined;
+}
+
 /** The scope of the `store` search param of a location, as the `localScope` of a route loader. */
 export function getLocationStoreScope(location: { search: Record<string, unknown> }) {
     return getStoreSearchScope(validateStoreSearch(location.search).store);

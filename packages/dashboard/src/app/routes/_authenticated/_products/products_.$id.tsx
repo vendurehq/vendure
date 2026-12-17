@@ -41,7 +41,8 @@ import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
 import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 import { useCanEditInPriceEditor } from '../_price-lists/hooks/use-can-edit-in-price-editor.js';
 import { priceEditorLink } from '../_price-lists/utils/price-editor-search.js';
@@ -171,6 +172,7 @@ function ProductDetailPage() {
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const canEditPrices = useCanEditInPriceEditor();
+    const storeSearch = useLocalStoreSearch();
     const refreshRef = useRef<() => void>(() => {});
 
     const { form, submitHandler, entity, isPending, refreshEntity, resetForm } = useDetailPage({
@@ -253,6 +255,9 @@ function ProductDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New product</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
                     <div className="flex items-center gap-4">
                         <Controller
@@ -354,10 +359,10 @@ function ProductDetailPage() {
                                         <Button
                                             render={
                                                 <Link
-                                                    {...priceEditorLink({
-                                                        kind: 'products',
-                                                        ids: [params.id],
-                                                    })}
+                                                    {...priceEditorLink(
+                                                        { kind: 'products', ids: [params.id] },
+                                                        storeSearch?.store,
+                                                    )}
                                                 />
                                             }
                                             variant="outline"
@@ -367,7 +372,10 @@ function ProductDetailPage() {
                                             <Trans>Edit prices</Trans>
                                         </Button>
                                     )}
-                                    <Button render={<Link to="./variants" />} variant="outline">
+                                    <Button
+                                        render={<Link to="./variants" search={storeSearch ?? {}} />}
+                                        variant="outline"
+                                    >
                                         <PlusIcon />
                                         <Trans>Manage variants</Trans>
                                     </Button>
