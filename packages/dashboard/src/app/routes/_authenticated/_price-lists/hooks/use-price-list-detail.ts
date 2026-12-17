@@ -7,6 +7,8 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 
+import { NewEntityOwner } from '../../../../common/owner/use-new-entity-owner.js';
+import { ownerFromActiveScope } from '../../_roles/utils/role-owner.js';
 import {
     createPriceListDocument,
     priceListDetailDocument,
@@ -20,23 +22,23 @@ import {
 } from '../utils/price-list-input.js';
 
 import { usePriceListMarkets } from './use-price-list-markets.js';
-import { usePriceListOwner } from './use-price-list-owner.js';
 
 export const PRICE_LIST_DETAIL_PAGE_ID = 'price-list-detail';
 
 /**
- * The state of the price list page: the form, the owner of a new list, the Markets the list can
+ * The state of the price list page: the form, the list's owner, the Markets the list can
  * name, which fields the server lets the list set (`rules`), and whether the scope may edit it. A
  * new list is public, enabled, at priority 0 and in the active Market's currency; when its owner
  * changes, its Markets are cleared and its other fields made valid for that owner.
+ *
+ * Call it inside the page's `NewEntityOwnerScope`, which gives `newOwner`.
  */
-export function usePriceListDetail(id: string) {
+export function usePriceListDetail(id: string, newOwner: NewEntityOwner) {
     const { t } = useLingui();
     const navigate = useNavigate();
-    const { market, scope, canUseGlobal } = useScope();
+    const { market, scope, isGlobal, canUseGlobal } = useScope();
     const { hasPermissions } = usePermissions();
     const isNew = id === NEW_ENTITY_PATH;
-    const newOwner = usePriceListOwner();
 
     const detail = useDetailPage({
         pageId: PRICE_LIST_DETAIL_PAGE_ID,
@@ -82,7 +84,11 @@ export function usePriceListDetail(id: string) {
             toast.success(isNew ? t`Created the price list` : t`Updated the price list`);
             detail.resetForm();
             if (isNew && data?.id) {
-                await navigate({ to: '/price-lists/$id', params: { id: data.id } });
+                await navigate({
+                    to: '/price-lists/$id',
+                    params: { id: data.id },
+                    search: newOwner.createdSearch,
+                });
             }
         },
         onError: err => {
@@ -92,7 +98,8 @@ export function usePriceListDetail(id: string) {
         },
     });
 
-    const owner = isNew ? newOwner.owner : detail.entity?.owner;
+    // An administrator who can't pick the owner creates the list in the page's scope
+    const owner = isNew ? (newOwner.owner ?? ownerFromActiveScope(scope, isGlobal)) : detail.entity?.owner;
     const { markets, currencyMarkets } = usePriceListMarkets(owner);
     const { form } = detail;
     const currencyCode: string | undefined = isNew
@@ -147,7 +154,6 @@ export function usePriceListDetail(id: string) {
         ...detail,
         isNew,
         owner,
-        newOwner,
         currencyCode,
         rules,
         /** True if the scope may edit the list and its entries, as the server checks it. */

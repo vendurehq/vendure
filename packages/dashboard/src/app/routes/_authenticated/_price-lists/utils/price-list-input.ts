@@ -3,6 +3,8 @@
  * currency, and the entry input. No React, so they are unit-tested.
  */
 
+import { toOwnerInput } from '../../../../common/owner/new-entity-owner.js';
+
 export type OwnerKind = 'GLOBAL' | 'STORE' | 'SELLER';
 
 /** The most changes one `savePriceListEntryChanges` takes. The server rejects more. */
@@ -50,15 +52,6 @@ export function toTargetInputs(targets: PriceListTargetValue[] | undefined | nul
             type: target.type,
             targetId: target.type === 'public' ? null : target.targetId,
         }));
-}
-
-/** The owner as `CreatePriceListInput.owner` takes it. */
-export function toOwnerInput(owner: PriceListOwner) {
-    return {
-        kind: owner.kind,
-        ...(owner.kind === 'STORE' ? { storeId: owner.storeId } : {}),
-        ...(owner.kind === 'SELLER' ? { sellerId: owner.sellerId } : {}),
-    };
 }
 
 export interface DuplicatableList {

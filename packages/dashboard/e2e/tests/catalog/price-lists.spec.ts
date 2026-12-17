@@ -134,7 +134,7 @@ test.describe('price lists', () => {
         await page.getByRole('button', { name: 'Create' }).click();
         await expect(page.getByText('Created the price list')).toBeVisible();
         await expect(page).toHaveURL(/\/price-lists\/(?!new)[^/]+$/);
-        priceListId = page.url().split('/').pop()!;
+        priceListId = new URL(page.url()).pathname.split('/').pop()!;
 
         // The validity window is set through the API: the date pickers are the shared DateTimeInput
         await fixtures.gql(
