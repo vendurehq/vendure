@@ -3204,7 +3204,9 @@ export type Mutation = {
    * marked as verified when they complete the reset. No `AccountVerifiedEvent` is published.
    *
    * Throws for a Customer with no User (a guest checkout), and for a User with no native
-   * authentication method, since neither has a native credential to reset.
+   * authentication method, since neither has a native credential to reset. Also throws when
+   * `authOptions.shopAuthenticationStrategy` has no `NativeAuthenticationStrategy`, since the Shop API
+   * then cannot complete the reset.
    */
   requestCustomerPasswordReset: Success;
   /**

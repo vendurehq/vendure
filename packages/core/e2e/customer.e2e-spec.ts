@@ -1225,6 +1225,24 @@ describe('Customer resolver', () => {
         );
 
         it(
+            'throws when the Shop API has no NativeAuthenticationStrategy',
+            assertThrowsWithMessage(async () => {
+                const customerId = await createCustomer(
+                    'no-native-strategy-admin-reset@test.com',
+                    'test-password',
+                );
+                const { authOptions } = server.app.get(ConfigService);
+                const shopStrategies = authOptions.shopAuthenticationStrategy;
+                authOptions.shopAuthenticationStrategy = [];
+                try {
+                    await adminClient.query(requestCustomerPasswordResetDocument, { id: customerId });
+                } finally {
+                    authOptions.shopAuthenticationStrategy = shopStrategies;
+                }
+            }, 'The Shop API has no NativeAuthenticationStrategy, so a Customer cannot reset their password'),
+        );
+
+        it(
             'throws for an unknown Customer',
             assertThrowsWithMessage(async () => {
                 await adminClient.query(requestCustomerPasswordResetDocument, { id: 'T_999' });
