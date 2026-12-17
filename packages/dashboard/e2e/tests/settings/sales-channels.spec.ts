@@ -143,8 +143,8 @@ test.describe('Sales channels with the Dashboard on a Store', () => {
             await page.getByPlaceholder('Search stores...').fill(storeCode);
             await page.getByRole('option', { name: storeCode, exact: true }).click();
             await expect(picker).toContainText(storeCode);
-            // The default SalesChannel of a Store has the Store's code
-            const row = page.locator('tbody').getByText(storeCode, { exact: true });
+            // The default SalesChannel of a Store has the Store's code, and so has its default Market
+            const row = page.locator('tbody').getByRole('link', { name: storeCode, exact: true });
             await expect(row).toBeVisible({ timeout: 10_000 });
 
             await row.click();
