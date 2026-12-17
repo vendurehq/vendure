@@ -5477,10 +5477,6 @@ msgstr "Seçenek grubunu zorla kaldır"
 msgid "Home"
 msgstr "Ana sayfa"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {Bir satıcının fiyatlarındaki # değişiklik kontrol edilmiyor.} other {Satıcı fiyatlarındaki # değişiklik kontrol edilmiyor.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Eklendi"
@@ -5668,6 +5664,10 @@ msgstr "{0} ile {1} arası"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Müşteri oluşturulamadı"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# değişiklik tam olarak kontrol edilmedi: yüklenmemiş pazarlarda da geçerli olabilir.} other {# değişiklik tam olarak kontrol edilmedi: yüklenmemiş pazarlarda da geçerli olabilir.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "Sayfa başına öğe"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Üyeleri düzenle"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {Satıcı fiyatlarındaki # değişiklik kontrol edilmiyor.} other {Satıcı fiyatlarındaki # değişiklik kontrol edilmiyor.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

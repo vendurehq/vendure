@@ -5470,10 +5470,6 @@ msgstr "Optiegroep geforceerd verwijderen"
 msgid "Home"
 msgstr "Home"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# wijziging in de prijzen van een verkoper wordt niet gecontroleerd.} other {# wijzigingen in verkoperprijzen worden niet gecontroleerd.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Toegevoegd"
@@ -5661,6 +5657,10 @@ msgstr "Van {0} tot {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Klant aanmaken mislukt"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# wijziging is niet volledig gecontroleerd: ze kan gelden in markten die niet geladen zijn.} other {# wijzigingen zijn niet volledig gecontroleerd: ze kunnen gelden in markten die niet geladen zijn.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9557,6 +9557,10 @@ msgstr "Items per pagina"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Leden bewerken"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# wijziging in verkoperprijzen wordt niet gecontroleerd.} other {# wijzigingen in verkoperprijzen worden niet gecontroleerd.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

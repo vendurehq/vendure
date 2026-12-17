@@ -5495,10 +5495,6 @@ msgstr "Начало"
 #~ msgid "Current"
 #~ msgstr "Текущ"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# промяна в цените на продавач не се проверява.} other {# промени в цените на продавачи не се проверяват.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Добавено"
@@ -5686,6 +5682,10 @@ msgstr "От {0} до {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Неуспешно създаване на клиент"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# промяна не е проверена изцяло: може да важи за пазари, които не са заредени.} other {# промени не са проверени изцяло: може да важат за пазари, които не са заредени.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9588,6 +9588,10 @@ msgstr "Елементи на страница"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Редакция на членове"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# промяна в цените на продавачи не се проверява.} other {# промени в цените на продавачи не се проверяват.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

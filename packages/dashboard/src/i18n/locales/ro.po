@@ -5415,10 +5415,6 @@ msgstr "Elimină forțat grupul de opțiuni"
 msgid "Home"
 msgstr "Acasă"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# modificare a prețurilor unui vânzător nu este verificată.} few {# modificări ale prețurilor vânzătorilor nu sunt verificate.} other {# de modificări ale prețurilor vânzătorilor nu sunt verificate.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Adăugat"
@@ -5606,6 +5602,10 @@ msgstr "De la {0} la {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Nu s-a putut crea clientul"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# modificare nu este verificată complet: se poate aplica pe piețe care nu sunt încărcate.} few {# modificări nu sunt verificate complet: se pot aplica pe piețe care nu sunt încărcate.} other {# de modificări nu sunt verificate complet: se pot aplica pe piețe care nu sunt încărcate.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9451,6 +9451,10 @@ msgstr "Elemente pe pagină"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Editează membri"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# modificare a prețurilor vânzătorilor nu este verificată.} few {# modificări ale prețurilor vânzătorilor nu sunt verificate.} other {# de modificări ale prețurilor vânzătorilor nu sunt verificate.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

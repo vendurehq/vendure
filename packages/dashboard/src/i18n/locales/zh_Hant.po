@@ -5477,10 +5477,6 @@ msgstr "強制移除選項群組"
 msgid "Home"
 msgstr "首頁"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, other {賣家價格的 # 項變更未檢查。}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "已新增"
@@ -5668,6 +5664,10 @@ msgstr "從 {0} 到 {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "建立客戶失敗"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, other {# 項變更未完全檢查：它們可能適用於未載入的市場。}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "每頁筆數"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "編輯成員"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, other {賣家價格的 # 項變更未檢查。}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

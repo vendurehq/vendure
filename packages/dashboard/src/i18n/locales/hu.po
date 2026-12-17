@@ -5467,10 +5467,6 @@ msgstr "Opciócsoport kényszerített eltávolítása"
 msgid "Home"
 msgstr "Kezdőlap"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# módosítás egy eladó áraiban nincs ellenőrizve.} other {# módosítás az eladói árakban nincs ellenőrizve.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Hozzáadva"
@@ -5658,6 +5654,10 @@ msgstr "{0}-tól {1}-ig"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Vásárló létrehozása sikertelen"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# módosítás nincs teljesen ellenőrizve: érvényes lehet be nem töltött piacokon is.} other {# módosítás nincs teljesen ellenőrizve: érvényesek lehetnek be nem töltött piacokon is.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9551,6 +9551,10 @@ msgstr "Elemek oldalanként"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Tagok szerkesztése"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# módosítás az eladói árakban nincs ellenőrizve.} other {# módosítás az eladói árakban nincs ellenőrizve.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

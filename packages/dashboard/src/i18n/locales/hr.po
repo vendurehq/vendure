@@ -5477,10 +5477,6 @@ msgstr "Prisilno ukloni grupu opcija"
 msgid "Home"
 msgstr "Početna"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# promjena cijena prodavača ne provjerava se.} few {# promjene cijena prodavača ne provjeravaju se.} other {# promjena cijena prodavača ne provjerava se.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Dodano"
@@ -5668,6 +5664,10 @@ msgstr "Od {0} do {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Stvaranje kupca nije uspjelo"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# promjena nije potpuno provjerena: može vrijediti na tržištima koja nisu učitana.} few {# promjene nisu potpuno provjerene: mogu vrijediti na tržištima koja nisu učitana.} other {# promjena nije potpuno provjereno: mogu vrijediti na tržištima koja nisu učitana.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "Stavki po stranici"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Uredi članove"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# promjena cijena prodavača ne provjerava se.} few {# promjene cijena prodavača ne provjeravaju se.} other {# promjena cijena prodavača ne provjerava se.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

@@ -5477,10 +5477,6 @@ msgstr "Optionsgruppe erzwungen entfernen"
 msgid "Home"
 msgstr "Startseite"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# Änderung an Preisen eines Verkäufers wird nicht geprüft.} other {# Änderungen an Verkäuferpreisen werden nicht geprüft.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Hinzugefügt"
@@ -5668,6 +5664,10 @@ msgstr "Von {0} zu {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Fehler beim Erstellen des Kunden"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# Änderung ist nicht vollständig geprüft: Sie kann in Märkten gelten, die nicht geladen sind.} other {# Änderungen sind nicht vollständig geprüft: Sie können in Märkten gelten, die nicht geladen sind.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "Einträge pro Seite"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Mitglieder bearbeiten"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# Änderung an Verkäuferpreisen wird nicht geprüft.} other {# Änderungen an Verkäuferpreisen werden nicht geprüft.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

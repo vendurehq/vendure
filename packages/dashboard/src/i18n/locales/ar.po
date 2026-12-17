@@ -5477,10 +5477,6 @@ msgstr "إزالة مجموعة الخيارات إجبارياً"
 msgid "Home"
 msgstr "الرئيسية"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, zero {لا توجد تغييرات على أسعار البائعين.} one {لا يتم التحقق من تغيير واحد على أسعار بائع.} two {لا يتم التحقق من تغييرين على أسعار البائعين.} few {لا يتم التحقق من # تغييرات على أسعار البائعين.} many {لا يتم التحقق من # تغييرًا على أسعار البائعين.} other {لا يتم التحقق من # تغيير على أسعار البائعين.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "تمت الإضافة"
@@ -5668,6 +5664,10 @@ msgstr "من {0} إلى {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "فشل إنشاء العميل"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, zero {لا توجد تغييرات غير مكتملة التحقق.} one {لم يتم التحقق من تغيير واحد بالكامل: قد ينطبق في أسواق لم يتم تحميلها.} two {لم يتم التحقق من تغييرين بالكامل: قد ينطبقان في أسواق لم يتم تحميلها.} few {لم يتم التحقق من # تغييرات بالكامل: قد تنطبق في أسواق لم يتم تحميلها.} many {لم يتم التحقق من # تغييرًا بالكامل: قد تنطبق في أسواق لم يتم تحميلها.} other {لم يتم التحقق من # تغيير بالكامل: قد تنطبق في أسواق لم يتم تحميلها.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "العناصر في الصفحة"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "تحرير الأعضاء"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, zero {لا توجد تغييرات على أسعار البائعين.} one {لا يتم التحقق من تغيير واحد على أسعار البائعين.} two {لا يتم التحقق من تغييرين على أسعار البائعين.} few {لا يتم التحقق من # تغييرات على أسعار البائعين.} many {لا يتم التحقق من # تغييرًا على أسعار البائعين.} other {لا يتم التحقق من # تغيير على أسعار البائعين.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

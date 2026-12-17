@@ -5477,10 +5477,6 @@ msgstr "Wymuś usunięcie grupy opcji"
 msgid "Home"
 msgstr "Strona główna"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# zmiana cen sprzedawcy nie jest sprawdzana.} few {# zmiany cen sprzedawców nie są sprawdzane.} many {# zmian cen sprzedawców nie jest sprawdzanych.} other {# zmiany cen sprzedawców nie są sprawdzane.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Dodano"
@@ -5668,6 +5664,10 @@ msgstr "Od {0} do {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Nie udało się utworzyć klienta"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# zmiana nie jest w pełni sprawdzona: może obowiązywać na rynkach, które nie są wczytane.} few {# zmiany nie są w pełni sprawdzone: mogą obowiązywać na rynkach, które nie są wczytane.} many {# zmian nie jest w pełni sprawdzonych: mogą obowiązywać na rynkach, które nie są wczytane.} other {# zmiany nie są w pełni sprawdzone: mogą obowiązywać na rynkach, które nie są wczytane.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "Pozycji na stronę"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Edytuj członków"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# zmiana cen sprzedawców nie jest sprawdzana.} few {# zmiany cen sprzedawców nie są sprawdzane.} many {# zmian cen sprzedawców nie jest sprawdzanych.} other {# zmiany cen sprzedawców nie są sprawdzane.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

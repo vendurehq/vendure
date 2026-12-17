@@ -5477,10 +5477,6 @@ msgstr "הסרה מאולצת של קבוצת אפשרויות"
 msgid "Home"
 msgstr "דף הבית"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {שינוי אחד במחירים של מוכר לא נבדק.} two {שני שינויים במחירי מוכרים לא נבדקים.} other {# שינויים במחירי מוכרים לא נבדקים.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "נוסף"
@@ -5668,6 +5664,10 @@ msgstr "מ-{0} ל-{1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "יצירת הלקוח נכשלה"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {שינוי אחד לא נבדק במלואו: הוא עשוי לחול בשווקים שלא נטענו.} two {שני שינויים לא נבדקו במלואם: הם עשויים לחול בשווקים שלא נטענו.} other {# שינויים לא נבדקו במלואם: הם עשויים לחול בשווקים שלא נטענו.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "פריטים בעמוד"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "ערוך חברים"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {שינוי אחד במחירי מוכרים לא נבדק.} two {שני שינויים במחירי מוכרים לא נבדקים.} other {# שינויים במחירי מוכרים לא נבדקים.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

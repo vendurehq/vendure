@@ -5477,10 +5477,6 @@ msgstr "حذف اجباری گروه گزینه"
 msgid "Home"
 msgstr "خانه"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# تغییر در قیمت‌های یک فروشنده بررسی نمی‌شود.} other {# تغییر در قیمت‌های فروشندگان بررسی نمی‌شود.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "اضافه شد"
@@ -5668,6 +5664,10 @@ msgstr "از {0} به {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "ایجاد مشتری ناموفق بود"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# تغییر به‌طور کامل بررسی نشده است: ممکن است در بازارهایی که بارگیری نشده‌اند اعمال شود.} other {# تغییر به‌طور کامل بررسی نشده است: ممکن است در بازارهایی که بارگیری نشده‌اند اعمال شوند.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "موارد در هر صفحه"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "ویرایش اعضا"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# تغییر در قیمت‌های فروشندگان بررسی نمی‌شود.} other {# تغییر در قیمت‌های فروشندگان بررسی نمی‌شود.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

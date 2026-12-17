@@ -5477,10 +5477,6 @@ msgstr "Forcer la suppression du groupe d'options"
 msgid "Home"
 msgstr "Accueil"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# modification des prix d’un vendeur n’est pas vérifiée.} many {# modifications des prix de vendeurs ne sont pas vérifiées.} other {# modifications des prix de vendeurs ne sont pas vérifiées.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Ajouté"
@@ -5668,6 +5664,10 @@ msgstr "De {0} à {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Échec de la création du client"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# modification n’est pas entièrement vérifiée : elle peut s’appliquer à des marchés non chargés.} many {# modifications ne sont pas entièrement vérifiées : elles peuvent s’appliquer à des marchés non chargés.} other {# modifications ne sont pas entièrement vérifiées : elles peuvent s’appliquer à des marchés non chargés.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "Éléments par page"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Modifier les membres"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# modification des prix de vendeurs n’est pas vérifiée.} many {# modifications des prix de vendeurs ne sont pas vérifiées.} other {# modifications des prix de vendeurs ne sont pas vérifiées.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

@@ -5477,10 +5477,6 @@ msgstr "オプショングループを強制削除"
 msgid "Home"
 msgstr "ホーム"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, other {販売者の価格に対する # 件の変更は確認されません。}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "追加済み"
@@ -5668,6 +5664,10 @@ msgstr "{0}から{1}まで"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "顧客の作成に失敗しました"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, other {# 件の変更は完全には確認されていません。読み込まれていないマーケットにも適用される可能性があります。}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "ページあたりの件数"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "メンバーを編集"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, other {販売者の価格に対する # 件の変更は確認されません。}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

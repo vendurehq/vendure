@@ -5477,10 +5477,6 @@ msgstr "Vynutit odebrání skupiny možností"
 msgid "Home"
 msgstr "Domů"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# změna cen prodejce se nekontroluje.} few {# změny cen prodejců se nekontrolují.} many {# změny cen prodejců se nekontroluje.} other {# změn cen prodejců se nekontroluje.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Přidáno"
@@ -5668,6 +5664,10 @@ msgstr "Z {0} na {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Nepodařilo se vytvořit zákazníka"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# změna není plně zkontrolována: může platit na trzích, které nejsou načtené.} few {# změny nejsou plně zkontrolovány: mohou platit na trzích, které nejsou načtené.} many {# změny není plně zkontrolováno: může platit na trzích, které nejsou načtené.} other {# změn není plně zkontrolováno: mohou platit na trzích, které nejsou načtené.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "Položek na stránku"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Upravit členy"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# změna cen prodejců se nekontroluje.} few {# změny cen prodejců se nekontrolují.} many {# změny cen prodejců se nekontroluje.} other {# změn cen prodejců se nekontroluje.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

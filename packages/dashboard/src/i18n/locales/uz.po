@@ -5415,10 +5415,6 @@ msgstr "Optsiya guruhini majburan olib tashlash"
 msgid "Home"
 msgstr "Bosh sahifa"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {Sotuvchi narxlaridagi # o‘zgarish tekshirilmaydi.} other {Sotuvchilar narxlaridagi # o‘zgarish tekshirilmaydi.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Qoʻshildi"
@@ -5606,6 +5602,10 @@ msgstr "{0} dan {1} gacha"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Mijozni yaratib boʻlmadi"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# o‘zgarish to‘liq tekshirilmagan: u yuklanmagan bozorlarda ham amal qilishi mumkin.} other {# o‘zgarish to‘liq tekshirilmagan: ular yuklanmagan bozorlarda ham amal qilishi mumkin.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9451,6 +9451,10 @@ msgstr "Sahifaga elementlar"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "A'zolarni tahrirlash"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {Sotuvchilar narxlaridagi # o‘zgarish tekshirilmaydi.} other {Sotuvchilar narxlaridagi # o‘zgarish tekshirilmaydi.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

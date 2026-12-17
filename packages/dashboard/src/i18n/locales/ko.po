@@ -5461,10 +5461,6 @@ msgstr "옵션 그룹 강제 제거"
 msgid "Home"
 msgstr "홈"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, other {판매자 가격에 대한 변경 #건은 확인되지 않습니다.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "추가됨"
@@ -5652,6 +5648,10 @@ msgstr "{0}에서 {1}까지"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "고객 생성 실패"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, other {변경 #건은 완전히 확인되지 않았습니다. 불러오지 않은 마켓에도 적용될 수 있습니다.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9530,6 +9530,10 @@ msgstr "페이지당 항목 수"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "멤버 편집"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, other {판매자 가격에 대한 변경 #건은 확인되지 않습니다.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"

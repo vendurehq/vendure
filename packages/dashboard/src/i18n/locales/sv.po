@@ -5477,10 +5477,6 @@ msgstr "Tvinga borttagning av alternativgrupp"
 msgid "Home"
 msgstr "Hem"
 
-#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
-msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
-msgstr "{seller, plural, one {# ändring av en säljares priser kontrolleras inte.} other {# ändringar av säljarpriser kontrolleras inte.}}"
-
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Tillagd"
@@ -5668,6 +5664,10 @@ msgstr "Från {0} till {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Misslyckades att skapa kund"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{notFullyChecked, plural, one {# change is not fully checked: it may apply in Markets that are not loaded.} other {# changes are not fully checked: they may apply in Markets that are not loaded.}}"
+msgstr "{notFullyChecked, plural, one {# ändring är inte helt kontrollerad: den kan gälla på marknader som inte är inlästa.} other {# ändringar är inte helt kontrollerade: de kan gälla på marknader som inte är inlästa.}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Surcharges total"
@@ -9561,6 +9561,10 @@ msgstr "Antal per sida"
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Edit members"
 msgstr "Redigera medlemmar"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to Seller prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# ändring av säljarpriser kontrolleras inte.} other {# ändringar av säljarpriser kontrolleras inte.}}"
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock on hand"
