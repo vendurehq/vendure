@@ -333,7 +333,9 @@ function ProductDetailPage() {
                             title={<Trans>Product variants</Trans>}
                             actions={
                                 <>
-                                    {/* Every variant of the product, also more than a bulk action takes */}
+                                    {/* Every variant of the product, also more than a bulk action takes.
+                                    A narrow table has no room for it beside the other tools, and keeps
+                                    the "Edit prices" bulk action. */}
                                     {canEditPrices && (
                                         <Button
                                             render={
@@ -345,6 +347,7 @@ function ProductDetailPage() {
                                                 />
                                             }
                                             variant="outline"
+                                            className="hidden @xl/table:inline-flex"
                                         >
                                             <Table2Icon />
                                             <Trans>Edit prices</Trans>
