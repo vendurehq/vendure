@@ -2489,6 +2489,8 @@ test.describe('the Store whose prices the variants show', () => {
                 await expect(trackInventory).toContainText('Inherit from Store (');
                 await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
                 await saveScreenshot(page, 'oss-2005-9-variant-page-store');
+                await stores.evaluate(element => element.scrollIntoView({ block: 'end' }));
+                await saveScreenshot(page, 'oss-2005-9-variant-page-store-blocks');
 
                 // A reload keeps the Store of the link
                 await page.reload();
