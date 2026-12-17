@@ -215,4 +215,67 @@ test.describe('Listings', () => {
             await fixtures.cleanUp();
         }
     });
+
+    // OSS-2005 — the Listings page picks its Store, so it no longer needs the Dashboard's Store switcher
+    test('lets an administrator of all Stores pick the Store of the list', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `listings-picked-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const sellerId = await fixtures.createSeller(`Listings Picker Seller ${suffix}`);
+            const variantName = `Listings Picker Mug ${suffix}`;
+            const { variantId } = await fixtures.createProduct(variantName);
+            for (const listingStoreId of [defaultStoreId, storeId]) {
+                await fixtures.gql(
+                    `mutation ($input: CreateListingInput!) { createListing(input: $input) { id } }`,
+                    { input: { productVariantId: variantId, storeId: listingStoreId, sellerId } },
+                );
+            }
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                await page.goto('/listings');
+                await expect(page.getByRole('heading', { name: 'Listings', exact: true })).toBeVisible({
+                    timeout: 15_000,
+                });
+                const rows = page.locator('tbody tr').filter({ hasText: variantName });
+                await expect(rows).toHaveCount(1, { timeout: 15_000 });
+                const picker = page.getByTestId('store-picker');
+                await expect(picker).toBeVisible();
+                await saveScreenshot(page, 'oss-2005-7b-listings-default-store');
+
+                await picker.click();
+                await page.getByPlaceholder('Search stores...').fill(storeCode);
+                await page.getByRole('option', { name: storeCode, exact: true }).click();
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+                await expect(picker).toContainText(storeCode);
+                await expect(rows).toHaveCount(1, { timeout: 15_000 });
+                await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toHaveCount(0);
+
+                // The approval runs in the picked Store, while the Dashboard stays in its own
+                const approval = page.waitForRequest(
+                    request =>
+                        request.url().includes('/admin-api') &&
+                        (request.postData() ?? '').includes('setListingStatus'),
+                );
+                await rows.getByRole('button', { name: 'Approve' }).click();
+                expect((await approval).headers()['vendure-store']).toBe(storeId);
+                await expect(rows.getByTestId('listing-status-approved')).toBeVisible({ timeout: 10_000 });
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-7b-listings-picked-store');
+
+                await picker.click();
+                await page.getByRole('option', { name: 'All Stores', exact: true }).click();
+                await expect(page).toHaveURL(/[?&]store=all\b/);
+                await expect(rows).toHaveCount(2, { timeout: 15_000 });
+                await expect(rows.getByTestId('listing-status-approved')).toHaveCount(1);
+                await expect(rows.getByTestId('listing-status-pending')).toHaveCount(1);
+                await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toBeVisible();
+            });
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
 });
