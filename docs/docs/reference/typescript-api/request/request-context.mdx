@@ -2,7 +2,7 @@
 title: "RequestContext"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="356" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="361" packageName="@vendure/core" />
 
 The RequestContext holds information relevant to the current request, which may be
 required at various points of the stack.
@@ -44,6 +44,7 @@ class RequestContext {
     deserialize(ctxObject: SerializedRequestContext) => RequestContext;
     userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID) => boolean;
     userHasAllPermissions(permissions: Permission[], target?: PermissionTarget | ID) => boolean;
+    isUnscoped: boolean
     permissionTarget: PermissionTarget
     serialize() => SerializedRequestContext;
     toJSON() => SerializedRequestContext;
@@ -143,6 +144,11 @@ listed together with specific permissions, counts there only if all of those app
 context every assignment, a global one too, counts only with the permissions which apply to a
 Seller: the kind of context decides.
 
+On the Admin API, when no explicit `target` is passed and the context is unscoped (not global,
+with no Store and no Seller — such as a headerless request from a multi-Store or multi-Seller
+administrator), `Permission.Authenticated` is satisfied if the user holds it in any scope.
+Explicit targets (e.g. `'global'`) and scoped contexts always check only that target.
+
 This method uses OR logic - it checks if the user has ANY of the given permissions,
 not ALL of them. For AND logic, use `userHasAllPermissions`.
 
@@ -164,8 +170,9 @@ ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global');
 
 Returns `true` if there is an active Session & User associated with this request,
 and that User has **all** of the specified permissions for the given target. The target and
-the rules are those of `userHasPermissions`. Each permission may be held through a
-different role assignment which covers the target.
+the rules are those of `userHasPermissions`, including the unscoped Admin API handling
+of `Permission.Authenticated` when no explicit `target` is passed. Each permission may be
+held through a different role assignment which covers the target.
 
 This method uses AND logic - it checks if the user has EVERY one of the given permissions.
 For OR logic (any permission), use `userHasPermissions`.
@@ -179,6 +186,14 @@ ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct]);
 // Returns true only if user has BOTH permissions in the Store with the given id
 ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { storeId });
 ```
+### isUnscoped
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Returns `true` when this context has no active scope: it is not global, has no Store,
+and is not a Seller context. On the Admin API this occurs when a multi-Store or
+multi-Seller administrator without a global role omits scope headers (`vendure-store` /
+`vendure-seller`).
 ### permissionTarget
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>`}  since="4.0.0"  />

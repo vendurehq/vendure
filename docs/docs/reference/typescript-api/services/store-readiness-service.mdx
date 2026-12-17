@@ -38,8 +38,22 @@ class StoreReadinessService {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: { storeIds?: <a href='/reference/typescript-api/common/id#id'>ID</a>[] } = {}) => Promise<StoreReadinessReport>`}   />
 
 Checks every Store on which the active user holds `ReadSettings`, or only the given Stores.
-A given Store that does not exist, or that the user may not read, is refused. A check that throws is reported as a `store.check.failed` finding, so one broken
-check does not hide the others.
+
+Authorization:
+- Seller contexts are always refused with [ForbiddenError](/reference/typescript-api/errors/error-types#forbiddenerror).
+- When a Store is targeted (`ctx.store` set and `!ctx.isGlobal`), the active user must hold
+  `ReadSettings` on that Store (even if they hold it on other Stores), or [ForbiddenError](/reference/typescript-api/errors/error-types#forbiddenerror)
+  is thrown before querying any Stores.
+- When unscoped (e.g. a headerless multi-Store administrator without a global role), the
+  active user must hold `ReadSettings` on at least one Store, or [ForbiddenError](/reference/typescript-api/errors/error-types#forbiddenerror) is
+  thrown before querying any Stores (avoiding full-table scans and `storeIds` existence probing).
+- Any Store requested by `options.storeIds` that does not exist throws [EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror),
+  and any that the user may not read throws [ForbiddenError](/reference/typescript-api/errors/error-types#forbiddenerror).
+- Unscoped global Zone and Tax overlap checks run only when the caller holds `ReadSettings`
+  in the active context (or has no active user, e.g. server-side/CLI).
+
+A check that throws is reported as a `store.check.failed` finding, so one broken check does
+not hide the others.
 ### findMissingPrices
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: MissingPricesInput) => Promise<MissingPricesPage>`}  since="4.0.0"  />
