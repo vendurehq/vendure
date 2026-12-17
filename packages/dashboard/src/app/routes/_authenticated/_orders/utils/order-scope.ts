@@ -9,7 +9,12 @@ export interface OrderSearch {
 }
 
 export function validateOrderSearch(search: Record<string, unknown>): OrderSearch {
-    return typeof search.store === 'string' && search.store ? { store: search.store } : {};
+    const { store } = search;
+    // The router parses a numeric ID, as in `?store=2`, to a number
+    if (typeof store === 'number' || (typeof store === 'string' && store)) {
+        return { store: String(store) };
+    }
+    return {};
 }
 
 /**

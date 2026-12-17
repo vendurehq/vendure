@@ -4,13 +4,18 @@ import { getOrderScope, validateOrderSearch } from './order-scope.js';
 
 // OSS-2005
 describe('validateOrderSearch', () => {
-    it('keeps a Store id', () => {
+    it('keeps a Store ID', () => {
         expect(validateOrderSearch({ store: '2' })).toEqual({ store: '2' });
+        expect(validateOrderSearch({ store: 'a1b2' })).toEqual({ store: 'a1b2' });
+    });
+
+    it('keeps a numeric Store ID, which the router parses to a number', () => {
+        expect(validateOrderSearch({ store: 2 })).toEqual({ store: '2' });
     });
 
     it('drops an empty or malformed Store', () => {
         expect(validateOrderSearch({ store: '' })).toEqual({});
-        expect(validateOrderSearch({ store: 2 })).toEqual({});
+        expect(validateOrderSearch({ store: { id: '2' } })).toEqual({});
         expect(validateOrderSearch({})).toEqual({});
     });
 });
