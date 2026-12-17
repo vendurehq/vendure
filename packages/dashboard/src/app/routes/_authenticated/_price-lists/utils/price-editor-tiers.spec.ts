@@ -77,17 +77,18 @@ describe('editorRows', () => {
 
 describe('newTierError', () => {
     // OSS-2003 — a list holds one entry per variant and minimum quantity, so an existing tier is refused
-    it('refuses quantity 1 and an existing tier', () => {
-        expect(newTierError('1', [10])).toBe('exists');
+    it('refuses an existing tier', () => {
         expect(newTierError('10', [10])).toBe('exists');
         expect(newTierError(' 10 ', [10])).toBe('exists');
         expect(newTierError('20', [10])).toBeUndefined();
     });
 
-    it('refuses what is not a whole quantity', () => {
-        for (const text of ['', '0', '-5', '2.5', '1e3', 'ten', '2147483648', '1'.repeat(100_000)]) {
+    // #6467 review — quantity 1 is the variant's own row, so a tier needs 2 or more, as the field says
+    it('refuses what is not a whole quantity of 2 or more', () => {
+        for (const text of ['', '0', '1', '-5', '2.5', '1e3', 'ten', '2147483648', '1'.repeat(100_000)]) {
             expect(newTierError(text, [])).toBe('notAQuantity');
         }
+        expect(newTierError('2', [])).toBeUndefined();
         expect(newTierError('2147483647', [])).toBeUndefined();
     });
 });

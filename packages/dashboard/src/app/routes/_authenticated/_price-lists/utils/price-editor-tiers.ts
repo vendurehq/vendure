@@ -57,17 +57,17 @@ export function editorRows<V extends EditorVariant>(
 export type NewTierError = 'notAQuantity' | 'exists';
 
 /**
- * Whether a typed minimum quantity can start a new tier of a variant. Quantity 1 is the variant's
- * own row, so it always exists. Each list holds one entry per variant and minimum quantity, so a
- * tier that exists is never added twice.
+ * Whether a typed minimum quantity can start a new tier of a variant. A tier starts at 2 or more,
+ * because quantity 1 is the variant's own row. Each list holds one entry per variant and minimum
+ * quantity, so a tier that exists is never added twice.
  */
 export function newTierError(text: string, tiers: readonly number[]): NewTierError | undefined {
     const value = text.trim();
     const quantity = /^\d{1,10}$/.test(value) ? Number(value) : Number.NaN;
-    if (!validQuantity(quantity)) {
+    if (!validQuantity(quantity) || quantity < 2) {
         return 'notAQuantity';
     }
-    if (quantity === 1 || tiers.includes(quantity)) {
+    if (tiers.includes(quantity)) {
         return 'exists';
     }
 }

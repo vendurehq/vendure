@@ -106,7 +106,7 @@ function AddTierForm({
                             {error === 'exists' ? (
                                 <Trans>This tier already exists. Choose another quantity.</Trans>
                             ) : (
-                                <Trans>Enter a whole number of 1 or more.</Trans>
+                                <Trans>Enter a whole number of 2 or more.</Trans>
                             )}
                         </FieldError>
                     )}
