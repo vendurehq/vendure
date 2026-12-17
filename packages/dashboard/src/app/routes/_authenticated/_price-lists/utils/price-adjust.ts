@@ -1,13 +1,13 @@
 import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
 
-import { parseValue, type DraftChange } from './price-editor-drafts.js';
+import { DECIMAL_NUMBER, decimalText, parseValue, type DraftChange } from './price-editor-drafts.js';
 
 /** How Adjust prices changes each fixed price: up or down, by a percentage or by an amount. */
 export type AdjustMode = 'increasePercent' | 'decreasePercent' | 'increaseAmount' | 'decreaseAmount';
 
 export interface AdjustInput {
     mode: AdjustMode;
-    /** The number as typed, with `.` or `,` as its decimal point. */
+    /** The number as typed, with `.` or `,` as its decimal point, and thousands separators. */
     value: string;
 }
 
@@ -36,10 +36,21 @@ function powerOfTen(exponent: number) {
     return BigInt(`1${'0'.repeat(exponent)}`);
 }
 
-/** A typed number as an integer and its decimals: `12.5` is 125 with 1 decimal. */
-function scaled(text: string): { units: bigint; decimals: number } | undefined {
-    const value = text.trim().replace(',', '.');
-    if (!/^(?=\.?\d)\d*(?:\.\d*)?$/.test(value)) {
+/**
+ * The longest value that is read, such as `1,234,567,890,123.50`. A longer one would build a large
+ * BigInt on each render.
+ */
+const MAX_LENGTH = 20;
+
+/**
+ * A typed number as an integer and its decimals: `12.5` is 125 with 1 decimal. Thousands
+ * separators are read as the price editor reads them, with `decimals` the money precision for an
+ * amount and undefined for a percentage.
+ */
+function scaled(text: string, decimals: number | undefined): { units: bigint; decimals: number } | undefined {
+    const trimmed = text.trim();
+    const value = trimmed.length > MAX_LENGTH ? undefined : decimalText(trimmed, decimals);
+    if (value === undefined || !DECIMAL_NUMBER.test(value)) {
         return undefined;
     }
     const [whole, fraction = ''] = value.split('.');
@@ -48,16 +59,18 @@ function scaled(text: string): { units: bigint; decimals: number } | undefined {
 
 /**
  * Reads what the operator typed. A percentage takes any number of decimals. An amount is in the
- * prices' units, so it takes no more decimals than the server's money precision.
+ * prices' units, so it takes no more decimals than the server's money precision. A value longer
+ * than 20 characters is not read.
  */
 export function readAdjustment({ mode, value }: AdjustInput, precision: number): ReadAdjustment {
-    const typed = scaled(value);
+    const percent = mode === 'increasePercent' || mode === 'decreasePercent';
+    const typed = scaled(value, percent ? undefined : precision);
     if (!typed) {
         return { ok: false, error: 'notANumber' };
     }
     const sign = mode.startsWith('increase') ? ONE : -ONE;
     const decimals = powerOfTen(typed.decimals);
-    if (mode === 'increasePercent' || mode === 'decreasePercent') {
+    if (percent) {
         // p × (100 ± n) / 100, with n's decimals moved into the scale.
         const scale = HUNDRED * decimals;
         return { ok: true, adjustment: { factor: scale + sign * typed.units, addend: ZERO, scale } };

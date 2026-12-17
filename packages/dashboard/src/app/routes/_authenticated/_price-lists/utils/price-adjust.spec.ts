@@ -71,11 +71,24 @@ describe('adjustPrice', () => {
         expect(adjusted(1999, 'increaseAmount', '0.005')).toBe('decimals');
     });
 
+    it('reads thousands separators as the price editor reads them', () => {
+        expect(adjusted(1999, 'increaseAmount', '1,234.50')).toBe(125449);
+        expect(adjusted(1999, 'increaseAmount', '1.234,50')).toBe(125449);
+        expect(adjusted(1999, 'increaseAmount', '1,50')).toBe(2149);
+        // At precision 2, `1,234` could be 1234 or 1.234, so it is not read
+        expect(adjusted(1999, 'increaseAmount', '1,234')).toBe('notANumber');
+        // A percentage has no precision: its single comma is a decimal comma
+        expect(adjusted(1000, 'increasePercent', '0,125')).toBe(1001);
+        // 19.99 × (1 + 10.005) = 219.98995
+        expect(adjusted(1999, 'increasePercent', '1,000.5')).toBe(21999);
+    });
+
     it('reads nothing that is not a number, and no price below zero', () => {
         expect(adjusted(1999, 'increasePercent', '')).toBe('notANumber');
         expect(adjusted(1999, 'increasePercent', '-5')).toBe('notANumber');
         expect(adjusted(1999, 'increasePercent', '5%')).toBe('notANumber');
-        expect(adjusted(1999, 'increasePercent', '1,000.5')).toBe('notANumber');
+        expect(adjusted(1999, 'increasePercent', '1.2.3')).toBe('notANumber');
+        expect(adjusted(1999, 'increaseAmount', '1,23.50')).toBe('notANumber');
         expect(adjusted(1999, 'decreaseAmount', '20')).toBe('belowZero');
         expect(adjusted(1999, 'decreasePercent', '100')).toBe(0);
         // 1 × (1 - 1.4) = -0.4 rounds to 0, but the exact result is below zero
@@ -83,10 +96,12 @@ describe('adjustPrice', () => {
         expect(adjusted(Number.MAX_SAFE_INTEGER, 'increasePercent', '1')).toBe('tooLarge');
     });
 
-    it('reads a long value quickly', () => {
-        const started = performance.now();
-        expect(adjusted(1999, 'increasePercent', `${'1'.repeat(100_000)}x`)).toBe('notANumber');
-        expect(performance.now() - started).toBeLessThan(100);
+    it('reads no value longer than 20 characters', () => {
+        expect(adjusted(1999, 'increasePercent', '0.0000000000000000001')).toBe('notANumber');
+        expect(adjusted(1999, 'increasePercent', '0.000000000000000001')).toBe(1999);
+        expect(adjusted(1999, 'increaseAmount', '1,234,567,890,123.50')).toBe(123456789014349);
+        expect(adjusted(1999, 'increasePercent', '1'.repeat(100_000))).toBe('notANumber');
+        expect(adjusted(1999, 'increasePercent', ` ${'1'.repeat(20)} `)).toBe('tooLarge');
     });
 });
 
