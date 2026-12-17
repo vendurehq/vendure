@@ -18,6 +18,7 @@ import { NEW_ENTITY_PATH } from '../../constants.js';
 import { api } from '../../graphql/api.js';
 import { useCustomFieldConfig } from '../../hooks/use-custom-field-config.js';
 import { useExtendedDetailQuery } from '../../hooks/use-extended-detail-query.js';
+import { useLocalScope } from '../../hooks/use-local-scope.js';
 import { useRedirectToListOnNotFound } from '../../hooks/use-redirect-to-list-on-not-found.js';
 import { addCustomFields } from '../document-introspection/add-custom-fields.js';
 import {
@@ -128,7 +129,8 @@ export interface DetailPageOptions<
     /**
      * @description
      * Request headers for the create mutation, for example the scope headers of the Store or
-     * Seller which is to own the new entity. Without them, it is sent in the active scope.
+     * Seller which is to own the new entity. Without them, it is sent in the page's scope inside a
+     * {@link LocalScopeProvider}, and otherwise in the Dashboard's scope.
      *
      * @since 4.0.0
      */
@@ -359,9 +361,22 @@ export function useDetailPage<
     const returnEntityName = entityName ?? getEntityName(queryDocument);
     const customFieldConfig = useCustomFieldConfig(returnEntityName);
     const extendedDetailQuery = useExtendedDetailQuery(addCustomFields(queryDocument), pageId);
-    const detailQueryOptions = getDetailQueryOptions(extendedDetailQuery, {
-        id: isNew ? NEW_ENTITY_ID : params.id,
-    });
+    // Inside a LocalScopeProvider the entity is read and saved in the page's scope. Its query key
+    // starts with the usual one, so invalidating that one also invalidates it.
+    const localScope = useLocalScope();
+    const localHeaders = localScope?.requestHeaders;
+    const detailVariables = { id: isNew ? NEW_ENTITY_ID : params.id };
+    const unscopedQueryOptions = getDetailQueryOptions(extendedDetailQuery, detailVariables);
+    const detailQueryOptions = localScope?.queryKey
+        ? {
+              ...unscopedQueryOptions,
+              queryKey: [...unscopedQueryOptions.queryKey, localScope.queryKey],
+              queryFn: () =>
+                  detailVariables.id === NEW_ENTITY_ID
+                      ? null
+                      : api.query(extendedDetailQuery, detailVariables, localHeaders),
+          }
+        : unscopedQueryOptions;
     const detailQuery = useSuspenseQuery(detailQueryOptions);
     const entityQueryField = entityField ?? getQueryName(extendedDetailQuery);
 
@@ -387,7 +402,8 @@ export function useDetailPage<
 
     const createMutation = useMutation({
         mutationFn: createDocument
-            ? (variables: VariablesOf<C>) => api.mutate(createDocument, variables, createRequestHeaders?.())
+            ? (variables: VariablesOf<C>) =>
+                  api.mutate(createDocument, variables, createRequestHeaders?.() ?? localHeaders)
             : undefined,
         onSuccess: data => {
             if (createDocument) {
@@ -399,7 +415,9 @@ export function useDetailPage<
     });
 
     const updateMutation = useMutation({
-        mutationFn: updateDocument ? api.mutate(updateDocument) : undefined,
+        mutationFn: updateDocument
+            ? (variables: VariablesOf<U>) => api.mutate(updateDocument, variables, localHeaders)
+            : undefined,
         onSuccess: async data => {
             if (updateDocument) {
                 const updateMutationName = getMutationName(updateDocument);
@@ -437,7 +455,7 @@ export function useDetailPage<
                     !sendOnlyChangedFields,
                 );
                 const finalInput = transformUpdateInput?.(prunedValues) ?? prunedValues;
-                updateMutation.mutate({ input: finalInput });
+                updateMutation.mutate({ input: finalInput } as VariablesOf<U>);
             }
         },
     });
