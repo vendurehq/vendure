@@ -3296,7 +3296,7 @@
                   "title": "PaymentService",
                   "slug": "payment-service",
                   "file": "docs/reference/typescript-api/services/payment-service.mdx",
-                  "lastModified": "2026-11-25T15:50:32Z"
+                  "lastModified": "2026-12-17T12:15:22Z"
                 },
                 {
                   "title": "ProductOptionGroupService",
@@ -4165,7 +4165,7 @@
                   "title": "PreBackfillOrderPricingSnapshot",
                   "slug": "pre-backfill-order-pricing-snapshot",
                   "file": "docs/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot.mdx",
-                  "lastModified": "2026-12-17T12:09:10Z"
+                  "lastModified": "2026-12-17T12:15:22Z"
                 },
                 {
                   "title": "V4UpgradePluginOptions",
