@@ -3506,7 +3506,6 @@ msgstr "Sin valores de faceta"
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
-#: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "None"
 msgstr ""
 
