@@ -55,6 +55,7 @@ import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-
 
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
+import { usePricesRevision } from './components/use-prices-revision.js';
 import { useVariantPriceEditor } from './components/use-variant-price-editor.js';
 import {
     VARIANT_PRICES_ANCHOR,
@@ -320,6 +321,7 @@ function ProductVariantForm() {
             taxCategoryId,
         },
     );
+    const pricesRevision = usePricesRevision(priceEditor.context.entries);
     const optionGroups = entity?.product.optionGroups ?? [];
 
     // Seed the per-group free-text values from the variant's currently assigned options
@@ -1225,7 +1227,7 @@ function ProductVariantForm() {
                         <VariantAvailability
                             variantId={entity.id}
                             productId={entity.product.id}
-                            revision={[savedRevision, priceEditor.context.entries.dataUpdatedAt]}
+                            revision={[savedRevision, pricesRevision]}
                             unsaved={variantDirty || priceEditor.isDirty}
                         />
                     </PageBlock>
