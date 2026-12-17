@@ -169,7 +169,7 @@ function ProductList() {
                 // height before that, so the empty state does not grow when it appears.
                 <div className="flex min-h-8.5 items-center justify-center">
                     <PermissionGuard requires={['CreateProduct', 'CreateCatalog']}>
-                        <Button render={<Link to="./new" />}>
+                        <Button render={<Link to="./new" search={storeSearch ?? {}} />}>
                             <PlusIcon className="mr-2 h-4 w-4" />
                             <Trans>Create your first product</Trans>
                         </Button>
