@@ -22,9 +22,11 @@ import { toast } from '@/vdb/components/ui/sonner.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { ToggleGroup, ToggleGroupItem } from '@/vdb/components/ui/toggle-group.js';
+import { api } from '@/vdb/graphql/api.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import { useQuery } from '@tanstack/react-query';
 import { CircleCheck } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
@@ -37,6 +39,7 @@ import {
 } from '../../hooks/use-price-editor-review.js';
 import type { PriceEditorSave } from '../../hooks/use-price-editor-save.js';
 import type { VariantPriceList } from '../../hooks/use-variant-price-lists.js';
+import { priceListListDocument } from '../../price-lists.graphql.js';
 import { rowOutcome } from '../../utils/price-editor-review.js';
 
 type Lists = Map<string, VariantPriceList>;
@@ -67,9 +70,11 @@ export function PriceReview({
         precision: editor.precision,
         headers: data.readHeaders,
     });
+    const named = useWinningLists(open, review, data);
     const lists = useMemo(
-        () => new Map([...data.columns, ...data.sharedDefaults].map(list => [list.id, list])),
-        [data.columns, data.sharedDefaults],
+        () =>
+            new Map([...data.columns, ...data.sharedDefaults, ...(named ?? [])].map(list => [list.id, list])),
+        [data.columns, data.sharedDefaults, named],
     );
     const count = editor.drafts.size;
     const onSave = async () => {
@@ -128,6 +133,37 @@ export function PriceReview({
             </SheetContent>
         </Sheet>
     );
+}
+
+/**
+ * The lists that win a checked price and are not in the columns, so their names show. At most one
+ * page of 100: a list beyond it shows its id.
+ */
+function useWinningLists(open: boolean, review: PriceEditorReview, data: PriceEditorData) {
+    const known = new Set([...data.columns, ...data.sharedDefaults].map(list => list.id));
+    const missing = [
+        ...new Set(
+            review.rows.flatMap(row =>
+                row.result ? [row.result.current.priceListId, row.result.proposed?.priceListId] : [],
+            ),
+        ),
+    ]
+        .filter((id): id is string => !!id && !known.has(id))
+        .sort()
+        .slice(0, 100);
+    return useQuery({
+        queryKey: ['priceEditorReviewLists', missing, data.listHeaders],
+        enabled: open && missing.length > 0,
+        retry: false,
+        queryFn: async () =>
+            (
+                await api.query(
+                    priceListListDocument,
+                    { options: { filter: { id: { in: missing } }, take: missing.length } },
+                    data.listHeaders,
+                )
+            ).priceLists.items,
+    }).data;
 }
 
 /** The label of Save. More than one part says so, because each part saves on its own. */
