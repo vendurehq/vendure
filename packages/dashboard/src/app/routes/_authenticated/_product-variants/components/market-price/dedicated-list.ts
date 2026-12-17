@@ -1,4 +1,8 @@
+import type { VariablesOf } from '@/vdb/graphql/graphql.js';
+
 import type { VariantPriceList } from '../../../_price-lists/hooks/use-variant-price-lists.js';
+
+import type { createMarketPriceListDocument } from './market-price.graphql.js';
 
 /**
  * The Market price of a variant is one entry in a dedicated list: owned by the Store, public,
@@ -35,9 +39,12 @@ export function marketPriceListCodes(target: Omit<MarketPriceTarget, 'storeId' |
 }
 
 /** What the flow sets on a new dedicated list. */
-export function marketPriceListInput(target: MarketPriceTarget, name: string) {
+export function marketPriceListInput(
+    target: MarketPriceTarget,
+    name: string,
+): VariablesOf<typeof createMarketPriceListDocument>['input'] {
     return {
-        owner: { kind: 'STORE' as const, storeId: target.storeId },
+        owner: { kind: 'STORE', storeId: target.storeId },
         name,
         code: marketPriceListCode(target),
         currencyCode: target.currencyCode,

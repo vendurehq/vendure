@@ -273,6 +273,27 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         ]);
     }
 
+    /**
+     * Creates the dedicated list. Another save may have created it a moment earlier: the code is
+     * unique per Store, so only one list can exist. Use that one while it is still the flow's own.
+     */
+    async function createList(at: MarketPriceTarget) {
+        const basis = at.pricesIncludeTax ? t`incl. tax` : t`excl. tax`;
+        const name = t`Market price · ${market?.code ?? at.marketId} · ${at.currencyCode} ${basis}`;
+        try {
+            const { createPriceList } = await api.mutate(
+                createMarketPriceListDocument,
+                { input: marketPriceListInput(at, name) },
+                headers,
+            );
+            return createPriceList.id;
+        } catch (error) {
+            const fresh = await loadState(at);
+            if (!fresh.list || fresh.mismatches.length) throw error;
+            return fresh.list.id;
+        }
+    }
+
     async function save() {
         const next = change(amount);
         if (!target || !known || foreign || !variantId || !store || !next || saving) {
@@ -284,22 +305,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         try {
             if (!listId) {
                 if (next.kind === 'remove') return false;
-                const basis = target.pricesIncludeTax ? t`incl. tax` : t`excl. tax`;
-                const name = t`Market price · ${market!.code} · ${target.currencyCode} ${basis}`;
-                try {
-                    const { createPriceList } = await api.mutate(
-                        createMarketPriceListDocument,
-                        { input: marketPriceListInput(target, name) },
-                        headers,
-                    );
-                    listId = createPriceList.id;
-                } catch (error) {
-                    // Another save may have created the list a moment earlier. The code is unique
-                    // per Store, so only one list can exist. Use it while it is still the flow's own.
-                    const fresh = await loadState(target);
-                    if (!fresh.list || fresh.mismatches.length) throw error;
-                    listId = fresh.list.id;
-                }
+                listId = await createList(target);
             }
             const { savePriceListEntryChanges: result } = await api.mutate(
                 saveMarketPriceDocument,
