@@ -317,9 +317,6 @@ export function OrderModificationPreviewDialog({
             onResolve({ input: previewed, order: result.modifyOrder });
         } else {
             notSaved();
-            toast.error(t`Failed to modify order`, {
-                description: result.modifyOrder.message || t`Unknown error`,
-            });
         }
     };
 

@@ -385,7 +385,8 @@ export class RoleAssignmentService {
                 .innerJoin(RoleAssignment, 'assignment', 'assignment.userId = user.id')
                 .select('user.id', 'userId')
                 .where('assignment.roleId = :roleId', { roleId: superAdminRole.id })
-                .andWhere('administrator.deletedAt IS NULL'),
+                .andWhere('administrator.deletedAt IS NULL')
+                .andWhere('administrator.invitedAt IS NULL'),
             'pessimistic_read',
             qb => qb.getRawMany<{ userId: ID }>(),
         );

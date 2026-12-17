@@ -144,7 +144,11 @@ test.describe('Administrators', () => {
             await dp.fillInput('First name', 'Ana');
             await dp.fillInput('Last name', lastName);
             await dp.fillInput('Email Address or identifier', emailAddress);
-            await dp.selectPopoverOption(page.getByRole('combobox'), 'SuperAdmin');
+            const roleCombobox = page.getByRole('combobox', { name: 'Select a role' });
+            await roleCombobox.click();
+            await page.getByRole('option', { name: 'SuperAdmin', exact: true }).click();
+            await expectPopupClosed(roleCombobox);
+            await page.getByRole('button', { name: 'Assign role', exact: true }).click();
 
             await page.getByText('Email them an invite link').click();
             await expect(page.locator('input[type="password"]')).toHaveCount(0);
