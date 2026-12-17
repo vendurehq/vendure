@@ -30,6 +30,7 @@ import {
 import {
     FILTER_READ_SIZE,
     isStoredFilter,
+    MAX_FILTERED_ENTRIES,
     MAX_FILTERED_VARIANTS,
     searchFilter,
     storedMatch,
@@ -145,7 +146,8 @@ async function searched(ids: string[], term: string, headers: Record<string, str
 
 /**
  * The ids of every variant of the source, in its order, or undefined when the source has more
- * than `MAX_FILTERED_VARIANTS`. Selected products are searched as they are read.
+ * than `MAX_FILTERED_VARIANTS`, or a price list more than `MAX_FILTERED_ENTRIES` entries.
+ * Selected products are searched as they are read.
  */
 async function sourceVariantIds({
     source,
@@ -157,10 +159,10 @@ async function sourceVariantIds({
         return term ? searched(source.ids, term, headers) : source.ids;
     }
     const ids = new Set<string>();
-    // A list's entries are paged, and a variant has one entry per tier, so a list takes more reads.
-    const maxReads = Math.ceil((MAX_FILTERED_VARIANTS * 2) / FILTER_READ_SIZE);
-    for (let read = 0; read < maxReads; read++) {
-        const options = { skip: read * FILTER_READ_SIZE, take: FILTER_READ_SIZE };
+    // A list is read by its entries, one per tier, so its limit counts entries.
+    const limit = source.kind === 'list' ? MAX_FILTERED_ENTRIES : MAX_FILTERED_VARIANTS;
+    for (let skip = 0; ; skip += FILTER_READ_SIZE) {
+        const options = { skip, take: FILTER_READ_SIZE };
         let total: number;
         if (source.kind === 'products') {
             const productsFilter = { productId: { in: source.ids } };
@@ -196,14 +198,14 @@ async function sourceVariantIds({
             storeReadinessMissingPrices.items.forEach(item => ids.add(item.id));
             total = storeReadinessMissingPrices.totalItems;
         }
-        if (ids.size > MAX_FILTERED_VARIANTS || (source.kind !== 'list' && total > MAX_FILTERED_VARIANTS)) {
+        // The checks end the loop: `total` is at most `limit`, and each read moves on by one page.
+        if (total > limit || ids.size > MAX_FILTERED_VARIANTS) {
             return undefined;
         }
-        if (options.skip + FILTER_READ_SIZE >= total) {
+        if (skip + FILTER_READ_SIZE >= total) {
             return [...ids];
         }
     }
-    return undefined;
 }
 
 /**

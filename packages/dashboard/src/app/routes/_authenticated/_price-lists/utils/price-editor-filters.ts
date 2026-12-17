@@ -16,7 +16,13 @@ import {
  */
 export const MAX_FILTERED_VARIANTS = 500;
 
-/** The variants per read while a filter reads a whole source. */
+/**
+ * The most entries a filter reads of a price list. A list is read by its entries, one per tier,
+ * so a list of `MAX_FILTERED_VARIANTS` variants with several tiers each still fits.
+ */
+export const MAX_FILTERED_ENTRIES = 5000;
+
+/** The variants, or price list entries, per read while a filter reads a whole source. */
 export const FILTER_READ_SIZE = 100;
 
 /** The filters that read the stored prices of every row. */

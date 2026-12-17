@@ -24,6 +24,11 @@ import {
 } from '../components/price-editor/price-editor.graphql.js';
 import { priceListDetailDocument, priceListListDocument } from '../price-lists.graphql.js';
 import { columnCells, columnReach } from '../utils/price-editor-cells.js';
+import {
+    FILTER_READ_SIZE,
+    MAX_FILTERED_ENTRIES,
+    MAX_FILTERED_VARIANTS,
+} from '../utils/price-editor-filters.js';
 import type { PriceEditorSource } from '../utils/price-editor-search.js';
 import { rowKey } from '../utils/price-editor-tiers.js';
 
@@ -75,11 +80,28 @@ function entry(priceListId: string, price: number) {
 const catalog = [
     {
         id: 'v1',
+        productId: 'p1',
         total: undefined as number | undefined,
         entries: [entry('base', 1000), entry('contract', 900)],
     },
-    { id: 'v2', total: undefined as number | undefined, entries: [entry('base', 2000)] },
+    { id: 'v2', productId: 'p2', total: undefined as number | undefined, entries: [entry('base', 2000)] },
 ];
+
+/** The entries of a price list, one per tier of each variant, as the API pages them. */
+function listEntries(variantIds: string[], tiers = 1) {
+    const all = variantIds.flatMap(variantId =>
+        Array.from({ length: tiers }, (_, tier) => ({
+            id: `${variantId}-${tier}`,
+            productVariantId: variantId,
+        })),
+    );
+    return ({ options }: Variables) => ({
+        priceListEntries: {
+            totalItems: all.length,
+            items: all.slice(options.skip, options.skip + options.take),
+        },
+    });
+}
 
 const stores = {
     totalItems: 1,
@@ -149,13 +171,23 @@ function serve(overrides: Map<unknown, (variables: Variables) => unknown> = new 
         [
             priceEditorVariantIdsDocument,
             ({ options }) => {
-                // A search of ids: the variants whose id, which is also their name and SKU, holds the term.
-                const [ids, search] = options.filter._and;
-                const term: string = search._or[0].name.contains;
-                const items = catalog
-                    .filter(variant => ids.id.in.includes(variant.id) && variant.id.includes(term))
+                // Variants by id or by product, with or without a search. A variant's id is also its
+                // name and SKU.
+                const parts: Variables[] = options.filter._and ?? [options.filter];
+                const scope = parts.find(part => !part._or) ?? {};
+                const term: string | undefined = parts.find(part => part._or)?._or[0].name.contains;
+                const found = catalog.filter(
+                    variant =>
+                        (scope.id
+                            ? scope.id.in.includes(variant.id)
+                            : scope.productId.in.includes(variant.productId)) &&
+                        (!term || variant.id.includes(term)),
+                );
+                const skip = options.skip ?? 0;
+                const items = found
+                    .slice(skip, skip + (options.take ?? found.length))
                     .map(variant => ({ id: variant.id }));
-                return { productVariants: { totalItems: items.length, items } };
+                return { productVariants: { totalItems: found.length, items } };
             },
         ],
         [priceEditorStoresDocument, () => ({ stores })],
@@ -219,6 +251,7 @@ describe('usePriceEditorData()', () => {
         query.mockReset();
         hasPermissions.mockReset().mockReturnValue(true);
         catalog[0].total = undefined;
+        catalog[0].entries = [entry('base', 1000), entry('contract', 900)];
         catalog[1].entries = [entry('base', 2000)];
     });
 
@@ -402,7 +435,7 @@ describe('usePriceEditorData()', () => {
                     priceEditorListVariantsDocument,
                     () => ({
                         priceListEntries: {
-                            totalItems: 5000,
+                            totalItems: MAX_FILTERED_ENTRIES + 1,
                             items: [
                                 { id: 'e1', productVariantId: 'v2' },
                                 { id: 'e2', productVariantId: 'v1' },
@@ -417,16 +450,83 @@ describe('usePriceEditorData()', () => {
         await vi.waitFor(() => expect(result.variants.map(variant => variant.id)).toEqual(['v2']));
 
         // The total and the pages stay those of the list's entries
-        expect(result.totalItems).toBe(5000);
+        expect(result.totalItems).toBe(MAX_FILTERED_ENTRIES + 1);
         expect(result.pagesByEntry).toBe(true);
+        // One read of the entries says the list is over the limit: the next is the page on screen
+        expect(calls(priceEditorListVariantsDocument)).toHaveLength(2);
+    });
+
+    // OSS-2003 — a list is read by its entries, so tiers do not cut a list of fewer variants short
+    it('reads every entry of a list with several tiers per variant', async () => {
+        catalog[1].entries = [];
+        const others = Array.from({ length: 398 }, (_, index) => `x${index}`);
+        serve(new Map([[priceEditorListVariantsDocument, listEntries(['v1', 'v2', ...others], 3)]]));
+        await render({ kind: 'list', id: 'contract' }, ['base'], { filter: 'missing' });
+        await vi.waitFor(() => expect(result.variants.map(variant => variant.id)).toEqual(['v2']));
+
+        expect(result.filtersPage).toBe(false);
+        // 400 variants with 3 tiers each are 1,200 entries: 12 reads of 100, besides the page on screen
+        const reads = calls(priceEditorListVariantsDocument)
+            .filter(([, variables]) => variables.options.take === FILTER_READ_SIZE)
+            .map(([, variables]) => variables.options.skip);
+        expect(reads).toEqual(Array.from({ length: 12 }, (_, index) => index * FILTER_READ_SIZE));
+    });
+
+    it('filters the page on screen when a list has more variants than a filter reads', async () => {
+        catalog[1].entries = [];
+        const others = Array.from({ length: MAX_FILTERED_VARIANTS - 1 }, (_, index) => `x${index}`);
+        serve(new Map([[priceEditorListVariantsDocument, listEntries(['v1', 'v2', ...others])]]));
+        await render({ kind: 'list', id: 'contract' }, ['base'], { filter: 'missing' });
+        await vi.waitFor(() => expect(result.filtersPage).toBe(true));
+
+        // The read stops at the variant over the limit
+        const reads = calls(priceEditorListVariantsDocument).filter(
+            ([, variables]) => variables.options.take === FILTER_READ_SIZE,
+        );
+        expect(reads).toHaveLength(Math.ceil((MAX_FILTERED_VARIANTS + 1) / FILTER_READ_SIZE));
     });
 
     // OSS-2003 — the search of selected variants keeps their order
     it('searches the selected variants by name or SKU', async () => {
         serve();
+        await render({ kind: 'variants', ids: ['v2', 'v1'] }, ['base'], { q: 'v' });
+        await vi.waitFor(() => expect(result.variants.map(variant => variant.id)).toEqual(['v2', 'v1']));
+        expect(result.totalItems).toBe(2);
+
         await render({ kind: 'variants', ids: ['v2', 'v1'] }, ['base'], { q: '1' });
         await vi.waitFor(() => expect(result.variants.map(variant => variant.id)).toEqual(['v1']));
-        expect(result.totalItems).toBe(1);
+    });
+
+    // OSS-2003 — Missing and Overrides read every variant of the selected products
+    it('filters the stored prices of selected products', async () => {
+        catalog[1].entries = [];
+        serve();
+        await render({ kind: 'products', ids: ['p1', 'p2'] }, ['base'], { filter: 'missing' });
+        await vi.waitFor(() => expect(result.variants.map(variant => variant.id)).toEqual(['v2']));
+        const [ids] = calls(priceEditorVariantIdsDocument);
+        expect(ids[1].options.filter).toEqual({ productId: { in: ['p1', 'p2'] } });
+
+        // v1 has a base price where the shared default has one too
+        catalog[0].entries = [entry('base', 1000), entry('shared', 1100)];
+        await render({ kind: 'products', ids: ['p1', 'p2'] }, ['base'], { filter: 'overrides' });
+        await vi.waitFor(() => expect(result.variants.map(variant => variant.id)).toEqual(['v1']));
+        expect(result.filtersPage).toBe(false);
+    });
+
+    // OSS-2003 — a filter of stored prices and a search narrow the rows together
+    it('combines a filter of stored prices with a search', async () => {
+        catalog[0].entries = [];
+        catalog[1].entries = [];
+        serve();
+        await render({ kind: 'products', ids: ['p1', 'p2'] }, ['base'], { filter: 'missing' });
+        await vi.waitFor(() => expect(result.variants.map(variant => variant.id)).toEqual(['v1', 'v2']));
+
+        await render({ kind: 'products', ids: ['p1', 'p2'] }, ['base'], { filter: 'missing', q: '2' });
+        await vi.waitFor(() => expect(result.variants.map(variant => variant.id)).toEqual(['v2']));
+        const [searchedIds] = calls(priceEditorVariantIdsDocument).slice(-1);
+        expect(searchedIds[1].options.filter._and[1]).toEqual({
+            _or: [{ name: { contains: '2' } }, { sku: { contains: '2' } }],
+        });
     });
 
     it('searches selected products on the server, page by page', async () => {
