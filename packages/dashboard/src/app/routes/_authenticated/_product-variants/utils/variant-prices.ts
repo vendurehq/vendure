@@ -9,7 +9,7 @@ import type {
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
 import {
     canEditPriceList,
-    GLOBAL_DEFAULT_CODE_PREFIX,
+    sharedDefaultCode,
     priceListFieldRules,
     type PriceListOwner,
 } from '../../_price-lists/utils/price-list-input.js';
@@ -58,9 +58,7 @@ export function rebaseDraft(draft: PriceRow, read: PriceRow | undefined, stored:
 
 export function isSharedDefault(list: VariantPriceList) {
     return (
-        !list.isBase &&
-        list.owner?.kind === 'GLOBAL' &&
-        list.code === GLOBAL_DEFAULT_CODE_PREFIX + list.currencyCode.toLowerCase()
+        !list.isBase && list.owner?.kind === 'GLOBAL' && list.code === sharedDefaultCode(list.currencyCode)
     );
 }
 
