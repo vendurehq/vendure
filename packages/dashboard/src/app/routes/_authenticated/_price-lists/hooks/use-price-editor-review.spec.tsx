@@ -1,0 +1,246 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const query = vi.hoisted(() => vi.fn());
+
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { query } }));
+
+import { marketPriceChannelsDocument } from '../../_product-variants/components/market-price/market-price.graphql.js';
+import { priceEditorPreviewDocument } from '../components/price-editor/price-editor.graphql.js';
+import type { EditorStores } from '../utils/price-editor-cells.js';
+import { cellKey, type Draft } from '../utils/price-editor-drafts.js';
+import type { PreviewInput, PreviewResult } from '../utils/price-editor-review.js';
+
+import { usePriceEditorReview } from './use-price-editor-review.js';
+import type { VariantPriceList } from './use-variant-price-lists.js';
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+type Review = ReturnType<typeof usePriceEditorReview>;
+
+const list: VariantPriceList = {
+    id: 'eur-base',
+    name: 'EUR base',
+    code: 'eur-base',
+    currencyCode: 'EUR',
+    createdAt: '',
+    updatedAt: '',
+    owner: { kind: 'GLOBAL', storeId: null, sellerId: null },
+    isBase: true,
+    marketIds: [],
+    priority: 0,
+    pricesIncludeTax: null,
+    targets: [{ type: 'public', targetId: null }],
+    enabled: true,
+    validFrom: null,
+    validUntil: null,
+    percentageAdjustment: null,
+};
+const stores: EditorStores = {
+    totalItems: 2,
+    items: [
+        {
+            id: 'eu',
+            code: 'eu',
+            markets: {
+                totalItems: 1,
+                items: [{ id: 'de', code: 'DE', currencyCode: 'EUR', pricesIncludeTax: true }],
+            },
+        },
+        {
+            id: 'b2b',
+            code: 'b2b',
+            markets: {
+                totalItems: 1,
+                items: [{ id: 'b2b-de', code: 'B2B-DE', currencyCode: 'EUR', pricesIncludeTax: false }],
+            },
+        },
+    ],
+};
+const drafts: Draft[] = [
+    {
+        key: cellKey(list.id, 'v1'),
+        list,
+        variant: { id: 'v1', name: 'Jacket / S', storeIds: ['eu', 'b2b'] },
+        minQuantity: 1,
+        read: undefined,
+        change: { kind: 'set', type: 'FIXED_PRICE', value: '120' },
+    },
+];
+const forbidden = () => Object.assign(new Error('Forbidden'), { extensions: { code: 'FORBIDDEN' } });
+
+function priced(price: number): PreviewResult {
+    return {
+        status: 'PRICED',
+        isPurchasable: true,
+        reason: null,
+        source: 'PRICE_LIST_ENTRY',
+        priceListId: list.id,
+        minQuantity: 1,
+        amount: price,
+        pricesIncludeTax: true,
+        price,
+        taxStatus: 'UNKNOWN',
+        taxCountryCode: null,
+        includedTaxRate: null,
+        applicableTaxRate: null,
+        estimatedPriceWithTax: null,
+    };
+}
+
+/** Answers the channel reads and the previews, with `fail` deciding which of them fail. */
+function answer(fail: {
+    channels?: (storeId: string) => Error | undefined;
+    preview?: () => Error | undefined;
+}) {
+    query.mockImplementation(
+        async (document: unknown, variables: { storeId?: string; input?: PreviewInput }) => {
+            if (document === marketPriceChannelsDocument) {
+                const error = fail.channels?.(variables.storeId!);
+                if (error) throw error;
+                return {
+                    salesChannels: {
+                        items: [
+                            {
+                                id: `${variables.storeId}-web`,
+                                code: 'web',
+                                defaultMarket: null,
+                                allowedMarkets: [],
+                            },
+                        ],
+                    },
+                };
+            }
+            if (document === priceEditorPreviewDocument) {
+                const error = fail.preview?.();
+                if (error) throw error;
+                return {
+                    previewBuyerPrices: variables.input!.selections.map(selection => ({
+                        productVariantId: selection.productVariantId,
+                        storeId: selection.storeId,
+                        marketId: selection.marketId,
+                        quantity: selection.quantity,
+                        currencyCode: 'EUR',
+                        current: priced(10000),
+                        proposed: priced(12000),
+                    })),
+                };
+            }
+            throw new Error('An unexpected query');
+        },
+    );
+}
+
+describe('usePriceEditorReview()', () => {
+    let root: ReturnType<typeof createRoot>;
+    let queryClient: QueryClient;
+    let result: Review;
+
+    function Harness({ open }: Readonly<{ open: boolean }>) {
+        result = usePriceEditorReview({ open, drafts, stores, global: true, precision: 2, headers: {} });
+        return null;
+    }
+
+    async function render(open = true) {
+        await act(async () => {
+            root.render(
+                <QueryClientProvider client={queryClient}>
+                    <Harness open={open} />
+                </QueryClientProvider>,
+            );
+        });
+    }
+
+    async function settle() {
+        for (let attempt = 0; attempt < 20 && !result.settled; attempt++) {
+            await act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+        }
+    }
+
+    beforeEach(() => {
+        root = createRoot(document.createElement('div'));
+        queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        query.mockReset();
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        queryClient.clear();
+    });
+
+    it('reads nothing while the review is closed', async () => {
+        answer({});
+        await render(false);
+
+        expect(query).not.toHaveBeenCalled();
+        expect(result.settled).toBe(false);
+    });
+
+    it("previews each reached Market in its Store's sales channel, one request per Store", async () => {
+        answer({});
+        await render();
+        await settle();
+
+        const previews = query.mock.calls.filter(([document]) => document === priceEditorPreviewDocument);
+        expect(previews.map(([, variables]) => variables.input.selections[0].salesChannelId).sort()).toEqual([
+            'b2b-web',
+            'eu-web',
+        ]);
+        expect(previews[0][1].input.upserts).toEqual([
+            {
+                priceListId: 'eur-base',
+                entry: { productVariantId: 'v1', minQuantity: 1, type: 'FIXED_PRICE', price: 12000 },
+            },
+        ]);
+        expect(result.rows.map(row => [row.marketId, row.result?.proposed?.price])).toEqual([
+            ['de', 12000],
+            ['b2b-de', 12000],
+        ]);
+        expect(result.counts).toEqual({ checked: 2, markets: 2, otherListWins: 0 });
+        expect(result.retry).toBeUndefined();
+    });
+
+    it("leaves a Store whose sales channels the role can't read unchecked, without retrying it", async () => {
+        answer({ channels: storeId => (storeId === 'b2b' ? forbidden() : undefined) });
+        await render();
+        await settle();
+
+        expect(result.settled).toBe(true);
+        expect(result.rows.map(row => [row.storeId, row.notChecked])).toEqual([
+            ['eu', undefined],
+            ['b2b', 'forbidden'],
+        ]);
+        const previews = query.mock.calls.filter(([document]) => document === priceEditorPreviewDocument);
+        expect(previews.map(([, variables]) => variables.input.selections[0].storeId)).toEqual(['eu']);
+        expect(result.retry).toBeUndefined();
+    });
+
+    it('says when a preview fails, and checks again on retry', async () => {
+        let failing = true;
+        answer({ preview: () => (failing ? new Error('Failed to fetch') : undefined) });
+        await render();
+        await settle();
+
+        expect(result.settled).toBe(true);
+        expect(result.rows.every(row => row.notChecked === 'error')).toBe(true);
+        expect(result.retry).toBeDefined();
+
+        failing = false;
+        await act(async () => {
+            result.retry!();
+        });
+        await settle();
+        for (let attempt = 0; attempt < 20 && result.rows.some(row => !row.result); attempt++) {
+            await act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+        }
+
+        expect(result.rows.every(row => row.result)).toBe(true);
+        expect(result.retry).toBeUndefined();
+    });
+});
