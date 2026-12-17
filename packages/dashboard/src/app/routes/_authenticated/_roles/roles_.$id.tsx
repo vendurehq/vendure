@@ -103,8 +103,8 @@ function RoleDetailPage() {
         },
     });
 
-    // A new Role is owned by the active scope, or the owner a global admin picks; an existing
-    // one keeps its owner
+    // A new Role gets the owner picked on the page (see `useNewRoleOwner`); an existing one keeps
+    // its owner
     const owner: RoleScope | undefined = creatingNewEntity ? newOwner.owner : entity?.owner;
     const ownerKind = owner?.kind ?? 'GLOBAL';
 
@@ -151,6 +151,9 @@ function RoleDetailPage() {
                                 owner={newOwner.owner}
                                 onKindChange={newOwner.setOwnerKind}
                                 onChange={newOwner.setOwner}
+                                kinds={newOwner.kinds}
+                                storeIds={newOwner.storeIds}
+                                sellerIds={newOwner.sellerIds}
                             />
                         </div>
                     )}
