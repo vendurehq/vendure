@@ -1,6 +1,9 @@
 import { type Page, expect, test } from '@playwright/test';
 
-import { LS_KEY_SHIPPING_TEST_ADDRESS, LS_KEY_SHIPPING_TEST_ORDER } from '../../../src/lib/storage-keys.js';
+import {
+    getShippingTestOrderStorageKey,
+    LS_KEY_SHIPPING_TEST_ADDRESS,
+} from '../../../src/lib/storage-keys.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
@@ -185,12 +188,20 @@ test.describe("Shipping method test in the method's Store", () => {
     const methodName = `E2E Store Shipping ${suffix}`;
     let fixtures: ScopeFixtures;
     let storeId: string;
+    let defaultMarketCode: string;
     let variantId: string;
     let methodId: string;
 
     test.beforeAll(async ({ browser }) => {
         fixtures = await ScopeFixtures.open(browser);
         storeId = await fixtures.createStore(storeCode);
+        const { store } = await fixtures.gql(
+            `query ($id: ID!) { store(id: $id) { defaultMarket { code } } }`,
+            {
+                id: storeId,
+            },
+        );
+        defaultMarketCode = store.defaultMarket.code;
         ({ variantId } = await fixtures.createProduct(`E2E Shipping Test Product ${suffix}`, {
             salesChannelToken: storeCode,
         }));
@@ -239,7 +250,7 @@ test.describe("Shipping method test in the method's Store", () => {
     }) => {
         await withOwnSession(browser, async page => {
             await startInDefaultStore(page, browser);
-            // A saved address, and a test order of a product the Store sells
+            // A saved address, and a test order of a product the Store sells, in its default Market
             await page.addInitScript(
                 ({ addressKey, address, orderKey, lines }) => {
                     localStorage.setItem(addressKey, JSON.stringify(address));
@@ -255,7 +266,7 @@ test.describe("Shipping method test in the method's Store", () => {
                         postalCode: '10115',
                         countryCode: 'DE',
                     },
-                    orderKey: `${LS_KEY_SHIPPING_TEST_ORDER}:${storeId}:`,
+                    orderKey: getShippingTestOrderStorageKey({ storeId, marketCode: defaultMarketCode }),
                     lines: [
                         {
                             id: variantId,
@@ -267,7 +278,8 @@ test.describe("Shipping method test in the method's Store", () => {
                     ],
                 },
             );
-            await page.goto(`/shipping-methods/${methodId}?store=${storeId}`);
+            // The page works in All Stores, so the test starts in the method's Store because it owns it
+            await page.goto(`/shipping-methods/${methodId}?store=all`);
             await expect(page.getByTestId('page-heading')).toHaveText(methodName, { timeout: 10_000 });
             await page.getByRole('button', { name: 'Test' }).click();
 

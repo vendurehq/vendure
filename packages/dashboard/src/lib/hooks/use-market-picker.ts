@@ -1,4 +1,5 @@
 import { storeMarketsDocument } from '@/vdb/graphql/scope.graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useQuery } from '@tanstack/react-query';
@@ -22,9 +23,10 @@ export function useMarketPicker() {
     const { scope, market, setMarket } = useScope();
     // The page's Store can be one the Dashboard's scope can't read
     const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
     const storeId = scope?.storeId;
     const { data } = useQuery({
-        queryKey: ['storeMarkets', storeId],
+        queryKey: ['storeMarkets', storeId, localQueryKey],
         queryFn: () =>
             scopedApi.query(storeMarketsDocument, {
                 id: storeId as string,

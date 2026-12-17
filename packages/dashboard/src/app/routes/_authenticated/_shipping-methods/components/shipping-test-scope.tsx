@@ -1,7 +1,9 @@
 import { MarketPicker } from '@/vdb/components/layout/market-picker.js';
 import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
+import { useMarketPicker } from '@/vdb/hooks/use-market-picker.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { DashboardScope, getScopeKey } from '@/vdb/utils/scope.js';
+import { DashboardScope } from '@/vdb/utils/scope.js';
 import { ReactNode, useState } from 'react';
 
 import { StorePicker } from '../../../../common/settings-store/store-picker.js';
@@ -48,18 +50,49 @@ export function ShippingTestScope({
     const canPickStore = coverage.global || coverage.storeIds.length > 1;
     return (
         <LocalScopeProvider scope={testScope} onScopeChange={setPicked}>
-            <div className="flex flex-wrap items-center gap-2 px-4" data-testid="shipping-test-scope">
-                {canPickStore && (
-                    <StorePicker
-                        value={testScope?.storeId}
-                        onChange={storeId => setPicked({ kind: 'STORE', storeId })}
-                    />
-                )}
-                <div className="w-48">
-                    <MarketPicker />
-                </div>
-            </div>
-            <div key={getScopeKey(testScope)}>{children}</div>
+            <ShippingTestPanel
+                storePicker={
+                    canPickStore ? (
+                        <StorePicker
+                            value={testScope?.storeId}
+                            onChange={storeId => setPicked({ kind: 'STORE', storeId })}
+                        />
+                    ) : undefined
+                }
+            >
+                {children}
+            </ShippingTestPanel>
         </LocalScopeProvider>
+    );
+}
+
+/**
+ * The pickers, when there is one to show, and the test. The test mounts once the Store and Market
+ * are known, and again when they change: its test order is kept per Store and Market.
+ */
+function ShippingTestPanel({
+    storePicker,
+    children,
+}: Readonly<{ storePicker: ReactNode | undefined; children: ReactNode }>) {
+    const { store, market, isLoading } = useScope();
+    const { isVisible: showsMarketPicker } = useMarketPicker();
+    return (
+        <>
+            {(storePicker || showsMarketPicker) && (
+                <div className="flex flex-wrap items-center gap-2 px-4" data-testid="shipping-test-scope">
+                    {storePicker}
+                    {showsMarketPicker && (
+                        <div className="w-48">
+                            <MarketPicker />
+                        </div>
+                    )}
+                </div>
+            )}
+            {isLoading ? (
+                <Skeleton className="mx-4 h-24" />
+            ) : (
+                <div key={`${store?.id ?? ''}:${market?.code ?? ''}`}>{children}</div>
+            )}
+        </>
     );
 }

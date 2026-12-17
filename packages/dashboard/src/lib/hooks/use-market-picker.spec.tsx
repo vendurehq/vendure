@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
     query: vi.fn(),
     // The page's scope, as useLocalScope returns it inside a LocalScopeProvider
-    localScope: undefined as { requestHeaders: Record<string, string> } | undefined,
+    localScope: undefined as { requestHeaders: Record<string, string>; queryKey: unknown } | undefined,
 }));
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: mocks.query }, WITHOUT_SCOPE_HEADERS: {} }));
@@ -24,15 +24,21 @@ async function renderMarketPicker() {
         useMarketPicker();
         return null;
     }
+    const queryClient = new QueryClient();
     const root = createRoot(document.createElement('div'));
     await act(async () =>
         root.render(
-            <QueryClientProvider client={new QueryClient()}>
+            <QueryClientProvider client={queryClient}>
                 <Probe />
             </QueryClientProvider>,
         ),
     );
+    const queryKeys = queryClient
+        .getQueryCache()
+        .getAll()
+        .map(query => query.queryKey);
     act(() => root.unmount());
+    return { queryKeys };
 }
 
 // OSS-2005 — a page can work in a Store the Dashboard's scope can't read, such as the Store of a
@@ -45,16 +51,19 @@ describe('useMarketPicker()', () => {
     });
 
     it("lists the Markets in the Dashboard's scope outside a LocalScopeProvider, as before", async () => {
-        await renderMarketPicker();
+        const { queryKeys } = await renderMarketPicker();
 
         expect(mocks.query).toHaveBeenCalledTimes(1);
         expect(mocks.query.mock.calls[0]).toHaveLength(2);
+        expect(queryKeys).toEqual([['storeMarkets', '3', undefined]]);
     });
 
     it("lists the Markets in the page's scope inside a LocalScopeProvider", async () => {
-        mocks.localScope = { requestHeaders: { 'vendure-store': '3' } };
-        await renderMarketPicker();
+        mocks.localScope = { requestHeaders: { 'vendure-store': '3' }, queryKey: 'local-scope:STORE:3' };
+        const { queryKeys } = await renderMarketPicker();
 
         expect(mocks.query.mock.calls[0][2]).toEqual({ 'vendure-store': '3' });
+        // The page's key keeps its Markets apart from those the Dashboard's scope reads
+        expect(queryKeys).toEqual([['storeMarkets', '3', 'local-scope:STORE:3']]);
     });
 });
