@@ -228,8 +228,8 @@ test.describe('price lists', () => {
         await expect(row).toHaveCount(1);
         // The list's only entry starts at quantity 10
         await expect(row.getByRole('gridcell').nth(0)).toContainText('Not set');
-        // The Store has no USD price of its own, so buyers get the shared default
-        await expect(row.getByRole('gridcell').nth(1)).toHaveAttribute('data-cell-kind', 'inherited');
+        // The Store's USD base list holds a price of its own
+        await expect(row.getByRole('gridcell').nth(1)).toHaveAttribute('data-cell-kind', 'price');
     });
 
     test('duplicates the list in another currency', async ({ page }) => {

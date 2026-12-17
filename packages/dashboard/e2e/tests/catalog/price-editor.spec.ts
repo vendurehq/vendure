@@ -165,6 +165,8 @@ test.describe('price editor', () => {
         const picker = page.getByRole('combobox', { name: 'Price lists in the columns' });
         await picker.fill('E2E editor contract');
         await page.getByRole('option', { name: `E2E editor contract ${suffix}` }).click();
+        // The open picker hides the rest of the page from assistive technology
+        await page.keyboard.press('Escape');
         await expect(grid(page).getByRole('columnheader')).toHaveCount(3);
         await expect(page).toHaveURL(new RegExp(`lists=${eurBaseId}(%2C|,)${contractId}`));
         await page.reload();
