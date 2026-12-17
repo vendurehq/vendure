@@ -271,4 +271,28 @@ describe('Store Market and channel settings', () => {
         expect(screen.getByText('Could not check price coverage')).toBeTruthy();
         expect(screen.queryByText(/No missing prices/)).toBeNull();
     });
+
+    // OSS-2002 — a price gap opens the exact variants that miss the Market's price, and leads back here
+    it("links a Market's price gap to its variants when the person may read the catalog", async () => {
+        query.mockResolvedValue({
+            store,
+            markets: { items: [market], totalItems: 1 },
+            salesChannels: { items: [], totalItems: 0 },
+        });
+        await render();
+        const message = '2 variants in the AT Market have no EUR price.';
+        const gap = { code: 'store.market.missing-prices', message, missingPrices: { marketId: at.id } };
+        query.mockResolvedValue({ storeReadiness: { findings: [gap] } });
+        await act(async () => screen.getByRole('button', { name: 'Check for missing prices' }).click());
+        await flush();
+        expect(screen.getByText(message)).toBeTruthy();
+        expect(screen.queryByRole('link', { name: 'Show variants' })).toBeNull();
+
+        permissions.add('ReadProduct');
+        await render();
+        await act(async () => screen.getByRole('button', { name: 'Check for missing prices' }).click());
+        await flush();
+        const link = screen.getByRole('link', { name: 'Show variants' });
+        expect(link.getAttribute('href')).toBe('/markets/2/missing-prices?from=store');
+    });
 });

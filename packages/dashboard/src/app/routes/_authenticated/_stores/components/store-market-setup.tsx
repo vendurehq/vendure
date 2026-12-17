@@ -13,6 +13,7 @@ import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { ChevronDown, Globe, LockKeyhole, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { missingPricesLink } from '../../_markets/utils/missing-prices.js';
 import { storeReadinessDocument } from '../../components/setup-checklist.js';
 import type { useStoreMarkets, useStoreSalesChannels } from '../hooks/use-store-settings-lists.js';
 
@@ -114,7 +115,7 @@ export function ReturnToVariant({ variantId }: Readonly<{ variantId?: string }>)
 }
 
 // A readiness check also simulates orders. Run it on request for this Store only.
-// The server names the Market in its message but supplies no Market id to join on.
+// A price gap of a Market links to the exact variants that miss its price.
 export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
     const { hasPermissions } = usePermissions();
     const { scope } = useScope();
@@ -172,8 +173,25 @@ export function StorePriceCoverage({ storeId }: Readonly<{ storeId: string }>) {
                                     {/* The server writes these messages in English. In a right-to-left UI,
                                         `auto` keeps their punctuation and numbers in place. */}
                                     {storeGaps.map(finding => (
-                                        <p key={finding.message} dir="auto">
-                                            {finding.message}
+                                        <p key={finding.message}>
+                                            <span dir="auto">{finding.message}</span>
+                                            {finding.missingPrices && (
+                                                <PermissionGuard requires={['ReadCatalog', 'ReadProduct']}>
+                                                    {' '}
+                                                    <TextLink
+                                                        render={
+                                                            <Link
+                                                                {...missingPricesLink(
+                                                                    finding.missingPrices.marketId,
+                                                                    'store',
+                                                                )}
+                                                            />
+                                                        }
+                                                    >
+                                                        <Trans>Show variants</Trans>
+                                                    </TextLink>
+                                                </PermissionGuard>
+                                            )}
                                         </p>
                                     ))}
                                 </div>

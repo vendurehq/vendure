@@ -1,12 +1,19 @@
-import { setupI18n } from '@lingui/core';
+import { i18n as globalI18n, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+    createMemoryHistory,
+    createRootRoute,
+    createRouter,
+    RouterContextProvider,
+} from '@tanstack/react-router';
 import { act, createElement, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
     readableFindingMessage,
+    SetupChecklist,
     type SetupChecklistState,
     useLateFindingsToast,
     useSetupChecklist,
@@ -255,6 +262,74 @@ describe('useSetupChecklist', () => {
         expect(state).toMatchObject({ isWaiting: false, visible: false, report: undefined });
         await settle(() => answer(withFindings));
         expect(state).toMatchObject({ visible: true, isLate: true, storeId: '2' });
+    });
+});
+
+// OSS-2002 — a price gap opens the exact variants that miss the Market's price, and leads back to setup
+describe('SetupChecklist', () => {
+    const gap = {
+        code: 'store.market.missing-prices',
+        severity: 'WARNING',
+        message: '2 variants in the CH Market have no CHF price.',
+        dashboardUrl: '/products',
+        missingPrices: { marketId: '5' },
+    };
+    const noMarket = {
+        code: 'store.no-market',
+        severity: 'ERROR',
+        message: 'Store one has no Market.',
+        dashboardUrl: '/markets',
+        missingPrices: null,
+    };
+
+    beforeEach(() => {
+        mocks.canRead = true;
+    });
+
+    async function renderedLinks() {
+        // The count labels use the `plural` macro, which reads the global instance
+        const i18n = globalI18n;
+        i18n.loadAndActivate({ locale: 'en', messages: {} });
+        const state: SetupChecklistState = {
+            visible: true,
+            isWaiting: false,
+            isLate: false,
+            report: { ready: false, findings: [gap, noMarket] },
+            isPending: false,
+            isError: false,
+            storeId: '1',
+            storeCode: 'one',
+        };
+        const router = createRouter({
+            routeTree: createRootRoute(),
+            history: createMemoryHistory({ initialEntries: ['/'] }),
+        });
+        await router.load();
+        const container = document.body.appendChild(document.createElement('div'));
+        const root = createRoot(container);
+        await act(async () =>
+            root.render(
+                createElement(
+                    RouterContextProvider,
+                    { router },
+                    createElement(I18nProvider, { i18n }, createElement(SetupChecklist, { state })),
+                ),
+            ),
+        );
+        const hrefs = Array.from(container.querySelectorAll('a')).map(link => link.getAttribute('href'));
+        await act(async () => root.unmount());
+        container.remove();
+        return hrefs;
+    }
+
+    it("links a Market's price gap to its variants, and other findings to their page", async () => {
+        expect(await renderedLinks()).toEqual(['/markets', '/markets/5/missing-prices?from=setup']);
+    });
+
+    // The page needs catalog access too, as the Store view's link does
+    it('shows no variants link to an administrator without catalog access', async () => {
+        mocks.canRead = false;
+        expect(await renderedLinks()).toEqual(['/markets']);
     });
 });
 

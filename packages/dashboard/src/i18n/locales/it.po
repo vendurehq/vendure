@@ -317,6 +317,8 @@ msgstr "Aggiungi altri ({0} selezionati)"
 #~ msgid "View values"
 #~ msgstr "Visualizza valori"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
 msgstr "Prezzi mancanti"
@@ -1142,6 +1144,10 @@ msgstr ""
 msgid "Shipping address unset for order"
 msgstr "Indirizzo di spedizione rimosso per l'ordine"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No missing prices"
+msgstr "Nessun prezzo mancante"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Create {enabledCount} variants"
@@ -1335,10 +1341,6 @@ msgstr ""
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "Aggiungi prodotti e completa l'indirizzo di spedizione per eseguire il test."
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
-#~ msgstr "Il mercato esclude la variante o il suo prodotto. <0>Apra il mercato</0> per venderla lì."
-
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
 msgstr "Seleziona amministratori"
@@ -1401,6 +1403,7 @@ msgstr "Rimuovi formattazione"
 msgid "Order draft is ready to be completed"
 msgstr "La bozza dell'ordine è pronta per essere completata"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1444,6 +1447,10 @@ msgstr "Nuovo valore attributo"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Choose the shared marker color used for this channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "It takes the settings and the catalog of this Market's Store. Ask a Store administrator for access."
+msgstr "Servono le impostazioni e il catalogo del negozio di questo mercato. Chieda l’accesso a un amministratore del negozio."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Successfully updated channel"
@@ -1952,6 +1959,12 @@ msgstr "L'attività pianificata sarà eseguita"
 msgid "New stock location"
 msgstr "Nuova ubicazione magazzino"
 
+#. placeholder {0}: result.marketCode
+#. placeholder {1}: result.currencyCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Every variant this Store sells in {0} has a {1} price."
+msgstr "Ogni variante che questo negozio vende in {0} ha un prezzo in {1}."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Track)"
 msgstr ""
@@ -2027,10 +2040,6 @@ msgstr "Questo mese"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
 msgstr "Annulla"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "A buyer visibility rule hides the variant from guests."
-#~ msgstr "Una regola di visibilità per gli acquirenti nasconde la variante agli ospiti."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -3068,6 +3077,10 @@ msgstr "Seleziona calcolatore di spedizione"
 msgid "Sample Formatting"
 msgstr "Formattazione di esempio"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr "Verificato per un ospite nel canale di vendita {channelCode}. Una riga mostra un prezzo per l’acquirente solo quando la strategia di prezzo ne fornisce comunque uno, ad esempio un prezzo convertito. Non è un prezzo di catalogo."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
@@ -3559,6 +3572,10 @@ msgstr "Ultimi 30 giorni"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "Nessun valore attributo"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+msgstr "Nessun canale di vendita vende in questo mercato, quindi non ci sono prezzi per gli acquirenti da verificare."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4529,6 +4546,10 @@ msgstr ""
 msgid "Zone"
 msgstr "Zona"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Your role can't preview buyer prices, so a converted price would not show here."
+msgstr "Il suo ruolo non può visualizzare in anteprima i prezzi per gli acquirenti, quindi un prezzo convertito non comparirebbe qui."
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/i18n/common-strings.ts
@@ -5495,10 +5516,6 @@ msgstr "Vista globale rinominata con successo"
 #~ msgid "No tags selected"
 #~ msgstr "Nessun tag selezionato"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
-#~ msgstr "L’assortimento di questo canale di vendita non offre la variante. <0>Apra il canale di vendita</0>."
-
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6362,6 +6379,7 @@ msgstr ""
 msgid "Select a country"
 msgstr "Seleziona un paese"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -6444,6 +6462,10 @@ msgstr ""
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "Seleziona una valuta"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store"
+msgstr "Torna al negozio"
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Update the note content or visibility"
@@ -7228,10 +7250,6 @@ msgstr ""
 msgid "<0>Open the Market</0> to sell it there."
 msgstr "<0>Apra il mercato</0> per venderla lì."
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
-#~ msgstr "La variante o il suo prodotto è disattivato, oppure la variante non ha un prezzo in questo negozio. Controlli il <0>prodotto</0> e i <1>prezzi</1>."
-
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Aggiungi un prezzo in un'altra valuta"
@@ -7808,6 +7826,10 @@ msgstr ""
 msgid "Manage my views"
 msgstr "Gestisci le mie viste"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Loading variants…"
+msgstr "Caricamento delle varianti…"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
 msgstr "Totale ordine"
@@ -8072,10 +8094,6 @@ msgstr "Impossibile caricare i prezzi"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
 msgstr "Pagamento fallito"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
-#~ msgstr "Non c’è un prezzo in {currencyCode}, la valuta di questo mercato. <0>Aggiunga un prezzo</0>."
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -8401,6 +8419,14 @@ msgstr ""
 msgid "Successfully updated collection"
 msgstr "Collezione aggiornata con successo"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "You can't see these variants"
+msgstr "Non può vedere queste varianti"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not check the buyer prices"
+msgstr "Impossibile verificare i prezzi per gli acquirenti"
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
 msgstr "Metodo di pagamento aggiornato con successo"
@@ -8525,10 +8551,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "Nessun indirizzo di spedizione"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
-#~ msgstr "In questo mercato e canale di vendita non è possibile vendere scorte. <0>Controlli le scorte</0>."
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -8888,6 +8910,10 @@ msgstr "Non tracciare"
 #~ msgid "Remove {selectionLength} {entityType} from this channel?"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} excl. tax"
+msgstr "Gli acquirenti pagano {amount} tasse escluse"
+
 #. placeholder {0}: entry.data.fulfillmentId
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Fulfillment #{0} created"
@@ -8959,6 +8985,10 @@ msgstr "Scorta disponibile"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers get a price"
+msgstr "Gli acquirenti ottengono un prezzo"
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9204,6 +9234,10 @@ msgstr "Reimposta la password"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Password reset requested"
 msgstr "Richiesto reset password"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Show variants"
+msgstr "Mostra varianti"
 
 #~ msgid "Allocated payment amount must equal refund total"
 #~ msgstr "L'importo del pagamento allocato deve essere uguale al totale del rimborso"
@@ -9934,6 +9968,10 @@ msgstr "Sola lettura"
 msgid "Transition to selected state"
 msgstr "Transizione allo stato selezionato"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "{totalItems, plural, one {# variant has no {currencyCode} price for {marketCode}, so it can't be bought there. Open it to add its price.} other {# variants have no {currencyCode} price for {marketCode}, so they can't be bought there. Open a variant to add its price.}}"
+msgstr "{totalItems, plural, one {# variante non ha un prezzo in {currencyCode} per {marketCode}, quindi lì non si può acquistare. La apra per aggiungere il prezzo.} other {# varianti non hanno un prezzo in {currencyCode} per {marketCode}, quindi lì non si possono acquistare. Apra una variante per aggiungere il prezzo.}}"
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Entity information"
 msgstr ""
@@ -10193,6 +10231,10 @@ msgstr "Il valore duplicato \"{trimmed}\" esiste già"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Choose a Store to set its price."
 msgstr "Scelga un negozio per impostarne il prezzo."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not load the variants"
+msgstr "Impossibile caricare le varianti"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -10508,6 +10550,7 @@ msgstr "Aggiungi nuovo indirizzo"
 msgid "Successfully updated facet"
 msgstr "Attributo aggiornato con successo"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
@@ -10720,6 +10763,10 @@ msgstr "Subtotale"
 msgid "Postal Code (optional)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyer price unknown"
+msgstr "Prezzo per l’acquirente sconosciuto"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "è minore di"
@@ -10931,6 +10978,10 @@ msgstr "Paginazione"
 msgid "New Seller"
 msgstr "Nuovo venditore"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to store setup"
+msgstr "Torna alla configurazione del negozio"
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "Cerca categorie fiscali..."
@@ -11029,10 +11080,6 @@ msgstr "Chieda a un amministratore del negozio di verificare se mancano prezzi."
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Salvataggio in corso..."
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The price strategy gives a guest no price."
-#~ msgstr "La strategia dei prezzi non fornisce alcun prezzo a un ospite."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11266,6 +11313,12 @@ msgstr "Rimuovi gruppo di opzioni {name}"
 msgid "Minimum quantity"
 msgstr "Quantità minima"
 
+#. placeholder {0}: result.currencyCode
+#. placeholder {1}: result.marketCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Missing {0} prices in {1}"
+msgstr "Prezzi in {0} mancanti in {1}"
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
 msgstr "Intestazione 6"
@@ -11413,6 +11466,10 @@ msgstr ""
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} incl. tax"
+msgstr "Gli acquirenti pagano {amount} tasse incluse"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"

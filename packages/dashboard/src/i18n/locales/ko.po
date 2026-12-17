@@ -317,6 +317,8 @@ msgstr "더 추가 ({0}개 선택됨)"
 #~ msgid "View values"
 #~ msgstr "값 보기"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
 msgstr "가격 누락"
@@ -1133,6 +1135,10 @@ msgstr ""
 msgid "Shipping address unset for order"
 msgstr "주문의 배송 주소가 해제됨"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No missing prices"
+msgstr "누락된 가격 없음"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Create {enabledCount} variants"
@@ -1326,10 +1332,6 @@ msgstr ""
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "테스트를 실행하려면 상품을 추가하고 배송지 주소를 완성하세요."
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
-#~ msgstr "마켓이 이 변형 또는 해당 상품을 제외합니다. 그곳에서 판매하려면 <0>마켓을 여세요</0>."
-
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
 msgstr "관리자 선택"
@@ -1392,6 +1394,7 @@ msgstr ""
 msgid "Order draft is ready to be completed"
 msgstr "임시 저장 주문은 완료할 준비가 되었습니다"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1435,6 +1438,10 @@ msgstr "새 속성 값"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Choose the shared marker color used for this channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "It takes the settings and the catalog of this Market's Store. Ask a Store administrator for access."
+msgstr "이 마켓이 속한 스토어의 설정과 카탈로그에 대한 접근 권한이 필요합니다. 스토어 관리자에게 접근 권한을 요청하세요."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Successfully updated channel"
@@ -1946,6 +1953,12 @@ msgstr "예약된 작업이 실행됩니다"
 msgid "New stock location"
 msgstr "새 재고 위치"
 
+#. placeholder {0}: result.marketCode
+#. placeholder {1}: result.currencyCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Every variant this Store sells in {0} has a {1} price."
+msgstr "이 스토어가 {0}에서 판매하는 모든 변형에 {1} 가격이 있습니다."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Track)"
 msgstr ""
@@ -2021,10 +2034,6 @@ msgstr "이번 달"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
 msgstr "실행 취소"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "A buyer visibility rule hides the variant from guests."
-#~ msgstr "구매자 표시 규칙이 게스트에게 이 변형을 숨깁니다."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -3062,6 +3071,10 @@ msgstr "배송비 계산 방식 선택"
 msgid "Sample Formatting"
 msgstr "샘플 서식"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr "판매 채널 {channelCode}의 게스트 기준으로 확인했습니다. 가격 전략이 환산 가격 등 가격을 제공하는 경우에만 행에 구매자 가격이 표시됩니다. 카탈로그 가격이 아닙니다."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
@@ -3553,6 +3566,10 @@ msgstr "최근 30일"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "속성 값 없음"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+msgstr "이 마켓에서 판매하는 판매 채널이 없으므로 확인할 구매자 가격이 없습니다."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4515,6 +4532,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Zone"
 msgstr "지역"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Your role can't preview buyer prices, so a converted price would not show here."
+msgstr "현재 역할로는 구매자 가격을 미리 볼 수 없으므로 환산 가격이 여기에 표시되지 않습니다."
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5479,10 +5500,6 @@ msgstr "전역 뷰 이름이 변경되었습니다"
 #~ msgid "No tags selected"
 #~ msgstr "선택한 태그 없음"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
-#~ msgstr "이 판매 채널의 상품 구성에 이 변형이 없습니다. <0>판매 채널을 여세요</0>."
-
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6343,6 +6360,7 @@ msgstr ""
 msgid "Select a country"
 msgstr "국가 선택"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -6425,6 +6443,10 @@ msgstr ""
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "통화 선택"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store"
+msgstr "스토어로 돌아가기"
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Update the note content or visibility"
@@ -7203,10 +7225,6 @@ msgstr ""
 msgid "<0>Open the Market</0> to sell it there."
 msgstr "그곳에서 판매하려면 <0>마켓을 여세요</0>."
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
-#~ msgstr "이 변형 또는 해당 상품이 비활성화되었거나, 이 스토어에서 변형에 가격이 없습니다. <0>상품</0>과 <1>가격</1>을 확인하세요."
-
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "다른 통화로 가격 추가"
@@ -7780,6 +7798,10 @@ msgstr ""
 msgid "Manage my views"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Loading variants…"
+msgstr "변형을 불러오는 중…"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
 msgstr "주문 합계"
@@ -8044,10 +8066,6 @@ msgstr "가격을 불러오지 못했습니다"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
 msgstr "결제 실패"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
-#~ msgstr "이 마켓의 통화인 {currencyCode} 가격이 없습니다. <0>가격을 추가하세요</0>."
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -8367,6 +8385,14 @@ msgstr ""
 msgid "Successfully updated collection"
 msgstr "컬렉션이 업데이트되었습니다"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "You can't see these variants"
+msgstr "이 변형을 볼 수 없습니다"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not check the buyer prices"
+msgstr "구매자 가격을 확인할 수 없습니다"
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
 msgstr "결제 방법이 업데이트되었습니다"
@@ -8491,10 +8517,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "배송지 주소 없음"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
-#~ msgstr "이 마켓과 판매 채널에서 판매할 수 있는 재고가 없습니다. <0>재고를 확인하세요</0>."
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -8854,6 +8876,10 @@ msgstr "추적 안 함"
 #~ msgid "Remove {selectionLength} {entityType} from this channel?"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} excl. tax"
+msgstr "구매자 결제 금액: {amount} (세금 제외)"
+
 #. placeholder {0}: entry.data.fulfillmentId
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Fulfillment #{0} created"
@@ -8928,6 +8954,10 @@ msgstr "보유 재고"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers get a price"
+msgstr "구매자에게 가격이 적용됩니다"
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9173,6 +9203,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Password reset requested"
 msgstr "비밀번호 재설정이 요청되었습니다"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Show variants"
+msgstr "변형 보기"
 
 #~ msgid "Allocated payment amount must equal refund total"
 #~ msgstr "할당된 결제 금액은 환불 합계와 같아야 합니다"
@@ -9885,6 +9919,10 @@ msgstr "읽기 전용"
 msgid "Transition to selected state"
 msgstr "선택한 상태로 전환"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "{totalItems, plural, one {# variant has no {currencyCode} price for {marketCode}, so it can't be bought there. Open it to add its price.} other {# variants have no {currencyCode} price for {marketCode}, so they can't be bought there. Open a variant to add its price.}}"
+msgstr "{totalItems, plural, other {변형 #개에 {marketCode}의 {currencyCode} 가격이 없어 그곳에서 구매할 수 없습니다. 변형을 열어 가격을 추가하세요.}}"
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Entity information"
 msgstr ""
@@ -10144,6 +10182,10 @@ msgstr "중복 값 \"{trimmed}\"이(가) 이미 존재합니다"
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Choose a Store to set its price."
 msgstr "가격을 설정할 스토어를 선택하세요."
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not load the variants"
+msgstr "변형을 불러올 수 없습니다"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -10450,6 +10492,7 @@ msgstr "새 주소 추가"
 msgid "Successfully updated facet"
 msgstr "속성이 업데이트되었습니다"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
@@ -10662,6 +10705,10 @@ msgstr "소계"
 msgid "Postal Code (optional)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyer price unknown"
+msgstr "구매자 가격 알 수 없음"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "보다 작음"
@@ -10873,6 +10920,10 @@ msgstr "페이지 매김"
 msgid "New Seller"
 msgstr "새 판매자"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to store setup"
+msgstr "스토어 설정으로 돌아가기"
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr ""
@@ -10971,10 +11022,6 @@ msgstr "스토어 관리자에게 누락된 가격을 확인해 달라고 요청
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "저장 중..."
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The price strategy gives a guest no price."
-#~ msgstr "가격 전략이 게스트에게 가격을 제공하지 않습니다."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11208,6 +11255,12 @@ msgstr ""
 msgid "Minimum quantity"
 msgstr "최소 수량"
 
+#. placeholder {0}: result.currencyCode
+#. placeholder {1}: result.marketCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Missing {0} prices in {1}"
+msgstr "{1}에서 누락된 {0} 가격"
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
 msgstr "제목 6"
@@ -11355,6 +11408,10 @@ msgstr ""
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} incl. tax"
+msgstr "구매자 결제 금액: {amount} (세금 포함)"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"

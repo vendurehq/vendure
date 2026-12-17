@@ -317,6 +317,8 @@ msgstr "थप थप्नुहोस् ({0} चयन गरिएको)"
 #~ msgid "View values"
 #~ msgstr "मानहरू हेर्नुहोस्"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
 msgstr "मूल्य छुटेको छ"
@@ -1142,6 +1144,10 @@ msgstr ""
 msgid "Shipping address unset for order"
 msgstr "अर्डरको लागि ढुवानी ठेगाना हटाइयो"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No missing prices"
+msgstr "कुनै मूल्य छुटेको छैन"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Create {enabledCount} variants"
@@ -1335,10 +1341,6 @@ msgstr ""
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "कृपया परीक्षण चलाउन उत्पादनहरू थप्नुहोस् र ढुवानी ठेगाना पूरा गर्नुहोस्।"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
-#~ msgstr "बजारले यो भेरियन्ट वा यसको उत्पादनलाई बाहेक गर्छ। त्यहाँ बिक्री गर्न <0>बजार खोल्नुहोस्</0>।"
-
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
 msgstr "प्रशासकहरू चयन गर्नुहोस्"
@@ -1401,6 +1403,7 @@ msgstr "ढाँचा हटाउनुहोस्"
 msgid "Order draft is ready to be completed"
 msgstr "अर्डर ड्राफ्ट पूरा गर्न तयार छ"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1444,6 +1447,10 @@ msgstr "नयाँ विशेषता मान"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Choose the shared marker color used for this channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "It takes the settings and the catalog of this Market's Store. Ask a Store administrator for access."
+msgstr "यसका लागि यो बजारको स्टोरको सेटिङ र क्याटलगमा पहुँच चाहिन्छ। स्टोर प्रशासकसँग पहुँच माग्नुहोस्।"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Successfully updated channel"
@@ -1952,6 +1959,12 @@ msgstr "अनुसूचित कार्य कार्यान्वय�
 msgid "New stock location"
 msgstr "नयाँ स्टक स्थान"
 
+#. placeholder {0}: result.marketCode
+#. placeholder {1}: result.currencyCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Every variant this Store sells in {0} has a {1} price."
+msgstr "यो स्टोरले {0} मा बेच्ने हरेक भेरियन्टको {1} मूल्य छ।"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Track)"
 msgstr ""
@@ -2027,10 +2040,6 @@ msgstr "यो महिना"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Undo"
 msgstr "अन्डु गर्नुहोस्"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "A buyer visibility rule hides the variant from guests."
-#~ msgstr "खरिदकर्ता दृश्यता नियमले यो भेरियन्टलाई अतिथिहरूबाट लुकाउँछ।"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -3068,6 +3077,10 @@ msgstr "ढुवानी क्याल्कुलेटर चयन गर
 msgid "Sample Formatting"
 msgstr "नमूना ढाँचा"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr "बिक्री च्यानल {channelCode} मा अतिथिका लागि जाँच गरियो। मूल्य रणनीतिले अझै मूल्य दिएमा मात्र (जस्तै रूपान्तरित मूल्य) पङ्क्तिले खरिदकर्ताको मूल्य देखाउँछ। यो क्याटलग मूल्य होइन।"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
@@ -3559,6 +3572,10 @@ msgstr "पछिल्लो 30 दिन"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "कुनै विशेषता मानहरू छैनन्"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+msgstr "यो बजारमा कुनै बिक्री च्यानलले बेच्दैन, त्यसैले जाँच गर्नुपर्ने खरिदकर्ता मूल्यहरू छैनन्।"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4529,6 +4546,10 @@ msgstr ""
 msgid "Zone"
 msgstr "क्षेत्र"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Your role can't preview buyer prices, so a converted price would not show here."
+msgstr "तपाईंको भूमिकाले खरिदकर्ता मूल्यहरूको पूर्वावलोकन गर्न सक्दैन, त्यसैले रूपान्तरित मूल्य यहाँ देखिँदैन।"
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/i18n/common-strings.ts
@@ -5495,10 +5516,6 @@ msgstr "ग्लोबल दृश्य सफलतापूर्वक प
 #~ msgid "No tags selected"
 #~ msgstr "कुनै ट्यागहरू चयन गरिएको छैन"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
-#~ msgstr "यो बिक्री च्यानलको वर्गीकरणले यो भेरियन्ट प्रस्ताव गर्दैन। <0>बिक्री च्यानल खोल्नुहोस्</0>।"
-
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6362,6 +6379,7 @@ msgstr ""
 msgid "Select a country"
 msgstr "देश चयन गर्नुहोस्"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -6444,6 +6462,10 @@ msgstr ""
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "मुद्रा चयन गर्नुहोस्"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store"
+msgstr "स्टोरमा फर्कनुहोस्"
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Update the note content or visibility"
@@ -7228,10 +7250,6 @@ msgstr ""
 msgid "<0>Open the Market</0> to sell it there."
 msgstr "त्यहाँ बिक्री गर्न <0>बजार खोल्नुहोस्</0>।"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
-#~ msgstr "भेरियन्ट वा यसको उत्पादन असक्षम छ, वा यो स्टोरमा भेरियन्टको मूल्य छैन। <0>उत्पादन</0> र <1>मूल्यहरू</1> जाँच गर्नुहोस्।"
-
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "अर्को मुद्रामा मूल्य थप्नुहोस्"
@@ -7808,6 +7826,10 @@ msgstr ""
 msgid "Manage my views"
 msgstr "मेरा दृश्यहरू व्यवस्थापन गर्नुहोस्"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Loading variants…"
+msgstr "भेरियन्टहरू लोड हुँदै…"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
 msgstr "कुल अर्डर"
@@ -8072,10 +8094,6 @@ msgstr "मूल्यहरू लोड गर्न सकिएन"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment failed"
 msgstr "भुक्तानी असफल भयो"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
-#~ msgstr "यो बजारको मुद्रा {currencyCode} मा कुनै मूल्य छैन। <0>मूल्य थप्नुहोस्</0>।"
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -8401,6 +8419,14 @@ msgstr ""
 msgid "Successfully updated collection"
 msgstr "संग्रह सफलतापूर्वक अपडेट गरियो"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "You can't see these variants"
+msgstr "तपाईं यी भेरियन्टहरू हेर्न सक्नुहुन्न"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not check the buyer prices"
+msgstr "खरिदकर्ता मूल्यहरू जाँच गर्न सकिएन"
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
 msgstr "भुक्तानी विधि सफलतापूर्वक अपडेट गरियो"
@@ -8525,10 +8551,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "कुनै ढुवानी ठेगाना छैन"
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
-#~ msgstr "यो बजार र बिक्री च्यानलमा कुनै स्टक बिक्री गर्न सकिँदैन। <0>स्टक जाँच गर्नुहोस्</0>।"
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -8888,6 +8910,10 @@ msgstr "ट्र्याक नगर्नुहोस्"
 #~ msgid "Remove {selectionLength} {entityType} from this channel?"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} excl. tax"
+msgstr "खरिदकर्ताले कर बाहेक {amount} तिर्छन्"
+
 #. placeholder {0}: entry.data.fulfillmentId
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Fulfillment #{0} created"
@@ -8959,6 +8985,10 @@ msgstr "हातमा स्टक"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers get a price"
+msgstr "खरिदकर्ताले मूल्य पाउँछन्"
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9204,6 +9234,10 @@ msgstr "आफ्नो पासवर्ड रिसेट गर्नुह
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Password reset requested"
 msgstr "पासवर्ड रिसेट अनुरोध गरियो"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Show variants"
+msgstr "भेरियन्टहरू देखाउनुहोस्"
 
 #~ msgid "Allocated payment amount must equal refund total"
 #~ msgstr "तोकिएको भुक्तानी रकम फिर्ता कुल बराबर हुनुपर्छ"
@@ -9934,6 +9968,10 @@ msgstr "पढ्न मात्र मिल्ने"
 msgid "Transition to selected state"
 msgstr "चयन गरिएको स्थितिमा संक्रमण गर्नुहोस्"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "{totalItems, plural, one {# variant has no {currencyCode} price for {marketCode}, so it can't be bought there. Open it to add its price.} other {# variants have no {currencyCode} price for {marketCode}, so they can't be bought there. Open a variant to add its price.}}"
+msgstr "{totalItems, plural, one {# भेरियन्टको {marketCode} का लागि {currencyCode} मूल्य छैन, त्यसैले त्यहाँ किन्न सकिँदैन। यसको मूल्य थप्न यसलाई खोल्नुहोस्।} other {# भेरियन्टहरूको {marketCode} का लागि {currencyCode} मूल्य छैन, त्यसैले त्यहाँ किन्न सकिँदैन। मूल्य थप्न कुनै भेरियन्ट खोल्नुहोस्।}}"
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Entity information"
 msgstr ""
@@ -10193,6 +10231,10 @@ msgstr "नक्कल मान \"{trimmed}\" पहिले नै अवस
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 msgid "Choose a Store to set its price."
 msgstr "मूल्य तोक्न एउटा पसल छान्नुहोस्।"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not load the variants"
+msgstr "भेरियन्टहरू लोड गर्न सकिएन"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -10508,6 +10550,7 @@ msgstr "नयाँ ठेगाना थप्नुहोस्"
 msgid "Successfully updated facet"
 msgstr "विशेषता सफलतापूर्वक अपडेट गरियो"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
@@ -10720,6 +10763,10 @@ msgstr "उप योग"
 msgid "Postal Code (optional)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyer price unknown"
+msgstr "खरिदकर्ताको मूल्य अज्ञात"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "भन्दा सानो छ"
@@ -10931,6 +10978,10 @@ msgstr "पृष्ठाङ्कन"
 msgid "New Seller"
 msgstr "नयाँ विक्रेता"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to store setup"
+msgstr "स्टोर सेटअपमा फर्कनुहोस्"
+
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "कर वर्गहरू खोज्नुहोस्..."
@@ -11029,10 +11080,6 @@ msgstr "छुटेका मूल्यहरू जाँच गर्न �
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "सुरक्षित गर्दै..."
-
-#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-#~ msgid "The price strategy gives a guest no price."
-#~ msgstr "मूल्य रणनीतिले अतिथिलाई कुनै मूल्य दिँदैन।"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11266,6 +11313,12 @@ msgstr "विकल्प समूह {name} हटाउनुहोस्"
 msgid "Minimum quantity"
 msgstr "न्यूनतम परिमाण"
 
+#. placeholder {0}: result.currencyCode
+#. placeholder {1}: result.marketCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Missing {0} prices in {1}"
+msgstr "{1} मा छुटेका {0} मूल्यहरू"
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
 msgstr "शीर्षक ६"
@@ -11413,6 +11466,10 @@ msgstr ""
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} incl. tax"
+msgstr "खरिदकर्ताले कर सहित {amount} तिर्छन्"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"

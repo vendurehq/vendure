@@ -77,6 +77,7 @@ import { Route as AuthenticatedAdministratorsAdministratorsIdRouteImport } from 
 import { Route as AuthenticatedProductsProductsIdVariantsRouteImport } from './routes/_authenticated/_products/products_.$id_.variants'
 import { Route as AuthenticatedOrdersOrdersDraftIdRouteImport } from './routes/_authenticated/_orders/orders_.draft.$id'
 import { Route as AuthenticatedOrdersOrdersIdModifyRouteImport } from './routes/_authenticated/_orders/orders_.$id_.modify'
+import { Route as AuthenticatedMarketsMarketsIdMissingPricesRouteImport } from './routes/_authenticated/_markets/markets_.$id_.missing-prices'
 import { Route as AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRouteImport } from './routes/_authenticated/_orders/orders_.$aggregateOrderId_.seller-orders.$sellerOrderId'
 import { Route as AuthenticatedOptionGroupsOptionGroupsGroupIdOptionsIdRouteImport } from './routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id'
 import { Route as AuthenticatedFacetsFacetsFacetIdValuesIdRouteImport } from './routes/_authenticated/_facets/facets_.$facetId.values_.$id'
@@ -480,6 +481,12 @@ const AuthenticatedOrdersOrdersIdModifyRoute =
     path: '/orders/$id/modify',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedMarketsMarketsIdMissingPricesRoute =
+  AuthenticatedMarketsMarketsIdMissingPricesRouteImport.update({
+    id: '/_markets/markets_/$id_/missing-prices',
+    path: '/markets/$id/missing-prices',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRoute =
   AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRouteImport.update(
     {
@@ -566,6 +573,7 @@ export interface FileRoutesByFullPath {
   '/tax-categories/$id': typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   '/tax-rates/$id': typeof AuthenticatedTaxRatesTaxRatesIdRoute
   '/zones/$id': typeof AuthenticatedZonesZonesIdRoute
+  '/markets/$id/missing-prices': typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   '/orders/$id/modify': typeof AuthenticatedOrdersOrdersIdModifyRoute
   '/orders/draft/$id': typeof AuthenticatedOrdersOrdersDraftIdRoute
   '/products/$id/variants': typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -638,6 +646,7 @@ export interface FileRoutesByTo {
   '/tax-categories/$id': typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   '/tax-rates/$id': typeof AuthenticatedTaxRatesTaxRatesIdRoute
   '/zones/$id': typeof AuthenticatedZonesZonesIdRoute
+  '/markets/$id/missing-prices': typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   '/orders/$id/modify': typeof AuthenticatedOrdersOrdersIdModifyRoute
   '/orders/draft/$id': typeof AuthenticatedOrdersOrdersDraftIdRoute
   '/products/$id/variants': typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -712,6 +721,7 @@ export interface FileRoutesById {
   '/_authenticated/_tax-categories/tax-categories_/$id': typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   '/_authenticated/_tax-rates/tax-rates_/$id': typeof AuthenticatedTaxRatesTaxRatesIdRoute
   '/_authenticated/_zones/zones_/$id': typeof AuthenticatedZonesZonesIdRoute
+  '/_authenticated/_markets/markets_/$id_/missing-prices': typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   '/_authenticated/_orders/orders_/$id_/modify': typeof AuthenticatedOrdersOrdersIdModifyRoute
   '/_authenticated/_orders/orders_/draft/$id': typeof AuthenticatedOrdersOrdersDraftIdRoute
   '/_authenticated/_products/products_/$id_/variants': typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -786,6 +796,7 @@ export interface FileRouteTypes {
     | '/tax-categories/$id'
     | '/tax-rates/$id'
     | '/zones/$id'
+    | '/markets/$id/missing-prices'
     | '/orders/$id/modify'
     | '/orders/draft/$id'
     | '/products/$id/variants'
@@ -858,6 +869,7 @@ export interface FileRouteTypes {
     | '/tax-categories/$id'
     | '/tax-rates/$id'
     | '/zones/$id'
+    | '/markets/$id/missing-prices'
     | '/orders/$id/modify'
     | '/orders/draft/$id'
     | '/products/$id/variants'
@@ -931,6 +943,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_tax-categories/tax-categories_/$id'
     | '/_authenticated/_tax-rates/tax-rates_/$id'
     | '/_authenticated/_zones/zones_/$id'
+    | '/_authenticated/_markets/markets_/$id_/missing-prices'
     | '/_authenticated/_orders/orders_/$id_/modify'
     | '/_authenticated/_orders/orders_/draft/$id'
     | '/_authenticated/_products/products_/$id_/variants'
@@ -1424,6 +1437,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrdersOrdersIdModifyRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_markets/markets_/$id_/missing-prices': {
+      id: '/_authenticated/_markets/markets_/$id_/missing-prices'
+      path: '/markets/$id/missing-prices'
+      fullPath: '/markets/$id/missing-prices'
+      preLoaderRoute: typeof AuthenticatedMarketsMarketsIdMissingPricesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_orders/orders_/$aggregateOrderId_/seller-orders/$sellerOrderId': {
       id: '/_authenticated/_orders/orders_/$aggregateOrderId_/seller-orders/$sellerOrderId'
       path: '/orders/$aggregateOrderId/seller-orders/$sellerOrderId'
@@ -1510,6 +1530,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedTaxCategoriesTaxCategoriesIdRoute: typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   AuthenticatedTaxRatesTaxRatesIdRoute: typeof AuthenticatedTaxRatesTaxRatesIdRoute
   AuthenticatedZonesZonesIdRoute: typeof AuthenticatedZonesZonesIdRoute
+  AuthenticatedMarketsMarketsIdMissingPricesRoute: typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   AuthenticatedOrdersOrdersIdModifyRoute: typeof AuthenticatedOrdersOrdersIdModifyRoute
   AuthenticatedOrdersOrdersDraftIdRoute: typeof AuthenticatedOrdersOrdersDraftIdRoute
   AuthenticatedProductsProductsIdVariantsRoute: typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -1611,6 +1632,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedTaxCategoriesTaxCategoriesIdRoute,
   AuthenticatedTaxRatesTaxRatesIdRoute: AuthenticatedTaxRatesTaxRatesIdRoute,
   AuthenticatedZonesZonesIdRoute: AuthenticatedZonesZonesIdRoute,
+  AuthenticatedMarketsMarketsIdMissingPricesRoute:
+    AuthenticatedMarketsMarketsIdMissingPricesRoute,
   AuthenticatedOrdersOrdersIdModifyRoute:
     AuthenticatedOrdersOrdersIdModifyRoute,
   AuthenticatedOrdersOrdersDraftIdRoute: AuthenticatedOrdersOrdersDraftIdRoute,

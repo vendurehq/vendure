@@ -1,6 +1,7 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
@@ -13,6 +14,7 @@ import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
+import { catalogGateFailsCondition } from '../channel-enabled-checker/catalog-gates';
 import { PriceListResolutionScope, PriceListResolver } from '../price-list-resolver/price-list-resolver';
 import { sellerPriceListCondition } from '../price-list/store-price-lists';
 
@@ -115,14 +117,23 @@ export async function checkPrices(
         }
         for (const market of markets.filter(m => m.currencyCode === currencyCode)) {
             const scope = { storeId, marketId: market.id, currencyCode };
-            const missing = await countUnpricedVariants(ctx, connection, scope);
+            const missing = await unpricedVariants(ctx, connection, scope).getCount();
             if (missing > 0) {
                 findings.push(
                     toFinding(
                         missingPrices,
                         StoreReadinessSeverity.ERROR,
                         { store, marketCode: market.code, currencyCode, missing },
-                        target,
+                        {
+                            ...target,
+                            missingPrices: {
+                                storeId: store.id,
+                                marketId: market.id,
+                                marketCode: market.code,
+                                currencyCode,
+                                totalItems: missing,
+                            },
+                        },
                     ),
                 );
             }
@@ -199,16 +210,22 @@ function listedVariants(ctx: RequestContext, connection: TransactionalConnection
 }
 
 /**
- * Counts the listed variants without a catalog price, without resolving any. A variant has one
- * exactly when it has a fixed entry at quantity 1 in a public list which applies: a percentage only
- * changes a price which such an entry gives. These are the conditions of the `PriceListResolver`,
- * which must change with them.
+ * A query of the listed variants without a catalog price in the Market, at the alias `variant`,
+ * which resolves no price. A variant has one exactly when it has a fixed entry at quantity 1 in a
+ * public list which applies: a percentage only changes a price which such an entry gives. These are
+ * the conditions of the `PriceListResolver`, which must change with them. A variant which the
+ * Market excludes is left out, by the gate the purchasable status uses.
+ *
+ * The `store.market.missing-prices` finding counts this query, and `storeReadinessMissingPrices`
+ * pages through it, so the count and the list cannot disagree.
+ *
+ * @internal
  */
-function countUnpricedVariants(
+export function unpricedVariants(
     ctx: RequestContext,
     connection: TransactionalConnection,
     { storeId, marketId, currencyCode }: PriceListResolutionScope,
-): Promise<number> {
+): SelectQueryBuilder<ProductVariant> {
     const qb = listedVariants(ctx, connection, storeId).innerJoin('variant.product', 'pricedProduct');
     const publicTarget = qb
         .subQuery()
@@ -238,18 +255,20 @@ function countUnpricedVariants(
         .andWhere('(listMarket.id IS NULL OR listMarket.id = :marketId)')
         .andWhere(`EXISTS ${publicTarget}`)
         .getQuery();
-    return qb
-        .andWhere(`NOT EXISTS ${price}`)
-        .setParameters({
-            publicTarget: PUBLIC_BUYER_TARGET_TYPE,
-            fixedPrice: PriceListEntryType.FIXED_PRICE,
-            listEnabled: true,
-            currencyCode,
-            storeId,
-            marketId,
-            now: new Date(),
-        })
-        .getCount();
+    // A variant the Market excludes cannot be bought there with a price either, so it is no gap
+    const excluded = catalogGateFailsCondition(qb, { marketId }, 'variant', 'MARKET_EXCLUDED');
+    if (excluded) {
+        qb.andWhere(`NOT ${excluded}`);
+    }
+    return qb.andWhere(`NOT EXISTS ${price}`).setParameters({
+        publicTarget: PUBLIC_BUYER_TARGET_TYPE,
+        fixedPrice: PriceListEntryType.FIXED_PRICE,
+        listEnabled: true,
+        currencyCode,
+        storeId,
+        marketId,
+        now: new Date(),
+    });
 }
 
 /**

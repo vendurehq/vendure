@@ -34,7 +34,7 @@ export interface PurchasableStatusProps {
 
 /**
  * @description
- * The short label of each {@link NotPurchasableReason} in the active language, as the badge of
+ * The short, translated label of each {@link NotPurchasableReason}, as the badge of
  * {@link PurchasableStatus} shows it.
  *
  * @docsCategory components
