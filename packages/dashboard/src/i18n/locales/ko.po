@@ -74,6 +74,10 @@ msgstr ""
 #~ msgid "The selected permissions will be applied to the these channels."
 #~ msgstr "선택한 권한이 이 채널에 적용됩니다."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer price changes"
+msgstr "변경되는 구매자 가격이 없습니다"
+
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "No products found."
 msgstr ""
@@ -723,6 +727,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Seller offers"
 msgstr "판매자 오퍼"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the check failed"
+msgstr "확인 안 됨: 확인에 실패했습니다"
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1480,6 +1488,7 @@ msgid "Metadata"
 msgstr "메타데이터"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1831,6 +1840,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "첫 페이지로 이동"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Each part saves fully or not at all. If a part fails, the parts before it stay saved."
+msgstr "각 부분은 전부 저장되거나 전혀 저장되지 않습니다. 한 부분이 실패하면 그 앞의 부분은 저장된 상태로 남습니다."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
@@ -2370,6 +2383,10 @@ msgstr "이미지"
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Review changes"
+msgstr "변경 사항 검토"
+
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
 msgstr ""
@@ -2741,6 +2758,10 @@ msgstr "새로 만들기"
 msgid "Refund total"
 msgstr "환불 합계"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: no sales channel sells in this Market"
+msgstr "확인 안 됨: 이 마켓에서 판매하는 판매 채널이 없습니다"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address deleted"
@@ -3000,6 +3021,8 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "스토어 설정 문제"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "지금"
@@ -4706,7 +4729,9 @@ msgstr "등록됨"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "주문의 배송지 주소 설정 실패: {0}"
 
+#. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "가격표 {0}"
@@ -5424,6 +5449,10 @@ msgstr "옵션 그룹 강제 제거"
 msgid "Home"
 msgstr "홈"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, other {판매자 가격에 대한 변경 #건은 확인되지 않습니다.}}"
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "추가됨"
@@ -5491,6 +5520,10 @@ msgstr "시간 로드 중"
 msgctxt "theme"
 msgid "System"
 msgstr "시스템"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
+msgstr "{markets, plural, other {마켓 #곳}}에서 {checked, plural, other {구매자 가격 #개}}을 확인했습니다."
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
@@ -5629,6 +5662,10 @@ msgstr "기본 청구지 주소"
 msgid "Home"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
+msgstr "{count, plural, other {가격 변경 #건 검토}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No customer"
@@ -5764,6 +5801,10 @@ msgstr "세금 포함"
 msgid "matches regex"
 msgstr "정규식 일치"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+msgstr "각 마켓의 판매 채널을 통한 게스트 구매자 기준이며, 마켓의 세금 설정을 사용합니다. 장바구니, 프로모션, 배송은 포함되지 않습니다."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a sales channel"
 msgstr ""
@@ -5782,6 +5823,7 @@ msgstr "전역 뷰 이름이 변경되었습니다"
 #~ msgid "No tags selected"
 #~ msgstr "선택한 태그 없음"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6544,7 +6586,7 @@ msgstr ""
 msgid "Excluded"
 msgstr "미포함"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, other {가격 {saved}개를 저장했습니다}}"
 
@@ -6704,6 +6746,7 @@ msgid "Select a country"
 msgstr "국가 선택"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7091,6 +7134,10 @@ msgstr "에셋을 찾아 선택"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "세금 카테고리 선택"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Changes only"
+msgstr "변경 사항만"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ends: {date}"
@@ -7580,6 +7627,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Checking buyer prices…"
+msgstr "구매자 가격 확인 중…"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -9309,6 +9360,10 @@ msgstr "가격 유지"
 msgid "Could not load price lists"
 msgstr "가격표를 불러오지 못했습니다"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: your role can't preview this Store"
+msgstr "확인 안 됨: 역할에 이 스토어를 미리 볼 권한이 없습니다"
+
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Ask a Store administrator to check the allowed and default Markets."
 msgstr "스토어 관리자에게 허용된 마켓과 기본 마켓을 확인해 달라고 요청하세요."
@@ -9982,12 +10037,12 @@ msgstr "환불할 항목을 선택하고 필요하면 재고로 반환하세요"
 msgid "Enter a whole number of 1 or more."
 msgstr "1 이상의 정수를 입력하세요."
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{count, plural, one {Save # price} other {Save # prices}}"
 msgstr "{count, plural, other {가격 #개 저장}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10127,6 +10182,10 @@ msgstr ""
 msgid "Target type"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Everything checked"
+msgstr "확인한 모든 항목"
+
 #. placeholder {0}: row.groupQuantity
 #: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
 msgid "{0} per kit"
@@ -10236,6 +10295,10 @@ msgstr "상품이 생성되었습니다"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Add product variant"
 msgstr "상품 변형 추가"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{unreached, plural, one {# change applies in no Market that sells the variant.} other {# changes apply in no Market that sells the variant.}}"
+msgstr "{unreached, plural, other {변경 #건은 이 변형을 판매하는 어떤 마켓에도 적용되지 않습니다.}}"
 
 #. js-lingui-explicit-id
 #: src/lib/components/data-input/string-list-input.tsx
@@ -10364,6 +10427,8 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "저장 후"
@@ -10411,6 +10476,10 @@ msgstr "스토어프런트 미검증"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged"
+msgstr "변경 없음"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
@@ -10851,7 +10920,7 @@ msgstr "기본 언어가 사용됩니다."
 msgid "Loading date"
 msgstr "날짜 로드 중"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Save {count} prices in {parts} parts"
 msgstr "가격 {count}개를 {parts}개 부분으로 나눠 저장"
 
@@ -10910,6 +10979,10 @@ msgstr "변형을 추가할 수 없습니다. 상위 상품이 활성화되어 �
 #: src/lib/components/shared/asset/hotspot-editor.tsx
 msgid "Remove hotspot"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Review # change} other {Review # changes}}"
+msgstr "{count, plural, other {변경 #건 검토}}"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -11132,6 +11205,10 @@ msgstr "{count, plural, other {알림 #개}}"
 msgid "Successfully created zone"
 msgstr "지역이 생성되었습니다"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
+msgstr "{otherListWins, plural, other {다른 목록이 우선하므로 구매자 가격 #개는 그대로입니다.}}"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr ""
@@ -11174,6 +11251,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to remove this option group from the product?"
 msgstr "이 상품에서 옵션 그룹을 제거하시겠습니까?"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged: {name} wins"
+msgstr "변경 없음: {name} 우선"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Description (alt)"
@@ -11446,6 +11527,10 @@ msgstr "새 속성"
 
 #~ msgid "Assign {entityType} to channel"
 #~ msgstr "채널에 {entityType} 할당"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Every checked buyer price stays the same."
+msgstr "확인한 모든 구매자 가격은 그대로입니다."
 
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"

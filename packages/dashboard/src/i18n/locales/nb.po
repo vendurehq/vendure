@@ -74,6 +74,10 @@ msgstr "Tekststil"
 #~ msgid "The selected permissions will be applied to the these channels."
 #~ msgstr "De valgte tillatelsene vil bli brukt på disse kanalene."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer price changes"
+msgstr "Ingen kjøperpriser endres"
+
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "No products found."
 msgstr ""
@@ -726,6 +730,10 @@ msgstr "Ingen widgeter å legge til"
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Seller offers"
 msgstr "Tilbud fra selgere"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the check failed"
+msgstr "Ikke kontrollert: kontrollen mislyktes"
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1489,6 +1497,7 @@ msgid "Metadata"
 msgstr "Metadata"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1837,6 +1846,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "Gå til første side"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Each part saves fully or not at all. If a part fails, the parts before it stay saved."
+msgstr "Hver del lagres helt eller ikke i det hele tatt. Hvis en del mislykkes, forblir delene før den lagret."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
@@ -2376,6 +2389,10 @@ msgstr "Bilder"
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Review changes"
+msgstr "Gå gjennom endringer"
+
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
 msgstr ""
@@ -2747,6 +2764,10 @@ msgstr "Opprett ny"
 msgid "Refund total"
 msgstr "Total refusjon"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: no sales channel sells in this Market"
+msgstr "Ikke kontrollert: ingen salgskanal selger i dette markedet"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address deleted"
@@ -3006,6 +3027,8 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "Problem med butikkoppsettet"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "Nå"
@@ -4719,7 +4742,9 @@ msgstr "Registrert"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "Kunne ikke angi leveringsadresse for bestillingen: {0}"
 
+#. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "Prisliste {0}"
@@ -5440,6 +5465,10 @@ msgstr "Tving fjerning av alternativgruppe"
 msgid "Home"
 msgstr "Hjem"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# endring i en selgers priser kontrolleres ikke.} other {# endringer i selgerpriser kontrolleres ikke.}}"
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Lagt til"
@@ -5507,6 +5536,10 @@ msgstr "Laster klokkeslett"
 msgctxt "theme"
 msgid "System"
 msgstr "System"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
+msgstr "{checked, plural, one {# kjøperpris} other {# kjøperpriser}} kontrollert i {markets, plural, one {# marked} other {# markeder}}."
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
@@ -5645,6 +5678,10 @@ msgstr "Standard fakturaadresse"
 msgid "Home"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
+msgstr "{count, plural, one {Gå gjennom # prisendring} other {Gå gjennom # prisendringer}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No customer"
@@ -5780,6 +5817,10 @@ msgstr "Inkludert avgift"
 msgid "matches regex"
 msgstr "samsvarer med regex"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+msgstr "For en gjestekjøper via hvert markeds salgskanal, med markedets skatteoppsett. Handlekurver, kampanjer og levering er ikke tatt med."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a sales channel"
 msgstr ""
@@ -5798,6 +5839,7 @@ msgstr "Global visning omdøpt"
 #~ msgid "No tags selected"
 #~ msgstr "Ingen tagger valgt"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6563,7 +6605,7 @@ msgstr ""
 msgid "Excluded"
 msgstr "Ikke inkludert"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {{saved} pris lagret} other {{saved} priser lagret}}"
 
@@ -6723,6 +6765,7 @@ msgid "Select a country"
 msgstr "Velg et land"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7110,6 +7153,10 @@ msgstr "Bla gjennom og velg en ressurs"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "Velg en skattekategori"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Changes only"
+msgstr "Bare endringer"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ends: {date}"
@@ -7605,6 +7652,10 @@ msgstr "Varer som inngår i denne oppfyllelsen."
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Checking buyer prices…"
+msgstr "Kontrollerer kjøperpriser…"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -9343,6 +9394,10 @@ msgstr "Behold pris"
 msgid "Could not load price lists"
 msgstr "Kunne ikke laste inn prislister"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: your role can't preview this Store"
+msgstr "Ikke kontrollert: rollen din kan ikke forhåndsvise denne butikken"
+
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Ask a Store administrator to check the allowed and default Markets."
 msgstr "Be en butikkadministrator kontrollere tillatte markeder og standardmarkeder."
@@ -10022,12 +10077,12 @@ msgstr "Velg varer å refundere og eventuelt returnere til lager"
 msgid "Enter a whole number of 1 or more."
 msgstr "Angi et heltall på 1 eller mer."
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{count, plural, one {Save # price} other {Save # prices}}"
 msgstr "{count, plural, one {Lagre # pris} other {Lagre # priser}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10176,6 +10231,10 @@ msgstr ""
 msgid "Target type"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Everything checked"
+msgstr "Alt som er kontrollert"
+
 #. placeholder {0}: row.groupQuantity
 #: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
 msgid "{0} per kit"
@@ -10285,6 +10344,10 @@ msgstr "Produkt opprettet"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Add product variant"
 msgstr "Legg til produktvariant"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{unreached, plural, one {# change applies in no Market that sells the variant.} other {# changes apply in no Market that sells the variant.}}"
+msgstr "{unreached, plural, one {# endring gjelder ikke i noe marked som selger varianten.} other {# endringer gjelder ikke i noe marked som selger varianten.}}"
 
 #. js-lingui-explicit-id
 #: src/lib/components/data-input/string-list-input.tsx
@@ -10413,6 +10476,8 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "Etter lagring"
@@ -10460,6 +10525,10 @@ msgstr "Nettbutikken er ikke verifisert"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "Lav lagerbeholdning"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged"
+msgstr "Uendret"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
@@ -10903,7 +10972,7 @@ msgstr ""
 msgid "Loading date"
 msgstr "Laster dato"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Save {count} prices in {parts} parts"
 msgstr "Lagre {count} priser i {parts} deler"
 
@@ -10965,6 +11034,10 @@ msgstr ""
 
 #~ msgid "An unknown error occurred"
 #~ msgstr "En ukjent feil oppstod"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Review # change} other {Review # changes}}"
+msgstr "{count, plural, one {Gå gjennom # endring} other {Gå gjennom # endringer}}"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -11190,6 +11263,10 @@ msgstr "{count, plural, one {# merknad} other {# merknader}}"
 msgid "Successfully created zone"
 msgstr "Sone opprettet"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
+msgstr "{otherListWins, plural, one {# kjøperpris forblir den samme fordi en annen liste vinner.} other {# kjøperpriser forblir de samme fordi en annen liste vinner.}}"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr ""
@@ -11232,6 +11309,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to remove this option group from the product?"
 msgstr "Er du sikker på at du vil fjerne denne alternativgruppen fra produktet?"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged: {name} wins"
+msgstr "Uendret: {name} vinner"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Description (alt)"
@@ -11504,6 +11585,10 @@ msgstr "Ny fasett"
 
 #~ msgid "Assign {entityType} to channel"
 #~ msgstr "Tildel {entityType} til kanal"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Every checked buyer price stays the same."
+msgstr "Hver kontrollerte kjøperpris forblir den samme."
 
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"

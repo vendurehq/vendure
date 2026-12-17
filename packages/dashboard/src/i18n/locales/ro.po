@@ -74,6 +74,10 @@ msgstr "Stil de text"
 #~ msgid "The selected permissions will be applied to the these channels."
 #~ msgstr "Permisiunile selectate vor fi aplicate acestor canale."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer price changes"
+msgstr "Niciun preț pentru cumpărători nu se schimbă"
+
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "No products found."
 msgstr ""
@@ -711,6 +715,10 @@ msgstr "Niciun widget de adăugat"
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Seller offers"
 msgstr "Ofertele vânzătorilor"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the check failed"
+msgstr "Neverificat: verificarea a eșuat"
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1471,6 +1479,7 @@ msgid "Metadata"
 msgstr "Metadate"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1819,6 +1828,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "Mergi la prima pagină"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Each part saves fully or not at all. If a part fails, the parts before it stay saved."
+msgstr "Fiecare parte se salvează integral sau deloc. Dacă o parte eșuează, părțile dinaintea ei rămân salvate."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
@@ -2355,6 +2368,10 @@ msgstr "Imagini"
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Review changes"
+msgstr "Revizuiește modificările"
+
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
 msgstr ""
@@ -2720,6 +2737,10 @@ msgstr "Creează nou"
 msgid "Refund total"
 msgstr "Total rambursare"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: no sales channel sells in this Market"
+msgstr "Neverificat: niciun canal de vânzări nu vinde pe această piață"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address deleted"
@@ -2973,6 +2994,8 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "Problemă de configurare a magazinului"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "Acum"
@@ -4670,7 +4693,9 @@ msgstr "Înregistrat"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "Nu s-a putut seta adresa de livrare pentru comandă: {0}"
 
+#. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "Lista de prețuri {0}"
@@ -5378,6 +5403,10 @@ msgstr "Elimină forțat grupul de opțiuni"
 msgid "Home"
 msgstr "Acasă"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {# modificare a prețurilor unui vânzător nu este verificată.} few {# modificări ale prețurilor vânzătorilor nu sunt verificate.} other {# de modificări ale prețurilor vânzătorilor nu sunt verificate.}}"
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Adăugat"
@@ -5445,6 +5474,10 @@ msgstr "Se încarcă ora"
 msgctxt "theme"
 msgid "System"
 msgstr "Sistem"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
+msgstr "{checked, plural, one {# preț pentru cumpărători} few {# prețuri pentru cumpărători} other {# de prețuri pentru cumpărători}} verificate pe {markets, plural, one {# piață} few {# piețe} other {# de piețe}}."
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
@@ -5583,6 +5616,10 @@ msgstr "Adresă de facturare implicită"
 msgid "Home"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
+msgstr "{count, plural, one {Revizuiește # modificare de preț} few {Revizuiește # modificări de preț} other {Revizuiește # de modificări de preț}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No customer"
@@ -5715,6 +5752,10 @@ msgstr "Cu taxe"
 msgid "matches regex"
 msgstr "se potrivește cu regex"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+msgstr "Pentru un cumpărător invitat prin canalul de vânzări al fiecărei piețe, cu configurarea fiscală a pieței. Coșurile, promoțiile și livrarea nu sunt incluse."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a sales channel"
 msgstr ""
@@ -5733,6 +5774,7 @@ msgstr "Vizualizare globală redenumită cu succes"
 #~ msgid "No tags selected"
 #~ msgstr "Nu sunt selectate etichete"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6495,7 +6537,7 @@ msgstr ""
 msgid "Excluded"
 msgstr "Exclusă"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {S-a salvat {saved} preț} few {S-au salvat {saved} prețuri} other {S-au salvat {saved} de prețuri}}"
 
@@ -6655,6 +6697,7 @@ msgid "Select a country"
 msgstr "Selectează o țară"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7036,6 +7079,10 @@ msgstr "Răsfoiește și selectează o resursă"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "Selectează o categorie de taxă"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Changes only"
+msgstr "Doar modificări"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ends: {date}"
@@ -7525,6 +7572,10 @@ msgstr "Articole incluse în această livrare."
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Checking buyer prices…"
+msgstr "Se verifică prețurile pentru cumpărători…"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -9233,6 +9284,10 @@ msgstr "Păstrează prețul"
 msgid "Could not load price lists"
 msgstr "Nu s-au putut încărca listele de prețuri"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: your role can't preview this Store"
+msgstr "Neverificat: rolul tău nu poate previzualiza acest magazin"
+
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Ask a Store administrator to check the allowed and default Markets."
 msgstr "Cereți unui administrator al magazinului să verifice piețele permise și implicite."
@@ -9903,12 +9958,12 @@ msgstr "Selectează articolele de rambursat și, opțional, returnează-le în s
 msgid "Enter a whole number of 1 or more."
 msgstr "Introdu un număr întreg mai mare sau egal cu 1."
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{count, plural, one {Save # price} other {Save # prices}}"
 msgstr "{count, plural, one {Salvați # preț} few {Salvați # prețuri} other {Salvați # de prețuri}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10048,6 +10103,10 @@ msgstr ""
 msgid "Target type"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Everything checked"
+msgstr "Tot ce s-a verificat"
+
 #. placeholder {0}: row.groupQuantity
 #: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
 msgid "{0} per kit"
@@ -10157,6 +10216,10 @@ msgstr "Produsul a fost creat cu succes"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Add product variant"
 msgstr "Adaugă variantă produs"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{unreached, plural, one {# change applies in no Market that sells the variant.} other {# changes apply in no Market that sells the variant.}}"
+msgstr "{unreached, plural, one {# modificare nu se aplică pe nicio piață care vinde varianta.} few {# modificări nu se aplică pe nicio piață care vinde varianta.} other {# de modificări nu se aplică pe nicio piață care vinde varianta.}}"
 
 #. js-lingui-explicit-id
 #: src/lib/components/data-input/string-list-input.tsx
@@ -10282,6 +10345,8 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "După salvare"
@@ -10329,6 +10394,10 @@ msgstr "Magazin online neverificat"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "Stoc scăzut"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged"
+msgstr "Neschimbat"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
@@ -10769,7 +10838,7 @@ msgstr ""
 msgid "Loading date"
 msgstr "Se încarcă data"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Save {count} prices in {parts} parts"
 msgstr "Salvați prețurile ({count}) în {parts} părți"
 
@@ -10828,6 +10897,10 @@ msgstr "Varianta nu a putut fi adăugată. Asigurați-vă că produsul părinte 
 #: src/lib/components/shared/asset/hotspot-editor.tsx
 msgid "Remove hotspot"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Review # change} other {Review # changes}}"
+msgstr "{count, plural, one {Revizuiește # modificare} few {Revizuiește # modificări} other {Revizuiește # de modificări}}"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -11050,6 +11123,10 @@ msgstr "{count, plural, one {# informare} few {# informări} other {# de inform�
 msgid "Successfully created zone"
 msgstr "Zona a fost creată cu succes"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
+msgstr "{otherListWins, plural, one {# preț pentru cumpărători rămâne același, deoarece câștigă altă listă.} few {# prețuri pentru cumpărători rămân aceleași, deoarece câștigă altă listă.} other {# de prețuri pentru cumpărători rămân aceleași, deoarece câștigă altă listă.}}"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr ""
@@ -11092,6 +11169,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to remove this option group from the product?"
 msgstr "Ești sigur că vrei să elimini acest grup de opțiuni din produs?"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged: {name} wins"
+msgstr "Neschimbat: câștigă {name}"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Description (alt)"
@@ -11361,6 +11442,10 @@ msgstr "Atribut Nou"
 
 #~ msgid "Assign {entityType} to channel"
 #~ msgstr "Atribuie {entityType} la canal"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Every checked buyer price stays the same."
+msgstr "Fiecare preț verificat pentru cumpărători rămâne același."
 
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"

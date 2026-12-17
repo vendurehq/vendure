@@ -74,6 +74,10 @@ msgstr "Matn uslubi"
 #~ msgid "The selected permissions will be applied to the these channels."
 #~ msgstr "Tanlangan ruxsatlar ushbu kanallarga qo'llaniladi."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "No buyer price changes"
+msgstr "Hech bir xaridor narxi o‘zgarmaydi"
+
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "No products found."
 msgstr ""
@@ -711,6 +715,10 @@ msgstr "Qo'shish uchun vidjetlar yo'q"
 #: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
 msgid "Seller offers"
 msgstr "Sotuvchilar takliflari"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: the check failed"
+msgstr "Tekshirilmadi: tekshiruv muvaffaqiyatsiz bo‘ldi"
 
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1471,6 +1479,7 @@ msgid "Metadata"
 msgstr "Metama'lumotlar"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -1819,6 +1828,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "Go to first page"
 #~ msgstr "Birinchi sahifaga o'tish"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Each part saves fully or not at all. If a part fails, the parts before it stay saved."
+msgstr "Har bir qism to‘liq saqlanadi yoki umuman saqlanmaydi. Agar qism muvaffaqiyatsiz bo‘lsa, undan oldingi qismlar saqlangan holda qoladi."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Stock: {stock}"
@@ -2355,6 +2368,10 @@ msgstr "Rasmlar"
 msgid "Choose the shared marker color used for this Store."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "Review changes"
+msgstr "O‘zgarishlarni ko‘rib chiqish"
+
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Listed"
 msgstr ""
@@ -2720,6 +2737,10 @@ msgstr "Yangi yaratish"
 msgid "Refund total"
 msgstr "Pul qaytarish jami"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: no sales channel sells in this Market"
+msgstr "Tekshirilmadi: bu bozorda hech bir savdo kanali sotmaydi"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address deleted"
@@ -2973,6 +2994,8 @@ msgstr "{sizeInKb} KB"
 msgid "Store setup issue"
 msgstr "Do‘konni sozlashda muammo"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Now"
 msgstr "Hozir"
@@ -4670,7 +4693,9 @@ msgstr "Ro'yxatdan o'tgan"
 msgid "Failed to set shipping address for order: {0}"
 msgstr "Buyurtma uchun yetkazib berish manzilini o'rnatib bo'lmadi: {0}"
 
+#. placeholder {0}: outcome.priceListId
 #. placeholder {0}: result.priceListId
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "Price list {0}"
 msgstr "Narxlar ro‘yxati {0}"
@@ -5378,6 +5403,10 @@ msgstr "Optsiya guruhini majburan olib tashlash"
 msgid "Home"
 msgstr "Bosh sahifa"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{seller, plural, one {# change to a Seller's prices is not checked.} other {# changes to Seller prices are not checked.}}"
+msgstr "{seller, plural, one {Sotuvchi narxlaridagi # o‘zgarish tekshirilmaydi.} other {Sotuvchilar narxlaridagi # o‘zgarish tekshirilmaydi.}}"
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
 msgstr "Qoʻshildi"
@@ -5445,6 +5474,10 @@ msgstr "Vaqt yuklanmoqda"
 msgctxt "theme"
 msgid "System"
 msgstr "Tizim"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{checked, plural, one {# buyer price} other {# buyer prices}} checked in {markets, plural, one {# Market} other {# Markets}}."
+msgstr "{markets, plural, one {# bozor} other {# bozor}}da {checked, plural, one {# xaridor narxi} other {# xaridor narxi}} tekshirildi."
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Per customer usage limit"
@@ -5583,6 +5616,10 @@ msgstr "Standart hisob-faktura manzili"
 msgid "Home"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{count, plural, one {Review # price change} other {Review # price changes}}"
+msgstr "{count, plural, one {# narx o‘zgarishini ko‘rib chiqish} other {# narx o‘zgarishini ko‘rib chiqish}}"
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No customer"
@@ -5715,6 +5752,10 @@ msgstr "Soliq bilan"
 msgid "matches regex"
 msgstr "regex bilan mos keladi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "For a guest buyer through each Market’s sales channel, with the Market’s tax setup. Carts, promotions and delivery are not included."
+msgstr "Mehmon xaridor uchun, har bir bozorning savdo kanali orqali, bozorning soliq sozlamalari bilan. Savatlar, aksiyalar va yetkazib berish kiritilmagan."
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a sales channel"
 msgstr ""
@@ -5733,6 +5774,7 @@ msgstr "Global koʻrinish nomi oʻzgartirildi"
 #~ msgid "No tags selected"
 #~ msgstr "Hech qanday teg tanlanmagan"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
@@ -6495,7 +6537,7 @@ msgstr ""
 msgid "Excluded"
 msgstr "Kiritilmagan"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{saved, plural, one {Saved {saved} price} other {Saved {saved} prices}}"
 msgstr "{saved, plural, one {{saved} ta narx saqlandi} other {{saved} ta narx saqlandi}}"
 
@@ -6655,6 +6697,7 @@ msgid "Select a country"
 msgstr "Mamlakatni tanlang"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -7036,6 +7079,10 @@ msgstr "Resursni ko'rib chiqing va tanlang"
 #: src/lib/components/shared/tax-category-selector.tsx
 msgid "Select a tax category"
 msgstr "Soliq toifasini tanlang"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Changes only"
+msgstr "Faqat o‘zgarishlar"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Ends: {date}"
@@ -7525,6 +7572,10 @@ msgstr "Ushbu bajarishga kiritilgan elementlar."
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "The refund has not been confirmed yet. Check that it settles."
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Checking buyer prices…"
+msgstr "Xaridor narxlari tekshirilmoqda…"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -9233,6 +9284,10 @@ msgstr "Narxni qoldirish"
 msgid "Could not load price lists"
 msgstr "Narxlar ro‘yxatlarini yuklab bo‘lmadi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Not checked: your role can't preview this Store"
+msgstr "Tekshirilmadi: rolingiz bu do‘konni oldindan ko‘ra olmaydi"
+
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Ask a Store administrator to check the allowed and default Markets."
 msgstr "Do'kon administratoridan ruxsat etilgan va standart bozorlarni tekshirishni so'rang."
@@ -9903,12 +9958,12 @@ msgstr "Pul qaytarish va zaxiraga qaytarish uchun elementlarni tanlang"
 msgid "Enter a whole number of 1 or more."
 msgstr "1 yoki undan katta butun son kiriting."
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "{count, plural, one {Save # price} other {Save # prices}}"
 msgstr "{count, plural, one {# ta narxni saqlash} other {# ta narxni saqlash}}"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/views-sheet.tsx
@@ -10048,6 +10103,10 @@ msgstr ""
 msgid "Target type"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Everything checked"
+msgstr "Tekshirilganlarning hammasi"
+
 #. placeholder {0}: row.groupQuantity
 #: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
 msgid "{0} per kit"
@@ -10157,6 +10216,10 @@ msgstr "Mahsulot muvaffaqiyatli yaratildi"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Add product variant"
 msgstr "Mahsulot varianti qo'shish"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{unreached, plural, one {# change applies in no Market that sells the variant.} other {# changes apply in no Market that sells the variant.}}"
+msgstr "{unreached, plural, one {# o‘zgarish variantni sotadigan hech bir bozorda amal qilmaydi.} other {# o‘zgarish variantni sotadigan hech bir bozorda amal qilmaydi.}}"
 
 #. js-lingui-explicit-id
 #: src/lib/components/data-input/string-list-input.tsx
@@ -10282,6 +10345,8 @@ msgstr ""
 msgid "Pause products in Store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "After saving"
 msgstr "Saqlangandan keyin"
@@ -10329,6 +10394,10 @@ msgstr "Vitrina tekshirilmagan"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "Kam zaxira"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged"
+msgstr "O‘zgarmagan"
 
 #: src/app/routes/_authenticated/_markets/markets.tsx
 msgid "New Market"
@@ -10769,7 +10838,7 @@ msgstr ""
 msgid "Loading date"
 msgstr "Sana yuklanmoqda"
 
-#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
 msgid "Save {count} prices in {parts} parts"
 msgstr "{count} ta narxni {parts} qismda saqlash"
 
@@ -10828,6 +10897,10 @@ msgstr "Variantni qo'shib bo'lmadi. Ota-mahsulot yoqilganiga ishonch hosil qilin
 #: src/lib/components/shared/asset/hotspot-editor.tsx
 msgid "Remove hotspot"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.edit-prices.tsx
+msgid "{count, plural, one {Review # change} other {Review # changes}}"
+msgstr "{count, plural, one {# o‘zgarishni ko‘rib chiqish} other {# o‘zgarishni ko‘rib chiqish}}"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/shared/paginated-list-data-table.tsx
@@ -11050,6 +11123,10 @@ msgstr "{count, plural, one {# ta xabar} other {# ta xabar}}"
 msgid "Successfully created zone"
 msgstr "Hudud muvaffaqiyatli yaratildi"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "{otherListWins, plural, one {# buyer price stays the same because another list wins.} other {# buyer prices stay the same because another list wins.}}"
+msgstr "{otherListWins, plural, one {Boshqa ro‘yxat ustun bo‘lgani uchun # xaridor narxi o‘zgarmaydi.} other {Boshqa ro‘yxat ustun bo‘lgani uchun # xaridor narxi o‘zgarmaydi.}}"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{totalCount} scopes"
 msgstr ""
@@ -11092,6 +11169,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to remove this option group from the product?"
 msgstr "Ushbu optsiya guruhini mahsulotdan olib tashlamoqchimisiz?"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Unchanged: {name} wins"
+msgstr "O‘zgarmagan: {name} ustun"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Description (alt)"
@@ -11361,6 +11442,10 @@ msgstr "Yangi faset"
 
 #~ msgid "Assign {entityType} to channel"
 #~ msgstr "{entityType} ni kanalga biriktirish"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-review.tsx
+msgid "Every checked buyer price stays the same."
+msgstr "Tekshirilgan har bir xaridor narxi o‘zgarmaydi."
 
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"
