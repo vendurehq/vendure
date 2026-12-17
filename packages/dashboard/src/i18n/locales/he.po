@@ -148,6 +148,10 @@ msgstr "אף ערוץ לא מאפשר את השוק הזה"
 msgid "Add products to create a test order"
 msgstr "הוסף מוצרים ליצירת הזמנת בדיקה"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Percentage"
+msgstr "אחוז"
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create address"
 msgstr "יצירת הכתובת נכשלה"
@@ -325,6 +329,8 @@ msgstr "סוג"
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: group.name
+#. placeholder {0}: variant.name
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
@@ -497,6 +503,10 @@ msgstr "גודל קובץ"
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{before} becomes {after}"
+msgstr "{before} יהפוך ל-{after}"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -1818,6 +1828,11 @@ msgstr "המחיר לשוק שומר על עדיפות {MARKET_PRICE_PRIORITY}. 
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Adjust prices"
+msgstr "התאמת מחירים"
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
 msgstr ""
@@ -2180,6 +2195,7 @@ msgstr ""
 #~ msgid "Failed to cancel order items"
 #~ msgstr "נכשל בביטול פריטי ההזמנה"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Too many decimals"
 msgstr "יותר מדי ספרות אחרי הנקודה העשרונית"
@@ -2845,6 +2861,10 @@ msgstr "{productCount, plural, one {קבוצת אפשרויות זו משמשת 
 msgid "My Saved Views"
 msgstr "התצוגות השמורות שלי"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by an amount"
+msgstr "העלאה בסכום"
+
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "New Customer Pool"
 msgstr ""
@@ -3449,6 +3469,7 @@ msgstr "חיפוש מחירונים…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -4977,6 +4998,7 @@ msgid "Select order"
 msgstr "בחר הזמנה"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "No prices changed"
 msgstr "אף מחיר לא השתנה"
 
@@ -5391,6 +5413,7 @@ msgstr "העתק"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Amount"
 msgstr "סכום"
 
@@ -5989,6 +6012,10 @@ msgstr ""
 msgid "Add customer"
 msgstr "הוסף לקוח"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{changed, plural, one {Adjusted # price} other {Adjusted # prices}}"
+msgstr "{changed, plural, one {מחיר אחד הותאם} two {שני מחירים הותאמו} other {# מחירים הותאמו}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
@@ -6543,6 +6570,10 @@ msgstr "כל השווקים"
 msgid "This server cannot check the store setup."
 msgstr "שרת זה אינו יכול לבדוק את הגדרת החנות."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Type a number, such as 5 or 2.5."
+msgstr "הקלידו מספר, כגון 5 או 2.5."
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully created seller"
 msgstr "המוכר נוצר בהצלחה"
@@ -6736,6 +6767,10 @@ msgstr "סך הזמנות"
 msgid "No eligible shipping methods found for this order."
 msgstr "לא נמצאו שיטות משלוח זכאיות להזמנה זו."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
+msgstr "{tooLarge, plural, one {מחיר אחד היה גבוה מדי} two {שני מחירים היו גבוהים מדי} other {# מחירים היו גבוהים מדי}}"
+
 #: src/app/routes/_authenticated/_products/components/product-options-table.tsx
 msgid "Add product option"
 msgstr "הוסף אפשרות מוצר"
@@ -6875,6 +6910,10 @@ msgstr ""
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "An amount needs prices in one currency. These are in {currencyList}."
+msgstr "סכום דורש מחירים במטבע אחד. המחירים האלה ב-{currencyList}."
+
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
@@ -6951,6 +6990,10 @@ msgstr ""
 
 #~ msgid "e.g. Size"
 #~ msgstr "לדוגמה גודל"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
+msgstr "{belowZero, plural, one {מחיר אחד היה יורד מתחת לאפס} two {שני מחירים היו יורדים מתחת לאפס} other {# מחירים היו יורדים מתחת לאפס}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "{hidden} more destinations are not estimated."
@@ -7405,6 +7448,10 @@ msgstr "שמירת מחיר אחר בשמירה זו נכשלה."
 msgid "Your image is cropped to fit wherever it appears."
 msgstr "התמונה נחתכת לפי גודל המקום שבו היא מוצגת."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Only fixed prices change."
+msgstr "רק מחירים קבועים משתנים."
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
@@ -7735,6 +7782,10 @@ msgstr "{entityIdsLength, plural, one {עדכון ערכי המאפיינים נ
 msgid "No items match your current filters. Try clearing them to see more."
 msgstr "אין פריטים התואמים למסננים הנוכחיים שלך. נסה לנקות אותם כדי לראות עוד."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by an amount"
+msgstr "הורדה בסכום"
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Filter variants..."
 msgstr "סינון וריאנטים..."
@@ -7985,6 +8036,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "השבוע"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Change"
+msgstr "שינוי"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Other Stores"
@@ -8669,6 +8724,10 @@ msgstr ""
 msgid "Reset selection"
 msgstr "איפוס בחירה"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by a percentage"
+msgstr "הורדה באחוז"
+
 #: src/app/routes/_authenticated/_orders/components/order-address.tsx
 msgid "No address"
 msgstr "אין כתובת"
@@ -8887,6 +8946,10 @@ msgstr "אזורים"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
 msgstr "גרור קבצים לכאן כדי להעלות"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by a percentage"
+msgstr "העלאה באחוז"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
@@ -9972,6 +10035,10 @@ msgstr "לא ניתן לטעון את המחיר לשוק של הגרסה הזו
 #~ msgid "Failed to cancel {rejected} jobs"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{count, plural, one {Adjust # price} other {Adjust # prices}}"
+msgstr "{count, plural, one {התאמת מחיר אחד} two {התאמת שני מחירים} other {התאמת # מחירים}}"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to convert global view to personal view"
 msgstr "המרת התצוגה הגלובלית לתצוגה אישית נכשלה"
@@ -10527,6 +10594,10 @@ msgstr "בינארי"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Successfully updated option group"
 msgstr "קבוצת האפשרויות עודכנה בהצלחה"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Check the variants whose prices you want to adjust."
+msgstr "סמנו את הווריאנטים שאת מחיריהם תרצו להתאים."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "The discounts the order was paid with were kept"
@@ -11458,6 +11529,10 @@ msgstr "צפייה בתהליך ההזמנה"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate view"
 msgstr "שכפול התצוגה נכשל"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{skipped, plural, one {# selected cell is skipped: it is empty, inherited, read-only or a discount.} other {# selected cells are skipped: they are empty, inherited, read-only or discounts.}}"
+msgstr "{skipped, plural, one {תא נבחר אחד מדולג: הוא ריק, עובר בירושה, לקריאה בלבד או הנחה.} two {שני תאים נבחרים מדולגים: הם ריקים, עוברים בירושה, לקריאה בלבד או הנחות.} other {# תאים נבחרים מדולגים: הם ריקים, עוברים בירושה, לקריאה בלבד או הנחות.}}"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default shipping address"

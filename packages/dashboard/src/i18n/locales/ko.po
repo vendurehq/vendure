@@ -148,6 +148,10 @@ msgstr "이 마켓을 허용하는 채널이 없습니다"
 msgid "Add products to create a test order"
 msgstr "테스트 주문을 생성하려면 상품을 추가하세요"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Percentage"
+msgstr "비율"
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create address"
 msgstr "주소 생성 실패"
@@ -325,6 +329,8 @@ msgstr "유형"
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: group.name
+#. placeholder {0}: variant.name
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-cards.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
@@ -494,6 +500,10 @@ msgstr "파일 용량"
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{before} becomes {after}"
+msgstr "{before}에서 {after}(으)로 바뀝니다"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -1809,6 +1819,11 @@ msgstr "마켓 가격의 우선순위는 {MARKET_PRICE_PRIORITY}(으)로 유지�
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "Adjust prices"
+msgstr "가격 조정"
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "User"
 msgstr ""
@@ -2174,6 +2189,7 @@ msgstr ""
 #~ msgid "Failed to cancel order items"
 #~ msgstr "주문 항목 취소 실패"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-cell.tsx
 msgid "Too many decimals"
 msgstr "소수 자릿수가 너무 많습니다"
@@ -2839,6 +2855,10 @@ msgstr "{productCount, plural, one {이 옵션 그룹은 다른 상품 하나에
 msgid "My Saved Views"
 msgstr "저장한 뷰"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by an amount"
+msgstr "금액으로 인상"
+
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 msgid "New Customer Pool"
 msgstr ""
@@ -3443,6 +3463,7 @@ msgstr "가격표 검색…"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_product-variants/components/market-price/set-market-price.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -4964,6 +4985,7 @@ msgid "Select order"
 msgstr "주문 선택"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor-grid.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
 msgid "No prices changed"
 msgstr "변경된 가격이 없습니다"
 
@@ -5375,6 +5397,7 @@ msgstr "복사"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
 msgid "Amount"
 msgstr "금액"
 
@@ -5973,6 +5996,10 @@ msgstr ""
 msgid "Add customer"
 msgstr "고객 추가"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/price-editor.tsx
+msgid "{changed, plural, one {Adjusted # price} other {Adjusted # prices}}"
+msgstr "{changed, plural, other {가격 #개를 조정했습니다}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Save Changes"
@@ -6524,6 +6551,10 @@ msgstr "모든 마켓"
 msgid "This server cannot check the store setup."
 msgstr "이 서버는 스토어 설정을 확인할 수 없습니다."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Type a number, such as 5 or 2.5."
+msgstr "5 또는 2.5와 같은 숫자를 입력하세요."
+
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully created seller"
 msgstr "판매자가 생성되었습니다"
@@ -6717,6 +6748,10 @@ msgstr "총 주문 수"
 msgid "No eligible shipping methods found for this order."
 msgstr "이 주문에 적합한 배송 방법을 찾을 수 없습니다."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{tooLarge, plural, one {# price would be too large} other {# prices would be too large}}"
+msgstr "{tooLarge, plural, other {가격 #개가 너무 커집니다}}"
+
 #: src/app/routes/_authenticated/_products/components/product-options-table.tsx
 msgid "Add product option"
 msgstr "상품 옵션 추가"
@@ -6856,6 +6891,10 @@ msgstr "종료"
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "An amount needs prices in one currency. These are in {currencyList}."
+msgstr "금액으로 조정하려면 가격이 한 가지 통화여야 합니다. 이 가격들은 {currencyList}입니다."
+
 #: src/app/routes/_authenticated/_products/components/variant-generation-fields.tsx
 #: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
@@ -6932,6 +6971,10 @@ msgstr ""
 
 #~ msgid "e.g. Size"
 #~ msgstr "예: 사이즈"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{belowZero, plural, one {# price would fall below zero} other {# prices would fall below zero}}"
+msgstr "{belowZero, plural, other {가격 #개가 0 미만이 됩니다}}"
 
 #: src/app/routes/_authenticated/_product-variants/components/market-price/market-price-preview.tsx
 msgid "{hidden} more destinations are not estimated."
@@ -7386,6 +7429,10 @@ msgstr "이 저장에 포함된 다른 가격을 저장하지 못했습니다."
 msgid "Your image is cropped to fit wherever it appears."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Only fixed prices change."
+msgstr "고정 가격만 변경됩니다."
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
@@ -7710,6 +7757,10 @@ msgstr "{entityIdsLength, plural, other {상품 #개의 속성 값을 업데이�
 msgid "No items match your current filters. Try clearing them to see more."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by an amount"
+msgstr "금액으로 인하"
+
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Filter variants..."
 msgstr "변형 필터링..."
@@ -7960,6 +8011,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "This week"
 msgstr "이번 주"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Change"
+msgstr "변경"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Other Stores"
@@ -8638,6 +8693,10 @@ msgstr ""
 msgid "Reset selection"
 msgstr "선택 초기화"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Decrease by a percentage"
+msgstr "비율로 인하"
+
 #: src/app/routes/_authenticated/_orders/components/order-address.tsx
 msgid "No address"
 msgstr "주소 없음"
@@ -8853,6 +8912,10 @@ msgstr "지역"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
 msgstr "업로드하려면 여기에 파일을 놓으세요"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Increase by a percentage"
+msgstr "비율로 인상"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Failed to save the changes"
@@ -9935,6 +9998,10 @@ msgstr ""
 msgid "Could not load the Market price of this variant"
 msgstr "이 변형의 마켓 가격을 불러오지 못했습니다"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{count, plural, one {Adjust # price} other {Adjust # prices}}"
+msgstr "{count, plural, other {가격 #개 조정}}"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to convert global view to personal view"
 msgstr "전역 뷰를 개인 뷰로 변환하는 데 실패했습니다"
@@ -10478,6 +10545,10 @@ msgstr "바이너리"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Successfully updated option group"
 msgstr "옵션 그룹이 업데이트되었습니다"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "Check the variants whose prices you want to adjust."
+msgstr "가격을 조정할 변형을 선택하세요."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "The discounts the order was paid with were kept"
@@ -11400,6 +11471,10 @@ msgstr "주문 프로세스 보기"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate view"
 msgstr "뷰 복제 실패"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-editor/adjust-prices-dialog.tsx
+msgid "{skipped, plural, one {# selected cell is skipped: it is empty, inherited, read-only or a discount.} other {# selected cells are skipped: they are empty, inherited, read-only or discounts.}}"
+msgstr "{skipped, plural, other {선택한 셀 #개는 건너뜁니다: 비어 있거나, 상속되었거나, 읽기 전용이거나, 할인입니다.}}"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Use as the default shipping address"

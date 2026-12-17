@@ -33,6 +33,9 @@ export type ValueError = 'notANumber' | 'decimals' | 'percentRange' | 'fixedOnly
 
 export type ParsedValue = { ok: true; amount: number } | { ok: false; error: ValueError };
 
+/** Digits with at most one `.`. The pattern reads each character once, so a long value stays fast. */
+export const DECIMAL_NUMBER = /^(?=\.?\d)\d*(?:\.\d*)?$/;
+
 /** Digits in groups of three after the first group, such as `1,234,567` or `1.234.567`. */
 const THOUSANDS = { ',': /^\d{1,3}(?:,\d{3})+$/, '.': /^\d{1,3}(?:\.\d{3})+$/ };
 
@@ -47,7 +50,7 @@ const THOUSANDS = { ',': /^\d{1,3}(?:,\d{3})+$/, '.': /^\d{1,3}(?:\.\d{3})+$/ };
  *   more, could be either, so neither is read. A discount has no `decimals`: its comma is decimal.
  * Thousands groups must have three digits each, so a mistyped group is not read as an amount.
  */
-function decimalText(value: string, decimals: number | undefined): string | undefined {
+export function decimalText(value: string, decimals: number | undefined): string | undefined {
     const commas = value.split(',').length - 1;
     const dots = value.split('.').length - 1;
     const grouped = (integer: string, separator: ',' | '.') =>
@@ -82,8 +85,7 @@ export function parseValue(
 ): ParsedValue {
     const discount = change.type === 'PERCENTAGE_DISCOUNT';
     const value = decimalText(change.value.trim(), discount ? undefined : precision);
-    // Digits with at most one `.`. The pattern reads each character once, so a long cell stays fast.
-    if (value === undefined || !/^(?=\.?\d)\d*(?:\.\d*)?$/.test(value)) {
+    if (value === undefined || !DECIMAL_NUMBER.test(value)) {
         return { ok: false, error: 'notANumber' };
     }
     const amount = Number(value);

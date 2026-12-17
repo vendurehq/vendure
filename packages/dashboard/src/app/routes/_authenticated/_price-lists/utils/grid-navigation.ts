@@ -13,6 +13,24 @@ export interface GridSelection {
     extent: GridPosition;
 }
 
+/** The first cell of the grid, before the operator moves. */
+export const firstCell: GridSelection = { active: { row: 0, column: 0 }, extent: { row: 0, column: 0 } };
+
+/**
+ * The selection inside a grid of a size. A page with fewer rows or columns than the last keeps the
+ * tab stop and the range on its last row and column.
+ */
+export function clampSelection(
+    { active, extent }: GridSelection,
+    size: { rows: number; columns: number },
+): GridSelection {
+    const clamp = (at: GridPosition) => ({
+        row: Math.min(at.row, Math.max(size.rows - 1, 0)),
+        column: Math.min(at.column, Math.max(size.columns - 1, 0)),
+    });
+    return { active: clamp(active), extent: clamp(extent) };
+}
+
 /** A rectangle of cells, from its first row and column to its last, both included. */
 export interface GridRange {
     top: number;
