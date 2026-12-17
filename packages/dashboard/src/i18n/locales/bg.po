@@ -552,6 +552,10 @@ msgstr "Успешно създадена роля"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "Все още няма дефинирани групи опции. Добавете групи опции, когато вариантите се различават по обща характеристика (напр. Размер, Цвят, Материал). Без тях добавяйте вариантите един по един по-долу."
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this sales channel does not offer the variant."
+msgstr "Асортиментът на този канал за продажби не предлага варианта."
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "Сигурни ли сте, че искате да изтриете този вариант?"
@@ -1182,7 +1186,7 @@ msgstr "Добавете стойност на опцията"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The price strategy gives no price for the buyer."
-msgstr ""
+msgstr "Ценовата стратегия не дава цена за купувача."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -1338,8 +1342,8 @@ msgid "Please add products and complete the shipping address to run the test."
 msgstr "Моля, добавете продукти и попълнете адреса за доставка, за да стартирате теста."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
-msgstr "Пазарът изключва варианта или неговия продукт. <0>Отворете пазара</0>, за да го продавате там."
+#~ msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
+#~ msgstr "Пазарът изключва варианта или неговия продукт. <0>Отворете пазара</0>, за да го продавате там."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
@@ -2031,8 +2035,8 @@ msgid "Undo"
 msgstr "Отмяна"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "A buyer visibility rule hides the variant from guests."
-msgstr "Правило за видимост за купувачи скрива варианта от гости."
+#~ msgid "A buyer visibility rule hides the variant from guests."
+#~ msgstr "Правило за видимост за купувачи скрива варианта от гости."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -3969,8 +3973,8 @@ msgid "Theme"
 msgstr "Тема"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The active Market excludes the variant or its product."
-msgstr ""
+#~ msgid "The active Market excludes the variant or its product."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -5201,8 +5205,8 @@ msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligibl
 msgstr "{0, plural, one {Намерен е # отговарящ на условията метод за доставка} other {Намерени са # отговарящи на условията метода за доставка}}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant has a price in this Store, but not in the currency of the active Market."
-msgstr ""
+#~ msgid "The variant has a price in this Store, but not in the currency of the active Market."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
@@ -5510,8 +5514,8 @@ msgstr "Глобалният изглед е преименуван успешн
 #~ msgstr "Няма избрани етикети"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
-msgstr "Асортиментът на този канал за продажби не предлага варианта. <0>Отворете канала за продажби</0>."
+#~ msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
+#~ msgstr "Асортиментът на този канал за продажби не предлага варианта. <0>Отворете канала за продажби</0>."
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5596,6 +5600,10 @@ msgstr "Тъмен"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Log in as {customerName}"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of this Market."
+msgstr "Вариантът има цена в този магазин, но не във валутата на този пазар."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -6197,7 +6205,7 @@ msgstr "Плъзнете, за да пренаредите"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr ""
+msgstr "Вариантът или неговият продукт не е активиран в този магазин или няма цена тук."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -6711,7 +6719,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
-msgstr ""
+msgstr "Вариантът проследява наличността си и няма наличност за продажба."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -7235,8 +7243,12 @@ msgid "Add note"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
-msgstr "Вариантът или неговият продукт е деактивиран, или вариантът няма цена в този магазин. Проверете <0>продукта</0> и <1>цените</1>."
+msgid "<0>Open the Market</0> to sell it there."
+msgstr "<0>Отворете пазара</0>, за да го продавате там."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#~ msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
+#~ msgstr "Вариантът или неговият продукт е деактивиран, или вариантът няма цена в този магазин. Проверете <0>продукта</0> и <1>цените</1>."
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -8083,8 +8095,8 @@ msgid "Payment failed"
 msgstr "Неуспешно плащане"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
-msgstr "Няма цена в {currencyCode}, валутата на този пазар. <0>Добавете цена</0>."
+#~ msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
+#~ msgstr "Няма цена в {currencyCode}, валутата на този пазар. <0>Добавете цена</0>."
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -8250,8 +8262,8 @@ msgstr "Ротация на ключ"
 #~ msgstr "Неуспешно създаване на варианти на продукта"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of the sales channel does not offer the variant."
-msgstr ""
+#~ msgid "The assortment of the sales channel does not offer the variant."
+#~ msgstr ""
 
 #~ msgid "Dark"
 #~ msgstr "Тъмно"
@@ -8539,8 +8551,8 @@ msgid "No shipping address"
 msgstr "Няма адрес за доставка"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
-msgstr "В този пазар и канал за продажби не може да се продаде наличност. <0>Проверете наличността</0>."
+#~ msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
+#~ msgstr "В този пазар и канал за продажби не може да се продаде наличност. <0>Проверете наличността</0>."
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -9162,6 +9174,10 @@ msgstr "Състоянието, в което е била поръчката, п
 msgid "Select a fulfillment handler"
 msgstr "Избери обработчик на изпълнение"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Check the stock</0>."
+msgstr "<0>Проверете наличността</0>."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
 msgstr "Неуспешно актуализиране на колекцията"
@@ -9176,7 +9192,7 @@ msgstr "Не успяхме да заредим топ продуктите"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The buyer cannot see the variant or its product."
-msgstr ""
+msgstr "Купувачът не може да види варианта или неговия продукт."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
@@ -9245,6 +9261,10 @@ msgstr "Добавете тагове..."
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Search customer groups"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "This Market excludes the variant or its product."
+msgstr "Този пазар изключва варианта или неговия продукт."
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -9384,6 +9404,10 @@ msgstr "Неуспешно актуализиране на клиента"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check the <0>product</0> and the <1>prices</1>."
+msgstr "Проверете <0>продукта</0> и <1>цените</1>."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select promotions"
@@ -9847,6 +9871,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "New shipping method"
 msgstr "Нов метод на доставка"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Add a price in {currencyCode}</0>."
+msgstr "<0>Добавете цена в {currencyCode}</0>."
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
@@ -11033,8 +11061,8 @@ msgid "Saving..."
 msgstr "Запазва се..."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The price strategy gives a guest no price."
-msgstr "Ценовата стратегия не дава цена на гост."
+#~ msgid "The price strategy gives a guest no price."
+#~ msgstr "Ценовата стратегия не дава цена на гост."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11475,6 +11503,10 @@ msgstr "Създайте варианти за комбинациите от о�
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
 msgstr "ID на изпълнение"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the sales channel</0> to offer it there."
+msgstr "<0>Отворете канала за продажби</0>, за да го предлагате там."
 
 #~ msgid "Select payments to refund"
 #~ msgstr "Изберете плащания за възстановяване"

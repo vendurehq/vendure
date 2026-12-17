@@ -552,6 +552,10 @@ msgstr "Rôle créé avec succès"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "Aucun groupe d'options défini pour l'instant. Ajoutez des groupes d'options lorsque les variantes diffèrent par une propriété commune (ex. : Taille, Couleur, Matériau). Sans eux, ajoutez les variantes une par une ci-dessous."
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this sales channel does not offer the variant."
+msgstr "L’assortiment de ce canal de vente ne propose pas la variante."
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "Êtes-vous sûr de vouloir supprimer cette variante ?"
@@ -1176,7 +1180,7 @@ msgstr "Ajouter une valeur d'option"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The price strategy gives no price for the buyer."
-msgstr ""
+msgstr "La stratégie de prix ne donne aucun prix à l’acheteur."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -1332,8 +1336,8 @@ msgid "Please add products and complete the shipping address to run the test."
 msgstr "Veuillez ajouter des produits et compléter l'adresse de livraison pour exécuter le test."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
-msgstr "Le marché exclut la variante ou son produit. <0>Ouvrez le marché</0> pour l’y vendre."
+#~ msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
+#~ msgstr "Le marché exclut la variante ou son produit. <0>Ouvrez le marché</0> pour l’y vendre."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
@@ -2025,8 +2029,8 @@ msgid "Undo"
 msgstr "Annuler"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "A buyer visibility rule hides the variant from guests."
-msgstr "Une règle de visibilité des acheteurs masque la variante aux invités."
+#~ msgid "A buyer visibility rule hides the variant from guests."
+#~ msgstr "Une règle de visibilité des acheteurs masque la variante aux invités."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -3954,8 +3958,8 @@ msgid "Theme"
 msgstr "Thème"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The active Market excludes the variant or its product."
-msgstr ""
+#~ msgid "The active Market excludes the variant or its product."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -5183,8 +5187,8 @@ msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligibl
 msgstr "{0, plural, one {# méthode d'expédition éligible trouvée} other {# méthodes d'expédition éligibles trouvées}}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant has a price in this Store, but not in the currency of the active Market."
-msgstr ""
+#~ msgid "The variant has a price in this Store, but not in the currency of the active Market."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
@@ -5492,8 +5496,8 @@ msgstr "Vue globale renommée avec succès"
 #~ msgstr "Aucune étiquette sélectionnée"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
-msgstr "L’assortiment de ce canal de vente ne propose pas la variante. <0>Ouvrez le canal de vente</0>."
+#~ msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
+#~ msgstr "L’assortiment de ce canal de vente ne propose pas la variante. <0>Ouvrez le canal de vente</0>."
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5578,6 +5582,10 @@ msgstr "Sombre"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Log in as {customerName}"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of this Market."
+msgstr "La variante a un prix dans cette boutique, mais pas dans la devise de ce marché."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -6179,7 +6187,7 @@ msgstr "Faire glisser pour réorganiser"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr ""
+msgstr "La variante ou son produit n’est pas activé dans cette boutique, ou n’a pas de prix ici."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -6693,7 +6701,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
-msgstr ""
+msgstr "La variante suit son inventaire et n’a aucun stock vendable."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -7217,8 +7225,12 @@ msgid "Add note"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
-msgstr "La variante ou son produit est désactivé, ou la variante n’a pas de prix dans cette boutique. Vérifiez le <0>produit</0> et les <1>prix</1>."
+msgid "<0>Open the Market</0> to sell it there."
+msgstr "<0>Ouvrez le marché</0> pour l’y vendre."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#~ msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
+#~ msgstr "La variante ou son produit est désactivé, ou la variante n’a pas de prix dans cette boutique. Vérifiez le <0>produit</0> et les <1>prix</1>."
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -8062,8 +8074,8 @@ msgid "Payment failed"
 msgstr "Le paiement a échoué"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
-msgstr "Il n’y a pas de prix en {currencyCode}, la devise de ce marché. <0>Ajoutez un prix</0>."
+#~ msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
+#~ msgstr "Il n’y a pas de prix en {currencyCode}, la devise de ce marché. <0>Ajoutez un prix</0>."
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -8229,8 +8241,8 @@ msgstr "Renouveler la clé"
 #~ msgstr "Échec de la création des variantes du produit"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of the sales channel does not offer the variant."
-msgstr ""
+#~ msgid "The assortment of the sales channel does not offer the variant."
+#~ msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -8515,8 +8527,8 @@ msgid "No shipping address"
 msgstr "Aucune adresse de livraison"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
-msgstr "Aucun stock ne peut être vendu dans ce marché et ce canal de vente. <0>Vérifiez le stock</0>."
+#~ msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
+#~ msgstr "Aucun stock ne peut être vendu dans ce marché et ce canal de vente. <0>Vérifiez le stock</0>."
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -9135,6 +9147,10 @@ msgstr "Impossible de trouver l'état dans lequel se trouvait la commande avant 
 msgid "Select a fulfillment handler"
 msgstr "Sélectionner un gestionnaire de traitement"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Check the stock</0>."
+msgstr "<0>Vérifiez le stock</0>."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
 msgstr "Échec de la mise à jour de la collection"
@@ -9149,7 +9165,7 @@ msgstr "Impossible de charger les meilleures ventes"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The buyer cannot see the variant or its product."
-msgstr ""
+msgstr "L’acheteur ne peut pas voir la variante ni son produit."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
@@ -9218,6 +9234,10 @@ msgstr "Ajouter des étiquettes..."
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Search customer groups"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "This Market excludes the variant or its product."
+msgstr "Ce marché exclut la variante ou son produit."
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -9357,6 +9377,10 @@ msgstr "Échec de la mise à jour du client"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check the <0>product</0> and the <1>prices</1>."
+msgstr "Vérifiez le <0>produit</0> et les <1>prix</1>."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select promotions"
@@ -9820,6 +9844,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "New shipping method"
 msgstr "Nouvelle méthode d'expédition"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Add a price in {currencyCode}</0>."
+msgstr "<0>Ajoutez un prix en {currencyCode}</0>."
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
@@ -11003,8 +11031,8 @@ msgid "Saving..."
 msgstr "Enregistrement..."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The price strategy gives a guest no price."
-msgstr "La stratégie de prix ne donne aucun prix à un invité."
+#~ msgid "The price strategy gives a guest no price."
+#~ msgstr "La stratégie de prix ne donne aucun prix à un invité."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11439,6 +11467,10 @@ msgstr "Créez des variantes pour les combinaisons d'options qui n'existent pas 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
 msgstr "ID du traitement"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the sales channel</0> to offer it there."
+msgstr "<0>Ouvrez le canal de vente</0> pour l’y proposer."
 
 #~ msgid "Select payments to refund"
 #~ msgstr "Sélectionnez les paiements à rembourser"

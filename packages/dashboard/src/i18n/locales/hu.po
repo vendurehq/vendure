@@ -552,6 +552,10 @@ msgstr "A szerepkör sikeresen létrehozva"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "Még nincsenek opciócsoportok megadva. Adjon hozzá opciócsoportokat, ha a változatok egy közös tulajdonságban különböznek (pl. Méret, Szín, Anyag). Ezek nélkül adja hozzá a változatokat egyenként lent."
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this sales channel does not offer the variant."
+msgstr "Ennek az értékesítési csatornának a választéka nem kínálja a termékváltozatot."
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "Biztosan törli ezt a termékváltozatot?"
@@ -1176,7 +1180,7 @@ msgstr "Opcióérték hozzáadása"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The price strategy gives no price for the buyer."
-msgstr ""
+msgstr "Az árazási stratégia nem ad árat a vásárlónak."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -1332,8 +1336,8 @@ msgid "Please add products and complete the shipping address to run the test."
 msgstr "Kérjük, adjon hozzá termékeket és töltse ki a szállítási címet a teszt futtatásához."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
-msgstr "A piac kizárja a termékváltozatot vagy annak termékét. <0>Nyissa meg a piacot</0>, hogy ott értékesíthesse."
+#~ msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
+#~ msgstr "A piac kizárja a termékváltozatot vagy annak termékét. <0>Nyissa meg a piacot</0>, hogy ott értékesíthesse."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
@@ -2025,8 +2029,8 @@ msgid "Undo"
 msgstr "Visszavonás"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "A buyer visibility rule hides the variant from guests."
-msgstr "Egy vásárlói láthatósági szabály elrejti a termékváltozatot a vendégek elől."
+#~ msgid "A buyer visibility rule hides the variant from guests."
+#~ msgstr "Egy vásárlói láthatósági szabály elrejti a termékváltozatot a vendégek elől."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -3947,8 +3951,8 @@ msgid "Theme"
 msgstr "Téma"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The active Market excludes the variant or its product."
-msgstr ""
+#~ msgid "The active Market excludes the variant or its product."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -5173,8 +5177,8 @@ msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligibl
 msgstr "{0, plural, one {# alkalmas szállítási mód található} other {# alkalmas szállítási mód található}}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant has a price in this Store, but not in the currency of the active Market."
-msgstr ""
+#~ msgid "The variant has a price in this Store, but not in the currency of the active Market."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
@@ -5482,8 +5486,8 @@ msgstr "A globális nézet sikeresen átnevezve"
 #~ msgstr "Nincs kiválasztott címke"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
-msgstr "Ennek az értékesítési csatornának a választéka nem kínálja a termékváltozatot. <0>Nyissa meg az értékesítési csatornát</0>."
+#~ msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
+#~ msgstr "Ennek az értékesítési csatornának a választéka nem kínálja a termékváltozatot. <0>Nyissa meg az értékesítési csatornát</0>."
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5568,6 +5572,10 @@ msgstr "Sötét"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Log in as {customerName}"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of this Market."
+msgstr "A termékváltozatnak van ára ebben az áruházban, de nem ennek a piacnak a pénznemében."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -6169,7 +6177,7 @@ msgstr "Húzza az átrendezéshez"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr ""
+msgstr "A termékváltozat vagy annak terméke nincs engedélyezve ebben az áruházban, vagy itt nincs ára."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -6683,7 +6691,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
-msgstr ""
+msgstr "A termékváltozat követi a készletét, és nincs értékesíthető készlete."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -7207,8 +7215,12 @@ msgid "Add note"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
-msgstr "A termékváltozat vagy annak terméke le van tiltva, vagy a termékváltozatnak nincs ára ebben az áruházban. Ellenőrizze a <0>terméket</0> és az <1>árakat</1>."
+msgid "<0>Open the Market</0> to sell it there."
+msgstr "<0>Nyissa meg a piacot</0>, hogy ott értékesíthesse."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#~ msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
+#~ msgstr "A termékváltozat vagy annak terméke le van tiltva, vagy a termékváltozatnak nincs ára ebben az áruházban. Ellenőrizze a <0>terméket</0> és az <1>árakat</1>."
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -8052,8 +8064,8 @@ msgid "Payment failed"
 msgstr "Fizetés sikertelen"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
-msgstr "Nincs ár {currencyCode} pénznemben, amely ennek a piacnak a pénzneme. <0>Adjon hozzá egy árat</0>."
+#~ msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
+#~ msgstr "Nincs ár {currencyCode} pénznemben, amely ennek a piacnak a pénzneme. <0>Adjon hozzá egy árat</0>."
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -8219,8 +8231,8 @@ msgstr "Kulcs rotálása"
 #~ msgstr "Nem sikerült létrehozni a termékváltozatokat"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of the sales channel does not offer the variant."
-msgstr ""
+#~ msgid "The assortment of the sales channel does not offer the variant."
+#~ msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -8505,8 +8517,8 @@ msgid "No shipping address"
 msgstr "Nincs szállítási cím"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
-msgstr "Ezen a piacon és értékesítési csatornán nem értékesíthető készlet. <0>Ellenőrizze a készletet</0>."
+#~ msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
+#~ msgstr "Ezen a piacon és értékesítési csatornán nem értékesíthető készlet. <0>Ellenőrizze a készletet</0>."
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -9125,6 +9137,10 @@ msgstr "Nem található az az állapot, amelyben a megrendelés a Modifying áll
 msgid "Select a fulfillment handler"
 msgstr "Válasszon teljesítéskezelőt"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Check the stock</0>."
+msgstr "<0>Ellenőrizze a készletet</0>."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
 msgstr "Gyűjtemény frissítése sikertelen"
@@ -9139,7 +9155,7 @@ msgstr "Nem sikerült betölteni a legnépszerűbb termékeket"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The buyer cannot see the variant or its product."
-msgstr ""
+msgstr "A vásárló nem látja a termékváltozatot vagy annak termékét."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
@@ -9208,6 +9224,10 @@ msgstr "Címkék hozzáadása..."
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Search customer groups"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "This Market excludes the variant or its product."
+msgstr "Ez a piac kizárja a termékváltozatot vagy annak termékét."
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -9347,6 +9367,10 @@ msgstr "Vásárló frissítése sikertelen"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check the <0>product</0> and the <1>prices</1>."
+msgstr "Ellenőrizze a <0>terméket</0> és az <1>árakat</1>."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select promotions"
@@ -9810,6 +9834,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "New shipping method"
 msgstr "Új szállítási mód"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Add a price in {currencyCode}</0>."
+msgstr "<0>Adjon hozzá egy árat {currencyCode} pénznemben</0>."
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
@@ -10993,8 +11021,8 @@ msgid "Saving..."
 msgstr "Mentés..."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The price strategy gives a guest no price."
-msgstr "Az árstratégia nem ad árat a vendégnek."
+#~ msgid "The price strategy gives a guest no price."
+#~ msgstr "Az árstratégia nem ad árat a vendégnek."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11426,6 +11454,10 @@ msgstr "Hozzon létre variánsokat a még nem létező opciókombinációkhoz. A
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
 msgstr "Teljesítés ID"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the sales channel</0> to offer it there."
+msgstr "<0>Nyissa meg az értékesítési csatornát</0>, hogy ott kínálhassa."
 
 #~ msgid "Select payments to refund"
 #~ msgstr "Válassza ki a visszatérítendő fizetéseket"

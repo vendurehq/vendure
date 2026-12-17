@@ -552,6 +552,10 @@ msgstr "已成功建立角色"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "尚未定義選項群組。當變體因共同屬性而不同時，新增選項群組（例如：尺寸、顏色、材質）。如果沒有選項群組，請在下方逐一新增變體。"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this sales channel does not offer the variant."
+msgstr "此銷售通路的商品組合不提供此變體。"
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "確定要刪除此變體嗎？"
@@ -1176,7 +1180,7 @@ msgstr "新增選項值"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The price strategy gives no price for the buyer."
-msgstr ""
+msgstr "定價策略沒有為買家提供價格。"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -1332,8 +1336,8 @@ msgid "Please add products and complete the shipping address to run the test."
 msgstr "請新增商品並填寫配送地址以執行測試。"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
-msgstr "此市場排除了此變體或其商品。<0>開啟市場</0>以在該處銷售。"
+#~ msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
+#~ msgstr "此市場排除了此變體或其商品。<0>開啟市場</0>以在該處銷售。"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
@@ -2025,8 +2029,8 @@ msgid "Undo"
 msgstr "復原"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "A buyer visibility rule hides the variant from guests."
-msgstr "買家可見性規則對訪客隱藏了此變體。"
+#~ msgid "A buyer visibility rule hides the variant from guests."
+#~ msgstr "買家可見性規則對訪客隱藏了此變體。"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -3954,8 +3958,8 @@ msgid "Theme"
 msgstr "佈景主題"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The active Market excludes the variant or its product."
-msgstr ""
+#~ msgid "The active Market excludes the variant or its product."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -5183,8 +5187,8 @@ msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligibl
 msgstr "{0, plural, other {找到 # 個符合條件的配送方式}}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant has a price in this Store, but not in the currency of the active Market."
-msgstr ""
+#~ msgid "The variant has a price in this Store, but not in the currency of the active Market."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
@@ -5492,8 +5496,8 @@ msgstr "全域檢視已成功重新命名"
 #~ msgstr "未選取標籤"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
-msgstr "此銷售通路的商品組合不提供此變體。<0>開啟銷售通路</0>。"
+#~ msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
+#~ msgstr "此銷售通路的商品組合不提供此變體。<0>開啟銷售通路</0>。"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5578,6 +5582,10 @@ msgstr "深色"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Log in as {customerName}"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of this Market."
+msgstr "此變體在此商店中有價格，但沒有此市場貨幣的價格。"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -6179,7 +6187,7 @@ msgstr "拖曳以重新排序"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr ""
+msgstr "此變體或其商品未在此商店中啟用，或在此沒有價格。"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -6693,7 +6701,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
-msgstr ""
+msgstr "此變體追蹤庫存，且沒有可售庫存。"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -7217,8 +7225,12 @@ msgid "Add note"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
-msgstr "此變體或其商品已停用，或此變體在此商店中沒有價格。請檢查<0>商品</0>和<1>價格</1>。"
+msgid "<0>Open the Market</0> to sell it there."
+msgstr "<0>開啟市場</0>以在該處銷售。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#~ msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
+#~ msgstr "此變體或其商品已停用，或此變體在此商店中沒有價格。請檢查<0>商品</0>和<1>價格</1>。"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -8062,8 +8074,8 @@ msgid "Payment failed"
 msgstr "付款失敗"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
-msgstr "沒有以此市場貨幣 {currencyCode} 計價的價格。<0>新增價格</0>。"
+#~ msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
+#~ msgstr "沒有以此市場貨幣 {currencyCode} 計價的價格。<0>新增價格</0>。"
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -8229,8 +8241,8 @@ msgstr "輪換金鑰"
 #~ msgstr "建立產品變體失敗"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of the sales channel does not offer the variant."
-msgstr ""
+#~ msgid "The assortment of the sales channel does not offer the variant."
+#~ msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -8515,8 +8527,8 @@ msgid "No shipping address"
 msgstr "無配送地址"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
-msgstr "此市場和銷售通路中沒有可售庫存。<0>檢查庫存</0>。"
+#~ msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
+#~ msgstr "此市場和銷售通路中沒有可售庫存。<0>檢查庫存</0>。"
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -9135,6 +9147,10 @@ msgstr "找不到訂單進入 Modifying 之前所處的狀態"
 msgid "Select a fulfillment handler"
 msgstr "選擇履行處理器"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Check the stock</0>."
+msgstr "<0>檢查庫存</0>。"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
 msgstr "更新集合失敗"
@@ -9149,7 +9165,7 @@ msgstr "無法載入熱銷商品"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The buyer cannot see the variant or its product."
-msgstr ""
+msgstr "買家看不到此變體或其商品。"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
@@ -9218,6 +9234,10 @@ msgstr "新增標籤..."
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Search customer groups"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "This Market excludes the variant or its product."
+msgstr "此市場排除了該變體或其商品。"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -9357,6 +9377,10 @@ msgstr "更新客戶失敗"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check the <0>product</0> and the <1>prices</1>."
+msgstr "請檢查<0>商品</0>和<1>價格</1>。"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select promotions"
@@ -9820,6 +9844,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "New shipping method"
 msgstr "新增配送方式"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Add a price in {currencyCode}</0>."
+msgstr "<0>新增 {currencyCode} 價格</0>。"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
@@ -11003,8 +11031,8 @@ msgid "Saving..."
 msgstr "正在儲存..."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The price strategy gives a guest no price."
-msgstr "價格策略未向訪客提供價格。"
+#~ msgid "The price strategy gives a guest no price."
+#~ msgstr "價格策略未向訪客提供價格。"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11439,6 +11467,10 @@ msgstr "為尚不存在的選項組合建立變體。已存在的組合僅供參
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
 msgstr "履行 ID"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the sales channel</0> to offer it there."
+msgstr "<0>開啟銷售通路</0>以在該處提供。"
 
 #~ msgid "Select payments to refund"
 #~ msgstr "選擇要退款的付款"

@@ -549,6 +549,10 @@ msgstr "역할이 생성되었습니다"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "아직 옵션 그룹이 정의되지 않았습니다. 변형이 공유 속성에 따라 다를 때 옵션 그룹을 추가하세요(예: 사이즈, 색상, 소재). 옵션 그룹이 없으면 아래에서 변형을 하나씩 추가하세요."
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this sales channel does not offer the variant."
+msgstr "이 판매 채널의 상품 구성에 이 변형이 없습니다."
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "이 변형을 삭제하시겠습니까?"
@@ -1167,7 +1171,7 @@ msgstr "옵션 값 추가"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The price strategy gives no price for the buyer."
-msgstr ""
+msgstr "가격 전략이 구매자에게 가격을 제공하지 않습니다."
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -1323,8 +1327,8 @@ msgid "Please add products and complete the shipping address to run the test."
 msgstr "테스트를 실행하려면 상품을 추가하고 배송지 주소를 완성하세요."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
-msgstr "마켓이 이 변형 또는 해당 상품을 제외합니다. 그곳에서 판매하려면 <0>마켓을 여세요</0>."
+#~ msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
+#~ msgstr "마켓이 이 변형 또는 해당 상품을 제외합니다. 그곳에서 판매하려면 <0>마켓을 여세요</0>."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
@@ -2019,8 +2023,8 @@ msgid "Undo"
 msgstr "실행 취소"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "A buyer visibility rule hides the variant from guests."
-msgstr "구매자 표시 규칙이 게스트에게 이 변형을 숨깁니다."
+#~ msgid "A buyer visibility rule hides the variant from guests."
+#~ msgstr "구매자 표시 규칙이 게스트에게 이 변형을 숨깁니다."
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -3941,8 +3945,8 @@ msgid "Theme"
 msgstr "테마"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The active Market excludes the variant or its product."
-msgstr ""
+#~ msgid "The active Market excludes the variant or its product."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -5167,8 +5171,8 @@ msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligibl
 msgstr "{0, plural, other {적합한 배송 방법 # 개를 찾았습니다}}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant has a price in this Store, but not in the currency of the active Market."
-msgstr ""
+#~ msgid "The variant has a price in this Store, but not in the currency of the active Market."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
@@ -5476,8 +5480,8 @@ msgstr "전역 뷰 이름이 변경되었습니다"
 #~ msgstr "선택한 태그 없음"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
-msgstr "이 판매 채널의 상품 구성에 이 변형이 없습니다. <0>판매 채널을 여세요</0>."
+#~ msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
+#~ msgstr "이 판매 채널의 상품 구성에 이 변형이 없습니다. <0>판매 채널을 여세요</0>."
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5562,6 +5566,10 @@ msgstr "다크"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Log in as {customerName}"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of this Market."
+msgstr "이 변형은 이 스토어에 가격이 있지만 이 마켓의 통화로 된 가격은 없습니다."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -6160,7 +6168,7 @@ msgstr "드래그하여 순서 변경"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr ""
+msgstr "이 변형 또는 해당 상품이 이 스토어에서 활성화되지 않았거나 여기에서 가격이 없습니다."
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -6674,7 +6682,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
-msgstr ""
+msgstr "이 변형은 재고를 추적하며 판매 가능한 재고가 없습니다."
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -7192,8 +7200,12 @@ msgid "Add note"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
-msgstr "이 변형 또는 해당 상품이 비활성화되었거나, 이 스토어에서 변형에 가격이 없습니다. <0>상품</0>과 <1>가격</1>을 확인하세요."
+msgid "<0>Open the Market</0> to sell it there."
+msgstr "그곳에서 판매하려면 <0>마켓을 여세요</0>."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#~ msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
+#~ msgstr "이 변형 또는 해당 상품이 비활성화되었거나, 이 스토어에서 변형에 가격이 없습니다. <0>상품</0>과 <1>가격</1>을 확인하세요."
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -8034,8 +8046,8 @@ msgid "Payment failed"
 msgstr "결제 실패"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
-msgstr "이 마켓의 통화인 {currencyCode} 가격이 없습니다. <0>가격을 추가하세요</0>."
+#~ msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
+#~ msgstr "이 마켓의 통화인 {currencyCode} 가격이 없습니다. <0>가격을 추가하세요</0>."
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -8195,8 +8207,8 @@ msgid "Rotate Key"
 msgstr "키 교체"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of the sales channel does not offer the variant."
-msgstr ""
+#~ msgid "The assortment of the sales channel does not offer the variant."
+#~ msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -8481,8 +8493,8 @@ msgid "No shipping address"
 msgstr "배송지 주소 없음"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
-msgstr "이 마켓과 판매 채널에서 판매할 수 있는 재고가 없습니다. <0>재고를 확인하세요</0>."
+#~ msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
+#~ msgstr "이 마켓과 판매 채널에서 판매할 수 있는 재고가 없습니다. <0>재고를 확인하세요</0>."
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -9104,6 +9116,10 @@ msgstr "주문이 Modifying 상태로 전환되기 전의 상태를 찾을 수 �
 msgid "Select a fulfillment handler"
 msgstr "이행 처리기 선택"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Check the stock</0>."
+msgstr "<0>재고를 확인하세요</0>."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
 msgstr "컬렉션 업데이트 실패"
@@ -9118,7 +9134,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The buyer cannot see the variant or its product."
-msgstr ""
+msgstr "구매자가 이 변형 또는 해당 상품을 볼 수 없습니다."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
@@ -9187,6 +9203,10 @@ msgstr "태그 추가..."
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Search customer groups"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "This Market excludes the variant or its product."
+msgstr "이 마켓이 이 변형 또는 해당 상품을 제외합니다."
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -9317,6 +9337,10 @@ msgstr "고객 업데이트 실패"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check the <0>product</0> and the <1>prices</1>."
+msgstr "<0>상품</0>과 <1>가격</1>을 확인하세요."
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select promotions"
@@ -9771,6 +9795,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "New shipping method"
 msgstr "새 배송 방법"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Add a price in {currencyCode}</0>."
+msgstr "<0>{currencyCode} 가격을 추가하세요</0>."
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
@@ -10945,8 +10973,8 @@ msgid "Saving..."
 msgstr "저장 중..."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The price strategy gives a guest no price."
-msgstr "가격 전략이 게스트에게 가격을 제공하지 않습니다."
+#~ msgid "The price strategy gives a guest no price."
+#~ msgstr "가격 전략이 게스트에게 가격을 제공하지 않습니다."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11381,6 +11409,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
 msgstr "이행 ID"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the sales channel</0> to offer it there."
+msgstr "그곳에서 제공하려면 <0>판매 채널을 여세요</0>."
 
 #~ msgid "Select payments to refund"
 #~ msgstr "환불할 결제를 선택하세요"

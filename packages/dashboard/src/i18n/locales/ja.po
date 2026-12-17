@@ -552,6 +552,10 @@ msgstr "ロールを作成しました"
 msgid "No option groups defined yet. Add option groups when variants differ by a shared property (e.g., Size, Color, Material). Without them, add variants one at a time below."
 msgstr "オプショングループがまだ定義されていません。バリエーションが共通の属性で異なる場合にオプショングループを追加してください（例：サイズ、色、素材）。オプショングループがない場合は、以下でバリエーションを1つずつ追加してください。"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of this sales channel does not offer the variant."
+msgstr "この販売チャネルの品揃えにこのバリエーションが含まれていません。"
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Are you sure you want to delete this variant?"
 msgstr "このバリエーションを削除してもよろしいですか？"
@@ -1176,7 +1180,7 @@ msgstr "オプション値を追加"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The price strategy gives no price for the buyer."
-msgstr ""
+msgstr "価格戦略が購入者に価格を提示しません。"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -1332,8 +1336,8 @@ msgid "Please add products and complete the shipping address to run the test."
 msgstr "テストを実行するには、商品を追加して配送先住所を入力してください。"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
-msgstr "マーケットがこのバリエーションまたはその商品を除外しています。そこで販売するには<0>マーケットを開いて</0>ください。"
+#~ msgid "The Market excludes the variant or its product. <0>Open the Market</0> to sell it there."
+#~ msgstr "マーケットがこのバリエーションまたはその商品を除外しています。そこで販売するには<0>マーケットを開いて</0>ください。"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select administrators"
@@ -2025,8 +2029,8 @@ msgid "Undo"
 msgstr "元に戻す"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "A buyer visibility rule hides the variant from guests."
-msgstr "購入者向けの表示ルールにより、このバリエーションはゲストに表示されません。"
+#~ msgid "A buyer visibility rule hides the variant from guests."
+#~ msgstr "購入者向けの表示ルールにより、このバリエーションはゲストに表示されません。"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Hide collections in Store"
@@ -3954,8 +3958,8 @@ msgid "Theme"
 msgstr "テーマ"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The active Market excludes the variant or its product."
-msgstr ""
+#~ msgid "The active Market excludes the variant or its product."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -5183,8 +5187,8 @@ msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligibl
 msgstr "{0, plural, other {# 件の適格な配送方法が見つかりました}}"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The variant has a price in this Store, but not in the currency of the active Market."
-msgstr ""
+#~ msgid "The variant has a price in this Store, but not in the currency of the active Market."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
@@ -5492,8 +5496,8 @@ msgstr "グローバルビューの名前を変更しました"
 #~ msgstr "タグが選択されていません"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
-msgstr "この販売チャネルの品揃えにこのバリエーションが含まれていません。<0>販売チャネルを開いて</0>ください。"
+#~ msgid "The assortment of this sales channel does not offer the variant. <0>Open the sales channel</0>."
+#~ msgstr "この販売チャネルの品揃えにこのバリエーションが含まれていません。<0>販売チャネルを開いて</0>ください。"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -5578,6 +5582,10 @@ msgstr "ダーク"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Log in as {customerName}"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of this Market."
+msgstr "このバリエーションにはこのストアでの価格がありますが、このマーケットの通貨の価格がありません。"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -6179,7 +6187,7 @@ msgstr "ドラッグして並べ替え"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant or its product is not enabled in this Store, or has no price here."
-msgstr ""
+msgstr "このバリエーションまたはその商品がこのストアで有効になっていないか、ここで価格がありません。"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -6693,7 +6701,7 @@ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
-msgstr ""
+msgstr "このバリエーションは在庫を追跡しており、販売可能な在庫がありません。"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -7217,8 +7225,12 @@ msgid "Add note"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
-msgstr "このバリエーションまたはその商品が無効になっているか、このストアでバリエーションに価格がありません。<0>商品</0>と<1>価格</1>を確認してください。"
+msgid "<0>Open the Market</0> to sell it there."
+msgstr "そこで販売するには<0>マーケットを開いて</0>ください。"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+#~ msgid "The variant or its product is disabled, or the variant has no price in this Store. Check the <0>product</0> and the <1>prices</1>."
+#~ msgstr "このバリエーションまたはその商品が無効になっているか、このストアでバリエーションに価格がありません。<0>商品</0>と<1>価格</1>を確認してください。"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
@@ -8062,8 +8074,8 @@ msgid "Payment failed"
 msgstr "支払いに失敗しました"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
-msgstr "このマーケットの通貨 {currencyCode} の価格がありません。<0>価格を追加</0>してください。"
+#~ msgid "There is no price in {currencyCode}, the currency of this Market. <0>Add a price</0>."
+#~ msgstr "このマーケットの通貨 {currencyCode} の価格がありません。<0>価格を追加</0>してください。"
 
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -8229,8 +8241,8 @@ msgstr "キーをローテーション"
 #~ msgstr "商品バリエーションの作成に失敗しました"
 
 #: src/lib/components/shared/purchasable-status.tsx
-msgid "The assortment of the sales channel does not offer the variant."
-msgstr ""
+#~ msgid "The assortment of the sales channel does not offer the variant."
+#~ msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 #: src/lib/providers/format-messages.ts
@@ -8515,8 +8527,8 @@ msgid "No shipping address"
 msgstr "配送先住所なし"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
-msgstr "このマーケットと販売チャネルで販売できる在庫がありません。<0>在庫を確認</0>してください。"
+#~ msgid "No stock can be sold in this Market and sales channel. <0>Check the stock</0>."
+#~ msgstr "このマーケットと販売チャネルで販売できる在庫がありません。<0>在庫を確認</0>してください。"
 
 #. js-lingui-explicit-id
 #: src/lib/hooks/use-extended-list-query.ts
@@ -9135,6 +9147,10 @@ msgstr "注文が Modifying 状態になる前の状態が見つかりません�
 msgid "Select a fulfillment handler"
 msgstr "フルフィルメントハンドラーを選択"
 
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Check the stock</0>."
+msgstr "<0>在庫を確認</0>してください。"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to update collection"
 msgstr "コレクションの更新に失敗しました"
@@ -9149,7 +9165,7 @@ msgstr "人気商品を読み込めませんでした"
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The buyer cannot see the variant or its product."
-msgstr ""
+msgstr "購入者はこのバリエーションまたはその商品を見ることができません。"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
@@ -9218,6 +9234,10 @@ msgstr "タグを追加..."
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Search customer groups"
 msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "This Market excludes the variant or its product."
+msgstr "このマーケットはこのバリエーションまたはその商品を除外しています。"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
@@ -9357,6 +9377,10 @@ msgstr "顧客の更新に失敗しました"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Check the <0>product</0> and the <1>prices</1>."
+msgstr "<0>商品</0>と<1>価格</1>を確認してください。"
 
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select promotions"
@@ -9820,6 +9844,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "New shipping method"
 msgstr "新しい配送方法"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Add a price in {currencyCode}</0>."
+msgstr "<0>{currencyCode} の価格を追加</0>してください。"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
@@ -11003,8 +11031,8 @@ msgid "Saving..."
 msgstr "保存中..."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
-msgid "The price strategy gives a guest no price."
-msgstr "価格戦略がゲストに価格を返しません。"
+#~ msgid "The price strategy gives a guest no price."
+#~ msgstr "価格戦略がゲストに価格を返しません。"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "<0/> including {taxRate}% tax"
@@ -11439,6 +11467,10 @@ msgstr "まだ存在しないオプションの組み合わせのバリアント
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
 msgstr "フルフィルメントID"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "<0>Open the sales channel</0> to offer it there."
+msgstr "そこで提供するには<0>販売チャネルを開いて</0>ください。"
 
 #~ msgid "Select payments to refund"
 #~ msgstr "返金する支払いを選択"
