@@ -126,6 +126,10 @@ test.describe('Shipping Methods CRUD', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search('E2E Updated Shipping');
+        // `search()` returns on the first admin-api response, which can come before the filtered
+        // list. Select all only when every row is the test method, or the seeded methods go too.
+        await expect(lp.getRows().first()).toContainText('E2E Updated Shipping');
+        await expect(lp.getRows().filter({ hasNotText: 'E2E Updated Shipping' })).toHaveCount(0);
 
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
