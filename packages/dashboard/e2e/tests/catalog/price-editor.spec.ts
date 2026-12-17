@@ -226,6 +226,15 @@ test.describe('price editor', () => {
         await expect(discount).toHaveValue('15');
         await expect(variants.first().locator('[data-cell-kind="percentage"]')).toContainText('%');
         await saveScreenshot(page, 'price-editor-phone', { fullPage: false });
+
+        // #6458 review — a cleared input changes nothing and shows its value again, as in the grid
+        await discount.click();
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.press('Backspace');
+        await expect(discount).toHaveValue('');
+        await page.keyboard.press('Tab');
+        await expect(discount).toHaveValue('15');
+        await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
     });
 
     // OSS-2003 — the button names how many columns end past the edge, and scrolls to the next one

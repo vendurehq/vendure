@@ -102,7 +102,8 @@ export type CommitKey = 'Enter' | 'Tab' | 'ShiftTab' | 'blur';
 /**
  * The input of a cell being edited. It starts with `initial`, and the addon shows what the value
  * is: the list's currency, or `%` for a discount. Enter and Tab commit, Escape cancels, and
- * leaving the input commits.
+ * leaving the input commits. A blank value changes nothing, so the input shows `initial` again:
+ * removing a price is its own action.
  */
 export function PriceCellInput({
     initial,
@@ -137,6 +138,9 @@ export function PriceCellInput({
     };
     const commit = (key: CommitKey, event?: KeyboardEvent<HTMLInputElement>) =>
         end(() => {
+            if (!value.trim()) {
+                setValue(initial);
+            }
             if (onCommit(value, key)) {
                 event?.preventDefault();
             }
