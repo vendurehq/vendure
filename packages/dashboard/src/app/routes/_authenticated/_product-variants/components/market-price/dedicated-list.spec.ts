@@ -18,7 +18,7 @@ const target: MarketPriceTarget = {
 };
 
 function created(overrides: Record<string, unknown> = {}) {
-    const input = marketPriceListInput(target, 'at prices');
+    const input = marketPriceListInput(target, 'at');
     return {
         id: '30',
         code: input.code,
@@ -56,9 +56,9 @@ describe('marketPriceListCode', () => {
 
 describe('marketPriceListInput', () => {
     it('creates a public, undated Store list for one Market, one step above the base', () => {
-        expect(marketPriceListInput(target, 'at prices')).toEqual({
+        expect(marketPriceListInput(target, 'at')).toEqual({
             owner: { kind: 'STORE', storeId: '7' },
-            name: 'at prices',
+            name: 'Market price · at · EUR incl. tax',
             code: 'market-price-12-eur-incl-tax',
             currencyCode: 'EUR',
             marketIds: ['12'],
@@ -68,6 +68,13 @@ describe('marketPriceListInput', () => {
             targets: [{ type: 'public' }],
         });
         expect(MARKET_PRICE_PRIORITY).toBe(1);
+    });
+
+    // Every administrator sees the saved name, whatever language their Dashboard uses.
+    it('names the list from codes only, in one fixed format', () => {
+        expect(marketPriceListInput({ ...target, pricesIncludeTax: false }, 'ch').name).toBe(
+            'Market price · ch · EUR excl. tax',
+        );
     });
 });
 
@@ -81,8 +88,6 @@ describe('marketPriceListMismatches', () => {
     });
 
     it.each([
-        ['owner', { owner: { kind: 'STORE', storeId: '8', sellerId: null } }],
-        ['owner', { owner: { kind: 'GLOBAL', storeId: null, sellerId: null } }],
         ['base', { isBase: true }],
         ['currency', { currencyCode: 'CHF' }],
         ['markets', { marketIds: [] }],
@@ -142,7 +147,8 @@ describe('findMarketPriceLists', () => {
 
     it('ignores the codes on lists of other owners', () => {
         const global = created({ owner: { kind: 'GLOBAL', storeId: null, sellerId: null } });
-        expect(findMarketPriceLists([global], target)).toEqual({
+        const otherStore = created({ owner: { kind: 'STORE', storeId: '8', sellerId: null } });
+        expect(findMarketPriceLists([global, otherStore], target)).toEqual({
             list: undefined,
             mismatches: [],
             other: undefined,

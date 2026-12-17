@@ -1,7 +1,5 @@
 import { graphql } from '@/vdb/graphql/graphql.js';
 
-import { priceListFragment } from '../../../_price-lists/price-lists.graphql.js';
-
 // The Markets of one Store, with the countries a Market price reaches.
 export const marketPriceMarketsDocument = graphql(`
     query MarketPriceMarkets($storeId: ID!) {
@@ -41,34 +39,6 @@ export const marketPriceChannelsDocument = graphql(`
                 allowedMarkets {
                     id
                 }
-            }
-        }
-    }
-`);
-
-export const marketPriceListsDocument = graphql(
-    `
-        query MarketPriceLists($options: PriceListListOptions) {
-            priceLists(options: $options) {
-                items {
-                    ...PriceListFields
-                }
-            }
-        }
-    `,
-    [priceListFragment],
-);
-
-export const marketPriceEntryDocument = graphql(`
-    query MarketPriceEntry($priceListId: ID!, $options: PriceListEntryListOptions) {
-        priceListEntries(priceListId: $priceListId, options: $options) {
-            items {
-                id
-                updatedAt
-                type
-                price
-                percentage
-                minQuantity
             }
         }
     }
@@ -132,14 +102,3 @@ export const saveMarketPriceDocument = graphql(`
         }
     }
 `);
-
-export const createMarketPriceListDocument = graphql(
-    `
-        mutation CreateMarketPriceList($input: CreatePriceListInput!) {
-            createPriceList(input: $input) {
-                ...PriceListFields
-            }
-        }
-    `,
-    [priceListFragment],
-);

@@ -116,11 +116,13 @@ export function MarketPricePreview({ price }: Readonly<{ price: MarketPrice }>) 
         return (
             <ErrorState
                 size="sm"
+                data-testid="market-price-preview-error"
                 title={
                     isForbiddenError(preview.error)
                         ? t`Your role cannot check what buyers pay here. Ask an administrator who manages prices in this Store to review the price.`
                         : t`Could not estimate the buyer prices`
                 }
+                description={t`You can still save the price without the estimate.`}
                 onRetry={isForbiddenError(preview.error) ? undefined : () => void preview.refetch()}
             />
         );

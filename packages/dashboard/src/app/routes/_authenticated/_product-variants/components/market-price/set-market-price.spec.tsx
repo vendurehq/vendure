@@ -108,7 +108,7 @@ const channels = [
 ];
 
 function ownList(overrides: Record<string, unknown> = {}) {
-    const input = marketPriceListInput(target, 'Market price · at · EUR incl. tax');
+    const input = marketPriceListInput(target, 'at');
     return {
         id: 'l1',
         createdAt: '',
@@ -166,12 +166,23 @@ describe('SetMarketPrice', () => {
     let lists: Array<ReturnType<typeof ownList>>;
     let entries: Array<typeof savedEntry>;
     let isDirty: boolean;
+    // Holds back the estimate of a change until the test releases it.
+    let estimate: Promise<void> | undefined;
+    let totals: { markets?: number; channels?: number };
 
     const calls = (mock: typeof query, name: string) =>
         mock.mock.calls
             .filter(([document]) => operation(document) === name)
             .map(([, variables]) => variables);
     const lastPreview = () => calls(query, 'MarketPricePreview').at(-1)?.input;
+    /** Holds back the next estimates of a change. Returns the function that releases them. */
+    function hold() {
+        let release = () => undefined as void;
+        estimate = new Promise<void>(resolve => {
+            release = resolve;
+        });
+        return release;
+    }
 
     beforeEach(() => {
         container = document.createElement('div');
@@ -185,6 +196,8 @@ describe('SetMarketPrice', () => {
         lists = [];
         entries = [];
         isDirty = false;
+        estimate = undefined;
+        totals = {};
         granted.clear();
         for (const name of [
             'ReadCatalog',
@@ -201,14 +214,23 @@ describe('SetMarketPrice', () => {
         query.mockImplementation(async (document, variables) => {
             switch (operation(document)) {
                 case 'MarketPriceMarkets':
-                    return { markets: { totalItems: markets.length, items: markets } };
+                    return { markets: { totalItems: totals.markets ?? markets.length, items: markets } };
                 case 'MarketPriceChannels':
-                    return { salesChannels: { totalItems: channels.length, items: channels } };
-                case 'MarketPriceLists':
-                    return { priceLists: { items: lists } };
-                case 'MarketPriceEntry':
-                    return { priceListEntries: { items: entries } };
+                    return {
+                        salesChannels: { totalItems: totals.channels ?? channels.length, items: channels },
+                    };
+                case 'PriceListList':
+                    return { priceLists: { items: lists, totalItems: lists.length } };
+                case 'PriceListEntries':
+                    return { priceListEntries: { items: entries, totalItems: entries.length } };
                 case 'MarketPricePreview':
+                    if (
+                        variables.input.newMarketPrices ||
+                        variables.input.upserts ||
+                        variables.input.removals
+                    ) {
+                        await estimate;
+                    }
                     return {
                         previewBuyerPrices: variables.input.selections.map(
                             (selection: { marketId: string; destinationCountryCode?: string }) => ({
@@ -225,7 +247,9 @@ describe('SetMarketPrice', () => {
                                           'NEW_MARKET_PRICE',
                                           null,
                                       )
-                                    : null,
+                                    : variables.input.removals
+                                      ? buyerPrice(10000, 'PRICE_LIST_ENTRY', 'shared')
+                                      : null,
                             }),
                         ),
                     };
@@ -306,8 +330,8 @@ describe('SetMarketPrice', () => {
 
     it('saves a first price in a new public list at priority 1, and expects no entry', async () => {
         mutate.mockImplementation(async (document, variables) => {
-            if (operation(document) === 'CreateMarketPriceList') {
-                return { createPriceList: { ...ownList(), id: 'new' } };
+            if (operation(document) === 'CreatePriceList') {
+                return { createPriceList: { id: 'new' } };
             }
             return { savePriceListEntryChanges: { saved: true, entries: [], failures: [] } };
         });
@@ -334,9 +358,8 @@ describe('SetMarketPrice', () => {
         await save();
 
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Market price saved'));
-        expect(calls(mutate, 'CreateMarketPriceList')).toEqual([
-            { input: marketPriceListInput(target, 'Market price · at · EUR incl. tax') },
-        ]);
+        expect(calls(mutate, 'CreatePriceList')).toEqual([{ input: marketPriceListInput(target, 'at') }]);
+        expect(calls(mutate, 'CreatePriceList')[0].input.name).toBe('Market price · at · EUR incl. tax');
         expect(calls(mutate, 'SaveMarketPrice')).toEqual([
             {
                 input: {
@@ -357,15 +380,15 @@ describe('SetMarketPrice', () => {
         ]);
         // Only the list and its entry: never a Market, a sales channel or another list.
         expect(mutate.mock.calls.map(([document]) => operation(document))).toEqual([
-            'CreateMarketPriceList',
+            'CreatePriceList',
             'SaveMarketPrice',
         ]);
     });
 
     it('saves on the click that also formats the amount', async () => {
         mutate.mockImplementation(async document =>
-            operation(document) === 'CreateMarketPriceList'
-                ? { createPriceList: { ...ownList(), id: 'new' } }
+            operation(document) === 'CreatePriceList'
+                ? { createPriceList: { id: 'new' } }
                 : { savePriceListEntryChanges: { saved: true, entries: [], failures: [] } },
         );
         await open();
@@ -385,7 +408,7 @@ describe('SetMarketPrice', () => {
 
     it('uses the list that a concurrent first save created, and asks for a second save', async () => {
         mutate.mockImplementation(async document => {
-            if (operation(document) === 'CreateMarketPriceList') {
+            if (operation(document) === 'CreatePriceList') {
                 // The other save created the list, and then its entry
                 lists = [ownList({ id: 'theirs' })];
                 entries = [{ ...savedEntry, price: 10950 }];
@@ -437,17 +460,23 @@ describe('SetMarketPrice', () => {
                 price: 10950,
             },
         });
-        expect(calls(mutate, 'CreateMarketPriceList')).toHaveLength(1);
+        expect(calls(mutate, 'CreatePriceList')).toHaveLength(1);
     });
 
     it('never writes into a list with its code that someone else set up', async () => {
         lists = [ownList({ priority: 5, validFrom: '2027-01-01T00:00:00.000Z' })];
         await open();
-        await waitFor(() => expect(screen.getByTestId('market-price-foreign-list')).toBeTruthy());
-        expect(screen.getByTestId('market-price-foreign-list').textContent).toContain('priority 5');
+        const alert = await waitFor(() => screen.getByTestId('market-price-foreign-list'));
+        expect(alert.textContent).toContain(
+            'Market price · at · EUR incl. tax (market-price-at-eur-incl-tax) differs from a Market price list in:',
+        );
+        expect([...alert.querySelectorAll('li')].map(item => item.textContent)).toEqual([
+            'Start or end dates',
+            'Priority 5 instead of 1',
+        ]);
         expect((screen.getByLabelText(/^Price in/) as HTMLInputElement).disabled).toBe(true);
         expect(saveButton().disabled).toBe(true);
-        expect(calls(query, 'MarketPriceEntry')).toEqual([]);
+        expect(calls(query, 'PriceListEntries')).toEqual([]);
         await waitFor(() => expect(lastPreview()).toBeDefined());
         expect(lastPreview()).not.toHaveProperty('upserts');
         expect(lastPreview()).not.toHaveProperty('newMarketPrices');
@@ -462,9 +491,9 @@ describe('SetMarketPrice', () => {
                 'Your role cannot create price lists, and this Market has no price list of its own yet. Ask an administrator who manages prices in eu-store.',
             ),
         );
-        await waitFor(() => expect(lastPreview()).toBeDefined());
+        await waitFor(() => expect(screen.getAllByTestId('buyer-price').length).toBeGreaterThan(0));
         expect(lastPreview()).not.toHaveProperty('newMarketPrices');
-        await new Promise(resolve => setTimeout(resolve, 300));
+        expect(screen.queryByText('After saving')).toBeNull();
         expect(saveButton().disabled).toBe(true);
     });
 
@@ -493,6 +522,7 @@ describe('SetMarketPrice', () => {
     it('shows the fallback before removing the Market price', async () => {
         lists = [ownList()];
         entries = [savedEntry];
+        const release = hold();
         mutate.mockResolvedValue({ savePriceListEntryChanges: { saved: true, entries: [], failures: [] } });
         await open();
         await waitFor(() =>
@@ -507,8 +537,14 @@ describe('SetMarketPrice', () => {
                 { priceListId: 'l1', productVariantId: 'v1', minQuantity: 1 },
             ]),
         );
+        const remove = () => screen.getByRole('button', { name: 'Remove Market price' }) as HTMLButtonElement;
+        // The removal waits for the After removal column.
+        expect(remove().disabled).toBe(true);
+        await act(async () => release());
+        await waitFor(() => expect(screen.getByText('After removal')).toBeTruthy());
+        await waitFor(() => expect(remove().disabled).toBe(false));
         await act(async () => {
-            fireEvent.click(screen.getByRole('button', { name: 'Remove Market price' }));
+            fireEvent.click(remove());
         });
         await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Market price removed'));
         expect(calls(mutate, 'SaveMarketPrice')).toEqual([
@@ -531,6 +567,81 @@ describe('SetMarketPrice', () => {
                 },
             },
         ]);
+    });
+
+    it('saves a price only once buyers see what they pay for that amount', async () => {
+        const release = hold();
+        mutate.mockImplementation(async document =>
+            operation(document) === 'CreatePriceList'
+                ? { createPriceList: { id: 'new' } }
+                : { savePriceListEntryChanges: { saved: true, entries: [], failures: [] } },
+        );
+        await open();
+        await type('109');
+        await waitFor(() => expect(lastPreview()?.newMarketPrices?.[0].price).toBe(10900));
+        expect(saveButton().disabled).toBe(true);
+        await act(async () => release());
+        await waitFor(() => expect(screen.getByText('After saving')).toBeTruthy());
+        await waitFor(() => expect(saveButton().disabled).toBe(false));
+
+        // A new amount waits for its own estimate. The rows of the old amount stay on screen.
+        const next = hold();
+        await type('110');
+        await waitFor(() => expect(lastPreview()?.newMarketPrices?.[0].price).toBe(11000));
+        expect(screen.getByText('After saving')).toBeTruthy();
+        expect(saveButton().disabled).toBe(true);
+        await act(async () => next());
+        await save();
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Market price saved'));
+        expect(calls(mutate, 'SaveMarketPrice')[0].input.upserts[0].entry.price).toBe(11000);
+    });
+
+    it('lets the price be saved when the estimate fails, and says so', async () => {
+        query.mockImplementation(
+            (
+                (fallback: typeof query) =>
+                async (document: Parameters<typeof operation>[0], variables: Record<string, any>) => {
+                    if (operation(document) === 'MarketPricePreview' && variables.input.newMarketPrices) {
+                        throw new Error('The estimate failed');
+                    }
+                    return fallback(document, variables);
+                }
+            )(query.getMockImplementation() as typeof query),
+        );
+        mutate.mockImplementation(async document =>
+            operation(document) === 'CreatePriceList'
+                ? { createPriceList: { id: 'new' } }
+                : { savePriceListEntryChanges: { saved: true, entries: [], failures: [] } },
+        );
+        await open();
+        await type('109');
+        const warning = await waitFor(() => screen.getByTestId('market-price-preview-error'));
+        expect(warning.textContent).toContain('Could not estimate the buyer prices');
+        expect(warning.textContent).toContain('You can still save the price without the estimate.');
+        await save();
+        await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Market price saved'));
+    });
+
+    it('says when a Store has more Markets and sales channels than the dialog lists', async () => {
+        totals = { markets: 140, channels: 120 };
+        await open();
+        await waitFor(() =>
+            expect(screen.getByTestId('market-price-markets-truncated').textContent).toBe(
+                'Only the first 3 of 140 Markets of this Store are listed.',
+            ),
+        );
+        await waitFor(() =>
+            expect(screen.getByTestId('market-price-channels-truncated').textContent).toBe(
+                'Only the first 1 of 120 sales channels of this Store are listed.',
+            ),
+        );
+    });
+
+    it('lists every Market and sales channel without a note when all fit', async () => {
+        await open();
+        await waitFor(() => expect(screen.getByLabelText('Sales channel')).toBeTruthy());
+        expect(screen.queryByTestId('market-price-markets-truncated')).toBeNull();
+        expect(screen.queryByTestId('market-price-channels-truncated')).toBeNull();
     });
 
     it('waits for unsaved price changes to be saved or cancelled', async () => {

@@ -1,8 +1,7 @@
 import type { VariablesOf } from '@/vdb/graphql/graphql.js';
 
 import type { VariantPriceList } from '../../../_price-lists/hooks/use-variant-price-lists.js';
-
-import type { createMarketPriceListDocument } from './market-price.graphql.js';
+import type { createPriceListDocument } from '../../../_price-lists/price-lists.graphql.js';
 
 /**
  * The Market price of a variant is one entry in a dedicated list: owned by the Store, public,
@@ -38,14 +37,18 @@ export function marketPriceListCodes(target: Omit<MarketPriceTarget, 'storeId' |
     return [true, false].map(pricesIncludeTax => marketPriceListCode({ ...target, pricesIncludeTax }));
 }
 
-/** What the flow sets on a new dedicated list. */
+/**
+ * What the flow sets on a new dedicated list. The name is built from codes in one fixed format and
+ * is not translated: it is saved, and every administrator sees it, whatever language they use.
+ */
 export function marketPriceListInput(
     target: MarketPriceTarget,
-    name: string,
-): VariablesOf<typeof createMarketPriceListDocument>['input'] {
+    marketCode: string,
+): VariablesOf<typeof createPriceListDocument>['input'] {
+    const basis = target.pricesIncludeTax ? 'incl. tax' : 'excl. tax';
     return {
         owner: { kind: 'STORE', storeId: target.storeId },
-        name,
+        name: `Market price · ${marketCode} · ${target.currencyCode} ${basis}`,
         code: marketPriceListCode(target),
         currencyCode: target.currencyCode,
         marketIds: [target.marketId],
@@ -57,7 +60,6 @@ export function marketPriceListInput(
 }
 
 export type MarketPriceListMismatch =
-    | 'owner'
     | 'base'
     | 'currency'
     | 'markets'
@@ -71,7 +73,6 @@ export type MarketPriceListMismatch =
 type ListFields = Pick<
     VariantPriceList,
     | 'code'
-    | 'owner'
     | 'isBase'
     | 'currencyCode'
     | 'marketIds'
@@ -85,17 +86,17 @@ type ListFields = Pick<
 >;
 
 /**
- * How a list with the dedicated code differs from the list this flow creates. Empty means the list
- * is one the flow created and nobody changed in a way that matters for pricing. Any difference
- * means someone else made or changed it, and the flow must not write into it. The name is not
- * compared: renaming a list does not change who pays what.
+ * How a list of the Store with the dedicated code differs from the list this flow creates. Empty
+ * means the list is one the flow created and nobody changed in a way that matters for pricing. Any
+ * difference means someone else made or changed it, and the flow must not write into it. The name
+ * is not compared: renaming a list does not change who pays what. The owner is not compared either:
+ * {@link findMarketPriceLists} reads only the Store's own lists.
  */
 export function marketPriceListMismatches(
     list: ListFields,
-    target: MarketPriceTarget,
+    target: Omit<MarketPriceTarget, 'storeId'>,
 ): MarketPriceListMismatch[] {
     const mismatches: MarketPriceListMismatch[] = [];
-    if (list.owner?.kind !== 'STORE' || list.owner.storeId !== target.storeId) mismatches.push('owner');
     if (list.isBase) mismatches.push('base');
     if (list.currencyCode !== target.currencyCode) mismatches.push('currency');
     if (list.marketIds.length !== 1 || list.marketIds[0] !== target.marketId) mismatches.push('markets');
@@ -112,7 +113,10 @@ export function marketPriceListMismatches(
  * Sorts the lists that carry one of the dedicated codes of a Market into the list of the target's
  * tax basis and the list of the other basis. Only the Store's own lists can hold its codes.
  */
-export function findMarketPriceLists<L extends ListFields>(lists: readonly L[], target: MarketPriceTarget) {
+export function findMarketPriceLists<L extends ListFields & Pick<VariantPriceList, 'owner'>>(
+    lists: readonly L[],
+    target: MarketPriceTarget,
+) {
     const own = lists.filter(list => list.owner?.kind === 'STORE' && list.owner.storeId === target.storeId);
     const code = marketPriceListCode(target);
     const otherCode = marketPriceListCode({ ...target, pricesIncludeTax: !target.pricesIncludeTax });

@@ -95,30 +95,40 @@ function ForeignList({ price }: Readonly<{ price: MarketPrice }>) {
     const { t } = useLingui();
     const list = price.foreign;
     if (!list) return null;
+    // Each label stands on its own in a list, so no sentence is put together from translated parts.
     const labels: Record<MarketPriceListMismatch, string> = {
-        owner: t`another owner`,
-        base: t`it is a base list`,
-        currency: t`another currency`,
-        markets: t`other Markets`,
-        taxBasis: t`another tax basis`,
-        audience: t`a narrower audience`,
-        dates: t`start or end dates`,
-        adjustment: t`a list-wide adjustment`,
-        priority: t`priority ${list.priority}`,
-        disabled: t`it is disabled`,
+        base: t`Base list setting`,
+        currency: t`Currency`,
+        markets: t`Markets`,
+        taxBasis: t`Tax basis`,
+        audience: t`Audience`,
+        dates: t`Start or end dates`,
+        adjustment: t`List-wide adjustment`,
+        priority: t`Priority ${list.priority} instead of ${MARKET_PRICE_PRIORITY}`,
+        disabled: t`Enabled setting`,
     };
-    const reasons = (price.state.data?.mismatches ?? []).map(mismatch => labels[mismatch]).join(', ');
     return (
         <Alert tone="warning" data-testid="market-price-foreign-list">
             <AlertTitle>
                 <Trans>The list for this Market price is not only this Market’s price</Trans>
             </AlertTitle>
-            <AlertDescription>
-                <Trans>
-                    {list.name} ({list.code}) has {reasons}. The Dashboard does not write prices into it and
-                    cannot create a second list with its code. Change it back, or ask the person who changed
-                    it.
-                </Trans>
+            <AlertDescription className="space-y-2">
+                <p>
+                    <Trans>
+                        {list.name} ({list.code}) differs from a Market price list in:
+                    </Trans>
+                </p>
+                <ul className="list-disc ps-5">
+                    {(price.state.data?.mismatches ?? []).map(mismatch => (
+                        <li key={mismatch}>{labels[mismatch]}</li>
+                    ))}
+                </ul>
+                <p>
+                    <Trans>
+                        The Dashboard does not write prices into it and cannot create a second list with its
+                        code. Change it back, or ask the person who changed it.
+                    </Trans>
+                </p>
             </AlertDescription>
             <AlertAction>
                 <TextLink render={<Link to="/price-lists/$id" params={{ id: list.id }} />}>
@@ -230,6 +240,8 @@ function Assumptions({ price }: Readonly<{ price: MarketPrice }>) {
     const { hasPermissions } = usePermissions();
     const { channels, selling, channel, market } = price;
     if (!market) return null;
+    const listed = channels.data?.items.length;
+    const total = channels.data?.totalItems;
     return (
         <fieldset className="grid gap-4 @lg:grid-cols-3" data-testid="market-price-assumptions-form">
             <legend className="sr-only">
@@ -262,6 +274,13 @@ function Assumptions({ price }: Readonly<{ price: MarketPrice }>) {
                             </NativeSelectOption>
                         ))}
                     </NativeSelect>
+                )}
+                {price.channelsTruncated && (
+                    <FieldDescription data-testid="market-price-channels-truncated">
+                        <Trans>
+                            Only the first {listed} of {total} sales channels of this Store are listed.
+                        </Trans>
+                    </FieldDescription>
                 )}
             </Field>
             <Field data-invalid={!price.validCount || undefined}>
@@ -328,6 +347,8 @@ function MarketPriceForm({ price, editor }: Readonly<{ price: MarketPrice; edito
     const entry = state.data?.entry;
     const current = entry?.type === 'FIXED_PRICE' && entry.price != null ? entry.price : undefined;
     const invalid = price.amount !== '' && price.price === undefined;
+    const listed = price.marketItems.length;
+    const total = price.markets.data?.totalItems;
     return (
         <div className="@container min-w-0 space-y-5">
             <div className="grid gap-4 @lg:grid-cols-2">
@@ -372,7 +393,7 @@ function MarketPriceForm({ price, editor }: Readonly<{ price: MarketPrice; edito
                             <NativeSelectOption value="" disabled>
                                 {t`Choose a Market`}
                             </NativeSelectOption>
-                            {price.markets.data?.map(item => {
+                            {price.marketItems.map(item => {
                                 const countries = item.countries.filter(country => country.enabled);
                                 const reach = countries.length
                                     ? countries.length > 3
@@ -386,6 +407,13 @@ function MarketPriceForm({ price, editor }: Readonly<{ price: MarketPrice; edito
                                 );
                             })}
                         </NativeSelect>
+                    )}
+                    {price.marketsTruncated && (
+                        <FieldDescription data-testid="market-price-markets-truncated">
+                            <Trans>
+                                Only the first {listed} of {total} Markets of this Store are listed.
+                            </Trans>
+                        </FieldDescription>
                     )}
                 </Field>
             </div>

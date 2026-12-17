@@ -1,11 +1,11 @@
 import type { ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
 
 import type { VariantPriceList } from '../../../_price-lists/hooks/use-variant-price-lists.js';
+import type { priceListEntriesDocument } from '../../../_price-lists/price-lists.graphql.js';
 
 import { MARKET_PRICE_PRIORITY, type MarketPriceTarget } from './dedicated-list.js';
 import type {
     marketPriceChannelsDocument,
-    marketPriceEntryDocument,
     marketPriceMarketsDocument,
     marketPricePreviewDocument,
     saveMarketPriceDocument,
@@ -13,7 +13,7 @@ import type {
 
 export type PriceMarket = ResultOf<typeof marketPriceMarketsDocument>['markets']['items'][number];
 export type PriceChannel = ResultOf<typeof marketPriceChannelsDocument>['salesChannels']['items'][number];
-export type MarketPriceEntry = ResultOf<typeof marketPriceEntryDocument>['priceListEntries']['items'][number];
+export type MarketPriceEntry = ResultOf<typeof priceListEntriesDocument>['priceListEntries']['items'][number];
 export type BuyerPriceRow = ResultOf<typeof marketPricePreviewDocument>['previewBuyerPrices'][number];
 export type PreviewInput = VariablesOf<typeof marketPricePreviewDocument>['input'];
 export type SaveInput = VariablesOf<typeof saveMarketPriceDocument>['input'];

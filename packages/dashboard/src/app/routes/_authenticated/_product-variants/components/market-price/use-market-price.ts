@@ -14,10 +14,16 @@ import { uiConfig } from 'virtual:vendure-ui-config';
 
 import { priceListEntriesQueryKey } from '../../../_price-lists/hooks/use-price-list-entries.js';
 import {
+    noPreviousData,
     usePriceOptions,
     variantPriceListEntriesQueryKey,
     type VariantPriceList,
 } from '../../../_price-lists/hooks/use-variant-price-lists.js';
+import {
+    createPriceListDocument,
+    priceListEntriesDocument,
+    priceListListDocument,
+} from '../../../_price-lists/price-lists.graphql.js';
 import { parsePrice, validQuantity, type PriceRow } from '../../utils/variant-prices.js';
 import type { VariantPriceEditor } from '../use-variant-price-editor.js';
 
@@ -28,10 +34,7 @@ import {
     type MarketPriceTarget,
 } from './dedicated-list.js';
 import {
-    createMarketPriceListDocument,
     marketPriceChannelsDocument,
-    marketPriceEntryDocument,
-    marketPriceListsDocument,
     marketPriceMarketsDocument,
     marketPricePreviewDocument,
     saveMarketPriceDocument,
@@ -52,10 +55,6 @@ export interface PreviewBuyer {
     id: string;
     name: string;
 }
-
-// The dialog's reads carry the variant, Store and Market in their keys. Never show the
-// previous identity's data while the next one loads.
-const noPreviousData = { placeholderData: undefined };
 
 /** A Store list prices a global product, or a product of that same Store. */
 function storePrices(product: VariantPriceEditor['access']['product'], storeId: string) {
@@ -106,14 +105,17 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         preferred ??
         (stores.length === 1 ? stores[0] : undefined);
 
+    // The dialog's reads carry the variant, Store and Market in their keys. None of them shows the
+    // previous Store's or Market's data while the next one loads.
     const markets = useQuery({
         queryKey: ['marketPriceMarkets', scopeKey, store?.id],
         queryFn: async () =>
-            (await api.query(marketPriceMarketsDocument, { storeId: store!.id }, headers)).markets.items,
+            (await api.query(marketPriceMarketsDocument, { storeId: store!.id }, headers)).markets,
         enabled: open && !!store,
         ...noPreviousData,
     });
-    const market = markets.data?.find(item => item.id === marketId);
+    const marketItems = markets.data?.items ?? [];
+    const market = marketItems.find(item => item.id === marketId);
     const target: MarketPriceTarget | undefined =
         store && market
             ? {
@@ -127,20 +129,20 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
     const channels = useQuery({
         queryKey: ['marketPriceChannels', scopeKey, store?.id],
         queryFn: async () =>
-            (await api.query(marketPriceChannelsDocument, { storeId: store!.id }, headers)).salesChannels
-                .items,
+            (await api.query(marketPriceChannelsDocument, { storeId: store!.id }, headers)).salesChannels,
         enabled: open && !!store,
         retry: false,
         ...noPreviousData,
     });
-    const selling = market ? (channels.data ?? []).filter(item => allowsMarket(item, market.id)) : [];
+    const channelItems = channels.data?.items ?? [];
+    const selling = market ? channelItems.filter(item => allowsMarket(item, market.id)) : [];
     const channel =
         selling.find(item => item.id === channelChoice) ??
-        (market ? defaultChannel(channels.data ?? [], market.id) : undefined);
+        (market ? defaultChannel(channelItems, market.id) : undefined);
 
     async function loadState(at: MarketPriceTarget) {
         const { priceLists } = await api.query(
-            marketPriceListsDocument,
+            priceListListDocument,
             { options: { filter: { code: { in: marketPriceListCodes(at) } }, take: 10 } },
             headers,
         );
@@ -149,7 +151,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
             list
                 ? (
                       await api.query(
-                          marketPriceEntryDocument,
+                          priceListEntriesDocument,
                           {
                               priceListId: list.id,
                               options: {
@@ -203,7 +205,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
     };
 
     const { destinations, hidden } = market
-        ? previewDestinations(market, markets.data ?? [], channel)
+        ? previewDestinations(market, marketItems, channel)
         : { destinations: [], hidden: 0 };
     const selections =
         variantId && store && channel && validCount
@@ -235,6 +237,12 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         placeholderData: (previous, previousQuery) =>
             previousQuery?.queryKey[2] === selectionsKey ? previous : undefined,
     });
+    // The estimate of the change being saved: for the typed amount, or for the removal. Rows kept
+    // from the previous amount do not count. Without sales channels or a valid quantity there is no
+    // estimate to wait for, and a failed estimate says so in the dialog: neither holds back a save.
+    const estimated =
+        (mode === 'remove' || previewed) &&
+        (selections.length === 0 || preview.isError || (preview.isSuccess && !preview.isPlaceholderData));
 
     const options = usePriceOptions(context);
     const entries = context.entries.data ?? [];
@@ -280,13 +288,11 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
      * Creates the dedicated list. Another save may have created it a moment earlier: the code is
      * unique per Store, so only one list can exist. Use that one while it is still the flow's own.
      */
-    async function createList(at: MarketPriceTarget) {
-        const basis = at.pricesIncludeTax ? t`incl. tax` : t`excl. tax`;
-        const name = t`Market price · ${market?.code ?? at.marketId} · ${at.currencyCode} ${basis}`;
+    async function createList(at: MarketPriceTarget, marketCode: string) {
         try {
             const { createPriceList } = await api.mutate(
-                createMarketPriceListDocument,
-                { input: marketPriceListInput(at, name) },
+                createPriceListDocument,
+                { input: marketPriceListInput(at, marketCode) },
                 headers,
             );
             return createPriceList.id;
@@ -299,7 +305,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
 
     async function save() {
         const next = change(amount);
-        if (!target || !known || foreign || !variantId || !store || !next || saving) {
+        if (!target || !market || !known || foreign || !variantId || !store || !next || saving) {
             return false;
         }
         setSaving(true);
@@ -308,7 +314,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         try {
             if (!listId) {
                 if (next.kind === 'remove') return false;
-                listId = await createList(target);
+                listId = await createList(target, market.code);
             }
             const { savePriceListEntryChanges: result } = await api.mutate(
                 saveMarketPriceDocument,
@@ -352,6 +358,9 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
             setFailure(undefined);
         },
         markets,
+        marketItems,
+        // Only the first page of Markets and sales channels is read. Say so when a Store has more.
+        marketsTruncated: !!markets.data && markets.data.totalItems > markets.data.items.length,
         market,
         setMarket: (id: string) => {
             setMarketId(id);
@@ -362,6 +371,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         },
         target,
         channels,
+        channelsTruncated: !!channels.data && channels.data.totalItems > channels.data.items.length,
         selling,
         channel,
         setChannel: setChannelChoice,
@@ -401,8 +411,8 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
             !!known &&
             !foreign &&
             !!change(amount) &&
-            // A price is saved once the preview shows it. A removal does not use the amount.
-            (mode === 'remove' || previewed) &&
+            // The operator sees what buyers pay after the change before saving it.
+            estimated &&
             !saving &&
             (!!known.list || canCreate),
         save,

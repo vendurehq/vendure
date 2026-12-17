@@ -96,7 +96,7 @@ const groupsDocument = graphql(`
 
 // The Dashboard defaults to keepPreviousData. Disable it on these queries so a
 // different variant, scope or list search cannot show the previous results.
-const noPreviousData = { placeholderData: undefined };
+export const noPreviousData = { placeholderData: undefined };
 
 // Resolve only the audience ids in view. Keep the ids when the role cannot
 // read those records. Individual customers' details stay on the list page.
