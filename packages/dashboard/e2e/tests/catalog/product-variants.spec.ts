@@ -1869,7 +1869,9 @@ test.describe('purchasable status of variants', () => {
                 await page.goto(`/product-variants/${variantId}`);
                 const status = page.getByTestId(/^availability-row-default-store-/).first();
                 await expect(status).toHaveAttribute('data-outcome', 'OUT_OF_STOCK');
-                await expect(status).toContainText('No stock can be sold in this Market and sales channel.');
+                await expect(status).toContainText(
+                    'The variant tracks its inventory and has no saleable stock.',
+                );
                 await saveScreenshot(page, 'b2a-variant-purchasable');
 
                 await lp.goto();
@@ -1994,12 +1996,11 @@ test.describe('purchasable status of variants', () => {
 
                 await expect(row(`eur-${stamp}`)).toHaveAttribute('data-outcome', 'PRICE_MISSING');
                 await expect(row(`eur-${stamp}`)).toContainText(
-                    'There is no price in EUR, the currency of this Market.',
+                    'The variant has a price in this Store, but not in the currency of this Market.',
                 );
-                await expect(row(`eur-${stamp}`).getByRole('link', { name: 'Add a price' })).toHaveAttribute(
-                    'href',
-                    new RegExp(`/product-variants/${variantId}#variant-prices$`),
-                );
+                await expect(
+                    row(`eur-${stamp}`).getByRole('link', { name: 'Add a price in EUR', exact: true }),
+                ).toHaveAttribute('href', new RegExp(`/product-variants/${variantId}#variant-prices$`));
 
                 await expect(row(`gbp-${stamp}`)).toHaveAttribute('data-outcome', 'no-sales-channel');
                 await expect(

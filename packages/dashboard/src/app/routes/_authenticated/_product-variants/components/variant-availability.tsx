@@ -1,6 +1,7 @@
 import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import {
     PurchasableStatus,
+    useNotPurchasableReasonHelp,
     useNotPurchasableReasonLabels,
     type PurchasableStatusProps,
 } from '@/vdb/components/shared/purchasable-status.js';
@@ -384,7 +385,8 @@ function Explanation({
     variantId,
     productId,
 }: Readonly<{ row: AvailabilityRow; store: AvailabilityStore; variantId: string; productId: string }>) {
-    const { outcome, market } = row;
+    const { outcome } = row;
+    const help = useNotPurchasableReasonHelp();
     const sentence = (() => {
         switch (outcome.kind) {
             case 'purchasable':
@@ -444,96 +446,99 @@ function Explanation({
                     </Trans>
                 );
             case 'reason':
-                switch (outcome.reason) {
-                    case 'NOT_LISTED':
-                        return (
-                            <Trans>
-                                The variant or its product is disabled, or the variant has no price in this
-                                Store. Check the{' '}
-                                <TextLink render={<Link to="/products/$id" params={{ id: productId }} />}>
-                                    product
-                                </TextLink>{' '}
-                                and the{' '}
-                                <TextLink
-                                    render={<PageLink anchor={VARIANT_PRICES_ANCHOR} variantId={variantId} />}
-                                >
-                                    prices
-                                </TextLink>
-                                .
-                            </Trans>
-                        );
-                    case 'MARKET_EXCLUDED':
-                        return market ? (
-                            <Trans>
-                                The Market excludes the variant or its product.{' '}
-                                <TextLink
-                                    render={
-                                        <Link
-                                            to="/markets/$id"
-                                            params={{ id: market.id }}
-                                            search={{ variantId }}
-                                        />
-                                    }
-                                >
-                                    Open the Market
-                                </TextLink>{' '}
-                                to sell it there.
-                            </Trans>
-                        ) : null;
-                    case 'NOT_IN_SALES_CHANNEL': {
-                        const channel = row.channels[0];
-                        return channel ? (
-                            <Trans>
-                                The assortment of this sales channel does not offer the variant.{' '}
-                                <TextLink
-                                    render={
-                                        <Link
-                                            to="/sales-channels/$id"
-                                            params={{ id: channel.id }}
-                                            search={{ variantId }}
-                                        />
-                                    }
-                                >
-                                    Open the sales channel
-                                </TextLink>
-                                .
-                            </Trans>
-                        ) : null;
-                    }
-                    case 'NOT_VISIBLE_TO_BUYER':
-                        return <Trans>A buyer visibility rule hides the variant from guests.</Trans>;
-                    case 'PRICE_MISSING': {
-                        const currencyCode = market?.currencyCode;
-                        return (
-                            <Trans>
-                                There is no price in {currencyCode}, the currency of this Market.{' '}
-                                <TextLink
-                                    render={<PageLink anchor={VARIANT_PRICES_ANCHOR} variantId={variantId} />}
-                                >
-                                    Add a price
-                                </TextLink>
-                                .
-                            </Trans>
-                        );
-                    }
-                    case 'NO_BUYER_PRICE':
-                        return <Trans>The price strategy gives a guest no price.</Trans>;
-                    case 'OUT_OF_STOCK':
-                        return (
-                            <Trans>
-                                No stock can be sold in this Market and sales channel.{' '}
-                                <TextLink
-                                    render={<PageLink anchor={VARIANT_STOCK_ANCHOR} variantId={variantId} />}
-                                >
-                                    Check the stock
-                                </TextLink>
-                                .
-                            </Trans>
-                        );
-                }
+                return (
+                    <>
+                        {help[outcome.reason]}{' '}
+                        <ReasonFix row={row} variantId={variantId} productId={productId} />
+                    </>
+                );
         }
     })();
     return sentence ? <p className={SENTENCE}>{sentence}</p> : null;
+}
+
+/**
+ * The link to the fix of a server reason. The reason itself is the sentence that
+ * {@link PurchasableStatus} shows too, so the two never say different things.
+ */
+function ReasonFix({
+    row,
+    variantId,
+    productId,
+}: Readonly<{ row: AvailabilityRow; variantId: string; productId: string }>) {
+    const { outcome, market, channels } = row;
+    if (outcome.kind !== 'reason') {
+        return null;
+    }
+    switch (outcome.reason) {
+        case 'NOT_LISTED':
+            return (
+                <Trans>
+                    Check the{' '}
+                    <TextLink render={<Link to="/products/$id" params={{ id: productId }} />}>
+                        product
+                    </TextLink>{' '}
+                    and the{' '}
+                    <TextLink render={<PageLink anchor={VARIANT_PRICES_ANCHOR} variantId={variantId} />}>
+                        prices
+                    </TextLink>
+                    .
+                </Trans>
+            );
+        case 'MARKET_EXCLUDED':
+            return market ? (
+                <Trans>
+                    <TextLink
+                        render={<Link to="/markets/$id" params={{ id: market.id }} search={{ variantId }} />}
+                    >
+                        Open the Market
+                    </TextLink>{' '}
+                    to sell it there.
+                </Trans>
+            ) : null;
+        case 'NOT_IN_SALES_CHANNEL': {
+            const channel = channels[0];
+            return channel ? (
+                <Trans>
+                    <TextLink
+                        render={
+                            <Link
+                                to="/sales-channels/$id"
+                                params={{ id: channel.id }}
+                                search={{ variantId }}
+                            />
+                        }
+                    >
+                        Open the sales channel
+                    </TextLink>{' '}
+                    to offer it there.
+                </Trans>
+            ) : null;
+        }
+        case 'PRICE_MISSING': {
+            const currencyCode = market?.currencyCode;
+            return (
+                <Trans>
+                    <TextLink render={<PageLink anchor={VARIANT_PRICES_ANCHOR} variantId={variantId} />}>
+                        Add a price in {currencyCode}
+                    </TextLink>
+                    .
+                </Trans>
+            );
+        }
+        case 'OUT_OF_STOCK':
+            return (
+                <Trans>
+                    <TextLink render={<PageLink anchor={VARIANT_STOCK_ANCHOR} variantId={variantId} />}>
+                        Check the stock
+                    </TextLink>
+                    .
+                </Trans>
+            );
+        case 'NOT_VISIBLE_TO_BUYER':
+        case 'NO_BUYER_PRICE':
+            return null;
+    }
 }
 
 function PageLink({
