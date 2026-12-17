@@ -12,10 +12,7 @@ import {
     useVariantPricesSettled,
     type VariantPriceList,
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
-import {
-    deletePriceListEntriesDocument,
-    upsertPriceListEntriesDocument,
-} from '../../_price-lists/price-lists.graphql.js';
+import { savePriceListEntryChangesDocument } from '../../_price-lists/price-lists.graphql.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 import { MAX_QUANTITY } from '../utils/variant-prices.js';
 
@@ -152,15 +149,48 @@ const taxRates = {
         },
     ],
 };
+const READ_AT = '2026-12-01T10:00:00.000Z';
 function entry(priceList: VariantPriceList, price: number, minQuantity = 1) {
     return {
         id: priceList.id + '-' + minQuantity,
+        updatedAt: READ_AT,
         priceList,
         price,
         type: 'FIXED_PRICE',
         minQuantity,
         percentage: null,
         customFields: { note: 'retained' },
+    };
+}
+
+/** What a stored fixed price expects to find unchanged when it is saved. */
+function read(id: string, price: number) {
+    return { exists: true, id, updatedAt: READ_AT, type: 'FIXED_PRICE', price };
+}
+
+function saved(...entries: Array<{ id: string; price?: number; percentage?: number }>) {
+    return {
+        savePriceListEntryChanges: {
+            saved: true,
+            entries: entries.map(({ id, price, percentage }) => ({
+                id,
+                updatedAt: '2026-12-02T10:00:00.000Z',
+                type: price == null ? 'PERCENTAGE_DISCOUNT' : 'FIXED_PRICE',
+                price: price ?? null,
+                percentage: percentage ?? null,
+            })),
+            failures: [],
+        },
+    };
+}
+
+function rejected(...failures: Array<{ kind: 'UPSERT' | 'REMOVAL'; index: number; message: string }>) {
+    return {
+        savePriceListEntryChanges: {
+            saved: false,
+            entries: [],
+            failures: failures.map(failure => ({ ...failure, code: 'ENTRY_CHANGED' })),
+        },
     };
 }
 
@@ -357,14 +387,22 @@ describe('variant price editor', () => {
         await enter(/Price for Default/, '120');
         mutate.mockImplementationOnce(async () => {
             entries[0].price = 12000;
-            return { upsertPriceListEntries: [{ id: entries[0].id }] };
+            return saved({ id: entries[0].id, price: 12000 });
         });
         await save();
         expect(mutate).toHaveBeenCalledExactlyOnceWith(
-            upsertPriceListEntriesDocument,
+            savePriceListEntryChangesDocument,
             {
-                priceListId: 'shared',
-                entries: [{ productVariantId: 'variant', minQuantity: 1, type: 'FIXED_PRICE', price: 12000 }],
+                input: {
+                    upserts: [
+                        {
+                            priceListId: 'shared',
+                            entry: { productVariantId: 'variant', minQuantity: 1, type: 'FIXED_PRICE', price: 12000 },
+                            expected: read('shared-1', 10000),
+                        },
+                    ],
+                    removals: [],
+                },
             },
             { global: '1' },
         );
@@ -382,30 +420,50 @@ describe('variant price editor', () => {
         const input = screen.getByRole('textbox', { name: /Price for Regular/ });
         expect(input).toHaveProperty('value', '');
         await enter(/Price for Regular/, '0');
-        mutate.mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'store-entry' }] });
+        mutate.mockResolvedValueOnce(saved({ id: 'store-entry', price: 0 }));
         await save();
         const [, variables, headers] = mutate.mock.calls[0];
-        expect(variables).toMatchObject({ priceListId: 'base', entries: [{ price: 0 }] });
+        expect(variables.input.upserts).toEqual([
+            {
+                priceListId: 'base',
+                entry: { productVariantId: 'variant', minQuantity: 1, type: 'FIXED_PRICE', price: 0 },
+                expected: { exists: false },
+            },
+        ]);
         expect(Object.values(headers)).toEqual(['eu']);
     });
 
-    it('retains failed drafts and retries only the unsaved list after a partial update', async () => {
+    // A change to two lists used to save one list and fail the other, leaving the variant half saved.
+    it('saves the prices of several lists together, and keeps all of them as drafts when one fails', async () => {
         const entries = [entry(base, 10000), entry(local, 10900)];
         await render(entries, [base], [markets[1]]);
         await enter(/Price for Regular/, '120');
         await enter(/Price for Austria/, '110');
-        mutate
-            .mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'base-1' }] })
-            .mockRejectedValueOnce(new Error('Invalid price'));
+        mutate.mockResolvedValueOnce(rejected({ kind: 'UPSERT', index: 1, message: 'Changed since read' }));
         await save(false);
-        expect(screen.getByText(/Not saved. Invalid price/)).toBeTruthy();
+        expect(mutate).toHaveBeenCalledTimes(1);
+        const [document, { input }] = mutate.mock.calls[0];
+        expect(document).toBe(savePriceListEntryChangesDocument);
+        expect(input.upserts.map(({ priceListId, entry, expected }) => [priceListId, entry.price, expected])).toEqual([
+            ['base', 12000, read('base-1', 10000)],
+            ['at', 11000, read('at-1', 10900)],
+        ]);
+        expect(screen.getByText(/Not saved. Changed since read/)).toBeTruthy();
+        expect(screen.getByText(/Not saved. Another price in this save failed./)).toBeTruthy();
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '120');
         expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '110');
         expect(error).toHaveBeenCalledWith(expect.anything(), {
-            description: expect.stringContaining('Austria'),
+            description: expect.stringMatching(/Regular.*Austria/),
         });
-        mutate.mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'at-1' }] });
+        expect(editor.isDirty).toBe(true);
+        mutate.mockResolvedValueOnce(saved({ id: 'base-1', price: 12000 }, { id: 'at-1', price: 11000 }));
         await save();
-        expect(mutate.mock.calls.map(([, variables]) => variables.priceListId)).toEqual(['base', 'at', 'at']);
+        expect(mutate).toHaveBeenCalledTimes(2);
+        expect(mutate.mock.calls[1][1].input.upserts.map(({ priceListId }) => priceListId)).toEqual([
+            'base',
+            'at',
+        ]);
+        expect(editor.isDirty).toBe(false);
     });
 
     it('batches wholesale tiers by list, sending only writable custom fields changed on each tier', async () => {
@@ -421,10 +479,10 @@ describe('variant price editor', () => {
             editor.add(wholesale, 10, 'PERCENTAGE_DISCOUNT');
         });
         await enter(/Percentage off.*quantity 10/, '20');
-        mutate.mockResolvedValueOnce({ upsertPriceListEntries: [{ id: 'at-1' }, { id: 'at-10' }] });
+        mutate.mockResolvedValueOnce(saved({ id: 'at-1', price: 10900 }, { id: 'at-10', percentage: 20 }));
         await save();
         expect(mutate).toHaveBeenCalledTimes(1);
-        const { entries } = mutate.mock.calls[0][1];
+        const entries = mutate.mock.calls[0][1].input.upserts.map(({ entry }) => entry);
         expect(entries[0].customFields).toEqual({ note: 'new terms' });
         expect(entries[1]).toMatchObject({ minQuantity: 10, percentage: 20, type: 'PERCENTAGE_DISCOUNT' });
         expect(entries[1]).not.toHaveProperty('price');
@@ -435,15 +493,22 @@ describe('variant price editor', () => {
         await act(async () => {
             editor.form.setValue('rows.1.remove', true, { shouldDirty: true });
         });
-        mutate.mockResolvedValueOnce({
-            deletePriceListEntries: { result: 'NOT_DELETED', message: 'In use' },
-        });
+        mutate.mockResolvedValueOnce(rejected({ kind: 'REMOVAL', index: 0, message: 'In use' }));
         await save(false);
         expect(mutate).toHaveBeenCalledExactlyOnceWith(
-            deletePriceListEntriesDocument,
+            savePriceListEntryChangesDocument,
             {
-                priceListId: 'at',
-                ids: ['at-10'],
+                input: {
+                    upserts: [],
+                    removals: [
+                        {
+                            priceListId: 'at',
+                            productVariantId: 'variant',
+                            minQuantity: 10,
+                            expected: read('at-10', 9000),
+                        },
+                    ],
+                },
             },
             { global: '1' },
         );

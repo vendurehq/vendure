@@ -18,6 +18,7 @@ const entryFragment = graphql(
     `
         fragment VariantPriceEntry on PriceListEntry {
             id
+            updatedAt
             type
             price
             percentage

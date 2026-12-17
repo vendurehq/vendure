@@ -24,6 +24,8 @@ export interface PriceRow {
     value: string;
     customFields?: Record<string, unknown>;
     remove?: boolean;
+    /** The stored entry as it was read, which a change to it expects to find unchanged. */
+    read?: Pick<VariantPriceEntry, 'id' | 'updatedAt' | 'type' | 'price' | 'percentage'>;
 }
 
 export function priceKey(row: PriceRow) {

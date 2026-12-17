@@ -172,7 +172,9 @@ export function saveChanges(
 }
 
 /** What a change expects to find. It names exactly the fields the server compares. */
-export function expectation(entry: MarketPriceEntry | undefined) {
+export function expectation(
+    entry: Pick<MarketPriceEntry, 'id' | 'updatedAt' | 'type' | 'price' | 'percentage'> | undefined,
+) {
     if (!entry) {
         return { exists: false };
     }

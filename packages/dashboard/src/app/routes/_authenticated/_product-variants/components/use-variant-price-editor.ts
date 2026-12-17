@@ -6,7 +6,6 @@ import {
 } from '@/vdb/framework/form-engine/form-schema-tools.js';
 import { deepEqual, transformRelationFields } from '@/vdb/framework/form-engine/utils.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
-import type { VariablesOf } from '@/vdb/graphql/graphql.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
@@ -29,7 +28,7 @@ import {
     type VariantPriceList,
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
 import {
-    deletePriceListEntriesDocument,
+    savePriceListEntryChangesDocument,
     upsertPriceListEntriesDocument,
 } from '../../_price-lists/price-lists.graphql.js';
 import type { PriceListOwner } from '../../_price-lists/utils/price-list-input.js';
@@ -44,6 +43,10 @@ import {
     variantPriceFields,
     type PriceRow,
 } from '../utils/variant-prices.js';
+
+import { expectation } from './market-price/market-price.js';
+
+type PriceTarget = NonNullable<ReturnType<typeof priceTarget>>;
 
 export function useVariantPriceEditor(
     id: string | undefined,
@@ -95,6 +98,13 @@ export function useVariantPriceEditor(
                               value: priceValue(entry, precision),
                               customFields: transformRelationFields(fields, entry).customFields ?? {},
                               remove: false,
+                              read: {
+                                  id: entry.id,
+                                  updatedAt: entry.updatedAt,
+                                  type: entry.type,
+                                  price: entry.price,
+                                  percentage: entry.percentage,
+                              },
                           },
                       ]
                     : [],
@@ -185,96 +195,112 @@ export function useVariantPriceEditor(
         setSaving(true);
         const before = new Map(original.current.map(row => [priceKey(row), row]));
         const changes = rows.filter(row => !deepEqual(row, before.get(priceKey(row))));
-        const groups = new Map<string, PriceRow[]>();
+        // One request per write scope. Every price list change goes into one
+        // savePriceListEntryChanges, which saves all of them or none. A price this role may only
+        // set through the variant goes into one variant mutation per owner.
+        const requests = new Map<string, { target?: PriceTarget; rows: PriceRow[] }>();
         for (const row of changes) {
-            const key = JSON.stringify([row.list.id, !!row.remove]);
-            const group = groups.get(key) ?? [];
-            group.push(row);
-            groups.set(key, group);
+            const target = priceTarget(row.list, row.minQuantity, access);
+            const key = target ? JSON.stringify([target.kind, target.scope]) : `denied:${priceKey(row)}`;
+            const request = requests.get(key) ?? { target, rows: [] };
+            request.rows.push(row);
+            requests.set(key, request);
         }
+        const entryInput = (row: PriceRow) => {
+            const value = amount(row);
+            const changed = !deepEqual(before.get(priceKey(row))?.customFields ?? {}, row.customFields);
+            return {
+                productVariantId: id,
+                minQuantity: row.minQuantity,
+                type: row.type,
+                ...(row.type === 'FIXED_PRICE' ? { price: value } : { percentage: value }),
+                ...(changed
+                    ? removeReadonlyAndLocalizedCustomFields({ customFields: row.customFields }, customFields)
+                    : {}),
+            };
+        };
         const errors = new Map<string, string>();
         const saved = new Map(before);
         try {
-            for (const group of groups.values()) {
-                const { list, minQuantity, remove } = group[0];
-                const target = priceTarget(list, minQuantity, access);
+            for (const { target, rows: group } of requests.values()) {
                 try {
-                    if (!target || group.some(row => !canEdit(list, row.minQuantity))) {
+                    if (!target) {
                         throw new Error(t`Access denied`);
                     }
                     const headers =
                         target.scope.kind === 'GLOBAL'
                             ? WITHOUT_SCOPE_HEADERS
                             : getScopeHeaders(target.scope, uiConfig.api);
-                    const inputs: VariablesOf<typeof upsertPriceListEntriesDocument>['entries'] = group.map(
-                        row => {
-                            const value = amount(row);
-                            const changed = !deepEqual(
-                                before.get(priceKey(row))?.customFields ?? {},
-                                row.customFields,
-                            );
-                            return {
-                                productVariantId: id,
-                                minQuantity: row.minQuantity,
-                                type: row.type,
-                                ...(row.type === 'FIXED_PRICE' ? { price: value } : { percentage: value }),
-                                ...(changed
-                                    ? removeReadonlyAndLocalizedCustomFields(
-                                          { customFields: row.customFields },
-                                          customFields,
-                                      )
-                                    : {}),
-                            };
-                        },
-                    );
                     if (target.kind === 'variant') {
-                        const entry = remove ? before.get(priceKey(group[0]))! : group[0];
-                        const price = {
-                            currencyCode: list.currencyCode,
-                            price: amount(entry)!,
-                            delete: remove,
-                            customFields: inputs[0].customFields,
-                        };
+                        const prices = group.map(row => {
+                            const entry = row.remove ? before.get(priceKey(row))! : row;
+                            return {
+                                currencyCode: row.list.currencyCode,
+                                price: amount(entry)!,
+                                delete: !!row.remove,
+                                customFields: entryInput(row).customFields,
+                            };
+                        });
+                        await api.mutate(updateProductVariantDocument, { input: { id, prices } }, headers);
+                        for (const row of group) {
+                            if (row.remove) saved.delete(priceKey(row));
+                            else saved.set(priceKey(row), row);
+                        }
+                        continue;
+                    }
+                    const upserts = group.filter(row => !row.remove);
+                    const removals = group.filter(row => row.remove);
+                    const expected = (row: PriceRow) => expectation(before.get(priceKey(row))?.read);
+                    const result = (
                         await api.mutate(
-                            updateProductVariantDocument,
-                            { input: { id, prices: [price] } },
-                            headers,
-                        );
-                    } else if (remove) {
-                        const result = await api.mutate(
-                            deletePriceListEntriesDocument,
+                            savePriceListEntryChangesDocument,
                             {
-                                priceListId: list.id,
-                                ids: group.map(row => row.id!),
+                                input: {
+                                    upserts: upserts.map(row => ({
+                                        priceListId: row.list.id,
+                                        entry: entryInput(row),
+                                        expected: expected(row),
+                                    })),
+                                    removals: removals.map(row => ({
+                                        priceListId: row.list.id,
+                                        productVariantId: id,
+                                        minQuantity: row.minQuantity,
+                                        expected: expected(row),
+                                    })),
+                                },
                             },
                             headers,
-                        );
-                        if (result.deletePriceListEntries.result !== 'DELETED') {
-                            throw new Error(
-                                result.deletePriceListEntries.message ?? t`Failed to delete the price`,
-                            );
+                        )
+                    ).savePriceListEntryChanges;
+                    if (!result.saved) {
+                        // Nothing was saved. Name the problem of each failed price, and keep the
+                        // others as drafts too.
+                        for (const row of group) {
+                            errors.set(priceKey(row), t`Another price in this save failed.`);
                         }
-                    } else {
-                        const result = await api.mutate(
-                            upsertPriceListEntriesDocument,
-                            { priceListId: list.id, entries: inputs },
-                            headers,
-                        );
-                        if (result.upsertPriceListEntries.length !== group.length) {
-                            throw new Error(t`The server did not confirm every price.`);
+                        for (const failure of result.failures) {
+                            const row = (failure.kind === 'UPSERT' ? upserts : removals)[failure.index];
+                            if (row) errors.set(priceKey(row), failure.message);
                         }
-                        result.upsertPriceListEntries.forEach((entry, index) => {
-                            saved.set(priceKey(group[index]), { ...group[index], id: entry.id });
+                        continue;
+                    }
+                    if (result.entries.length !== upserts.length) {
+                        throw new Error(t`The server did not confirm every price.`);
+                    }
+                    result.entries.forEach((entry, index) => {
+                        const { id: entryId, updatedAt, type, price, percentage } = entry;
+                        saved.set(priceKey(upserts[index]), {
+                            ...upserts[index],
+                            id: entryId,
+                            read: { id: entryId, updatedAt, type, price, percentage },
                         });
+                    });
+                    for (const row of removals) {
+                        saved.delete(priceKey(row));
                     }
-                    for (const row of group) {
-                        if (remove) {
-                            saved.delete(priceKey(row));
-                        } else if (target.kind === 'variant') {
-                            saved.set(priceKey(row), row);
-                        }
+                    for (const listId of new Set(group.map(row => row.list.id))) {
+                        void queryClient.invalidateQueries({ queryKey: priceListEntriesQueryKey(listId) });
                     }
-                    void queryClient.invalidateQueries({ queryKey: priceListEntriesQueryKey(list.id) });
                 } catch (error) {
                     for (const row of group) {
                         errors.set(
