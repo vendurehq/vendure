@@ -2520,7 +2520,9 @@ test.describe('the Store whose prices the variants show', () => {
             const storeCode = `variant-page-${suffix}`;
             const storeId = await fixtures.createStore(storeCode);
             const productName = `Variant Page Jug ${suffix}`;
-            const { variantId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+            const { productId, variantId } = await fixtures.createProduct(productName, {
+                salesChannelToken: storeCode,
+            });
 
             await withOwnSession(browser, async page => {
                 await startInAllStores(page);
@@ -2561,6 +2563,16 @@ test.describe('the Store whose prices the variants show', () => {
                 await page.reload();
                 await expect(page.getByTestId('store-picker')).toContainText(storeCode, { timeout: 15_000 });
                 await expect(stores.getByTestId('store-listing-row-default-store')).toHaveCount(0);
+
+                // The product of the variant opens in the same Store
+                await page
+                    .getByRole('navigation', { name: 'breadcrumb' })
+                    .locator(`a[href*="/products/${productId}"]`)
+                    .click();
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}\\?(.*&)?store=${storeId}\\b`),
+                );
+                await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
             });
         } finally {
             await fixtures.cleanUp();
