@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+    id: '1',
     search: {} as { store?: string },
+    scope: { kind: 'GLOBAL' } as { kind: string; storeId?: string },
+    canUseGlobal: true,
     loaderOptions: undefined as
         | undefined
         | { localScope?: (location: { search: Record<string, unknown> }) => unknown },
@@ -14,6 +17,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@tanstack/react-router', async importOriginal => ({
     ...(await importOriginal()),
     createFileRoute: () => (options: object) => ({ options, useSearch: () => mocks.search }),
+    useParams: () => ({ id: mocks.id }),
+    useSearch: () => mocks.search,
+}));
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({
+        scope: mocks.scope,
+        isGlobal: mocks.scope.kind === 'GLOBAL',
+        canUseGlobal: mocks.canUseGlobal,
+        stores: { items: [{ id: '2' }, { id: '3' }], totalItems: 2 },
+    }),
 }));
 // The Lingui macros compile to this module
 vi.mock('@lingui/react', () => ({ Trans: () => null, useLingui: () => ({ _: () => '' }) }));
@@ -48,7 +61,10 @@ async function renderPage() {
 // OSS-2005 — a customer opens in the Store of the order it is linked from
 describe('the customer page', () => {
     beforeEach(() => {
+        mocks.id = '1';
         mocks.search = {};
+        mocks.scope = { kind: 'GLOBAL' };
+        mocks.canUseGlobal = true;
         mocks.providerScope = 'no LocalScopeProvider';
     });
 
@@ -72,5 +88,27 @@ describe('the customer page', () => {
         mocks.search = search;
         await renderPage();
         expect(mocks.providerScope).toEqual(scope);
+    });
+
+    // OSS-2005 — a global administrator picks the Store of a new customer on its page
+    it("creates a global administrator's new customer in the Dashboard's Store by default", async () => {
+        mocks.id = 'new';
+        mocks.scope = { kind: 'STORE', storeId: '2' };
+        await renderPage();
+        expect(mocks.providerScope).toEqual({ kind: 'STORE', storeId: '2' });
+    });
+
+    it('waits for the Store of a new customer in All Stores with several Stores', async () => {
+        mocks.id = 'new';
+        await renderPage();
+        expect(mocks.providerScope).toBeUndefined();
+    });
+
+    it("creates the new customer of an administrator who can't pick the Store in the Store of its link", async () => {
+        mocks.id = 'new';
+        mocks.canUseGlobal = false;
+        mocks.search = { store: '3' };
+        await renderPage();
+        expect(mocks.providerScope).toEqual({ kind: 'STORE', storeId: '3' });
     });
 });
