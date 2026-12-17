@@ -102,6 +102,8 @@ describe('useContentLanguages()', () => {
         act(() => result?.setContentLanguage('fr'));
         const options = mocks.navigate.mock.calls[0][0];
         expect(options.replace).toBe(true);
+        // The unsaved-changes guard of a detail page must not stop a language switch
+        expect(options.ignoreBlocker).toBe(true);
         expect(options.search({ lang: 'de', store: '2' })).toEqual({ lang: 'fr', store: '2' });
         expect(mocks.setDefaultContentLanguage).not.toHaveBeenCalled();
     });

@@ -75,6 +75,8 @@ export function useContentLanguages() {
         (language: string) =>
             void navigate({
                 replace: true,
+                // The page stays, and its form keeps the unsaved edits of every language
+                ignoreBlocker: true,
                 search: (prev: Record<string, unknown>) =>
                     ({ ...prev, [CONTENT_LANGUAGE_SEARCH_PARAM]: language }) as never,
             } as never),
