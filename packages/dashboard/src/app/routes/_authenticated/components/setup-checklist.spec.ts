@@ -265,27 +265,31 @@ describe('useSetupChecklist', () => {
     });
 });
 
-// OSS-1947: the card of late findings can be out of view, so a message points to it
 // OSS-2002 — a price gap opens the exact variants that miss the Market's price, and leads back to setup
 describe('SetupChecklist', () => {
-    it("links a Market's price gap to its variants, and other findings to their page", async () => {
+    const gap = {
+        code: 'store.market.missing-prices',
+        severity: 'WARNING',
+        message: '2 variants in the CH Market have no CHF price.',
+        dashboardUrl: '/products',
+        missingPrices: { marketId: '5' },
+    };
+    const noMarket = {
+        code: 'store.no-market',
+        severity: 'ERROR',
+        message: 'Store one has no Market.',
+        dashboardUrl: '/markets',
+        missingPrices: null,
+    };
+
+    beforeEach(() => {
+        mocks.canRead = true;
+    });
+
+    async function renderedLinks() {
         // The count labels use the `plural` macro, which reads the global instance
         const i18n = globalI18n;
         i18n.loadAndActivate({ locale: 'en', messages: {} });
-        const gap = {
-            code: 'store.market.missing-prices',
-            severity: 'WARNING',
-            message: '2 variants in the CH Market have no CHF price.',
-            dashboardUrl: '/products',
-            missingPrices: { marketId: '5' },
-        };
-        const noMarket = {
-            code: 'store.no-market',
-            severity: 'ERROR',
-            message: 'Store one has no Market.',
-            dashboardUrl: '/markets',
-            missingPrices: null,
-        };
         const state: SetupChecklistState = {
             visible: true,
             isWaiting: false,
@@ -313,12 +317,23 @@ describe('SetupChecklist', () => {
             ),
         );
         const hrefs = Array.from(container.querySelectorAll('a')).map(link => link.getAttribute('href'));
-        expect(hrefs).toEqual(['/markets', '/markets/5/missing-prices?from=setup']);
         await act(async () => root.unmount());
         container.remove();
+        return hrefs;
+    }
+
+    it("links a Market's price gap to its variants, and other findings to their page", async () => {
+        expect(await renderedLinks()).toEqual(['/markets', '/markets/5/missing-prices?from=setup']);
+    });
+
+    // The page needs catalog access too, as the Store view's link does
+    it('shows no variants link to an administrator without catalog access', async () => {
+        mocks.canRead = false;
+        expect(await renderedLinks()).toEqual(['/markets']);
     });
 });
 
+// OSS-1947: the card of late findings can be out of view, so a message points to it
 describe('useLateFindingsToast', () => {
     const warning = { code: 'a', severity: 'WARNING', message: 'A', dashboardUrl: null };
     const error = { code: 'b', severity: 'ERROR', message: 'B', dashboardUrl: null };

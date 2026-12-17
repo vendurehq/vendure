@@ -220,6 +220,9 @@ export function SetupChecklist({
 }: Readonly<{ state: SetupChecklistState; ref?: Ref<HTMLDivElement> }>) {
     const { report, isPending, isError, storeId, storeCode } = state;
     const { i18n } = useLingui();
+    const { hasPermissions } = usePermissions();
+    // The variants page needs catalog access too, as the Store view's link does
+    const canOpenVariants = hasPermissions(['ReadCatalog', 'ReadProduct']);
     const findings = report?.findings ?? [];
     const hasErrors = report?.ready === false;
     const keys = findingKeys(findings);
@@ -234,13 +237,15 @@ export function SetupChecklist({
                 description: readableFindingMessage(finding.message, storeCode),
                 // A price gap opens the exact variants that miss the Market's price
                 action: finding.missingPrices ? (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        render={<Link {...missingPricesLink(finding.missingPrices.marketId, 'setup')} />}
-                    >
-                        {i18n._(copy.action)}
-                    </Button>
+                    canOpenVariants ? (
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            render={<Link {...missingPricesLink(finding.missingPrices.marketId, 'setup')} />}
+                        >
+                            {i18n._(copy.action)}
+                        </Button>
+                    ) : undefined
                 ) : finding.dashboardUrl ? (
                     <Button variant="outline" size="sm" render={<Link to={finding.dashboardUrl} />}>
                         {i18n._(copy.action)}
