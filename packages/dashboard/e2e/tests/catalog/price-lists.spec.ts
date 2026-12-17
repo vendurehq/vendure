@@ -221,13 +221,15 @@ test.describe('price lists', () => {
         await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
         const grid = page.getByRole('grid', { name: 'Prices' });
         const headers = grid.getByRole('columnheader');
+        // The list, then the Store's base list of its currency
         await expect(headers.nth(1)).toContainText('E2E contract');
-        await expect(headers.nth(2)).toContainText('EUR');
+        await expect(headers.nth(2)).toContainText('Base prices (USD)');
         const row = grid.getByRole('row').filter({ hasText: 'Laptop' });
         await expect(row).toHaveCount(1);
         // The list's only entry starts at quantity 10
         await expect(row.getByRole('gridcell').nth(0)).toContainText('Not set');
-        await expect(row.getByRole('gridcell').nth(1)).toContainText('1,234.56');
+        // The Store has no USD price of its own, so buyers get the shared default
+        await expect(row.getByRole('gridcell').nth(1)).toHaveAttribute('data-cell-kind', 'inherited');
     });
 
     test('duplicates the list in another currency', async ({ page }) => {
