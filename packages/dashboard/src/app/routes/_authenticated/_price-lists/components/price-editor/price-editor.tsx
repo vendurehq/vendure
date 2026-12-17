@@ -283,9 +283,19 @@ function SaveNotice({ editor }: Readonly<{ editor: PriceEditorSave }>) {
     return (
         <Alert tone="critical" data-testid="price-editor-save-notice">
             <AlertTitle>
-                <Trans>
-                    Saved {saved} of {total} prices. {unsaved} are unsaved.
-                </Trans>
+                {saved ? (
+                    <Plural
+                        value={unsaved}
+                        one={`Saved ${saved} of ${total} prices. # is unsaved.`}
+                        other={`Saved ${saved} of ${total} prices. # are unsaved.`}
+                    />
+                ) : (
+                    <Plural
+                        value={total}
+                        one="The price is unsaved."
+                        other="None of the # prices are saved."
+                    />
+                )}
             </AlertTitle>
             <AlertDescription>
                 {outcome.error ?? (
