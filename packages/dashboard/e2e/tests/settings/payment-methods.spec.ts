@@ -105,3 +105,96 @@ test.describe('Payment Methods CRUD', () => {
         await lp.expectSuccessToast();
     });
 });
+
+test.describe('Payment method eligibility checker', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    const methodName = 'Checker Persistence Payment';
+    const renamedName = 'Checker Persistence Renamed';
+    const selectCheckerButton = (page: Page) =>
+        page.getByRole('button', { name: 'Select Payment Eligibility Checker' });
+    // The checker's "Remove" button, found from the checker's own label. The handler block has one too.
+    const removeCheckerButton = (page: Page) =>
+        page
+            .getByText('Always eligible')
+            .locator('xpath=ancestor::*[.//button[@aria-label="Remove"]][1]')
+            .getByRole('button', { name: 'Remove' });
+
+    const detailPage = (page: Page) =>
+        new BaseDetailPage(page, {
+            newPath: '/payment-methods/new',
+            pathPrefix: '/payment-methods/',
+            newTitle: 'New payment method',
+        });
+
+    const openMethod = async (page: Page, name: string) => {
+        const lp = new BaseListPage(page, {
+            path: '/payment-methods',
+            title: 'Payment Methods',
+            newButtonLabel: 'New Payment Method',
+        });
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.search(name);
+        await lp.clickEntity(name);
+        await expect(page).toHaveURL(/\/payment-methods\/[^/]+$/);
+    };
+
+    test('should save a selected checker when creating a payment method', async ({ page }) => {
+        const dp = detailPage(page);
+        await dp.gotoNew();
+        await dp.expectNewPageLoaded();
+        await dp.fillInput('Name', methodName);
+        await dp.fillInput('Code', 'e2e-checker-persistence');
+        await page.getByRole('button', { name: 'Select Payment Handler' }).click();
+        await page.getByRole('menuitem', { name: /dummy payment/i }).click();
+        await selectCheckerButton(page).click();
+        await page.getByRole('menuitem', { name: 'Always eligible' }).click();
+        await dp.clickCreate();
+        await dp.expectSuccessToast(/Successfully created payment method/);
+        await dp.expectNavigatedToExisting();
+
+        await page.reload();
+        await expect(page.getByText('Always eligible')).toBeVisible();
+    });
+
+    test('should keep the checker when another field changes', async ({ page }) => {
+        await openMethod(page, methodName);
+        const dp = detailPage(page);
+        await expect(page.getByText('Always eligible')).toBeVisible();
+        await dp.fillInput('Name', renamedName);
+        await dp.clickUpdate();
+        await dp.expectSuccessToast(/Successfully updated payment method/);
+
+        await page.reload();
+        await expect(page.getByText('Always eligible')).toBeVisible();
+    });
+
+    // Removing the checker and saving must clear it. The update input leaves out an untouched
+    // field, and the server keeps the stored value unless the input sets the checker to null.
+    test('should remove the checker and keep it removed after a reload', async ({ page }) => {
+        await openMethod(page, renamedName);
+        const dp = detailPage(page);
+        await removeCheckerButton(page).click();
+        await expect(selectCheckerButton(page)).toBeVisible();
+        await dp.clickUpdate();
+        await dp.expectSuccessToast(/Successfully updated payment method/);
+
+        await page.reload();
+        await expect(selectCheckerButton(page)).toBeVisible();
+        await expect(page.getByText('Always eligible')).toHaveCount(0);
+    });
+
+    test('should delete the payment method', async ({ page }) => {
+        const lp = new BaseListPage(page, {
+            path: '/payment-methods',
+            title: 'Payment Methods',
+            newButtonLabel: 'New Payment Method',
+        });
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.search(renamedName);
+        await lp.bulkDelete('all');
+        await lp.expectSuccessToast();
+    });
+});

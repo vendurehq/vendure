@@ -212,7 +212,10 @@ function PaymentMethodDetailPage() {
                         render={({ field }) => (
                             <PaymentEligibilityCheckerSelector
                                 value={field.value}
-                                onChange={field.onChange}
+                                // `undefined` would fall back to the loaded checker in the form, and the
+                                // update would leave the stored checker as it is. The server clears the
+                                // checker only on `null`.
+                                onChange={value => field.onChange(value ?? null)}
                                 onValidityChange={setCheckerArgsValid}
                             />
                         )}
