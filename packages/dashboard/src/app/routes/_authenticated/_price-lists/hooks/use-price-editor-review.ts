@@ -30,13 +30,12 @@ export type ReviewRowState = ReviewRow &
 const noPlan: ReviewPlan = { rows: [], sellerDrafts: [], unreached: [], notFullyChecked: [] };
 
 /**
- * What buyers pay now and with the drafts, while the review is open. It reads the sales channels of
- * the Stores the changes reach, then previews the buyer prices in requests within the server's
- * limits, three at a time. A Store the role can't read or preview is not checked, and is never
- * retried in a broader scope.
+ * What buyers pay now and with the drafts. It reads the sales channels of the Stores the changes
+ * reach, then previews the buyer prices in requests within the server's limits, three at a time. A
+ * Store the role can't read or preview is not checked, and is never retried in a broader scope.
+ * Mount it only while the review shows: it checks from the moment it mounts.
  */
 export function usePriceEditorReview({
-    open,
     drafts,
     stores,
     storesFailed,
@@ -45,7 +44,6 @@ export function usePriceEditorReview({
     precision,
     headers,
 }: {
-    open: boolean;
     drafts: Draft[];
     /** The Stores and their Markets, undefined until they load. */
     stores: EditorStores | undefined;
@@ -71,7 +69,6 @@ export function usePriceEditorReview({
     const channelQueries = useQueries({
         queries: storeIds.map(storeId => ({
             queryKey: ['priceEditorReviewChannels', storeId, headers],
-            enabled: open,
             retry: false,
             queryFn: async () =>
                 (await api.query(marketPriceChannelsDocument, { storeId }, headers)).salesChannels.items,
@@ -89,19 +86,15 @@ export function usePriceEditorReview({
         }),
     );
     // Each Store adds its rows to the requests once its sales channels arrive. The query keys hold
-    // the inputs, so requests that are built again with the same input are not sent again. The
-    // requests exist only while the review is open.
+    // the inputs, so requests that are built again with the same input are not sent again.
     const plan = stores ? reviewPlan(prices, stores, channels, global) : noPlan;
-    const requests = open
-        ? reviewRequests(
-              plan.rows.filter(row => !rowBlocker(row, channels.get(row.storeId))),
-              precision,
-          )
-        : [];
+    const requests = reviewRequests(
+        plan.rows.filter(row => !rowBlocker(row, channels.get(row.storeId))),
+        precision,
+    );
     const previewQueries = useQueries({
         queries: requests.map(request => ({
             queryKey: ['priceEditorReview', request.input, headers],
-            enabled: open,
             retry: false,
             queryFn: () =>
                 limit(async () => {
@@ -164,7 +157,7 @@ export function usePriceEditorReview({
         notFullyChecked: plan.notFullyChecked,
         counts: reviewCounts(plan.rows, results),
         /** Every check has returned or failed. */
-        settled: open && !!stores && rows.every(row => row.notChecked !== 'loading'),
+        settled: !!stores && rows.every(row => row.notChecked !== 'loading'),
         requests: {
             done: previewQueries.filter(query => !query.isPending && !query.isFetching).length,
             total: requests.length,

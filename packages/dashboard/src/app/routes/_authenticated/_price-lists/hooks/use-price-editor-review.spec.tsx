@@ -141,9 +141,8 @@ describe('usePriceEditorReview()', () => {
     let loaded: { stores: EditorStores | undefined; storesFailed: boolean };
     const retryStores = vi.fn();
 
-    function Harness({ open, drafts }: Readonly<{ open: boolean; drafts: Draft[] }>) {
+    function Harness({ drafts }: Readonly<{ drafts: Draft[] }>) {
         result = usePriceEditorReview({
-            open,
             drafts,
             ...loaded,
             retryStores,
@@ -154,13 +153,21 @@ describe('usePriceEditorReview()', () => {
         return null;
     }
 
-    async function render(open = true, current = drafts) {
+    /** Shows the review, as the panel does while it is mounted. */
+    async function render(current = drafts) {
         await act(async () => {
             root.render(
                 <QueryClientProvider client={queryClient}>
-                    <Harness open={open} drafts={current} />
+                    <Harness drafts={current} />
                 </QueryClientProvider>,
             );
+        });
+    }
+
+    /** Closes the review: the panel and its hook unmount, and the query cache stays. */
+    async function close() {
+        await act(async () => {
+            root.render(<QueryClientProvider client={queryClient} />);
         });
     }
 
@@ -189,14 +196,6 @@ describe('usePriceEditorReview()', () => {
     afterEach(() => {
         act(() => root.unmount());
         queryClient.clear();
-    });
-
-    it('reads nothing while the review is closed', async () => {
-        answer({});
-        await render(false);
-
-        expect(query).not.toHaveBeenCalled();
-        expect(result.settled).toBe(false);
     });
 
     it("previews each reached Market in its Store's sales channel, one request per Store", async () => {
@@ -263,28 +262,38 @@ describe('usePriceEditorReview()', () => {
         expect(result.retry).toBeUndefined();
     });
 
-    // #6459 review — a value that is not a price, typed after a review, must not break the page
-    it('builds no checks while the review is closed, even for a value that is not a price', async () => {
+    // OSS-2003 — a value that is not a price is left out of the checks instead of breaking the page
+    it('checks only the changes that are prices', async () => {
         answer({});
-        await render();
-        await settle();
-        expect(previews()).toHaveLength(2);
-        const invalid: Draft = { ...drafts[0], change: { kind: 'set', type: 'FIXED_PRICE', value: 'abc' } };
+        const invalid: Draft = {
+            ...drafts[0],
+            key: cellKey(list.id, 'v2'),
+            variant: { ...drafts[0].variant, id: 'v2' },
+            change: { kind: 'set', type: 'FIXED_PRICE', value: 'abc' },
+        };
 
-        await render(false, [invalid]);
+        await render([drafts[0], invalid]);
+        await settle();
 
         expect(errors).toEqual([]);
-        expect(result.settled).toBe(false);
-        expect(previews()).toHaveLength(2);
+        expect(result.settled).toBe(true);
+        expect(result.rows.map(row => row.variant.id)).toEqual(['v1', 'v1']);
+        expect(
+            previews().flatMap(([, variables]) =>
+                variables.input.upserts.map(
+                    (upsert: { entry: { productVariantId: string } }) => upsert.entry.productVariantId,
+                ),
+            ),
+        ).toEqual(['v1', 'v1']);
     });
 
-    // #6459 review — earlier results are not enough to save on: the checks run again first
+    // OSS-2003 — earlier results are not enough to save on: the checks run again when the review reopens
     it('holds Save while the checks run again after the review reopens', async () => {
         answer({});
         await render();
         await settle();
         expect(result.settled).toBe(true);
-        await render(false);
+        await close();
         const answered = query.getMockImplementation()!;
         let release!: () => void;
         const held = new Promise<void>(resolve => (release = resolve));
@@ -309,7 +318,7 @@ describe('usePriceEditorReview()', () => {
         expect(previews()).toHaveLength(4);
     });
 
-    // #6459 review — nothing is checked or reported as unreached before the Stores and Markets load
+    // OSS-2003 — nothing is checked or reported as reaching no Market before the Stores and Markets load
     it('waits for the Stores, and offers to load them again when they fail', async () => {
         answer({});
         loaded = { stores: undefined, storesFailed: false };

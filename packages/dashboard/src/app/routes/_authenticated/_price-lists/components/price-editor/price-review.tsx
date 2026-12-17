@@ -61,9 +61,35 @@ export function PriceReview({
     editor: PriceEditorSave;
 }>) {
     const isMobile = useIsMobile();
+    // The popup mounts its content only while it shows, so the checks run only then. Reopening
+    // reads the earlier results from the query cache and checks them again.
+    const panel = (
+        <ReviewPanel data={data} editor={editor} isMobile={isMobile} onClose={() => onOpenChange(false)} />
+    );
+    if (isMobile) {
+        return (
+            <Drawer open={open} onOpenChange={onOpenChange}>
+                <DrawerContent data-testid="price-review">{panel}</DrawerContent>
+            </Drawer>
+        );
+    }
+    return (
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent size="xl" data-testid="price-review">
+                {panel}
+            </SheetContent>
+        </Sheet>
+    );
+}
+
+function ReviewPanel({
+    data,
+    editor,
+    isMobile,
+    onClose,
+}: Readonly<{ data: PriceEditorData; editor: PriceEditorSave; isMobile: boolean; onClose: () => void }>) {
     const drafts = useMemo(() => [...editor.drafts.values()], [editor.drafts]);
     const review = usePriceEditorReview({
-        open,
         drafts,
         stores: data.stores,
         storesFailed: data.storesFailed,
@@ -72,7 +98,7 @@ export function PriceReview({
         precision: editor.precision,
         headers: data.readHeaders,
     });
-    const named = useWinningLists(open, review, data);
+    const named = useWinningLists(review, data);
     const lists = useMemo(
         () =>
             new Map([...data.columns, ...data.sharedDefaults, ...(named ?? [])].map(list => [list.id, list])),
@@ -81,7 +107,7 @@ export function PriceReview({
     const count = editor.drafts.size;
     const onSave = async () => {
         const result = await editor.save();
-        onOpenChange(false);
+        onClose();
         if (result && result.saved === result.total) {
             const saved = result.saved;
             toast.success(plural(saved, { one: `Saved ${saved} price`, other: `Saved ${saved} prices` }));
@@ -92,7 +118,7 @@ export function PriceReview({
     const body = <ReviewBody review={review} lists={lists} isMobile={isMobile} />;
     const actions = (
         <>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={onClose}>
                 <Trans>Back</Trans>
             </Button>
             {review.retry && (
@@ -111,29 +137,25 @@ export function PriceReview({
     );
     if (isMobile) {
         return (
-            <Drawer open={open} onOpenChange={onOpenChange}>
-                <DrawerContent data-testid="price-review">
-                    <DrawerHeader>
-                        <DrawerTitle>{title}</DrawerTitle>
-                        <DrawerDescription render={<div />}>{description}</DrawerDescription>
-                    </DrawerHeader>
-                    <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2">{body}</div>
-                    <DrawerFooter>{actions}</DrawerFooter>
-                </DrawerContent>
-            </Drawer>
+            <>
+                <DrawerHeader>
+                    <DrawerTitle>{title}</DrawerTitle>
+                    <DrawerDescription render={<div />}>{description}</DrawerDescription>
+                </DrawerHeader>
+                <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-2">{body}</div>
+                <DrawerFooter>{actions}</DrawerFooter>
+            </>
         );
     }
     return (
-        <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent size="xl" data-testid="price-review">
-                <SheetHeader>
-                    <SheetTitle>{title}</SheetTitle>
-                    <SheetDescription render={<div />}>{description}</SheetDescription>
-                </SheetHeader>
-                <div className="px-4">{body}</div>
-                <SheetFooter className="flex-row justify-end">{actions}</SheetFooter>
-            </SheetContent>
-        </Sheet>
+        <>
+            <SheetHeader>
+                <SheetTitle>{title}</SheetTitle>
+                <SheetDescription render={<div />}>{description}</SheetDescription>
+            </SheetHeader>
+            <div className="px-4">{body}</div>
+            <SheetFooter className="flex-row justify-end">{actions}</SheetFooter>
+        </>
     );
 }
 
@@ -141,7 +163,7 @@ export function PriceReview({
  * The lists that win a checked price and are not in the columns, so their names show. At most one
  * page of 100: a list beyond it shows its id.
  */
-function useWinningLists(open: boolean, review: PriceEditorReview, data: PriceEditorData) {
+function useWinningLists(review: PriceEditorReview, data: PriceEditorData) {
     const known = new Set([...data.columns, ...data.sharedDefaults].map(list => list.id));
     const missing = [
         ...new Set(
@@ -155,7 +177,7 @@ function useWinningLists(open: boolean, review: PriceEditorReview, data: PriceEd
         .slice(0, 100);
     return useQuery({
         queryKey: ['priceEditorReviewLists', missing, data.listHeaders],
-        enabled: open && missing.length > 0,
+        enabled: missing.length > 0,
         retry: false,
         queryFn: async () =>
             (
