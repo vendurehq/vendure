@@ -22,7 +22,13 @@ const { query, role } = vi.hoisted(() => ({
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query }, WITHOUT_SCOPE_HEADERS: { global: '1' } }));
 vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: () => ({ user: { id: 'editor' } }) }));
 vi.mock('@/vdb/hooks/use-scope.js', () => ({
-    useScope: () => ({ scope: { kind: role.scope, storeId: 'eu' }, isLoading: false }),
+    useScope: () => ({
+        scope: { kind: role.scope, storeId: 'eu' },
+        store: role.scope === 'STORE' ? { id: 'eu', code: 'europe' } : undefined,
+        stores: { items: [{ id: 'eu', code: 'europe' }], hasNextPage: false },
+        setScope: () => {},
+        isLoading: false,
+    }),
 }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({
     usePermissions: () => ({ permissionsLoaded: true, hasPermissions: () => role.permissions }),
@@ -143,7 +149,12 @@ describe('VariantAvailability', () => {
         container.remove();
     });
 
-    async function render({ unsaved = false, variantId = 'v1', revision = 0 } = {}) {
+    async function render({
+        unsaved = false,
+        variantId = 'v1',
+        revision = 0,
+        purchasable = undefined as { isPurchasable: boolean; reason?: 'PRICE_MISSING' } | undefined,
+    } = {}) {
         await act(async () => {
             root.render(
                 <QueryClientProvider client={client}>
@@ -153,6 +164,7 @@ describe('VariantAvailability', () => {
                             productId="p1"
                             revision={revision}
                             unsaved={unsaved}
+                            purchasable={purchasable}
                         />
                     </I18nProvider>
                 </QueryClientProvider>,
@@ -282,16 +294,68 @@ describe('VariantAvailability', () => {
 
     it('asks nothing of the server when the role cannot run the check', async () => {
         role.permissions = false;
-        await render();
+        await render({ purchasable: { isPurchasable: true } });
         expect(screen.getByText('Your role cannot check where this variant sells.')).toBeTruthy();
+        expect(screen.getByTestId('pick-a-store-prompt').textContent).toBe(
+            'Pick a Store to see purchasable status',
+        );
         expect(query).not.toHaveBeenCalled();
     });
 
-    it('asks nothing of the server in a Seller scope', async () => {
+    // NGL-1: a role that can read the variant still sees whether it sells in the active Store
+    it('shows the answer for the active Store when the role cannot run the check', async () => {
+        Object.assign(role, { permissions: false, scope: 'STORE' });
+        await render({ purchasable: { isPurchasable: false, reason: 'PRICE_MISSING' } });
+        expect(screen.getByTestId('purchasable-status').dataset.reason).toBe('PRICE_MISSING');
+        expect(
+            screen.getByText(
+                'The check needs permission to read Stores, Markets, sales channels and price lists.',
+            ),
+        ).toBeTruthy();
+        expect(screen.queryByText('Your role cannot check where this variant sells.')).toBeNull();
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    // NGL-2: the Seller scope is the cause, not the role
+    it('asks for a Store in a Seller scope, and nothing of the server', async () => {
         role.scope = 'SELLER';
         await render();
-        expect(screen.getByText('Your role cannot check where this variant sells.')).toBeTruthy();
+        expect(
+            screen.getByText('In a Seller scope, switch to a Store to see where this variant sells.'),
+        ).toBeTruthy();
+        expect(screen.queryByText('Your role cannot check where this variant sells.')).toBeNull();
+        expect(screen.getByTestId('pick-a-store-prompt')).toBeTruthy();
         expect(query).not.toHaveBeenCalled();
+    });
+
+    // NGL-3: an answer the server did not give blames no cause
+    it('says which unknown answers come from the price calculation', async () => {
+        const answer = query.getMockImplementation()!;
+        query.mockImplementation(async (document: unknown, variables: Record<string, any>) => {
+            if (
+                document !== variantAvailabilityPreviewDocument ||
+                variables.input.selections[0].storeId !== 'eu'
+            ) {
+                return answer(document, variables);
+            }
+            return {
+                previewBuyerPrices: [
+                    preview('fr', { status: 'UNKNOWN', isPurchasable: null }),
+                    preview('ch', { status: 'PRICED', isPurchasable: null }),
+                ],
+            };
+        });
+        await render();
+        await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());
+        expect(row('availability-row-europe-france').textContent).toContain(
+            'The configured price calculation could not be checked.',
+        );
+        expect(row('availability-row-europe-switzerland').textContent).toContain(
+            'The check returned no clear answer for this Market.',
+        );
+        expect(row('availability-row-europe-austria').textContent).toContain(
+            'The check returned no clear answer for this Market.',
+        );
     });
 
     it('keeps the answers on screen while it checks the same variant again', async () => {

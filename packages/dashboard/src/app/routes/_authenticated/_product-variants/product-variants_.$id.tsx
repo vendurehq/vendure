@@ -1229,6 +1229,7 @@ function ProductVariantForm() {
                             productId={entity.product.id}
                             revision={[savedRevision, pricesRevision]}
                             unsaved={variantDirty || priceEditor.isDirty}
+                            purchasable={entity.purchasable}
                         />
                     </PageBlock>
                 )}

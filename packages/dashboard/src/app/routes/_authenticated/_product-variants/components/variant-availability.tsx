@@ -1,6 +1,13 @@
+import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
+import {
+    PurchasableStatus,
+    useNotPurchasableReasonLabels,
+    type PurchasableStatusProps,
+} from '@/vdb/components/shared/purchasable-status.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
@@ -13,7 +20,7 @@ import {
     ListRowTrailing,
 } from '@vendure-io/ui/components/molecules/list-row';
 import { SkeletonListRow } from '@vendure-io/ui/components/molecules/state-views/skeleton-parts';
-import { LockKeyhole, TriangleAlert } from 'lucide-react';
+import { LockKeyhole, Store, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { useVariantAvailability, type StoreAvailability } from './use-variant-availability.js';
@@ -37,6 +44,11 @@ export interface VariantAvailabilityProps {
     revision: unknown;
     /** The page holds changes that are not saved, which the answers do not include yet. */
     unsaved: boolean;
+    /**
+     * The `purchasable` field of the variant from the detail query: the answer for the active Store.
+     * A role that cannot run the check still sees it.
+     */
+    purchasable?: PurchasableStatusProps['status'];
 }
 
 /**
@@ -48,24 +60,22 @@ export function VariantAvailability({
     productId,
     revision,
     unsaved,
+    purchasable,
 }: Readonly<VariantAvailabilityProps>) {
     const availability = useVariantAvailability(variantId, revision);
-    if (availability.unavailable) {
+    if (availability.unavailable === 'seller') {
         return (
             <EmptyState
                 size="sm"
-                icon={<LockKeyhole />}
-                title={<Trans>Your role cannot check where this variant sells.</Trans>}
-                description={
-                    availability.unavailable === 'permissions' ? (
-                        <Trans>
-                            The check needs permission to read Stores, Markets, sales channels and price
-                            lists.
-                        </Trans>
-                    ) : undefined
-                }
-            />
+                icon={<Store />}
+                title={<Trans>In a Seller scope, switch to a Store to see where this variant sells.</Trans>}
+            >
+                <PickAStorePrompt message={<Trans>Pick a Store to see purchasable status</Trans>} />
+            </EmptyState>
         );
+    }
+    if (availability.unavailable === 'permissions') {
+        return <WithoutPermissions purchasable={purchasable} />;
     }
     if (availability.isLoading) {
         return (
@@ -115,6 +125,37 @@ export function VariantAvailability({
                 </p>
             )}
         </div>
+    );
+}
+
+/**
+ * For a role that cannot run the check: the answer of the detail query for the active Store, or a
+ * prompt to pick a Store, where that answer exists.
+ */
+function WithoutPermissions({
+    purchasable,
+}: Readonly<{ purchasable: VariantAvailabilityProps['purchasable'] }>) {
+    const { store } = useScope();
+    const needsPermission = (
+        <Trans>The check needs permission to read Stores, Markets, sales channels and price lists.</Trans>
+    );
+    if (store && purchasable) {
+        return (
+            <div className="flex flex-col items-start gap-3" data-testid="variant-availability-fallback">
+                <PurchasableStatus status={purchasable} />
+                <p className="text-sm text-muted-foreground">{needsPermission}</p>
+            </div>
+        );
+    }
+    return (
+        <EmptyState
+            size="sm"
+            icon={<LockKeyhole />}
+            title={<Trans>Your role cannot check where this variant sells.</Trans>}
+            description={needsPermission}
+        >
+            {!store && <PickAStorePrompt message={<Trans>Pick a Store to see purchasable status</Trans>} />}
+        </EmptyState>
     );
 }
 
@@ -311,6 +352,7 @@ function AvailabilityListRow({
 
 function OutcomeBadge({ outcome }: Readonly<{ outcome: AvailabilityOutcome }>) {
     const { t } = useLingui();
+    const labels = useNotPurchasableReasonLabels();
     const label = (() => {
         switch (outcome.kind) {
             case 'purchasable':
@@ -324,15 +366,7 @@ function OutcomeBadge({ outcome }: Readonly<{ outcome: AvailabilityOutcome }>) {
             case 'no-market':
                 return t`No Market`;
             case 'reason':
-                return {
-                    NOT_LISTED: t`Not listed`,
-                    MARKET_EXCLUDED: t`Excluded in this Market`,
-                    NOT_IN_SALES_CHANNEL: t`Not in this sales channel`,
-                    NOT_VISIBLE_TO_BUYER: t`Not visible to buyer`,
-                    PRICE_MISSING: t`Price missing`,
-                    NO_BUYER_PRICE: t`Price on request`,
-                    OUT_OF_STOCK: t`Out of stock`,
-                }[outcome.reason];
+                return labels[outcome.reason];
         }
     })();
     const tone =
@@ -356,17 +390,21 @@ function Explanation({
             case 'purchasable':
                 return null;
             case 'unknown':
-                if (outcome.cause === 'sales-channels-not-loaded') {
-                    return (
-                        <Trans>
-                            <TextLink render={<StoreLink storeId={store.id} variantId={variantId} />}>
-                                Open the Store
-                            </TextLink>{' '}
-                            to check which sales channels allow this Market and which use it by default.
-                        </Trans>
-                    );
+                switch (outcome.cause) {
+                    case 'sales-channels-not-loaded':
+                        return (
+                            <Trans>
+                                <TextLink render={<StoreLink storeId={store.id} variantId={variantId} />}>
+                                    Open the Store
+                                </TextLink>{' '}
+                                to check which sales channels allow this Market and which use it by default.
+                            </Trans>
+                        );
+                    case 'price-calculation':
+                        return <Trans>The configured price calculation could not be checked.</Trans>;
+                    default:
+                        return <Trans>The check returned no clear answer for this Market.</Trans>;
                 }
-                return <Trans>The configured price calculation could not be checked.</Trans>;
             case 'paused':
                 return (
                     <Trans>

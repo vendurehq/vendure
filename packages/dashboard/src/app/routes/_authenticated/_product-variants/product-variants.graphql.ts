@@ -131,6 +131,10 @@ export const productVariantDetailDocument = graphql(
                 prices {
                     ...ProductVariantPrice
                 }
+                purchasable {
+                    isPurchasable
+                    reason
+                }
                 trackInventory
                 tracksInventory
                 outOfStockThreshold
