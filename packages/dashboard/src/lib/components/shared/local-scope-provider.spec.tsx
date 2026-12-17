@@ -25,7 +25,7 @@ import { useScope } from '../../hooks/use-scope.js';
 import { ScopeContext, ScopeContextValue } from '../../providers/scope-provider.js';
 import { getScopeCoverage } from '../../utils/scope.js';
 
-import { LocalScopeContextValue, LocalScopeProvider } from './local-scope-provider.js';
+import { getLocalScopeRequest, LocalScopeContextValue, LocalScopeProvider } from './local-scope-provider.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -219,6 +219,52 @@ describe('LocalScopeProvider', () => {
         expect(apiQueryMock).not.toHaveBeenCalled();
     });
 
+    // The server refuses a Store which was deleted or is no longer covered
+    it("keeps the Dashboard's scope and exposes the error when the server refuses the page's Store", async () => {
+        const refusal = { message: 'No Store 1', extensions: { code: 'ENTITY_NOT_FOUND' } };
+        apiQueryMock.mockRejectedValue(refusal);
+        await render({ scope: { kind: 'STORE', storeId: '1' } });
+        await act(() => vi.waitFor(() => expect(seen?.local?.isCovered).toBe(false)));
+
+        expect(seen?.local).toEqual({
+            scope: { kind: 'STORE', storeId: '1' },
+            isCovered: false,
+            requestHeaders: undefined,
+            queryKey: undefined,
+            error: refusal,
+        });
+        expect(seen?.scope).toBe(outer);
+        expect(apiQueryMock).toHaveBeenCalledOnce();
+    });
+
+    it("leaves out a Market the server refuses and keeps the page's Store", async () => {
+        const refusal = {
+            message: 'No Market xx',
+            extensions: { vendureCode: 'core.market-code-not-found' },
+        };
+        apiQueryMock.mockRejectedValueOnce(refusal);
+        await render({ scope: { kind: 'STORE', storeId: '1', marketCode: 'xx' } });
+        await act(() => vi.waitFor(() => expect(seen?.scope.market?.code).toBe('default-1')));
+
+        expect(apiQueryMock).toHaveBeenLastCalledWith(expect.anything(), {}, { [storeHeaderKey]: '1' });
+        expect(seen?.local).toMatchObject({
+            isCovered: true,
+            requestHeaders: { [storeHeaderKey]: '1' },
+            queryKey: 'local-scope:STORE:1::',
+            error: refusal,
+        });
+        expect(seen?.scope.scope).toEqual({ kind: 'STORE', storeId: '1', marketCode: undefined });
+    });
+
+    it('keeps the page scope when its query fails for another reason', async () => {
+        apiQueryMock.mockRejectedValue(new Error('Network error'));
+        await render({ scope: { kind: 'STORE', storeId: '1' } });
+        await act(() => vi.waitFor(() => expect(seen?.local?.error).toBeInstanceOf(Error)));
+
+        expect(seen?.local?.isCovered).toBe(true);
+        expect(seen?.scope.scope).toEqual({ kind: 'STORE', storeId: '1' });
+    });
+
     it('never treats the role assignments of several Stores as global', async () => {
         await render({ scope: { kind: 'GLOBAL' } });
 
@@ -257,5 +303,22 @@ describe('LocalScopeProvider', () => {
         expect(outer.setScope).not.toHaveBeenCalled();
         expect(seen?.scope.scope).toEqual({ kind: 'STORE', storeId: '1' });
         warn.mockRestore();
+    });
+});
+
+describe('getLocalScopeRequest()', () => {
+    const coverage = getScopeCoverage(twoStoreAdmin);
+
+    it('gives the headers and the query key part of a covered scope', () => {
+        expect(getLocalScopeRequest({ kind: 'STORE', storeId: '1', marketCode: 'ch' }, coverage)).toEqual({
+            requestHeaders: { [storeHeaderKey]: '1', [marketCodeKey]: 'ch' },
+            queryKey: 'local-scope:STORE:1::ch',
+        });
+    });
+
+    it('gives nothing without a scope, or for a scope the role assignments do not cover', () => {
+        expect(getLocalScopeRequest(undefined, coverage)).toBeUndefined();
+        expect(getLocalScopeRequest({ kind: 'STORE', storeId: '9' }, coverage)).toBeUndefined();
+        expect(getLocalScopeRequest({ kind: 'GLOBAL' }, coverage)).toBeUndefined();
     });
 });

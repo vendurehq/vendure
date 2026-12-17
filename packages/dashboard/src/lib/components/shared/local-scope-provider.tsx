@@ -3,7 +3,14 @@ import { activeScopeDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { ScopeContext, type ScopeContextValue } from '@/vdb/providers/scope-provider.js';
-import { DashboardScope, getScopeHeaders, getScopeKey, isScopeCovered } from '@/vdb/utils/scope.js';
+import {
+    DashboardScope,
+    getScopeHeaders,
+    getScopeKey,
+    getScopeRefusal,
+    isScopeCovered,
+    ScopeCoverage,
+} from '@/vdb/utils/scope.js';
 import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
@@ -21,8 +28,9 @@ export interface LocalScopeContextValue {
     /** The scope the page asked for. */
     scope: DashboardScope;
     /**
-     * False when the administrator's role assignments don't cover the scope. The page then works
-     * in the Dashboard's scope, and `requestHeaders` and `queryKey` are undefined.
+     * False when the administrator's role assignments don't cover the scope, or the server refused
+     * it, for example for a deleted Store. The page then works in the Dashboard's scope, and
+     * `requestHeaders` and `queryKey` are undefined.
      */
     isCovered: boolean;
     /**
@@ -32,6 +40,32 @@ export interface LocalScopeContextValue {
     requestHeaders: Record<string, string> | undefined;
     /** Add it to the query key of a query sent with `requestHeaders`, so that each scope has its own. */
     queryKey: string | undefined;
+    /**
+     * Why the page's scope could not be loaded: the server's refusal of its Store or Seller, which
+     * sets `isCovered` to false, or of its Market, which the page then leaves out to work in the
+     * Store's default Market. Undefined when the scope loaded.
+     */
+    error: unknown;
+}
+
+/**
+ * @description
+ * How to send a request in a page's scope, as {@link getLocalScopeRequest} returns it.
+ *
+ * @docsCategory components
+ * @docsPage LocalScopeProvider
+ * @since 4.0.0
+ */
+export interface LocalScopeRequest {
+    /** The headers which send a request in the scope. */
+    requestHeaders: Record<string, string>;
+    /** Add it to the query key of a query sent with `requestHeaders`, so that each scope has its own. */
+    queryKey: string;
+}
+
+interface ScopeRefusal {
+    kind: 'scope' | 'market';
+    error: unknown;
 }
 
 // The context and its hook are in separate files, so that extensions which import the hook get
@@ -44,6 +78,27 @@ export const LocalScopeContext = React.createContext<LocalScopeContextValue | un
  */
 function getRequestHeaders(scope: DashboardScope): Record<string, string> {
     return scope.kind === 'GLOBAL' ? WITHOUT_SCOPE_HEADERS : getScopeHeaders(scope, uiConfig.api);
+}
+
+/**
+ * @description
+ * The request headers and query key part of a page's scope, or undefined when there is no scope or
+ * the role assignments don't cover it. {@link LocalScopeProvider} and route loaders, such as
+ * {@link detailPageRouteLoader} with its `localScope` option, both use it, so that a loader
+ * prefetches the query which the page then reads.
+ *
+ * @docsCategory components
+ * @docsPage LocalScopeProvider
+ * @since 4.0.0
+ */
+export function getLocalScopeRequest(
+    scope: DashboardScope | undefined,
+    coverage: ScopeCoverage,
+): LocalScopeRequest | undefined {
+    if (!scope || !isScopeCovered(scope, coverage)) {
+        return undefined;
+    }
+    return { requestHeaders: getRequestHeaders(scope), queryKey: `local-scope:${getScopeKey(scope)}` };
 }
 
 /**
@@ -114,31 +169,56 @@ export function LocalScopeProvider({ scope, onScopeChange, children }: Readonly<
     const outer = useScope();
     const { isAuthenticated } = useAuth();
     const requested = useStableScope(scope);
-    const isCovered = !!requested && isScopeCovered(requested, outer.coverage);
-    const activeScope = isCovered ? requested : undefined;
-    const activeKey = getScopeKey(activeScope);
+    // The scopes of this page which the server refused, by the key of the requested scope
+    const [refusals, setRefusals] = React.useState<Record<string, ScopeRefusal>>({});
+    const refusal = requested ? refusals[getScopeKey(requested)] : undefined;
+    // The requested scope without what the server refused
+    const candidate = React.useMemo(() => {
+        if (!requested || refusal?.kind === 'scope') {
+            return undefined;
+        }
+        return refusal?.kind === 'market' ? { ...requested, marketCode: undefined } : requested;
+    }, [requested, refusal]);
+    const request = React.useMemo(
+        () => getLocalScopeRequest(candidate, outer.coverage),
+        [candidate, outer.coverage],
+    );
+    const activeScope = request ? candidate : undefined;
 
     // The same query and key as the Dashboard's own scope: the result is the same for the same scope
     const resolved = useQuery({
-        queryKey: ['activeScope', activeKey, isAuthenticated],
+        queryKey: ['activeScope', getScopeKey(activeScope), isAuthenticated],
         queryFn: () =>
-            api
-                .query(activeScopeDocument, {}, activeScope && getRequestHeaders(activeScope))
-                .then(result => result.activeScope),
+            api.query(activeScopeDocument, {}, request?.requestHeaders).then(result => result.activeScope),
         enabled: isAuthenticated && !!activeScope,
         retry: false,
         placeholderData: undefined,
     });
 
+    // A Store or Seller the server refuses, such as a deleted Store, leaves the page in the
+    // Dashboard's scope. A refused Market is left out, as the Dashboard's own scope does.
+    const scopeError = resolved.error;
+    React.useEffect(() => {
+        if (!scopeError || !requested || !activeScope) {
+            return;
+        }
+        const kind = getScopeRefusal(scopeError, activeScope);
+        if (kind) {
+            const key = getScopeKey(requested);
+            setRefusals(previous => ({ ...previous, [key]: { kind, error: scopeError } }));
+        }
+    }, [scopeError, requested, activeScope]);
+
     const local = React.useMemo<LocalScopeContextValue | undefined>(
         () =>
             requested && {
                 scope: requested,
-                isCovered: !!activeScope,
-                requestHeaders: activeScope ? getRequestHeaders(activeScope) : undefined,
-                queryKey: activeScope ? `local-scope:${getScopeKey(activeScope)}` : undefined,
+                isCovered: !!request,
+                requestHeaders: request?.requestHeaders,
+                queryKey: request?.queryKey,
+                error: refusal?.error ?? scopeError ?? undefined,
             },
-        [requested, activeScope],
+        [requested, request, refusal, scopeError],
     );
 
     // Inside the page, a change of scope changes the page's scope, never the Dashboard's
