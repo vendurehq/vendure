@@ -2086,6 +2086,10 @@ msgstr "Dodaj wiersz przed"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "„Zaktualizuj” może zapisać jednocześnie najwyżej {max} cen, a zmieniono {count}. Cofnij część zmian, zapisz, a następnie wprowadź je ponownie."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "Sprawdź"
@@ -8691,6 +8695,10 @@ msgstr ""
 msgid "Percentage adjustment"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "Ktoś inny ustawił tę cenę na {stored} podczas Twojej edycji. „Zaktualizuj” zapisze Twoją zmianę."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "Pomyślnie zaktualizowano kolekcję"
@@ -8723,6 +8731,7 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Pomyślnie usunięto widok"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% rabatu"
@@ -10541,6 +10550,10 @@ msgstr "Kategoria podatkowa"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "Ktoś inny usunął tę cenę podczas Twojej edycji. „Zaktualizuj” zapisze Twoją zmianę."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx

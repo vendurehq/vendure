@@ -2086,6 +2086,10 @@ msgstr "Öncesine satır ekle"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "“Güncelle” tek seferde en fazla {max} fiyat kaydedebilir ve siz {count} fiyatı değiştirdiniz. Bazı değişiklikleri geri alın, kaydedin, ardından bunları yeniden yapın."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "Kontrol et"
@@ -8691,6 +8695,10 @@ msgstr ""
 msgid "Percentage adjustment"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "Siz düzenlerken başka biri bu fiyatı {stored} olarak ayarladı. “Güncelle” değişikliğinizi kaydeder."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "Koleksiyon başarıyla güncellendi"
@@ -8723,6 +8731,7 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Görünüm başarıyla silindi"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "%{value} indirim"
@@ -10541,6 +10550,10 @@ msgstr "Vergi kategorisi"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "Siz düzenlerken başka biri bu fiyatı kaldırdı. “Güncelle” değişikliğinizi kaydeder."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx

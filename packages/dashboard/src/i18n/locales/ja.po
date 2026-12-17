@@ -2086,6 +2086,10 @@ msgstr "前に行を追加"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "「更新」で一度に保存できる価格は最大 {max} 件ですが、{count} 件変更されています。一部の変更を元に戻して保存し、その後もう一度変更してください。"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "確認"
@@ -8691,6 +8695,10 @@ msgstr ""
 msgid "Percentage adjustment"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "編集中に他のユーザーがこの価格を {stored} に変更しました。「更新」で変更を保存します。"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "コレクションを更新しました"
@@ -8723,6 +8731,7 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "ビューを削除しました"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% 引き"
@@ -10541,6 +10550,10 @@ msgstr "税カテゴリ"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "編集中に他のユーザーがこの価格を削除しました。「更新」で変更を保存します。"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx

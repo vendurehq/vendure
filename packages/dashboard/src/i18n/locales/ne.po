@@ -2086,6 +2086,10 @@ msgstr "अघि पङ्क्ति थप्नुहोस्"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "‘अपडेट गर्नुहोस्’ ले एकपटकमा बढीमा {max} मूल्यहरू सुरक्षित गर्न सक्छ, र तपाईंले {count} परिवर्तन गर्नुभयो। केही परिवर्तनहरू पूर्ववत् गर्नुहोस्, सुरक्षित गर्नुहोस्, अनि फेरि गर्नुहोस्।"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "जाँच गर्नुहोस्"
@@ -8691,6 +8695,10 @@ msgstr ""
 msgid "Percentage adjustment"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "तपाईंले सम्पादन गरिरहँदा अरू कसैले यो मूल्य {stored} मा परिवर्तन गर्नुभयो। ‘अपडेट गर्नुहोस्’ ले तपाईंको परिवर्तन सुरक्षित गर्छ।"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "संग्रह सफलतापूर्वक अपडेट गरियो"
@@ -8723,6 +8731,7 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "दृश्य सफलतापूर्वक मेटियो"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% छुट"
@@ -10541,6 +10550,10 @@ msgstr "कर वर्ग"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "तपाईंले सम्पादन गरिरहँदा अरू कसैले यो मूल्य हटाउनुभयो। ‘अपडेट गर्नुहोस्’ ले तपाईंको परिवर्तन सुरक्षित गर्छ।"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx

@@ -2086,6 +2086,10 @@ msgstr "إضافة صف قبل"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "يمكن لـ«تحديث» حفظ {max} سعرًا كحد أقصى في المرة الواحدة، وقد غيّرت {count}. تراجع عن بعض التغييرات، واحفظ، ثم أعد إجراءها."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "تحقق"
@@ -8691,6 +8695,10 @@ msgstr ""
 msgid "Percentage adjustment"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "قام شخص آخر بتعيين هذا السعر إلى {stored} أثناء تعديلك. يحفظ «تحديث» تغييرك."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "تم تحديث المجموعة بنجاح"
@@ -8723,6 +8731,7 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "تم حذف العرض بنجاح"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "خصم بنسبة {value}%"
@@ -10541,6 +10550,10 @@ msgstr "الفئة الضريبية"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "قام شخص آخر بإزالة هذا السعر أثناء تعديلك. يحفظ «تحديث» تغييرك."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx

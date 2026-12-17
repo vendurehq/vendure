@@ -2086,6 +2086,10 @@ msgstr "Add row before"
 msgid "Scroll tabs left"
 msgstr "Scroll tabs left"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "Check"
@@ -8691,6 +8695,10 @@ msgstr "Currency of the copy"
 msgid "Percentage adjustment"
 msgstr "Percentage adjustment"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "Someone else set it to {stored} while you were editing. Update saves your change."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "Successfully updated collection"
@@ -8723,6 +8731,7 @@ msgstr "Change selected variants"
 msgid "View deleted successfully"
 msgstr "View deleted successfully"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% off"
@@ -10541,6 +10550,10 @@ msgstr "Tax category"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr "Showing {0} of {totalItems} prices."
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "Someone else removed it while you were editing. Update saves your change."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx

@@ -2068,6 +2068,10 @@ msgstr "Oldin qator qo'shish"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "“Yangilash” bir vaqtda ko‘pi bilan {max} ta narxni saqlay oladi, siz esa {count} tasini o‘zgartirdingiz. Ba’zi o‘zgarishlarni bekor qiling, saqlang, so‘ng ularni qayta kiriting."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "Tekshirish"
@@ -8587,6 +8591,10 @@ msgstr ""
 msgid "Percentage adjustment"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "Siz tahrirlayotganingizda boshqa birov bu narxni {stored} qilib o‘zgartirdi. “Yangilash” o‘zgarishingizni saqlaydi."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "To'plam yangilandi"
@@ -8619,6 +8627,7 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Ko'rinish o'chirildi"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% chegirma"
@@ -10407,6 +10416,10 @@ msgstr "Soliq toifasi"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "Siz tahrirlayotganingizda boshqa birov bu narxni o‘chirib tashladi. “Yangilash” o‘zgarishingizni saqlaydi."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx

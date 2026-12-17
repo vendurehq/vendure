@@ -2086,6 +2086,10 @@ msgstr "Sor hozzáadása elé"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "A „Frissítés” egyszerre legfeljebb {max} árat tud menteni, Ön pedig {count} árat módosított. Vonjon vissza néhány módosítást, mentsen, majd végezze el őket újra."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "Ellenőrzés"
@@ -8681,6 +8685,10 @@ msgstr ""
 msgid "Percentage adjustment"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "Valaki más a szerkesztés közben {stored} értékre állította az árat. A „Frissítés” menti az Ön módosítását."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "Gyűjtemény sikeresen frissítve"
@@ -8713,6 +8721,7 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Nézet sikeresen törölve"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% kedvezmény"
@@ -10531,6 +10540,10 @@ msgstr "Adókategória"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "Valaki más a szerkesztés közben eltávolította az árat. A „Frissítés” menti az Ön módosítását."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
