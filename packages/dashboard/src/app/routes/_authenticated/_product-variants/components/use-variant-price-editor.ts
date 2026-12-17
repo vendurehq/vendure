@@ -40,12 +40,13 @@ import {
     priceKey,
     priceTarget,
     priceValue,
+    rebaseDraft,
     validQuantity,
     variantPriceFields,
     type PriceRow,
 } from '../utils/variant-prices.js';
 
-import { expectation } from './market-price/market-price.js';
+import { expectation, isStaleFailure } from './market-price/market-price.js';
 
 type PriceTarget = NonNullable<ReturnType<typeof priceTarget>>;
 
@@ -68,7 +69,7 @@ export function useVariantPriceEditor(
         updateProducts: hasPermissions(productPermissions),
     };
     const queryClient = useQueryClient();
-    const { toMinorUnits } = useLocalFormat();
+    const { toMinorUnits, formatCurrency } = useLocalFormat();
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
     const customFields = useCustomFieldConfig('PriceListEntry');
     const fields = useMemo(() => getOperationVariablesFields(upsertPriceListEntriesDocument, 'entries'), []);
@@ -186,6 +187,15 @@ export function useVariantPriceEditor(
         setFailed(new Map());
     }
 
+    /** A stored price as the operator reads it. */
+    function describe(row: PriceRow) {
+        const value = row.read?.type === 'PERCENTAGE_DISCOUNT' ? row.read.percentage : row.read?.price;
+        if (value == null) return row.value;
+        return row.read?.type === 'PERCENTAGE_DISCOUNT'
+            ? t`${value}% off`
+            : formatCurrency(value, row.list.currencyCode);
+    }
+
     async function save(variantDirty: boolean) {
         if (!isDirty) {
             return true;
@@ -222,6 +232,7 @@ export function useVariantPriceEditor(
         };
         const errors = new Map<string, string>();
         const saved = new Map(before);
+        let stale = false;
         try {
             for (const { target, rows: group } of requests.values()) {
                 try {
@@ -282,6 +293,7 @@ export function useVariantPriceEditor(
                             const row = (failure.kind === 'UPSERT' ? upserts : removals)[failure.index];
                             if (row) errors.set(priceKey(row), failure.message);
                         }
+                        stale ||= result.failures.some(isStaleFailure);
                         continue;
                     }
                     if (result.entries.length !== upserts.length) {
@@ -310,15 +322,42 @@ export function useVariantPriceEditor(
                     }
                 }
             }
-            // Only confirmed writes move the baseline. Restore failed drafts over that
-            // baseline so Cancel and a second Update cannot undo or repeat a saved price.
-            original.current = [...saved.values()];
+            let baseline = [...saved.values()];
+            let unsaved = changes.filter(row => errors.has(priceKey(row)));
+            // A price someone else changed since it was read fails again on every retry. Read the
+            // prices again and put the drafts over what is stored now, so Update retries against it.
+            const refetched = stale ? await context.entries.refetch() : undefined;
+            if (refetched?.isSuccess) {
+                baseline = toRows(refetched.data);
+                const stored = new Map(baseline.map(row => [priceKey(row), row]));
+                unsaved = unsaved.flatMap(draft => {
+                    const key = priceKey(draft);
+                    const now = stored.get(key);
+                    const next = rebaseDraft(draft, before.get(key), now);
+                    if (!next || deepEqual(next, now)) {
+                        errors.delete(key);
+                        return [];
+                    }
+                    if (!deepEqual(before.get(key)?.read, now?.read)) {
+                        errors.set(
+                            key,
+                            now
+                                ? t`Someone else set it to ${describe(now)} while you were editing. Update saves your change.`
+                                : t`Someone else removed it while you were editing. Update saves your change.`,
+                        );
+                    }
+                    return [next];
+                });
+            }
+            // The baseline is what is stored: the confirmed writes, or the prices read again.
+            // Restore failed drafts over it so Cancel and a second Update cannot undo or repeat a
+            // saved price.
+            original.current = baseline;
             form.reset({ rows: original.current });
             setFailed(errors);
             if (!errors.size) setRevision(value => value + 1);
             if (errors.size) {
-                const unsaved = changes.filter(row => errors.has(priceKey(row)));
-                const drafts = new Map(saved);
+                const drafts = new Map(baseline.map(row => [priceKey(row), row]));
                 for (const row of unsaved) drafts.set(priceKey(row), row);
                 form.reset({ rows: [...drafts.values()] }, { keepDefaultValues: true });
                 toast.error(

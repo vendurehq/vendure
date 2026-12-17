@@ -184,12 +184,14 @@ function saved(...entries: Array<{ id: string; price?: number; percentage?: numb
     };
 }
 
-function rejected(...failures: Array<{ kind: 'UPSERT' | 'REMOVAL'; index: number; message: string }>) {
+function rejected(
+    ...failures: Array<{ kind: 'UPSERT' | 'REMOVAL'; index: number; message: string; code?: string }>
+) {
     return {
         savePriceListEntryChanges: {
             saved: false,
             entries: [],
-            failures: failures.map(failure => ({ ...failure, code: 'ENTRY_CHANGED' })),
+            failures: failures.map(failure => ({ code: 'ENTRY_CHANGED', ...failure })),
         },
     };
 }
@@ -259,6 +261,11 @@ describe('variant price editor', () => {
         client.setQueryDefaults(['variantPriceOptions'], {
             initialData: { pageParams: [0], pages: [{ items: lists, totalItems: lists.length }] },
         });
+        serve(entries);
+    }
+
+    /** What the server returns from now on. */
+    function serve(entries: ReturnType<typeof entry>[]) {
         query.mockImplementation(async () => ({
             customerGroups: { items: [{ id: 'retailers', name: 'Retailers' }] },
             salesChannels: { items: [] },
@@ -469,6 +476,42 @@ describe('variant price editor', () => {
         expect(mutate.mock.calls[1][1].input.upserts.map(({ priceListId }) => priceListId)).toEqual([
             'base',
             'at',
+        ]);
+        expect(editor.isDirty).toBe(false);
+    });
+
+    it('reads the prices again after someone else changed them, and retries the drafts against them', async () => {
+        await render([entry(base, 10000), entry(local, 10900)], [base], [markets[1]]);
+        await enter(/Price for Regular/, '120');
+        await enter(/Price for Austria/, '110');
+        // Since the page read them, someone else raised the regular price and removed the Austrian one.
+        const changedAt = '2026-12-01T11:00:00.000Z';
+        serve([{ ...entry(base, 10500), updatedAt: changedAt }]);
+        mutate.mockResolvedValueOnce(
+            rejected(
+                { kind: 'UPSERT', index: 0, message: 'Changed since read' },
+                { kind: 'UPSERT', index: 1, message: 'Missing since read', code: 'ENTRY_MISSING' },
+            ),
+        );
+        await save(false);
+        expect(
+            screen.getByText(/Not saved. Someone else set it to €105\.00 while you were editing\./),
+        ).toBeTruthy();
+        expect(screen.getByText(/Not saved. Someone else removed it while you were editing\./)).toBeTruthy();
+        expect(screen.getByRole('textbox', { name: /Price for Regular/ })).toHaveProperty('value', '120');
+        expect(screen.getByRole('textbox', { name: /Price for Austria/ })).toHaveProperty('value', '110');
+        expect(editor.isDirty).toBe(true);
+        mutate.mockResolvedValueOnce(saved({ id: 'base-1', price: 12000 }, { id: 'at-1', price: 11000 }));
+        await save();
+        expect(
+            mutate.mock.calls[1][1].input.upserts.map(({ priceListId, entry, expected }) => [
+                priceListId,
+                entry.price,
+                expected,
+            ]),
+        ).toEqual([
+            ['base', 12000, { ...read('base-1', 10500), updatedAt: changedAt }],
+            ['at', 11000, { exists: false }],
         ]);
         expect(editor.isDirty).toBe(false);
     });

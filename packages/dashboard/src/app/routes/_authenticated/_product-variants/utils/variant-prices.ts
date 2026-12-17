@@ -1,4 +1,5 @@
 import { formatMoneyInputValue } from '@/vdb/components/data-input/money-input-utils.js';
+import { deepEqual } from '@/vdb/framework/form-engine/utils.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 
 import type {
@@ -30,6 +31,22 @@ export interface PriceRow {
 
 export function priceKey(row: PriceRow) {
     return `${row.list.id}:${row.minQuantity}`;
+}
+
+/**
+ * Puts a draft over the price that is stored now, when someone else changed the price it was
+ * based on. The draft keeps what the operator changed: the amount and type, a removal, and
+ * custom fields that differ from the price as it was read. Undefined when nothing is left to do.
+ */
+export function rebaseDraft(draft: PriceRow, read: PriceRow | undefined, stored: PriceRow | undefined) {
+    if (draft.remove) {
+        return stored ? { ...stored, remove: true } : undefined;
+    }
+    const customFields =
+        stored && read && deepEqual(draft.customFields, read.customFields)
+            ? stored.customFields
+            : draft.customFields;
+    return { ...draft, id: stored?.id, read: stored?.read, customFields };
 }
 
 export function isSharedDefault(list: VariantPriceList) {
