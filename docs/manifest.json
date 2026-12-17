@@ -6090,6 +6090,12 @@
                   "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
+                  "title": "LocalScopeProvider",
+                  "slug": "local-scope-provider",
+                  "file": "docs/reference/dashboard/components/local-scope-provider.mdx",
+                  "lastModified": "2026-12-17T13:27:16Z"
+                },
+                {
                   "title": "MarketPicker",
                   "slug": "market-picker",
                   "file": "docs/reference/dashboard/components/market-picker.mdx",
@@ -6161,7 +6167,7 @@
                   "title": "UseDetailPage",
                   "slug": "use-detail-page",
                   "file": "docs/reference/dashboard/detail-views/use-detail-page.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-17T13:27:16Z"
                 },
                 {
                   "title": "UseGeneratedForm",
@@ -6466,6 +6472,12 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
+                  "title": "UseLocalScope",
+                  "slug": "use-local-scope",
+                  "file": "docs/reference/dashboard/hooks/use-local-scope.mdx",
+                  "lastModified": "2026-12-17T13:27:16Z"
+                },
+                {
                   "title": "UseMarketPicker",
                   "slug": "use-market-picker",
                   "file": "docs/reference/dashboard/hooks/use-market-picker.mdx",
@@ -6609,7 +6621,7 @@
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
                   "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
-                  "lastModified": "2026-12-15T16:26:36Z"
+                  "lastModified": "2026-12-17T13:27:16Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
