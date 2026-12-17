@@ -1,8 +1,9 @@
 import type { NotPurchasableReason } from '@/vdb/components/shared/purchasable-status.js';
 
 /**
- * Variants per page. The page previews the buyer price of every row in one request, one selection
- * per row, so the page stays well under the 100 selections the server takes.
+ * Variants per page, the same as the server default (`MISSING_PRICES_DEFAULT_TAKE`). The page
+ * previews the buyer price of every row in one request, one selection per row. The server takes at
+ * most 100 variants per page and 100 selections per preview.
  */
 export const MISSING_PRICES_PAGE_SIZE = 25;
 

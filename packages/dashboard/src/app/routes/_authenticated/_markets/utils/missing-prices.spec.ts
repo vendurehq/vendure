@@ -8,8 +8,8 @@ import {
 } from './missing-prices.js';
 
 describe('missing prices', () => {
-    it('keeps a page within what one buyer preview request takes', () => {
-        expect(MISSING_PRICES_PAGE_SIZE).toBeLessThanOrEqual(25);
+    it('keeps a page within the 100 variants the server pages and previews in one request', () => {
+        expect(MISSING_PRICES_PAGE_SIZE).toBeLessThanOrEqual(100);
     });
 
     it('passes only a page number and a known origin through the search', () => {
