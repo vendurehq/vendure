@@ -302,6 +302,33 @@ describe('concurrencyLimit()', () => {
         expect(most).toBe(3);
     });
 
+    // #6459 review — a task that arrives as another finishes must not take the slot of a waiting one
+    it('holds the limit when a new task arrives as a task finishes', async () => {
+        for (let ticks = 0; ticks < 10; ticks++) {
+            const limit = concurrencyLimit(1);
+            let running = 0;
+            let most = 0;
+            const task = (gate: Promise<unknown>) => async () => {
+                running++;
+                most = Math.max(most, running);
+                await gate;
+                running--;
+            };
+            let finish!: () => void;
+            const first = limit(task(new Promise<void>(resolve => (finish = resolve))));
+            const waiting = limit(task(Promise.resolve()));
+
+            finish();
+            for (let tick = 0; tick < ticks; tick++) {
+                await Promise.resolve();
+            }
+            const late = limit(task(Promise.resolve()));
+            await Promise.all([first, waiting, late]);
+
+            expect({ ticks, most }).toEqual({ ticks, most: 1 });
+        }
+    });
+
     it('frees the slot of a task that fails', async () => {
         const limit = concurrencyLimit(1);
 

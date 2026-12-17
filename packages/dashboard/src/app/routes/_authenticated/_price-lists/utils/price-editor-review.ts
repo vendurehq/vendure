@@ -278,15 +278,22 @@ export function concurrencyLimit(max: number) {
     let active = 0;
     const waiting: Array<() => void> = [];
     return async <T>(task: () => Promise<T>): Promise<T> => {
-        if (active >= max) {
+        if (active < max) {
+            active++;
+        } else {
+            // A finishing task hands its slot to the next waiting one, so a task that arrives in
+            // between can't take it.
             await new Promise<void>(resolve => waiting.push(resolve));
         }
-        active++;
         try {
             return await task();
         } finally {
-            active--;
-            waiting.shift()?.();
+            const next = waiting.shift();
+            if (next) {
+                next();
+            } else {
+                active--;
+            }
         }
     };
 }

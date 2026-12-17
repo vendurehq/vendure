@@ -1,7 +1,7 @@
 import { api } from '@/vdb/graphql/api.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { useQueries } from '@tanstack/react-query';
-import { useMemo, useRef } from 'react';
+import { useMemo, useState } from 'react';
 
 import { marketPriceChannelsDocument } from '../../_product-variants/components/market-price/market-price.graphql.js';
 import { priceEditorPreviewDocument } from '../components/price-editor/price-editor.graphql.js';
@@ -46,7 +46,7 @@ export function usePriceEditorReview({
     precision: number;
     headers: Record<string, string>;
 }) {
-    const limit = useRef(concurrencyLimit(PREVIEW_CONCURRENCY)).current;
+    const [limit] = useState(() => concurrencyLimit(PREVIEW_CONCURRENCY));
     const storeIds = useMemo(
         () => [...new Set(reviewPlan(drafts, stores, new Map(), global).rows.map(row => row.storeId))],
         [drafts, stores, global],
