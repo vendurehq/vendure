@@ -57,7 +57,9 @@ test.describe('Dashboard shell sidebar', () => {
         await expect(sidebar).toHaveAttribute('data-state', 'collapsed');
     });
 
-    test('collapses administration while showing keytips and restores it afterwards', async ({ page }) => {
+    test('shows the main level for keytips on a Settings page and returns to Settings afterwards', async ({
+        page,
+    }) => {
         await page.goto('/global-settings');
         const sidebar = page.locator('[data-slot="sidebar"]');
         const globalSettings = sidebar.getByText('Global Settings', { exact: true });
@@ -66,17 +68,38 @@ test.describe('Dashboard shell sidebar', () => {
         await page.keyboard.down('g');
         await expect(globalSettings).toBeHidden();
         await expect(sidebar.getByText('P', { exact: true })).toBeVisible();
+        await expect(sidebar.getByText('S', { exact: true })).toBeVisible();
 
         await page.keyboard.up('g');
         await expect(globalSettings).toBeVisible();
 
+        // G S opens Settings at its first page
         await page.goto('/');
         await expect(sidebar.getByText('Home', { exact: true })).toBeVisible();
         await page.keyboard.down('g');
         await expect(sidebar.getByText('P', { exact: true })).toBeVisible();
         await page.keyboard.press('s');
         await page.keyboard.up('g');
-        await expect(page).toHaveURL(/\/global-settings$/);
+        await expect(page).toHaveURL(/\/stores(?:\?.*)?$/);
+    });
+
+    test('slides into Settings and back to the page it came from', async ({ page }) => {
+        await page.goto('/orders');
+        const sidebar = page.locator('[data-slot="sidebar"]');
+        await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
+        await expect(page).toHaveURL(/\/stores(?:\?.*)?$/);
+        const back = sidebar.getByRole('link', { name: 'Settings, back' });
+        await expect(back).toBeVisible();
+        await expect(sidebar.getByText('Orders', { exact: true })).toBeHidden();
+
+        // A detail page keeps the Settings level
+        await sidebar.getByRole('link', { name: 'Tax Rates', exact: true }).click();
+        await expect(page).toHaveURL(/\/tax-rates(?:\?.*)?$/);
+        await expect(back).toBeVisible();
+
+        await back.click();
+        await expect(page).toHaveURL(/\/orders(?:\?.*)?$/);
+        await expect(sidebar.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
     });
 
     test('does not trigger navigation while typing', async ({ page }) => {
