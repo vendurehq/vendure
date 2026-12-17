@@ -3831,6 +3831,12 @@ export type Mutation = {
   rotateApiKey: RotateApiKeyResult;
   runPendingSearchIndexUpdates: Success;
   runScheduledTask: Success;
+  /**
+   * Saves changes to the entries of one or more PriceLists together: every change, or none. Each
+   * change states the entry it is based on, and nothing is saved if that entry has changed since.
+   * Since 4.0.0
+   */
+  savePriceListEntryChanges: PriceListEntryChangesResult;
   /** Upload, replace or remove the active Administrator's profile picture */
   setActiveAdministratorAvatar: Administrator;
   /**
@@ -4666,6 +4672,11 @@ export type MutationRotateApiKeyArgs = {
 
 export type MutationRunScheduledTaskArgs = {
   id: Scalars['String']['input'];
+};
+
+
+export type MutationSavePriceListEntryChangesArgs = {
+  input: PriceListEntryChangesInput;
 };
 
 
@@ -6250,6 +6261,105 @@ export type PriceListEntry = Node & {
   updatedAt: Scalars['DateTime']['output'];
 };
 
+/**
+ * A change which cannot be saved. `index` is the position of the change in `upserts` or `removals`.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryChangeFailure = {
+  __typename?: 'PriceListEntryChangeFailure';
+  code: PriceListEntryChangeFailureCode;
+  index: Scalars['Int']['output'];
+  kind: PriceListEntryChangeKind;
+  message: Scalars['String']['output'];
+  minQuantity: Scalars['Int']['output'];
+  priceListId: Scalars['ID']['output'];
+  productVariantId: Scalars['ID']['output'];
+};
+
+/**
+ * Why a change to a PriceListEntry cannot be saved.
+ *
+ * @since 4.0.0
+ */
+export enum PriceListEntryChangeFailureCode {
+  /** Another change of the request changes the same entry */
+  DUPLICATE_CHANGE = 'DUPLICATE_CHANGE',
+  /** The entry's updatedAt, type, price or percentage differs from what was read */
+  ENTRY_CHANGED = 'ENTRY_CHANGED',
+  /** No entry was expected, but the list has one */
+  ENTRY_EXISTS = 'ENTRY_EXISTS',
+  /** An entry was expected, but the list has none */
+  ENTRY_MISSING = 'ENTRY_MISSING',
+  /** The entry was removed and created again after it was read */
+  ENTRY_REPLACED = 'ENTRY_REPLACED',
+  /** The entry breaks a rule of its list, or one of its custom fields is invalid */
+  INVALID_ENTRY = 'INVALID_ENTRY',
+  /** The expectation does not give exactly the fields its `exists` needs, or a removal expects no entry */
+  INVALID_EXPECTATION = 'INVALID_EXPECTATION',
+  /** The list's owner cannot price the variant */
+  VARIANT_NOT_ALLOWED = 'VARIANT_NOT_ALLOWED'
+}
+
+/** @since 4.0.0 */
+export enum PriceListEntryChangeKind {
+  REMOVAL = 'REMOVAL',
+  UPSERT = 'UPSERT'
+}
+
+/**
+ * Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
+ * `minQuantity`, and each entry may be changed once. At most 50 changes in total.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryChangesInput = {
+  removals?: InputMaybe<Array<PriceListEntryRemovalChangeInput>>;
+  upserts?: InputMaybe<Array<PriceListEntryUpsertChangeInput>>;
+};
+
+/** @since 4.0.0 */
+export type PriceListEntryChangesResult = {
+  __typename?: 'PriceListEntryChangesResult';
+  /** The saved entries, in the order of the upserts. Empty if nothing was saved. */
+  entries: Array<PriceListEntry>;
+  failures: Array<PriceListEntryChangeFailure>;
+  /** True if every change was saved. False if none was, because of the failures. */
+  saved: Scalars['Boolean']['output'];
+};
+
+/** @since 4.0.0 */
+export type PriceListEntryChangesValidation = {
+  __typename?: 'PriceListEntryChangesValidation';
+  failures: Array<PriceListEntryChangeFailure>;
+  /** True if no change fails */
+  valid: Scalars['Boolean']['output'];
+};
+
+/**
+ * The entry which a change is based on, as it was read. `exists` is false if the list had no entry for
+ * the variant and `minQuantity`, and the other fields are left out. Otherwise they are those of the
+ * entry: `id`, `updatedAt`, `type`, and `price` for a `FIXED_PRICE` entry or `percentage` for a
+ * `PERCENTAGE_DISCOUNT` entry.
+ *
+ * The values are compared too, because some databases store `updatedAt` in whole seconds, so two
+ * writes in the same second can leave it unchanged.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryExpectationInput = {
+  exists: Scalars['Boolean']['input'];
+  id?: InputMaybe<Scalars['ID']['input']>;
+  percentage?: InputMaybe<Scalars['Float']['input']>;
+  price?: InputMaybe<Scalars['Money']['input']>;
+  type?: InputMaybe<PriceListEntryType>;
+  /**
+   * Compared in milliseconds. On MySQL, MariaDB and SQLite a write may store it in whole seconds, so
+   * a change to custom fields alone in the same second as the read is not detected.
+   */
+  updatedAt?: InputMaybe<Scalars['DateTime']['input']>;
+};
+
 export type PriceListEntryFilterParameter = {
   _and?: InputMaybe<Array<PriceListEntryFilterParameter>>;
   _or?: InputMaybe<Array<PriceListEntryFilterParameter>>;
@@ -6285,6 +6395,18 @@ export type PriceListEntryListOptions = {
   take?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/**
+ * Removes an existing entry.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryRemovalChangeInput = {
+  expected: PriceListEntryExpectationInput;
+  minQuantity?: Scalars['Int']['input'];
+  priceListId: Scalars['ID']['input'];
+  productVariantId: Scalars['ID']['input'];
+};
+
 export type PriceListEntrySortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
@@ -6309,6 +6431,17 @@ export enum PriceListEntryType {
   /** The entry's `percentage` is taken off the variant's base price */
   PERCENTAGE_DISCOUNT = 'PERCENTAGE_DISCOUNT'
 }
+
+/**
+ * Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
+ *
+ * @since 4.0.0
+ */
+export type PriceListEntryUpsertChangeInput = {
+  entry: CreatePriceListEntryInput;
+  expected: PriceListEntryExpectationInput;
+  priceListId: Scalars['ID']['input'];
+};
 
 export type PriceListFilterParameter = {
   _and?: InputMaybe<Array<PriceListFilterParameter>>;
@@ -7394,6 +7527,12 @@ export type Query = {
   taxRates: TaxRateList;
   testEligibleShippingMethods: Array<ShippingMethodQuote>;
   testShippingMethod: TestShippingMethodResult;
+  /**
+   * Checks changes to the entries of one or more PriceLists as savePriceListEntryChanges does, and
+   * saves nothing. The entries can change before a save, which checks everything again.
+   * Since 4.0.0
+   */
+  validatePriceListEntryChanges: PriceListEntryChangesValidation;
   zone?: Maybe<Zone>;
   zones: ZoneList;
 };
@@ -7814,6 +7953,11 @@ export type QueryTestEligibleShippingMethodsArgs = {
 
 export type QueryTestShippingMethodArgs = {
   input: TestShippingMethodInput;
+};
+
+
+export type QueryValidatePriceListEntryChangesArgs = {
+  input: PriceListEntryChangesInput;
 };
 
 
