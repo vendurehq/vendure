@@ -309,6 +309,8 @@ msgstr "Dodaj još ({0} odabrano)"
 #~ msgid "View values"
 #~ msgstr "Pregled vrijednosti"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Missing prices"
 msgstr "Nedostaju cijene"
@@ -1084,6 +1086,7 @@ msgstr ""
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "Najprodavaniji proizvodi iz posljednjih {ORDER_SAMPLE_SIZE} narudžbi u {currencyCode} za odabrano razdoblje"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price on request"
 msgstr ""
@@ -1124,6 +1127,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
 msgstr "Adresa dostave uklonjena za narudžbu"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No missing prices"
+msgstr "Nema cijena koje nedostaju"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -1380,6 +1387,7 @@ msgstr "Ukloni oblikovanje"
 msgid "Order draft is ready to be completed"
 msgstr "Nacrt narudžbe je spreman za dovršenje"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
 #: src/app/routes/_authenticated/_markets/markets.tsx
@@ -1422,6 +1430,10 @@ msgstr "Nova vrijednost svojstva"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Choose the shared marker color used for this channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "It takes the settings and the catalog of this Market's Store. Ask a Store administrator for access."
+msgstr "Za to su potrebne postavke i katalog trgovine ovog tržišta. Zatražite pristup od administratora trgovine."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Successfully updated channel"
@@ -1930,6 +1942,12 @@ msgstr "Planirani zadatak će biti izvršen"
 msgid "New stock location"
 msgstr "Nova lokacija zaliha"
 
+#. placeholder {0}: result.marketCode
+#. placeholder {1}: result.currencyCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Every variant this Store sells in {0} has a {1} price."
+msgstr "Svaka varijanta koju ova trgovina prodaje na tržištu {0} ima cijenu u {1}."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant (Track)"
 msgstr ""
@@ -2294,6 +2312,7 @@ msgstr ""
 msgid "Assets"
 msgstr "Datoteke"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not in this sales channel"
 msgstr ""
@@ -3010,6 +3029,10 @@ msgstr "Odaberite kalkulator dostave"
 msgid "Sample Formatting"
 msgstr "Primjer oblikovanja"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Checked for a guest in sales channel {channelCode}. A row shows a buyer price only when the price strategy still gives one, such as a converted price. It is not a catalog price."
+msgstr "Provjereno za gosta u prodajnom kanalu {channelCode}. Redak prikazuje cijenu za kupca samo kad je strategija cijena i dalje daje, primjerice preračunatu cijenu. To nije kataloška cijena."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
@@ -3252,6 +3275,7 @@ msgstr "Poštanski broj"
 msgid "Inc. Tax"
 msgstr "S porezom"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
@@ -3492,6 +3516,10 @@ msgstr "Zadnjih 30 dana"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "No facet values"
 msgstr "Nema vrijednosti svojstava"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "No sales channel sells in this Market, so there are no buyer prices to check."
+msgstr "Nijedan prodajni kanal ne prodaje na ovom tržištu, pa nema cijena za kupce koje treba provjeriti."
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/common/tax-country-select.tsx
@@ -4461,6 +4489,10 @@ msgstr ""
 msgid "Zone"
 msgstr "Zona"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Your role can't preview buyer prices, so a converted price would not show here."
+msgstr "Vaša uloga ne može pregledati cijene za kupce, pa se preračunata cijena ovdje ne bi prikazala."
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/i18n/common-strings.ts
@@ -5230,6 +5262,7 @@ msgstr "Svakih 30 sekundi"
 msgid "New country"
 msgstr "Nova država"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
@@ -5744,6 +5777,7 @@ msgstr "URL naziv je postavljen"
 msgid "Restore {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -6259,6 +6293,7 @@ msgstr ""
 msgid "Select a country"
 msgstr "Odaberite državu"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
@@ -6340,6 +6375,10 @@ msgstr ""
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "Odaberite valute"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to Store"
+msgstr "Natrag na trgovinu"
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Update the note content or visibility"
@@ -6557,6 +6596,7 @@ msgstr "Neke cijene i izmjene varijante nisu spremljene."
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Price missing"
@@ -6653,6 +6693,7 @@ msgstr "Dodijeljeno"
 msgid "Heading 1"
 msgstr "Naslov 1"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not visible to buyer"
 msgstr ""
@@ -7684,6 +7725,10 @@ msgstr ""
 msgid "Manage my views"
 msgstr "Upravljaj mojim prikazima"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Loading variants…"
+msgstr "Učitavanje varijanti…"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
 msgstr "Ukupno narudžba"
@@ -8265,6 +8310,14 @@ msgstr ""
 msgid "Successfully updated collection"
 msgstr "Kolekcija uspješno ažurirana"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "You can't see these variants"
+msgstr "Ne možete vidjeti ove varijante"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not check the buyer prices"
+msgstr "Provjera cijena za kupce nije uspjela"
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
 msgstr "Način plaćanja uspješno ažuriran"
@@ -8748,6 +8801,10 @@ msgstr "Ne prati"
 #~ msgid "Remove {selectionLength} {entityType} from this channel?"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} excl. tax"
+msgstr "Kupci plaćaju {amount} bez poreza"
+
 #. placeholder {0}: entry.data.fulfillmentId
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Fulfillment #{0} created"
@@ -8819,6 +8876,10 @@ msgstr "Zaliha na skladištu"
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "New address"
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers get a price"
+msgstr "Kupci dobivaju cijenu"
 
 #~ msgid "{0} properties"
 #~ msgstr ""
@@ -9060,6 +9121,10 @@ msgstr "Resetirajte svoju lozinku"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Password reset requested"
 msgstr "Zatraženo resetiranje lozinke"
+
+#: src/app/routes/_authenticated/_stores/components/store-market-setup.tsx
+msgid "Show variants"
+msgstr "Prikaži varijante"
 
 #~ msgid "Allocated payment amount must equal refund total"
 #~ msgstr "Dodijeljeni iznos plaćanja mora biti jednak ukupnom povratu"
@@ -9766,6 +9831,10 @@ msgstr "Samo za čitanje"
 msgid "Transition to selected state"
 msgstr "Prijelaz u odabrano stanje"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "{totalItems, plural, one {# variant has no {currencyCode} price for {marketCode}, so it can't be bought there. Open it to add its price.} other {# variants have no {currencyCode} price for {marketCode}, so they can't be bought there. Open a variant to add its price.}}"
+msgstr "{totalItems, plural, one {# varijanta nema cijenu u {currencyCode} za {marketCode}, pa se ondje ne može kupiti. Otvorite je kako biste dodali cijenu.} few {# varijante nemaju cijenu u {currencyCode} za {marketCode}, pa se ondje ne mogu kupiti. Otvorite varijantu kako biste dodali cijenu.} other {# varijanti nema cijenu u {currencyCode} za {marketCode}, pa se ondje ne mogu kupiti. Otvorite varijantu kako biste dodali cijenu.}}"
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Entity information"
 msgstr ""
@@ -10008,6 +10077,10 @@ msgstr "Prodajni kanal promijenjen"
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "Duplicirana vrijednost \"{trimmed}\" već postoji"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Could not load the variants"
+msgstr "Učitavanje varijanti nije uspjelo"
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -10315,6 +10388,7 @@ msgstr "Dodaj novu adresu"
 msgid "Successfully updated facet"
 msgstr "Svojstvo uspješno ažurirano"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
 #: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
@@ -10527,6 +10601,10 @@ msgstr "Međuzbroj"
 msgid "Postal Code (optional)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyer price unknown"
+msgstr "Cijena za kupca nepoznata"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "manje je od"
@@ -10733,6 +10811,10 @@ msgstr "Straničenje"
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 msgid "New Seller"
 msgstr "Novi prodavač"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Back to store setup"
+msgstr "Natrag na postavke trgovine"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
@@ -11059,6 +11141,12 @@ msgstr "Ukloni grupu opcija {name}"
 msgid "Minimum quantity"
 msgstr "Najmanja količina"
 
+#. placeholder {0}: result.currencyCode
+#. placeholder {1}: result.marketCode
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Missing {0} prices in {1}"
+msgstr "Nedostaju cijene u {0} za {1}"
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
 msgstr "Naslov 6"
@@ -11198,6 +11286,10 @@ msgstr ""
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order..."
 msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id_.missing-prices.tsx
+msgid "Buyers pay {amount} incl. tax"
+msgstr "Kupci plaćaju {amount} s porezom"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
