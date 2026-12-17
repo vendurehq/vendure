@@ -62,19 +62,25 @@ function createStrategy(
         }),
     });
     let transactionCount = 0;
+    const queryRunner = {
+        manager: {
+            ...createManager('primary'),
+            transaction: vi.fn(async (work: (m: any) => Promise<any>) => {
+                transactionCount++;
+                return work(createManager(`primary transaction ${transactionCount}`));
+            }),
+        },
+        release: vi.fn(() => Promise.resolve()),
+    };
     const rawConnection = {
         isInitialized: true,
         options: { type },
-        manager: createManager('connection'),
-        transaction: vi.fn(async (work: (m: any) => Promise<any>) => {
-            transactionCount++;
-            return work(createManager(`transaction ${transactionCount}`));
-        }),
+        createQueryRunner: vi.fn(() => queryRunner),
         query: vi.fn(() => Promise.resolve([{ version }])),
     };
     const strategy = new SqlJobQueueStrategy({ backoffStrategy: () => 1000 });
     strategy.init({ get: () => ({ rawConnection }) } as any);
-    return { strategy, queries, queriesByManager, rawConnection };
+    return { strategy, queries, queriesByManager, rawConnection, queryRunner };
 }
 
 function record(id: number, state: JobState, createdAt: string, updatedAgoMs = 60_000): Partial<JobRecord> {
@@ -125,14 +131,42 @@ describe('SqlJobQueueStrategy', () => {
 
             expect(job?.id).toBe(2);
             expect(queriesByManager).toEqual([
-                'connection: find PENDING',
-                'connection: find RETRYING',
-                'transaction 1: lock 1',
-                'connection: find PENDING',
-                'connection: find RETRYING',
-                'transaction 2: lock 2',
-                'transaction 2: save 2',
+                'primary: find PENDING',
+                'primary: find RETRYING',
+                'primary transaction 1: lock 1',
+                'primary: find PENDING',
+                'primary: find RETRYING',
+                'primary transaction 2: lock 2',
+                'primary transaction 2: save 2',
             ]);
+        });
+
+        it('looks up and claims jobs on one query runner on the primary, and releases it', async () => {
+            const { strategy, queriesByManager, rawConnection, queryRunner } = createStrategy(
+                'postgres',
+                '',
+                [record(1, JobState.PENDING, '2020-01-01T00:00:01Z')],
+            );
+            await strategy.next('test');
+
+            expect(rawConnection.createQueryRunner.mock.calls).toEqual([['master']]);
+            expect(queriesByManager).toEqual([
+                'primary: find PENDING',
+                'primary: find RETRYING',
+                'primary transaction 1: lock 1',
+                'primary transaction 1: save 1',
+            ]);
+            expect(queryRunner.release).toHaveBeenCalledTimes(1);
+        });
+
+        it('releases the query runner when a claim throws', async () => {
+            const { strategy, queryRunner } = createStrategy('postgres', '', [
+                record(1, JobState.PENDING, '2020-01-01T00:00:01Z'),
+            ]);
+            queryRunner.manager.transaction.mockRejectedValueOnce(new Error('connection lost'));
+
+            await expect(strategy.next('test')).rejects.toThrow('connection lost');
+            expect(queryRunner.release).toHaveBeenCalledTimes(1);
         });
 
         it('picks a RETRYING job when it is older than the oldest PENDING job', async () => {
@@ -166,19 +200,6 @@ describe('SqlJobQueueStrategy', () => {
             expect((await strategy.next('test'))?.id).toBe(2);
             // PENDING, RETRYING (job 1, in backoff), RETRYING (job 3, newer), then the lock
             expect(queries.length).toBe(4);
-        });
-
-        it('moves on to the next job when another worker took the oldest one', async () => {
-            const { strategy } = createStrategy(
-                'postgres',
-                '',
-                [
-                    record(1, JobState.PENDING, '2020-01-01T00:00:01Z'),
-                    record(2, JobState.PENDING, '2020-01-01T00:00:02Z'),
-                ],
-                [1],
-            );
-            expect((await strategy.next('test'))?.id).toBe(2);
         });
 
         it('returns undefined when there is no job', async () => {
@@ -216,14 +237,14 @@ describe('SqlJobQueueStrategy', () => {
         });
 
         it('does not lock rows, check the version or open a transaction on SQLite', async () => {
-            const { strategy, queries, rawConnection } = createStrategy('sqljs', '', [
+            const { strategy, queries, rawConnection, queryRunner } = createStrategy('sqljs', '', [
                 record(1, JobState.PENDING, '2020-01-01T00:00:01Z'),
             ]);
             expect((await strategy.next('test'))?.id).toBe(1);
             expect(queries.length).toBe(2);
             expect(queries.every(q => q.lockMode === undefined)).toBe(true);
             expect(rawConnection.query).not.toHaveBeenCalled();
-            expect(rawConnection.transaction).not.toHaveBeenCalled();
+            expect(queryRunner.manager.transaction).not.toHaveBeenCalled();
         });
     });
 

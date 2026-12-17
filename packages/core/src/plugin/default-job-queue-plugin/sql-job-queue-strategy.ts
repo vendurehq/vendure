@@ -88,13 +88,17 @@ export class SqlJobQueueStrategy extends PollingJobQueueStrategy implements Insp
     }
 
     /**
-     * A locking range query would also lock the gaps around the range under REPEATABLE READ (the
-     * MySQL/MariaDB default), which makes concurrent workers deadlock, so the lookups take no locks
-     * and only the chosen job is locked, by its id. See https://github.com/vendurehq/vendure/issues/5495.
+     * Under REPEATABLE READ, the MySQL and MariaDB default, a locking range query also locks the gaps
+     * around the range, which makes concurrent workers deadlock. So the lookups take no locks, and
+     * only the chosen job is locked, by its id. See https://github.com/vendurehq/vendure/issues/5495.
      *
-     * On MariaDB 11.6.2+ a lock taken after a plain read in the same transaction fails with
-     * ER_CHECKREAD when another worker changed the row in between, so the lookups run outside the
-     * transaction and the lock is its first statement.
+     * MariaDB raises ER_CHECKREAD (error 1020) when `innodb_snapshot_isolation` is on and a
+     * transaction locks a row that changed after the transaction's first plain read. The setting is
+     * on by default from MariaDB 11.6.2. So the lookups run outside the transaction, and the lock is
+     * its first statement.
+     *
+     * The lookups use a query runner on the primary, because TypeORM sends a read without a query
+     * runner to a replica when replication is configured.
      */
     async next(queueName: string): Promise<Job | undefined> {
         if (!this.connectionAvailable(this.rawConnection)) {
@@ -107,26 +111,31 @@ export class SqlJobQueueStrategy extends PollingJobQueueStrategy implements Insp
 
         const skipLocked = !isSQLite && (await this.supportsSkipLocked(connection));
 
-        const skippedJobIds: ID[] = [];
-        for (;;) {
-            const candidate = await this.findNextRecord(connection.manager, queueName, skippedJobIds);
-            if (!candidate) {
-                return;
+        const queryRunner = connection.createQueryRunner('master');
+        try {
+            const skippedJobIds: ID[] = [];
+            for (;;) {
+                const candidate = await this.findNextRecord(queryRunner.manager, queueName, skippedJobIds);
+                if (!candidate) {
+                    return;
+                }
+                let job: Job | undefined;
+                if (isSQLite) {
+                    // SQLite driver does not support concurrent transactions. See https://github.com/typeorm/typeorm/issues/1884
+                    job = await this.setAsRunning(queryRunner.manager, candidate);
+                } else {
+                    job = await queryRunner.manager.transaction(async manager => {
+                        const record = await this.lockRecord(manager, queueName, candidate, skipLocked);
+                        return record ? this.setAsRunning(manager, record) : undefined;
+                    });
+                }
+                if (job) {
+                    return job;
+                }
+                skippedJobIds.push(candidate.id);
             }
-            let job: Job | undefined;
-            if (isSQLite) {
-                // SQLite driver does not support concurrent transactions. See https://github.com/typeorm/typeorm/issues/1884
-                job = await this.setAsRunning(connection.manager, candidate);
-            } else {
-                job = await connection.transaction(async manager => {
-                    const record = await this.lockRecord(manager, queueName, candidate, skipLocked);
-                    return record ? this.setAsRunning(manager, record) : undefined;
-                });
-            }
-            if (job) {
-                return job;
-            }
-            skippedJobIds.push(candidate.id);
+        } finally {
+            await queryRunner.release();
         }
     }
 
