@@ -19,11 +19,18 @@ export function PriceEditorSearchBox({
     const { t } = useLingui();
     const [text, setText] = useState(value ?? '');
     const [seen, setSeen] = useState(value);
+    // The last term this box sent, or that came from elsewhere.
+    const [sent, setSent] = useState(value);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const shown = useRef(text);
+    useEffect(() => {
+        shown.current = text;
+    }, [text]);
     if (seen !== value) {
         setSeen(value);
-        // The URL caught up with the text, or something else set the term.
-        if (parseSearchTerm(text) !== value) {
+        // When the URL catches up with a term this box sent, the text typed since stays.
+        if (value !== sent) {
+            setSent(value);
             setText(value ?? '');
         }
     }
@@ -33,7 +40,9 @@ export function PriceEditorSearchBox({
         clearTimeout(timer.current);
         timer.current = setTimeout(() => {
             const term = parseSearchTerm(next);
-            if (term !== value) {
+            // A term set from elsewhere in the meantime replaced the text: it is no longer shown.
+            if (next === shown.current && term !== sent) {
+                setSent(term);
                 onChange(term);
             }
         }, delay);
