@@ -111,8 +111,13 @@ export function PriceEditor({
             minQuantity: 1,
             read: readOfCell(variant, column),
         });
+        const invalidOfCell = (variant: PriceEditorVariant, column: PriceColumn) => {
+            const draft = draftOfCell(variant, column);
+            return draft?.change.kind === 'set' && !parseValue(draft.change, draft.list, precision).ok;
+        };
         return {
             draft: draftOfCell,
+            invalid: invalidOfCell,
             problem: (variant, column) => {
                 const draft = draftOfCell(variant, column);
                 const failure = draft && failures.get(draft.key);

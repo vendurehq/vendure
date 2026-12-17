@@ -85,6 +85,8 @@ export interface CellEditing {
     draft: (variant: PriceEditorVariant, column: PriceColumn) => Draft | undefined;
     /** Why the cell can't be saved: the save's failure, or why its value is not a price. */
     problem: (variant: PriceEditorVariant, column: PriceColumn) => string | undefined;
+    /** Whether the draft's value is not a price, so the cell shows it as typed. */
+    invalid: (variant: PriceEditorVariant, column: PriceColumn) => boolean;
     editable: (variant: PriceEditorVariant, column: PriceColumn) => boolean;
     /** The value an edit starts with, and the type that a value without `%` keeps. */
     value: (variant: PriceEditorVariant, column: PriceColumn) => { text: string; type: EntryType };
@@ -271,7 +273,7 @@ export function PriceEditorGrid({
                                                 cell={cell}
                                                 list={priceColumn.list}
                                                 draft={draft}
-                                                invalid={!!problem}
+                                                invalid={editing.invalid(variant, priceColumn)}
                                             />
                                         )
                                     )}

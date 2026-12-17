@@ -95,7 +95,7 @@ export function PriceEditorCards({
                                                     cell={cell}
                                                     list={column.list}
                                                     draft={draft}
-                                                    invalid={!!problem}
+                                                    invalid={editing.invalid(variant, column)}
                                                 />
                                             )
                                         )}
