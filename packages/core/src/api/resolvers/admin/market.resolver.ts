@@ -58,6 +58,9 @@ export class MarketResolver {
     @Query()
     @Allow(Permission.Authenticated)
     marketCurrencyCodes(@Ctx() ctx: RequestContext): Promise<CurrencyCode[]> {
+        if (ctx.isUnscoped) {
+            throw new ForbiddenError();
+        }
         return this.marketService.getCurrencyCodes(ctx);
     }
 

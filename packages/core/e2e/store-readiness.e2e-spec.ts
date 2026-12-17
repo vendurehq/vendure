@@ -1297,6 +1297,178 @@ describe('storeReadiness', () => {
         }
     });
 
+    it('allows a multi-Store admin with ReadSettings to call storeReadiness headerless for covered Stores only, without leaking unscoped findings or allowing wrong-Store/Seller scopes', async () => {
+        // Set up 3 fresh Stores (none have a payment method, so each produces Store-scoped findings)
+        // plus an empty global Zone (produces an unscoped finding with storeId: null for global callers).
+        const { zones } = await adminClient.query(gql`
+            query {
+                zones(options: { take: 1 }) {
+                    items {
+                        id
+                    }
+                }
+            }
+        `);
+        const zoneId = zones.items[0].id;
+        adminClient.setSalesChannelToken(null);
+        adminClient.setChannelToken(null);
+        const { createZone: emptyGlobalZone } = await adminClient.query(gql`
+            mutation {
+                createZone(input: { name: "Empty Global Readiness Zone" }) {
+                    id
+                }
+            }
+        `);
+        const { storeId: coveredA } = await createStore(adminClient, {
+            code: 'readiness-covered-a',
+            token: 'readiness-covered-a-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultTaxZoneId: zoneId,
+            defaultShippingZoneId: zoneId,
+        });
+        const { storeId: coveredB } = await createStore(adminClient, {
+            code: 'readiness-covered-b',
+            token: 'readiness-covered-b-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultTaxZoneId: zoneId,
+            defaultShippingZoneId: zoneId,
+        });
+        const { storeId: uncovered } = await createStore(adminClient, {
+            code: 'readiness-uncovered',
+            token: 'readiness-uncovered-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultTaxZoneId: zoneId,
+            defaultShippingZoneId: zoneId,
+        });
+
+        // Confirm SuperAdmin sees the unscoped global finding (storeId: null) for the empty global Zone
+        const superadminReport = await check();
+        expect(
+            superadminReport.findings.some(f => f.storeId === null && f.zoneId === emptyGlobalZone.id),
+        ).toBe(true);
+
+        const { createRole: readSettingsRole } = await adminClient.query(
+            gql`
+                mutation ($input: CreateRoleInput!) {
+                    createRole(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    code: 'multi-store-read-settings',
+                    description: 'Read settings on two stores',
+                    permissions: ['ReadSettings'],
+                },
+            },
+        );
+        const { createRole: readCatalogRole } = await adminClient.query(
+            gql`
+                mutation ($input: CreateRoleInput!) {
+                    createRole(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    code: 'uncovered-store-catalog-only',
+                    description: 'Catalog only on uncovered store',
+                    permissions: ['ReadCatalog'],
+                },
+            },
+        );
+        // Admin holds ReadSettings on coveredA & coveredB, and only ReadCatalog (no ReadSettings) on uncovered.
+        await adminClient.query(
+            gql`
+                mutation ($input: CreateAdministratorInput!) {
+                    createAdministrator(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    firstName: 'MultiStore',
+                    lastName: 'Ops',
+                    emailAddress: 'multi-store-readiness@example.test',
+                    password: 'test',
+                    roleAssignments: [
+                        { roleId: readSettingsRole.id, scope: storeScope(coveredA) },
+                        { roleId: readSettingsRole.id, scope: storeScope(coveredB) },
+                        { roleId: readCatalogRole.id, scope: storeScope(uncovered) },
+                    ],
+                },
+            },
+        );
+        const { createSeller } = await adminClient.query(gql`
+            mutation {
+                createSeller(input: { name: "Readiness Seller" }) {
+                    id
+                }
+            }
+        `);
+
+        await adminClient.asUserWithCredentials('multi-store-readiness@example.test', 'test');
+        adminClient.setStoreHeader(undefined);
+        adminClient.setSellerHeader(undefined);
+        adminClient.setSalesChannelToken(null);
+        adminClient.setChannelToken(null);
+        try {
+            // 1. Headerless call checks exactly the 2 Stores with ReadSettings and leaks no unscoped findings
+            const report = await check();
+            const reportedStoreIds = [
+                ...new Set(report.findings.map(f => f.storeId).filter((id): id is string => id != null)),
+            ].sort();
+            expect(reportedStoreIds).toEqual([coveredA, coveredB].sort());
+            expect(report.findings.some(f => f.storeId === null)).toBe(false);
+
+            // 2. Explicit storeIds for a covered Store succeeds; uncovered Store (ReadCatalog only) is forbidden
+            const singleReport = await check([coveredA]);
+            expect(singleReport.findings.some(f => f.storeId === coveredA)).toBe(true);
+            expect(singleReport.findings.some(f => f.storeId === coveredB)).toBe(false);
+            await expect(check([uncovered])).rejects.toThrow(/not currently authorized/);
+
+            // 3. Targeting a Store via vendure-store where the admin lacks ReadSettings is forbidden
+            // even though they hold ReadSettings on other Stores
+            adminClient.setStoreHeader(uncovered);
+            await expect(check()).rejects.toThrow(/not currently authorized/);
+            adminClient.setStoreHeader(undefined);
+
+            // 4. Seller context is forbidden even for a SuperAdmin
+            await adminClient.asSuperAdmin();
+            adminClient.setSellerHeader(createSeller.id);
+            await expect(check()).rejects.toThrow(/not currently authorized/);
+            adminClient.setSellerHeader(undefined);
+
+            // 5. Unauthenticated request is forbidden
+            await adminClient.asAnonymousUser();
+            await expect(check()).rejects.toThrow(/not currently authorized/);
+        } finally {
+            adminClient.setStoreHeader(undefined);
+            adminClient.setSellerHeader(undefined);
+            await adminClient.asSuperAdmin();
+            await adminClient.query(
+                gql`
+                    mutation ($id: ID!) {
+                        deleteZone(id: $id) {
+                            result
+                        }
+                    }
+                `,
+                { id: emptyGlobalZone.id },
+            );
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        }
+    });
+
     it('lists the variants a missing-prices finding counts, and drops each one that gets a price', async () => {
         // The default Store's context, so its price lists belong to the Store and not to the platform
         adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);

@@ -985,8 +985,13 @@ export class RequestContextService {
             return { scope, isGlobal: false };
         }
         const onlyStoreId = await this.storeService.getOnlyStoreId();
+        // Only attach the single Store when there is no authenticated Admin user or the user
+        // actually covers that Store (e.g. a multi-Seller admin with no Store/global role stays
+        // unscoped instead of inheriting a Store they do not cover).
+        const attachOnlyStore =
+            onlyStoreId != null && (!user || holdsSomePermissionFor(user, { storeId: onlyStoreId }));
         return {
-            scope: onlyStoreId != null ? await this.requireStoreScope(undefined, onlyStoreId) : {},
+            scope: attachOnlyStore ? await this.requireStoreScope(undefined, onlyStoreId) : {},
             isGlobal: mayBeGlobal,
         };
     }

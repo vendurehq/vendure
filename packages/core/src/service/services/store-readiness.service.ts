@@ -102,10 +102,27 @@ export class StoreReadinessService {
     /**
      * @description
      * Checks every Store on which the active user holds `ReadSettings`, or only the given Stores.
-     * A given Store that does not exist, or that the user may not read, is refused. A check that throws is reported as a `store.check.failed` finding, so one broken
-     * check does not hide the others.
+     *
+     * Authorization:
+     * - Seller contexts are always refused with {@link ForbiddenError}.
+     * - When a Store is targeted (`ctx.store` set and `!ctx.isGlobal`), the active user must hold
+     *   `ReadSettings` on that Store (even if they hold it on other Stores), or {@link ForbiddenError}
+     *   is thrown before querying any Stores.
+     * - When unscoped (e.g. a headerless multi-Store administrator without a global role), the
+     *   active user must hold `ReadSettings` on at least one Store, or {@link ForbiddenError} is
+     *   thrown before querying any Stores (avoiding full-table scans and `storeIds` existence probing).
+     * - Any Store requested by `options.storeIds` that does not exist throws {@link EntityNotFoundError},
+     *   and any that the user may not read throws {@link ForbiddenError}.
+     * - Unscoped global Zone and Tax overlap checks run only when the caller holds `ReadSettings`
+     *   in the active context (or has no active user, e.g. server-side/CLI).
+     *
+     * A check that throws is reported as a `store.check.failed` finding, so one broken check does
+     * not hide the others.
      */
     async check(ctx: RequestContext, options: { storeIds?: ID[] } = {}): Promise<StoreReadinessReport> {
+        await this.assertMayCheck(ctx);
+        const storesToCheck = await this.findStoresToCheck(ctx, options.storeIds);
+
         const findings: StoreReadinessFinding[] = [];
         const run = async (check: string, fn: () => Promise<StoreReadinessFinding[]>, store?: Store) => {
             try {
@@ -130,13 +147,22 @@ export class StoreReadinessService {
         const { taxZoneStrategy } = this.configService.taxOptions;
         let allZones: StoreReadinessInput['allZones'] = [];
         let shippingZones: StoreReadinessInput['shippingZones'] = [];
-        await run('shipping-zones', async () => {
-            allZones = await this.zoneService.getAllWithMembers(ctx);
-            shippingZones = findShippingZones(allZones).shippingZones;
-            // Store-owned Zones are reported with their Store, below
-            return findShippingZones(allZones.filter(zone => zone.ownerStoreId == null)).findings;
-        });
-        await run('tax-rate-overlaps', () => checkTaxRateOverlaps(ctx, this.taxRateService, taxZoneStrategy));
+        // Only run unscoped/global Zone and Tax checks when the caller holds ReadSettings in the
+        // active context (or has no active user, e.g. server-side/CLI), so a Store-only admin
+        // calling headerless does not receive global findings without a storeId.
+        const canReadContextScope =
+            ctx.activeUserId == null || ctx.userHasPermissions([Permission.ReadSettings]);
+        if (canReadContextScope) {
+            await run('shipping-zones', async () => {
+                allZones = await this.zoneService.getAllWithMembers(ctx);
+                shippingZones = findShippingZones(allZones).shippingZones;
+                // Store-owned Zones are reported with their Store, below
+                return findShippingZones(allZones.filter(zone => zone.ownerStoreId == null)).findings;
+            });
+            await run('tax-rate-overlaps', () =>
+                checkTaxRateOverlaps(ctx, this.taxRateService, taxZoneStrategy),
+            );
+        }
         // Whether the superadmin can be signed in to with the default password is only for a
         // superadmin to know, not for an administrator of one store.
         if (ctx.userHasPermissions([Permission.SuperAdmin])) {
@@ -149,7 +175,7 @@ export class StoreReadinessService {
             );
         }
 
-        for (const store of await this.findStoresToCheck(ctx, options.storeIds)) {
+        for (const store of storesToCheck) {
             let markets: Market[] | undefined;
             await run(
                 'markets',
@@ -308,6 +334,43 @@ export class StoreReadinessService {
             },
             input,
         );
+    }
+
+    /**
+     * Pre-check run before any Store query so unauthorized callers cannot trigger full-table Store
+     * scans or probe `storeIds` existence.
+     */
+    private async assertMayCheck(ctx: RequestContext): Promise<void> {
+        if (ctx.isSellerContext) {
+            throw new ForbiddenError();
+        }
+        if (ctx.activeUserId == null) {
+            return;
+        }
+        if (ctx.store != null && !ctx.isGlobal) {
+            if (
+                !(await this.roleService.userHasPermissionOn(
+                    ctx,
+                    { storeId: ctx.store.id },
+                    Permission.ReadSettings,
+                ))
+            ) {
+                throw new ForbiddenError();
+            }
+            return;
+        }
+        if (ctx.userHasPermissions([Permission.ReadSettings])) {
+            return;
+        }
+        const user = ctx.session?.user;
+        const hasStoreReadSettings =
+            user != null &&
+            user.storePermissions.some(entry =>
+                ctx.userHasPermissions([Permission.ReadSettings], { storeId: entry.storeId }),
+            );
+        if (!hasStoreReadSettings) {
+            throw new ForbiddenError();
+        }
     }
 
     /**
