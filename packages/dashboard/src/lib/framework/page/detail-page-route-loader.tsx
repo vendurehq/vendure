@@ -3,6 +3,7 @@ import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js'
 import { NotFoundError } from '@/vdb/components/shared/not-found-error.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { extendDetailFormQuery } from '@/vdb/framework/document-extension/extend-detail-form-query.js';
+import { UserScopes } from '@/vdb/utils/permissions-in-store.js';
 import { DashboardScope, getScopeCoverage } from '@/vdb/utils/scope.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { FileBaseRouteOptions, ParsedLocation } from '@tanstack/react-router';
@@ -31,10 +32,12 @@ export interface DetailPageRouteLoaderConfig<T extends TypedDocumentNode<any, an
      * The scope of a page which wraps its detail form in a {@link LocalScopeProvider}, read from
      * the route, such as its `store` search param. Give the provider the same scope: the loader
      * then prefetches the entity in that scope, under the query key which the page reads.
+     * `scopes` are the signed-in administrator's role assignments, for a scope which depends on
+     * their permissions.
      *
      * @since 4.0.0
      */
-    localScope?: (location: ParsedLocation) => DashboardScope | undefined;
+    localScope?: (location: ParsedLocation, scopes: UserScopes | undefined) => DashboardScope | undefined;
 }
 
 export function detailPageRouteLoader<T extends TypedDocumentNode<any, any>>({
@@ -67,7 +70,7 @@ export function detailPageRouteLoader<T extends TypedDocumentNode<any, any>>({
         // the _authenticated route requires.
         const scopeRequest = await loadLocalScope(
             context.queryClient,
-            localScope?.(location),
+            localScope?.(location, context.auth?.scopes),
             getScopeCoverage(context.auth?.scopes),
             !!context.auth?.isAuthenticated,
         );

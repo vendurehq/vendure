@@ -40,7 +40,7 @@ export function NewEntityOwnerScope({
 
 /**
  * Inside the page's `LocalScopeProvider`: a new record's page whose scope was refused or isn't
- * covered works in the Dashboard's scope, so the record can't be created there.
+ * covered works in the Dashboard's scope. See {@link withRefusedPageScope}.
  */
 function PageScopeCheck({
     newOwner,
@@ -57,12 +57,11 @@ function PageScopeCheck({
 }
 
 /**
- * The Owner block of a new record's page, or nothing when the administrator can't pick the owner
- * and the page's Store is available.
+ * The Owner block of a new record's page, or nothing when the administrator can't pick the owner.
  * It returns the `PageBlock` itself, not a component around it, so that `PageLayout` places it.
  */
 export function newEntityOwnerBlock(newOwner: NewEntityOwner) {
-    if (!newOwner.showsOwnerBlock) {
+    if (!newOwner.canPickOwner) {
         return null;
     }
     return (

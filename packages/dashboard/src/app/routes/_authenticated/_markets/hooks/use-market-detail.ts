@@ -1,8 +1,8 @@
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { z } from '@/vdb/lib/zod.js';
 import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
@@ -27,6 +27,8 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
     const navigate = useNavigate();
     const { t } = useLingui();
     const { refresh } = useScope();
+    // The page's scope, which can be global while the Dashboard works in another Store
+    const scopedApi = useScopedApi();
     const { hasPermissions } = usePermissions();
     const creatingNewEntity = id === NEW_ENTITY_PATH;
     const required = { message: t`This field is required` };
@@ -94,7 +96,12 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
             refresh();
             detail.resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: '/markets/$id', params: { id: data.id }, search: { variantId } });
+                // The Store keeps the page in the scope it was created in
+                await navigate({
+                    to: '/markets/$id',
+                    params: { id: data.id },
+                    search: { variantId, storeId },
+                });
             }
         },
         onError: err => {
@@ -114,9 +121,11 @@ export function useMarketDetail(id: string, storeId: string | undefined, variant
             productIds: detail.entity?.excludedProductIds ?? [],
             variantIds: detail.entity?.excludedVariantIds ?? [],
             add: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
-                api.mutate(addMarketExclusionsDocument, { input: { marketId: marketId!, ...input } }),
+                scopedApi.mutate(addMarketExclusionsDocument, { input: { marketId: marketId!, ...input } }),
             remove: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
-                api.mutate(removeMarketExclusionsDocument, { input: { marketId: marketId!, ...input } }),
+                scopedApi.mutate(removeMarketExclusionsDocument, {
+                    input: { marketId: marketId!, ...input },
+                }),
             onChanged: () => void detail.refreshEntity(),
         },
     };
