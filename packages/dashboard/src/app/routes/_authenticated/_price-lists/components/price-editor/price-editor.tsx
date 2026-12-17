@@ -27,6 +27,7 @@ import {
     draftOf,
     parseValue,
     readValue,
+    sameDraft,
     typedChange,
     type Draft,
 } from '../../utils/price-editor-drafts.js';
@@ -178,13 +179,15 @@ export function PriceEditor({
                 // A value typed into an empty cell is dropped. Without a stored entry there is nothing to remove.
                 editor.apply([{ key: cell.key, draft: draftOf(cell, { kind: 'remove' }, precision) }]);
             },
-            apply: changes =>
-                editor.apply(
-                    changes.map(({ variant, column, change }) => {
-                        const cell = cellOf(variant, column);
-                        return { key: cell.key, draft: draftOf(cell, change, precision) };
-                    }),
-                ),
+            apply: changes => {
+                const next = changes.map(({ variant, column, change }) => {
+                    const cell = cellOf(variant, column);
+                    return { key: cell.key, draft: draftOf(cell, change, precision) };
+                });
+                const changed = next.filter(({ key, draft }) => !sameDraft(drafts.get(key), draft));
+                editor.apply(changed);
+                return changed.map(({ draft }) => draft);
+            },
             busy: !!editor.progress,
             precision,
             undo: editor.undo,

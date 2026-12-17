@@ -1,7 +1,11 @@
-import type { VariantPriceList } from '../hooks/use-variant-price-lists.js';
-
 import { rangeCells, type GridPosition, type GridRange } from './grid-navigation.js';
-import { parseValue, typedChange, type DraftChange, type EntryType } from './price-editor-drafts.js';
+import {
+    parseValue,
+    typedChange,
+    type Draft,
+    type DraftChange,
+    type EntryType,
+} from './price-editor-drafts.js';
 
 /** What a paste, a fill or a removal needs to know of a cell it reaches. */
 export interface RangeCell {
@@ -9,7 +13,6 @@ export interface RangeCell {
     editable: boolean;
     /** The type that a value without `%` takes in the cell: that of its draft or stored entry. */
     type: EntryType;
-    list: VariantPriceList;
 }
 
 /** A change to the cell at a place in the grid. */
@@ -18,10 +21,6 @@ export type CellChange = GridPosition & { change: DraftChange };
 /** What a paste, a fill or a removal changes, and what it leaves out. */
 export interface RangeChanges {
     changes: CellChange[];
-    /** Values that are prices. */
-    prices: number;
-    /** Values that are not prices. Their cells keep them, with an error. */
-    invalid: number;
     /** Values or removals that met a read-only cell, which keeps its price. */
     readOnly: number;
     /** Values past the last row or column of the page. */
@@ -29,28 +28,34 @@ export interface RangeChanges {
 }
 
 function noChanges(): RangeChanges {
-    return { changes: [], prices: 0, invalid: 0, readOnly: 0, dropped: 0 };
+    return { changes: [], readOnly: 0, dropped: 0 };
 }
 
-function add(
-    result: RangeChanges,
-    at: GridPosition,
-    cell: RangeCell,
-    change: DraftChange,
-    precision: number,
-) {
-    if (!cell.editable) {
+function add(result: RangeChanges, at: GridPosition, cell: RangeCell, change: DraftChange) {
+    if (cell.editable) {
+        result.changes.push({ ...at, change });
+    } else {
         result.readOnly++;
-        return;
     }
-    result.changes.push({ ...at, change });
-    if (change.kind === 'set') {
-        if (parseValue(change, cell.list, precision).ok) {
-            result.prices++;
+}
+
+/**
+ * The prices that a paste changed, and the values it left in cells that are not prices. `applied`
+ * holds the new draft of each cell that changed. A cell without a draft is back at its stored
+ * price, so it counts as a price. A value equal to what the cell held changes nothing, so it is
+ * not counted.
+ */
+export function pastedCounts(applied: Array<Draft | undefined>, precision: number) {
+    let prices = 0;
+    let invalid = 0;
+    for (const draft of applied) {
+        if (draft?.change.kind === 'set' && !parseValue(draft.change, draft.list, precision).ok) {
+            invalid++;
         } else {
-            result.invalid++;
+            prices++;
         }
     }
+    return { prices, invalid };
 }
 
 /**
@@ -101,7 +106,6 @@ export function pasteChanges(
     range: GridRange,
     size: { rows: number; columns: number },
     cellAt: (at: GridPosition) => RangeCell,
-    precision: number,
 ): RangeChanges {
     const result = noChanges();
     const place = (at: GridPosition, value: string) => {
@@ -113,7 +117,7 @@ export function pasteChanges(
             return;
         }
         const cell = cellAt(at);
-        add(result, at, cell, typedChange(value, cell.type), precision);
+        add(result, at, cell, typedChange(value, cell.type));
     };
     if (values.length === 1 && values[0].length === 1) {
         for (const at of rangeCells(range)) {
@@ -139,7 +143,6 @@ export function fillChanges(
     direction: 'down' | 'right',
     contentAt: (at: GridPosition) => DraftChange | undefined,
     cellAt: (at: GridPosition) => RangeCell,
-    precision: number,
 ): RangeChanges {
     const result = noChanges();
     const down = direction === 'down';
@@ -153,7 +156,7 @@ export function fillChanges(
         }
         for (let step = first + 1; step <= last; step++) {
             const at = position(step);
-            add(result, at, cellAt(at), change, precision);
+            add(result, at, cellAt(at), change);
         }
     }
     return result;
@@ -163,7 +166,7 @@ export function fillChanges(
 export function removeChanges(range: GridRange, cellAt: (at: GridPosition) => RangeCell): RangeChanges {
     const result = noChanges();
     for (const at of rangeCells(range)) {
-        add(result, at, cellAt(at), { kind: 'remove' }, 0);
+        add(result, at, cellAt(at), { kind: 'remove' });
     }
     return result;
 }

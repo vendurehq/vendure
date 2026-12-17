@@ -21,6 +21,7 @@ import type { Draft, DraftChange, EntryType } from '../../utils/price-editor-dra
 import {
     copyText,
     fillChanges,
+    pastedCounts,
     pasteChanges,
     readClipboard,
     removeChanges,
@@ -117,10 +118,13 @@ export interface CellEditing {
     content: (variant: PriceEditorVariant, column: PriceColumn) => DraftChange | undefined;
     commit: (variant: PriceEditorVariant, column: PriceColumn, text: string) => void;
     remove: (variant: PriceEditorVariant, column: PriceColumn) => void;
-    /** Changes many cells as one undo step. */
+    /**
+     * Changes many cells as one undo step. Returns the new draft of each cell that changed:
+     * undefined for a cell that is back at its stored price.
+     */
     apply: (
         changes: Array<{ variant: PriceEditorVariant; column: PriceColumn; change: DraftChange }>,
-    ) => void;
+    ) => Array<Draft | undefined>;
     /** A save is running, so no cell takes a change. */
     busy: boolean;
     precision: number;
@@ -194,25 +198,69 @@ export function PriceEditorGrid({
     const rangeCell = ({ row, column }: GridPosition): RangeCell => ({
         editable: editing.editable(variants[row], columns[column]),
         type: editing.value(variants[row], columns[column]).type,
-        list: columns[column].list,
     });
     const contentAt = ({ row, column }: GridPosition) => editing.content(variants[row], columns[column]);
-    /** Applies the changes as one undo step, and says what was left out. */
-    const applyRange = (result: RangeChanges, action: 'paste' | 'fill' | 'remove') => {
-        editing.apply(
+    /**
+     * Says what a paste, a fill or a removal did. A paste says how many prices it changed and what
+     * it left out. A fill or a removal of a range speaks only when it changed nothing because the
+     * cells are read-only; on one read-only cell it stays silent. A new message replaces the last.
+     */
+    const report = (result: RangeChanges, applied: Array<Draft | undefined>, action: RangeAction) => {
+        const { readOnly, dropped } = result;
+        if (action !== 'paste') {
+            if (spans && !applied.length && readOnly > 0) {
+                toast.warning(readOnlyNote(readOnly), { id: RANGE_TOAST });
+            }
+            return;
+        }
+        const counts = pastedCounts(applied, editing.precision);
+        const { prices } = counts;
+        const notes = [
+            readOnly > 0 && readOnlyNote(readOnly),
+            dropped > 0 &&
+                plural(dropped, {
+                    one: '# value did not fit and was dropped',
+                    other: '# values did not fit and were dropped',
+                }),
+            // The same words as the count above the grid.
+            counts.invalid > 0 &&
+                plural(counts.invalid, { one: '# value is not a price', other: '# values are not prices' }),
+        ].filter(note => note !== false);
+        const title =
+            prices > 0
+                ? plural(prices, { one: 'Pasted # price', other: 'Pasted # prices' })
+                : t`No prices changed`;
+        if (!notes.length) {
+            (prices > 0 ? toast.success : toast.info)(title, { id: RANGE_TOAST });
+            return;
+        }
+        toast.warning(title, {
+            id: RANGE_TOAST,
+            description: (
+                <>
+                    {notes.map(note => (
+                        <p key={note}>{note}</p>
+                    ))}
+                </>
+            ),
+        });
+    };
+    /** Applies the changes as one undo step, and says what it did. */
+    const applyRange = (result: RangeChanges, action: RangeAction) => {
+        const applied = editing.apply(
             result.changes.map(({ row, column, change }) => ({
                 variant: variants[row],
                 column: columns[column],
                 change,
             })),
         );
-        reportRange(result, action);
+        report(result, applied, action);
     };
     const paste = (text: string) => {
         if (editing.busy) {
             return;
         }
-        const result = pasteChanges(readClipboard(text), range, size, rangeCell, editing.precision);
+        const result = pasteChanges(readClipboard(text), range, size, rangeCell);
         // Blank values change nothing, so a blank paste says nothing either.
         if (result.changes.length || result.readOnly || result.dropped) {
             applyRange(result, 'paste');
@@ -237,6 +285,10 @@ export function PriceEditorGrid({
             return;
         }
         event.preventDefault();
+        // A held key changes the range once.
+        if (event.repeat && (command.kind === 'remove' || command.kind === 'fill')) {
+            return;
+        }
         switch (command.kind) {
             case 'move':
                 return focus(command.to);
@@ -253,10 +305,7 @@ export function PriceEditorGrid({
             case 'fill':
                 return (
                     editing.busy ||
-                    applyRange(
-                        fillChanges(range, command.direction, contentAt, rangeCell, editing.precision),
-                        'fill',
-                    )
+                    applyRange(fillChanges(range, command.direction, contentAt, rangeCell), 'fill')
                 );
             case 'edit':
             case 'type':
@@ -466,41 +515,11 @@ function clipboardField(
     }
 }
 
-/**
- * Says what a paste, a fill or a removal left out. A paste always says how many prices it pasted;
- * a fill or a removal speaks only when it met read-only cells.
- */
-function reportRange(result: RangeChanges, action: 'paste' | 'fill' | 'remove') {
-    const { prices, readOnly, dropped } = result;
-    const notes = [
-        readOnly > 0 && plural(readOnly, { one: '# cell was read-only', other: '# cells were read-only' }),
-        dropped > 0 &&
-            plural(dropped, {
-                one: '# value did not fit and was dropped',
-                other: '# values did not fit and were dropped',
-            }),
-        // The same words as the count above the grid.
-        result.invalid > 0 &&
-            plural(result.invalid, { one: '# value is not a price', other: '# values are not prices' }),
-    ].filter(note => note !== false);
-    if (action !== 'paste') {
-        if (readOnly > 0) {
-            toast.warning(notes[0]);
-        }
-        return;
-    }
-    const title = plural(prices, { one: 'Pasted # price', other: 'Pasted # prices' });
-    if (!notes.length) {
-        toast.success(title);
-        return;
-    }
-    toast.warning(title, {
-        description: (
-            <>
-                {notes.map(note => (
-                    <p key={note}>{note}</p>
-                ))}
-            </>
-        ),
-    });
+type RangeAction = 'paste' | 'fill' | 'remove';
+
+/** The id of the message a range action shows, so that the next one replaces it. */
+const RANGE_TOAST = 'price-editor-range';
+
+function readOnlyNote(readOnly: number) {
+    return plural(readOnly, { one: '# cell was read-only', other: '# cells were read-only' });
 }
