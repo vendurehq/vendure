@@ -78,6 +78,7 @@ export const SELLER_OPERATOR_PERMISSIONS: Permission[] = [
     Permission.UpdateListing,
     Permission.ReadCountry,
     Permission.ReadZone,
+    Permission.ReadSeller,
 ];
 
 export async function ensureRole(

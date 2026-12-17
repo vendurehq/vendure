@@ -12,6 +12,7 @@ import {
     CustomerPoolService,
     CustomerService,
     FacetService,
+    isGraphQlErrorResult,
     mergeConfig,
     ProductService,
     ProductVariant,
@@ -444,12 +445,15 @@ export const multiBrandPoolsScenario: DevScenario = {
             emailAddress: 'trade.buyer@example.com',
             countryCode: 'US',
         });
-        // Guest Customer (no password / User)
-        await customerService.create(alphaCtx, {
+        // Guest Customer (no User, like Shop guest checkout)
+        const guestCustomer = await customerService.createOrUpdate(alphaCtx, {
             firstName: 'Guest',
             lastName: 'Checkout',
             emailAddress: 'guest.customer@example.com',
         });
+        if (isGraphQlErrorResult(guestCustomer)) {
+            throw new Error(`Failed to create guest.customer@example.com: ${guestCustomer.message}`);
+        }
 
         const alphaSalesChannel = alphaStore.defaultSalesChannelId
             ? await salesChannelService.findOne(alphaCtx, alphaStore.defaultSalesChannelId)

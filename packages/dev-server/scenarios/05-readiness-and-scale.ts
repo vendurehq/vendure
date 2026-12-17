@@ -13,11 +13,9 @@ import {
     isGraphQlErrorResult,
     ListingService,
     MarketService,
-    ProductVariantService,
+    ProductVariant,
     PromotionService,
     SalesChannelService,
-    SearchPrice,
-    SearchService,
     SellerService,
     StoreListingService,
     StoreReadinessService,
@@ -26,6 +24,7 @@ import {
     ZoneService,
 } from '@vendure/core';
 
+import { reindexAndSettleSearch } from './helpers/search-settle';
 import {
     createOwnedShippingMethod,
     createOwnedStockLocation,
@@ -58,13 +57,11 @@ export const readinessAndScaleScenario: DevScenario = {
         const sellerService = scenario.app.get(SellerService);
         const listingService = scenario.app.get(ListingService);
         const promotionService = scenario.app.get(PromotionService);
-        const productVariantService = scenario.app.get(ProductVariantService);
+        const connection = scenario.app.get(TransactionalConnection);
         const storeListingService = scenario.app.get(StoreListingService);
         const storeReadinessService = scenario.app.get(StoreReadinessService);
         const countryService = scenario.app.get(CountryService);
         const zoneService = scenario.app.get(ZoneService);
-        const searchService = scenario.app.get(SearchService);
-        const connection = scenario.app.get(TransactionalConnection);
 
         const { europeZone, americasZone, asiaZone } = await getDefaultZonesAndTaxCategory(scenario);
         const { defaultStore, defaultLocation } = await getDefaultStoreAndLocation(scenario);
@@ -73,10 +70,24 @@ export const readinessAndScaleScenario: DevScenario = {
         if (!chCountry) {
             throw new Error('Expected country CH to exist for broken-store readiness check');
         }
-        const { items: variants } = await productVariantService.findAll(scenario.globalCtx, { take: 10 });
+        // Intentionally load all non-deleted global variants so ALL-catalog regional stores price
+        // the full seed catalog across both Markets.
+        const variants = await connection.rawConnection
+            .getRepository(ProductVariant)
+            .createQueryBuilder('variant')
+            .innerJoin('variant.product', 'product')
+            .where('variant.deletedAt IS NULL')
+            .andWhere('product.deletedAt IS NULL')
+            .andWhere('product.ownerStoreId IS NULL')
+            .andWhere('product.ownerSellerId IS NULL')
+            .orderBy('variant.id', 'ASC')
+            .getMany();
         if (!variants.length) {
-            throw new Error('Expected at least 1 ProductVariant in readiness-and-scale');
+            throw new Error('Expected at least 1 global ProductVariant in readiness-and-scale');
         }
+        const selectedProductVariants = variants.filter(
+            v => String(v.productId) === String(variants[0].productId),
+        );
 
         // 1. Keep default store healthy
         const healthyStore = await storeService.update(scenario.globalCtx, {
@@ -265,21 +276,6 @@ export const readinessAndScaleScenario: DevScenario = {
             sellerId: clashSeller.id,
         });
         await listingService.setStatus(warningCtx, warnSellerListing.id, ListingStatus.APPROVED);
-        await searchService.reindex(warningCtx);
-        let warningIndexed = false;
-        for (let attempt = 0; attempt < 25; attempt++) {
-            const indexedCount = await connection.rawConnection
-                .getRepository(SearchPrice)
-                .count({ where: { storeId: warningStore.id } });
-            if (indexedCount > 0) {
-                warningIndexed = true;
-                break;
-            }
-            await new Promise(resolve => setTimeout(resolve, 200));
-        }
-        if (!warningIndexed) {
-            throw new Error('Timed out waiting for SearchPrice reindex in warning-only-store');
-        }
 
         // 3. Scale: 2 extra CustomerPools, 18 additional healthy Stores (21 total) with 2 Markets + 2 SalesChannels each
         const emeaPool = await customerPoolService.create(scenario.globalCtx, { code: 'emea-pool' });
@@ -342,15 +338,19 @@ export const readinessAndScaleScenario: DevScenario = {
                 },
                 sCtx,
             );
-            if (i % 2 !== 0) {
+            const isAllCatalog = i % 2 === 0;
+            if (!isAllCatalog) {
                 await storeListingService.setProductsStoreListing(scenario.globalCtx, {
                     productIds: [variants[0].productId],
                     storeIds: [s.id],
                     status: StoreListingStatus.LISTED,
                 });
             }
-            const priceVariants = i % 2 === 0 ? variants : [variants[0]];
-            await setVariantStock(scenario, variants[0].id, rLoc.id, 100);
+            const priceVariants = isAllCatalog ? variants : selectedProductVariants;
+            const stockVariants = isAllCatalog ? [variants[0]] : selectedProductVariants;
+            for (const v of stockVariants) {
+                await setVariantStock(scenario, v.id, rLoc.id, 100);
+            }
             await setStoreBasePrices(
                 scenario,
                 s.id,
@@ -446,6 +446,8 @@ export const readinessAndScaleScenario: DevScenario = {
                 paymentMethodCode: 'standard-payment',
             });
         }
+
+        await reindexAndSettleSearch(scenario);
 
         const brokenReadiness = await storeReadinessService.check(scenario.globalCtx, {
             storeIds: [brokenStore.id],
