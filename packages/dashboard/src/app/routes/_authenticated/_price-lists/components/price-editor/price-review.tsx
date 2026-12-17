@@ -27,7 +27,7 @@ import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { CircleCheck } from 'lucide-react';
+import { CircleCheck, CircleDashed } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { BuyerPrice } from '../../../_product-variants/components/market-price/market-price-preview.js';
@@ -282,12 +282,22 @@ function ReviewBody({
                     <Trans>Everything checked</Trans>
                 </ToggleGroupItem>
             </ToggleGroup>
-            {!shown.length && review.settled ? (
+            {!shown.length && review.settled && review.counts.checked > 0 ? (
                 <EmptyState
                     size="sm"
                     icon={<CircleCheck />}
                     title={<Trans>No buyer price changes</Trans>}
                     description={<Trans>Every checked buyer price stays the same.</Trans>}
+                />
+            ) : !shown.length && review.settled ? (
+                // Every change is in a Seller's list or applies in no Market, as the summary says.
+                <EmptyState
+                    size="sm"
+                    icon={<CircleDashed />}
+                    title={<Trans>No buyer prices checked</Trans>}
+                    description={
+                        <Trans>None of the changes applies in a Market that the review can check.</Trans>
+                    }
                 />
             ) : (
                 [...variants.values()].map(rows => (
