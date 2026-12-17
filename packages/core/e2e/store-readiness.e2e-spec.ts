@@ -1298,6 +1298,8 @@ describe('storeReadiness', () => {
     });
 
     it('lists the variants a missing-prices finding counts, and drops each one that gets a price', async () => {
+        // The default Store's context, so its price lists belong to the Store and not to the platform
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { activeScope } = await adminClient.query(gql`
             query {
                 activeScope {
