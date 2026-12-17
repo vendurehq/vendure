@@ -49,7 +49,7 @@ test.describe('Market price of a variant', () => {
 
     async function entryOf(priceListId: string, productVariantId: string) {
         const { priceListEntries } = await fixtures.gql(
-            `query ($id: ID!, $variant: ID!) {
+            `query ($id: ID!, $variant: String!) {
                 priceListEntries(priceListId: $id, options: { filter: { productVariantId: { eq: $variant } } }) {
                     items { id price minQuantity }
                 }
