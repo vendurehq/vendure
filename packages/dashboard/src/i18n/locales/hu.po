@@ -962,7 +962,7 @@ msgid "Select facet values"
 msgstr "Tulajdonságértékek kiválasztása"
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Scheduled for {0}"
 msgstr "Ütemezve erre a napra: {0}"
 
@@ -2086,6 +2086,10 @@ msgstr "Sor hozzáadása elé"
 msgid "Scroll tabs left"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "A „Frissítés” egyszerre legfeljebb {max} árat tud menteni, Ön pedig {count} árat módosított. Vonjon vissza néhány módosítást, mentsen, majd végezze el őket újra."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "Ellenőrzés"
@@ -2499,7 +2503,7 @@ msgstr "Új adókulcs"
 msgid "Payment transitioned"
 msgstr "Fizetés állapota megváltozott"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Excludes tax"
 msgstr "Adó nélkül"
 
@@ -3601,8 +3605,8 @@ msgstr ""
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -4781,7 +4785,6 @@ msgid "Delete this item?"
 msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to delete the price"
 msgstr "Nem sikerült törölni az árat"
 
@@ -5064,7 +5067,7 @@ msgstr "Új termék"
 msgid "New asset"
 msgstr "Új média"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
 msgstr "A piac adóbeállítását használja"
 
@@ -5652,7 +5655,7 @@ msgstr ""
 msgid "This tier already exists. Choose another quantity."
 msgstr "Ez a mennyiségi sáv már létezik. Válasszon másik mennyiséget."
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Includes tax"
 msgstr "Adóval együtt"
 
@@ -7025,7 +7028,7 @@ msgstr "Adó összesen"
 msgid "Draft order status"
 msgstr "Piszkozat megrendelés állapota"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "Lejárt"
 
@@ -7148,6 +7151,10 @@ msgstr ""
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "Válasszon eladót"
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Another price in this save failed."
+msgstr "Egy másik árat ebben a mentésben nem sikerült menteni."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8678,6 +8685,10 @@ msgstr ""
 msgid "Percentage adjustment"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "Valaki más a szerkesztés közben {stored} értékre állította az árat. A „Frissítés” menti az Ön módosítását."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "Gyűjtemény sikeresen frissítve"
@@ -8710,6 +8721,7 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Nézet sikeresen törölve"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% kedvezmény"
@@ -10528,6 +10540,10 @@ msgstr "Adókategória"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "Valaki más a szerkesztés közben eltávolította az árat. A „Frissítés” menti az Ön módosítását."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx

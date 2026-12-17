@@ -962,7 +962,7 @@ msgid "Select facet values"
 msgstr "Select facet values"
 
 #. placeholder {0}: formatDate(list.validFrom)
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Scheduled for {0}"
 msgstr "Scheduled for {0}"
 
@@ -2086,6 +2086,10 @@ msgstr "Add row before"
 msgid "Scroll tabs left"
 msgstr "Scroll tabs left"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+msgstr "Update can save at most {max} prices at once, and you changed {count}. Undo some changes, save, then make them again."
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "Check"
 msgstr "Check"
@@ -2499,7 +2503,7 @@ msgstr "New tax rate"
 msgid "Payment transitioned"
 msgstr "Payment transitioned"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Excludes tax"
 msgstr "Excludes tax"
 
@@ -3601,8 +3605,8 @@ msgstr "Customer Groups"
 msgid "Listing approved"
 msgstr "Listing approved"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -4788,7 +4792,6 @@ msgid "Delete this item?"
 msgstr "Delete this item?"
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
-#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 msgid "Failed to delete the price"
 msgstr "Failed to delete the price"
 
@@ -5074,7 +5077,7 @@ msgstr "New Product"
 msgid "New asset"
 msgstr "New asset"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Uses the Market’s tax setting"
 msgstr "Uses the Market’s tax setting"
 
@@ -5662,7 +5665,7 @@ msgstr "Failed to update store"
 msgid "This tier already exists. Choose another quantity."
 msgstr "This tier already exists. Choose another quantity."
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Includes tax"
 msgstr "Includes tax"
 
@@ -7035,7 +7038,7 @@ msgstr "Tax total"
 msgid "Draft order status"
 msgstr "Draft order status"
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 msgid "Expired"
 msgstr "Expired"
 
@@ -7158,6 +7161,10 @@ msgstr "Successfully created sales channel"
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "Select seller"
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Another price in this save failed."
+msgstr "Another price in this save failed."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
@@ -8688,6 +8695,10 @@ msgstr "Currency of the copy"
 msgid "Percentage adjustment"
 msgstr "Percentage adjustment"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else set it to {stored} while you were editing. Update saves your change."
+msgstr "Someone else set it to {stored} while you were editing. Update saves your change."
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
 msgstr "Successfully updated collection"
@@ -8720,6 +8731,7 @@ msgstr "Change selected variants"
 msgid "View deleted successfully"
 msgstr "View deleted successfully"
 
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "{value}% off"
 msgstr "{value}% off"
@@ -10538,6 +10550,10 @@ msgstr "Tax category"
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #~ msgid "Showing {0} of {totalItems} prices."
 #~ msgstr "Showing {0} of {totalItems} prices."
+
+#: src/app/routes/_authenticated/_product-variants/components/use-variant-price-editor.ts
+msgid "Someone else removed it while you were editing. Update saves your change."
+msgstr "Someone else removed it while you were editing. Update saves your change."
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx

@@ -13,7 +13,6 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/component
 import { Form } from '@/vdb/components/ui/form.js';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
-import { commonStates, StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { OverriddenFormComponent } from '@/vdb/framework/form-engine/overridden-form-component.js';
 import { type PageBlockProps } from '@/vdb/framework/layout-engine/page-layout.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
@@ -25,6 +24,7 @@ import { MoreHorizontal, Tags, TriangleAlert } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
 import { Controller, useFormState } from 'react-hook-form';
 
+import { PriceListStatus, PriceListTaxBasis } from '../../_price-lists/components/price-list-labels.js';
 import {
     usePriceAudiences,
     usePriceOptions,
@@ -40,7 +40,6 @@ import {
     needsBasePrice,
     priceKey,
     readableList,
-    taxBasis,
     type MarketReach,
 } from '../utils/variant-prices.js';
 
@@ -63,38 +62,6 @@ export function VariantPriceListsAnchor({
         return () => onVisibilityChange(false);
     }, [onVisibilityChange]);
     return null;
-}
-
-function ListStatus({ list }: Readonly<{ list: VariantPriceList }>) {
-    const { formatDate } = useLocalFormat();
-    if (!list.enabled) {
-        return (
-            <StatusBadge tone={commonStates.entries.disabled.tone}>
-                <Trans>Disabled</Trans>
-            </StatusBadge>
-        );
-    }
-    if (list.validFrom && Date.parse(list.validFrom) > Date.now()) {
-        return (
-            <StatusBadge tone={commonStates.entries.pending.tone} icon={false}>
-                <Trans>Scheduled for {formatDate(list.validFrom)}</Trans>
-            </StatusBadge>
-        );
-    }
-    if (list.validUntil && Date.parse(list.validUntil) <= Date.now()) {
-        return (
-            <StatusBadge tone={commonStates.entries.expired.tone}>
-                <Trans>Expired</Trans>
-            </StatusBadge>
-        );
-    }
-    return null;
-}
-
-function TaxBasis({ list, reach }: Readonly<{ list: VariantPriceList; reach: MarketReach }>) {
-    const includesTax = taxBasis(list, reach);
-    if (includesTax == null) return <Trans>Uses the Market’s tax setting</Trans>;
-    return includesTax ? <Trans>Includes tax</Trans> : <Trans>Excludes tax</Trans>;
 }
 
 function PriceField({
@@ -302,7 +269,7 @@ function PriceField({
                     </div>
                     {(compactMarket || market) && (
                         <FieldDescription id={`${fieldId}-tax`}>
-                            {compactMarket && <TaxBasis list={list} reach={reach} />}
+                            {compactMarket && <PriceListTaxBasis list={list} reach={reach} />}
                             {/* Its own line: the estimate replaces a skeleton when the tax
                                 rates load, and must not rewrap the line before it. */}
                             {market && (
@@ -433,7 +400,7 @@ function ListPrices({
                     ) : (
                         list.name
                     )}
-                    <ListStatus list={list} />
+                    <PriceListStatus list={list} />
                 </div>
                 <p className="text-foreground-secondary">
                     {list.owner && (
@@ -462,7 +429,7 @@ function ListPrices({
                     )}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                    {fixed && <TaxBasis list={list} reach={reach} />}
+                    {fixed && <PriceListTaxBasis list={list} reach={reach} />}
                     {fixed && percentage && ' · '}
                     {percentage && <Trans>Discounts use the base price’s tax basis</Trans>}
                 </p>

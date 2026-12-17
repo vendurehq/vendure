@@ -29,10 +29,10 @@ import {
     type VariantPriceList,
 } from '../../_price-lists/hooks/use-variant-price-lists.js';
 import {
-    deletePriceListEntriesDocument,
+    savePriceListEntryChangesDocument,
     upsertPriceListEntriesDocument,
 } from '../../_price-lists/price-lists.graphql.js';
-import type { PriceListOwner } from '../../_price-lists/utils/price-list-input.js';
+import { MAX_ENTRY_CHANGES, type PriceListOwner } from '../../_price-lists/utils/price-list-input.js';
 import { updateProductVariantDocument } from '../product-variants.graphql.js';
 import {
     allowsPercentage,
@@ -40,10 +40,16 @@ import {
     priceKey,
     priceTarget,
     priceValue,
+    readOf,
+    rebaseDraft,
     validQuantity,
     variantPriceFields,
     type PriceRow,
 } from '../utils/variant-prices.js';
+
+import { expectation, isStaleFailure } from './market-price/market-price.js';
+
+type PriceTarget = NonNullable<ReturnType<typeof priceTarget>>;
 
 export function useVariantPriceEditor(
     id: string | undefined,
@@ -64,7 +70,7 @@ export function useVariantPriceEditor(
         updateProducts: hasPermissions(productPermissions),
     };
     const queryClient = useQueryClient();
-    const { toMinorUnits } = useLocalFormat();
+    const { toMinorUnits, formatCurrency } = useLocalFormat();
     const precision = useServerConfig()?.moneyStrategyPrecision ?? 2;
     const customFields = useCustomFieldConfig('PriceListEntry');
     const fields = useMemo(() => getOperationVariablesFields(upsertPriceListEntriesDocument, 'entries'), []);
@@ -95,6 +101,7 @@ export function useVariantPriceEditor(
                               value: priceValue(entry, precision),
                               customFields: transformRelationFields(fields, entry).customFields ?? {},
                               remove: false,
+                              read: readOf(entry),
                           },
                       ]
                     : [],
@@ -175,6 +182,15 @@ export function useVariantPriceEditor(
         setFailed(new Map());
     }
 
+    /** A stored price as the operator reads it. */
+    function describe(row: PriceRow) {
+        const value = row.read?.type === 'PERCENTAGE_DISCOUNT' ? row.read.percentage : row.read?.price;
+        if (value == null) return row.value;
+        return row.read?.type === 'PERCENTAGE_DISCOUNT'
+            ? t`${value}% off`
+            : formatCurrency(value, row.list.currencyCode);
+    }
+
     async function save(variantDirty: boolean) {
         if (!isDirty) {
             return true;
@@ -185,96 +201,120 @@ export function useVariantPriceEditor(
         setSaving(true);
         const before = new Map(original.current.map(row => [priceKey(row), row]));
         const changes = rows.filter(row => !deepEqual(row, before.get(priceKey(row))));
-        const groups = new Map<string, PriceRow[]>();
+        // One request per write scope. Every price list change goes into one
+        // savePriceListEntryChanges, which saves all of them or none. A price this role may only
+        // set through the variant goes into one variant mutation per owner.
+        const requests = new Map<string, { target?: PriceTarget; rows: PriceRow[] }>();
         for (const row of changes) {
-            const key = JSON.stringify([row.list.id, !!row.remove]);
-            const group = groups.get(key) ?? [];
-            group.push(row);
-            groups.set(key, group);
+            const target = priceTarget(row.list, row.minQuantity, access);
+            const key = target ? JSON.stringify([target.kind, target.scope]) : `denied:${priceKey(row)}`;
+            const request = requests.get(key) ?? { target, rows: [] };
+            request.rows.push(row);
+            requests.set(key, request);
         }
+        const entryInput = (row: PriceRow) => {
+            const value = amount(row);
+            const changed = !deepEqual(before.get(priceKey(row))?.customFields ?? {}, row.customFields);
+            return {
+                productVariantId: id,
+                minQuantity: row.minQuantity,
+                type: row.type,
+                ...(row.type === 'FIXED_PRICE' ? { price: value } : { percentage: value }),
+                ...(changed
+                    ? removeReadonlyAndLocalizedCustomFields({ customFields: row.customFields }, customFields)
+                    : {}),
+            };
+        };
         const errors = new Map<string, string>();
         const saved = new Map(before);
+        let stale = false;
         try {
-            for (const group of groups.values()) {
-                const { list, minQuantity, remove } = group[0];
-                const target = priceTarget(list, minQuantity, access);
+            for (const { target, rows: group } of requests.values()) {
                 try {
-                    if (!target || group.some(row => !canEdit(list, row.minQuantity))) {
+                    if (!target) {
                         throw new Error(t`Access denied`);
                     }
                     const headers =
                         target.scope.kind === 'GLOBAL'
                             ? WITHOUT_SCOPE_HEADERS
                             : getScopeHeaders(target.scope, uiConfig.api);
-                    const inputs: VariablesOf<typeof upsertPriceListEntriesDocument>['entries'] = group.map(
-                        row => {
-                            const value = amount(row);
-                            const changed = !deepEqual(
-                                before.get(priceKey(row))?.customFields ?? {},
-                                row.customFields,
-                            );
-                            return {
-                                productVariantId: id,
-                                minQuantity: row.minQuantity,
-                                type: row.type,
-                                ...(row.type === 'FIXED_PRICE' ? { price: value } : { percentage: value }),
-                                ...(changed
-                                    ? removeReadonlyAndLocalizedCustomFields(
-                                          { customFields: row.customFields },
-                                          customFields,
-                                      )
-                                    : {}),
-                            };
-                        },
-                    );
                     if (target.kind === 'variant') {
-                        const entry = remove ? before.get(priceKey(group[0]))! : group[0];
-                        const price = {
-                            currencyCode: list.currencyCode,
-                            price: amount(entry)!,
-                            delete: remove,
-                            customFields: inputs[0].customFields,
-                        };
-                        await api.mutate(
-                            updateProductVariantDocument,
-                            { input: { id, prices: [price] } },
-                            headers,
-                        );
-                    } else if (remove) {
-                        const result = await api.mutate(
-                            deletePriceListEntriesDocument,
-                            {
-                                priceListId: list.id,
-                                ids: group.map(row => row.id!),
-                            },
-                            headers,
-                        );
-                        if (result.deletePriceListEntries.result !== 'DELETED') {
-                            throw new Error(
-                                result.deletePriceListEntries.message ?? t`Failed to delete the price`,
-                            );
-                        }
-                    } else {
-                        const result = await api.mutate(
-                            upsertPriceListEntriesDocument,
-                            { priceListId: list.id, entries: inputs },
-                            headers,
-                        );
-                        if (result.upsertPriceListEntries.length !== group.length) {
-                            throw new Error(t`The server did not confirm every price.`);
-                        }
-                        result.upsertPriceListEntries.forEach((entry, index) => {
-                            saved.set(priceKey(group[index]), { ...group[index], id: entry.id });
+                        const prices = group.map(row => {
+                            const entry = row.remove ? before.get(priceKey(row))! : row;
+                            return {
+                                currencyCode: row.list.currencyCode,
+                                price: amount(entry)!,
+                                delete: !!row.remove,
+                                customFields: entryInput(row).customFields,
+                            };
                         });
-                    }
-                    for (const row of group) {
-                        if (remove) {
-                            saved.delete(priceKey(row));
-                        } else if (target.kind === 'variant') {
-                            saved.set(priceKey(row), row);
+                        await api.mutate(updateProductVariantDocument, { input: { id, prices } }, headers);
+                        for (const row of group) {
+                            if (row.remove) saved.delete(priceKey(row));
+                            else saved.set(priceKey(row), row);
                         }
+                        continue;
                     }
-                    void queryClient.invalidateQueries({ queryKey: priceListEntriesQueryKey(list.id) });
+                    // The server saves all of these or none, and takes at most MAX_ENTRY_CHANGES.
+                    if (group.length > MAX_ENTRY_CHANGES) {
+                        const max = MAX_ENTRY_CHANGES;
+                        const count = group.length;
+                        throw new Error(
+                            t`Update can save at most ${max} prices at once, and you changed ${count}. Undo some changes, save, then make them again.`,
+                        );
+                    }
+                    const upserts = group.filter(row => !row.remove);
+                    const removals = group.filter(row => row.remove);
+                    const expected = (row: PriceRow) => expectation(before.get(priceKey(row))?.read);
+                    // Typed here, as in the Market price editor: the mutation's types are not
+                    // inferred from the literal.
+                    const input: VariablesOf<typeof savePriceListEntryChangesDocument>['input'] = {
+                        upserts: upserts.map(row => ({
+                            priceListId: row.list.id,
+                            entry: entryInput(row),
+                            expected: expected(row),
+                        })),
+                        removals: removals.map(row => ({
+                            priceListId: row.list.id,
+                            productVariantId: id,
+                            minQuantity: row.minQuantity,
+                            expected: expected(row),
+                        })),
+                    };
+                    const { savePriceListEntryChanges: result } = await api.mutate(
+                        savePriceListEntryChangesDocument,
+                        { input },
+                        headers,
+                    );
+                    if (!result.saved) {
+                        // Nothing was saved. Name the problem of each failed price, and keep the
+                        // others as drafts too.
+                        for (const row of group) {
+                            errors.set(priceKey(row), t`Another price in this save failed.`);
+                        }
+                        for (const failure of result.failures) {
+                            const row = (failure.kind === 'UPSERT' ? upserts : removals)[failure.index];
+                            if (row) errors.set(priceKey(row), failure.message);
+                        }
+                        stale ||= result.failures.some(isStaleFailure);
+                        continue;
+                    }
+                    if (result.entries.length !== upserts.length) {
+                        throw new Error(t`The server did not confirm every price.`);
+                    }
+                    result.entries.forEach((entry, index) => {
+                        saved.set(priceKey(upserts[index]), {
+                            ...upserts[index],
+                            id: entry.id,
+                            read: readOf(entry),
+                        });
+                    });
+                    for (const row of removals) {
+                        saved.delete(priceKey(row));
+                    }
+                    for (const listId of new Set(group.map(row => row.list.id))) {
+                        void queryClient.invalidateQueries({ queryKey: priceListEntriesQueryKey(listId) });
+                    }
                 } catch (error) {
                     for (const row of group) {
                         errors.set(
@@ -284,15 +324,43 @@ export function useVariantPriceEditor(
                     }
                 }
             }
-            // Only confirmed writes move the baseline. Restore failed drafts over that
-            // baseline so Cancel and a second Update cannot undo or repeat a saved price.
-            original.current = [...saved.values()];
+            let baseline = [...saved.values()];
+            let unsaved = changes.filter(row => errors.has(priceKey(row)));
+            // A price someone else changed since it was read fails again on every retry. Read the
+            // prices again and put the drafts over what is stored now, so Update retries against it.
+            const refetched = stale ? await context.entries.refetch() : undefined;
+            if (refetched?.isSuccess) {
+                baseline = toRows(refetched.data);
+                const stored = new Map(baseline.map(row => [priceKey(row), row]));
+                unsaved = unsaved.flatMap(draft => {
+                    const key = priceKey(draft);
+                    const now = stored.get(key);
+                    const next = rebaseDraft(draft, before.get(key), now);
+                    if (!next || deepEqual(next, now)) {
+                        errors.delete(key);
+                        return [];
+                    }
+                    if (!deepEqual(before.get(key)?.read, now?.read)) {
+                        const stored = now && describe(now);
+                        errors.set(
+                            key,
+                            stored
+                                ? t`Someone else set it to ${stored} while you were editing. Update saves your change.`
+                                : t`Someone else removed it while you were editing. Update saves your change.`,
+                        );
+                    }
+                    return [next];
+                });
+            }
+            // The baseline is what is stored: the confirmed writes, or the prices read again.
+            // Restore failed drafts over it so Cancel and a second Update cannot undo or repeat a
+            // saved price.
+            original.current = baseline;
             form.reset({ rows: original.current });
             setFailed(errors);
             if (!errors.size) setRevision(value => value + 1);
             if (errors.size) {
-                const unsaved = changes.filter(row => errors.has(priceKey(row)));
-                const drafts = new Map(saved);
+                const drafts = new Map(baseline.map(row => [priceKey(row), row]));
                 for (const row of unsaved) drafts.set(priceKey(row), row);
                 form.reset({ rows: [...drafts.values()] }, { keepDefaultValues: true });
                 toast.error(
