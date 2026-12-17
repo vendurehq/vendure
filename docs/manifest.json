@@ -2372,7 +2372,7 @@
                   "title": "DefaultJobQueuePlugin",
                   "slug": "default-job-queue-plugin",
                   "file": "docs/reference/typescript-api/job-queue/default-job-queue-plugin.mdx",
-                  "lastModified": "2026-10-28T09:48:06+01:00"
+                  "lastModified": "2026-12-17T12:35:16Z"
                 },
                 {
                   "title": "InMemoryJobBufferStorageStrategy",
@@ -2432,19 +2432,19 @@
                   "title": "PgNotifyJobQueueStrategy",
                   "slug": "pg-notify-job-queue-strategy",
                   "file": "docs/reference/typescript-api/job-queue/pg-notify-job-queue-strategy.mdx",
-                  "lastModified": "2026-10-28T09:48:06+01:00"
+                  "lastModified": "2026-12-17T12:35:16Z"
                 },
                 {
                   "title": "PgNotifyJobQueueStrategyConfig",
                   "slug": "pg-notify-job-queue-strategy-config",
                   "file": "docs/reference/typescript-api/job-queue/pg-notify-job-queue-strategy-config.mdx",
-                  "lastModified": "2026-10-28T09:48:06+01:00"
+                  "lastModified": "2026-12-17T12:35:16Z"
                 },
                 {
                   "title": "PgNotifyListenerConnection",
                   "slug": "pg-notify-listener-connection",
                   "file": "docs/reference/typescript-api/job-queue/pg-notify-listener-connection.mdx",
-                  "lastModified": "2026-10-28T09:48:06+01:00"
+                  "lastModified": "2026-12-17T12:35:16Z"
                 },
                 {
                   "title": "PollingJobQueueStrategy",
