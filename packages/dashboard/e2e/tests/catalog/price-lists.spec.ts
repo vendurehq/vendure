@@ -3,7 +3,7 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
-import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -328,6 +328,39 @@ test.describe('price lists', () => {
         await page.reload();
         await expect(price).toHaveValue('1300.00');
         await expect(discount).toHaveValue('20');
+    });
+
+    // OSS-2005 — a new list's owner is picked on its page, not taken from the sidebar
+    test('picks the owner of a new list in All Stores', async ({ page }) => {
+        await startInAllStores(page);
+        await page.goto('/price-lists/new');
+        await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+        const ownerKind = page.getByRole('combobox', { name: 'Owner' });
+        // A list can be shared, so All Stores gives a shared list
+        await expect(ownerKind).toHaveValue('GLOBAL');
+        await expect(page.getByTestId('price-list-owner')).toHaveText('Shared');
+
+        await ownerKind.selectOption('STORE');
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
+        await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
+        // The currencies are those of the Markets of the Store picked
+        const currency = page.getByLabel('Currency', { exact: true });
+        await expect
+            .poll(async () =>
+                (
+                    await currency
+                        .locator('option')
+                        .evaluateAll(options => options.map(o => (o as HTMLOptionElement).value))
+                )
+                    .filter(Boolean)
+                    .sort(),
+            )
+            .toEqual(['EUR', 'USD']);
+        await saveScreenshot(page, 'oss-2005-3b-price-list-owner-store');
     });
 });
 
