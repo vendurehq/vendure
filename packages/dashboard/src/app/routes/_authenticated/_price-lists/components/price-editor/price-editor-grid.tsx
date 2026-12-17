@@ -1,14 +1,15 @@
-import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useCallback, useLayoutEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 
 import { ENTRIES_PER_VARIANT, type PriceEditorVariant } from '../../hooks/use-price-editor-data.js';
 import type { usePriceAudiences, VariantPriceList } from '../../hooks/use-variant-price-lists.js';
+import { afterCommit, gridCommand, type GridPosition } from '../../utils/grid-navigation.js';
 import type { ColumnReach, PriceCell } from '../../utils/price-editor-cells.js';
+import type { Draft, EntryType } from '../../utils/price-editor-drafts.js';
 
+import { DraftCellView, PriceCellInput, type CommitKey } from './price-cell.js';
 import { PriceColumnHeader } from './price-column-header.js';
 
 /** A list in the editor with its reach, and the cell of each variant on the page. */
@@ -16,93 +17,6 @@ export interface PriceColumn {
     list: VariantPriceList;
     reach: ColumnReach;
     cells: Map<string, PriceCell>;
-}
-
-/** The cell the status line describes. */
-export interface FocusedCell {
-    variant: PriceEditorVariant;
-    column: PriceColumn;
-    cell: PriceCell;
-}
-
-/**
- * The value of a cell: a price, a discount, the first quantity tier, what buyers get without an
- * entry, or why none applies.
- */
-export function PriceCellView({ cell, list }: Readonly<{ cell: PriceCell; list: VariantPriceList }>) {
-    const { t } = useLingui();
-    const { formatCurrency } = useLocalFormat();
-    switch (cell.kind) {
-        case 'price':
-            return <span className="tabular-nums">{formatCurrency(cell.amount, list.currencyCode)}</span>;
-        case 'percentage': {
-            const value = cell.percentage;
-            return <span className="tabular-nums">{t`${value}% off`}</span>;
-        }
-        case 'tiered': {
-            const { entry } = cell;
-            const value = entry.percentage;
-            const minQuantity = entry.minQuantity;
-            return (
-                <span className="flex flex-col">
-                    <span className="tabular-nums">
-                        {entry.type === 'PERCENTAGE_DISCOUNT'
-                            ? t`${value}% off`
-                            : formatCurrency(entry.price ?? 0, list.currencyCode)}
-                    </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">{t`From ${minQuantity}`}</span>
-                </span>
-            );
-        }
-        case 'inherited': {
-            const listName = cell.from.name;
-            return (
-                <span className="flex flex-col text-muted-foreground">
-                    <span className="tabular-nums">{formatCurrency(cell.amount, list.currencyCode)}</span>
-                    <span className="truncate text-xs">{t`from ${listName}`}</span>
-                </span>
-            );
-        }
-        case 'listWide': {
-            const percentage = Math.abs(cell.percentage);
-            return (
-                <span className="text-muted-foreground">
-                    {cell.percentage < 0
-                        ? t`${percentage}% markup list-wide`
-                        : t`${percentage}% off list-wide`}
-                </span>
-            );
-        }
-        case 'missing':
-            return (
-                <StatusBadge appearance="icon" tone="warning">
-                    <Trans>Missing</Trans>
-                </StatusBadge>
-            );
-        case 'notSet':
-            return (
-                <span className="text-muted-foreground">
-                    <Trans>Not set</Trans>
-                </span>
-            );
-        case 'notListed':
-            return (
-                <span className="text-muted-foreground">
-                    <Trans>Not listed</Trans>
-                </span>
-            );
-        case 'overflow':
-            return <span className="text-muted-foreground">—</span>;
-        case 'loading':
-            return (
-                <>
-                    <Skeleton className="ms-auto h-4 w-16" />
-                    <span className="sr-only">
-                        <Trans>Loading</Trans>
-                    </span>
-                </>
-            );
-    }
 }
 
 /**
@@ -165,59 +79,104 @@ function hiddenHeads(container: HTMLElement) {
     });
 }
 
+/** What the grid and the cards need to edit a cell. The editor builds it from the drafts. */
+export interface CellEditing {
+    draft: (variant: PriceEditorVariant, column: PriceColumn) => Draft | undefined;
+    /** Why the cell can't be saved: the save's failure, or why its value is not a price. */
+    problem: (variant: PriceEditorVariant, column: PriceColumn) => string | undefined;
+    editable: (variant: PriceEditorVariant, column: PriceColumn) => boolean;
+    /** The value an edit starts with, and the type that a value without `%` keeps. */
+    value: (variant: PriceEditorVariant, column: PriceColumn) => { text: string; type: EntryType };
+    /** Whether the cell has a stored entry that a removal would drop. */
+    removable: (variant: PriceEditorVariant, column: PriceColumn) => boolean;
+    commit: (variant: PriceEditorVariant, column: PriceColumn, text: string) => void;
+    remove: (variant: PriceEditorVariant, column: PriceColumn) => void;
+    undo: () => void;
+    redo: () => void;
+    turnPage: (step: -1 | 1) => void;
+}
+
 /**
  * The desktop grid: one row per variant, one column per list. The variant column stays in place
  * while the lists scroll under it. The cells form an ARIA grid with one tab stop: the arrow keys
- * move between them, and the status line under the grid describes the focused one.
+ * move between them, Enter or a digit edits one, and the status line under the grid describes
+ * the focused one.
  */
 export function PriceEditorGrid({
     variants,
     columns,
     audiences,
     tableRef,
+    editing,
     onFocusCell,
 }: Readonly<{
     variants: PriceEditorVariant[];
     columns: PriceColumn[];
     audiences: ReturnType<typeof usePriceAudiences>;
     tableRef: RefObject<HTMLTableElement | null>;
-    onFocusCell: (focused: FocusedCell | undefined) => void;
+    editing: CellEditing;
+    onFocusCell: (focused: { variantId: string; listId: string }) => void;
 }>) {
     const { t } = useLingui();
-    const [active, setActive] = useState({ row: 0, column: 0 });
+    const [active, setActive] = useState<GridPosition>({ row: 0, column: 0 });
+    const [edit, setEdit] = useState<GridPosition & { initial: string }>();
     // A page with fewer rows or columns keeps the tab stop inside the grid.
     const row = Math.min(active.row, Math.max(variants.length - 1, 0));
     const column = Math.min(active.column, Math.max(columns.length - 1, 0));
+    const size = { rows: variants.length, columns: columns.length };
 
-    const focus = (next: { row: number; column: number }) => {
+    const focus = (next: GridPosition) => {
         setActive(next);
         tableRef.current?.querySelector<HTMLElement>(`[data-cell="${next.row}:${next.column}"]`)?.focus();
     };
 
     const onKeyDown = (event: KeyboardEvent<HTMLTableSectionElement>) => {
-        const lastRow = variants.length - 1;
-        const lastColumn = columns.length - 1;
-        const control = event.ctrlKey || event.metaKey;
-        const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
-        const moves: Record<string, () => { row: number; column: number }> = {
-            ArrowUp: () => ({ row: Math.max(row - 1, 0), column }),
-            ArrowDown: () => ({ row: Math.min(row + 1, lastRow), column }),
-            ArrowLeft: () => ({
-                row,
-                column: rtl ? Math.min(column + 1, lastColumn) : Math.max(column - 1, 0),
-            }),
-            ArrowRight: () => ({
-                row,
-                column: rtl ? Math.max(column - 1, 0) : Math.min(column + 1, lastColumn),
-            }),
-            Home: () => ({ row: control ? 0 : row, column: 0 }),
-            End: () => ({ row: control ? lastRow : row, column: lastColumn }),
-        };
-        const move = moves[event.key];
-        if (move) {
-            event.preventDefault();
-            focus(move());
+        if (edit || event.target instanceof HTMLInputElement) {
+            return;
         }
+        const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
+        const command = gridCommand(event, { row, column }, size, rtl);
+        const variant = variants[row];
+        const priceColumn = columns[column];
+        if (!command || !variant || !priceColumn) {
+            return;
+        }
+        event.preventDefault();
+        switch (command.kind) {
+            case 'move':
+                return focus(command.to);
+            case 'undo':
+                return editing.undo();
+            case 'redo':
+                return editing.redo();
+            case 'page':
+                return editing.turnPage(command.step);
+            case 'remove':
+                return editing.editable(variant, priceColumn) && editing.remove(variant, priceColumn);
+            case 'edit':
+            case 'type':
+                if (editing.editable(variant, priceColumn)) {
+                    const initial =
+                        command.kind === 'type' ? command.text : editing.value(variant, priceColumn).text;
+                    setEdit({ row, column, initial });
+                }
+        }
+    };
+
+    const commit = (variant: PriceEditorVariant, priceColumn: PriceColumn, text: string, key: CommitKey) => {
+        if (!edit) {
+            return;
+        }
+        editing.commit(variant, priceColumn, text);
+        setEdit(undefined);
+        if (key === 'blur') {
+            return;
+        }
+        const next =
+            key === 'Enter' || key === 'Tab' || key === 'ShiftTab'
+                ? afterCommit(key === 'Enter' ? 'Enter' : 'Tab', key === 'ShiftTab', edit, size)
+                : undefined;
+        focus(next ?? edit);
     };
 
     return (
@@ -228,7 +187,6 @@ export function PriceEditorGrid({
             aria-label={t`Prices`}
             aria-rowcount={variants.length + 1}
             aria-colcount={columns.length + 1}
-            aria-readonly
             className="table-fixed"
         >
             <TableHeader>
@@ -256,22 +214,64 @@ export function PriceEditorGrid({
                         {columns.map((priceColumn, columnIndex) => {
                             const cell = priceColumn.cells.get(variant.id);
                             const current = rowIndex === row && columnIndex === column;
+                            const draft = editing.draft(variant, priceColumn);
+                            const problem = editing.problem(variant, priceColumn);
+                            const editable = editing.editable(variant, priceColumn);
+                            const editingThis = edit?.row === rowIndex && edit.column === columnIndex;
+                            const variantName = variant.name;
+                            const listName = priceColumn.list.name;
                             return (
                                 <TableCell
                                     key={priceColumn.list.id}
                                     role="gridcell"
                                     data-cell={`${rowIndex}:${columnIndex}`}
                                     data-cell-kind={cell?.kind}
-                                    tabIndex={current ? 0 : -1}
-                                    className="text-end outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                                    onFocus={() => {
+                                    data-draft={draft?.change.kind}
+                                    aria-readonly={!editable}
+                                    aria-invalid={!!problem || undefined}
+                                    tabIndex={current && !editingThis ? 0 : -1}
+                                    className={
+                                        'text-end outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring' +
+                                        (draft ? ' border-s-2 border-s-primary' : '') +
+                                        (problem ? ' outline-1 -outline-offset-1 outline-destructive' : '') +
+                                        (editingThis ? ' py-1' : '')
+                                    }
+                                    onFocus={event => {
+                                        if (event.target !== event.currentTarget) {
+                                            return;
+                                        }
                                         setActive({ row: rowIndex, column: columnIndex });
-                                        if (cell) {
-                                            onFocusCell({ variant, column: priceColumn, cell });
+                                        onFocusCell({ variantId: variant.id, listId: priceColumn.list.id });
+                                    }}
+                                    onDoubleClick={() => {
+                                        if (editable && !editingThis) {
+                                            const initial = editing.value(variant, priceColumn).text;
+                                            setEdit({ row: rowIndex, column: columnIndex, initial });
                                         }
                                     }}
                                 >
-                                    {cell && <PriceCellView cell={cell} list={priceColumn.list} />}
+                                    {editingThis ? (
+                                        <PriceCellInput
+                                            initial={edit.initial}
+                                            type={editing.value(variant, priceColumn).type}
+                                            list={priceColumn.list}
+                                            label={t`Price of ${variantName} in ${listName}`}
+                                            onCommit={(text, key) => commit(variant, priceColumn, text, key)}
+                                            onCancel={() => {
+                                                setEdit(undefined);
+                                                focus(edit);
+                                            }}
+                                        />
+                                    ) : (
+                                        cell && (
+                                            <DraftCellView
+                                                cell={cell}
+                                                list={priceColumn.list}
+                                                draft={draft}
+                                                invalid={!!problem}
+                                            />
+                                        )
+                                    )}
                                 </TableCell>
                             );
                         })}
