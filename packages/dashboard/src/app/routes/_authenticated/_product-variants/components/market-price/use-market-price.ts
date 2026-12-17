@@ -380,7 +380,7 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
         destinations,
         hidden,
         preview,
-        previewStale: amount !== debouncedAmount,
+        previewStale: mode === 'set' && amount !== debouncedAmount,
         conflicts,
         listsIncomplete,
         lists,
@@ -392,7 +392,8 @@ export function useMarketPrice(editor: VariantPriceEditor, open: boolean) {
             !!known &&
             !foreign &&
             !!change(amount) &&
-            amount === debouncedAmount &&
+            // A price is saved once the preview shows it. A removal does not use the amount.
+            (mode === 'remove' || amount === debouncedAmount) &&
             !saving &&
             (!!known.list || canCreate),
         save,
