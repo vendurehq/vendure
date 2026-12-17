@@ -906,6 +906,163 @@ test.describe('the Store which sells the products of the list', () => {
         }
     });
 
+    // OSS-2005 — the links of the product page stay in its Store, and "Manage variants" saves there
+    test('manages the variants of a product in the Store of its page', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = Date.now();
+            const storeCode = `sold-in-manage-${suffix}`;
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Carafe ${suffix}`;
+            const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                await page.goto(`/products/${productId}?store=${storeId}`);
+                const label = page.getByTestId('page-store-label');
+                await expect(label).toContainText(storeCode, { timeout: 15_000 });
+                await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+                await saveScreenshot(page, 'oss-2005-9-product-page-store-label');
+                await expect(page.getByRole('link', { name: 'Edit prices' })).toHaveAttribute(
+                    'href',
+                    new RegExp(`[?&]store=${storeId}\\b`),
+                );
+
+                await page.getByRole('link', { name: 'Manage variants' }).click();
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}/variants\\?(.*&)?store=${storeId}\\b`),
+                );
+                await expect(label).toContainText(storeCode);
+                const deleteButton = page.getByTestId('variant-delete-btn');
+                await expect(deleteButton).toHaveCount(1, { timeout: 15_000 });
+                await saveScreenshot(page, 'oss-2005-9-manage-variants-store-label');
+
+                await deleteButton.click();
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('DeleteProductVariant'),
+                    ),
+                    page.getByRole('button', { name: 'Continue' }).click(),
+                ]);
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                expect((await response.json()).errors).toBeUndefined();
+                await expect(deleteButton).toHaveCount(0);
+
+                // The breadcrumb leads back to the product in the same Store
+                await page
+                    .getByRole('navigation', { name: 'breadcrumb' })
+                    .getByRole('link', { name: productName })
+                    .click();
+                await expect(page).toHaveURL(
+                    new RegExp(`/products/${productId}\\?(.*&)?store=${storeId}\\b`),
+                );
+            });
+
+            const { product } = await fixtures.gql(
+                `query ($id: ID!) { product(id: $id) { variantList { totalItems } } }`,
+                { id: productId },
+                storeCode,
+            );
+            expect(product.variantList.totalItems).toBe(0);
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    // OSS-2005 — a bulk action reads and saves the rows in the Store which the list shows
+    test('edits the facet values of a product in the Store picked', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        let facetId: string | undefined;
+        const suffix = Date.now();
+        const storeCode = `sold-in-facets-${suffix}`;
+        try {
+            const storeId = await fixtures.createStore(storeCode);
+            const defaultStoreId = await fixtures.defaultStoreId();
+            const productName = `Sold In Pitcher ${suffix}`;
+            const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
+            const { createFacet } = await fixtures.gql(
+                `mutation ($input: CreateFacetInput!) { createFacet(input: $input) { id values { id } } }`,
+                {
+                    input: {
+                        code: `sold-in-${suffix}`,
+                        isPrivate: false,
+                        translations: [{ languageCode: 'en', name: `Glaze ${suffix}` }],
+                        values: [
+                            {
+                                code: `sold-in-matt-${suffix}`,
+                                translations: [{ languageCode: 'en', name: `Matt ${suffix}` }],
+                            },
+                        ],
+                    },
+                },
+                storeCode,
+            );
+            facetId = createFacet.id;
+            await fixtures.gql(
+                `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
+                { input: { id: productId, facetValueIds: [createFacet.values[0].id] } },
+                storeCode,
+            );
+
+            await withOwnSession(browser, async page => {
+                await startInStore(page, defaultStoreId);
+                const lp = new BaseListPage(page, {
+                    path: `/products?store=${storeId}`,
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().filter({ hasText: productName }).getByRole('checkbox').click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
+                await page.getByRole('menuitem', { name: 'Edit facet values' }).click();
+
+                const dialog = page.getByRole('dialog', { name: 'Edit facet values' });
+                // The Dashboard's Store has no such product, so only the list's Store can read it
+                await expect(dialog.getByRole('cell', { name: productName })).toBeVisible({
+                    timeout: 15_000,
+                });
+                await dialog
+                    .getByRole('button', { name: `Remove Matt ${suffix} from Glaze ${suffix}` })
+                    .click();
+                const [response] = await Promise.all([
+                    page.waitForResponse(
+                        response =>
+                            response.url().includes('/admin-api') &&
+                            (response.request().postData() ?? '').includes('UpdateProducts'),
+                    ),
+                    dialog.getByRole('button', { name: 'Update' }).click(),
+                ]);
+                expect(response.request().headers()['vendure-store']).toBe(storeId);
+                expect((await response.json()).errors).toBeUndefined();
+                await expect(dialog).toBeHidden();
+            });
+
+            const { product } = await fixtures.gql(
+                `query ($id: ID!) { product(id: $id) { facetValues { id } } }`,
+                { id: productId },
+                storeCode,
+            );
+            expect(product.facetValues).toEqual([]);
+        } finally {
+            if (facetId) {
+                await fixtures.gql(
+                    `mutation ($id: ID!) { deleteFacet(id: $id, force: true) { result } }`,
+                    { id: facetId },
+                    storeCode,
+                );
+            }
+            await fixtures.cleanUp();
+        }
+    });
+
     // OSS-2005 — "Edit prices" opens the price editor in the Store whose products the list shows
     test('opens the price editor in the Store picked', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);

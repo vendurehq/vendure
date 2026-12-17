@@ -51,8 +51,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { StoreSearchScope } from '../../../common/store-search-scope.js';
-import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+import { ScopeStorePicker } from '../../../common/scope-store-picker.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import {
+    getLocationStoreScope,
+    getLocationStoreSearch,
+    storeSearchRouteOptions,
+} from '../../../common/store-search.js';
 import { useVariantPricesSettled } from '../_price-lists/hooks/use-variant-price-lists.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
@@ -115,7 +120,7 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
         },
         pendingSkeleton,
     },
-    // The Store of a link from a list of another Store, such as the variant list's "Sold in" picker
+    // The Store of the page's picker, or of a link from a list of another Store
     ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
@@ -124,7 +129,7 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
             addCustomFields(productVariantDetailDocument, {
                 includeNestedFragments: ['ProductVariantPrice'],
             }),
-        breadcrumb(isNew, entity) {
+        breadcrumb(isNew, entity, location) {
             // A new variant has no parent entity yet, so fall back to the variants list.
             if (isNew) {
                 return [
@@ -136,7 +141,11 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
             // entry point (?from=product or the standalone variants list).
             return [
                 { path: '/products', label: <Trans>Products</Trans> },
-                { path: `/products/${entity?.product.id}`, label: entity?.product.name ?? '' },
+                {
+                    path: `/products/${entity?.product.id}`,
+                    label: entity?.product.name ?? '',
+                    search: getLocationStoreSearch(location),
+                },
                 entity?.name,
             ];
         },
@@ -144,7 +153,11 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
-/** The variant page reads and saves the variant in the Store of its `store` search param. */
+/**
+ * The variant page runs in the Store of its `store` search param, which its Store picker sets: the
+ * prices, stock, Store listings and availability are that Store's. Without one, the page works in
+ * the Dashboard's scope.
+ */
 function ProductVariantDetailRoute() {
     return (
         <StoreSearchScope>
@@ -157,6 +170,7 @@ type PriceInput = NonNullable<VariablesOf<typeof updateProductVariantDocument>['
 
 function ProductVariantDetailPage() {
     const { id } = Route.useParams();
+    const { store } = Route.useSearch();
     // The price editor is in the Price and tax card, and its height depends on the prices.
     // Keep the skeleton until they load, so the cards below do not move when they arrive.
     // Once drawn, the page stays: a later reload of the prices shows in the editor.
@@ -168,7 +182,8 @@ function ProductVariantDetailPage() {
     if (!pricesSettled && drawn !== id) {
         return <DetailPageSkeleton layout={pendingSkeleton} />;
     }
-    return <ProductVariantForm key={id} />;
+    // Another Store is another form: its prices, stock and drafts
+    return <ProductVariantForm key={`${id}:${store ?? ''}`} />;
 }
 
 function ProductVariantForm() {
@@ -185,6 +200,7 @@ function ProductVariantForm() {
     const canCreateOptions = hasPermissions(['CreateProduct', 'CreateCatalog']);
     const scopedApi = useScopedApi();
     const localQueryKey = useLocalScope()?.queryKey;
+    const storeSearch = useLocalStoreSearch();
 
     const { data: stockLocationsData } = useQuery({
         queryKey: ['stockLocations', localQueryKey],
@@ -273,7 +289,12 @@ function ProductVariantForm() {
             setSavedRevision(revision => revision + 1);
             resetForm();
             if (creatingNewEntity) {
-                navigate({ to: `../${(data as any)?.[0]?.id}`, from: Route.id });
+                navigate({
+                    to: `../${(data as any)?.[0]?.id}`,
+                    from: Route.id,
+                    // The new variant opens in the Store it was created in
+                    search: storeSearch ?? {},
+                });
             }
         },
         onError: err => {
@@ -715,6 +736,9 @@ function ProductVariantForm() {
                 {creatingNewEntity ? <Trans>New product variant</Trans> : (entity?.name ?? '')}
             </PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-picker">
+                    <ScopeStorePicker />
+                </ActionBarItem>
                 <ActionBarItem
                     itemId="save-button"
                     requiresPermission={
@@ -787,6 +811,7 @@ function ProductVariantForm() {
                             )}
                             <Link
                                 to={`/products/${entity.product.id}/variants`}
+                                search={storeSearch ?? {}}
                                 className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
                             >
                                 <Settings2 className="h-3.5 w-3.5" />
