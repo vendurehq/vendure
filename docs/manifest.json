@@ -4808,7 +4808,7 @@
                   "title": "StoreReadinessService",
                   "slug": "store-readiness-service",
                   "file": "docs/reference/typescript-api/services/store-readiness-service.mdx",
-                  "lastModified": "2026-12-12T23:46:50+01:00"
+                  "lastModified": "2026-12-17T01:21:41Z"
                 },
                 {
                   "title": "StoreService",
@@ -5932,7 +5932,7 @@
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/admin/input-types.mdx",
-                  "lastModified": "2026-12-17T00:05:58Z"
+                  "lastModified": "2026-12-17T01:21:41Z"
                 },
                 {
                   "title": "Mutations",
@@ -5944,13 +5944,13 @@
                   "title": "Queries",
                   "slug": "queries",
                   "file": "docs/reference/graphql-api/admin/queries.mdx",
-                  "lastModified": "2026-12-17T00:05:58Z"
+                  "lastModified": "2026-12-17T01:21:41Z"
                 },
                 {
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-17T00:05:58Z"
+                  "lastModified": "2026-12-17T01:21:41Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6117,7 +6117,7 @@
                   "title": "PurchasableStatus",
                   "slug": "purchasable-status",
                   "file": "docs/reference/dashboard/components/purchasable-status.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-17T01:21:41Z"
                 },
                 {
                   "title": "ScopeSwitcher",
