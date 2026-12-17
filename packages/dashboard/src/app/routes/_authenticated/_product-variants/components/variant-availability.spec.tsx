@@ -304,6 +304,30 @@ describe('VariantAvailability', () => {
         expect(row('availability-row-europe-france').dataset.outcome).toBe('purchasable');
     });
 
+    // NGL-1: a sales channel past the loaded page may sell into the Market
+    it('does not claim that no sales channel sells into a Market when it loaded only some', async () => {
+        const answer = query.getMockImplementation()!;
+        query.mockImplementation((document: unknown, variables: Record<string, any>) => {
+            if (document === variantAvailabilityStoreDocument && variables.id === 'eu') {
+                const eu = details.eu as { salesChannels: Record<string, unknown> };
+                return Promise.resolve({
+                    store: { ...eu, salesChannels: { ...eu.salesChannels, totalItems: 60 } },
+                });
+            }
+            return answer(document, variables);
+        });
+        await render();
+        await waitFor(() => expect(row('availability-row-europe-uk')).toBeTruthy());
+        expect(row('availability-row-europe-uk').dataset.outcome).toBe('unknown');
+        expect(row('availability-row-europe-uk').textContent).not.toContain('No sales channel');
+        expect(link('availability-row-europe-uk', 'Open the Store').getAttribute('href')).toBe(
+            '/stores/eu?variantId=v1',
+        );
+        expect(row('availability-more-europe').textContent).toBe(
+            'Checked 1 of 60 sales channels. Open the Store to see the rest.',
+        );
+    });
+
     it('shows no answer of another variant while it checks a new one', async () => {
         await render();
         await waitFor(() => expect(row('availability-row-europe-france')).toBeTruthy());

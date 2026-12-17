@@ -17,10 +17,12 @@ import { LockKeyhole, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { useVariantAvailability, type StoreAvailability } from './use-variant-availability.js';
-import type {
-    AvailabilityOutcome,
-    AvailabilityRow,
-    AvailabilityStore,
+import {
+    hasMoreMarkets,
+    hasMoreSalesChannels,
+    type AvailabilityOutcome,
+    type AvailabilityRow,
+    type AvailabilityStore,
 } from './variant-availability-model.js';
 
 /** The ids of the cards on the variant page that fix a reason here. */
@@ -233,28 +235,42 @@ function NotListed({
     );
 }
 
+/** Says which part of the Store the check did not load: its Markets, its sales channels or both. */
 function MorePages({ store, variantId }: Readonly<{ store: AvailabilityStore; variantId: string }>) {
-    const { markets, salesChannels } = store;
-    if (
-        markets.totalItems <= markets.items.length &&
-        salesChannels.totalItems <= salesChannels.items.length
-    ) {
+    const moreMarkets = hasMoreMarkets(store);
+    const moreSalesChannels = hasMoreSalesChannels(store);
+    if (!moreMarkets && !moreSalesChannels) {
         return null;
     }
-    const shownMarkets = markets.items.length;
-    const totalMarkets = markets.totalItems;
+    const shownMarkets = store.markets.items.length;
+    const totalMarkets = store.markets.totalItems;
+    const shownSalesChannels = store.salesChannels.items.length;
+    const totalSalesChannels = store.salesChannels.totalItems;
     return (
-        <ListRow>
+        <ListRow data-testid={`availability-more-${store.code}`}>
             <ListRowContent>
-                <p className="text-sm text-muted-foreground">
-                    <Trans>
-                        Checked {shownMarkets} of {totalMarkets} Markets.{' '}
-                        <TextLink render={<StoreLink storeId={store.id} variantId={variantId} />}>
-                            Open the Store
-                        </TextLink>{' '}
-                        to see the rest.
-                    </Trans>
-                </p>
+                {moreMarkets && (
+                    <p className="text-sm text-muted-foreground">
+                        <Trans>
+                            Checked {shownMarkets} of {totalMarkets} Markets.{' '}
+                            <TextLink render={<StoreLink storeId={store.id} variantId={variantId} />}>
+                                Open the Store
+                            </TextLink>{' '}
+                            to see the rest.
+                        </Trans>
+                    </p>
+                )}
+                {moreSalesChannels && (
+                    <p className="text-sm text-muted-foreground">
+                        <Trans>
+                            Checked {shownSalesChannels} of {totalSalesChannels} sales channels.{' '}
+                            <TextLink render={<StoreLink storeId={store.id} variantId={variantId} />}>
+                                Open the Store
+                            </TextLink>{' '}
+                            to see the rest.
+                        </Trans>
+                    </p>
+                )}
             </ListRowContent>
         </ListRow>
     );
@@ -340,6 +356,16 @@ function Explanation({
             case 'purchasable':
                 return null;
             case 'unknown':
+                if (outcome.cause === 'sales-channels-not-loaded') {
+                    return (
+                        <Trans>
+                            <TextLink render={<StoreLink storeId={store.id} variantId={variantId} />}>
+                                Open the Store
+                            </TextLink>{' '}
+                            to check which sales channels allow this Market and which use it by default.
+                        </Trans>
+                    );
+                }
                 return <Trans>The configured price calculation could not be checked.</Trans>;
             case 'paused':
                 return (

@@ -3511,6 +3511,7 @@ msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} 표시됨. 제거하려면 Backspace를 한 번 더 누르세요."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
 msgstr "<0>스토어를 열어</0> 이 마켓을 허용하는 판매 채널과 이를 기본값으로 사용하는 판매 채널을 확인하세요."
 
@@ -4806,6 +4807,10 @@ msgstr "데이터 보기"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete View"
 msgstr "뷰 삭제"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+msgstr "판매 채널 {totalSalesChannels}개 중 {shownSalesChannels}개를 확인했습니다. 나머지를 보려면 <0>스토어를 여세요</0>."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"

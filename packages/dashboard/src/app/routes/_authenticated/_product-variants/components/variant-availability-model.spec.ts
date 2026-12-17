@@ -92,6 +92,16 @@ describe('availabilityRows', () => {
         ]);
     });
 
+    // NGL-1: a sales channel past the loaded page may sell into the Market, so "no sales channel" would be false
+    it('does not know whether a Market sells when the Store has sales channels it did not load', () => {
+        const eu = store({ salesChannels: { items: [channel('web', ['fr'], true)], totalItems: 60 } });
+        const rows = availabilityRows(eu, [result('fr', 'web', priced)]);
+        expect(rows.map(row => [row.market?.code, row.outcome])).toEqual([
+            ['fr', { kind: 'purchasable' }],
+            ['ch', { kind: 'unknown', cause: 'sales-channels-not-loaded' }],
+        ]);
+    });
+
     it('splits a Market whose sales channels disagree, one row for each channel that lacks it', () => {
         const eu = store({
             markets: { items: [market('fr')], totalItems: 1 },

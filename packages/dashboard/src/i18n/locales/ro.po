@@ -3475,6 +3475,7 @@ msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} marcat. Apăsați din nou Backspace pentru a-l elimina."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
 msgstr "<0>Deschideți magazinul</0> pentru a vedea ce canale de vânzare permit această piață și care o folosesc implicit."
 
@@ -4767,6 +4768,10 @@ msgstr "Vizualizează datele"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete View"
 msgstr "Șterge vizualizarea"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+msgstr "Au fost verificate {shownSalesChannels} din {totalSalesChannels} canale de vânzare. <0>Deschideți magazinul</0> pentru a vedea restul."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"

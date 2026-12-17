@@ -54,11 +54,13 @@ export interface PreviewResult {
  * What the row says. `purchasable` and `unknown` come straight from the preview, as does every
  * server reason. `paused` is the server's NOT_LISTED in a Store whose listing of the variant is
  * paused, so the fix is to resume it. The others are about the Store's setup: no sales channel
- * sells into the Market, or the Store has no Market the administrator can read.
+ * sells into the Market, or the Store has no Market the administrator can read. A Market that no
+ * loaded sales channel sells into is `unknown` with the cause `sales-channels-not-loaded` when
+ * the Store has more sales channels than were loaded, since one of those may sell into it.
  */
 export type AvailabilityOutcome =
     | { kind: 'purchasable' }
-    | { kind: 'unknown' }
+    | { kind: 'unknown'; cause?: 'sales-channels-not-loaded' }
     | { kind: 'paused' }
     | { kind: 'reason'; reason: NotPurchasableReason }
     | { kind: 'no-sales-channel' }
@@ -121,7 +123,10 @@ export function availabilityRows(store: AvailabilityStore, results: PreviewResul
     for (const market of store.markets.items) {
         const channels = channelsFor(store, market);
         if (!channels.length) {
-            rows.push({ key: `${market.id}:none`, market, channels, outcome: { kind: 'no-sales-channel' } });
+            const outcome: AvailabilityOutcome = hasMoreSalesChannels(store)
+                ? { kind: 'unknown', cause: 'sales-channels-not-loaded' }
+                : { kind: 'no-sales-channel' };
+            rows.push({ key: `${market.id}:none`, market, channels, outcome });
             continue;
         }
         const groups = new Map<string, AvailabilityRow>();
@@ -158,6 +163,16 @@ function toOutcome(store: AvailabilityStore, result: PreviewResult | undefined):
         return { kind: 'paused' };
     }
     return { kind: 'reason', reason: current.reason };
+}
+
+/** The Store has more Markets than one page loads, so the check covers only some of them. */
+export function hasMoreMarkets(store: AvailabilityStore) {
+    return store.markets.totalItems > store.markets.items.length;
+}
+
+/** The Store has more sales channels than one page loads, so the check covers only some of them. */
+export function hasMoreSalesChannels(store: AvailabilityStore) {
+    return store.salesChannels.totalItems > store.salesChannels.items.length;
 }
 
 // The default sales channel first, then the others by code.

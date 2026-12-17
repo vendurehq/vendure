@@ -3517,6 +3517,7 @@ msgid "{label} marked. Press Backspace again to remove it."
 msgstr "已标记 {label}。再次按 Backspace 键将其移除。"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
 msgstr "<0>打开店铺</0>，查看哪些销售渠道允许此市场，以及哪些渠道将其用作默认市场。"
 
@@ -4822,6 +4823,10 @@ msgstr "查看数据"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete View"
 msgstr "删除视图"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+msgstr "已检查 {totalSalesChannels} 个销售渠道中的 {shownSalesChannels} 个。<0>打开店铺</0>查看其余销售渠道。"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"

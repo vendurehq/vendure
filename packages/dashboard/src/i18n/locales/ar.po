@@ -3517,6 +3517,7 @@ msgid "{label} marked. Press Backspace again to remove it."
 msgstr "تم تمييز {label}. اضغط على مفتاح المسح للخلف مرة أخرى لإزالته."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
 msgstr "<0>افتح المتجر</0> للتحقق من قنوات البيع التي تسمح بهذا السوق وتلك التي تستخدمه افتراضيًا."
 
@@ -4822,6 +4823,10 @@ msgstr "عرض البيانات"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete View"
 msgstr "حذف العرض"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+msgstr "تم التحقق من {shownSalesChannels} من {totalSalesChannels} قنوات بيع. <0>افتح المتجر</0> لعرض البقية."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"

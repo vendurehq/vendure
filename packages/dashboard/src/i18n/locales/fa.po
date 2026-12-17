@@ -3517,6 +3517,7 @@ msgid "{label} marked. Press Backspace again to remove it."
 msgstr "{label} علامت‌گذاری شد. برای حذف، دوباره Backspace را فشار دهید."
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
 msgid "<0>Open the Store</0> to check which sales channels allow this Market and which use it by default."
 msgstr "<0>فروشگاه را باز کنید</0> تا ببینید کدام کانال‌های فروش این بازار را مجاز می‌کنند و کدام‌ها از آن به‌عنوان پیش‌فرض استفاده می‌کنند."
 
@@ -4822,6 +4823,10 @@ msgstr "مشاهده داده‌ها"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete View"
 msgstr "حذف نما"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-availability.tsx
+msgid "Checked {shownSalesChannels} of {totalSalesChannels} sales channels. <0>Open the Store</0> to see the rest."
+msgstr "{shownSalesChannels} از {totalSalesChannels} کانال فروش بررسی شد. <0>فروشگاه را باز کنید</0> تا بقیه را ببینید."
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Tax country outside the default zone"
