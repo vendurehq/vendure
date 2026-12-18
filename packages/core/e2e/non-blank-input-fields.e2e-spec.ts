@@ -1,9 +1,9 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { createTestEnvironment } from '../../testing/lib/create-test-environment';
 
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -158,43 +158,20 @@ describe('@nonBlank input fields', () => {
             ),
         );
 
-        it('rejects updateChannel with an empty token', async () => {
-            const { createChannel } = await adminClient.query(gql`
-                mutation {
-                    createChannel(
-                        input: {
-                            code: "channel-5080"
-                            token: "token-5080"
-                            defaultLanguageCode: en
-                            defaultCurrencyCode: USD
-                            pricesIncludeTax: false
-                            defaultShippingZoneId: "T_1"
-                            defaultTaxZoneId: "T_1"
-                        }
-                    ) {
-                        ... on Channel {
-                            id
-                        }
-                    }
-                }
-            `);
-            await assertThrowsWithMessage(
+        it(
+            'rejects updateStore with an empty token',
+            assertThrowsWithMessage(
                 () =>
-                    adminClient.query(
-                        gql`
-                            mutation ($id: ID!) {
-                                updateChannel(input: { id: $id, token: "" }) {
-                                    ... on Channel {
-                                        id
-                                    }
-                                }
+                    adminClient.query(gql`
+                        mutation {
+                            updateStore(input: { id: "T_1", token: "" }) {
+                                id
                             }
-                        `,
-                        { id: createChannel.id },
-                    ),
+                        }
+                    `),
                 'The "token" field cannot be blank',
-            )();
-        });
+            ),
+        );
 
         it(
             'rejects createAdministrator with an empty lastName',
@@ -219,7 +196,7 @@ describe('@nonBlank input fields', () => {
             ),
         );
 
-        it('rejects setCustomerForOrder with an empty lastName on the Shop API', async () => {
+        it('rejects setCustomerForOrder with an empty firstName on the Shop API', async () => {
             await shopClient.asAnonymousUser();
             await shopClient.query(gql`
                 mutation {
@@ -236,8 +213,8 @@ describe('@nonBlank input fields', () => {
                         mutation {
                             setCustomerForOrder(
                                 input: {
-                                    firstName: "Blank"
-                                    lastName: ""
+                                    firstName: " "
+                                    lastName: "Blank"
                                     emailAddress: "shop-5080@test.com"
                                 }
                             ) {
@@ -247,8 +224,31 @@ describe('@nonBlank input fields', () => {
                             }
                         }
                     `),
-                'The "lastName" field cannot be blank',
+                'The "firstName" field cannot be blank',
             )();
+        });
+
+        // Storefronts with a single "full name" field send an empty lastName, and a billing or
+        // pickup address may have no street, so these fields are not marked with @nonBlank.
+        it('accepts an empty lastName and an empty streetLine1 at checkout', async () => {
+            const { setCustomerForOrder } = await shopClient.query(gql`
+                mutation {
+                    setCustomerForOrder(
+                        input: { firstName: "Full Name", lastName: "", emailAddress: "shop-5080@test.com" }
+                    ) {
+                        __typename
+                    }
+                }
+            `);
+            expect(setCustomerForOrder.__typename).toBe('Order');
+            const { setOrderBillingAddress } = await shopClient.query(gql`
+                mutation {
+                    setOrderBillingAddress(input: { streetLine1: "", countryCode: "AT" }) {
+                        __typename
+                    }
+                }
+            `);
+            expect(setOrderBillingAddress.__typename).toBe('Order');
         });
 
         it('accepts an empty description, which is not marked with @nonBlank', async () => {

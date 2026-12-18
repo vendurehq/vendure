@@ -219,7 +219,7 @@ input SearchResultSortParameter {
 input CreateCustomerInput {
     title: String
     firstName: String! @nonBlank
-    lastName: String! @nonBlank
+    lastName: String!
     phoneNumber: String
     emailAddress: String! @nonBlank
 }
@@ -234,7 +234,7 @@ If an invalid code is passed, the mutation will fail.
 input CreateAddressInput {
     fullName: String
     company: String
-    streetLine1: String! @nonBlank
+    streetLine1: String!
     streetLine2: String
     city: String
     province: String
@@ -256,7 +256,7 @@ input UpdateAddressInput {
     id: ID!
     fullName: String
     company: String
-    streetLine1: String @nonBlank
+    streetLine1: String
     streetLine2: String
     city: String
     province: String
