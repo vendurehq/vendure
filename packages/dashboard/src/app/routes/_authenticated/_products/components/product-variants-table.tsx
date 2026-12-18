@@ -1,5 +1,6 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import {
     PaginatedListDataTable,
     PaginatedListRefresherRegisterFn,
@@ -10,13 +11,17 @@ import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 
+import { ScopeStorePicker } from '../../../../common/scope-store-picker.js';
+import { useLocalStoreSearch } from '../../../../common/store-search-scope.js';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
+    EditProductVariantPricesBulkAction,
     ListProductVariantsInStoreBulkAction,
     PauseProductVariantsInStoreBulkAction,
     ResumeProductVariantsInStoreBulkAction,
@@ -38,12 +43,30 @@ const disabledColumn = { meta: { disabled: true } };
 // Wide enough for the whole prompt; at the default text column width it is cut on both sides
 const promptColumnMeta = { width: '10rem' };
 
-export function ProductVariantsTable({
+export function ProductVariantsTable(props: Readonly<ProductVariantsTableProps>) {
+    // The Store whose variants, prices and stock the table shows: the page's scope until the
+    // table's "Sold in" picker or a "Pick a Store" prompt picks one. The page can stay mounted when
+    // the product changes, and a Store picked for one product is not the next product's.
+    const [picked, setPicked] = useState<{ productId: string; scope: DashboardScope }>();
+    const scope = picked?.productId === props.productId ? picked.scope : undefined;
+    // The key gives each product its own component state: the selection, the page, the sorting, the
+    // filters and the rows shown while a query loads.
+    return (
+        <LocalScopeProvider
+            scope={scope}
+            onScopeChange={next => setPicked({ productId: props.productId, scope: next })}
+        >
+            <VariantsOfProductTable key={props.productId} {...props} />
+        </LocalScopeProvider>
+    );
+}
+
+function VariantsOfProductTable({
     productId,
     registerRefresher,
     title,
     actions,
-}: ProductVariantsTableProps) {
+}: Readonly<ProductVariantsTableProps>) {
     const { pageId } = usePage();
     const { setTableSettings } = useUserSettings();
     const { formatCurrencyName } = useLocalFormat();
@@ -51,6 +74,8 @@ export function ProductVariantsTable({
     const { scope, store } = useScope();
     // Prices and stock exist per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    // A variant of the table's Store opens in that Store, which can read it
+    const storeSearch = useLocalStoreSearch();
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([]);
@@ -59,13 +84,20 @@ export function ProductVariantsTable({
     return (
         <PaginatedListDataTable
             title={title}
-            actions={actions}
+            actions={
+                <>
+                    <ScopeStorePicker label={<Trans>Sold in</Trans>} />
+                    {actions}
+                </>
+            }
             registerRefresher={registerRefresher}
             listQuery={productVariantListDocument}
             transformVariables={variables => ({
                 ...variables,
                 productId,
             })}
+            // The default query key does not include productId, so without it all products share one cache entry
+            transformQueryKey={queryKey => [...queryKey, productId]}
             defaultVisibility={{
                 featuredAsset: true,
                 name: true,
@@ -93,6 +125,10 @@ export function ProductVariantsTable({
                         order: 130,
                     },
                     {
+                        component: EditProductVariantPricesBulkAction,
+                        order: 200,
+                    },
+                    {
                         component: AssignFacetValuesToProductVariantsBulkAction,
                         order: 300,
                     },
@@ -106,10 +142,13 @@ export function ProductVariantsTable({
             customizeColumns={{
                 name: {
                     header: t`Variant name`,
+                    // Truncation can hide the size or other distinguishing option at the end of the name.
                     cell: ({ row: { original } }) => (
                         <DetailPageButton
                             href={`../../product-variants/${original.id}`}
                             label={original.name}
+                            search={storeSearch}
+                            className="inline-block text-balance wrap-anywhere whitespace-normal"
                         />
                     ),
                 },

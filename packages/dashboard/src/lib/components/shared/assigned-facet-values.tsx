@@ -1,5 +1,7 @@
-import { api } from '@/vdb/graphql/api.js';
+import type { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useLingui } from '@lingui/react/macro';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -59,10 +61,10 @@ const RESULT_LIMIT = 50;
  * Searches the facet values whose name, or whose facet's name, contains the search. An empty
  * search returns the first values, so the list has options as soon as it opens.
  */
-async function searchFacetValues(search: string): Promise<FacetValue[]> {
+async function searchFacetValues(client: typeof api, search: string): Promise<FacetValue[]> {
     let facetIds: string[] = [];
     if (search) {
-        const { facets } = await api.query(searchFacetsDocument, {
+        const { facets } = await client.query(searchFacetsDocument, {
             options: { filter: { name: { contains: search } }, take: RESULT_LIMIT },
         });
         facetIds = facets.items.map(facet => facet.id);
@@ -75,7 +77,7 @@ async function searchFacetValues(search: string): Promise<FacetValue[]> {
               ],
           }
         : undefined;
-    const { facetValues } = await api.query(searchFacetValuesDocument, {
+    const { facetValues } = await client.query(searchFacetValuesDocument, {
         options: { filter, sort: { facetId: 'ASC' }, take: RESULT_LIMIT },
     });
     return facetValues.items;
@@ -90,10 +92,13 @@ export function AssignedFacetValues({
     const { t } = useLingui();
     const [search, setSearch] = useState('');
     const debouncedSearch = useDebounce(search.trim(), 200);
+    // The facet values of the page's scope, such as the Store of the product page's link
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
 
     const { data: results, isFetching } = useQuery({
-        queryKey: ['assignedFacetValues', debouncedSearch],
-        queryFn: () => searchFacetValues(debouncedSearch),
+        queryKey: ['assignedFacetValues', debouncedSearch, localQueryKey],
+        queryFn: () => searchFacetValues(scopedApi, debouncedSearch),
         enabled: canUpdate,
         // The previous results stay in the list while a search loads.
         placeholderData: keepPreviousData,

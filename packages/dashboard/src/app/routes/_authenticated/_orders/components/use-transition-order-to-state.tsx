@@ -9,7 +9,7 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
-import { api } from '@/vdb/graphql/api.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ResultOf } from 'gql.tada';
@@ -49,6 +49,7 @@ function getRequestErrorMessage(error: unknown, fallback: string) {
  * @param orderId The order ID
  */
 export function useTransitionOrderToState(orderId: string | undefined) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const [selectStateOpen, setSelectStateOpen] = useState(false);
     const [dialogOptions, setDialogOptions] = useState<
@@ -57,7 +58,7 @@ export function useTransitionOrderToState(orderId: string | undefined) {
     const { data, isLoading, error } = useQuery({
         queryKey: ['orderPreModifyingState', orderId],
         queryFn: async () => {
-            const result = await api.query(orderHistoryDocument, {
+            const result = await scopedApi.query(orderHistoryDocument, {
                 id: orderId!,
                 options: {
                     filter: { type: { eq: 'ORDER_STATE_TRANSITION' } },
@@ -72,7 +73,7 @@ export function useTransitionOrderToState(orderId: string | undefined) {
         enabled: !!orderId,
     });
     const transitionOrderToStateMutation = useMutation({
-        mutationFn: api.mutate(transitionOrderToStateDocument),
+        mutationFn: scopedApi.mutate(transitionOrderToStateDocument),
     });
 
     const transitionToState = async (state: string) => {
@@ -155,11 +156,12 @@ function NextStateForm({
     availableStates,
     initialError,
 }: Readonly<Omit<ManuallySelectNextStateProps, 'open' | 'orderId'> & { orderId: string }>) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const [selectedState, setSelectedState] = useState<string | null>(null);
     const [transitionError, setTransitionError] = useState(initialError);
     const manuallyTransition = useMutation({
-        mutationFn: api.mutate(transitionOrderToStateDocument),
+        mutationFn: scopedApi.mutate(transitionOrderToStateDocument),
         onSuccess: (result: ResultOf<typeof transitionOrderToStateDocument>) => {
             const errorMessage = getTransitionError(result.transitionOrderToState);
             if (errorMessage) {

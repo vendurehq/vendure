@@ -36,6 +36,15 @@ export interface MultiSelectProps<T extends boolean> {
     showSearch?: boolean;
     className?: string;
     /**
+     * The id of the focusable control: the search input, or the trigger of a select without
+     * search. A `<Label htmlFor>` with this id names it.
+     */
+    id?: string;
+    /**
+     * Locks the field: it shows its value, but cannot be focused or changed.
+     */
+    disabled?: boolean;
+    /**
      * @deprecated No effect. A multi-select is one line: the values that do not fit collapse
      * into a "+N" chip.
      */
@@ -44,7 +53,17 @@ export interface MultiSelectProps<T extends boolean> {
 
 export function MultiSelect<T extends boolean>(props: MultiSelectProps<T>) {
     const { t } = useLingui();
-    const { value, onChange, multiple, items, placeholder = t`Select items`, showSearch, className } = props;
+    const {
+        value,
+        onChange,
+        multiple,
+        items,
+        placeholder = t`Select items`,
+        showSearch,
+        className,
+        id,
+        disabled,
+    } = props;
     const emptyText = t`No results found`;
 
     if (multiple) {
@@ -61,6 +80,8 @@ export function MultiSelect<T extends boolean>(props: MultiSelectProps<T>) {
                 placeholder={placeholder}
                 emptyLabel={emptyText}
                 className={className}
+                id={id}
+                disabled={disabled}
             />
         );
     }
@@ -83,8 +104,9 @@ export function MultiSelect<T extends boolean>(props: MultiSelectProps<T>) {
                 }
                 itemToStringLabel={(item: MultiSelectItem) => item.label}
                 isItemEqualToValue={(a: MultiSelectItem, b: MultiSelectItem) => a.value === b.value}
+                disabled={disabled}
             >
-                <ComboboxInput placeholder={placeholder} className={className} />
+                <ComboboxInput id={id} placeholder={placeholder} className={className} disabled={disabled} />
                 <ComboboxContent>
                     <ComboboxEmpty>{emptyText}</ComboboxEmpty>
                     <ComboboxList>
@@ -105,8 +127,9 @@ export function MultiSelect<T extends boolean>(props: MultiSelectProps<T>) {
             value={value as string}
             onValueChange={selected => onChange(selected as T extends true ? string[] : string)}
             items={selectItems}
+            disabled={disabled}
         >
-            <SelectTrigger className={className}>
+            <SelectTrigger id={id} className={className}>
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>

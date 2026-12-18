@@ -2,7 +2,7 @@
 title: "Allow Decorator"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/api/decorators/allow.decorator.ts" sourceLine="51" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/api/decorators/allow.decorator.ts" sourceLine="59" packageName="@vendure/core" />
 
 Attaches metadata to the resolver defining which permissions are required to execute the
 operation, using one or more [Permission](/reference/typescript-api/common/permission#permission) values.
@@ -24,6 +24,14 @@ to give access to certain resources to potentially un-authenticated users. For t
 will always have an anonymous session created if no session is currently in progress.
 
 For more information see [Understanding Permission.Owner](/reference/typescript-api/common/permission/#understanding-permissionowner).
+
+## Unscoped Admin API requests with `Permission.Authenticated`
+On the Admin API, an administrator with Store-scoped or Seller-scoped roles (and no global role)
+may call `@Allow(Permission.Authenticated)` operations without scope headers (`vendure-store` /
+`vendure-seller`), resulting in an unscoped `RequestContext` (`ctx.isUnscoped === true`).
+Handlers decorated with `@Allow(Permission.Authenticated)` must either support unscoped contexts
+(e.g. listing covered Stores or checking per-resource permissions) or explicitly reject
+`ctx.isUnscoped` (for example with `ForbiddenError`).
 
 *Example*
 

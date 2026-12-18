@@ -50,7 +50,7 @@ export class ConfigArgService {
     }
 
     getDefinitions<T extends ConfigDefType>(defType: T): Array<ConfigDefTypeMap[T]> {
-        return this.definitionsByType[defType] as Array<ConfigDefTypeMap[T]>;
+        return this.definitionsByType[defType];
     }
 
     /**

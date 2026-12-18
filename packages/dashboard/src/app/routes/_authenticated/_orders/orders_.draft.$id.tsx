@@ -2,6 +2,7 @@ import { ConfirmationDialog } from '@/vdb/components/shared/confirmation-dialog.
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { CustomerSelector } from '@/vdb/components/shared/customer-selector.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
@@ -15,8 +16,8 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -52,6 +53,7 @@ import {
     unsetShippingAddressForDraftOrderDocument,
 } from './orders.graphql.js';
 import { loadDraftOrder } from './utils/order-detail-loaders.js';
+import { useOrderSearch, validateOrderSearch } from './utils/order-scope.js';
 import {
     DraftCompletionState,
     getDraftCompletionBlocker,
@@ -74,11 +76,24 @@ export const Route = createFileRoute('/_authenticated/_orders/orders_/draft/$id'
             ],
         },
     },
-    loader: ({ context, params }) => loadDraftOrder(context, params),
+    validateSearch: validateOrderSearch,
+    loaderDeps: ({ search }) => ({ store: search.store }),
+    loader: ({ context, params, deps }) => loadDraftOrder(context, params, deps.store),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
 function DraftOrderPage() {
+    const { scope } = Route.useLoaderData();
+    return (
+        <LocalScopeProvider scope={scope}>
+            <DraftOrder />
+        </LocalScopeProvider>
+    );
+}
+
+function DraftOrder() {
+    const scopedApi = useScopedApi();
+    const orderSearch = useOrderSearch();
     const params = Route.useParams();
     const { t } = useLingui();
     const navigate = useNavigate();
@@ -122,7 +137,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: setDraftOrderCustomFields } = useMutation({
-        mutationFn: api.mutate(setDraftOrderCustomFieldsDocument),
+        mutationFn: scopedApi.mutate(setDraftOrderCustomFieldsDocument),
         onSuccess: (result: ResultOf<typeof setDraftOrderCustomFieldsDocument>) => {
             toast.success(t`Order custom fields updated`);
             refreshOrderAndShippingMethods();
@@ -139,7 +154,8 @@ function DraftOrderPage() {
         refetch: refetchShippingMethods,
     } = useQuery({
         queryKey: ['eligibleShippingMethods', entity?.id],
-        queryFn: () => api.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
+        queryFn: () =>
+            scopedApi.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
         enabled: !!entity?.shippingAddress?.streetLine1,
         // The key carries the order id, so the app-wide keepPreviousData default would
         // show one order's shipping methods on another. An explicit undefined is needed
@@ -148,7 +164,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: addItemToDraftOrder } = useMutation({
-        mutationFn: api.mutate(addItemToDraftOrderDocument),
+        mutationFn: scopedApi.mutate(addItemToDraftOrderDocument),
         onSuccess: (result: ResultOf<typeof addItemToDraftOrderDocument>) => {
             const order = result.addItemToDraftOrder;
             switch (order.__typename) {
@@ -169,7 +185,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: adjustDraftOrderLine } = useMutation({
-        mutationFn: api.mutate(adjustDraftOrderLineDocument),
+        mutationFn: scopedApi.mutate(adjustDraftOrderLineDocument),
         onSuccess: (result: ResultOf<typeof adjustDraftOrderLineDocument>) => {
             const order = result.adjustDraftOrderLine;
             switch (order.__typename) {
@@ -188,7 +204,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: adjustDraftOrderLineGroup } = useMutation({
-        mutationFn: api.mutate(adjustDraftOrderLineGroupDocument),
+        mutationFn: scopedApi.mutate(adjustDraftOrderLineGroupDocument),
         onSuccess: (result: ResultOf<typeof adjustDraftOrderLineGroupDocument>) => {
             const order = result.adjustDraftOrderLineGroup;
             switch (order.__typename) {
@@ -207,7 +223,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: removeDraftOrderLine } = useMutation({
-        mutationFn: api.mutate(removeDraftOrderLineDocument),
+        mutationFn: scopedApi.mutate(removeDraftOrderLineDocument),
         onSuccess: (result: ResultOf<typeof removeDraftOrderLineDocument>) => {
             const order = result.removeDraftOrderLine;
             switch (order.__typename) {
@@ -226,7 +242,7 @@ function DraftOrderPage() {
     });
 
     const { mutateAsync: setCustomerForDraftOrder } = useMutation({
-        mutationFn: api.mutate(setCustomerForDraftOrderDocument),
+        mutationFn: scopedApi.mutate(setCustomerForDraftOrderDocument),
         onSuccess: async (result: ResultOf<typeof setCustomerForDraftOrderDocument>) => {
             const order = result.setCustomerForDraftOrder;
             switch (order.__typename) {
@@ -238,7 +254,7 @@ function DraftOrderPage() {
                     // any previously selected address if there is no default
                     let addresses: Array<ResultOf<typeof addressFragment>> = [];
                     if (order.customer) {
-                        const { customer } = await api.query(
+                        const { customer } = await scopedApi.query(
                             addCustomFields(getCustomerAddressesDocument, {
                                 includeNestedFragments: ['Address'],
                             }),
@@ -255,22 +271,22 @@ function DraftOrderPage() {
                     // read"). Await each in turn, then refresh once at the end.
                     try {
                         if (defaultShippingAddress) {
-                            await api.mutate(setShippingAddressForDraftOrderDocument)({
+                            await scopedApi.mutate(setShippingAddressForDraftOrderDocument)({
                                 orderId: order.id,
                                 input: mapToAddressInput(defaultShippingAddress, addressCustomFields),
                             });
                         } else if (entity?.shippingAddress?.streetLine1) {
-                            await api.mutate(unsetShippingAddressForDraftOrderDocument)({
+                            await scopedApi.mutate(unsetShippingAddressForDraftOrderDocument)({
                                 orderId: order.id,
                             });
                         }
                         if (defaultBillingAddress) {
-                            await api.mutate(setBillingAddressForDraftOrderDocument)({
+                            await scopedApi.mutate(setBillingAddressForDraftOrderDocument)({
                                 orderId: order.id,
                                 input: mapToAddressInput(defaultBillingAddress, addressCustomFields),
                             });
                         } else if (entity?.billingAddress?.streetLine1) {
-                            await api.mutate(unsetBillingAddressForDraftOrderDocument)({
+                            await scopedApi.mutate(unsetBillingAddressForDraftOrderDocument)({
                                 orderId: order.id,
                             });
                         }
@@ -293,7 +309,7 @@ function DraftOrderPage() {
     });
 
     const { mutateAsync: setShippingAddressForDraftOrder } = useMutation({
-        mutationFn: api.mutate(setShippingAddressForDraftOrderDocument),
+        mutationFn: scopedApi.mutate(setShippingAddressForDraftOrderDocument),
         onSuccess: (result: ResultOf<typeof setShippingAddressForDraftOrderDocument>) => {
             toast.success(t`Shipping address set for order`);
             refreshOrderAndShippingMethods();
@@ -304,7 +320,7 @@ function DraftOrderPage() {
     });
 
     const { mutateAsync: setBillingAddressForDraftOrder } = useMutation({
-        mutationFn: api.mutate(setBillingAddressForDraftOrderDocument),
+        mutationFn: scopedApi.mutate(setBillingAddressForDraftOrderDocument),
         onSuccess: (result: ResultOf<typeof setBillingAddressForDraftOrderDocument>) => {
             toast.success(t`Billing address set for order`);
             refreshOrderAndShippingMethods();
@@ -315,7 +331,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: unsetShippingAddressForDraftOrder } = useMutation({
-        mutationFn: api.mutate(unsetShippingAddressForDraftOrderDocument),
+        mutationFn: scopedApi.mutate(unsetShippingAddressForDraftOrderDocument),
         onSuccess: (result: ResultOf<typeof unsetShippingAddressForDraftOrderDocument>) => {
             toast.success(t`Shipping address unset for order`);
             refreshOrderAndShippingMethods();
@@ -326,7 +342,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: unsetBillingAddressForDraftOrder } = useMutation({
-        mutationFn: api.mutate(unsetBillingAddressForDraftOrderDocument),
+        mutationFn: scopedApi.mutate(unsetBillingAddressForDraftOrderDocument),
         onSuccess: (result: ResultOf<typeof unsetBillingAddressForDraftOrderDocument>) => {
             toast.success(t`Billing address unset for order`);
             refreshOrderAndShippingMethods();
@@ -337,7 +353,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: setShippingMethodForDraftOrder } = useMutation({
-        mutationFn: api.mutate(setDraftOrderShippingMethodDocument),
+        mutationFn: scopedApi.mutate(setDraftOrderShippingMethodDocument),
         onSuccess: (result: ResultOf<typeof setDraftOrderShippingMethodDocument>) => {
             const order = result.setDraftOrderShippingMethod;
             switch (order.__typename) {
@@ -356,7 +372,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: setCouponCodeForDraftOrder } = useMutation({
-        mutationFn: api.mutate(applyCouponCodeToDraftOrderDocument),
+        mutationFn: scopedApi.mutate(applyCouponCodeToDraftOrderDocument),
         onSuccess: (result: ResultOf<typeof applyCouponCodeToDraftOrderDocument>) => {
             const order = result.applyCouponCodeToDraftOrder;
             switch (order.__typename) {
@@ -375,7 +391,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: removeCouponCodeForDraftOrder } = useMutation({
-        mutationFn: api.mutate(removeCouponCodeFromDraftOrderDocument),
+        mutationFn: scopedApi.mutate(removeCouponCodeFromDraftOrderDocument),
         onSuccess: (result: ResultOf<typeof removeCouponCodeFromDraftOrderDocument>) => {
             toast.success(t`Coupon code removed from order`);
             refreshOrderAndShippingMethods();
@@ -386,7 +402,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: completeDraftOrder } = useMutation({
-        mutationFn: api.mutate(transitionOrderToStateDocument),
+        mutationFn: scopedApi.mutate(transitionOrderToStateDocument),
         onSuccess: async (result: ResultOf<typeof transitionOrderToStateDocument>) => {
             const order = result.transitionOrderToState;
             switch (order?.__typename) {
@@ -394,7 +410,7 @@ function DraftOrderPage() {
                     toast.success(t`Draft order completed`);
                     refreshOrderAndShippingMethods();
                     setTimeout(() => {
-                        navigate({ to: `/orders/$id`, params: { id: order.id } });
+                        navigate({ to: `/orders/$id`, params: { id: order.id }, search: orderSearch });
                     }, 500);
                     break;
                 default:
@@ -408,7 +424,7 @@ function DraftOrderPage() {
     });
 
     const { mutate: deleteDraftOrder } = useMutation({
-        mutationFn: api.mutate(deleteDraftOrderDocument),
+        mutationFn: scopedApi.mutate(deleteDraftOrderDocument),
         onSuccess: (result: ResultOf<typeof deleteDraftOrderDocument>) => {
             if (result.deleteDraftOrder.result === 'DELETED') {
                 toast.success(t`Draft order deleted`);
@@ -574,7 +590,7 @@ function DraftOrderPage() {
                     {entity?.customer?.id ? (
                         <Button
                             variant="outline"
-                            render={<Link to={`/customers/${entity?.customer?.id}`} />}
+                            render={<Link to={`/customers/${entity?.customer?.id}`} search={orderSearch} />}
                             className="mb-4"
                         >
                             <User className="w-4 h-4" />

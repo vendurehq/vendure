@@ -1,5 +1,6 @@
-import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useLingui } from '@lingui/react/macro';
 import { QueryKey, useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -54,6 +55,7 @@ export interface UseCustomerHistoryResult {
     hasNextPage: boolean;
 }
 
+/** The query key of a customer's history in every scope, which invalidates them all. */
 export function customerHistoryQueryKey(customerId: string): QueryKey {
     return ['CustomerHistory', customerId];
 }
@@ -67,6 +69,8 @@ export function useCustomerHistory({
 }): UseCustomerHistoryResult {
     const [isLoading, setIsLoading] = useState(false);
     const { i18n } = useLingui();
+    const scopedApi = useScopedApi();
+    const scopeKey = useLocalScope()?.queryKey;
 
     // Fetch customer history
     const {
@@ -78,7 +82,7 @@ export function useCustomerHistory({
         hasNextPage,
     } = useInfiniteQuery({
         queryFn: ({ pageParam = 0 }) =>
-            api.query(customerHistoryDocument, {
+            scopedApi.query(customerHistoryDocument, {
                 id: customerId,
                 options: {
                     sort: { createdAt: 'DESC' },
@@ -86,7 +90,7 @@ export function useCustomerHistory({
                     take: pageSize,
                 },
             }),
-        queryKey: customerHistoryQueryKey(customerId),
+        queryKey: [...customerHistoryQueryKey(customerId), scopeKey],
         initialPageParam: 0,
         getNextPageParam: (lastPage, pages, lastPageParam) => {
             const totalItems = lastPage.customer?.history?.totalItems ?? 0;
@@ -98,7 +102,7 @@ export function useCustomerHistory({
 
     // Add note mutation
     const { mutate: addNoteMutation } = useMutation({
-        mutationFn: api.mutate(addCustomerNoteDocument),
+        mutationFn: scopedApi.mutate(addCustomerNoteDocument),
         onSuccess: () => {
             toast.success(i18n.t('Note added successfully'));
             void refetch();
@@ -119,7 +123,7 @@ export function useCustomerHistory({
 
     // Update note mutation
     const { mutate: updateNoteMutation } = useMutation({
-        mutationFn: api.mutate(updateCustomerNoteDocument),
+        mutationFn: scopedApi.mutate(updateCustomerNoteDocument),
         onSuccess: () => {
             toast.success(i18n.t('Note updated successfully'));
             void refetch();
@@ -139,7 +143,7 @@ export function useCustomerHistory({
 
     // Delete note mutation
     const { mutate: deleteNoteMutation } = useMutation({
-        mutationFn: api.mutate(deleteCustomerNoteDocument),
+        mutationFn: scopedApi.mutate(deleteCustomerNoteDocument),
         onSuccess: () => {
             toast.success(i18n.t('Note deleted successfully'));
             void refetch();

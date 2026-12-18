@@ -33,7 +33,7 @@ export interface DefaultJobQueueOptions {
      *
      * By default this equals `pollInterval`, so the interval does not change.
      *
-     * @since 3.8.0
+     * @since 3.9.0
      * @default pollInterval
      */
     maxIdlePollInterval?: number | ((queueName: string) => number);
@@ -115,12 +115,17 @@ export interface DefaultJobQueueOptions {
      * Each job added costs one extra database round trip, and Postgres commits
      * transactions which sent a notification one at a time. See {@link PgNotifyJobQueueStrategy}.
      *
+     * Every process which adds jobs needs `useNotify`, usually by sharing one config between
+     * the server and the worker. A process without it adds jobs without a notification, and
+     * the worker can take up to `safetyIntervalMs` (5 minutes by default) to find them. The
+     * same delay applies during a rolling upgrade, while processes without `useNotify` still run.
+     *
      * If `dbConnectionOptions` points at a connection pooler in transaction mode, such as
      * PgBouncer, pass an object with `listenerConnection` set to the direct database host.
      * See {@link PgNotifyJobQueueStrategyConfig}.
      *
      * @default false
-     * @since 3.8.0
+     * @since 3.9.0
      */
     useNotify?: boolean | Pick<PgNotifyJobQueueStrategyConfig, 'listenerConnection' | 'safetyIntervalMs'>;
     /**

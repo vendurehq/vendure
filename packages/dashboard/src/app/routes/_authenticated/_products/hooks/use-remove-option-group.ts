@@ -1,5 +1,5 @@
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -34,7 +34,9 @@ export function useRemoveOptionGroup(productId: string, options?: UseRemoveOptio
     // page), this also identifies which group's force dialog is open. Per-instance
     // callers (the detail-page badge) only ever see null or their own group id.
     const [inUseGroupId, setInUseGroupId] = useState<string | null>(null);
-    const mutation = useMutation({ mutationFn: api.mutate(removeOptionGroupFromProductDocument) });
+    // The page's scope, such as the Store of the product page's link
+    const scopedApi = useScopedApi();
+    const mutation = useMutation({ mutationFn: scopedApi.mutate(removeOptionGroupFromProductDocument) });
 
     const removeOptionGroupAsync = (optionGroupId: string, force = false): Promise<RemoveOptionGroupResult> =>
         mutation

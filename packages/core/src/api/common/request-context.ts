@@ -17,7 +17,12 @@ import {
     TRANSACTION_MANAGER_KEY,
 } from '../../common/constants';
 import { InternalServerError } from '../../common/error/errors';
-import { holdsAllPermissions, holdsAnyPermission, PermissionTarget } from '../../common/permission-coverage';
+import {
+    holdsAllPermissions,
+    holdsAnyPermission,
+    holdsPermissionInAnyScope,
+    PermissionTarget,
+} from '../../common/permission-coverage';
 import { PermissionDefinition } from '../../common/permission-definition';
 import { idsAreEqual } from '../../common/utils';
 import { getConfig } from '../../config/config-helpers';
@@ -609,6 +614,11 @@ export class RequestContext {
      * context every assignment, a global one too, counts only with the permissions which apply to a
      * Seller: the kind of context decides.
      *
+     * On the Admin API, when no explicit `target` is passed and the context is unscoped (not global,
+     * with no Store and no Seller — such as a headerless request from a multi-Store or multi-Seller
+     * administrator), `Permission.Authenticated` is satisfied if the user holds it in any scope.
+     * Explicit targets (e.g. `'global'`) and scoped contexts always check only that target.
+     *
      * This method uses OR logic - it checks if the user has ANY of the given permissions,
      * not ALL of them. For AND logic, use {@link userHasAllPermissions}.
      *
@@ -633,6 +643,12 @@ export class RequestContext {
         if (!user) {
             return false;
         }
+        if (
+            this.isUnscopedAdminAuthenticatedCheck(permissions, target) &&
+            holdsPermissionInAnyScope(user, Permission.Authenticated)
+        ) {
+            return true;
+        }
         return holdsAnyPermission(
             user,
             permissions,
@@ -646,8 +662,9 @@ export class RequestContext {
      * @description
      * Returns `true` if there is an active Session & User associated with this request,
      * and that User has **all** of the specified permissions for the given target. The target and
-     * the rules are those of {@link userHasPermissions}. Each permission may be held through a
-     * different role assignment which covers the target.
+     * the rules are those of {@link userHasPermissions}, including the unscoped Admin API handling
+     * of `Permission.Authenticated` when no explicit `target` is passed. Each permission may be
+     * held through a different role assignment which covers the target.
      *
      * This method uses AND logic - it checks if the user has EVERY one of the given permissions.
      * For OR logic (any permission), use {@link userHasPermissions}.
@@ -672,6 +689,22 @@ export class RequestContext {
         if (!user) {
             return false;
         }
+        if (this.isUnscopedAdminAuthenticatedCheck(permissions, target)) {
+            if (!holdsPermissionInAnyScope(user, Permission.Authenticated)) {
+                return false;
+            }
+            const remaining = permissions.filter(p => p !== Permission.Authenticated);
+            if (!remaining.length) {
+                return true;
+            }
+            return holdsAllPermissions(
+                user,
+                remaining,
+                this.permissionTarget,
+                getCustomPermissions(),
+                this.permissionScopeOfContext,
+            );
+        }
         return holdsAllPermissions(
             user,
             permissions,
@@ -679,6 +712,19 @@ export class RequestContext {
             getCustomPermissions(),
             this.permissionScopeOfContext,
         );
+    }
+
+    /**
+     * @description
+     * Returns `true` when this context has no active scope: it is not global, has no Store,
+     * and is not a Seller context. On the Admin API this occurs when a multi-Store or
+     * multi-Seller administrator without a global role omits scope headers (`vendure-store` /
+     * `vendure-seller`).
+     *
+     * @since 4.0.0
+     */
+    get isUnscoped(): boolean {
+        return !this._isGlobal && this._store == null && !this.isSellerContext;
     }
 
     /**
@@ -710,6 +756,15 @@ export class RequestContext {
      */
     private get permissionScopeOfContext(): 'seller' | undefined {
         return this.isSellerContext ? 'seller' : undefined;
+    }
+
+    private isUnscopedAdminAuthenticatedCheck(permissions: Permission[], target: unknown): boolean {
+        return (
+            target == null &&
+            this._apiType === 'admin' &&
+            this.isUnscoped &&
+            permissions.includes(Permission.Authenticated)
+        );
     }
 
     private toPermissionTarget(target: PermissionTarget | ID | undefined): PermissionTarget {

@@ -4,7 +4,7 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores, startInStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Stores replace the old Channel pages (phase 10, P10-2). A new Store gets its default Market and
@@ -25,6 +25,7 @@ test.describe('Stores', () => {
         entityName: 'store',
         entityNamePlural: 'stores',
         listPath: '/stores',
+        listUrl: '/stores?list=true',
         listTitle: 'Stores',
         newButtonLabel: 'New Store',
         newPageTitle: 'New store',
@@ -78,6 +79,38 @@ test.describe('Store settings', () => {
         await lp.search(storeCode);
         await expect(lp.getRows().filter({ hasText: storeCode })).toHaveCount(1);
         await saveScreenshot(page, 'a4-stores-list');
+    });
+
+    // OSS-1999 — the server refuses Store.defaultSalesChannel without ReadSettings or
+    // ReadSalesChannel in the Store, and that error would fail the whole Store list
+    test('should list stores for a store reader without sales channel access', async ({ browser }) => {
+        const email = await fixtures.createAdministratorWithRole(
+            `e2e-store-reader-${Date.now()}`,
+            ['ReadStore'],
+            { kind: 'STORE', storeId },
+        );
+        const { page, close } = await fixtures.signIn(browser, email);
+        try {
+            const listResponse = page.waitForResponse(
+                response =>
+                    response.url().includes('/admin-api') &&
+                    (response.request().postData() ?? '').includes('query StoreList'),
+            );
+            // The explicit list: /stores opens a sole Store
+            const lp = new BaseListPage(page, {
+                path: '/stores?list=true',
+                title: 'Stores',
+                newButtonLabel: 'New Store',
+            });
+            await lp.goto();
+            const response = await listResponse;
+            expect(response.request().postData()).not.toContain('defaultSalesChannel');
+            expect((await response.json()).errors).toBeUndefined();
+            await lp.expectLoaded();
+            await expect(lp.getRows().filter({ hasText: storeCode })).toHaveCount(1);
+        } finally {
+            await close();
+        }
     });
 
     test('should show the default market and the sales channel of the store', async ({ page }) => {
@@ -191,6 +224,102 @@ test.describe('Store settings', () => {
     test('should hide store color controls without DashboardPlugin', async ({ page }) => {
         await openStore(page);
         await expect(page.getByText('Appearance')).toHaveCount(0);
+    });
+});
+
+// OSS-2005 — the Store page reads the Markets and sales channels of the Store it shows, also while
+// the Dashboard works in another Store, and opens them in that Store
+test.describe('Store settings with the Dashboard on another Store', () => {
+    const storeCode = `e2e-store-other-${Date.now()}`;
+    let fixtures: ScopeFixtures;
+    let storeId: string;
+    let defaultStoreId: string;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        defaultStoreId = await fixtures.defaultStoreId();
+        storeId = await fixtures.createStore(storeCode);
+    });
+
+    test.afterAll(async () => {
+        await fixtures?.cleanUp();
+    });
+
+    test("should show and open the store's markets and sales channels", async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInStore(page, defaultStoreId);
+            await detailPage(page).gotoExisting(storeId);
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+            await expect(page.getByTestId('scope-switcher')).toContainText('default-store');
+            const markets = page.getByTestId('store-markets');
+            await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
+            await expect(
+                page.getByTestId('store-sales-channels').getByRole('link', { name: storeCode }),
+            ).toBeVisible();
+            // The price lists page works in the Dashboard's Store
+            await expect(markets.getByRole('link', { name: 'Price lists' })).toHaveCount(0);
+
+            // The price check checks the Store of the page
+            const check = page.waitForRequest(
+                request =>
+                    request.url().includes('/admin-api') &&
+                    (request.postData() ?? '').includes('storeReadiness'),
+            );
+            await markets.getByRole('button', { name: 'Check for missing prices' }).click();
+            expect((await check).postDataJSON().variables.storeIds).toEqual([storeId]);
+            await markets.scrollIntoViewIfNeeded();
+            await saveScreenshot(page, 'oss-2005-7-store-in-other-store');
+
+            await markets.getByRole('link', { name: storeCode }).click();
+            await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?storeId=${storeId}$`));
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+        });
+    });
+
+    // An administrator of two Stores, without a global role assignment, works in each of them
+    test("should open the other store's markets for an administrator of both stores", async ({ browser }) => {
+        const permissions = ['ReadStore', 'ReadSettings', 'ReadMarket', 'CreateSettings', 'CreateMarket'];
+        const roleId = await fixtures.createRole({
+            code: `two-store-settings-${Date.now()}`,
+            description: 'Two Store settings',
+            permissions,
+        });
+        const name = `two-store-admin-${Date.now()}`;
+        await fixtures.createAdministrator(name, [
+            { roleId, scope: { kind: 'STORE', storeId: defaultStoreId } },
+            { roleId, scope: { kind: 'STORE', storeId } },
+        ]);
+        const { page, close } = await fixtures.signIn(browser, `${name}@test.com`);
+        try {
+            await startInStore(page, defaultStoreId);
+            const marketsRequest = page.waitForRequest(
+                request =>
+                    request.url().includes('/admin-api') &&
+                    (request.postData() ?? '').includes('StoreSettingsMarkets'),
+            );
+            await detailPage(page).gotoExisting(storeId);
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+            expect((await marketsRequest).headers()['vendure-store']).toBe(storeId);
+            const markets = page.getByTestId('store-markets');
+            await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
+
+            // The Market page reads the Market in the Store of the page, not in the Dashboard's
+            await markets.getByRole('link', { name: storeCode }).click();
+            await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?storeId=${storeId}$`));
+            await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
+
+            // A new Market is created in the Store of the page, which the page names
+            await page.goBack();
+            await markets.getByRole('link', { name: 'Add market' }).click();
+            await expect(page).toHaveURL(new RegExp(`/markets/new\\?.*storeId=${storeId}`));
+            await expect(page.getByTestId('settings-store-label')).toContainText(storeCode, {
+                timeout: 10_000,
+            });
+            await expect(page.getByTestId('store-picker')).toHaveCount(0);
+            await saveScreenshot(page, 'oss-2005-7-new-market-in-store-of-page');
+        } finally {
+            await close();
+        }
     });
 });
 

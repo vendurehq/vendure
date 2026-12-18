@@ -5,6 +5,7 @@ import {
     OWNER_FILTER_ID,
     ownerFilterCondition,
     SELLER_OWNER_VALUE,
+    storeIdOfOwnerValue,
     storeOwnerValue,
     stripOwnerFilter,
     transformOwnerFilter,
@@ -29,6 +30,19 @@ describe('ownerFilterCondition()', () => {
         expect(ownerFilterCondition('store:')).toBeUndefined();
         expect(ownerFilterCondition('other')).toBeUndefined();
     });
+});
+
+describe('storeIdOfOwnerValue()', () => {
+    it('is the Store of a value for one Store', () => {
+        expect(storeIdOfOwnerValue(storeOwnerValue('2'))).toBe('2');
+    });
+
+    it.each([[GLOBAL_OWNER_VALUE], [SELLER_OWNER_VALUE], ['store:'], [2], [undefined]])(
+        'is undefined for %o',
+        value => {
+            expect(storeIdOfOwnerValue(value)).toBeUndefined();
+        },
+    );
 });
 
 describe('transformOwnerFilter()', () => {

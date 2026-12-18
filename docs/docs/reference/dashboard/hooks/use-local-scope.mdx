@@ -1,0 +1,73 @@
+---
+title: "UseLocalScope"
+generated: true
+---
+## useLocalScope
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-local-scope.ts" sourceLine="28" packageName="@vendure/dashboard" since="4.0.0" />
+
+Returns the scope of the page, which a [LocalScopeProvider](/reference/dashboard/components/local-scope-provider#localscopeprovider) sets, or undefined outside
+one, where the page works in the Dashboard's scope. Pass its `requestHeaders` to a request the
+page sends itself, and add its `queryKey` to the query's key.
+
+*Example*
+
+```tsx
+const localScope = useLocalScope();
+
+const { data } = useQuery({
+    queryKey: ['stockLevels', variantId, localScope?.queryKey],
+    queryFn: () => api.query(stockLevelsDocument, { variantId }, localScope?.requestHeaders),
+});
+```
+
+```ts title="Signature"
+function useLocalScope(): LocalScopeContextValue | undefined
+```
+## LocalScopeContextValue
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/local-scope-provider.tsx" sourceLine="28" packageName="@vendure/dashboard" since="4.0.0" />
+
+The scope a page works in, as [useLocalScope](/reference/dashboard/hooks/use-local-scope#uselocalscope) returns it inside a
+[LocalScopeProvider](/reference/dashboard/components/local-scope-provider#localscopeprovider).
+
+```ts title="Signature"
+interface LocalScopeContextValue {
+    scope: DashboardScope;
+    isCovered: boolean;
+    requestHeaders: Record<string, string> | undefined;
+    queryKey: string | undefined;
+    error: unknown;
+}
+```
+
+<div className="members-wrapper">
+
+### scope
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a>`}   />
+
+
+### isCovered
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### requestHeaders
+
+<MemberInfo kind="property" type={`Record<string, string> | undefined`}   />
+
+
+### queryKey
+
+<MemberInfo kind="property" type={`string | undefined`}   />
+
+
+### error
+
+<MemberInfo kind="property" type={`unknown`}   />
+
+
+
+
+</div>

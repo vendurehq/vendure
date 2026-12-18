@@ -347,7 +347,7 @@ describe('Stock control', () => {
                 input: {
                     streetLine1: '1 Test Street',
                     countryCode: 'GB',
-                } as CreateAddressInput,
+                },
             });
             await setFirstEligibleShippingMethod();
             await shopClient.query(transitionToStateDocument, {
@@ -360,7 +360,7 @@ describe('Stock control', () => {
                 input: {
                     method: testSuccessfulPaymentMethod.code,
                     metadata: {},
-                } as PaymentInput,
+                },
             });
             orderGuard.assertSuccess(order);
             expect(order).not.toBeNull();
@@ -545,7 +545,7 @@ describe('Stock control', () => {
                 input: {
                     streetLine1: '1 Test Street',
                     countryCode: 'GB',
-                } as CreateAddressInput,
+                },
             });
             await setFirstEligibleShippingMethod();
             await shopClient.query(transitionToStateDocument, {
@@ -555,7 +555,7 @@ describe('Stock control', () => {
                 input: {
                     method: testSuccessfulPaymentMethod.code,
                     metadata: {},
-                } as PaymentInput,
+                },
             });
             orderGuard.assertSuccess(order);
             expect(order).not.toBeNull();
@@ -1191,7 +1191,7 @@ describe('Stock control', () => {
                     input: {
                         streetLine1: '1 Test Street',
                         countryCode: 'GB',
-                    } as CreateAddressInput,
+                    },
                 });
                 await setFirstEligibleShippingMethod();
                 const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
@@ -1288,7 +1288,7 @@ describe('Stock control', () => {
                 input: {
                     streetLine1: '1 Test Street',
                     countryCode: 'GB',
-                } as CreateAddressInput,
+                },
             });
             await setFirstEligibleShippingMethod();
             await shopClient.query(transitionToStateDocument, {
@@ -1298,7 +1298,7 @@ describe('Stock control', () => {
                 input: {
                     method: testSuccessfulPaymentMethod.code,
                     metadata: {},
-                } as PaymentInput,
+                },
             });
             orderGuard.assertSuccess(order);
 

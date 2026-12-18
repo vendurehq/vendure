@@ -56,6 +56,11 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { priceScopeOf } from '../helpers/price-list-resolver/price-scope';
 import { BasePrice, BasePriceService } from '../helpers/price-list/base-price.service';
+import {
+    PreviewTaxUnavailableError,
+    PricePreviewContext,
+    previewOverlayOf,
+} from '../helpers/price-preview/preview-context';
 import { ProductPriceApplicator } from '../helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
@@ -753,6 +758,7 @@ export class ProductVariantService {
             ...input,
         };
         delete inputWithoutPrice.price;
+        delete inputWithoutPrice.copyPricesToListedStores;
         const createdVariant = await this.translatableSaver.create({
             ctx,
             input: inputWithoutPrice,
@@ -850,11 +856,10 @@ export class ProductVariantService {
 
         // The variant is listed wherever its Product is. A Store which lists the Product without a row
         // (its owner Store, or an ALL Store for a global Product) lists the variant without a Listing
-        // too. Any other Store with a row for the Product gets a Listing, with the price of the
-        // context in its base list, and the Product's options. The owner check above has allowed the
-        // variant, so the user needs no permission in those Stores.
-        // The owner Store also gets the price in its base list, and stock levels, so that it can
-        // sell a variant which a global admin added: global lists don't price a Store's Product.
+        // too. Any other Store with a row for the Product gets a Listing and the Product's options.
+        // The owner check above has allowed the variant, so the user needs no permission in those
+        // Stores. For a Store-owned Product, `writeBasePrices` above writes any price supplied
+        // in a global request to the owner Store.
         const { ownerStoreId } = productOwner;
         const productStoreIds = unique([
             ...(await this.channelAssignmentService.getScopeIdsOfRows(ctx, Product, input.productId)),
@@ -867,7 +872,7 @@ export class ProductVariantService {
                     [createdVariant.id],
                     await this.connection.getEntityOrThrow(ctx, Store, storeId),
                     {},
-                    { created: true },
+                    { created: true, skipPriceCopy: input.copyPricesToListedStores === false },
                 );
             }
         }
@@ -1436,6 +1441,65 @@ export class ProductVariantService {
     }
 
     /**
+     * Evaluates one authorized batch. Check listing, assortment and visibility once per variant
+     * before pricing any quantity. In particular, a missing catalog price at one unit does not
+     * preclude a price at the selected tier.
+     *
+     * @internal
+     */
+    async previewOffers(
+        ctx: PricePreviewContext,
+        items: Array<{ variant: ProductVariant; quantity: number }>,
+        buyer: Buyer,
+    ): Promise<Array<{ purchasable: PurchasableStatus; buyerPrice?: BuyerPriceResult } | undefined>> {
+        const { sellerId } = ctx.overlay;
+        const variants = new Map(items.map(({ variant }) => [String(variant.id), variant]));
+        const reasons = new Map<string, NotPurchasableReason>();
+        await Promise.all(
+            [...variants].map(async ([id, variant]) => {
+                const reason = await this.getOfferGateReason(ctx, variant, sellerId);
+                if (reason) {
+                    reasons.set(id, reason);
+                }
+            }),
+        );
+        const eligible = [...variants.values()].filter(v => !reasons.has(String(v.id))).map(v => v.id);
+        if (eligible.length && this.buyerVisibilityService.hasStrategies()) {
+            const visible = await this.buyerVisibilityService.isVisible(ctx, eligible, { buyer });
+            const visibleIds = new Set(visible.map(String));
+            for (const id of eligible) {
+                if (!visibleIds.has(String(id))) {
+                    reasons.set(String(id), 'NOT_VISIBLE_TO_BUYER');
+                }
+            }
+        }
+        return Promise.all(
+            items.map(async ({ variant, quantity }) => {
+                const reason = reasons.get(String(variant.id));
+                if (reason) {
+                    return { purchasable: { isPurchasable: false, reason } };
+                }
+                try {
+                    const { purchasable, buyerPrice } = await this.checkOffer(
+                        ctx,
+                        variant,
+                        sellerId,
+                        buyer,
+                        undefined,
+                        quantity,
+                    );
+                    return { purchasable, buyerPrice };
+                } catch (e) {
+                    if (e instanceof PreviewTaxUnavailableError) {
+                        return undefined;
+                    }
+                    throw e;
+                }
+            }),
+        );
+    }
+
+    /**
      * Whether the buyer can buy an offer of a variant which the Store or Seller offers in the
      * request's Market and SalesChannel, and, if not, the first reason: `PRICE_MISSING` or
      * `NO_BUYER_PRICE` when the strategy gives no buyer price, then `OUT_OF_STOCK`. Used for the
@@ -1448,6 +1512,7 @@ export class ProductVariantService {
         sellerId: ID | null,
         buyer: Buyer,
         orderId: ID | undefined = ctx.session?.activeOrderId,
+        quantity = 1,
     ): Promise<{
         offerVariant: ProductVariant;
         buyerPrice?: BuyerPriceResult;
@@ -1462,7 +1527,7 @@ export class ProductVariantService {
         // StockLevelService.getAvailableStock() reads through its stock level DataLoader, so the
         // variants of the same tick load their stock levels in one query
         const [buyerPrice, saleableStock] = await Promise.all([
-            this.runBuyerPriceStrategy(ctx, variant, { quantity: 1, buyer, sellerId }),
+            this.runBuyerPriceStrategy(ctx, variant, { quantity, buyer, sellerId }),
             this.getSaleableStockLevel(ctx, offerVariant, { sellerId, orderId }),
         ]);
         // A variant with no price at all in the Store is NOT_LISTED (see ChannelEnabledChecker), so
@@ -1472,7 +1537,7 @@ export class ProductVariantService {
             ? offerVariant.listPrice == null
                 ? 'PRICE_MISSING'
                 : 'NO_BUYER_PRICE'
-            : saleableStock <= 0
+            : saleableStock <= 0 || (quantity > 1 && saleableStock < quantity)
               ? 'OUT_OF_STOCK'
               : undefined;
         return {
@@ -1512,6 +1577,30 @@ export class ProductVariantService {
         );
     }
 
+    private async getOfferGateReason(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        sellerId: ID | null,
+    ): Promise<NotPurchasableReason | undefined> {
+        // Without an active Store (for example a Seller-only context), there is no Store to buy in.
+        if (!ctx.store) {
+            return 'NOT_LISTED';
+        }
+        // A Seller's offer is listed by the Seller's own Listing in the Store, whatever the shop's
+        const overlay = previewOverlayOf(ctx);
+        const listed =
+            sellerId == null
+                ? await this.isAvailableInActiveChannel(ctx, variant)
+                : overlay
+                  ? overlay.isSellerOfferListed(variant.id)
+                  : await this.listingService.isSellerOfferListed(ctx, {
+                        productVariantId: variant.id,
+                        storeId: ctx.storeId,
+                        sellerId,
+                    });
+        return listed ? this.channelEnabledChecker.getCatalogGateReason(ctx, variant) : 'NOT_LISTED';
+    }
+
     private async findPurchasableStatus(
         ctx: RequestContext,
         variant: ProductVariant,
@@ -1519,23 +1608,7 @@ export class ProductVariantService {
     ): Promise<PurchasableStatus> {
         const { buyer, explicitBuyer, sellerId, orderId } = options;
         const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
-        // Without an active Store (for example a Seller-only context), there is no Store to buy in.
-        if (!ctx.store) {
-            return notPurchasable('NOT_LISTED');
-        }
-        // A Seller's offer is listed by the Seller's own Listing in the Store, whatever the shop's
-        const listed =
-            sellerId == null
-                ? await this.isAvailableInActiveChannel(ctx, variant)
-                : await this.listingService.isSellerOfferListed(ctx, {
-                      productVariantId: variant.id,
-                      storeId: ctx.storeId,
-                      sellerId,
-                  });
-        if (!listed) {
-            return notPurchasable('NOT_LISTED');
-        }
-        const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
+        const gateReason = await this.getOfferGateReason(ctx, variant, sellerId);
         if (gateReason) {
             return notPurchasable(gateReason);
         }
@@ -1752,6 +1825,9 @@ export class ProductVariantService {
      * Adds the variants to the Store, as {@link ProductVariantService.addVariantsToStore} does,
      * without checking that they are not a Seller's. The caller has already checked that the user
      * may do it.
+     *
+     * When `createSingle()` sets `skipPriceCopy` to `true`, this method returns an empty array.
+     * `create()` loads the variants after all listings are in place.
      */
     private async addVariantsToStoreUnchecked(
         ctx: RequestContext,
@@ -1759,7 +1835,7 @@ export class ProductVariantService {
         store: Store,
         input: { priceFactor?: number | null; enabledInChannel?: boolean | null },
         // The variants are being created: their ListingEvents have `variantCreated` and no status before
-        options: { created?: boolean } = {},
+        options: { created?: boolean; skipPriceCopy?: boolean } = {},
     ): Promise<Array<Translated<ProductVariant>>> {
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const variants = await findInCatalogOfRead(ctx, this.connection, ProductVariant, productVariantIds, {
@@ -1775,29 +1851,26 @@ export class ProductVariantService {
         );
         const assignedVariantIds: ID[] = [];
         const statusChanges = await this.trackListingStatus(ctx, variants, store);
-        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
         const targetStoreId = store.id;
-        // The target Store sells in the currencies of its Markets, each with its tax basis
-        const targetMarkets = await this.marketPerCurrency(ctx, store);
-        // A Store's product has no price in a global context, so its owner's base price is copied
-        const basePrices = await this.basePriceService.getPrices(
-            ctx,
-            variants.map(v => v.id),
-        );
-        // A global context has no Market, so no tax rate: the variants are priced in the target Store
-        const priceCtx =
-            ctx.isGlobal && !ctx.market ? await this.requestContextService.forStore(ctx, targetStoreId) : ctx;
+        const pricing = options.skipPriceCopy ? undefined : await this.preparePriceCopy(ctx, store, variants);
         for (const variant of variants) {
             if (variant.deletedAt) {
                 continue;
             }
-            await this.applyChannelPriceAndTax(variant, priceCtx);
+            if (pricing) {
+                await this.applyChannelPriceAndTax(variant, pricing.priceCtx);
+            }
             await this.channelAssignmentService.assignToStores(ctx, Product, variant.productId, [
                 targetStoreId,
             ]);
             await this.channelAssignmentService.assignToStores(ctx, ProductVariant, variant.id, [
                 targetStoreId,
             ]);
+            assignedVariantIds.push(variant.id);
+            if (!pricing) {
+                continue;
+            }
+            const { basePrices, targetMarkets, priceCtx } = pricing;
             const prices = basePrices.get(String(variant.id)) ?? [];
             for (const [index, market] of targetMarkets.entries()) {
                 // The default Market (first) takes the variant's price in the context, or its first
@@ -1817,7 +1890,6 @@ export class ProductVariantService {
                     );
                 }
             }
-            assignedVariantIds.push(variant.id);
         }
         // Assigning a variant which was removed from a Store that lists it without a row puts it back
         // on sale there (see ChannelAssignmentService.relistInStore). Then one update for all
@@ -1835,13 +1907,31 @@ export class ProductVariantService {
         // usable immediately; otherwise the Store-filtered `stockLevels` field resolves to `[]` in
         // the Store until stock is first adjusted there.
         await this.ensureStockLevelsForStore(ctx, assignedVariantIds, targetStoreId);
-        const result = await this.findByIds(
-            ctx,
-            variants.map(v => v.id),
-        );
+        // Avoid pricing the variant again for a skipped copy. create() loads the batch after all listings.
+        const result = options.skipPriceCopy
+            ? []
+            : await this.findByIds(
+                  ctx,
+                  variants.map(v => v.id),
+              );
         const statusOf = await statusChanges();
         await this.publishListingEvents(ctx, store, variants, statusOf, !!options.created);
         return result;
+    }
+
+    private async preparePriceCopy(ctx: RequestContext, store: Store, variants: ProductVariant[]) {
+        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
+        // The target Store sells in the currencies of its Markets, each with its tax basis
+        const targetMarkets = await this.marketPerCurrency(ctx, store);
+        // A Store's product has no price in a global context, so its owner's base price is copied
+        const basePrices = await this.basePriceService.getPrices(
+            ctx,
+            variants.map(v => v.id),
+        );
+        // A global context has no Market, so no tax rate: the variants are priced in the target Store
+        const priceCtx =
+            ctx.isGlobal && !ctx.market ? await this.requestContextService.forStore(ctx, store.id) : ctx;
+        return { basePrices, targetMarkets, priceCtx };
     }
 
     /**

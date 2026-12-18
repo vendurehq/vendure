@@ -4,7 +4,7 @@ generated: true
 ---
 ## StorePickerDialogProps
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/store-picker-dialog.tsx" sourceLine="30" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/store-picker-dialog.tsx" sourceLine="31" packageName="@vendure/dashboard" since="4.0.0" />
 
 Props for [StorePickerDialog](/reference/dashboard/components/store-picker-dialog#storepickerdialog).
 
@@ -17,6 +17,7 @@ interface StorePickerDialogProps {
     confirmLabel: React.ReactNode;
     isPending?: boolean;
     requiredPermissions?: readonly string[];
+    multiple?: boolean;
     onConfirm: (storeIds: string[]) => void;
 }
 ```
@@ -58,6 +59,11 @@ interface StorePickerDialogProps {
 <MemberInfo kind="property" type={`readonly string[]`}   />
 
 
+### multiple
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}   />
+
+
 ### onConfirm
 
 <MemberInfo kind="property" type={`(storeIds: string[]) => void`}   />
@@ -68,10 +74,11 @@ interface StorePickerDialogProps {
 </div>
 ## StorePickerDialog
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/store-picker-dialog.tsx" sourceLine="51" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/store-picker-dialog.tsx" sourceLine="60" packageName="@vendure/dashboard" since="4.0.0" />
 
-Paged, searchable multi-select dialog for picking one or more Stores that the active
-administrator covers. Stores where the administrator lacks `requiredPermissions` are disabled.
+Paged, searchable dialog for picking one or more Stores that the active administrator covers,
+or one only with `multiple={false}`. Stores where the administrator lacks
+`requiredPermissions` are disabled.
 
 ```ts title="Signature"
 function StorePickerDialog(props: Readonly<StorePickerDialogProps>): void

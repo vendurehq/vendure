@@ -1,7 +1,7 @@
 import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
-import { api } from '@/vdb/graphql/api.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
+import { useInsightsWidgetScope } from '@/vdb/hooks/use-insights-widget-scope.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -25,13 +25,15 @@ const WIDGET_ID = 'latest-customers-widget';
 const MAX_ITEMS = 10;
 
 export function LatestCustomersWidget() {
+    const { api: scopedApi, queryKey: scopeKey, placeholderData } = useInsightsWidgetScope();
     const { t } = useLingui();
     const { dateRange } = useWidgetFilters();
 
     const { data, isPending, isError, refetch } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'latest-customers-widget', dateRange],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'latest-customers-widget', dateRange, scopeKey],
+        placeholderData,
         queryFn: () =>
-            api.query(latestCustomersQuery, {
+            scopedApi.query(latestCustomersQuery, {
                 options: {
                     take: MAX_ITEMS,
                     filter: {

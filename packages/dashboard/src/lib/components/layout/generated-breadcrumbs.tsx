@@ -24,6 +24,8 @@ import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 export interface BreadcrumbPair {
     label: string | React.ReactElement;
     path: string;
+    /** The search params of the link, such as the Store which the linked page works in. */
+    search?: Record<string, string>;
 }
 
 export type BreadcrumbShorthand = string | React.ReactElement;
@@ -134,7 +136,7 @@ export function GeneratedBreadcrumbs() {
                 if (typeof crumb === 'string' || React.isValidElement(crumb)) {
                     return { label: crumb, path: pathname };
                 }
-                return { label: crumb.label, path: crumb.path };
+                return { label: crumb.label, path: crumb.path, search: crumb.search };
             });
         }
         return [];
@@ -300,10 +302,10 @@ export function GeneratedBreadcrumbs() {
                         <BreadcrumbItem className="self-center md:hidden">
                             <BreadcrumbEllipsis />
                         </BreadcrumbItem>
-                        <BreadcrumbSeparator className="md:hidden" />
+                        <BreadcrumbSeparator className="md:hidden rtl:[&>svg]:rotate-180" />
                     </>
                 )}
-                {breadcrumbs.map(({ label, path, pending }, index) => {
+                {breadcrumbs.map(({ label, path, search, pending }, index) => {
                     const isMenu = index === menuIndex;
                     return (
                         // The menu stays mounted from page to page, so a pick swaps its label.
@@ -347,14 +349,20 @@ export function GeneratedBreadcrumbs() {
                                         {label}
                                     </BreadcrumbLink>
                                 ) : (
-                                    <BreadcrumbLink className="max-md:truncate" render={<Link to={path} />}>
+                                    <BreadcrumbLink
+                                        className="max-md:truncate"
+                                        render={<Link to={path} search={search ?? {}} />}
+                                    >
                                         {label}
                                     </BreadcrumbLink>
                                 )}
                             </BreadcrumbItem>
                             {index < last && (
                                 <BreadcrumbSeparator
-                                    className={cn(collapsesBelowMd(index) && 'max-md:hidden')}
+                                    className={cn(
+                                        'rtl:[&>svg]:rotate-180',
+                                        collapsesBelowMd(index) && 'max-md:hidden',
+                                    )}
                                 />
                             )}
                         </Fragment>

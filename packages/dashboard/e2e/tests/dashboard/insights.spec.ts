@@ -1,6 +1,9 @@
 import { expect, Page, test } from '@playwright/test';
 
 import { LoginPage } from '../../page-objects/login-page.js';
+import { withOwnSession } from '../../utils/own-session.js';
+import { ScopeFixtures, startInAllStores, startInStore } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 test.describe('Dashboard Insights', () => {
@@ -36,17 +39,35 @@ test.describe('Dashboard Insights', () => {
             }, language);
             await page.goto('/');
             await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
-            const axis = page.locator('.recharts-yAxis').first();
-            await expect(axis.locator('text').first()).toBeVisible();
-            return axis.evaluate(element => {
-                const line = element.querySelector('.recharts-cartesian-axis-line')!.getBoundingClientRect();
-                return Math.min(
-                    ...Array.from(
-                        element.querySelectorAll('text'),
-                        tick => line.left - tick.getBoundingClientRect().right,
-                    ),
-                );
-            });
+            // OSS-1943: the page can replace the chart after its first render, and a detached axis
+            // measures 0px. So each attempt finds the axis and measures it in one synchronous call.
+            // It waits for a visible axis only, and returns the clearance whatever its value.
+            const measurement = await page.waitForFunction(
+                () => {
+                    const axis = document.querySelector('.recharts-yAxis');
+                    const line = axis
+                        ?.querySelector('.recharts-cartesian-axis-line')
+                        ?.getBoundingClientRect();
+                    const labels = Array.from(axis?.querySelectorAll('text') ?? [], label =>
+                        label.getBoundingClientRect(),
+                    );
+                    // A label with `visibility: hidden` still has a size.
+                    const isFirstLabelVisible = axis
+                        ?.querySelector('text')
+                        ?.checkVisibility({ visibilityProperty: true });
+                    // The line is vertical, so its width can be 0.
+                    const isRendered =
+                        !!line?.height &&
+                        !!isFirstLabelVisible &&
+                        labels.every(label => label.width > 0 && label.height > 0);
+                    return isRendered
+                        ? { clearance: Math.min(...labels.map(label => line.left - label.right)) }
+                        : null;
+                },
+                undefined,
+                { timeout: 5_000 },
+            );
+            return (await measurement.jsonValue())!.clearance;
         };
 
         await page.goto('/');
@@ -264,6 +285,133 @@ test.describe('Setup checklist', () => {
             await client.gql(`mutation ($ids: [ID!]!) { deleteRoles(ids: $ids) { result } }`, {
                 ids: [createRole.id],
             });
+        }
+    });
+});
+
+// OSS-2005 — Home shows one Store, which an administrator of several Stores picks on the page.
+// The Dashboard's scope stays as it is.
+test.describe('Store of Home', () => {
+    const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
+    const storeCode = `e2e-home-${suffix}`;
+    let fixtures: ScopeFixtures;
+    let defaultStoreId: string;
+    let storeId: string;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        defaultStoreId = await fixtures.defaultStoreId();
+        storeId = await fixtures.createStore(storeCode);
+    });
+
+    test.afterAll(async () => {
+        await fixtures?.cleanUp();
+    });
+
+    const readinessFinding = (message: string) => ({
+        code: 'store.no-payment-method',
+        severity: 'ERROR',
+        message,
+        dashboardUrl: '/payment-methods',
+    });
+
+    /** Answers the setup check of each Store with a finding that names the Store. */
+    /** Answers the readiness check with a finding which names the Store of the request's header. */
+    async function mockReadinessPerStore(page: Page) {
+        await page.route('**/admin-api**', async route => {
+            const body = route.request().postDataJSON() as { query?: string } | null;
+            if (!body?.query?.includes('StoreReadinessForSetupChecklist')) {
+                return route.fallback();
+            }
+            // The server checks the Store of the header, whose permissions apply
+            const checkedStoreId = route.request().headers()['vendure-store'] ?? 'of no header';
+            await route.fulfill({
+                status: 200,
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    data: {
+                        storeReadiness: {
+                            ready: false,
+                            findings: [readinessFinding(`Finding of Store ${checkedStoreId}`)],
+                        },
+                    },
+                }),
+            });
+        });
+    }
+
+    /** The next widget request, which shows the Store that Home's widgets ask for. */
+    const widgetRequest = (page: Page) =>
+        page.waitForRequest(
+            request =>
+                request.url().includes('admin-api') &&
+                (request.postData() ?? '').includes('GetOrderSummaryComparison'),
+        );
+
+    test('lets an administrator of all Stores pick the Store of Home', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInStore(page, defaultStoreId);
+            await mockReadinessPerStore(page);
+            await page.goto('/');
+            const checklist = page.getByTestId('setup-checklist');
+            await expect(checklist).toContainText(`Finding of Store ${defaultStoreId}`, { timeout: 10_000 });
+            const picker = page.getByTestId('store-picker');
+            await expect(picker).toBeVisible();
+
+            const pickedStoreRequest = widgetRequest(page);
+            await picker.click();
+            await page.getByPlaceholder('Search stores...').fill(storeCode);
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await expect(page).toHaveURL(new RegExp(`[?&]store=${storeId}\\b`));
+            await expect(picker).toContainText(storeCode);
+            await expect(checklist).toContainText(`Finding of Store ${storeId}`, { timeout: 10_000 });
+            expect((await pickedStoreRequest).headers()['vendure-store']).toBe(storeId);
+            // The Dashboard stays in its Store
+            await expect(page.getByTestId('scope-switcher')).not.toContainText(storeCode);
+            await saveScreenshot(page, 'oss-2005-6-home-picked-store');
+
+            // A link or a reload keeps the Store
+            await page.reload();
+            await expect(picker).toContainText(storeCode, { timeout: 10_000 });
+            await expect(checklist).toContainText(`Finding of Store ${storeId}`, { timeout: 10_000 });
+        });
+    });
+
+    test('shows the first Store in the All Stores scope, as Home never adds up several Stores', async ({
+        browser,
+    }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            await mockReadinessPerStore(page);
+            const firstRequest = widgetRequest(page);
+            await page.goto('/');
+            await expect(page.getByTestId('scope-switcher')).toContainText('All Stores');
+            await expect(page.getByTestId('setup-checklist')).toContainText(
+                `Finding of Store ${defaultStoreId}`,
+                { timeout: 10_000 },
+            );
+            expect((await firstRequest).headers()['vendure-store']).toBe(defaultStoreId);
+            await expect(page.getByTestId('store-picker')).toBeVisible();
+            await saveScreenshot(page, 'oss-2005-6-home-all-stores');
+        });
+    });
+
+    test('offers no Store select to the administrator of one Store', async ({ browser }) => {
+        const emailAddress = await fixtures.createAdministratorWithRole(
+            `home-store-admin-${suffix}`,
+            ['ReadSettings', 'ReadOrder', 'ReadCustomer', 'ReadCatalog'],
+            { kind: 'STORE', storeId },
+        );
+        const { page, close } = await fixtures.signIn(browser, emailAddress);
+        try {
+            await mockReadinessPerStore(page);
+            await page.goto('/');
+            await expect(page.getByTestId('setup-checklist')).toContainText(`Finding of Store ${storeId}`, {
+                timeout: 10_000,
+            });
+            await expect(page.getByTestId('store-picker')).toHaveCount(0);
+        } finally {
+            await close();
         }
     });
 });

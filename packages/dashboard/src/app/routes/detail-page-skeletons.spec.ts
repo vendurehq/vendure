@@ -12,8 +12,15 @@ import { describe, expect, it } from 'vitest';
 
 const ROUTES_DIR = path.join(import.meta.dirname, '_authenticated');
 
-type Block = { blockId: string; column: string; conditional: boolean; entityType?: string };
-type SkeletonBlock = { blockId: string; column: string; entityType?: string };
+type Block = {
+    blockId: string;
+    column: string;
+    conditional: boolean;
+    entityType?: string;
+    /** The block holds a `TranslatableFormFieldWrapper`. */
+    translated: boolean;
+};
+type SkeletonBlock = { blockId: string; column: string; entityType?: string; translated: boolean };
 
 /** Components that render a `PageBlock` with a fixed `blockId` in the `column` they get. */
 const WRAPPER_BLOCKS: Record<string, string> = {
@@ -79,6 +86,12 @@ function skeletonOf(source: ts.SourceFile): { pageId?: string; blocks: SkeletonB
                               blockId: stringProperty(element, 'blockId') ?? '',
                               column: stringProperty(element, 'column') ?? '',
                               entityType: stringProperty(element, 'entityType'),
+                              translated: element.properties.some(
+                                  p =>
+                                      ts.isPropertyAssignment(p) &&
+                                      p.name.getText() === 'translated' &&
+                                      p.initializer.kind === ts.SyntaxKind.TrueKeyword,
+                              ),
                           }))
                         : [],
             };
@@ -175,6 +188,7 @@ function pageBlocks(source: ts.SourceFile): Block[] {
                     column: column ?? '',
                     conditional,
                     entityType: jsxAttribute(opening, 'entityType'),
+                    translated: node.getText().includes('<TranslatableFormFieldWrapper'),
                 });
             }
         }
@@ -241,6 +255,11 @@ describe('detail page skeletons', () => {
                     `the page always renders ${block.blockId}, the skeleton does not list it`,
                 ).toBe(true);
             }
+            const translatedIds = (list: Array<{ blockId: string; translated: boolean }>) =>
+                list.filter(b => b.translated).map(b => b.blockId);
+            expect(translatedIds(skeleton), 'the skeleton blocks with the language row').toEqual(
+                translatedIds(blocks),
+            );
             for (const column of columns) {
                 const ids = skeleton.filter(s => s.column === column).map(s => s.blockId);
                 const pageOrder = blocks

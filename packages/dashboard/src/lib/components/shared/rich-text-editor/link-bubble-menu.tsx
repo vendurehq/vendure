@@ -1,13 +1,15 @@
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Editor, useEditorState } from '@tiptap/react';
+import { Editor, posToDOMRect, useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
+import { PopoverPrimitive } from '@vendure-io/ui/lib/base-ui';
 import { CheckIcon, ExternalLinkIcon, PencilIcon, UnlinkIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../../ui/button.js';
 import { Input } from '../../ui/input.js';
 import { Label } from '../../ui/label.js';
+import { Popover, PopoverContent } from '../../ui/popover.js';
 import { Separator } from '../../ui/separator.js';
 import { Switch } from '../../ui/switch.js';
 
@@ -27,8 +29,7 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
     const [editing, setEditing] = useState(false);
     const [href, setHref] = useState('');
     const [openInNewTab, setOpenInNewTab] = useState(false);
-    const forceOpenRef = useRef(false);
-    const requestSelectionRef = useRef<{ from: number; to: number } | null>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
 
     const editorState = useEditorState({
         editor,
@@ -38,13 +39,20 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
         }),
     });
 
+    const openForm = useCallback(() => {
+        // The Edit link button or the selection toolbar's Link button can hold the focus here.
+        // The bubble menus hide when the editor loses the focus, so the editor takes it back
+        // first and loses it to the form.
+        editor.view.focus();
+        setEditing(true);
+    }, [editor]);
+
     useEffect(() => {
         if (editRequestToken === 0) {
             return;
         }
         const { state } = editor;
         const { from, to } = state.selection;
-        requestSelectionRef.current = { from, to };
 
         const attrs = editor.getAttributes('link');
         let initialHref: string = attrs.href ?? '';
@@ -56,39 +64,37 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
         }
         setHref(initialHref);
         setOpenInNewTab(attrs.target === '_blank');
-        setEditing(true);
-        forceOpenRef.current = true;
-        // Dispatch a focus so the bubble menu plugin re-evaluates shouldShow
-        editor.chain().focus().run();
-    }, [editRequestToken, editor]);
+        openForm();
+    }, [editRequestToken, editor, openForm]);
 
     const shouldShow = useCallback(
-        ({ editor: e, from, to }: { editor: Editor; from: number; to: number }) => {
-            if (!e.isEditable) {
-                return false;
-            }
-            if (forceOpenRef.current) {
-                const requested = requestSelectionRef.current;
-                if (requested && requested.from === from && requested.to === to) {
-                    return true;
-                }
-                forceOpenRef.current = false;
-            }
-            return e.isActive('link');
-        },
+        ({ editor: e, element }: { editor: Editor; element: HTMLElement }) =>
+            e.isEditable &&
+            e.isActive('link') &&
+            // Hides the preview when the user moves to another field or to the link form
+            (e.view.hasFocus() || element.contains(document.activeElement)),
         [],
     );
 
-    const closeEdit = () => {
-        setEditing(false);
-        forceOpenRef.current = false;
-    };
+    // A live rect with an element inside the editor, so the form follows the selection
+    // when the editor or the page scrolls
+    const getSelectionAnchor = useCallback(() => {
+        const { view } = editor;
+        const { node } = view.domAtPos(editor.state.selection.from);
+        return {
+            contextElement: node instanceof Element ? node : (node.parentElement ?? view.dom),
+            getBoundingClientRect: () => {
+                const { from, to } = editor.state.selection;
+                return posToDOMRect(view, from, to);
+            },
+        };
+    }, [editor]);
 
     const startEditingExistingLink = () => {
         const attrs = editor.getAttributes('link');
         setHref(attrs.href ?? '');
         setOpenInNewTab(attrs.target === '_blank');
-        setEditing(true);
+        openForm();
     };
 
     const applyLink = () => {
@@ -108,73 +114,31 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
                 })
                 .run();
         }
-        closeEdit();
+        setEditing(false);
     };
 
     const removeLink = () => {
         editor.chain().focus().extendMarkRange('link').unsetLink().run();
-        closeEdit();
+        setEditing(false);
     };
 
     const cancelEdit = () => {
-        closeEdit();
+        setEditing(false);
         editor.chain().focus().run();
     };
 
     return (
-        <BubbleMenu
-            editor={editor}
-            pluginKey="linkBubbleMenu"
-            shouldShow={shouldShow}
-            updateDelay={0}
-            options={{
-                placement: 'bottom',
-                offset: 6,
-                onHide: () => {
-                    setEditing(false);
-                    forceOpenRef.current = false;
-                },
-            }}
-            className="rounded-2xl bg-popover text-popover-foreground shadow-overlay"
-            data-testid="link-bubble-menu"
-        >
-            {editing ? (
-                <div className="flex w-80 flex-col gap-2 p-3">
-                    <Input
-                        value={href}
-                        onChange={e => setHref(e.target.value)}
-                        placeholder="https://example.com"
-                        aria-label={t`Link URL`}
-                        autoFocus
-                        onKeyDown={e => {
-                            if (e.key === 'Enter') {
-                                e.preventDefault();
-                                applyLink();
-                            }
-                            if (e.key === 'Escape') {
-                                e.preventDefault();
-                                cancelEdit();
-                            }
-                        }}
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                        <Label className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
-                            <Switch checked={openInNewTab} onCheckedChange={setOpenInNewTab} />
-                            <Trans>Open in new tab</Trans>
-                        </Label>
-                        <div className="flex items-center gap-1">
-                            <Button type="button" variant="ghost" size="sm" onClick={cancelEdit}>
-                                <Trans>Cancel</Trans>
-                            </Button>
-                            <Button type="button" size="sm" onClick={applyLink}>
-                                <CheckIcon className="h-4 w-4" />
-                                <Trans>Apply</Trans>
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            ) : (
-                <div className="flex max-w-96 items-center gap-1 p-1">
+        <>
+            <BubbleMenu
+                editor={editor}
+                pluginKey="linkBubbleMenu"
+                shouldShow={shouldShow}
+                updateDelay={0}
+                options={{ placement: 'bottom', offset: 6 }}
+                className="rounded-2xl bg-popover text-popover-foreground shadow-overlay"
+                data-testid="link-bubble-menu"
+            >
+                <div className="flex max-w-[min(24rem,calc(100vw-1rem))] items-center gap-1 p-1">
                     <TextLink
                         href={editorState?.href}
                         target="_blank"
@@ -192,7 +156,64 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
                         <UnlinkIcon className="h-4 w-4" />
                     </ToolbarButton>
                 </div>
-            )}
-        </BubbleMenu>
+            </BubbleMenu>
+            <Popover
+                open={editing}
+                // The form has no trigger for Tab to continue from, so Tab stays in the form.
+                // Base UI traps the focus only with a `Close` inside, which is the Cancel button.
+                modal="trap-focus"
+                onOpenChange={(open, { reason }) => {
+                    if (open) {
+                        return;
+                    }
+                    if (reason === 'escape-key' || reason === 'close-press') {
+                        cancelEdit();
+                    } else {
+                        setEditing(false);
+                    }
+                }}
+            >
+                <PopoverContent
+                    anchor={getSelectionAnchor}
+                    initialFocus={inputRef}
+                    // Cancel, Escape and Apply focus the editor, which restores its selection.
+                    // A click outside keeps the focus where the user clicked.
+                    finalFocus={false}
+                    aria-label={t`Link`}
+                    className="w-80 max-w-(--available-width) gap-2 p-3"
+                >
+                    <Input
+                        ref={inputRef}
+                        value={href}
+                        onChange={e => setHref(e.target.value)}
+                        placeholder="https://example.com"
+                        aria-label={t`Link URL`}
+                        onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                                e.preventDefault();
+                                applyLink();
+                            }
+                        }}
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                        <Label className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
+                            <Switch checked={openInNewTab} onCheckedChange={setOpenInNewTab} />
+                            <Trans>Open in new tab</Trans>
+                        </Label>
+                        <div className="flex items-center gap-1">
+                            <PopoverPrimitive.Close
+                                render={<Button type="button" variant="ghost" size="sm" />}
+                            >
+                                <Trans>Cancel</Trans>
+                            </PopoverPrimitive.Close>
+                            <Button type="button" size="sm" onClick={applyLink}>
+                                <CheckIcon className="h-4 w-4" />
+                                <Trans>Apply</Trans>
+                            </Button>
+                        </div>
+                    </div>
+                </PopoverContent>
+            </Popover>
+        </>
     );
 }

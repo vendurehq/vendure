@@ -5,6 +5,23 @@ import { withOwnSession } from '../../utils/own-session.js';
 import { E2E_ADMIN_PASSWORD, ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
+const switcher = (page: Page) => page.getByTestId('scope-switcher');
+const search = (page: Page) => page.getByRole('textbox', { name: 'Search Stores and Sellers' });
+
+async function openSwitcher(page: Page) {
+    await switcher(page).getByRole('button').first().click();
+    await expect(search(page)).toBeVisible();
+    // Wait for the opening animation, so that screenshots show the menu fully opaque
+    await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
+}
+
+async function switchTo(page: Page, label: string) {
+    await openSwitcher(page);
+    await search(page).fill(label);
+    await page.getByRole('menuitem', { name: label }).click();
+    await expect(switcher(page)).toContainText(label);
+}
+
 test.describe('Dashboard shell sidebar', () => {
     test('shows the platform sidebar-toggle shortcut', async ({ page }) => {
         await page.goto('/');
@@ -77,38 +94,36 @@ test.describe('Dashboard shell sidebar', () => {
         const fixtures = await ScopeFixtures.open(browser);
         try {
             await withOwnSession(browser, async page => {
-                const storeId = await fixtures.createStore(`e2e-sidebar-scope-${Date.now()}`);
-                await page.goto('/');
-                // The default scope of a global admin is the first Store
-                await expect
-                    .poll(() => page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE))
-                    .toContain('"kind":"STORE"');
+                const storeCode = `e2e-sidebar-scope-${Date.now()}`;
+                const storeId = await fixtures.createStore(storeCode);
+                const storeScope = { kind: 'STORE', storeId };
+                const savedScopes = () =>
+                    page.evaluate(
+                        ([scopeKey, settingsKey]) => ({
+                            active: JSON.parse(localStorage.getItem(scopeKey) ?? 'null'),
+                            inSettings: JSON.parse(localStorage.getItem(settingsKey) ?? '{}').activeScope,
+                        }),
+                        [LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS],
+                    );
 
-                // Saved as a switch saves it: for the headers, and in the user settings, which win
-                await page.evaluate(
-                    ({ key, settingsKey, id }) => {
-                        const scope = { kind: 'STORE', storeId: id };
-                        localStorage.setItem(key, JSON.stringify(scope));
-                        const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-                        localStorage.setItem(
-                            settingsKey,
-                            JSON.stringify({ ...settings, activeScope: scope }),
-                        );
-                    },
-                    { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, id: storeId },
-                );
-                const storeRequest = page.waitForRequest(
-                    request =>
-                        request.url().includes('admin-api') && request.headers()['vendure-store'] === storeId,
-                );
-                await page.reload();
-                const request = await storeRequest;
+                // Switch in the UI, from whichever scope the session starts in: a scope written to
+                // localStorage while the app loads is overwritten by the one the app has
+                await page.goto('/');
+                await switchTo(page, storeCode);
+                await expect.poll(savedScopes).toEqual({ active: storeScope, inSettings: storeScope });
+
+                // The switcher shows the Store's code only once the switch's ActiveScope response is
+                // in, so the next ActiveScope request is the reload's
+                const [request] = await Promise.all([
+                    page.waitForRequest(r => !!r.postData()?.includes('query ActiveScope')),
+                    page.reload(),
+                ]);
+                expect(request.headers()['vendure-store']).toBe(storeId);
                 expect(request.headers()['vendure-token']).toBeUndefined();
-                await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
                 // The scope is still covered, so it is kept rather than replaced by the first Store
+                await expect(switcher(page)).toContainText(storeCode);
                 await page.waitForLoadState('networkidle');
-                const stored = await page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE);
-                expect(JSON.parse(stored ?? '{}')).toEqual({ kind: 'STORE', storeId });
+                expect(await savedScopes()).toEqual({ active: storeScope, inSettings: storeScope });
             });
         } finally {
             await fixtures.cleanUp();
@@ -178,23 +193,7 @@ test.describe('Scope switcher', () => {
         await fixtures?.cleanUp();
     });
 
-    const switcher = (page: Page) => page.getByTestId('scope-switcher');
     const asAdmin = (name: string) => ({ username: `${name}@test.com`, password: E2E_ADMIN_PASSWORD });
-    const search = (page: Page) => page.getByRole('textbox', { name: 'Search Stores and Sellers' });
-
-    async function openSwitcher(page: Page) {
-        await switcher(page).getByRole('button').first().click();
-        await expect(search(page)).toBeVisible();
-        // Wait for the opening animation, so that screenshots show the menu fully opaque
-        await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
-    }
-
-    async function switchTo(page: Page, label: string) {
-        await openSwitcher(page);
-        await search(page).fill(label);
-        await page.getByRole('menuitem', { name: label }).click();
-        await expect(switcher(page)).toContainText(label);
-    }
 
     test('offers All Stores, the Stores and the Sellers to a global admin, and searches them', async ({
         browser,

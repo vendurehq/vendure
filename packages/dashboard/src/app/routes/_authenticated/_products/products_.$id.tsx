@@ -36,11 +36,16 @@ import {
     ListRowLink,
     ListRowMeta,
 } from '@vendure-io/ui/components/molecules/list-row';
-import { Layers, Package, PlusIcon } from 'lucide-react';
+import { Layers, Package, PlusIcon, Table2Icon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope, useLocalStoreSearch } from '../../../common/store-search-scope.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+import { useCanEditInPriceEditor } from '../_price-lists/hooks/use-can-edit-in-price-editor.js';
+import { priceEditorLink } from '../_price-lists/utils/price-editor-search.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
@@ -54,13 +59,13 @@ import { createProductDocument, productDetailDocument, updateProductDocument } f
 const pageId = 'product-detail';
 
 export const Route = createFileRoute('/_authenticated/_products/products_/$id')({
-    component: ProductDetailPage,
+    component: ProductDetailRoute,
     staticData: {
         pendingSkeleton: {
             pageId,
             blocks: [
                 // The assets are in the main-form card, under the description.
-                { column: 'main', blockId: 'main-form', editor: true, media: true },
+                { column: 'main', blockId: 'main-form', editor: true, media: true, translated: true },
                 { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
                 { column: 'main', blockId: 'product-variants-table', content: 'table' },
                 { column: 'main', blockId: 'product-stores', content: 'list', rows: 2, title: true },
@@ -69,9 +74,12 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
             ],
         },
     },
+    // The Store of a link from a list of another Store, such as the product list's "Sold in" picker
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: productDetailDocument,
+        localScope: getLocationStoreScope,
         breadcrumb(isNew, entity) {
             return [
                 { path: '/products', label: <Trans>Products</Trans> },
@@ -81,6 +89,15 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id')(
     }),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
+
+/** The product page reads and saves the product in the Store of its `store` search param. */
+function ProductDetailRoute() {
+    return (
+        <StoreSearchScope>
+            <ProductDetailPage />
+        </StoreSearchScope>
+    );
+}
 
 function NoVariantsPrompt({
     productId,
@@ -154,6 +171,8 @@ function ProductDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
+    const canEditPrices = useCanEditInPriceEditor();
+    const storeSearch = useLocalStoreSearch();
     const refreshRef = useRef<() => void>(() => {});
 
     const { form, submitHandler, entity, isPending, refreshEntity, resetForm } = useDetailPage({
@@ -189,7 +208,7 @@ function ProductDetailPage() {
             );
             resetForm();
             if (creatingNewEntity) {
-                await navigate({ to: `../$id`, params: { id: data.id } });
+                await navigate({ to: `../$id`, params: { id: data.id }, search: storeSearch ?? {} });
             }
         },
         onError: err => {
@@ -236,6 +255,9 @@ function ProductDetailPage() {
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New product</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
                     <div className="flex items-center gap-4">
                         <Controller
@@ -329,10 +351,35 @@ function ProductDetailPage() {
                             }}
                             title={<Trans>Product variants</Trans>}
                             actions={
-                                <Button render={<Link to="./variants" />} variant="outline">
-                                    <PlusIcon />
-                                    <Trans>Manage variants</Trans>
-                                </Button>
+                                <>
+                                    {/* Every variant of the product, also more than a bulk action takes.
+                                    A narrow table has no room for it beside the other tools, and keeps
+                                    the "Edit prices" bulk action. */}
+                                    {canEditPrices && (
+                                        <Button
+                                            render={
+                                                <Link
+                                                    {...priceEditorLink(
+                                                        { kind: 'products', ids: [params.id] },
+                                                        storeSearch?.store,
+                                                    )}
+                                                />
+                                            }
+                                            variant="outline"
+                                            className="hidden @xl/table:inline-flex"
+                                        >
+                                            <Table2Icon />
+                                            <Trans>Edit prices</Trans>
+                                        </Button>
+                                    )}
+                                    <Button
+                                        render={<Link to="./variants" search={storeSearch ?? {}} />}
+                                        variant="outline"
+                                    >
+                                        <PlusIcon />
+                                        <Trans>Manage variants</Trans>
+                                    </Button>
+                                </>
                             }
                         />
                     </PageBlock>

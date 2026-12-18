@@ -28,9 +28,16 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { NewEntityOwnerScope, newEntityOwnerBlock } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
+
 import { createTaxRateDocument, taxRateDetailDocument, updateTaxRateDocument } from './tax-rates.graphql.js';
 
 const pageId = 'tax-rate-detail';
+
+/** A TaxRate is shared or owned by a Store. */
+const OWNER_KINDS = ['GLOBAL', 'STORE'] as const;
 
 type TargetType = 'zone' | 'country';
 
@@ -46,8 +53,10 @@ export const Route = createFileRoute('/_authenticated/_tax-rates/tax-rates_/$id'
             ],
         },
     },
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: taxRateDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -60,6 +69,14 @@ export const Route = createFileRoute('/_authenticated/_tax-rates/tax-rates_/$id'
 });
 
 function TaxRateDetailPage() {
+    return (
+        <NewEntityOwnerScope kinds={OWNER_KINDS}>
+            {newOwner => <TaxRateDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
+    );
+}
+
+function TaxRateDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
@@ -71,6 +88,9 @@ function TaxRateDetailPage() {
         pageId,
         queryDocument: taxRateDetailDocument,
         createDocument: createTaxRateDocument,
+        // The owner picked on the page. Without one, the server uses the context's: shared in the
+        // global scope, else the active Store
+        transformCreateInput: values => ({ ...values, owner: newOwner.ownerInput }),
         updateDocument: updateTaxRateDocument,
         setValuesForUpdate: entity => {
             return {
@@ -107,7 +127,7 @@ function TaxRateDetailPage() {
             resetForm();
             setPickedTargetType(undefined);
             if (creatingNewEntity) {
-                await navigate({ to: `../$id`, params: { id: data.id } });
+                await navigate({ to: `../$id`, params: { id: data.id }, search: newOwner.createdSearch });
             }
         },
         onError: err => {
@@ -127,6 +147,7 @@ function TaxRateDetailPage() {
         form.setValue('regionId', undefined, { shouldDirty: true, shouldValidate: true });
     };
 
+    const { isDirty, isValid } = form.formState;
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>{creatingNewEntity ? <Trans>New tax rate</Trans> : (entity?.name ?? '')}</PageTitle>
@@ -134,13 +155,14 @@ function TaxRateDetailPage() {
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateTaxRate']}>
                     <Button
                         type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                        disabled={!isDirty || !isValid || isPending || !newOwner.isComplete}
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newEntityOwnerBlock(newOwner)}
                 <PageBlock column="side" blockId="enabled">
                     <FormFieldWrapper
                         control={form.control}

@@ -32,6 +32,12 @@ import { ShippingMethodSelector } from './shipping-method-selector.js';
 
 type OrderFragment = NonNullable<ResultOf<typeof orderDetailDocument>['order']>;
 
+type EditOrderTableRow = OrderTableRowData & {
+    customFields?: Record<string, any>;
+    /** The quantity differs from the saved order, so the stored total is out of date */
+    isTotalPending?: boolean;
+};
+
 /**
  * The quantity input and remove button of a row. A quantity of 0 removes the row on Enter, and is
  * reverted on blur.
@@ -40,11 +46,13 @@ function QuantityInput({
     quantity,
     onAdjust,
     onRemove,
+    quantityLabel,
     removeLabel,
 }: Readonly<{
     quantity: number;
     onAdjust: (quantity: number) => void;
     onRemove: () => void;
+    quantityLabel: string;
     removeLabel: string;
 }>) {
     const [localValue, setLocalValue] = useState<string>(String(quantity));
@@ -75,6 +83,8 @@ function QuantityInput({
                 value={localValue}
                 min={0}
                 placeholder="0"
+                className="min-w-20"
+                aria-label={quantityLabel}
                 data-testid="order-line-quantity"
                 onChange={e => setLocalValue(e.target.value)}
                 onKeyDown={e => {
@@ -98,7 +108,7 @@ function QuantityCell({
     onRemoveLine,
     onAdjustLineGroup,
 }: {
-    line: OrderTableRowData & { customFields?: Record<string, any> };
+    line: EditOrderTableRow;
     onAdjustLine: OrderTableProps['onAdjustLine'];
     onRemoveLine: OrderTableProps['onRemoveLine'];
     onAdjustLineGroup: OrderTableProps['onAdjustLineGroup'];
@@ -113,6 +123,7 @@ function QuantityCell({
                     quantity={kitGroup.quantity}
                     onAdjust={quantity => onAdjustLineGroup({ groupId: kitGroup.id, quantity })}
                     onRemove={() => onAdjustLineGroup({ groupId: kitGroup.id, quantity: 0 })}
+                    quantityLabel={t`Quantity (${kitGroup.name})`}
                     removeLabel={t`Remove ${kitGroup.name}`}
                 />
             </div>
@@ -129,6 +140,7 @@ function QuantityCell({
                     onAdjustLine({ lineId: line.id, quantity, customFields: line.customFields })
                 }
                 onRemove={() => onRemoveLine({ lineId: line.id })}
+                quantityLabel={t`Quantity (${line.productVariant.name})`}
                 removeLabel={t`Remove ${line.productVariant.name}`}
             />
             {line.customFields && (
@@ -146,6 +158,9 @@ function QuantityCell({
         </div>
     );
 }
+
+/** The callbacks of a quantity cell. The table passes the current ones in its `meta`. */
+type QuantityCallbacks = Pick<OrderTableProps, 'onAdjustLine' | 'onRemoveLine' | 'onAdjustLineGroup'>;
 
 type ShippingMethodQuote = ResultOf<
     typeof draftOrderEligibleShippingMethodsDocument
@@ -179,6 +194,11 @@ export interface OrderTableProps {
     onApplyCouponCode: (event: { couponCode: string }) => void;
     onRemoveCouponCode: (event: { couponCode: string }) => void;
     displayTotals?: boolean;
+    /**
+     * The saved order, when `order` holds unsaved quantities. The total of a saved line or kit
+     * whose quantity differs from it waits for the preview, since only the server can price it.
+     */
+    savedOrder?: Pick<OrderFragment, 'lines' | 'lineGroups'>;
 }
 
 export function EditOrderTable({
@@ -195,11 +215,15 @@ export function EditOrderTable({
     onApplyCouponCode,
     onRemoveCouponCode,
     displayTotals = true,
+    savedOrder,
 }: Readonly<OrderTableProps>) {
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const { t } = useLingui();
     const currencyCode = order.currencyCode;
-    const columns: Array<ColumnDef<OrderTableRowData & { customFields?: Record<string, any> }>> = useMemo(
+    // The columns are created once, so that a cell keeps its state (such as an edited quantity).
+    // A header translates when it renders, so it follows a language change. A quantity cell takes
+    // its callbacks from the table meta, so it uses the current ones after the order is refreshed.
+    const columns: Array<ColumnDef<EditOrderTableRow>> = useMemo(
         () => [
             {
                 header: '',
@@ -219,7 +243,7 @@ export function EditOrderTable({
                 },
             },
             {
-                header: t`Product`,
+                header: () => t`Product`,
                 accessorKey: 'productVariant.name',
                 cell: ({ row }) => {
                     const kitCell = renderKitProductCell(row.original, { link: false, showSku: false });
@@ -232,7 +256,7 @@ export function EditOrderTable({
                 },
             },
             {
-                header: t`SKU`,
+                header: () => t`SKU`,
                 accessorKey: 'productVariant.sku',
             },
             {
@@ -253,21 +277,20 @@ export function EditOrderTable({
                 },
             },
             {
-                header: t`Quantity`,
+                header: () => t`Quantity`,
                 accessorKey: 'quantity',
-                cell: ({ row }) => (
-                    <QuantityCell
-                        line={row.original}
-                        onAdjustLine={onAdjustLine}
-                        onRemoveLine={onRemoveLine}
-                        onAdjustLineGroup={onAdjustLineGroup}
-                    />
+                // The meta is written below, where `satisfies QuantityCallbacks` checks it
+                cell: ({ row, table }) => (
+                    <QuantityCell line={row.original} {...(table.options.meta as QuantityCallbacks)} />
                 ),
             },
             {
                 header: () => <div className="text-end">{t`Total`}</div>,
                 accessorKey: 'linePriceWithTax',
                 cell: ({ row }) => {
+                    if (row.original.isTotalPending) {
+                        return <div className="text-end text-muted-foreground">{t`Pending preview`}</div>;
+                    }
                     const value = row.original.linePriceWithTax;
                     const netValue = row.original.linePrice;
                     return (
@@ -286,13 +309,29 @@ export function EditOrderTable({
         [],
     );
 
-    const data = useMemo(() => getOrderTableRowData(order.lines, order.lineGroups), [order]);
+    const data = useMemo((): EditOrderTableRow[] => {
+        const rows = getOrderTableRowData(order.lines, order.lineGroups);
+        if (!savedOrder) {
+            return rows;
+        }
+        const savedLineQuantities = new Map(savedOrder.lines.map(line => [line.id, line.quantity]));
+        const savedGroupQuantities = new Map(savedOrder.lineGroups?.map(group => [group.id, group.quantity]));
+        return rows.map(row => {
+            // A kit header has the ID of its group. A line which is not saved yet has no saved total.
+            const savedQuantity = row.kitGroup
+                ? savedGroupQuantities.get(row.kitGroup.id)
+                : savedLineQuantities.get(row.id);
+            const isTotalPending = savedQuantity != null && savedQuantity !== row.quantity;
+            return isTotalPending ? { ...row, isTotalPending } : row;
+        });
+    }, [order, savedOrder]);
 
     const table = useReactTable({
         data,
         columns,
         getCoreRowModel: getCoreRowModel(),
         rowCount: data.length,
+        meta: { onAdjustLine, onRemoveLine, onAdjustLineGroup } satisfies QuantityCallbacks,
         onColumnVisibilityChange: setColumnVisibility,
         state: {
             columnVisibility,

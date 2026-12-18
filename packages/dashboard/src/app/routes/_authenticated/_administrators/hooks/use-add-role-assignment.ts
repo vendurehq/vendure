@@ -1,6 +1,4 @@
 import { useGrantableRoles } from '@/vdb/hooks/use-grantable-roles.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
-import { toRoleScope } from '@/vdb/utils/role-grants.js';
 import { useState } from 'react';
 
 import {
@@ -17,7 +15,7 @@ export type ScopeKind = AssignmentScope['kind'];
  * The state of the "add a role" row: the picked Role, the kind of scope and the scopes, and the
  * assignments they make. Picking a Role starts on its default scope (see `defaultGrantScopes`),
  * otherwise on the first kind it can be granted at. Starting on the global kind picks the global
- * scope (see `initialAssignmentScopes`).
+ * scope (see `initialAssignmentScopes`). The Dashboard's scope never picks a scope.
  */
 export function useAddRoleAssignment({
     existing,
@@ -27,7 +25,6 @@ export function useAddRoleAssignment({
     existing: readonly RoleAssignmentValue[];
     forApiKey?: boolean;
 }) {
-    const { scope: activeScope } = useScope();
     const { refusalAt, scopeKindsFor, defaultScopesFor, nonGrantableRoleIds } = useGrantableRoles({
         forApiKey,
     });
@@ -37,7 +34,7 @@ export function useAddRoleAssignment({
 
     const setRoleId = (id: string) => {
         const initial = id
-            ? initialAssignmentScopes(scopeKindsFor(id), defaultScopesFor(id, toRoleScope(activeScope)))
+            ? initialAssignmentScopes(scopeKindsFor(id), defaultScopesFor(id))
             : { kind: 'STORE' as const, scopes: [] };
         setRoleIdState(id);
         setScopes(initial.scopes);

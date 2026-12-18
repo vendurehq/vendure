@@ -1,6 +1,7 @@
 import { ConfirmationDialog } from '@/vdb/components/shared/confirmation-dialog.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { loadLocalScope } from '@/vdb/components/shared/local-scope-provider.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -19,12 +20,22 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { Page, PageBlock, PageLayout, PageTitle } from '@/vdb/framework/layout-engine/page-layout.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
+import {
+    Page,
+    PageActionBar,
+    PageBlock,
+    PageLayout,
+    PageTitle,
+} from '@/vdb/framework/layout-engine/page-layout.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useRedirectToListOnNotFound } from '@/vdb/hooks/use-redirect-to-list-on-not-found.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
+import { getScopeCoverage } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
@@ -32,6 +43,14 @@ import { Check, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+
+import { PageStoreLabel } from '../../../common/page-store-label.js';
+import { StoreSearchScope } from '../../../common/store-search-scope.js';
+import {
+    getLocationStoreScope,
+    getLocationStoreSearch,
+    storeSearchRouteOptions,
+} from '../../../common/store-search.js';
 
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { AddProductVariantDialog } from './components/add-product-variant-dialog.js';
@@ -47,10 +66,17 @@ import {
 import { optionIdSetKey } from './utils/variant-combinations.js';
 
 const pageId = 'manage-product-variants';
-const getQueryKey = (id: string) => ['DetailPage', 'product', id, 'manage-variants'];
+/** `scopeKey` is the query key of the page's scope: each Store has its own entry. */
+const getQueryKey = (id: string, scopeKey: string | undefined) => [
+    'DetailPage',
+    'product',
+    id,
+    'manage-variants',
+    scopeKey,
+];
 
 export const Route = createFileRoute('/_authenticated/_products/products_/$id_/variants')({
-    component: ManageProductVariants,
+    component: ManageProductVariantsRoute,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -60,24 +86,47 @@ export const Route = createFileRoute('/_authenticated/_products/products_/$id_/v
             ],
         },
     },
+    // The Store of a link from the product page or the variant page
+    ...storeSearchRouteOptions,
     loader: async ({ context, params, location }) => {
         if (!params.id) {
             throw new Error('ID param is required');
         }
+        // The same scope as the page's StoreSearchScope, so the page reads this query
+        const scopeRequest = await loadLocalScope(
+            context.queryClient,
+            getLocationStoreScope(location),
+            getScopeCoverage(context.auth?.scopes),
+            !!context.auth?.isAuthenticated,
+        );
         const result = await context.queryClient.ensureQueryData({
-            queryKey: getQueryKey(params.id),
-            queryFn: () => api.query(productDetailWithVariantsDocument, { id: params.id }),
+            queryKey: getQueryKey(params.id, scopeRequest?.queryKey),
+            queryFn: () =>
+                api.query(productDetailWithVariantsDocument, { id: params.id }, scopeRequest?.requestHeaders),
         });
         return {
             breadcrumb: [
                 { path: '/products', label: <Trans>Products</Trans> },
-                { path: `/products/${params.id}`, label: result.product?.name },
+                {
+                    path: `/products/${params.id}`,
+                    label: result.product?.name,
+                    search: getLocationStoreSearch(location),
+                },
                 <Trans>Manage Variants</Trans>,
             ],
         };
     },
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
+
+/** The page reads and saves the product's variants in the Store of its `store` search param. */
+function ManageProductVariantsRoute() {
+    return (
+        <StoreSearchScope>
+            <ManageProductVariants />
+        </StoreSearchScope>
+    );
+}
 
 const addOptionValueSchema = z.object({
     name: z.string().min(1, 'Option value name is required'),
@@ -97,8 +146,8 @@ function AddOptionValueDialog({
 }>) {
     const [open, setOpen] = useState(false);
     const { t } = useLingui();
-    const { market, store } = useScope();
-    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
+    const defaultLanguageCode = useDefaultLanguageCode();
+    const scopedApi = useScopedApi();
 
     const form = useForm<AddOptionValueFormValues>({
         resolver: zodResolver(addOptionValueSchema),
@@ -108,7 +157,7 @@ function AddOptionValueDialog({
     });
 
     const createOptionMutation = useMutation({
-        mutationFn: api.mutate(createProductOptionDocument),
+        mutationFn: scopedApi.mutate(createProductOptionDocument),
         onSuccess: () => {
             toast.success(t`Successfully added option value`);
             setOpen(false);
@@ -187,6 +236,8 @@ const getCellKey = (variantId: string, groupId: string) => `${variantId}:${group
 function ManageProductVariants() {
     const { id } = Route.useParams();
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
     const [optionCellState, setOptionCellState] = useState<Record<string, OptionCellState>>({});
     // Synchronous mirror of `optionCellState`: reads inside an event handler (building
     // the payload, the duplicate pre-check) must see in-flight overlays set earlier in
@@ -217,8 +268,8 @@ function ManageProductVariants() {
         refetch,
         isFetching,
     } = useQuery({
-        queryFn: () => api.query(productDetailWithVariantsDocument, { id }),
-        queryKey: getQueryKey(id),
+        queryFn: () => scopedApi.query(productDetailWithVariantsDocument, { id }),
+        queryKey: getQueryKey(id, localQueryKey),
     });
 
     // This page fetches its own data rather than using `useDetailPage`, so it
@@ -226,11 +277,11 @@ function ManageProductVariants() {
     useRedirectToListOnNotFound(productData?.product, { isFetching });
 
     const updateVariantMutation = useMutation({
-        mutationFn: api.mutate(updateProductVariantDocument),
+        mutationFn: scopedApi.mutate(updateProductVariantDocument),
     });
 
     const deleteVariantMutation = useMutation({
-        mutationFn: api.mutate(deleteProductVariantDocument),
+        mutationFn: scopedApi.mutate(deleteProductVariantDocument),
         onSuccess: () => {
             toast.success(t`Variant deleted successfully`);
             refetch();
@@ -358,6 +409,11 @@ function ManageProductVariants() {
             <PageTitle>
                 {productData.product.name} - <Trans>Manage variants</Trans>
             </PageTitle>
+            <PageActionBar>
+                <ActionBarItem itemId="store-label">
+                    <PageStoreLabel />
+                </ActionBarItem>
+            </PageActionBar>
             <PageLayout>
                 <PageBlock column="main" blockId="option-groups" title={<Trans>Option Groups</Trans>}>
                     <div className="space-y-4 mb-4">

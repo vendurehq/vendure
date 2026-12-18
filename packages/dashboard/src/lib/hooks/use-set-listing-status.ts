@@ -1,7 +1,7 @@
-import { api } from '@/vdb/graphql/api.js';
 import { setListingStatusDocument } from '@/vdb/graphql/listing.graphql.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -112,7 +112,8 @@ export function getAllowedListingActions(
  * @description
  * Hook wrapping the `setListingStatus` mutation to approve, pause, and resume Seller Listings,
  * along with scope- and permission-aware helpers for determining which actions are allowed on a
- * given Listing.
+ * given Listing. Inside a {@link LocalScopeProvider}, it checks the actions and sends the mutation
+ * in the page's scope, such as the Store which the Listings page shows.
  *
  * @docsCategory hooks
  * @docsPage useSetListingStatus
@@ -121,6 +122,8 @@ export function getAllowedListingActions(
 export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
     const { invalidateQueryKeys, silent, onSuccess, onError } = options;
     const { scope } = useScope();
+    // Sends the mutation in the page's scope inside a LocalScopeProvider, and in the Dashboard's scope outside one
+    const scopedApi = useScopedApi();
     const { hasPermissions } = usePermissions();
     const queryClient = useQueryClient();
     const { t } = useLingui();
@@ -137,7 +140,7 @@ export function useSetListingStatus(options: UseSetListingStatusOptions = {}) {
                 next.add(variables.id);
                 return next;
             });
-            return api.mutate(setListingStatusDocument, {
+            return scopedApi.mutate(setListingStatusDocument, {
                 id: variables.id,
                 status: variables.status,
             });

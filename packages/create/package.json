@@ -1,6 +1,6 @@
 {
     "name": "@vendure/create",
-    "version": "3.8.2",
+    "version": "3.8.3",
     "license": "GPL-3.0-or-later",
     "type": "module",
     "engines": {
@@ -36,14 +36,15 @@
         "@types/cross-spawn": "^6.0.6",
         "@types/fs-extra": "^11.0.4",
         "@types/semver": "^7.5.8",
-        "@vendure/core": "3.8.2",
+        "@vendure-io/ui": "3.0.0-next.11",
+        "@vendure/core": "3.8.3",
         "rimraf": "^5.0.5",
         "typescript": "~7.1.1-rc",
         "vitest": "^4.1.12"
     },
     "dependencies": {
         "@clack/prompts": "^0.11.0",
-        "@vendure/common": "3.8.2",
+        "@vendure/common": "3.8.3",
         "commander": "^14.0.1",
         "cross-spawn": "^7.0.6",
         "fs-extra": "^11.2.0",
@@ -61,6 +62,7 @@
                 "{projectRoot}/**/*",
                 "sharedGlobals",
                 "{workspaceRoot}/skills/**/*",
+                "{workspaceRoot}/node_modules/@vendure-io/ui/skills/**/*",
                 "{workspaceRoot}/packages/cli/src/commands/mcp/install/client-config.ts"
             ]
         }

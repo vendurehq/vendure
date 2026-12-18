@@ -1,11 +1,14 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import userEvent from '@testing-library/user-event';
+import type { Editor } from '@tiptap/react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RichTextEditor } from './rich-text-editor.js';
+import { formatShortcut } from './toolbar-button.js';
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { mutate: () => vi.fn() } }));
 
@@ -28,6 +31,11 @@ vi.mock('@tiptap/react', async importOriginal => {
 });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no CSS.escape, which the design system's popup alignment uses.
+globalThis.CSS ??= {} as typeof CSS;
+CSS.escape ??= (value: string) => value.replace(/[^\w-]/g, char => `\\${char}`);
+// jsdom has no PointerEvent, which Base UI creates for keyboard presses on menu items.
+globalThis.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 const queryClient = new QueryClient();
@@ -61,12 +69,12 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-async function render(invalid?: boolean) {
+async function render(invalid?: boolean, value = '') {
     await act(async () => {
         root.render(
             <I18nProvider i18n={i18n}>
                 <QueryClientProvider client={queryClient}>
-                    <RichTextEditor value="" onChange={vi.fn()} invalid={invalid} />
+                    <RichTextEditor value={value} onChange={vi.fn()} invalid={invalid} />
                 </QueryClientProvider>
             </I18nProvider>,
         );
@@ -106,4 +114,111 @@ describe('RichTextEditor first mount', () => {
         await render(false);
         expect(editorElement()?.hasAttribute('aria-invalid')).toBe(false);
     });
+});
+
+// OSS-1533 — the toolbar has no width in jsdom, so every item is in this menu
+describe('RichTextEditor overflow menu', () => {
+    const editor = () => (editorElement() as HTMLElement & { editor: Editor }).editor;
+    const items = () => Array.from(document.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
+    const item = (label: string) => {
+        const match = items().find(element => element.textContent?.startsWith(label));
+        if (!match) throw new Error(`No menu item "${label}"`);
+        return match;
+    };
+
+    async function openMenu() {
+        const trigger = container.querySelector<HTMLElement>('[aria-label="More formatting options"]')!;
+        await act(async () => userEvent.click(trigger));
+        await vi.waitFor(() => expect(items().length).toBeGreaterThan(0));
+    }
+
+    async function renderSelected(value: string) {
+        await render(undefined, value);
+        await act(async () => {
+            editor().commands.selectAll();
+        });
+    }
+
+    it('marks each active format of the selection as checked', async () => {
+        await renderSelected('<p><strong><s>Text</s></strong></p>');
+        await openMenu();
+
+        const checked = items().filter(element => element.getAttribute('aria-checked') === 'true');
+        expect(checked).toEqual([item('Bold'), item('Strikethrough')]);
+        expect(item('Italic').getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('announces only the formats as toggles', async () => {
+        await renderSelected('<p>Text</p>');
+        await openMenu();
+
+        const labels = (role: string) =>
+            items()
+                .filter(element => element.getAttribute('role') === role)
+                .map(
+                    element => Array.from(element.childNodes).find(node => node.nodeType === 3)?.textContent,
+                );
+        expect(labels('menuitemcheckbox')).toEqual([
+            'Bold',
+            'Italic',
+            'Underline',
+            'Strikethrough',
+            'Inline code',
+            'Bullet list',
+            'Ordered list',
+            'Blockquote',
+            'Code block',
+        ]);
+        expect(labels('menuitem')).toEqual([
+            'Link',
+            'Image',
+            'Insert table',
+            'Horizontal rule',
+            'Clear formatting',
+            'Undo',
+            'Redo',
+        ]);
+    });
+
+    it('shows the shortcuts in the shortcut slot', async () => {
+        await renderSelected('<p>Text</p>');
+        await openMenu();
+
+        const shortcut = (label: string) =>
+            item(label).querySelector('[data-slot="dropdown-menu-shortcut"]')?.textContent;
+        expect(shortcut('Bold')).toBe(formatShortcut('mod+B'));
+        expect(shortcut('Undo')).toBe(formatShortcut('mod+Z'));
+        expect(shortcut('Image')).toBeUndefined();
+    });
+
+    const presses = {
+        click: (element: HTMLElement) => userEvent.click(element),
+        Enter: async (element: HTMLElement) => {
+            element.focus();
+            await userEvent.keyboard('{Enter}');
+        },
+        Space: async (element: HTMLElement) => {
+            element.focus();
+            await userEvent.keyboard(' ');
+        },
+    };
+    for (const [name, press] of Object.entries(presses)) {
+        it(`toggles a format once and closes the menu on ${name}`, async () => {
+            await renderSelected('<p>Text</p>');
+            let updates = 0;
+            editor().on('update', () => updates++);
+
+            await openMenu();
+            await act(async () => press(item('Bold')));
+            await vi.waitFor(() => expect(items()).toEqual([]));
+            expect(editor().getHTML()).toBe('<p><strong>Text</strong></p>');
+            expect(updates).toBe(1);
+
+            await openMenu();
+            await act(async () => press(item('Bold')));
+            await vi.waitFor(() => expect(items()).toEqual([]));
+            expect(editor().getHTML()).toBe('<p>Text</p>');
+            expect(updates).toBe(2);
+        });
+    }
 });

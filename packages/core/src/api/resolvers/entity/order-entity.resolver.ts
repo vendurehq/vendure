@@ -11,6 +11,7 @@ import { assertFound, idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { getDryRunLineGroups } from '../../../service/helpers/order-modifier/dry-run-line-groups';
 import { CustomerService, TranslatorService } from '../../../service/index';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
@@ -50,7 +51,7 @@ export class OrderEntityResolver {
 
     @ResolveField()
     async lineGroups(@Ctx() ctx: RequestContext, @Parent() order: Order) {
-        return this.orderService.getOrderLineGroups(ctx, order.id);
+        return getDryRunLineGroups(order) ?? this.orderService.getOrderLineGroups(ctx, order.id);
     }
 
     @ResolveField()

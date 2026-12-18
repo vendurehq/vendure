@@ -13,7 +13,7 @@ import {
 import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
-import { api } from '@/vdb/graphql/api.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ConfigurableOperationInput as ConfigurableOperationInputType } from '@vendure/common/lib/generated-types';
@@ -40,6 +40,7 @@ interface FulfillmentQuantity {
 }
 
 export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDialogProps>) {
+    const scopedApi = useScopedApi();
     const { t } = useLingui();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [open, setOpen] = useState(false);
@@ -51,12 +52,12 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
     // Get fulfillment handlers
     const { data: fulfillmentHandlersData } = useQuery({
         queryKey: ['fulfillmentHandlers'],
-        queryFn: () => api.query(fulfillmentHandlersDocument),
+        queryFn: () => scopedApi.query(fulfillmentHandlersDocument),
         staleTime: 1000 * 60 * 60 * 5,
     });
 
     const fulfillOrderMutation = useMutation({
-        mutationFn: api.mutate(fulfillOrderDocument),
+        mutationFn: scopedApi.mutate(fulfillOrderDocument),
         onSuccess: (result: any) => {
             const { addFulfillmentToOrder } = result;
             if (addFulfillmentToOrder.__typename === 'Fulfillment') {

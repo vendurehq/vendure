@@ -37,6 +37,7 @@ async function renderGranted(permissions: string[], i18n?: I18n) {
             badge => badge.textContent,
         ),
         text: container.textContent,
+        container,
     };
 }
 
@@ -52,6 +53,23 @@ describe('RolePermissionsDisplay', () => {
 
     it('shows only the listed permissions for another Role', async () => {
         expect((await renderGranted(['Authenticated', 'ReadOrder'])).granted).toEqual(['Read']);
+    });
+
+    // OSS-1537 — the page block is already a card, so the list draws no frame of its own
+    it('lists one row per permission group, without a frame', async () => {
+        const { container } = await renderGranted(['ReadOrder', 'ManagePlugins']);
+
+        const list = container.querySelector('[role="list"]');
+        const rows = Array.from(list?.querySelectorAll('[data-slot="list-row"][role="listitem"]') ?? []);
+        expect(rows.map(row => row.textContent)).toEqual(['ManagePlugins', 'OrderRead']);
+        expect(list?.className.split(' ')).not.toContain('border');
+    });
+
+    it('shows a message and no list when the Roles grant nothing', async () => {
+        const { container, text } = await renderGranted(['Authenticated']);
+
+        expect(text).toContain('The assigned roles grant no permissions on this channel.');
+        expect(container.querySelector('[role="list"]')).toBeNull();
     });
 
     // A permission outside the CRUD groups is listed under its own name.

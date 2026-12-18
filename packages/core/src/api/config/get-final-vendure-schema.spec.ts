@@ -55,7 +55,7 @@ class GrandparentPlugin {}
  */
 async function generateAdminSchema(plugins: Array<Type<any> | DynamicModule>): Promise<string> {
     await setConfig({ plugins });
-    const config = await runPluginConfigurations(getConfig() as any);
+    const config = await runPluginConfigurations(getConfig());
     return getFinalVendureSchema({
         config,
         typePaths: VENDURE_ADMIN_API_TYPE_PATHS,

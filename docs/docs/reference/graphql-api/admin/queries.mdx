@@ -58,6 +58,27 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="administratorinvite"></a>
+
+## administratorInvite
+
+<GraphQLDoc
+  type="query"
+  typeName="administratorInvite"
+  typeLinks={{
+    AdministratorInviteResult: '/reference/graphql-api/admin/object-types#administratorinviteresult',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Looks up the invite with the given token, so that the page which accepts it can show who it is
+for. Looking it up does not use the token up: only \`acceptAdministratorInvite\` does.
+"""
+type Query {
+  administratorInvite(token: String!): AdministratorInviteResult!
+}`}
+</GraphQLDoc>
+
 <a name="administrators"></a>
 
 ## administrators
@@ -669,6 +690,27 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="marketcurrencycodes"></a>
+
+## marketCurrencyCodes
+
+<GraphQLDoc
+  type="query"
+  typeName="marketCurrencyCodes"
+  typeLinks={{
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+  }}
+>
+{`"""
+The distinct currencies of the current Store's Markets, in ascending code order. In a global
+context this includes all Stores the administrator covers. A Seller context returns an empty
+list. Since 4.0.0
+"""
+type Query {
+  marketCurrencyCodes: [CurrencyCode!]!
+}`}
+</GraphQLDoc>
+
 <a name="markets"></a>
 
 ## markets
@@ -826,6 +868,27 @@ type Query {
 >
 {`type Query {
   pendingSearchIndexUpdates: Int!
+}`}
+</GraphQLDoc>
+
+<a name="previewbuyerprices"></a>
+
+## previewBuyerPrices
+
+<GraphQLDoc
+  type="query"
+  typeName="previewBuyerPrices"
+  typeLinks={{
+    BuyerPricePreview: '/reference/graphql-api/admin/object-types#buyerpricepreview',
+    BuyerPricePreviewInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewinput',
+  }}
+>
+{`"""
+Compares buyer unit prices in explicitly selected contexts, in input order. This does not
+verify storefront routing or quote an order, delivery or promotions. Since 4.0.0
+"""
+type Query {
+  previewBuyerPrices(input: BuyerPricePreviewInput!): [BuyerPricePreview!]!
 }`}
 </GraphQLDoc>
 
@@ -1574,6 +1637,31 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="storereadinessmissingprices"></a>
+
+## storeReadinessMissingPrices
+
+<GraphQLDoc
+  type="query"
+  typeName="storeReadinessMissingPrices"
+  typeLinks={{
+    StoreReadinessMissingPriceList: '/reference/graphql-api/admin/object-types#storereadinessmissingpricelist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreReadinessMissingPricesOptions: '/reference/graphql-api/admin/input-types#storereadinessmissingpricesoptions',
+  }}
+>
+{`"""
+The product variants that a store.market.missing-prices finding counts: those the Market's
+Store lists without a catalog price in the Market's currency, by Product, then by ID. The count
+and the list come from the same query. A converted price or another price from the
+ProductVariantBuyerPriceStrategy is not a catalog price: previewBuyerPrices shows it. Needs
+ReadSettings, and ReadCatalog or ReadProduct, on the Market's Store. It writes nothing.
+"""
+type Query {
+  storeReadinessMissingPrices(marketId: ID!, options: StoreReadinessMissingPricesOptions): StoreReadinessMissingPriceList!
+}`}
+</GraphQLDoc>
+
 <a name="stores"></a>
 
 ## stores
@@ -1730,6 +1818,28 @@ type Query {
 >
 {`type Query {
   testShippingMethod(input: TestShippingMethodInput!): TestShippingMethodResult!
+}`}
+</GraphQLDoc>
+
+<a name="validatepricelistentrychanges"></a>
+
+## validatePriceListEntryChanges
+
+<GraphQLDoc
+  type="query"
+  typeName="validatePriceListEntryChanges"
+  typeLinks={{
+    PriceListEntryChangesValidation: '/reference/graphql-api/admin/object-types#pricelistentrychangesvalidation',
+    PriceListEntryChangesInput: '/reference/graphql-api/admin/input-types#pricelistentrychangesinput',
+  }}
+>
+{`"""
+Checks changes to the entries of one or more PriceLists as savePriceListEntryChanges does, and
+saves nothing. The entries can change before a save, which checks everything again.
+Since 4.0.0
+"""
+type Query {
+  validatePriceListEntryChanges(input: PriceListEntryChangesInput!): PriceListEntryChangesValidation!
 }`}
 </GraphQLDoc>
 

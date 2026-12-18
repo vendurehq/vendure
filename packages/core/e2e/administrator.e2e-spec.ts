@@ -230,6 +230,42 @@ describe('Administrator resolver', () => {
         }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin'),
     );
 
+    describe('while another SuperAdmin has a pending invite', () => {
+        let invitedSuperAdminId: string;
+
+        beforeAll(async () => {
+            const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: 'invited-superadmin@test.com',
+                    firstName: 'Invited',
+                    lastName: 'SuperAdmin',
+                    roleIds: ['1'],
+                },
+            });
+            invitedSuperAdminId = createAdministrator.id;
+        });
+
+        afterAll(async () => {
+            await adminClient.query(deleteAdministratorDocument, { id: invitedSuperAdminId });
+        });
+
+        it(
+            'cannot delete the sole SuperAdmin who can sign in',
+            assertThrowsWithMessage(async () => {
+                await adminClient.query(deleteAdministratorDocument, { id: 'T_1' });
+            }, 'The sole SuperAdmin cannot be deleted'),
+        );
+
+        it(
+            'cannot remove the SuperAdmin role from the sole SuperAdmin who can sign in',
+            assertThrowsWithMessage(async () => {
+                await adminClient.query(updateAdministratorDocument, {
+                    input: { id: 'T_1', roleIds: [] },
+                });
+            }, 'Cannot remove the SuperAdmin role from the sole SuperAdmin'),
+        );
+    });
+
     it('cannot query a deleted Administrator', async () => {
         const { administrator } = await adminClient.query(getAdministratorDocument, {
             id: createdAdmin.id,

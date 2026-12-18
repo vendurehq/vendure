@@ -1,5 +1,5 @@
-import { api } from '@/vdb/graphql/api.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { getScopeKey } from '@/vdb/utils/scope.js';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -88,7 +88,9 @@ export function useProductMultiSelector({
     open,
     onOpenChange,
 }: Readonly<UseProductMultiSelectorOptions>) {
+    // Searches in the page's scope, such as the Store of a list in its LocalScopeProvider
     const { scope } = useScope();
+    const scopedApi = useScopedApi();
     const scopeKey = getScopeKey(scope);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedItems, setSelectedItems] = useState<SearchItem[]>([]);
@@ -114,7 +116,7 @@ export function useProductMultiSelector({
         isError,
     } = useQuery({
         queryKey: ['searchProducts', scopeKey, searchInput],
-        queryFn: () => api.query(searchProductsDocument, { input: searchInput }),
+        queryFn: () => scopedApi.query(searchProductsDocument, { input: searchInput }),
         enabled: open,
         // Opt out of global keepPreviousData across scope changes so another scope's results
         // never flash when switching Store, Seller, or Global scopes.
@@ -132,10 +134,13 @@ export function useProductMultiSelector({
         queryFn: async () => {
             const take = Math.min(initialSelectionIds.length, MAX_SELECTION_FETCH);
             if (mode === 'product') {
-                const result = await api.query(productsByIdsDocument, { ids: initialSelectionIds, take });
+                const result = await scopedApi.query(productsByIdsDocument, {
+                    ids: initialSelectionIds,
+                    take,
+                });
                 return mapProductsToSearchItems(result.products.items);
             }
-            const result = await api.query(variantsByIdsDocument, { ids: initialSelectionIds, take });
+            const result = await scopedApi.query(variantsByIdsDocument, { ids: initialSelectionIds, take });
             return mapVariantsToSearchItems(result.productVariants.items);
         },
         enabled: open && initialSelectionIds.length > 0,

@@ -194,13 +194,25 @@ describe('writeAgentFiles()', () => {
         });
         expect(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf-8')).toBe('@AGENTS.md\n');
         // Claude Code reads project skills only from `.claude/skills/`.
-        for (const skill of ['vendure-cli', 'vendure-store-setup', 'vendure-troubleshooting']) {
+        for (const skill of [
+            'vendure-cli',
+            'vendure-store-setup',
+            'vendure-tokens',
+            'vendure-troubleshooting',
+            'vendure-ui',
+        ]) {
             expect(fs.existsSync(path.join(dir, '.claude/skills', skill, 'SKILL.md'))).toBe(true);
         }
         expect(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf-8')).toContain(
             'Claude Code reads its copy in `.claude/skills/`, so change both.',
         );
-        for (const skill of ['vendure-cli', 'vendure-store-setup', 'vendure-troubleshooting']) {
+        for (const skill of [
+            'vendure-cli',
+            'vendure-store-setup',
+            'vendure-tokens',
+            'vendure-troubleshooting',
+            'vendure-ui',
+        ]) {
             expect(fs.existsSync(path.join(dir, '.agents/skills', skill, 'SKILL.md'))).toBe(true);
         }
         expect(fs.existsSync(path.join(dir, '.vscode/mcp.json'))).toBe(false);
@@ -352,7 +364,7 @@ describe('writeAgentFiles()', () => {
             mcpInstallUnavailable: { kind: 'not-installed', reason: 'x', retryable: true },
         });
         expect(fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf-8')).toContain(
-            '- Skills in `.agents/skills/`: `vendure-cli`, `vendure-store-setup`, `vendure-troubleshooting`.',
+            '- Skills in `.agents/skills/`: `vendure-cli`, `vendure-store-setup`, `vendure-tokens`, `vendure-troubleshooting`, `vendure-ui`.',
         );
     });
 
@@ -482,5 +494,20 @@ describe('writeAgentFiles()', () => {
         });
         expect(result.written).toEqual([]);
         expect(fs.existsSync(none)).toBe(false);
+    });
+});
+
+describe('the design-system skills', () => {
+    // prepare-assets.cjs copies them from create's own @vendure-io/ui, so they describe the
+    // components of that version. They must be the components the Dashboard exports.
+    it('come from the @vendure-io/ui version the Dashboard uses', () => {
+        const uiVersion = (pkg: string) => {
+            const json = JSON.parse(
+                fs.readFileSync(path.join(import.meta.dirname, `../../${pkg}/package.json`), 'utf-8'),
+            );
+            return json.dependencies?.['@vendure-io/ui'] ?? json.devDependencies?.['@vendure-io/ui'];
+        };
+        expect(uiVersion('create')).toBeDefined();
+        expect(uiVersion('create')).toBe(uiVersion('dashboard'));
     });
 });

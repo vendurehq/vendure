@@ -418,7 +418,7 @@ describe('EntityHydrator', () => {
         function createVariant(id: number): ProductVariant {
             return new ProductVariant({
                 id,
-                taxCategory: { id: 1 } as any,
+                taxCategory: { id: 1 },
             });
         }
 

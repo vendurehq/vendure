@@ -76,7 +76,7 @@ const customConfig = mergeConfig(testConfig(), {
                 type: 'string',
                 validate: value => {
                     if (value !== 'valid') {
-                        return `The value ['${value as string}'] is not valid`;
+                        return `The value ['${value}'] is not valid`;
                     }
                 },
             },
@@ -88,7 +88,7 @@ const customConfig = mergeConfig(testConfig(), {
                         return [
                             {
                                 languageCode: LanguageCode.en,
-                                value: `The value ['${value as string}'] is not valid`,
+                                value: `The value ['${value}'] is not valid`,
                             },
                         ];
                     }
@@ -252,7 +252,7 @@ const customConfig = mergeConfig(testConfig(), {
                 nullable: true,
             },
         ],
-    } as CustomFields,
+    },
 });
 
 describe('Custom fields', () => {
@@ -1066,7 +1066,7 @@ describe('Custom fields', () => {
             await server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(TaxCategory)
-                .update(1, { customFields: { internalNote: 'internal-note' } } as any);
+                .update(1, { customFields: { internalNote: 'internal-note' } });
             const { taxCategories } = await adminClient.query(gql`
                 query {
                     taxCategories {

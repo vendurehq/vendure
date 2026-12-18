@@ -34,6 +34,7 @@ import { PaymentStateMachine } from './helpers/payment-state-machine/payment-sta
 import { PriceListResolver } from './helpers/price-list-resolver/price-list-resolver';
 import { BasePriceService } from './helpers/price-list/base-price.service';
 import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
+import { PricePreview } from './helpers/price-preview/price-preview';
 import { ProductPriceApplicator } from './helpers/product-price-applicator/product-price-applicator';
 import { RefundStateMachine } from './helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from './helpers/request-context/request-context.service';
@@ -179,6 +180,7 @@ const helpers = [
     ActiveOrderService,
     ProductPriceApplicator,
     PriceListResolver,
+    PricePreview,
     BasePriceService,
     EntityHydrator,
     RequestContextService,

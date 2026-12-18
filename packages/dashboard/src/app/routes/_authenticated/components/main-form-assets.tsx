@@ -42,7 +42,10 @@ export function MainFormAssets({ children }: Readonly<{ children: React.ReactNod
 
 /**
  * The assets field of the `main-form` card. With fewer than 6 assets it takes the left column
- * of the form grid, and with 6 or more the full width of the card.
+ * of its grid, and with 6 or more the full width of the card. The grid splits from a 48rem card,
+ * later than the other form grids: a half column of a narrower card cannot hold the featured asset
+ * and a row of three thumbnails (352px: the 136px featured asset, an 8px gap and the 208px
+ * `max-w-52` row of `EntityAssets`).
  */
 export function MainFormAssetsField({
     assets,
@@ -60,8 +63,8 @@ export function MainFormAssetsField({
 }>) {
     return (
         <MainFormAssets>
-            <div className={`grid @md:grid-cols-2 gap-6 ${className ?? ''}`}>
-                <FieldSet className="@md:has-[[data-asset-count=many]]:col-span-2">
+            <div className={`grid @3xl:grid-cols-2 gap-6 ${className ?? ''}`}>
+                <FieldSet className="@3xl:has-[[data-asset-count=many]]:col-span-2">
                     <FieldLegend variant="label">
                         <Trans>Assets</Trans>
                     </FieldLegend>

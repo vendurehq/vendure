@@ -3,7 +3,12 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
-import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import {
+    ScopeFixtures,
+    setDashboardScope,
+    startInAllStores,
+    startInDefaultStore,
+} from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -134,7 +139,7 @@ test.describe('price lists', () => {
         await page.getByRole('button', { name: 'Create' }).click();
         await expect(page.getByText('Created the price list')).toBeVisible();
         await expect(page).toHaveURL(/\/price-lists\/(?!new)[^/]+$/);
-        priceListId = page.url().split('/').pop()!;
+        priceListId = new URL(page.url()).pathname.split('/').pop()!;
 
         // The validity window is set through the API: the date pickers are the shared DateTimeInput
         await fixtures.gql(
@@ -214,6 +219,30 @@ test.describe('price lists', () => {
         await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toHaveCount(1);
     });
 
+    // OSS-2003 — the variants of a list open in the price editor, next to the Store's base prices
+    test('opens the variants of the list in the price editor', async ({ page }) => {
+        await page.goto(`/price-lists/${priceListId}`);
+        await entriesTable(page).getByRole('link', { name: 'Edit prices' }).click();
+        await expect(page).toHaveURL(/\/price-lists\/edit-prices/);
+        const grid = page.getByRole('grid', { name: 'Prices' });
+        const headers = grid.getByRole('columnheader');
+        // The list, then the Store's base list of its currency
+        await expect(headers.nth(1)).toContainText('E2E contract');
+        await expect(headers.nth(2)).toContainText('Base prices (USD)');
+        const row = grid.getByRole('row').filter({ hasText: 'Laptop' });
+        await expect(row).toHaveCount(1);
+        // The list's only entry starts at quantity 10, so the cell shows that tier, not "Not set"
+        const tier = row.getByRole('gridcell').nth(0);
+        await expect(tier).toHaveAttribute('data-cell-kind', 'tiered');
+        await expect(tier).toContainText('From 10');
+        await tier.click();
+        await expect(page.getByTestId('price-editor-status')).toContainText('Stored from quantity 10.');
+        // The Store's USD base list holds a price of its own
+        await expect(row.getByRole('gridcell').nth(1)).toHaveAttribute('data-cell-kind', 'price');
+        // A list's variants are paged by its entries, so the range counts prices
+        await expect(page.getByText('Prices 1–1 of 1')).toBeVisible();
+    });
+
     test('duplicates the list in another currency', async ({ page }) => {
         await page.goto(`/price-lists/${priceListId}`);
         const duplicate = page.getByTestId('duplicate-price-list');
@@ -285,21 +314,76 @@ test.describe('price lists', () => {
     test("shows the variant's prices across Markets on the variant page", async ({ page }) => {
         await page.goto(`/product-variants/${variantId}`);
         const block = page.getByTestId('variant-price-lists');
-        await expect(block).toBeVisible();
-        const eurRow = block.getByRole('row').filter({ hasText: 'EUR' }).filter({ hasText: 'Base' });
-        await expect(eurRow).toContainText('1,234.56');
-        // A base list names no Markets: it applies in every Market of its currency
-        await expect(eurRow).toContainText('Every Market');
-        await expect(block.getByRole('row').filter({ hasText: 'E2E contract' })).toContainText('20% off');
-        await expect(page.getByText('Base price').first()).toBeVisible();
+        const lists = block.getByTestId('variant-price-list');
+        const eur = lists.filter({ hasText: 'Base prices (EUR)' }).filter({ hasText: storeCode });
+        await expect(eur).toContainText(`${storeCode}-eur`);
+        await expect(eur).not.toContainText('Every Market');
+        const price = eur.getByRole('textbox', { name: /Price for Base prices/ });
+        await expect(price).toHaveCount(1);
+        await expect(price).toHaveValue('1234.56');
+        const contract = lists.filter({ hasText: 'E2E contract' }).filter({ hasText: storeCode });
+        const discount = contract.getByRole('textbox', { name: /Percentage off.*quantity 10/ });
+        await expect(discount).toHaveValue('20');
         await block.scrollIntoViewIfNeeded();
         await saveScreenshot(page, 'c2-variant-prices-across-markets');
 
-        // The price block still saves the base price, here in the Store's EUR base list
-        await expect(page.locator('input[value="1234.56"]')).toHaveCount(1);
-        await page.locator('input[value="1234.56"]').fill('1300');
+        await price.fill('1300');
         await page.getByRole('button', { name: 'Update' }).click();
-        await expect(eurRow).toContainText('1,300.00');
+        await expect(page.getByText('Successfully updated product variant')).toBeVisible();
+        await page.reload();
+        await expect(price).toHaveValue('1300.00');
+        await expect(discount).toHaveValue('20');
+    });
+
+    // OSS-2005 — a new list's owner is picked on its page, not taken from the sidebar
+    test('picks the owner of a new list in All Stores', async ({ page }) => {
+        await startInAllStores(page);
+        await page.goto('/price-lists/new');
+        await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+        const ownerKind = page.getByRole('combobox', { name: 'Owner' });
+        // A list can be shared, so All Stores gives a shared list
+        await expect(ownerKind).toHaveValue('GLOBAL');
+        // The picker names the owner, so the label below it is not repeated
+        await expect(page.getByTestId('price-list-owner')).toHaveCount(0);
+
+        await ownerKind.selectOption('STORE');
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveText('Pick a Store to create this in.');
+        await expect(page.getByRole('button', { name: 'Create' })).toBeDisabled();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
+        await expect(page.getByRole('option', { name: storeCode, exact: true })).toBeHidden();
+        await expect(page.getByTestId('new-entity-owner-note')).toHaveCount(0);
+        // The currencies are those of the Markets of the Store picked
+        const currency = page.getByLabel('Currency', { exact: true });
+        await expect
+            .poll(async () =>
+                (
+                    await currency
+                        .locator('option')
+                        .evaluateAll(options => options.map(o => (o as HTMLOptionElement).value))
+                )
+                    .filter(Boolean)
+                    .sort(),
+            )
+            .toEqual(['EUR', 'USD']);
+        await saveScreenshot(page, 'oss-2005-3b-price-list-owner-store');
+    });
+
+    // OSS-2005 — a shared new list can have the currencies of every Store, also with the Dashboard
+    // on one Store, whose Markets it doesn't read
+    test('offers a shared new list the currencies of every Store, with the Dashboard on a Store', async ({
+        page,
+        browser,
+    }) => {
+        await startInDefaultStore(page, browser);
+        await page.goto('/price-lists/new');
+        await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+        await page.getByRole('combobox', { name: 'Owner' }).selectOption('GLOBAL');
+        // EUR is the currency of this run's Store only
+        const currency = page.getByLabel('Currency', { exact: true });
+        await expect(currency.locator('option[value="EUR"]')).toHaveCount(1);
+        await expect(currency.locator('option[value="USD"]')).toHaveCount(1);
     });
 });
 

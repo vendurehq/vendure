@@ -7,6 +7,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { useNewRecordSearch } from '../../../common/owner/use-new-record-search.js';
+
 import {
     AssignStockLocationsToStoresBulkAction,
     DeleteStockLocationsBulkAction,
@@ -21,6 +23,7 @@ export const Route = createFileRoute('/_authenticated/_stock-locations/stock-loc
 
 function StockLocationListPage() {
     const owner = useOwnerColumn();
+    const newRecordSearch = useNewRecordSearch();
     const { t } = useLingui();
     return (
         <ListPage
@@ -66,7 +69,7 @@ function StockLocationListPage() {
             ]}
         >
             <ActionBarItem itemId="create-button" requiresPermission={['CreateStockLocation']}>
-                <Button render={<Link to="./new" />}>
+                <Button render={<Link to="./new" search={newRecordSearch} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Stock Location</Trans>
                 </Button>

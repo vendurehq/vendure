@@ -27,6 +27,7 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
+import { toBcp47Tag } from '@/vdb/lib/utils.js';
 import { AppProviders, queryClient } from './app-providers.js';
 import { rememberBootShell, removeBootSplash, removeBootSplashWhenResolved } from './boot-splash.js';
 import { setDocumentDirection } from './common/set-document-direction.js';
@@ -106,7 +107,8 @@ function InnerApp() {
 
     useEffect(() => {
         setDocumentDirection(isRTL ? 'rtl' : 'ltr');
-    }, [isRTL]);
+        document.documentElement.lang = toBcp47Tag(settings.displayLanguage);
+    }, [isRTL, settings.displayLanguage]);
 
     useEffect(() => {
         rememberBootShell(

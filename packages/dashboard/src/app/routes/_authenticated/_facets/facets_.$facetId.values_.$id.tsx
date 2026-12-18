@@ -38,7 +38,7 @@ export const Route = createFileRoute('/_authenticated/_facets/facets_/$facetId/v
         pendingSkeleton: {
             pageId,
             blocks: [
-                { column: 'main', blockId: 'main-form' },
+                { column: 'main', blockId: 'main-form', translated: true },
                 {
                     column: 'main',
                     blockId: 'custom-fields',

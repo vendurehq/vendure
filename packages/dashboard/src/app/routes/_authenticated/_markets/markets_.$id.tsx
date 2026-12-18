@@ -17,6 +17,7 @@ import {
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
@@ -27,9 +28,17 @@ import {
     CountryMultiSelector,
     StockLocationMultiSelector,
 } from '../../../common/relation-multi-selectors.js';
-import { useSettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
+import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
+import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
+import {
+    getSettingsPageScope,
+    SettingsStore,
+    validateStoreIdSearch,
+} from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
 import { TaxCountrySelect } from '../../../common/tax-country-select.js';
+import { ReturnToVariant, StorefrontCheck } from '../_stores/components/store-market-setup.js';
+import { validateSetupSearch } from '../_stores/utils/market-setup.js';
 
 import { MARKET_DETAIL_PAGE_ID, useMarketDetail } from './hooks/use-market-detail.js';
 import { marketDetailDocument } from './markets.graphql.js';
@@ -40,7 +49,7 @@ const pageId: typeof MARKET_DETAIL_PAGE_ID = 'market-detail';
 export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
     component: MarketDetailPage,
     // The Store of a new Market, when it is not the active Store
-    validateSearch: validateStoreIdSearch,
+    validateSearch: validateSetupSearch,
     staticData: {
         pendingSkeleton: {
             pageId,
@@ -56,6 +65,13 @@ export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
     },
     loader: detailPageRouteLoader({
         pageId,
+        // The scope of the page's SettingsStoreScope
+        localScope: (location, scopes) =>
+            getSettingsPageScope({
+                scopes,
+                record: 'Market',
+                storeId: validateStoreIdSearch(location.search).storeId,
+            }),
         queryDocument: marketDetailDocument,
         breadcrumb(isNew, entity) {
             return [
@@ -68,12 +84,22 @@ export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
 });
 
 function MarketDetailPage() {
+    const search = Route.useSearch();
+    return (
+        <SettingsStoreScope record="Market" pickedStoreId={search.storeId}>
+            {settingsStore => <MarketDetail settingsStore={settingsStore} />}
+        </SettingsStoreScope>
+    );
+}
+
+function MarketDetail({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
     const params = Route.useParams();
     const search = Route.useSearch();
     const navigate = Route.useNavigate();
-    const settingsStore = useSettingsStore(search.storeId);
+    const { variantId } = search;
+    const { hasPermissions } = usePermissions();
     const { form, submitHandler, entity, isPending, creatingNewEntity, canUpdate, exclusions } =
-        useMarketDetail(params.id, settingsStore.storeId);
+        useMarketDetail(params.id, settingsStore.storeId, variantId);
     const availableLanguageCodes = form.watch('availableLanguageCodes');
 
     return (
@@ -111,6 +137,12 @@ function MarketDetailPage() {
                             control={form.control}
                             name="currencyCode"
                             label={<Trans>Currency</Trans>}
+                            description={
+                                <Trans>
+                                    Markets in the same currency can share a base price. A price list applies
+                                    to the whole Market.
+                                </Trans>
+                            }
                             render={({ field }) => (
                                 <CurrencySelector
                                     value={field.value ?? ''}
@@ -199,7 +231,10 @@ function MarketDetailPage() {
                             name="countryIds"
                             label={<Trans>Countries</Trans>}
                             description={
-                                <Trans>The countries the Market sells into. None means every country.</Trans>
+                                <Trans>
+                                    Leaving this empty allows every country. Adding a country does not select
+                                    this Market on the storefront or remove the country from other Markets.
+                                </Trans>
                             }
                             render={({ field }) => (
                                 <CountryMultiSelector value={field.value} onChange={field.onChange} />
@@ -235,22 +270,48 @@ function MarketDetailPage() {
                         />
                     </PageBlock>
                 ) : null}
-                {creatingNewEntity && settingsStore.needsStore ? (
+                {creatingNewEntity && (settingsStore.needsStore || settingsStore.storeId || variantId) ? (
                     <PageBlock column="side" blockId="market-store" title={<Trans>Store</Trans>}>
-                        <StorePicker
-                            value={settingsStore.storeId}
-                            onChange={storeId => navigate({ to: '.', search: { storeId } })}
-                        />
+                        {settingsStore.needsStore ? (
+                            <StorePicker
+                                value={settingsStore.storeId}
+                                onChange={storeId => navigate({ to: '.', search: { storeId, variantId } })}
+                            />
+                        ) : settingsStore.storeId ? (
+                            <SettingsStoreLabel storeId={settingsStore.storeId} />
+                        ) : null}
+                        <ReturnToVariant variantId={variantId} />
                     </PageBlock>
                 ) : null}
                 {entity ? (
                     <PageBlock column="side" blockId="market-store" title={<Trans>Store</Trans>}>
-                        <TextLink
-                            render={<Link to="/stores/$id" params={{ id: entity.storeId }} />}
-                            className="text-sm"
-                        >
-                            <Trans>Open the Store</Trans>
-                        </TextLink>
+                        <div className="flex flex-col gap-3 text-sm">
+                            {hasPermissions(['ReadStore']) ? (
+                                <p className="text-foreground-secondary">
+                                    <Trans>
+                                        <TextLink
+                                            render={
+                                                <Link
+                                                    to="/stores/$id"
+                                                    params={{ id: entity.storeId }}
+                                                    search={{ variantId }}
+                                                />
+                                            }
+                                        >
+                                            Open the Store
+                                        </TextLink>{' '}
+                                        to check which sales channels allow this Market and which use it by
+                                        default.
+                                    </Trans>
+                                </p>
+                            ) : (
+                                <Trans>
+                                    Ask a Store administrator to check the sales channels for this Market.
+                                </Trans>
+                            )}
+                            <StorefrontCheck />
+                            <ReturnToVariant variantId={variantId} />
+                        </div>
                     </PageBlock>
                 ) : null}
             </PageLayout>

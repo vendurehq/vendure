@@ -16,6 +16,7 @@ import { PagedListState, SCOPE_LIST_PAGE_SIZE, usePagedList } from '@/vdb/hooks/
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
 import {
     hasAllowedPermissionInScope,
@@ -186,6 +187,8 @@ export function useProductStoreListings(
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const { scope, store } = useScope();
+    // The page's scope, such as the Store of the variant page's picker
+    const scopedApi = useScopedApi();
     const isStoreScoped = scope?.kind === 'STORE';
     const activeStoreId = isStoreScoped ? (scope?.storeId ?? store?.id) : undefined;
     const scopeKey = getScopeKey(scope);
@@ -225,14 +228,14 @@ export function useProductStoreListings(
         queryFn: async () => {
             if (isStoreScoped && activeStoreId) {
                 return fetchExactStoreRow(async (skip, take) => {
-                    const res = await api.query(productStoreListingsDocument, {
+                    const res = await scopedApi.query(productStoreListingsDocument, {
                         productId,
                         options: { skip, take, storeCode: storeCodeFilter },
                     });
                     return res.productStoreListings;
                 }, activeStoreId);
             }
-            const res = await api.query(productStoreListingsDocument, {
+            const res = await scopedApi.query(productStoreListingsDocument, {
                 productId,
                 options: {
                     skip: page * pageSize,
@@ -254,7 +257,7 @@ export function useProductStoreListings(
 
     const statusMutation = useMutation({
         mutationFn: ({ storeId, status }: { storeId: string; status: StoreListingStatus }) =>
-            api.mutate(setProductsStoreListingDocument, {
+            scopedApi.mutate(setProductsStoreListingDocument, {
                 input: { productIds: [productId], storeIds: [storeId], status },
             }),
         onSuccess: (_data, { status }) => {
@@ -275,7 +278,7 @@ export function useProductStoreListings(
 
     const sellerListingMutation = useMutation({
         mutationFn: ({ listingId, status }: { listingId: string; status: SellerListingStatus }) =>
-            api.mutate(setListingStatusDocument, { id: listingId, status }),
+            scopedApi.mutate(setListingStatusDocument, { id: listingId, status }),
         onSuccess: () => {
             toast.success(t`Seller listing status updated`);
         },
@@ -292,7 +295,7 @@ export function useProductStoreListings(
             const variantIds: string[] = [];
             let variantSkip = 0;
             while (true) {
-                const productRes = await api.query(productVariantIdsForPendingListingsDocument, {
+                const productRes = await scopedApi.query(productVariantIdsForPendingListingsDocument, {
                     productId,
                     options: { skip: variantSkip, take: PENDING_APPROVAL_PAGE_SIZE },
                 });
@@ -315,7 +318,7 @@ export function useProductStoreListings(
             for (let i = 0; i < variantIds.length; i += PENDING_APPROVAL_PAGE_SIZE) {
                 const chunk = variantIds.slice(i, i + PENDING_APPROVAL_PAGE_SIZE);
                 for (let pageIndex = 0; pageIndex < MAX_PENDING_APPROVAL_PAGES; pageIndex++) {
-                    const pendingRes = await api.query(pendingListingsForVariantsInStoreDocument, {
+                    const pendingRes = await scopedApi.query(pendingListingsForVariantsInStoreDocument, {
                         options: {
                             filter: {
                                 storeId: { eq: storeId },
@@ -331,7 +334,7 @@ export function useProductStoreListings(
                         break;
                     }
                     for (const item of pendingItems) {
-                        await api.mutate(setListingStatusDocument, { id: item.id, status: 'APPROVED' });
+                        await scopedApi.mutate(setListingStatusDocument, { id: item.id, status: 'APPROVED' });
                         approvedCount++;
                     }
                     if (pendingItems.length < PENDING_APPROVAL_PAGE_SIZE) {
@@ -429,6 +432,8 @@ export function useProductVariantStoreListings(
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const { scope, store } = useScope();
+    // The page's scope, such as the Store of the variant page's picker
+    const scopedApi = useScopedApi();
     const isStoreScoped = scope?.kind === 'STORE';
     const activeStoreId = isStoreScoped ? (scope?.storeId ?? store?.id) : undefined;
     const scopeKey = getScopeKey(scope);
@@ -473,14 +478,14 @@ export function useProductVariantStoreListings(
         queryFn: async () => {
             if (isStoreScoped && activeStoreId) {
                 return fetchExactStoreRow(async (skip, take) => {
-                    const res = await api.query(productVariantStoreListingsDocument, {
+                    const res = await scopedApi.query(productVariantStoreListingsDocument, {
                         productVariantId,
                         options: { skip, take, storeCode: storeCodeFilter },
                     });
                     return res.productVariantStoreListings;
                 }, activeStoreId);
             }
-            const res = await api.query(productVariantStoreListingsDocument, {
+            const res = await scopedApi.query(productVariantStoreListingsDocument, {
                 productVariantId,
                 options: {
                     skip: page * pageSize,
@@ -502,7 +507,7 @@ export function useProductVariantStoreListings(
 
     const statusMutation = useMutation({
         mutationFn: ({ storeId, status }: { storeId: string; status: StoreListingStatus }) =>
-            api.mutate(setProductVariantsStoreListingDocument, {
+            scopedApi.mutate(setProductVariantsStoreListingDocument, {
                 input: { productVariantIds: [productVariantId], storeIds: [storeId], status },
             }),
         onSuccess: (_data, { status }) => {
@@ -523,7 +528,7 @@ export function useProductVariantStoreListings(
 
     const sellerListingMutation = useMutation({
         mutationFn: ({ listingId, status }: { listingId: string; status: SellerListingStatus }) =>
-            api.mutate(setListingStatusDocument, { id: listingId, status }),
+            scopedApi.mutate(setListingStatusDocument, { id: listingId, status }),
         onSuccess: () => {
             toast.success(t`Seller listing status updated`);
         },

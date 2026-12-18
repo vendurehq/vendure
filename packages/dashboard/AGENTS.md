@@ -16,6 +16,8 @@ Maps to `./src/lib/*`. Projects that install the package get the pre-built bundl
 
 Low-level UI primitives come from `@vendure-io/ui` (BaseUI-based), not from this repo. Don't look for or create base components like Button, Select, Dialog, etc. here.
 
+Before you build UI, read the `vendure-ui` and `vendure-tokens` skills in `node_modules/@vendure-io/ui/skills`. They match the installed version and name the part to use, so you do not hand-roll one.
+
 ## Single Public API: `@vendure/dashboard`
 
 Extensions must import everything from `@vendure/dashboard` — never from third-party libraries directly. This package re-exports all components from `@vendure-io/ui`, `sonner` (toast), and other dependencies so that no implementation details leak into extension code. When adding new dependencies or components that extensions might use, always re-export them from this package's public API.

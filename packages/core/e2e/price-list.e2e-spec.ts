@@ -898,6 +898,21 @@ describe('PriceList', () => {
                 });
                 expect(tiers!.priceListEntries.items.map(e => e.price)).toEqual([850]);
 
+                // The ids in a filter are decoded like the ids of any argument
+                const { productVariant: inSale } = await adminClient.query(variantPriceListEntriesDocument, {
+                    id: storeAVariantId,
+                    options: {
+                        filter: {
+                            priceListId: { in: [saleId] },
+                            productVariantId: { eq: storeAVariantId },
+                        },
+                    },
+                });
+                expect(inSale!.priceListEntries.items.map(e => [e.priceList?.id, e.minQuantity])).toEqual([
+                    [saleId, 1],
+                    [saleId, 10],
+                ]);
+
                 // A global context reads every list, so also Store A's discount on a global variant
                 await asSuperAdminIn(null);
                 const { productVariant: global } = await adminClient.query(variantPriceListEntriesDocument, {

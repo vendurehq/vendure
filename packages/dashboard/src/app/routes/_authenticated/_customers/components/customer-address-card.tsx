@@ -9,8 +9,8 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
-import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
@@ -40,8 +40,9 @@ export function CustomerAddressCard({
 }) {
     const [open, setOpen] = useState(false);
     const { t } = useLingui();
+    const scopedApi = useScopedApi();
     const { mutate: deleteAddress } = useMutation({
-        mutationFn: api.mutate(deleteCustomerAddressDocument),
+        mutationFn: scopedApi.mutate(deleteCustomerAddressDocument),
         onSuccess: () => {
             toast.success(t`Address deleted successfully`);
             onDelete?.();
@@ -53,7 +54,7 @@ export function CustomerAddressCard({
 
     // Set up mutation for updating address
     const { mutate: updateAddress } = useMutation({
-        mutationFn: api.mutate(updateCustomerAddressDocument),
+        mutationFn: scopedApi.mutate(updateCustomerAddressDocument),
         onSuccess: () => {
             toast.success(t`Address updated successfully`);
             onUpdate?.();
@@ -107,15 +108,15 @@ export function CustomerAddressCard({
             <div className="flex flex-col gap-1">
                 <div className="font-medium">{address.fullName}</div>
                 {address.company && <div>{address.company}</div>}
-                <div>{address.streetLine1}</div>
-                {address.streetLine2 && <div>{address.streetLine2}</div>}
+                <div><bdi>{address.streetLine1}</bdi></div>
+                {address.streetLine2 && <div><bdi>{address.streetLine2}</bdi></div>}
                 <div>
                     {address.city}
                     {address.province && `, ${address.province}`}
                 </div>
-                <div>{address.postalCode}</div>
+                <div><bdi>{address.postalCode}</bdi></div>
                 <div>{address.country.name}</div>
-                {address.phoneNumber && <div>{address.phoneNumber}</div>}
+                {address.phoneNumber && <div><bdi dir="ltr">{address.phoneNumber}</bdi></div>}
             </div>
 
             {(editable || deletable) && (

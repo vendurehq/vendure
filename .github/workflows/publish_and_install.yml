@@ -11,10 +11,11 @@ on:
             - 'package.json'
             - 'bun.lock'
             - 'bunfig.toml'
+    # Pull requests to major do not run these jobs. A push to major runs them, and so does a
+    # manual run on the branch of a pull request.
     pull_request:
         branches:
             - master
-            - major
             - minor
         paths:
             - 'packages/**'

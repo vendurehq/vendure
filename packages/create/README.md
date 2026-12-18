@@ -20,7 +20,7 @@ Create writes the files, installs the dependencies, writes the agent files, and 
 
 The agent files are:
 
-- `AGENTS.md`, and the Vendure skills in `.agents/skills/`. With Claude Code, also `CLAUDE.md`, `.claude/settings.json` and a copy of the skills in `.claude/skills/`, where Claude Code reads them.
+- `AGENTS.md`, and the Vendure skills in `.agents/skills/`, with the design-system skills `vendure-ui` and `vendure-tokens` of `@vendure-io/ui`. With Claude Code, also `CLAUDE.md`, `.claude/settings.json` and a copy of the skills in `.claude/skills/`, where Claude Code reads them.
 - Each agent client's MCP config, with the `vendure` server (added by `vendure mcp install`) and the `vendure-docs` server.
 
 A client whose config could not be completed is listed in `agentFiles.failed` with the reason. When running `vendure mcp install` again would complete a client's config, `next` lists it for that client. That command changes the committed config, so commit again afterwards. For other failures, the reason says what to do.
@@ -57,12 +57,16 @@ With `--json`, create prints one document on stdout:
             "AGENTS.md",
             ".agents/skills/vendure-cli/",
             ".agents/skills/vendure-store-setup/",
+            ".agents/skills/vendure-tokens/",
             ".agents/skills/vendure-troubleshooting/",
+            ".agents/skills/vendure-ui/",
             "CLAUDE.md",
             ".claude/settings.json",
             ".claude/skills/vendure-cli/",
             ".claude/skills/vendure-store-setup/",
+            ".claude/skills/vendure-tokens/",
             ".claude/skills/vendure-troubleshooting/",
+            ".claude/skills/vendure-ui/",
             ".mcp.json",
             ".cursor/mcp.json",
             ".vscode/mcp.json",

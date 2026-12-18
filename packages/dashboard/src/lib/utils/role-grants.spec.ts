@@ -226,45 +226,66 @@ describe('toRoleScope', () => {
     });
 });
 
-const store = (storeId: string) => ({ kind: 'STORE' as const, storeId });
-
 describe('defaultGrantScopes and defaultScopeKind', () => {
+    const startKind = (role: GrantableRole, scopes: UserScopes) =>
+        defaultScopeKind(
+            scopeKindOptions(role, scopes, scopesByName),
+            defaultGrantScopes(role, scopes, scopesByName),
+        );
+
     it('picks the owner of an owned role', () => {
-        expect(defaultGrantScopes(sellerOwnedRole, store('1'), globalAdmin, scopesByName)).toEqual([
+        expect(defaultGrantScopes(sellerOwnedRole, globalAdmin, scopesByName)).toEqual([
             { kind: 'SELLER', sellerId: '9' },
         ]);
-        expect(defaultGrantScopes(storeOwnedRole, store('1'), globalAdmin, scopesByName)).toEqual([
+        expect(defaultGrantScopes(storeOwnedRole, globalAdmin, scopesByName)).toEqual([
             { kind: 'STORE', storeId: '7' },
         ]);
     });
 
-    it('picks the active Seller for a shared role, and nothing in the global scope', () => {
-        expect(
-            defaultGrantScopes(sharedRole, { kind: 'SELLER', sellerId: '9' }, globalAdmin, scopesByName),
-        ).toEqual([{ kind: 'SELLER', sellerId: '9' }]);
-        expect(defaultGrantScopes(sharedRole, { kind: 'GLOBAL' }, globalAdmin, scopesByName)).toEqual([]);
+    it('picks all Stores for the SuperAdmin role', () => {
+        expect(defaultGrantScopes(superAdminRole, globalAdmin, scopesByName)).toEqual([{ kind: 'GLOBAL' }]);
     });
 
-    it('picks all Stores for the SuperAdmin role, and the active Store for a shared role', () => {
-        expect(defaultGrantScopes(superAdminRole, store('1'), globalAdmin, scopesByName)).toEqual([
-            { kind: 'GLOBAL' },
+    it('starts a shared role on all Stores for an administrator who grants it globally', () => {
+        expect(defaultGrantScopes(sharedRole, globalAdmin, scopesByName)).toEqual([]);
+        expect(startKind(sharedRole, globalAdmin)).toBe('GLOBAL');
+    });
+
+    it('picks the only Store or Seller where a shared role can be granted', () => {
+        // The store admin can grant ReadCatalog in Store 7 only
+        expect(defaultGrantScopes(sharedRole, storeAdmin, scopesByName)).toEqual([
+            { kind: 'STORE', storeId: '7' },
         ]);
-        expect(defaultGrantScopes(sharedRole, store('1'), globalAdmin, scopesByName)).toEqual([
-            { kind: 'STORE', storeId: '1' },
+        const sellerAdmin: UserScopes = {
+            global: [],
+            stores: [],
+            sellers: [{ sellerId: '9', permissions: ['ReadCatalog'] }],
+        };
+        expect(defaultGrantScopes(sharedRole, sellerAdmin, scopesByName)).toEqual([
+            { kind: 'SELLER', sellerId: '9' },
         ]);
     });
 
-    it('picks nothing where the role is refused, and then starts on the first grantable kind', () => {
-        // The store admin cannot grant ReadCatalog in Store 8
-        const defaults = defaultGrantScopes(sharedRole, store('8'), storeAdmin, scopesByName);
-        expect(defaults).toEqual([]);
-        expect(defaultScopeKind(scopeKindOptions(sharedRole, storeAdmin, scopesByName), defaults)).toBe(
-            'STORE',
-        );
-        // A Seller-owned role starts on Sellers, not on the refused Stores
-        const sellerDefaults = defaultGrantScopes(sellerOwnedRole, store('1'), globalAdmin, scopesByName);
-        expect(
-            defaultScopeKind(scopeKindOptions(sellerOwnedRole, globalAdmin, scopesByName), sellerDefaults),
-        ).toBe('SELLER');
+    it('picks nothing when a shared role can be granted in several Stores or Sellers', () => {
+        const twoStores: UserScopes = {
+            global: [],
+            stores: [
+                { storeId: '7', permissions: ['ReadCatalog'] },
+                { storeId: '8', permissions: ['ReadCatalog'] },
+            ],
+            sellers: [],
+        };
+        expect(defaultGrantScopes(sharedRole, twoStores, scopesByName)).toEqual([]);
+        expect(startKind(sharedRole, twoStores)).toBe('STORE');
+        const storeAndSeller: UserScopes = {
+            global: [],
+            stores: [{ storeId: '7', permissions: ['ReadCatalog'] }],
+            sellers: [{ sellerId: '9', permissions: ['ReadCatalog'] }],
+        };
+        expect(defaultGrantScopes(sharedRole, storeAndSeller, scopesByName)).toEqual([]);
+    });
+
+    it('starts an owned role on its owner kind, not on the refused Stores', () => {
+        expect(startKind(sellerOwnedRole, globalAdmin)).toBe('SELLER');
     });
 });

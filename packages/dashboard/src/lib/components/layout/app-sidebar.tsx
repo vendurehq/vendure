@@ -9,6 +9,7 @@ import {
 } from '@/vdb/components/ui/sidebar.js';
 import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashboard-extensions.js';
 import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
+import { useLingui } from '@lingui/react/macro';
 import * as React from 'react';
 
 import { ContentLanguageMenu } from './content-language-menu.js';
@@ -16,6 +17,7 @@ import { MarketPicker } from './market-picker.js';
 import { ScopeSwitcher } from './scope-switcher.js';
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+    const { t } = useLingui();
     const { extensionsLoaded } = useDashboardExtensions();
     const { sections } = getNavMenuConfig();
 
@@ -33,7 +35,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 <SidebarFooter>
                     <NavUser />
                 </SidebarFooter>
-                <SidebarRail />
+                <SidebarRail aria-label={t`Toggle sidebar`} title={t`Toggle sidebar`} />
             </Sidebar>
         )
     );

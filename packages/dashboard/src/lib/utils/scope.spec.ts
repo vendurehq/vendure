@@ -10,9 +10,12 @@ import {
     getScopeRefusal,
     getStoreListHeaders,
     isScopeCovered,
+    isWithoutStore,
     pickLastScope,
+    readPageStore,
     readStoredScope,
     ScopeCoverage,
+    writePageStore,
     writeStoredScope,
 } from './scope.js';
 
@@ -210,6 +213,27 @@ describe('getScopeKey()', () => {
     });
 });
 
+describe('isWithoutStore()', () => {
+    const store = { id: '1' };
+
+    it('is true in All Stores and in a Seller scope which names no Store', () => {
+        expect(isWithoutStore({ scope: { kind: 'GLOBAL' }, store: undefined })).toBe(true);
+        expect(isWithoutStore({ scope: { kind: 'SELLER', sellerId: '3' }, store: undefined })).toBe(true);
+    });
+
+    it('is false in a Store, also while the Store is still loading', () => {
+        expect(isWithoutStore({ scope: { kind: 'STORE', storeId: '1' }, store })).toBe(false);
+        expect(isWithoutStore({ scope: { kind: 'STORE', storeId: '1' }, store: undefined })).toBe(false);
+        expect(
+            isWithoutStore({ scope: { kind: 'SELLER', sellerId: '3', storeId: '1' }, store: undefined }),
+        ).toBe(false);
+    });
+
+    it('is false in All Stores with a single Store, which the server then uses', () => {
+        expect(isWithoutStore({ scope: { kind: 'GLOBAL' }, store })).toBe(false);
+    });
+});
+
 describe('stored scope', () => {
     afterEach(() => localStorage.clear());
 
@@ -221,6 +245,24 @@ describe('stored scope', () => {
         writeStoredScope(undefined);
         expect(readStoredScope()).toBeUndefined();
     });
+
+    it('keeps the id and code of the last page Store until there is no active scope, as at logout', () => {
+        expect(readPageStore()).toBeUndefined();
+        const berlin = { id: '30', code: 'berlin', trackInventory: true };
+        writePageStore(berlin);
+        writeStoredScope({ kind: 'GLOBAL' });
+        expect(readPageStore()).toEqual({ id: '30', code: 'berlin' });
+        writeStoredScope(undefined);
+        expect(readPageStore()).toBeUndefined();
+    });
+
+    it.each(['not json', 'null', '{"id":30,"code":"berlin"}', '{"id":"30"}'])(
+        'reads no page Store from %s',
+        value => {
+            localStorage.setItem('vendure-page-store', value);
+            expect(readPageStore()).toBeUndefined();
+        },
+    );
 });
 
 describe('pickLastScope()', () => {
