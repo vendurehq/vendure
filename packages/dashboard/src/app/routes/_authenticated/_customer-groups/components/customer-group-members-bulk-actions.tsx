@@ -1,7 +1,7 @@
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
-import { api } from '@/vdb/graphql/api.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { plural } from '@lingui/core/macro';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -21,9 +21,10 @@ export function createRemoveFromGroupBulkAction(customerGroupId: string): BulkAc
         const { refetchPaginatedList } = usePaginatedList();
         const { t } = useLingui();
         const count = selectedRowIds.length;
+        const scopedApi = useScopedApi();
 
         const { mutate, isPending } = useMutation({
-            mutationFn: api.mutate(removeCustomersFromGroupDocument),
+            mutationFn: scopedApi.mutate(removeCustomersFromGroupDocument),
             onSuccess: () => {
                 // `plural` from @lingui/core/macro is used (not useLingui's `t`) because this is a
                 // non-JSX message: it compiles to an i18n._() call against the same global instance

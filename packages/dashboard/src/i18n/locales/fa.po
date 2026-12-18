@@ -3889,6 +3889,10 @@ msgstr "وظیفه زمان‌بندی شده نتوانست اجرا شود"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "گروه مشتریان به استخر مشتریان این فروشگاه می‌پیوندد."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""

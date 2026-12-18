@@ -19,16 +19,19 @@ import { NewEntityOwner, useNewEntityOwner, withRefusedPageScope } from './use-n
  */
 export function NewEntityOwnerScope({
     kinds,
+    needsOwner,
     children,
 }: Readonly<{
     /** The owner kinds the record can have. Pass a constant. */
     kinds: readonly RoleOwnerKind[];
+    /** False when the server finds the owner itself, also in the global scope. Defaults to true. */
+    needsOwner?: boolean;
     children: (newOwner: NewEntityOwner) => ReactNode;
 }>) {
     const { id } = useParams({ strict: false });
     const { store } = validateStoreSearch(useSearch({ strict: false }));
     const isNew = id === NEW_ENTITY_PATH;
-    const newOwner = useNewEntityOwner({ kinds, isNew, store });
+    const newOwner = useNewEntityOwner({ kinds, isNew, needsOwner, store });
     return (
         <LocalScopeProvider scope={newOwner.pageScope}>
             <PageScopeCheck newOwner={newOwner} isNew={isNew}>

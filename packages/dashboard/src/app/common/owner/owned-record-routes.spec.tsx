@@ -17,6 +17,7 @@ vi.mock('@/vdb/framework/page/detail-page-route-loader.js', () => ({
     },
 }));
 
+import { Route as CustomerGroupRoute } from '../../routes/_authenticated/_customer-groups/customer-groups_.$id.js';
 import { Route as PaymentMethodRoute } from '../../routes/_authenticated/_payment-methods/payment-methods_.$id.js';
 import { Route as PriceListRoute } from '../../routes/_authenticated/_price-lists/price-lists_.$id.js';
 import { Route as PromotionRoute } from '../../routes/_authenticated/_promotions/promotions_.$id.js';
@@ -34,6 +35,7 @@ describe.each([
     ['tax-rate-detail', TaxRateRoute],
     ['payment-method-detail', PaymentMethodRoute],
     ['price-list-detail', PriceListRoute],
+    ['customer-group-detail', CustomerGroupRoute],
 ])('the %s route', (pageId, route) => {
     it('keeps the Store of its link in the search params', () => {
         const options = optionsOf(route);

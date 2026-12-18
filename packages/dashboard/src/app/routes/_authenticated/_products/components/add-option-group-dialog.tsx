@@ -20,6 +20,7 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
@@ -84,6 +85,7 @@ export function AddOptionGroupDialog({
     const [open, setOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<string>('existing');
     const { t } = useLingui();
+    const defaultLanguageCode = useDefaultLanguageCode();
     // The page's scope, such as the Store of the product page's link
     const scopedApi = useScopedApi();
     const localQueryKey = useLocalScope()?.queryKey;
@@ -136,15 +138,13 @@ export function AddOptionGroupDialog({
 
     const handleCreateNew = form.handleSubmit(async formValue => {
         try {
-            // TODO: use the active language code from the UI language context
-            // instead of hardcoding 'en'
             const createResult = await createOptionGroupMutation.mutateAsync({
                 input: {
                     owner: toOptionGroupOwner(productOwnerData?.product?.owner),
                     code: formValue.name.toLowerCase().replace(/\s+/g, '-'),
                     translations: [
                         {
-                            languageCode: 'en',
+                            languageCode: defaultLanguageCode,
                             name: formValue.name,
                         },
                     ],
@@ -152,7 +152,7 @@ export function AddOptionGroupDialog({
                         code: value.value.toLowerCase().replace(/\s+/g, '-'),
                         translations: [
                             {
-                                languageCode: 'en',
+                                languageCode: defaultLanguageCode,
                                 name: value.value,
                             },
                         ],
