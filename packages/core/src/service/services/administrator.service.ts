@@ -448,7 +448,13 @@ export class AdministratorService {
             updatedAdministrator,
         );
         if (resendInviteToNewAddress) {
-            updatedAdministrator = await this.resendInvite(ctx, administrator.id);
+            if (updatedAdministrator.user.enabled) {
+                updatedAdministrator = await this.resendInvite(ctx, administrator.id);
+            } else {
+                // A disabled Administrator cannot accept an invite, so none is sent. The link sent
+                // to the old address must still stop working. Resend it once they are enabled.
+                await this.clearInviteToken(ctx, administrator.user.id);
+            }
         }
         await this.eventBus.publish(new AdministratorEvent(ctx, updatedAdministrator, 'updated', input));
         return updatedAdministrator;
@@ -603,6 +609,9 @@ export class AdministratorService {
      * same AuthenticationStrategy as {@link AdministratorService.create}. The previous invite
      * stops working.
      *
+     * @throws {UserInputError} if the Administrator has no pending invite, or is disabled, since a
+     * disabled Administrator cannot accept an invite
+     *
      * @since 3.9.0
      */
     async resendInvite(ctx: RequestContext, administratorId: ID): Promise<Administrator> {
@@ -612,6 +621,9 @@ export class AdministratorService {
         }
         if (!administrator.invitedAt) {
             throw new UserInputError('error.administrator-has-no-pending-invite');
+        }
+        if (!administrator.user.enabled) {
+            throw new UserInputError('error.cannot-invite-disabled-administrator');
         }
         const inviteStrategy = this.getInviteStrategy();
         const invitedBy = (await this.resolveActorAdministrator(ctx)) ?? null;
@@ -705,6 +717,15 @@ export class AdministratorService {
         }
         const administrator = await this.findOneByUserId(ctx, user.id);
         return administrator?.invitedAt ? administrator : undefined;
+    }
+
+    private async clearInviteToken(ctx: RequestContext, userId: ID) {
+        const user = await this.userService.getUserById(ctx, userId);
+        const nativeAuthMethod = user?.getNativeAuthenticationMethod(false);
+        if (nativeAuthMethod) {
+            nativeAuthMethod.verificationToken = null;
+            await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
+        }
     }
 
     private async setPassword(ctx: RequestContext, administrator: Administrator, password: string) {

@@ -35,6 +35,7 @@
         "core.cannot-delete-store-with-records",
         "core.cannot-disable-own-administrator",
         "core.cannot-disable-sole-superadmin",
+        "core.cannot-invite-disabled-administrator",
         "core.cannot-locate-customer-for-user",
         "core.cannot-modify-role",
         "core.cannot-move-collection-into-self",

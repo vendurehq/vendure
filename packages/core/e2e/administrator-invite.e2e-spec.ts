@@ -478,6 +478,49 @@ describe('Administrator invites', () => {
             currentUserGuard.assertSuccess(afterEnable);
             expect(afterEnable.identifier).toBe('disabled-invite@shop.example');
         });
+
+        it('cannot be sent the invite again while disabled', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator } = await invite('disabled-resend@shop.example');
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: false },
+            });
+            await assertThrowsWithMessage(
+                () => adminClient.query(resendInviteDocument, { administratorId: administrator.id }),
+                'A disabled administrator cannot be sent an invite',
+            )();
+        });
+
+        it('changing the email address sends no invite, and the old link stops working', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator, token } = await invite('disabled-old@shop.example');
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: false },
+            });
+            const sent = vi.fn();
+            onEvent.mockImplementation(event => {
+                if (event instanceof AdministratorInvitedEvent) {
+                    sent();
+                }
+            });
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, emailAddress: 'disabled-new@shop.example' },
+            });
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: true },
+            });
+            expect(sent).not.toHaveBeenCalled();
+
+            await adminClient.asAnonymousUser();
+            const { acceptAdministratorInvite } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertErrorResult(acceptAdministratorInvite);
+            expect(acceptAdministratorInvite.errorCode).toBe(
+                ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR,
+            );
+        });
     });
 
     describe('expiry', () => {
