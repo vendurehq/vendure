@@ -1,7 +1,15 @@
 import { Inject } from '@nestjs/common';
 import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import { Allow, Ctx, ForbiddenError, RequestContext, Transaction, UserInputError } from '@vendure/core';
+import {
+    Allow,
+    Ctx,
+    ForbiddenError,
+    isEmailAddressLike,
+    RequestContext,
+    Transaction,
+    UserInputError,
+} from '@vendure/core';
 import { Request } from 'express';
 import { gql } from 'graphql-tag';
 
@@ -99,6 +107,24 @@ export const emailAdminApiExtensions = gql`
         content: JSON!
     }
 
+    input SendTestEmailInput {
+        type: String!
+        languageCode: LanguageCode
+        storeCode: String
+        "Passed to the email's sample() function, e.g. { order: 'ABC123' }"
+        sampleArgs: JSON
+        "Unsaved text for content slots, by slot name. Sent instead of the stored text"
+        content: JSON
+        "The text to send: ALL_STORES leaves out the text of the Store. Defaults to STORE"
+        scope: EmailContentScope
+        "The only address the test email goes to"
+        to: String!
+    }
+
+    type SendTestEmailResult {
+        recipient: String!
+    }
+
     type EmailOutboxEntry {
         id: String!
         sentAt: DateTime!
@@ -125,6 +151,8 @@ export const emailAdminApiExtensions = gql`
 
     extend type Mutation {
         updateEmailContent(input: UpdateEmailContentInput!): EmailContent!
+        "Sends an email built from sample data, with unsaved text, to one address through the configured transport. Needs the PreviewEmail and UpdateSettings permissions"
+        sendTestEmail(input: SendTestEmailInput!): SendTestEmailResult!
     }
 `;
 
@@ -244,6 +272,56 @@ export class EmailAdminResolver {
         }
         await this.contentService.update(ctx, { type, languageCode, scope, content: text, template });
         return this.getContent(ctx, type, languageCode, scope);
+    }
+
+    @Mutation()
+    @Allow(previewEmailPermission.Permission)
+    async sendTestEmail(
+        @Ctx() ctx: RequestContext,
+        @Context('req') req: Request,
+        @Args()
+        args: {
+            input: {
+                type: string;
+                languageCode?: string;
+                storeCode?: string;
+                sampleArgs?: Record<string, any>;
+                content?: Record<string, any>;
+                scope?: 'STORE' | 'ALL_STORES';
+                to: string;
+            };
+        },
+    ) {
+        // @Allow() passes with any one of its permissions, so UpdateSettings is checked here, and
+        // both are checked again in the Store of the email.
+        if (!ctx.userHasPermissions([Permission.UpdateSettings])) {
+            throw new ForbiddenError();
+        }
+        const { type, languageCode, storeCode, sampleArgs, content, scope } = args.input;
+        const to = args.input.to?.trim() ?? '';
+        if (to.length > 320 || !isEmailAddressLike(to)) {
+            throw new UserInputError(`"${to.slice(0, 320)}" is not an email address`);
+        }
+        try {
+            return await this.previewService.sendTest(
+                {
+                    type,
+                    languageCode,
+                    storeCode,
+                    args: toStringRecord(sampleArgs),
+                    contentDraft: toStringRecord(content),
+                    contentScope: scope ? toScope(scope) : undefined,
+                    to,
+                },
+                req,
+                ctx,
+            );
+        } catch (e: any) {
+            if (e instanceof EmailPreviewError) {
+                throw new UserInputError(`[${e.stage}] ${e.message}`);
+            }
+            throw e;
+        }
     }
 
     private async getContent(

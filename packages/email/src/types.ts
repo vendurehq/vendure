@@ -5,6 +5,7 @@ import SMTPPool from 'nodemailer/lib/smtp-pool';
 import SMTPTransport from 'nodemailer/lib/smtp-transport';
 
 import type { EmailDefinition } from './define-email';
+import type { EmailContentScope } from './email-content.service';
 import type { EmailSender } from './sender/email-sender';
 import type { EmailTemplateLoader } from './template/template-loader';
 
@@ -176,4 +177,9 @@ export interface EmailJobData {
     metadata?: EmailMetadata;
     /** Set by the dev API so the caller can find the outbox entry of this send. */
     devCorrelationId?: string;
+    /**
+     * Set for a test email sent from the Dashboard: the unsaved text and the content scope to render
+     * it with. A test email gets "[Test]" in the subject and adds no note to the order history.
+     */
+    test?: { contentDraft?: Record<string, string>; contentScope?: EmailContentScope };
 }
