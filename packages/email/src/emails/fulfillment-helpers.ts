@@ -1,6 +1,7 @@
 import {
     Fulfillment,
     FulfillmentStateTransitionEvent,
+    ID,
     Injector,
     Order,
     RequestContext,
@@ -30,6 +31,19 @@ export async function loadFulfillmentData(
     }
     const order = await loadOrderForEmail(ctx, injector, orderId);
     return { order, fulfillment: toEmailFulfillment(order, withOrders) };
+}
+
+/** The id of the order a fulfillment belongs to. */
+export async function orderIdOfFulfillment(injector: Injector, fulfillment: Fulfillment): Promise<ID> {
+    const withOrders = await injector
+        .get(TransactionalConnection)
+        .rawConnection.getRepository(Fulfillment)
+        .findOne({ where: { id: fulfillment.id }, relations: { orders: true } });
+    const orderId = withOrders?.orders?.[0]?.id;
+    if (orderId == null) {
+        throw new Error(`Fulfillment ${String(fulfillment.id)} has no order`);
+    }
+    return orderId;
 }
 
 export function toEmailFulfillment(order: Order, fulfillment: Fulfillment): EmailFulfillment {
@@ -91,7 +105,16 @@ export function fulfillmentEmailSend(
             createEvent: ({ ctx, order, targetId }) => createEvent(ctx, order, targetId),
         },
         sample: async ({ ctx, injector, args }) => {
-            const found = await findSampleOrderWithTarget(ctx, injector, args, targets);
+            const found = await findSampleOrderWithTarget(ctx, injector, args, targets, qb =>
+                qb.innerJoin(
+                    'order.fulfillments',
+                    'fulfillment',
+                    'fulfillment.state IN (:...eligibleStates)',
+                    {
+                        eligibleStates,
+                    },
+                ),
+            );
             return found && createEvent(ctx, found.order, found.targetId);
         },
     };

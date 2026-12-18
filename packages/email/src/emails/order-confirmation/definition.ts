@@ -2,7 +2,12 @@ import { OrderStateTransitionEvent } from '@vendure/core';
 
 import { defineEmail } from '../../define-email';
 import { markPackageDefault } from '../../template/email-template';
-import { findSampleOrder, loadOrderForEmail, shippingLinesWithMethod } from '../order-helpers';
+import {
+    findSampleOrder,
+    loadOrderForEmail,
+    shippingLinesWithMethod,
+    orderEmailContext,
+} from '../order-helpers';
 
 import { OrderConfirmationTemplate } from './template';
 
@@ -27,6 +32,7 @@ export const orderConfirmationEmail = defineEmail({
     type: 'order-confirmation',
     label: 'Order confirmation',
     event: OrderStateTransitionEvent,
+    context: orderEmailContext<OrderStateTransitionEvent>(event => event.order.id),
     filter: event =>
         event.toState === 'PaymentSettled' && event.fromState !== 'Modifying' && !!event.order.customer,
     data: async ({ event, ctx, injector }) => {

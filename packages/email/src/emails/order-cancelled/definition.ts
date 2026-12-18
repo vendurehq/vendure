@@ -2,7 +2,7 @@ import { OrderStateTransitionEvent } from '@vendure/core';
 
 import { defineEmail } from '../../define-email';
 import { markPackageDefault } from '../../template/email-template';
-import { findSampleOrder, loadOrderForEmail } from '../order-helpers';
+import { findSampleOrder, loadOrderForEmail, orderEmailContext } from '../order-helpers';
 
 import { OrderCancelledTemplate } from './template';
 
@@ -18,6 +18,7 @@ export const orderCancelledEmail = defineEmail({
     type: 'order-cancelled',
     label: 'Order cancelled',
     event: OrderStateTransitionEvent,
+    context: orderEmailContext<OrderStateTransitionEvent>(event => event.order.id),
     filter: event => event.toState === 'Cancelled' && !!event.order.customer && !!event.order.orderPlacedAt,
     data: async ({ event, ctx, injector }) => ({
         order: await loadOrderForEmail(ctx, injector, event.order.id),

@@ -124,6 +124,19 @@ export interface EmailDefinition<
     /** Return false to not send the email for this event. */
     filter?: (event: Event) => boolean;
     /**
+     * The RequestContext the email is prepared, rendered and sent in. Defaults to the context of
+     * the event, which is the context of whoever caused it: an administrator's UI language, and no
+     * Store in a global context. The default order emails use {@link orderEmailContext}, so they
+     * are sent in the order's Store and Market, in the Market's default language, as from the
+     * order page. `languageCode` is the language chosen for a send from the order page or for a
+     * preview.
+     */
+    context?: (input: {
+        event: Event;
+        injector: Injector;
+        languageCode?: LanguageCode;
+    }) => RequestContext | undefined | Promise<RequestContext | undefined>;
+    /**
      * The template's data. Runs in the server process, before the email is queued. The template
      * receives the result merged with the global template variables, after JSON serialisation.
      */
@@ -187,7 +200,14 @@ export type PrepareEmailResult =
 /**
  * The function of an email definition that threw while preparing an email.
  */
-export type PrepareEmailStage = 'filter' | 'data' | 'recipient' | 'languageCode' | 'attachments' | 'metadata';
+export type PrepareEmailStage =
+    | 'filter'
+    | 'context'
+    | 'data'
+    | 'recipient'
+    | 'languageCode'
+    | 'attachments'
+    | 'metadata';
 
 /**
  * Runs an email definition for one event and returns the job to queue. Shared by automatic sends,
@@ -196,7 +216,14 @@ export type PrepareEmailStage = 'filter' | 'data' | 'recipient' | 'languageCode'
 export async function prepareEmail(
     definition: EmailDefinition<any, any>,
     event: EventWithContext,
-    options: { injector: Injector; globals: GlobalTemplateVars; defaultFrom: string },
+    options: {
+        injector: Injector;
+        /** The global template variables, or a function that resolves them for the email's context. */
+        globals: GlobalTemplateVars | ((ctx: RequestContext) => Promise<GlobalTemplateVars>);
+        defaultFrom: string;
+        /** The language chosen for a send from the order page or a preview. */
+        languageCode?: LanguageCode;
+    },
 ): Promise<PrepareEmailResult> {
     try {
         if (definition.filter && !definition.filter(event)) {
@@ -205,8 +232,17 @@ export async function prepareEmail(
     } catch (error) {
         return { status: 'failed', stage: 'filter', error };
     }
-    const { ctx } = event;
     const { injector } = options;
+    let ctx: RequestContext;
+    let globals: GlobalTemplateVars;
+    try {
+        ctx =
+            (await definition.context?.({ event, injector, languageCode: options.languageCode })) ??
+            event.ctx;
+        globals = typeof options.globals === 'function' ? await options.globals(ctx) : options.globals;
+    } catch (error) {
+        return { status: 'failed', stage: 'context', error };
+    }
     let data: any;
     try {
         data = definition.data ? await definition.data({ event, ctx, injector }) : {};
@@ -252,7 +288,7 @@ export async function prepareEmail(
             cc: addresses.cc,
             bcc: addresses.bcc,
             replyTo: addresses.replyTo,
-            templateVars: { ...options.globals, ...data },
+            templateVars: { ...globals, ...data },
             languageCode,
             storeCode: ctx.store?.code,
             attachments,

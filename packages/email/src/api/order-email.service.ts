@@ -9,16 +9,13 @@ import {
     Order,
     OrderService,
     RequestContext,
-    RequestContextService,
-    TransactionalConnection,
-    User,
     UserInputError,
 } from '@vendure/core';
 
 import { EmailDefinition, OrderEmailTarget } from '../define-email';
 import { EmailRenderService } from '../email-render.service';
 import { EmailService } from '../email.service';
-import { loadOrderForEmail } from '../emails/order-helpers';
+import { createOrderEmailContext, loadOrderForEmail } from '../emails/order-helpers';
 import { EmailJobData } from '../types';
 
 export interface OrderEmailOption {
@@ -49,8 +46,6 @@ export class OrderEmailService {
         private readonly moduleRef: ModuleRef,
         private readonly emailService: EmailService,
         private readonly renderService: EmailRenderService,
-        private readonly requestContextService: RequestContextService,
-        private readonly connection: TransactionalConnection,
     ) {}
 
     async listForOrder(
@@ -124,7 +119,9 @@ export class OrderEmailService {
             order,
             targetId: input.targetId,
         });
-        const result = await this.emailService.prepare(definition, event);
+        const result = await this.emailService.prepare(definition, event, {
+            languageCode: input.languageCode,
+        });
         if (result.status === 'filtered') {
             throw new UserInputError(`The filter of the "${definition.type}" email rejected this send`);
         }
@@ -175,21 +172,11 @@ export class OrderEmailService {
         languageCode?: LanguageCode,
     ): Promise<RequestContext> {
         // Read with the admin's own context, so that only an order the admin can see is found.
-        const order = await this.injector.get(OrderService).findOne(ctx, orderId, ['market']);
+        const order = await this.injector.get(OrderService).findOne(ctx, orderId, []);
         if (!order) {
             throw new EntityNotFoundError('Order', orderId);
         }
-        const user = ctx.activeUserId
-            ? await this.connection.getRepository(ctx, User).findOne({ where: { id: ctx.activeUserId } })
-            : undefined;
-        return this.requestContextService.create({
-            req: ctx.req,
-            apiType: 'admin',
-            store: order.storeId,
-            marketCode: order.market?.code,
-            languageCode,
-            user: user ?? undefined,
-        });
+        return createOrderEmailContext(this.injector, ctx, order.id, languageCode);
     }
 
     private orderSend(definition: EmailDefinition<any, any>) {

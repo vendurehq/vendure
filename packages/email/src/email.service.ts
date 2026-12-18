@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { Injector, Job, JobQueue, JobQueueService, RequestContext } from '@vendure/core';
 
 import { EMAIL_OPTIONS, SEND_EMAIL_QUEUE } from './constants';
@@ -63,11 +64,13 @@ export class EmailService {
     async prepare(
         definition: EmailDefinition<any, any>,
         event: EventWithContext,
+        options: { languageCode?: LanguageCode } = {},
     ): Promise<PrepareEmailResult> {
         const result = await prepareEmail(definition, event, {
             injector: new Injector(this.moduleRef),
-            globals: await this.resolveGlobalTemplateVars(event.ctx),
+            globals: ctx => this.resolveGlobalTemplateVars(ctx),
             defaultFrom: this.options.defaultFrom,
+            languageCode: options.languageCode,
         });
         if (result.status === 'ready') {
             return { ...result, job: new Job({ queueName: SEND_EMAIL_QUEUE, data: result.job }).data };

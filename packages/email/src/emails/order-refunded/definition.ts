@@ -2,7 +2,12 @@ import { Order, RefundStateTransitionEvent, RequestContext } from '@vendure/core
 
 import { defineEmail, OrderEmailTarget } from '../../define-email';
 import { markPackageDefault } from '../../template/email-template';
-import { findSampleOrderWithTarget, formatOrderAmount, loadOrderForEmail } from '../order-helpers';
+import {
+    findSampleOrderWithTarget,
+    formatOrderAmount,
+    loadOrderForEmail,
+    orderEmailContext,
+} from '../order-helpers';
 
 import { OrderRefundedTemplate } from './template';
 
@@ -41,6 +46,7 @@ export const orderRefundedEmail = defineEmail({
     type: 'order-refunded',
     label: 'Order refunded',
     event: RefundStateTransitionEvent,
+    context: orderEmailContext<RefundStateTransitionEvent>(event => event.order.id),
     filter: event => event.toState === 'Settled',
     data: async ({ event, ctx, injector }) => {
         const order = await loadOrderForEmail(ctx, injector, event.order.id);
@@ -54,7 +60,13 @@ export const orderRefundedEmail = defineEmail({
     metadata: ({ data, event }) => ({ orderId: data.order.id, refundId: event.refund.id }),
     template: markPackageDefault(OrderRefundedTemplate),
     sample: async ({ ctx, injector, args }) => {
-        const found = await findSampleOrderWithTarget(ctx, injector, args, targets);
+        const found = await findSampleOrderWithTarget(ctx, injector, args, targets, qb =>
+            qb
+                .innerJoin('order.payments', 'payment')
+                .innerJoin('payment.refunds', 'refund', 'refund.state = :refundState', {
+                    refundState: 'Settled',
+                }),
+        );
         return found && createEvent(ctx, found.order, found.targetId);
     },
     orderSend: {

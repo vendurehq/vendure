@@ -1,3 +1,4 @@
+import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ConfigService,
     EntityHydrator,
@@ -8,10 +9,13 @@ import {
     Order,
     OrderService,
     RequestContext,
+    RequestContextService,
     ShippingLine,
     Store,
     TransactionalConnection,
+    User,
 } from '@vendure/core';
+import { SelectQueryBuilder } from 'typeorm';
 
 import { formatMoney } from '../components/formatting';
 import { OrderEmailTarget } from '../define-email';
@@ -48,6 +52,66 @@ export async function loadOrderForEmail(
     });
     toAbsoluteAssetUrls(ctx, order, injector);
     return order;
+}
+
+/**
+ * @description
+ * A context in the order's Store and Market, in the given language or else the Market's default
+ * language. The context of the event that causes an order email is that of whoever caused it, such
+ * as an administrator with another UI language, possibly with no Store. The email goes to the
+ * customer, so it is prepared and sent in the order's context instead. An administrator's user is
+ * kept, so the order history note names them.
+ *
+ * @docsCategory core plugins/Email
+ * @docsPage Order email helpers
+ * @since 4.0.0
+ */
+export async function createOrderEmailContext(
+    injector: Injector,
+    ctx: RequestContext,
+    orderId: ID,
+    languageCode?: LanguageCode,
+): Promise<RequestContext> {
+    const connection = injector.get(TransactionalConnection);
+    const order = await connection.rawConnection.getRepository(Order).findOne({
+        where: { id: orderId },
+        relations: { market: true },
+    });
+    if (!order) {
+        throw new Error(`No order with id "${String(orderId)}"`);
+    }
+    const user =
+        ctx.apiType === 'admin' && ctx.activeUserId
+            ? await connection.rawConnection.getRepository(User).findOne({ where: { id: ctx.activeUserId } })
+            : undefined;
+    return injector.get(RequestContextService).create({
+        req: ctx.req,
+        apiType: 'admin',
+        store: order.storeId,
+        marketCode: order.market?.code,
+        languageCode,
+        user: user ?? undefined,
+    });
+}
+
+/**
+ * @description
+ * The `context` of an email definition about an order: see {@link createOrderEmailContext}.
+ *
+ * @docsCategory core plugins/Email
+ * @docsPage Order email helpers
+ * @since 4.0.0
+ */
+export function orderEmailContext<Event extends { ctx: RequestContext }>(
+    orderIdOf: (event: Event, injector: Injector) => ID | Promise<ID>,
+) {
+    return async (input: { event: Event; injector: Injector; languageCode?: LanguageCode }) =>
+        createOrderEmailContext(
+            input.injector,
+            input.event.ctx,
+            await orderIdOf(input.event, input.injector),
+            input.languageCode,
+        );
 }
 
 /**
@@ -145,12 +209,15 @@ export async function findSampleOrder(
 
 /**
  * Finds a recent order with at least one eligible target for an order email, for previews.
+ * `candidates` narrows the orders in SQL to those that have a possible target, such as a settled
+ * refund, so that only those are loaded; `targets()` then decides which one is eligible.
  */
 export async function findSampleOrderWithTarget(
     ctx: RequestContext,
     injector: Injector,
     args: Record<string, string>,
     targets: (order: Order) => OrderEmailTarget[],
+    candidates: (orders: SelectQueryBuilder<Order>) => SelectQueryBuilder<Order> = orders => orders,
 ): Promise<{ order: Order; targetId: string } | undefined> {
     const pick = (order: Order, anyState: boolean) => {
         const all = targets(order);
@@ -166,22 +233,28 @@ export async function findSampleOrderWithTarget(
         const order = await findSampleOrder(ctx, injector, args);
         return order ? pick(order, true) : undefined;
     }
-    const recent = await injector
-        .get(TransactionalConnection)
-        .getRepository(ctx, Order)
-        .createQueryBuilder('order')
-        .where('order.storeId = :storeId', { storeId: requireStore(ctx).id })
-        .andWhere('order.customerId IS NOT NULL')
+    const qb = candidates(
+        injector
+            .get(TransactionalConnection)
+            .getRepository(ctx, Order)
+            .createQueryBuilder('order')
+            .where('order.storeId = :storeId', { storeId: requireStore(ctx).id })
+            .andWhere('order.customerId IS NOT NULL'),
+    )
         .orderBy('order.updatedAt', 'DESC')
-        .select(['order.id'])
-        .limit(50)
-        .getMany();
-    for (const { id } of recent) {
-        const order = await loadOrderForEmail(ctx, injector, id);
-        const result = pick(order, false);
-        if (result) {
-            return result;
+        .addOrderBy('order.id', 'DESC')
+        .select(['order.id']);
+    const pageSize = 10;
+    for (let skip = 0; ; skip += pageSize) {
+        const page = await qb.skip(skip).take(pageSize).getMany();
+        for (const { id } of page) {
+            const result = pick(await loadOrderForEmail(ctx, injector, id), false);
+            if (result) {
+                return result;
+            }
+        }
+        if (page.length < pageSize) {
+            return undefined;
         }
     }
-    return undefined;
 }

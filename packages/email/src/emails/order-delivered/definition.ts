@@ -2,7 +2,8 @@ import { FulfillmentStateTransitionEvent } from '@vendure/core';
 
 import { defineEmail } from '../../define-email';
 import { markPackageDefault } from '../../template/email-template';
-import { fulfillmentEmailSend, loadFulfillmentData } from '../fulfillment-helpers';
+import { fulfillmentEmailSend, loadFulfillmentData, orderIdOfFulfillment } from '../fulfillment-helpers';
+import { orderEmailContext } from '../order-helpers';
 
 import { OrderDeliveredTemplate } from './template';
 
@@ -20,6 +21,9 @@ export const orderDeliveredEmail = defineEmail({
     type: 'order-delivered',
     label: 'Order delivered',
     event: FulfillmentStateTransitionEvent,
+    context: orderEmailContext<FulfillmentStateTransitionEvent>((event, injector) =>
+        orderIdOfFulfillment(injector, event.fulfillment),
+    ),
     filter: event => event.toState === 'Delivered',
     data: ({ event, ctx, injector }) => loadFulfillmentData(ctx, injector, event.fulfillment),
     recipient: ({ data }) => data.order.customer?.emailAddress ?? '',

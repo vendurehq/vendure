@@ -2,7 +2,12 @@ import { Order, PaymentStateTransitionEvent, RequestContext } from '@vendure/cor
 
 import { defineEmail, OrderEmailTarget } from '../../define-email';
 import { markPackageDefault } from '../../template/email-template';
-import { findSampleOrderWithTarget, formatOrderAmount, loadOrderForEmail } from '../order-helpers';
+import {
+    findSampleOrderWithTarget,
+    formatOrderAmount,
+    loadOrderForEmail,
+    orderEmailContext,
+} from '../order-helpers';
 
 import { PaymentFailedTemplate } from './template';
 
@@ -57,6 +62,7 @@ export const paymentFailedEmail = defineEmail({
     type: 'payment-failed',
     label: 'Payment failed',
     event: PaymentStateTransitionEvent,
+    context: orderEmailContext<PaymentStateTransitionEvent>(event => event.order.id),
     filter: event => FAILED_STATES.has(event.toState) && !!event.order.customer,
     data: async ({ event, ctx, injector }) => {
         const order = await loadOrderForEmail(ctx, injector, event.order.id);
@@ -74,7 +80,11 @@ export const paymentFailedEmail = defineEmail({
     metadata: ({ data, event }) => ({ orderId: data.order.id, paymentId: event.payment.id }),
     template: markPackageDefault(PaymentFailedTemplate),
     sample: async ({ ctx, injector, args }) => {
-        const found = await findSampleOrderWithTarget(ctx, injector, args, targets);
+        const found = await findSampleOrderWithTarget(ctx, injector, args, targets, qb =>
+            qb.innerJoin('order.payments', 'payment', 'payment.state IN (:...failedStates)', {
+                failedStates: [...FAILED_STATES],
+            }),
+        );
         return found && createEvent(ctx, found.order, found.targetId);
     },
     orderSend: {
