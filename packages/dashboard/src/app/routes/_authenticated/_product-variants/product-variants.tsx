@@ -74,9 +74,9 @@ function ProductVariantList() {
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
     const owner = useOwnerColumn(variantOwnerColumn);
     const purchasableFilter = usePurchasableVariantFilter('product-variant-list', debouncedSearchTerm);
-    const { scope, store } = useScope();
+    const { scope } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
-    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    const hasNoStore = !scope?.storeId;
     // A variant or product of the picked Store opens in that Store, which can read it
     const storeSearch = useLocalStoreSearch();
 

@@ -48,6 +48,28 @@ describe('getColumnVisibility', () => {
             code: false,
         });
     });
+
+    it('gives a column that the saved settings do not name its default', () => {
+        const saved = { id: false, name: true, pricePrompt: true };
+        expect(getColumnVisibility(columns, { name: true }, undefined, saved)).toMatchObject({
+            name: true,
+            code: false,
+        });
+        expect(getColumnVisibility(columns, { name: false }, undefined, saved)).toMatchObject({
+            name: true,
+            code: true,
+        });
+    });
+
+    it('keeps the columns that the saved settings name', () => {
+        const saved = { name: false, code: true, customField: true };
+        expect(getColumnVisibility(columns, { name: true }, ['customField'], saved)).toMatchObject({
+            updatedAt: false,
+            name: false,
+            code: true,
+            customField: true,
+        });
+    });
 });
 
 // A click on a sortable header sorts ascending first, also before any row has loaded

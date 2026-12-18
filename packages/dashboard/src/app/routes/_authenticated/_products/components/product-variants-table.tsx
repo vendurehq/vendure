@@ -71,9 +71,9 @@ function VariantsOfProductTable({
     const { setTableSettings } = useUserSettings();
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
-    const { scope, store } = useScope();
+    const { scope } = useScope();
     // Prices and stock exist per Store (global or Seller without a Store has none)
-    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    const hasNoStore = !scope?.storeId;
     // A variant of the table's Store opens in that Store, which can read it
     const storeSearch = useLocalStoreSearch();
     const [page, setPage] = useState(1);
