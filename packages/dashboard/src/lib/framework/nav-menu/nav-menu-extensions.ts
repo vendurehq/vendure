@@ -57,7 +57,7 @@ export const BUILT_IN_NAVIGATION_SHORTCUTS = {
     m: BUILT_IN_NAV_ITEM_IDS.Promotions,
     o: BUILT_IN_NAV_ITEM_IDS.Orders,
     p: BUILT_IN_NAV_ITEM_IDS.Products,
-    s: BUILT_IN_NAV_ITEM_IDS.GlobalSettings,
+    s: BUILT_IN_NAV_SECTION_IDS.Settings,
 } as const satisfies Partial<Record<NavigationShortcut, string>>;
 
 /** A navigation shortcut which can be assigned by a Dashboard extension. */
