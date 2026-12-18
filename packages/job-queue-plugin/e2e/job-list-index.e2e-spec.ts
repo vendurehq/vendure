@@ -91,4 +91,37 @@ describe('JobListIndexService startup migration', () => {
         await service.migrateExistingJobs();
         expect(await redis.zcard(queue.toKey('queue:search:completed'))).toBe(103);
     });
+
+    it('indexes jobs which were queued while no worker was listening', async () => {
+        const job = await queue.add('email', {});
+
+        await service.migrateExistingJobs();
+
+        expect(await redis.zrange(queue.toKey('queue:email:wait'), 0, -1)).toEqual([job.id]);
+    });
+
+    it('does not list a job as waiting once an event has indexed it as completed', async () => {
+        const waiting = await queue.add('email', {});
+        const taken = await queue.add('email', {});
+        // As if a worker finished this job between the migration reading its ID and writing the index.
+        await redis.zadd(queue.toKey('queue:email:completed'), taken.timestamp, taken.id as string);
+
+        await service.migrateExistingJobs();
+
+        expect(await redis.zrange(queue.toKey('queue:email:wait'), 0, -1)).toEqual([waiting.id]);
+    });
+
+    it('does not list a job which is cancelled while the migration is running', async () => {
+        const cancelled = await queue.add('email', {});
+        const readMetadata = redis.hmget.bind(redis);
+        vi.spyOn(redis, 'hmget').mockImplementation(async (key, ...fields) => {
+            const metadata = await readMetadata(key, ...fields);
+            await cancelled.remove();
+            return metadata;
+        });
+
+        await service.migrateExistingJobs();
+
+        expect(await redis.zrange(queue.toKey('queue:email:wait'), 0, -1)).toEqual([]);
+    });
 });
