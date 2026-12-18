@@ -82,4 +82,24 @@ test.describe('API keys', () => {
 
         await expect(page.getByRole('row').filter({ hasText: 'RoleEditor' })).toBeVisible();
     });
+
+    test('should show and save a translated custom field', async ({ page }) => {
+        const openApiKey = async () => {
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+            await lp.clickEntity(API_KEY_NAME);
+            await expect(page).toHaveURL(/\/api-keys\/[^/]+$/);
+        };
+        const dp = detailPage(page);
+        const usageNote = dp.formItem('Usage Note').getByRole('textbox');
+
+        await openApiKey();
+        await usageNote.fill('Used by the warehouse');
+        await dp.clickUpdate();
+        await dp.expectSuccessToast(/Successfully updated API key/);
+
+        await openApiKey();
+        await expect(usageNote).toHaveValue('Used by the warehouse');
+    });
 });

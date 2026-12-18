@@ -3,6 +3,7 @@ import { type Locator, type Page, type Response, expect, test } from '@playwrigh
 import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
 import { E2E_KIT } from '../../fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
+import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
 import { withOwnSession } from '../../utils/own-session.js';
@@ -609,6 +610,41 @@ test.describe('Orders', () => {
         await expect(page.getByText('42 Default Lane')).toHaveCount(0, { timeout: 10_000 });
         // The manual address selectors should be offered again
         await expect(page.getByRole('button', { name: /Select address/i })).toHaveCount(2);
+    });
+
+    test('should not overwrite an order custom field which someone else changes on an open draft', async ({
+        page,
+    }) => {
+        const client = new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
+        await client.login();
+        const lp = defaultStoreListPage(page);
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.newButton.click();
+        await expect(page).toHaveURL(/\/orders\/draft\//, { timeout: 10_000 });
+        const orderId = new URL(page.url()).pathname.split('/').pop();
+        const dp = new BaseDetailPage(page, {
+            newPath: '/orders/draft/new',
+            pathPrefix: '/orders/draft/',
+            newTitle: 'Draft order',
+        });
+        await dp.fillInput('Packing Note', 'Use a small box');
+
+        await client.gql(
+            `mutation ($orderId: ID!, $input: UpdateOrderInput!) {
+                setDraftOrderCustomFields(orderId: $orderId, input: $input) { id }
+            }`,
+            { orderId, input: { id: orderId, customFields: { invoiceNote: 'Send by post' } } },
+        );
+        await page.getByRole('button', { name: 'Set custom fields' }).click();
+        await expect(page.getByText('Order custom fields updated')).toBeVisible();
+
+        const { order } = await client.gql(
+            `query ($id: ID!) { order(id: $id) { customFields { packingNote invoiceNote } } }`,
+            { id: orderId },
+        );
+        expect(order.customFields).toEqual({ packingNote: 'Use a small box', invoiceNote: 'Send by post' });
+        await expect(dp.formItem('Invoice Note').getByRole('textbox')).toHaveValue('Send by post');
     });
 
     // #3439 — the custom fields of the customer's default address must be kept on the draft order
