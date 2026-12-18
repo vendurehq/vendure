@@ -1,0 +1,23 @@
+---
+title: "PreviewTimestamptzMigrationFromSchema"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_timestamptz_preview.ts" sourceLine="85" packageName="@vendure/core" since="4.0.0" />
+
+[previewTimestamptzMigration](/reference/typescript-api/migration/preview-timestamptz-migration#previewtimestamptzmigration) for a database whose entity metadata is not loaded, such as
+a v3 database read by the upgrade preview of the CLI. It lists every `timestamp without time
+zone` column of the tables with the `entityPrefix` in the schema of the connection, as the
+information schema shows them, and estimates the timezone offset from the `order` and `payment`
+tables. A Date column which an entity declares with an explicit `timestamp` type is listed too,
+though the conversion leaves it: the generated migration decides with the v4 entity metadata.
+Changes nothing. An empty preview on databases other than Postgres.
+
+```ts title="Signature"
+function previewTimestamptzMigrationFromSchema(queryRunner: QueryRunner): Promise<TimestamptzMigrationPreview>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
