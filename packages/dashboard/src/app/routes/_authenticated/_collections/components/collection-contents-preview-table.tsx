@@ -1,19 +1,18 @@
 import { PaginatedListDataTable } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
-import { Button } from '@/vdb/components/ui/button.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { PreviewCollectionVariantsInput } from '@vendure/common/lib/generated-types';
 import { Eye } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 
-import { useLocalStoreSearch } from '../../../../common/store-search-scope.js';
 import { getCollectionFiltersQueryOptions } from '../collections.graphql.js';
+
+import { CollectionVariantLink } from './collection-variant-link.js';
 
 export const previewCollectionContentsDocument = graphql(`
     query PreviewCollectionContents(
@@ -51,7 +50,6 @@ export function CollectionContentsPreviewTable({
     applying,
 }: CollectionContentsPreviewTableProps) {
     const { t } = useLingui();
-    const storeSearch = useLocalStoreSearch();
     const [sorting, setSorting] = useState<SortingState>([]);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
@@ -138,21 +136,7 @@ export function CollectionContentsPreviewTable({
                     customizeColumns={{
                         name: {
                             header: 'Variant name',
-                            cell: ({ row }) => {
-                                return (
-                                    <Button
-                                        render={
-                                            <Link
-                                                to={`../../product-variants/${row.original.id}`}
-                                                search={storeSearch ?? {}}
-                                            />
-                                        }
-                                        variant="ghost"
-                                    >
-                                        {row.original.name}{' '}
-                                    </Button>
-                                );
-                            },
+                            cell: ({ row }) => <CollectionVariantLink variant={row.original} />,
                         },
                     }}
                     page={page}
