@@ -124,6 +124,10 @@ function CustomerGroupDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }
         },
     });
 
+    // Read on every render: the form only tracks the state that a render reads
+    const { isDirty, isValid } = form.formState;
+    const canSave = newOwner.isComplete && isDirty && isValid && !isPending;
+
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>
@@ -131,15 +135,7 @@ function CustomerGroupDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }
             </PageTitle>
             <PageActionBar>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateCustomerGroup']}>
-                    <Button
-                        type="submit"
-                        disabled={
-                            !newOwner.isComplete ||
-                            !form.formState.isDirty ||
-                            !form.formState.isValid ||
-                            isPending
-                        }
-                    >
+                    <Button type="submit" disabled={!canSave}>
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
