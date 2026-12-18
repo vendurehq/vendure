@@ -87,8 +87,10 @@ describe('variant generation field names', () => {
     let container: HTMLDivElement;
     let root: Root;
     let client: QueryClient;
+    let serverConfig: ServerConfig | null;
 
     beforeEach(() => {
+        serverConfig = null;
         container = document.createElement('div');
         document.body.append(container);
         root = createRoot(container);
@@ -140,9 +142,11 @@ describe('variant generation field names', () => {
             root.render(
                 <QueryClientProvider client={client}>
                     <I18nProvider i18n={i18n}>
-                        <PageContext.Provider value={{ pageId: 'product-detail' }}>
-                            {form}
-                        </PageContext.Provider>
+                        <ServerConfigContext.Provider value={serverConfig}>
+                            <PageContext.Provider value={{ pageId: 'product-detail' }}>
+                                {form}
+                            </PageContext.Provider>
+                        </ServerConfigContext.Provider>
                     </I18nProvider>
                 </QueryClientProvider>,
             );
@@ -455,19 +459,19 @@ describe('variant generation field names', () => {
         },
     );
 
-    it('names the added variant in the first available language in All Stores', async () => {
-        useScope.mockReturnValue(allStores);
-        const shopWithoutEnglish = { availableLanguages: ['de', 'fr'] } as ServerConfig;
-        await render(
-            <ServerConfigContext.Provider value={shopWithoutEnglish}>
-                <AddProductVariantDialog productId={product.productId} />
-            </ServerConfigContext.Provider>,
-        );
-        await act(async () => screen.getByRole('button', { name: 'Add variant' }).click());
-        await flush();
-        const { input } = await fillAndCreate('add');
-        expect(input[0].translations).toEqual([{ languageCode: 'de', name: 'T-shirt' }]);
-    });
+    it.each(routes)(
+        'saves the variants of the %s form in the first available language in All Stores',
+        async route => {
+            useScope.mockReturnValue(allStores);
+            // The page's content language is English
+            serverConfig = { availableLanguages: ['de', 'en'], moneyStrategyPrecision: 2 } as ServerConfig;
+            await openRoute(route);
+            const { input } = await fillAndCreate(route);
+            for (const variant of input) {
+                expect(variant.translations).toMatchObject([{ languageCode: 'de' }]);
+            }
+        },
+    );
 
     it('rejects stock that is negative or not a whole number in the add dialog', async () => {
         useScope.mockReturnValue(vienna);
