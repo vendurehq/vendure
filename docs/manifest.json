@@ -5962,7 +5962,7 @@
               "title": "vendure migrate",
               "slug": "migrate",
               "file": "docs/reference/cli/migrate.mdx",
-              "lastModified": "2026-12-18T14:44:01+01:00"
+              "lastModified": "2026-12-18T16:35:46+01:00"
             },
             {
               "title": "vendure seed",
@@ -5983,7 +5983,7 @@
               "lastModified": "2026-12-18T09:15:49Z"
             }
           ],
-          "lastModified": "2026-12-18T14:44:01+01:00"
+          "lastModified": "2026-12-18T16:35:46+01:00"
         },
         {
           "title": "GraphQL API",
