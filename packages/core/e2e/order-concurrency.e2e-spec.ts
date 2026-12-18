@@ -705,19 +705,30 @@ describeOnRealDb('Order concurrency', () => {
         });
         const guestOrderId = (transitionOrderToState as any).id as string;
 
+        let providerWasCalled = false;
         const providerCalled = new Promise<void>(resolve => {
-            onSlowPaymentProviderCalled = resolve;
+            onSlowPaymentProviderCalled = () => {
+                providerWasCalled = true;
+                resolve();
+            };
         });
-        const [payment, login] = await Promise.all([
-            guest.query(addPaymentDocument, { input: { method: slowPaymentMethod.code, metadata: {} } }),
-            // Logs in only once the payment provider has been reached, so the login is
-            // guaranteed to overlap with the provider call, which is still busy for 1.5 s.
-            providerCalled.then(() =>
-                guest.query(attemptLoginDocument, { username: emailAddress, password: 'test' }),
-            ),
-        ]);
-        onSlowPaymentProviderCalled = undefined;
+        const paymentRequest = guest.query(addPaymentDocument, {
+            input: { method: slowPaymentMethod.code, metadata: {} },
+        });
+        // Logs in only once the payment provider has been reached, so the login is guaranteed to
+        // overlap with the provider call, which is still busy for 1.5 s. A payment which ends
+        // without reaching the provider releases the login too, and fails the test below.
+        const loginRequest = Promise.race([providerCalled, paymentRequest]).then(() =>
+            guest.query(attemptLoginDocument, { username: emailAddress, password: 'test' }),
+        );
+        let payment, login;
+        try {
+            [payment, login] = await Promise.all([paymentRequest, loginRequest]);
+        } finally {
+            onSlowPaymentProviderCalled = undefined;
+        }
 
+        expect(providerWasCalled).toBe(true);
         expect((payment.addPaymentToOrder as any).state).toBe('PaymentSettled');
         expect((login.login as any).identifier).toBe(emailAddress);
         // The paid guest Order must survive the login: it is placed, not a cart to merge.
