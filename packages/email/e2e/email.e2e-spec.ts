@@ -6,12 +6,24 @@ import gql from 'graphql-tag';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { defaultEmails } from '../src/emails';
+import { defineEmail } from '../src/define-email';
+import { adminInviteEmail, defaultEmails } from '../src/emails';
 import { EmailContentOverride } from '../src/entities/email-content-override.entity';
 import { EmailPlugin } from '../src/plugin';
 import { EmailDetails } from '../src/types';
 
 const PASSWORD = 'test-password';
+
+/** An email with cc and bcc, to check that a test email goes to its address only. */
+const inviteWithCopies = defineEmail({
+    ...adminInviteEmail,
+    type: 'admin-invite-with-copies',
+    recipient: async input => ({
+        to: String(await adminInviteEmail.recipient(input)),
+        cc: 'cc@example.com',
+        bcc: 'bcc@example.com',
+    }),
+});
 
 const PREVIEW_EMAIL = gql`
     query PreviewEmail($input: EmailPreviewInput!) {
@@ -59,7 +71,7 @@ describe('@vendure/email', () => {
         mergeConfig(testConfig(), {
             plugins: [
                 EmailPlugin.init({
-                    emails: defaultEmails,
+                    emails: [...defaultEmails, inviteWithCopies],
                     defaultFrom: 'shop@example.com',
                     transport: { type: 'testing', onSend: email => sent.push(email) },
                 }),
@@ -565,6 +577,17 @@ describe('@vendure/email', () => {
                 await new Promise(resolve => setTimeout(resolve, 300));
                 adminClient.setSalesChannelToken(null);
                 expect(await orderNotes()).toEqual(notesBefore);
+            });
+
+            it('leaves out the cc and bcc of the email', async () => {
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                await adminClient.query(SEND_TEST_EMAIL, {
+                    input: { type: 'admin-invite-with-copies', to: 'copies@example.com' },
+                });
+                const email = await waitForEmail(e => e.recipient === 'copies@example.com');
+                expect(email.cc).toBeUndefined();
+                expect(email.bcc).toBeUndefined();
+                adminClient.setSalesChannelToken(null);
             });
 
             it('refuses an address that is not an email address', async () => {

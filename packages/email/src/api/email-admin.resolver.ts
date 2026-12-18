@@ -156,6 +156,22 @@ export const emailAdminApiExtensions = gql`
     }
 `;
 
+/**
+ * The longest address that SMTP allows. Checked before `isEmailAddressLike()`, which throws for
+ * very long input.
+ */
+const MAX_EMAIL_ADDRESS_LENGTH = 320;
+
+/** The fields that `EmailPreviewInput` and `SendTestEmailInput` share. */
+interface EmailPreviewArgs {
+    type: string;
+    languageCode?: string;
+    storeCode?: string;
+    sampleArgs?: Record<string, any>;
+    content?: Record<string, any>;
+    scope?: 'STORE' | 'ALL_STORES';
+}
+
 @Resolver()
 export class EmailAdminResolver {
     private readonly outbox: DevOutbox | undefined;
@@ -183,17 +199,7 @@ export class EmailAdminResolver {
         @Ctx() ctx: RequestContext,
         @Context('req') req: Request,
         @Args()
-        args: {
-            input: {
-                type: string;
-                languageCode?: string;
-                storeCode?: string;
-                sampleArgs?: Record<string, any>;
-                content?: Record<string, any>;
-                editable?: boolean;
-                scope?: 'STORE' | 'ALL_STORES';
-            };
-        },
+        args: { input: EmailPreviewArgs & { editable?: boolean } },
     ) {
         const { type, languageCode, storeCode, sampleArgs, content, editable, scope } = args.input;
         try {
@@ -280,17 +286,7 @@ export class EmailAdminResolver {
         @Ctx() ctx: RequestContext,
         @Context('req') req: Request,
         @Args()
-        args: {
-            input: {
-                type: string;
-                languageCode?: string;
-                storeCode?: string;
-                sampleArgs?: Record<string, any>;
-                content?: Record<string, any>;
-                scope?: 'STORE' | 'ALL_STORES';
-                to: string;
-            };
-        },
+        args: { input: EmailPreviewArgs & { to: string } },
     ) {
         // @Allow() passes with any one of its permissions, so UpdateSettings is checked here, and
         // both are checked again in the Store of the email.
@@ -299,8 +295,8 @@ export class EmailAdminResolver {
         }
         const { type, languageCode, storeCode, sampleArgs, content, scope } = args.input;
         const to = args.input.to?.trim() ?? '';
-        if (to.length > 320 || !isEmailAddressLike(to)) {
-            throw new UserInputError(`"${to.slice(0, 320)}" is not an email address`);
+        if (to.length > MAX_EMAIL_ADDRESS_LENGTH || !isEmailAddressLike(to)) {
+            throw new UserInputError(`"${to.slice(0, MAX_EMAIL_ADDRESS_LENGTH)}" is not an email address`);
         }
         try {
             return await this.previewService.sendTest(
