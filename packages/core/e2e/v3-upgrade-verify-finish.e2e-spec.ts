@@ -17,24 +17,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';
 import { OpenedV3Fixture, openV3Fixture } from './utils/v3-fixture-database';
 
-const isSqlite = !process.env.DB || ['sqljs', 'sqlite'].includes(process.env.DB);
-
-/**
- * The schema changes without the rebuild of the `facet` table, which the upgraded fixture still
- * needs on SQLite: TypeORM keeps the v3 unique index on `code` in the rebuilt table (see "leaves a
- * schema that matches the entities" in order-pricing-upgrade.e2e-spec.ts). Remove it once that is
- * fixed.
- */
-function withoutFacetDrift(statements: string[]): string[] {
-    const facetIndexes = statements
-        .filter(q => /ON "facet"/.test(q))
-        .map(q => /INDEX "([^"]+)"/.exec(q)?.[1])
-        .filter((name): name is string => !!name);
-    return statements.filter(
-        q => !/"(temporary_)?facet"/.test(q) && !facetIndexes.some(name => q.includes(`"${name}"`)),
-    );
-}
-
 /**
  * The checks of `vendure migrate upgrade verify` and the migration of `vendure migrate upgrade
  * finish`, on a database that a real Vendure 3.8 release wrote (tools/e2e/v3-fixtures), upgraded
@@ -74,9 +56,7 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         await fixture?.close();
     });
 
-    // On Postgres, MySQL and MariaDB the upgrade of the fixture fails in loadMirroredChannels()
-    // (`channel.taxCountryCode`, see order-pricing-upgrade.e2e-spec.ts), so these run on SQLite.
-    it.runIf(isSqlite)('runs the upgrade migrations of a rolling deployment', async () => {
+    it('runs the upgrade migrations of a rolling deployment', async () => {
         const dir = path.join(migrationsDir, 'upgrade');
         await writeMigrationFiles(fixture.source, {
             name: 'v4-upgrade',
@@ -93,23 +73,20 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         rolling = await verifyV4Upgrade(fixture.source);
     });
 
-    it.runIf(isSqlite)('finds no data migration missing while the v3 tables are kept', () => {
+    it('finds no data migration missing while the v3 tables are kept', () => {
         expect(rolling.dataMigrations).toEqual([]);
     });
 
-    it.runIf(isSqlite)(
-        'finds the schema in sync, without the changes which the finish migration makes',
-        () => {
-            // removeLegacyChannelTables() makes order.storeId NOT NULL, which on SQLite rebuilds the
-            // order table. The join table statements of the finish migration are listed apart, and the
-            // fixture has none: TypeORM does not drop a join table which no entity maps.
-            expect(withoutFacetDrift(rolling.schemaChanges)).toEqual([]);
-            expect(rolling.deferredSchemaChanges).toEqual([]);
-            expect(rolling.timestampColumns).toBe(0);
-        },
-    );
+    it('finds the schema in sync, without the changes which the finish migration makes', () => {
+        // removeLegacyChannelTables() makes order.storeId NOT NULL, which on SQLite rebuilds the
+        // order table. The join table statements of the finish migration are listed apart, and the
+        // fixture has none: TypeORM does not drop a join table which no entity maps.
+        expect(rolling.schemaChanges).toEqual([]);
+        expect(rolling.deferredSchemaChanges).toEqual([]);
+        expect(rolling.timestampColumns).toBe(0);
+    });
 
-    it.runIf(isSqlite)('counts what the preview predicted', () => {
+    it('counts what the preview predicted', () => {
         expect(rolling.counts).toEqual({
             stores: predicted.stores,
             markets: predicted.markets,
@@ -119,14 +96,19 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         });
     });
 
-    it.runIf(isSqlite)('lists the SKU conflicts of the fixture', () => {
+    it('lists the SKU conflicts of the fixture', () => {
         expect(rolling.skuConflicts?.map(c => c.sku)).toEqual(['MUG']);
     });
 
-    it.runIf(isSqlite)('writes and runs the finish migration', async () => {
+    it('writes and runs the finish migration', async () => {
         // The fixture's Supplier plugin entity is not in the entity mapping, so its v3 join table
         // would be kept, and with it the channel table. Its owner drops it after migrating its rows.
-        await fixture.source.query(`DROP TABLE "supplier_channels_channel"`);
+        const dropper = fixture.source.createQueryRunner();
+        try {
+            await dropper.dropTable('supplier_channels_channel');
+        } finally {
+            await dropper.release();
+        }
         const dir = path.join(migrationsDir, 'finish');
         const file = await writeV4UpgradeFinishMigration(fixture.source, {
             name: 'v4-upgrade-finish',
@@ -149,16 +131,16 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         }
     });
 
-    it.runIf(isSqlite)('verifies the finished upgrade', async () => {
+    it('verifies the finished upgrade', async () => {
         const finished = await verifyV4Upgrade(fixture.source);
 
         expect(finished.dataMigrations).toEqual([]);
         expect(finished.counts).toEqual(rolling.counts);
-        expect(withoutFacetDrift(finished.schemaChanges)).toEqual([]);
+        expect(finished.schemaChanges).toEqual([]);
         expect(finished.deferredSchemaChanges).toEqual([]);
     });
 
-    it.runIf(isSqlite)('writes no second finish migration', async () => {
+    it('writes no second finish migration', async () => {
         expect(
             await writeV4UpgradeFinishMigration(fixture.source, {
                 name: 'v4-upgrade-finish',
