@@ -28,5 +28,4 @@ export {
 export * from './template/interpolate';
 export * from './template/template-loader';
 export * from './types';
-export { Column } from '@react-email/column';
-export { Row } from '@react-email/row';
+export { Column, Row } from './components/react-email';
