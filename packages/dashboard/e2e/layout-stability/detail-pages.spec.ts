@@ -1,5 +1,4 @@
 import { DEFAULT_STORE_ID } from '../constants.js';
-import { startInDefaultStore } from '../utils/scope-fixtures.js';
 
 import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { TABLE, waitForList } from './harness/anchors.js';
@@ -16,11 +15,6 @@ import { WITH_TWO_STORES } from './harness/variants.js';
  * rows before it knows its row count, which is the DataTable's to keep still.
  * See ../README.md#layout-stability.
  */
-
-// The pages are measured in the default Store, whose first rows they open
-test.beforeEach(async ({ page, browser }) => {
-    await startInDefaultStore(page, browser);
-});
 
 const MAIN = 'main[data-slot="app-shell-main"]';
 const BLOCK_CARD = ':is([data-slot="card"], [data-slot="data-table"])';

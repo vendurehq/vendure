@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
+import { DEFAULT_STORE_ID, DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -79,6 +79,7 @@ test.describe('Stock Locations', () => {
         entityName: 'stock location',
         entityNamePlural: 'stock locations',
         listPath: '/stock-locations',
+        search: () => `?store=${DEFAULT_STORE_ID}`,
         listTitle: 'Stock Locations',
         newButtonLabel: 'New Stock Location',
         newPageTitle: 'New stock location',

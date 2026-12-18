@@ -4,10 +4,11 @@ import {
     getShippingTestOrderStorageKey,
     LS_KEY_SHIPPING_TEST_ADDRESS,
 } from '../../../src/lib/storage-keys.js';
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures, startInDefaultStore } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Shipping Methods require ConfigurableOperation selectors (checker + calculator)
@@ -22,7 +23,7 @@ const listPage = (page: Page) =>
 
 const detailPage = (page: Page) =>
     new BaseDetailPage(page, {
-        newPath: '/shipping-methods/new',
+        newPath: `/shipping-methods/new?store=${DEFAULT_STORE_ID}`,
         pathPrefix: '/shipping-methods/',
         newTitle: 'New shipping method',
     });
@@ -129,10 +130,7 @@ test.describe('Shipping Methods CRUD', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search('E2E Updated Shipping');
-        // `search()` returns on the first admin-api response, which can come before the filtered
-        // list. Select all only when every row is the test method, or the seeded methods go too.
-        await expect(lp.getRows().first()).toContainText('E2E Updated Shipping');
-        await expect(lp.getRows().filter({ hasNotText: 'E2E Updated Shipping' })).toHaveCount(0);
+        await lp.expectOnlyRows('E2E Updated Shipping');
 
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
@@ -180,8 +178,7 @@ test.describe('Shipping method test address', () => {
 });
 
 // OSS-2005 — a shipping method test runs in a Store and Market of its own. It starts in the Store
-// that owns the method, whatever the Dashboard's Store: the test order's prices and the method's
-// eligibility come from that Store.
+// that owns the method: the test order's prices and the method's eligibility come from that Store.
 test.describe("Shipping method test in the method's Store", () => {
     const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
     const storeCode = `e2e-shipping-test-${suffix}`;
@@ -245,11 +242,9 @@ test.describe("Shipping method test in the method's Store", () => {
         await fixtures?.cleanUp();
     });
 
-    test("tests a Store's shipping method in that Store with the Dashboard on another Store", async ({
-        browser,
-    }) => {
+    test("tests a Store's shipping method in that Store", async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInDefaultStore(page, browser);
+            await startInAllStores(page);
             // A saved address, and a test order of a product the Store sells, in its default Market
             await page.addInitScript(
                 ({ addressKey, address, orderKey, lines }) => {

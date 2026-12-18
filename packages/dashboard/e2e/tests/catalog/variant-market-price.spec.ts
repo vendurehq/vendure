@@ -1,7 +1,7 @@
 import { type Browser, type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
 
 import { LoginPage } from '../../page-objects/login-page.js';
-import { ScopeFixtures, startInStore } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -102,7 +102,7 @@ test.describe('Market price of a variant', () => {
     }
 
     async function openDialog(page: Page, id = variantId) {
-        await page.goto(`/product-variants/${id}`);
+        await page.goto(`/product-variants/${id}?store=${storeId}`);
         await page
             .getByTestId('variant-price-lists')
             .getByRole('button', { name: 'Set Market price' })
@@ -124,11 +124,11 @@ test.describe('Market price of a variant', () => {
     const destination = (page: Page, name: string) =>
         page.getByTestId('market-price-destination').filter({ hasText: name });
 
-    async function inStore(browser: Browser, run: (page: Page) => Promise<void>) {
+    async function inSecondPage(browser: Browser, run: (page: Page) => Promise<void>) {
         const context = await browser.newContext({ storageState: ownSession });
         try {
             const page = await context.newPage();
-            await startInStore(page, storeId);
+            await startInAllStores(page);
             await run(page);
         } finally {
             await context.close();
@@ -283,7 +283,7 @@ test.describe('Market price of a variant', () => {
     });
 
     test.beforeEach(async ({ page }) => {
-        await startInStore(page, storeId);
+        await startInAllStores(page);
         page.on('request', request => {
             if (request.url().includes('/admin-api') && request.method() === 'POST') {
                 requests.push(request.postData() ?? '');
@@ -442,7 +442,7 @@ test.describe('Market price of a variant', () => {
         await dialog.getByLabel(/^Price in /).fill('98');
         await expect(dialog.getByRole('button', { name: 'Save Market price' })).toBeEnabled();
 
-        await inStore(browser, async other => {
+        await inSecondPage(browser, async other => {
             const otherDialog = await openDialog(other, raceVariantId);
             await chooseMarket(other, markets.de);
             await otherDialog.getByLabel(/^Price in /).fill('99');
@@ -491,7 +491,6 @@ test.describe('Market price of a variant', () => {
         );
         const { page, close } = await fixtures.signIn(browser, email);
         try {
-            await startInStore(page, storeId);
             const dialog = await openDialog(page);
             await chooseMarket(page, markets.gb);
             await expect(dialog).toContainText('Your role cannot create price lists');

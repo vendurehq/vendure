@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 
@@ -21,7 +22,8 @@ test.describe('Issue #3941: Customer group member removal', () => {
 
     const detailPage = (page: Page) =>
         new BaseDetailPage(page, {
-            newPath: '/customer-groups/new',
+            // In All Stores, a new group needs a Store when there are several customer pools
+            newPath: `/customer-groups/new?store=${DEFAULT_STORE_ID}`,
             pathPrefix: '/customer-groups/',
             newTitle: 'New customer group',
         });
