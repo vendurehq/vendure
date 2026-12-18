@@ -11,6 +11,7 @@ import { TranslatableFormFieldWrapper } from '../../components/shared/translatab
 import { ServerConfigContext, type ServerConfig } from '../../providers/server-config.js';
 import { UserSettingsContext, type UserSettingsContextType } from '../../providers/user-settings.js';
 import type { ActionBarItemPosition } from '../extension-api/types/layout.js';
+import { DetailPageSkeletonBlocks } from '../page/detail-page-skeleton.js';
 import { globalRegistry } from '../registry/global-registry.js';
 
 import { ActionBarItem } from './action-bar-item-wrapper.js';
@@ -1869,6 +1870,23 @@ describe('The language select of a block with translated fields', () => {
 
     const nameValues = () =>
         [...host.querySelectorAll<HTMLInputElement>('[data-testid="name-input"]')].map(input => input.value);
+
+    it('keeps the place of the select in the skeleton of a page with translated fields', async () => {
+        const skeletonHeaders = async (translated: boolean) => {
+            await render(
+                <DetailPageSkeletonBlocks
+                    layout={{ blocks: [{ column: 'main', blockId: 'main-form', translated }] }}
+                />,
+            );
+            expect(host.querySelector('[data-testid="page-language-select"]')).toBeNull();
+            return host.querySelectorAll('[data-slot="card-header"] [data-slot="skeleton"]').length;
+        };
+        expect(await skeletonHeaders(true)).toBe(1);
+        expect(await skeletonHeaders(false)).toBe(0);
+
+        contentLanguagesMock.languages = [{ code: 'de', label: 'German' }];
+        expect(await skeletonHeaders(true)).toBe(0);
+    });
 
     it('shows no select, and no empty header, when the page has one language', async () => {
         contentLanguagesMock.languages = [{ code: 'de', label: 'German' }];

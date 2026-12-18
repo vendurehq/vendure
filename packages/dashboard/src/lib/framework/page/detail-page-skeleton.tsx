@@ -1,6 +1,7 @@
 import { Card, CardFooter, CardTitle } from '@/vdb/components/ui/card.js';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
+import { useTranslatedFieldInPageBlock } from '@/vdb/framework/layout-engine/page-block-provider.js';
 import {
     DetailFormGrid,
     PageBlock,
@@ -57,6 +58,11 @@ export interface DetailPageSkeletonBlock {
      * asset, as on the Product and Product Variant pages.
      */
     media?: boolean;
+    /**
+     * A form with translated fields. When the page has several content languages, its header
+     * holds the language select, so the skeleton keeps that row.
+     */
+    translated?: boolean;
     /**
      * A `table` block in the shape of the page's own table on its first load:
      * its columns, its selection column, its pagination row and as many rows
@@ -138,7 +144,9 @@ function FormSkeleton({
     rows,
     editor,
     media,
-}: Readonly<{ rows: number; editor?: boolean; media?: boolean }>) {
+    translated = false,
+}: Readonly<{ rows: number } & Pick<DetailPageSkeletonBlock, 'editor' | 'media' | 'translated'>>) {
+    useTranslatedFieldInPageBlock(translated);
     return (
         <>
             {Array.from({ length: rows }, (_, index) => (
@@ -317,7 +325,12 @@ function BlockSkeleton(block: Readonly<DetailPageSkeletonBlock>) {
             title={title ? <Skeleton className="h-[1lh] w-28" /> : undefined}
         >
             {content === 'form' && (
-                <FormSkeleton rows={block.rows ?? 1} editor={block.editor} media={block.media} />
+                <FormSkeleton
+                    rows={block.rows ?? 1}
+                    editor={block.editor}
+                    media={block.media}
+                    translated={block.translated}
+                />
             )}
             {content === 'list' && <ListSkeleton rows={block.rows ?? 2} />}
             {content === 'field' && <Skeleton className="h-8.5 w-full" />}
