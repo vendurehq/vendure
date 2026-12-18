@@ -4,9 +4,12 @@ import type { MigrationDiagnostic } from '@vendure/core';
 import { requireProjectCore, withCoreRunningInCli } from '../../../shared/project-core.js';
 import { openMigrationProject } from '../migration-project.js';
 
-import { runFailed } from './run-migration.errors.js';
+import { noMigrationsMatched, runFailed } from './run-migration.errors.js';
 
-/** Runs the pending migrations, and reports what the database still lacks afterwards. */
+/**
+ * Runs the pending migrations, and reports what the database still lacks afterwards. It fails when
+ * the `migrations` patterns match no file but the database has applied migrations.
+ */
 export async function run(input: { config?: string }, ctx: CommandContext) {
     const project = await openMigrationProject(input.config, ctx);
     if (isErrorResult(project)) {
@@ -24,6 +27,11 @@ export async function run(input: { config?: string }, ctx: CommandContext) {
         );
     } catch (e) {
         return fail(runFailed, { message: e instanceof Error ? e.message : String(e) });
+    }
+    // Pending migrations would be invisible, so "nothing ran" must not read as "up to date".
+    const unmatched = diagnostics.find(d => d.code === 'no-migrations-matched');
+    if (unmatched) {
+        return fail(noMigrationsMatched, { detail: unmatched.lines.join('\n') });
     }
     return {
         migrationsRan,

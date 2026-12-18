@@ -29,6 +29,16 @@ export const hostErrors = {
         exit: 1,
         message: ({ message }) => message,
     }),
+    // Without it, a command that waits on a promise that never settles ends with exit code 0, as if
+    // it had succeeded, because Node.js exits when nothing is left to do.
+    unfinished: defineError<{ command: string }>({
+        code: 'cli.unfinished',
+        exit: 1,
+        message: ({ command }) =>
+            `"${command}" stopped before it finished: it was waiting on something that can no longer ` +
+            'happen, such as a promise that never settles in the project config or a plugin. ' +
+            'It may have done part of its work.',
+    }),
     manifestMismatch: defineError<{ command: string; reason: string }>({
         code: 'manifest.mismatch',
         exit: 1,

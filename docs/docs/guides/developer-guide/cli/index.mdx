@@ -52,6 +52,9 @@ and the processes it starts, to stderr:
 | `incomplete` | The command needs something before it can run. `needs` lists it                               | 3         |
 | `error`      | The command could not run. `error` holds a `code`, a `message` and structured `fixes`         | 1 or more |
 
+A command that stops while it is still waiting on something that can no longer happen, such as a promise in the
+project's config that never settles, ends with the `cli.unfinished` error and exit code 1, not with exit code 0.
+
 A need is one of:
 
 - `input`: a required field is missing. It names the `field`, and lists the valid `choices` when the
@@ -350,6 +353,18 @@ npx vendure migrate generate initial --from-empty
 
 `generate`, `run` and `revert` support `--json`, which writes one JSON document to stdout. The older
 flags `-g <name>` and `-r` run the same commands as `generate` and `run`.
+
+Each of them exits with a non-zero code and an error code when it cannot do its work:
+
+| Error code                      | Cause                                                                                                     |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `migrate.config-unreadable`     | The Vendure config could not be found or loaded. The message gives the cause.                             |
+| `migrate.no-migrations-matched` | `migrate run` only: the `migrations` patterns match no file, but the database has applied migrations. This happens when the patterns point at compiled output that has not been built. |
+| `cli.unfinished`                | The command stopped while it was still waiting, for example on a plugin of the config whose setup never finishes. |
+
+The commands load `@vendure/core` and TypeORM from your project, and compile the config with the CLI's own
+TypeScript, so they work when the CLI runs with `npx` from outside the project, whatever TypeScript version
+the project uses.
 
 #### Migrate Command Options
 
