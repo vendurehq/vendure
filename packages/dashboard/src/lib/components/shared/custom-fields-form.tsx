@@ -16,6 +16,7 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
+import { isWithoutStore } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ResultOf } from 'gql.tada';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -25,6 +26,7 @@ import { Control, Controller, ControllerFieldState, useFormContext } from 'react
 import { FormControlAdapter } from '../../framework/form-engine/form-control-adapter.js';
 
 import { applyControlProps } from './apply-control-props.js';
+import { PickAStorePrompt } from './pick-a-store-prompt.js';
 import { TranslatableFormField } from './translatable-form-field.js';
 
 type CustomFieldConfig = Omit<ResultOf<typeof customFieldConfigFragment>, '__typename'>;
@@ -44,6 +46,12 @@ interface CustomFieldsFormProps {
      * Store-scoped custom fields stay editable.
      */
     baseDataReadOnly?: boolean;
+    /**
+     * When true, a Store-scoped custom field which is disabled without a Store offers the Stores to
+     * pick. Set it on the page of a saved record: picking a Store changes the scope of the page, so
+     * for a new record it would also change where the record is created.
+     */
+    canPickStore?: boolean;
 }
 
 export function CustomFieldsForm({
@@ -52,6 +60,7 @@ export function CustomFieldsForm({
     formPathPrefix,
     disabled,
     baseDataReadOnly,
+    canPickStore,
 }: Readonly<CustomFieldsFormProps>) {
     // Custom field paths come from the server config at runtime, so they cannot be
     // checked against the form's field types.
@@ -80,8 +89,26 @@ export function CustomFieldsForm({
     const getReadonlyRelationValuePath = (fieldDef: CustomFieldConfig) =>
         fieldDef.type === 'relation' && fieldDef.readonly ? getCustomFieldPath(fieldDef.name) : undefined;
 
-    const isDisabled = (fieldDef: CustomFieldConfig) =>
-        disabled || (baseDataReadOnly === true && fieldDef.scope !== 'store');
+    const withoutStore = isWithoutStore(useScope());
+    const renderField = (fieldDef: CustomFieldConfig) => {
+        const isStoreScoped = fieldDef.scope === 'store';
+        const needsStore = isStoreScoped && withoutStore;
+        return (
+            <CustomFieldItem
+                key={fieldDef.name}
+                fieldDef={fieldDef}
+                control={control}
+                fieldName={getFieldName(fieldDef)}
+                readonlyRelationValuePath={getReadonlyRelationValuePath(fieldDef)}
+                disabled={disabled || needsStore || (baseDataReadOnly === true && !isStoreScoped)}
+                storeNeededHint={
+                    needsStore && !disabled && !fieldDef.readonly ? (
+                        <StoreNeededHint canPickStore={canPickStore} />
+                    ) : undefined
+                }
+            />
+        );
+    };
 
     // Group custom fields by tabs
     const groupedFields = useMemo(() => {
@@ -116,20 +143,7 @@ export function CustomFieldsForm({
 
     if (!shouldShowTabs) {
         // Single tab view - use the original grid layout
-        return (
-            <div className="grid @md:grid-cols-2 gap-6">
-                {customFields?.map(fieldDef => (
-                    <CustomFieldItem
-                        key={fieldDef.name}
-                        fieldDef={fieldDef}
-                        control={control}
-                        fieldName={getFieldName(fieldDef)}
-                        readonlyRelationValuePath={getReadonlyRelationValuePath(fieldDef)}
-                        disabled={isDisabled(fieldDef)}
-                    />
-                ))}
-            </div>
-        );
+        return <div className="grid @md:grid-cols-2 gap-6">{customFields?.map(renderField)}</div>;
     }
 
     // Tabbed view
@@ -144,18 +158,7 @@ export function CustomFieldsForm({
             </ScrollableTabsList>
             {groupedFields.map(group => (
                 <TabsContent key={group.tabName} value={group.tabName} className="mt-4">
-                    <div className="grid @md:grid-cols-2 gap-6">
-                        {group.customFields.map(fieldDef => (
-                            <CustomFieldItem
-                                key={fieldDef.name}
-                                fieldDef={fieldDef}
-                                control={control}
-                                fieldName={getFieldName(fieldDef)}
-                                readonlyRelationValuePath={getReadonlyRelationValuePath(fieldDef)}
-                                disabled={isDisabled(fieldDef)}
-                            />
-                        ))}
-                    </div>
+                    <div className="grid @md:grid-cols-2 gap-6">{group.customFields.map(renderField)}</div>
                 </TabsContent>
             ))}
         </Tabs>
@@ -241,6 +244,8 @@ interface CustomFieldItemProps {
      */
     readonlyRelationValuePath?: string;
     disabled?: boolean;
+    /** Shown below a Store-scoped field which is disabled because the page works without a Store. */
+    storeNeededHint?: React.ReactNode;
 }
 
 function CustomFieldItem({
@@ -249,6 +254,7 @@ function CustomFieldItem({
     fieldName,
     readonlyRelationValuePath,
     disabled,
+    storeNeededHint,
 }: Readonly<CustomFieldItemProps>) {
     const {
         settings: { displayLanguage },
@@ -348,6 +354,7 @@ function CustomFieldItem({
                             getTranslation={getTranslation}
                             fieldPath={field.name}
                             fieldState={fieldState}
+                            storeNeededHint={storeNeededHint}
                         >
                             <CustomFormComponent
                                 fieldDef={fieldDef}
@@ -379,6 +386,7 @@ function CustomFieldItem({
                                 getTranslation={getTranslation}
                                 fieldPath={field.name}
                                 fieldState={fieldState}
+                                storeNeededHint={storeNeededHint}
                             >
                                 <CustomFieldListInput
                                     {...field}
@@ -408,6 +416,7 @@ function CustomFieldItem({
                             getTranslation={getTranslation}
                             fieldPath={field.name}
                             fieldState={fieldState}
+                            storeNeededHint={storeNeededHint}
                         >
                             <StructFormInput {...field} fieldDef={fieldDef} />
                         </CustomFieldFormItem>
@@ -430,6 +439,7 @@ function CustomFieldItem({
                         getTranslation={getTranslation}
                         fieldPath={field.name}
                         fieldState={fieldState}
+                        storeNeededHint={storeNeededHint}
                     >
                         <FormControlAdapter
                             fieldDef={fieldDef}
@@ -456,6 +466,7 @@ interface CustomFieldFormItemProps {
      */
     fieldPath: string;
     fieldState?: ControllerFieldState;
+    storeNeededHint?: React.ReactNode;
     children: React.ReactNode;
 }
 
@@ -464,10 +475,11 @@ function CustomFieldFormItem({
     getTranslation,
     fieldPath,
     fieldState,
+    storeNeededHint,
     children,
 }: Readonly<CustomFieldFormItemProps>) {
     const fieldId = `field-${fieldPath}`;
-    const { store, stores } = useScope();
+    const { store, stores, isLoading } = useScope();
     // A Store-scoped custom field holds a separate value in each Store, and the form shows and saves
     // the value of the active Store. Only worth saying when there is more than one Store.
     const showStoreScopedHint =
@@ -486,7 +498,29 @@ function CustomFieldFormItem({
                     </Trans>
                 </FieldDescription>
             )}
+            {!isLoading && storeNeededHint}
             {fieldState?.invalid && <FieldError errors={[fieldState.error]} />}
         </Field>
+    );
+}
+
+/**
+ * Says how to set a Store-scoped custom field which is disabled without a Store, and offers the
+ * Stores where {@link CustomFieldsFormProps.canPickStore} allows it.
+ */
+function StoreNeededHint({ canPickStore }: Readonly<{ canPickStore?: boolean }>) {
+    if (!canPickStore) {
+        return (
+            <FieldDescription data-testid="store-needed-hint">
+                <Trans>Each Store has its own value. You can set it after you save.</Trans>
+            </FieldDescription>
+        );
+    }
+    return (
+        <div data-testid="store-needed-hint">
+            <PickAStorePrompt
+                message={<Trans>Each Store has its own value. Pick a Store to edit it.</Trans>}
+            />
+        </div>
     );
 }

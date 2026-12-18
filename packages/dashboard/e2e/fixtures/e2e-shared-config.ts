@@ -3,6 +3,7 @@ import {
     Asset,
     CollectionFilter,
     Customer,
+    CustomFieldConfig,
     CustomFields,
     dummyPaymentHandler,
     LanguageCode,
@@ -25,6 +26,15 @@ import {
  * This file is separate from global-setup.ts because it contains only plain
  * data — no NestJS plugins or decorators that would require SWC compilation.
  */
+
+// A separate value per Store
+const storeNoteField = {
+    name: 'storeNote',
+    type: 'string',
+    nullable: true,
+    scope: 'store',
+    label: [{ languageCode: LanguageCode.en, value: 'Store Note' }],
+} satisfies CustomFieldConfig;
 
 export const e2eCustomFields: CustomFields = {
     Product: [
@@ -63,14 +73,7 @@ export const e2eCustomFields: CustomFields = {
             type: 'datetime',
             label: [{ languageCode: LanguageCode.en, value: 'Release Date' }],
         },
-        // #490 — a separate value per Store
-        {
-            name: 'storeNote',
-            type: 'string',
-            nullable: true,
-            scope: 'store',
-            label: [{ languageCode: LanguageCode.en, value: 'Store Note' }],
-        },
+        storeNoteField, // #490
         {
             name: 'additionalInfo',
             type: 'text',
@@ -232,6 +235,11 @@ export const e2eCustomFields: CustomFields = {
             ],
         },
     ],
+    ProductVariant: [storeNoteField],
+    // Has a value in every Store from the start, so the create page has one to leave out in All Stores
+    Collection: [{ ...storeNoteField, nullable: false, defaultValue: 'Default note' }],
+    Customer: [storeNoteField],
+    StockLocation: [storeNoteField],
     OrderLine: [{ name: 'giftFrom', type: 'relation', entity: Customer, nullable: true }],
     Address: [
         {

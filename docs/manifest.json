@@ -250,7 +250,7 @@
           "title": "Custom Fields",
           "slug": "custom-fields",
           "file": "docs/guides/developer-guide/custom-fields/index.mdx",
-          "lastModified": "2026-12-12T23:46:50+01:00"
+          "lastModified": "2026-12-18T03:25:04+01:00"
         },
         {
           "title": "Secret Fields",
@@ -6191,7 +6191,7 @@
                   "title": "UseGeneratedForm",
                   "slug": "use-generated-form",
                   "file": "docs/reference/dashboard/detail-views/use-generated-form.mdx",
-                  "lastModified": "2026-12-11T20:03:46Z"
+                  "lastModified": "2026-12-18T02:28:31Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6553,7 +6553,7 @@
                   "title": "UseScopeLabels",
                   "slug": "use-scope-labels",
                   "file": "docs/reference/dashboard/hooks/use-scope-labels.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-18T02:33:47Z"
                 },
                 {
                   "title": "UseScopeSwitcher",

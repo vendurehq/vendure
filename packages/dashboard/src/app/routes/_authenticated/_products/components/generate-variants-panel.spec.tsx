@@ -42,6 +42,7 @@ vi.mock('@/vdb/hooks/use-scope.js', () => ({
     useScope: () => ({
         scope: { kind: 'STORE', storeId: '1' },
         store: { id: '1', code: 'default-store' },
+        stores: { items: [] },
         market: { currencyCode: 'USD' },
         isGlobal: false,
     }),

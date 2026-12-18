@@ -1257,6 +1257,7 @@ export function CustomFieldsPageBlock({
      */
     baseDataReadOnly?: boolean;
 }>) {
+    const { entity } = usePage();
     const customFieldConfig = useCustomFieldConfig(entityType);
     const isServerConfigLoaded = useIsServerConfigLoaded();
 
@@ -1286,6 +1287,7 @@ export function CustomFieldsPageBlock({
                 control={control}
                 disabled={disabled}
                 baseDataReadOnly={baseDataReadOnly}
+                canPickStore={!!entity}
             />
         </PageBlock>
     );
