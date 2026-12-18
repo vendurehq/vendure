@@ -12,7 +12,15 @@ export const vendureConfigNotFound = defineError<{ message: string }>({
 /** What the command was given, so a fix can run it again with a choice added. */
 type PluginInput = Omit<z.infer<typeof input>, 'extension'>;
 
-const withExtension = (given: PluginInput, extension: string) => ({ ...given, extension });
+/** A fix for each id, which runs the command again with `--extension` set to it. */
+const fixesForIds = (ids: string[] | undefined, given: PluginInput | undefined) =>
+    given
+        ? (ids ?? []).map(extension => ({
+              description: `Add the plugin to the extension "${extension}"`,
+              path: ['add', 'plugin'],
+              input: { ...given, extension },
+          }))
+        : [];
 
 export const pluginListNotEditable = defineError<{
     location: string;
@@ -25,14 +33,7 @@ export const pluginListNotEditable = defineError<{
     exit: 1,
     message: ({ location, reason }) =>
         `Could not add the plugin to the plugin list at ${location}: ${reason}. Nothing was written.`,
-    fix: ({ extensions, input }) =>
-        input
-            ? (extensions ?? []).map(extension => ({
-                  description: `Add the plugin to the extension "${extension}"`,
-                  path: ['add', 'plugin'],
-                  input: withExtension(input, extension),
-              }))
-            : [],
+    fix: ({ extensions, input }) => fixesForIds(extensions, input),
 });
 
 export const extensionNotFound = defineError<{
@@ -46,12 +47,5 @@ export const extensionNotFound = defineError<{
     exit: 1,
     message: ({ extension, reason }) =>
         `Could not find the extension "${extension}" to add the plugin to: ${reason}. Nothing was written.`,
-    fix: ({ found, input }) =>
-        input
-            ? found.map(extension => ({
-                  description: `Add the plugin to the extension "${extension}"`,
-                  path: ['add', 'plugin'],
-                  input: withExtension(input, extension),
-              }))
-            : [],
+    fix: ({ found, input }) => fixesForIds(found, input),
 });

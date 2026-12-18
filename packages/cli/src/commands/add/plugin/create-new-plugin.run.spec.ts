@@ -292,6 +292,16 @@ describe('vendure add plugin with several extensions and none is the default', (
         expect(configText(project)).toBe(extensions);
     });
 
+    it('refuses an empty --extension instead of falling back to the default', async () => {
+        const project = openExtensions();
+
+        const { envelope, exitCode } = await testCommand(addPluginDefinition, { ...input, extension: ' ' });
+
+        expect(envelope).toMatchObject({ status: 'error', error: { code: 'input.invalid' } });
+        expect(exitCode).toBe(1);
+        expect(configText(project)).toBe(extensions);
+    });
+
     it('does not ask when --extension is given', async () => {
         openExtensions();
         const { ctx, select } = contextAsking('erp');

@@ -53,7 +53,7 @@ export class PluginListIdNotFoundError extends Error {
         super(
             found.length
                 ? `the ids found are ${found.map(f => `"${f}"`).join(', ')}`
-                : 'no plugin list in the project has an id',
+                : 'the project has no call to a plugin list function that has an id, and --extension only chooses between such calls',
         );
         this.name = 'PluginListIdNotFoundError';
     }

@@ -16,6 +16,8 @@ export const input = z.object({
     config: z.string().optional().describe('The path to a custom Vendure config file'),
     extension: z
         .string()
+        .trim()
+        .min(1, 'Give the id of an extension, or leave it out')
         .optional()
         .describe(
             'The id of the extension whose plugin list gets the plugin, when the config has several, such as ' +

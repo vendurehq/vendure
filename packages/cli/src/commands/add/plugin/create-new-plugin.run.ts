@@ -55,7 +55,7 @@ export async function run(
     const { plugins, unreadable } = enabledManifests();
     const lists = declaredPluginLists(plugins);
     let target: PluginListRef | VendureConfigRef | undefined;
-    let extension = input.extension?.trim() || undefined;
+    let extension = input.extension;
     for (;;) {
         try {
             target = findPluginList(project, lists, { configFile, extension });
@@ -73,7 +73,7 @@ export async function run(
                 throw e;
             }
             // Nothing says which extension to use: a person chooses, and anyone else gets the choices.
-            if (e.choices && extension === undefined && ctx?.ask) {
+            if (e.choices && ctx?.ask) {
                 const chosen = await ctx.ask.select(
                     'Which extension do you want to add the plugin to?',
                     e.choices.map(id => ({ value: id, label: id })),

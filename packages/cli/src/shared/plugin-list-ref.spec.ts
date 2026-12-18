@@ -327,7 +327,7 @@ describe('findPluginList with an extension', () => {
         const project = projectWith({ 'a.ts': 'export const config = {};' });
 
         expect(() => findPluginList(project, [shopList], { extension: 'erp' })).toThrow(
-            'no plugin list in the project has an id',
+            'the project has no call to a plugin list function that has an id',
         );
         expect(() => findPluginList(project, [], { extension: 'erp' })).toThrow(PluginListIdNotFoundError);
     });
