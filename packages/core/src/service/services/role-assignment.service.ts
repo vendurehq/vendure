@@ -353,10 +353,12 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Whether the given User is the only non-deleted Administrator holding the SuperAdmin
-     * Role. There must always be one, otherwise full administration through the API is no
-     * longer possible: {@link remove} and the Administrator soft-delete both refuse to break
-     * this.
+     * Whether the given User is the only non-deleted, enabled Administrator holding the
+     * SuperAdmin Role. There must always be one, otherwise full administration through the API
+     * is no longer possible: {@link remove}, the Administrator soft-delete and disabling an
+     * Administrator all refuse to break this. A disabled holder and an invited holder who has
+     * not accepted the invite are not counted, since neither can log in, so this is `false` for
+     * such a User.
      *
      * Takes a write lock on the SuperAdmin Role row before counting, held until the
      * surrounding transaction commits. Two SuperAdmins removing or deleting each other at
@@ -378,20 +380,36 @@ export class RoleAssignmentService {
             qb => qb.getOne(),
         );
         const holders = await withLockIfSupported(
-            this.connection
-                .getRepository(ctx, Administrator)
-                .createQueryBuilder('administrator')
-                .innerJoin('administrator.user', 'user')
-                .innerJoin(RoleAssignment, 'assignment', 'assignment.userId = user.id')
-                .select('user.id', 'userId')
-                .where('assignment.roleId = :roleId', { roleId: superAdminRole.id })
-                .andWhere('administrator.deletedAt IS NULL')
-                .andWhere('administrator.invitedAt IS NULL'),
+            this.enabledSuperAdminHolders(ctx, superAdminRole.id).select('user.id', 'userId'),
             'pessimistic_read',
             qb => qb.getRawMany<{ userId: ID }>(),
         );
         const holderIds = unique(holders.map(holder => holder.userId));
         return holderIds.length === 1 && idsAreEqual(holderIds[0], userId);
+    }
+
+    /**
+     * @description
+     * Whether any non-deleted, enabled Administrator who is not waiting on an invite holds the
+     * SuperAdmin Role. Unlike {@link isSoleSuperAdminHolder} this takes no lock.
+     *
+     * @since 4.0.0
+     */
+    async hasEnabledSuperAdmin(ctx: RequestContext): Promise<boolean> {
+        const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
+        return this.enabledSuperAdminHolders(ctx, superAdminRole.id).getExists();
+    }
+
+    private enabledSuperAdminHolders(ctx: RequestContext, superAdminRoleId: ID) {
+        return this.connection
+            .getRepository(ctx, Administrator)
+            .createQueryBuilder('administrator')
+            .innerJoin('administrator.user', 'user')
+            .innerJoin(RoleAssignment, 'assignment', 'assignment.userId = user.id')
+            .where('assignment.roleId = :roleId', { roleId: superAdminRoleId })
+            .andWhere('administrator.deletedAt IS NULL')
+            .andWhere('administrator.invitedAt IS NULL')
+            .andWhere('user.enabled = :enabled', { enabled: true });
     }
 
     /**

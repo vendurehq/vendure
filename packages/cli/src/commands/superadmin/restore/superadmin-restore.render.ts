@@ -7,6 +7,7 @@ export function render(output: RestoreSuperadminOutput): void {
     const changes = [
         output.created ? 'created the administrator' : undefined,
         output.undeleted ? 'restored the deleted administrator' : undefined,
+        output.reenabled ? 'enabled the disabled administrator' : undefined,
         'set a new password',
         output.created ? undefined : 'ended its sessions',
         output.roleAssigned ? 'assigned the SuperAdmin role' : 'it already held the SuperAdmin role',

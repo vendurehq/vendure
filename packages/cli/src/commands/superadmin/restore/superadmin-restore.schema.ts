@@ -17,6 +17,7 @@ export const output = z.object({
     administratorId: z.string().describe('The id of the administrator'),
     created: z.boolean().describe('True when no user had the identifier, so a new administrator was created'),
     undeleted: z.boolean().describe('True when the administrator had been deleted, and was restored'),
+    reenabled: z.boolean().describe('True when the administrator had been disabled, and was enabled'),
     roleAssigned: z
         .boolean()
         .describe('True when the administrator did not hold the SuperAdmin role, and was given it'),

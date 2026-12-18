@@ -119,6 +119,30 @@ export const updateAdministratorDocument = graphql(
     [administratorFragment],
 );
 
+export const setAdministratorEnabledDocument = graphql(`
+    mutation SetAdministratorEnabled($id: ID!, $enabled: Boolean!) {
+        updateAdministrator(input: { id: $id, enabled: $enabled }) {
+            id
+            user {
+                id
+                enabled
+            }
+        }
+    }
+`);
+
+export const getAdministratorEnabledDocument = graphql(`
+    query GetAdministratorEnabled($id: ID!) {
+        administrator(id: $id) {
+            id
+            user {
+                id
+                enabled
+            }
+        }
+    }
+`);
+
 export const updateActiveAdministratorDocument = graphql(
     `
         mutation UpdateActiveAdministrator($input: UpdateActiveAdministratorInput!) {

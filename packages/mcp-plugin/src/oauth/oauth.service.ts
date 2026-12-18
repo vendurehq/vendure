@@ -419,6 +419,11 @@ export class McpOauthService {
                 await this.grantSessions.revokeGrant(adminCtx, grant);
                 throw new UnauthorizedException('Vendure user no longer exists');
             }
+            // Disabling a User deletes its sessions, this one included. The grant is kept, so that
+            // it works again once the User is enabled.
+            if (!user.enabled) {
+                throw new UnauthorizedException('Vendure user is disabled');
+            }
             vendureSession = await this.grantSessions.recreateGrantSession(adminCtx, grant, user);
         }
 
@@ -702,6 +707,17 @@ export class McpOauthService {
                 );
             }
         }
+        // As on the bearer-token path: the grant of a deleted User is revoked, and the grant of a
+        // disabled User is kept, without rotating the refresh token, so that it works again once
+        // the User is enabled.
+        const user = await this.userService.getUserById(ctx, grant.actorId);
+        if (!user || user.deletedAt) {
+            await this.grantSessions.revokeGrant(ctx, grant);
+            throw new McpOauthError('invalid_grant', 'Vendure user no longer exists');
+        }
+        if (!user.enabled) {
+            throw new McpOauthError('invalid_grant', 'Vendure user is disabled');
+        }
 
         const now = new Date();
         const accessPlaintext = randomToken();
@@ -749,6 +765,9 @@ export class McpOauthService {
         const user = await this.userService.getUserById(ctx, actorId);
         if (!user || user.deletedAt) {
             throw new McpOauthError('invalid_grant', 'Vendure user no longer exists');
+        }
+        if (!user.enabled) {
+            throw new McpOauthError('invalid_grant', 'Vendure user is disabled');
         }
         const now = new Date();
         const accessPlaintext = randomToken();

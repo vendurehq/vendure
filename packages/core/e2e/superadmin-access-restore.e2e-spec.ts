@@ -28,6 +28,7 @@ import {
     createCustomerDocument,
     deleteAdministratorDocument,
     getActiveAdministratorDocument,
+    updateAdministratorDocument,
 } from './graphql/shared-definitions';
 
 // AdministratorService.restoreSuperAdminAccess, which `vendure superadmin restore` calls
@@ -189,6 +190,27 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
 
         expect(result).toMatchObject({ result: 'restored', undeleted: true, roleAssigned: true });
         expect(await canLogIn('deleted@example.com', 'new-password')).toBe(true);
+    });
+
+    it('enables a disabled administrator', async () => {
+        const administrator = await createLockedOutAdministrator('disabled@example.com', {
+            superAdmin: true,
+        });
+        await adminClient.asSuperAdmin();
+        await adminClient.query(updateAdministratorDocument, {
+            input: { id: administrator.id, enabled: false },
+        });
+        expect(await canLogIn('disabled@example.com', 'old-password')).toBe(false);
+
+        const result = await administratorService.restoreSuperAdminAccess(ctx, {
+            identifier: 'disabled@example.com',
+            password: 'new-password',
+        });
+
+        expect(result).toMatchObject({ result: 'restored', undeleted: false, reenabled: true });
+        // The published events carry this entity, so it must show the written state
+        expect(result.result === 'restored' && result.administrator.user.enabled).toBe(true);
+        expect(await canLogIn('disabled@example.com', 'new-password')).toBe(true);
     });
 
     it('adds a native login to an administrator who has none', async () => {

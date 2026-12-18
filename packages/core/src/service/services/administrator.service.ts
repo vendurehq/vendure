@@ -15,7 +15,12 @@ import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { Instrument } from '../../common';
 import { isGraphQlErrorResult } from '../../common/error/error-result';
-import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
+import {
+    EntityNotFoundError,
+    IllegalOperationError,
+    InternalServerError,
+    UserInputError,
+} from '../../common/error/errors';
 import {
     AdministratorInviteTokenExpiredError,
     AdministratorInviteTokenInvalidError,
@@ -88,6 +93,8 @@ export type RestoreSuperAdminAccessResult =
           created: boolean;
           /** True when the Administrator had been deleted, and was restored. */
           undeleted: boolean;
+          /** True when the User had been disabled, and was enabled. */
+          reenabled: boolean;
           /** True when the User did not hold the SuperAdmin Role globally, and was given it. */
           roleAssigned: boolean;
       }
@@ -415,11 +422,20 @@ export class AdministratorService {
     /**
      * @description
      * Update an existing Administrator.
+     *
+     * `enabled` is written to the Administrator's User ({@link UserService.setEnabled}). Disabling
+     * ends the User's sessions. The ApiKeys the Administrator created are not affected.
+     *
+     * @throws {IllegalOperationError} if the input disables the active user's own Administrator, or
+     * the last enabled SuperAdmin
      */
     async update(ctx: RequestContext, input: UpdateAdministratorInput): Promise<Administrator> {
         const administrator = await this.findManageable(ctx, input.id, Permission.UpdateAdministrator);
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', input.id);
+        }
+        if (input.enabled === false && administrator.user.enabled) {
+            await this.assertCanDisable(ctx, administrator);
         }
         // Check role-replacement scope permissions before writing anything, so a denied scope
         // leaves no Administrator, email or password changes behind even outside a transaction.
@@ -452,6 +468,10 @@ export class AdministratorService {
         if (input.password) {
             await this.setPassword(ctx, administrator, input.password);
         }
+        if (input.enabled != null) {
+            await this.userService.setEnabled(ctx, administrator.user.id, input.enabled);
+            updatedAdministrator.user.enabled = input.enabled;
+        }
         // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's Store, or
         // the global ones in a global context (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the
         // assignRolesToUser / removeRolesFromUser mutations. Remove this branch in v5.0.0.
@@ -470,7 +490,14 @@ export class AdministratorService {
             updatedAdministrator,
         );
         if (resendInviteToNewAddress) {
-            updatedAdministrator = await this.resendInvite(ctx, administrator.id);
+            if (updatedAdministrator.user.enabled) {
+                updatedAdministrator = await this.resendInvite(ctx, administrator.id);
+            } else {
+                // A disabled Administrator cannot accept an invite, so none is sent. The link sent
+                // to the old address must still stop working, so the token is replaced. An
+                // administrator sends the new link with resendAdministratorInvite after enabling them.
+                await this.replaceInviteToken(ctx, administrator.user.id);
+            }
         }
         await this.eventBus.publish(new AdministratorEvent(ctx, updatedAdministrator, 'updated', input));
         return updatedAdministrator;
@@ -557,7 +584,8 @@ export class AdministratorService {
      * the Administrator whose User has the given identifier, deleted ones included, or creates one
      * when no Administrator has it. A Customer with the same identifier is left alone. Then it:
      *
-     * - restores the Administrator and its User if they were deleted,
+     * - restores the Administrator and its User if they were deleted, and enables the User if it
+     *   was disabled,
      * - marks the User as verified and completes a pending invite of the Administrator,
      * - sets the password of the User's native login, adding a native login if the User has none,
      *   and invalidates any pending password reset or verification token,
@@ -608,11 +636,13 @@ export class AdministratorService {
                     ),
                     created: true,
                     undeleted: false,
+                    reenabled: false,
                     roleAssigned: true,
                 } as const;
             }
             const user = administrator.user;
             const undeleted = administrator.deletedAt != null || user.deletedAt != null;
+            const reenabled = !user.enabled;
             if (administrator.deletedAt != null) {
                 await this.connection
                     .getRepository(txCtx, Administrator)
@@ -621,10 +651,11 @@ export class AdministratorService {
             }
             await this.connection
                 .getRepository(txCtx, User)
-                .update({ id: user.id }, { deletedAt: null, verified: true });
+                .update({ id: user.id }, { deletedAt: null, verified: true, enabled: true });
             // The published events carry these entities, so they must show the written state.
             user.deletedAt = null;
             user.verified = true;
+            user.enabled = true;
             if (administrator.invitedAt) {
                 // The new password does what accepting the invite would have done.
                 await this.completeInvite(txCtx, administrator, user);
@@ -659,7 +690,14 @@ export class AdministratorService {
             if (roleAssigned) {
                 await this.roleAssignmentService.createAssignments(txCtx, user.id, [superAdminPair]);
             }
-            return { result: 'restored', administrator, created: false, undeleted, roleAssigned } as const;
+            return {
+                result: 'restored',
+                administrator,
+                created: false,
+                undeleted,
+                reenabled,
+                roleAssigned,
+            } as const;
         });
         if (outcome.result === 'restored') {
             await this.eventBus.publish(
@@ -746,6 +784,9 @@ export class AdministratorService {
      * same AuthenticationStrategy as {@link AdministratorService.create}. The previous invite
      * stops working.
      *
+     * @throws {UserInputError} if the Administrator has no pending invite, or is disabled, since a
+     * disabled Administrator cannot accept an invite
+     *
      * @since 3.9.0
      */
     async resendInvite(ctx: RequestContext, administratorId: ID): Promise<Administrator> {
@@ -755,6 +796,9 @@ export class AdministratorService {
         }
         if (!administrator.invitedAt) {
             throw new UserInputError('error.administrator-has-no-pending-invite');
+        }
+        if (!administrator.user.enabled) {
+            throw new UserInputError('error.cannot-invite-disabled-administrator');
         }
         const inviteStrategy = this.getInviteStrategy();
         const invitedBy = (await this.resolveActorAdministrator(ctx)) ?? null;
@@ -842,8 +886,26 @@ export class AdministratorService {
         if (!user) {
             return undefined;
         }
+        // The invite of a disabled Administrator does not work, since accepting it signs them in
+        if (!user.enabled) {
+            return undefined;
+        }
         const administrator = await this.findOneByUserId(ctx, user.id);
         return administrator?.invitedAt ? administrator : undefined;
+    }
+
+    /**
+     * Replaces the invite token without sending it. A `null` token would mark the credential as
+     * activated, so the token is replaced rather than cleared.
+     */
+    private async replaceInviteToken(ctx: RequestContext, userId: ID) {
+        const user = await this.userService.getUserById(ctx, userId);
+        const nativeAuthMethod = user?.getNativeAuthenticationMethod(false);
+        if (nativeAuthMethod?.verificationToken != null) {
+            nativeAuthMethod.verificationToken =
+                await this.verificationTokenGenerator.generateVerificationToken(ctx);
+            await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
+        }
     }
 
     private async setPassword(ctx: RequestContext, administrator: Administrator, password: string) {
@@ -958,6 +1020,16 @@ export class AdministratorService {
         return undefined;
     }
 
+    private async assertCanDisable(ctx: RequestContext, administrator: Administrator) {
+        if (await this.roleAssignmentService.isSoleSuperAdminHolder(ctx, administrator.user.id)) {
+            throw new IllegalOperationError('error.cannot-disable-sole-superadmin');
+        }
+        // Disabling oneself ends the active session and leaves no way back through the API
+        if (ctx.activeUserId != null && idsAreEqual(administrator.user.id, ctx.activeUserId)) {
+            throw new IllegalOperationError('error.cannot-disable-own-administrator');
+        }
+    }
+
     private async checkForDuplicateEmailAddress(ctx: RequestContext, emailAddress: string, excludeId?: ID) {
         const existing = await this.connection.getRepository(ctx, Administrator).findOne({
             where: {
@@ -1017,6 +1089,16 @@ export class AdministratorService {
         // superadmin would come back holding no Role. A live superadmin whose SuperAdmin
         // Role was revoked keeps that revocation.
         if (wasDeleted) {
+            await this.roleAssignmentService.createAssignments(ctx, superAdminUser.id, [superAdminPair]);
+        }
+        // A disabled superadmin stays disabled while another enabled SuperAdmin exists. The guard in
+        // update() keeps one, but UserService.setEnabled or a direct database change can still leave
+        // none, and then nobody could log in to fix it. The superadmin also gets the SuperAdmin Role
+        // back, since it may have been revoked before it was disabled.
+        if (!superAdminUser.enabled && !(await this.roleAssignmentService.hasEnabledSuperAdmin(ctx))) {
+            await this.connection
+                .getRepository(ctx, User)
+                .update({ id: superAdminUser.id }, { enabled: true });
             await this.roleAssignmentService.createAssignments(ctx, superAdminUser.id, [superAdminPair]);
         }
     }
