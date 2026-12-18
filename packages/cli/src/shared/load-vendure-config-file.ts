@@ -4,6 +4,7 @@ import path from 'node:path';
 import { register as registerTsConfigPaths } from 'tsconfig-paths';
 
 import { selectTsConfigFile } from '../utilities/ast-utils.js';
+import { resolveSolutionTsConfig } from '../utilities/tsconfig-solution.js';
 
 import {
     findNearestTsConfig,
@@ -92,8 +93,9 @@ async function prepareToRequireConfig(configFilePath: string, providedTsConfigPa
 
     let tsConfigPath: string;
     if (nearestTsConfig) {
-        // Prefer the nearest tsconfig (package-level config)
-        tsConfigPath = nearestTsConfig;
+        // Prefer the nearest tsconfig (package-level config). A solution tsconfig has no compiler
+        // options or path mappings of its own: they are in the config it references.
+        tsConfigPath = resolveSolutionTsConfig(nearestTsConfig);
     } else if (providedTsConfigPath) {
         // Fall back to provided path
         tsConfigPath = path.resolve(providedTsConfigPath);

@@ -1,6 +1,8 @@
 import fs from 'fs-extra';
 import path from 'node:path';
 
+import { walkUp } from '../shared/project-validation.js';
+
 /**
  * Common monorepo directory names (e.g., Nx, Turborepo, Lerna conventions)
  * - packages: Most common, used by most tools for shared libraries
@@ -224,6 +226,17 @@ export function resolveCoreProjectDirectory(
         );
     }
     return path.dirname(packageJsonPath);
+}
+
+/**
+ * The directory of the Core project that a file belongs to: the nearest directory at or above the
+ * file whose package.json has an `@vendure/core` dependency. Returns `undefined` when there is
+ * none, such as for a config file kept in a library that does not depend on Core.
+ */
+export function findCoreProjectDirectoryOf(file: string): string | undefined {
+    return walkUp(path.dirname(path.resolve(file)), dir =>
+        hasNamedDependency(path.join(dir, 'package.json'), '@vendure/core'),
+    );
 }
 
 /**

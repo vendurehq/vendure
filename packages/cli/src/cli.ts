@@ -3,6 +3,7 @@
 import type { CommandManifest, MergedManifestCommand } from '@vendure/common/lib/command/manifest';
 import { Command } from 'commander';
 import { createRequire } from 'node:module';
+import { resolve as resolvePath } from 'node:path';
 import pc from 'picocolors';
 
 import { recordStartupEnvironment } from './auth/startup-environment.js';
@@ -19,7 +20,7 @@ import { builtinCommandDefs } from './commands/builtins.js';
 import { CommandRegistry } from './shared/command-registry-store.js';
 import { registerCommands, styleHelpTitle } from './shared/command-registry.js';
 import { setPluginExtensionAccessor, setPluginProjectRoot } from './shared/plugin-extensions.js';
-import { PROJECT_DIR_FLAG, selectsPluginProject } from './shared/project-dir-flag.js';
+import { readProjectSelection } from './shared/project-dir-flag.js';
 import {
     CliPluginScopeError,
     CliPluginScopeKind,
@@ -84,25 +85,23 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
 
     // A broken plugin must not take down the CLI: built-ins (including the
     // `plugins` command needed to disable it) stay available.
-    // `vendure dev` and `vendure console` select a project directory, whose plugins are the ones
-    // loaded, such as a plugin that extends `dev`. Read it before loading plugins, and parse the
-    // full command only after they have been registered.
+    // `vendure dev`, `vendure console` and `vendure schema` select a project directory, whose
+    // plugins are the ones loaded, such as a plugin that extends `dev`. Read it before loading
+    // plugins, and parse the full command only after they have been registered.
     const pluginOptions: ResolveCliPluginsOptions = {};
-    const selection = new Command().allowUnknownOption().exitOverride();
-    if (selectsPluginProject(process.argv.slice(2))) {
-        // Only the flag selects the plugins' project. A `dir` inside `--input` is read once the
-        // plugins are loaded, so a caller that passes the input that way passes the flag too, as
-        // the Developer MCP does.
-        selection.option(`${PROJECT_DIR_FLAG} <dir>`);
-        selection.parseOptions(process.argv.slice(3));
-        pluginOptions.project = selection.opts<{ dir?: string }>().dir;
-        pluginOptions.projectFlag = PROJECT_DIR_FLAG;
+    // Only the flag selects the plugins' project. A `dir` inside `--input` is read once the
+    // plugins are loaded, so a caller that passes the input that way passes the flag too, as
+    // the Developer MCP does.
+    const projectSelection = readProjectSelection(process.argv.slice(2));
+    if (projectSelection) {
+        pluginOptions.project = projectSelection.project;
+        pluginOptions.projectFlag = projectSelection.projectFlag;
     }
     const { loaded, manifests, failures, scopeErrors, projectRoot } = resolveCliPlugins(pluginOptions);
     // The project the plugins came from, so a command that works on another one can say so.
     setPluginProjectRoot(projectRoot);
     for (const scopeError of scopeErrors) {
-        writeScopeError(scopeError);
+        writeScopeError(scopeError, pluginOptions.projectFlag);
     }
     // A globally enabled package that is not installed is normal in a project
     // that does not use it, so it is reported only when an unknown command
@@ -133,6 +132,11 @@ Y88  88P 88888888 888  888 888  888 888  888 888    88888888
     }
 
     registerCommands(program, registry.getCommandTree(), {
+        // A command that names its project can run from a directory that is not inside one, such
+        // as the root of a monorepo. The command reports a selection that is not a project.
+        findProjectRoot: projectSelection?.project
+            ? () => resolvePath(projectSelection.project as string)
+            : undefined,
         rootOptions: registry.getRootOptions(),
         getPluginExtensions: extensionPoint => registry.getPluginExtensions(extensionPoint),
     });
@@ -235,11 +239,12 @@ function commanderPaths(program: Command): TakenCommandPath[] {
  * Reports a plugin scope the CLI could not use. An ambiguous project never
  * supplies a member allowlist.
  */
-function writeScopeError({ scope, origin, reason }: CliPluginScopeError): void {
+function writeScopeError({ scope, origin, reason }: CliPluginScopeError, projectFlag?: string): void {
     process.stderr.write(pc.red(`${reason}\n`));
     if (scope === 'project') {
         process.stderr.write(
-            'No project CLI plugins were loaded. Run from a project directory or use dev --dir <dir>.\n',
+            'No project CLI plugins were loaded. Run from a project directory or use ' +
+                `${projectFlag ?? 'dev --dir'} <dir>.\n`,
         );
     } else {
         process.stderr.write(

@@ -32,7 +32,14 @@ export const schemaCommandDef: CliCommandDefinition = {
         },
         {
             long: '--config <path>',
-            description: 'Specify the path to a custom Vendure config file',
+            description:
+                'Specify the path to a custom Vendure config file. Its project is used unless --project is given',
+            required: false,
+        },
+        {
+            long: '--project <dir>',
+            description:
+                'The directory of the Vendure project, for a monorepo with several. Defaults to the project of --config, or the project at the current directory',
             required: false,
         },
     ],
