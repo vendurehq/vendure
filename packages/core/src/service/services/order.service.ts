@@ -3738,18 +3738,27 @@ export class OrderService implements OnApplicationBootstrap {
                 // an item added to the cart while logging in, from committing between the read
                 // of its lines below and its deletion, which would lose that write. The locks are
                 // no-ops on SQLite, which runs every write on a single connection anyway.
+                // Unlike the other Order locks, these are also taken where the reads below do not
+                // see what the previous lock holder committed (REPEATABLE READ), because they
+                // still serialize concurrent merges there, as the lock on the existing order did.
                 await this.lockOrders(
                     txCtx,
                     [guestOrder?.id, existingOrder?.id].filter((id): id is ID => id != null),
+                    {},
                 );
 
-                // Re-read the guest order after acquiring the lock. A concurrent merge may have
-                // already deleted it, in which case there is nothing left to merge. A concurrent
-                // payment may have placed it, in which case it is no longer a cart to merge. A
-                // concurrent write may have changed its lines, which the merge must include.
+                // Re-read both orders after acquiring the locks, as they were read before. A
+                // concurrent write may have changed their lines, which the merge must include. A
+                // concurrent payment may have placed either order, which is then no longer a cart
+                // to merge. A concurrent merge may have already deleted the guest order, in which
+                // case there is nothing left to merge.
+                const freshExistingOrder = existingOrder
+                    ? await this.findOne(txCtx, existingOrder.id)
+                    : undefined;
+                const activeExistingOrder = freshExistingOrder?.active ? freshExistingOrder : undefined;
                 const freshGuestOrder = guestOrder ? await this.findOne(txCtx, guestOrder.id) : undefined;
                 if (guestOrder && (!freshGuestOrder || !freshGuestOrder.active)) {
-                    return existingOrder;
+                    return activeExistingOrder;
                 }
                 const relationFields = this.configService.customFields.OrderLine.filter(
                     (config): config is RelationCustomFieldConfig => config.type === 'relation',
@@ -3762,18 +3771,18 @@ export class OrderService implements OnApplicationBootstrap {
                     if (freshGuestOrder) {
                         await this.hydrateRelationCustomFields(freshGuestOrder, txCtx, relationFields);
                     }
-                    if (existingOrder) {
-                        await this.hydrateRelationCustomFields(existingOrder, txCtx, relationFields);
+                    if (activeExistingOrder) {
+                        await this.hydrateRelationCustomFields(activeExistingOrder, txCtx, relationFields);
                     }
                 }
 
                 // The merge sees the lines of each kit as one line of the kit
-                for (const o of [freshGuestOrder, existingOrder]) {
+                for (const o of [freshGuestOrder, activeExistingOrder]) {
                     if (o) {
                         o.lineGroups = await this.getOrderLineGroups(txCtx, o.id);
                     }
                 }
-                const mergeResult = await this.orderMerger.merge(txCtx, freshGuestOrder, existingOrder);
+                const mergeResult = await this.orderMerger.merge(txCtx, freshGuestOrder, activeExistingOrder);
                 const { orderToDelete, linesToInsert, linesToDelete, linesToModify } = mergeResult;
                 let { order } = mergeResult;
                 if (orderToDelete) {
@@ -4008,11 +4017,15 @@ export class OrderService implements OnApplicationBootstrap {
      * which lock the same set of Orders then take the locks in the same order and cannot deadlock.
      * See {@link TransactionalConnection.lockRow}.
      */
-    private async lockOrders(ctx: RequestContext, orderIds: ID[]): Promise<void> {
+    private async lockOrders(
+        ctx: RequestContext,
+        orderIds: ID[],
+        options: LockRowOptions = READ_COMMITTED_LOCK,
+    ): Promise<void> {
         const uniqueIds = [...new Map(orderIds.map(id => [String(id), id])).values()];
         uniqueIds.sort(compareIdsForLockOrder);
         for (const id of uniqueIds) {
-            await this.connection.lockRow(ctx, Order, id, READ_COMMITTED_LOCK);
+            await this.connection.lockRow(ctx, Order, id, options);
         }
     }
 
