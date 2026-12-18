@@ -347,6 +347,7 @@ function AdministratorDetailPage() {
                         <AdministratorInviteCard
                             administratorId={entity.id}
                             invite={invite}
+                            enabled={entity.user.enabled}
                             onResent={() => refreshEntity()}
                             onRevoked={() => navigate({ to: '/administrators', ignoreBlocker: true })}
                         />

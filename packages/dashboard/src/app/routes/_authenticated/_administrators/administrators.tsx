@@ -50,6 +50,7 @@ const InviteActionsCell: DataTableCellComponent<AdministratorInviteRow> = ({ row
     return (
         <AdministratorInviteActions
             administratorId={row.original.id}
+            enabled={row.original.user.enabled}
             onResent={refetchPaginatedList}
             onRevoked={refetchPaginatedList}
         />
@@ -111,7 +112,7 @@ function AdministratorListPage() {
                     cell: StatusCell,
                 },
                 inviteActions: {
-                    meta: { dependencies: ['id', 'invite'] },
+                    meta: { dependencies: ['id', 'invite', 'user'] },
                     header: EmptyHeader,
                     cell: InviteActionsCell,
                 },
