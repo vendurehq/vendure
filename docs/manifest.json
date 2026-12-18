@@ -6627,7 +6627,7 @@
                   "title": "DataTable",
                   "slug": "data-table",
                   "file": "docs/reference/dashboard/list-views/data-table.mdx",
-                  "lastModified": "2026-12-15T16:26:36Z"
+                  "lastModified": "2026-12-18T12:18:11Z"
                 },
                 {
                   "title": "DataTableCellComponent",
@@ -6663,7 +6663,7 @@
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
                   "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
-                  "lastModified": "2026-12-17T13:27:16Z"
+                  "lastModified": "2026-12-18T12:18:11Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
