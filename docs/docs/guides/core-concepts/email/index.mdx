@@ -268,6 +268,11 @@ export const OrderShippedTemplate = defineEmailTemplate<OrderShippedProps>({
 - **`variables`** are the values the text can include as `{{ name }}`. Each one turns the props into display text,
   so amounts and dates are formatted in the email's language. `orderVariables()` adds `orderCode`,
   `customerFirstName`, `customerFullName`, `orderTotal` and `orderDate`. Every email can also use `shopName`.
+- **Labels of the components.** The order components and `EmailButton` have fixed labels, such as "Order number",
+  "Total", "Qty" and "Or open this link:". Each label is a content slot with an English default, so it can be
+  translated in the Dashboard. Spread the slots of the components that the template uses into its `content`:
+  `orderHighlightsContent`, `orderSummaryContent`, `fulfillmentSummaryContent` and `emailButtonContent`. A
+  template without them uses the English labels.
 - **`useEmailContent()`** returns the text with stored changes applied and variables filled in.
 
 Build templates from the components exported by `@vendure/email`: `EmailLayout` (always the root), `EmailSection`,
@@ -303,13 +308,17 @@ The design stays as it is in code.
 - **Language.** Text is stored per language. A language without stored text uses the template's default.
 - **Store.** "Applies to" stores text for all Stores, or for the active Store only. Text for a Store takes
   precedence over text for all Stores, which takes precedence over the default. In a global scope of an
-  installation with several Stores, text can only be stored for all Stores, and the preview needs a Store.
+  installation with several Stores, text can only be stored for all Stores, and the preview needs a Store. The
+  preview of the text for all Stores leaves out the text of the Store.
 - **Use default.** The list of changed text below the preview has a "Use default" button for each piece of text,
   which removes the stored text so it falls back again.
 - **Validation.** Saving fails when the text uses a variable the email doesn't have.
 
-Editing the text needs the `UpdateSettings` permission, and viewing it needs `ReadSettings`. The preview needs the
-`PreviewEmail` permission, which the plugin adds, because it shows real customer and order data. Without it, all the
+Editing the text needs the `UpdateSettings` permission, and viewing it needs `ReadSettings`. Every Store uses the
+text for all Stores, so changing it needs a global `UpdateSettings`: an administrator whose role applies to one Store
+can only change the text of that Store. The preview needs the
+`PreviewEmail` permission, which the plugin adds, because it shows real customer and order data. The preview of
+another Store needs `PreviewEmail` in that Store. Without it, all the
 text is edited in fields, without a preview.
 
 The text is stored in the `email_content_override` table. Generate a migration for it when you add `@vendure/email`
@@ -357,7 +366,8 @@ The fields of `defineEmail()` are:
 | `filter` | `event => boolean`. Return `false` to not send the email. |
 | `data` | `({ event, ctx, injector }) => data`. The template's data. Runs in the server process before the email is queued. |
 | `recipient` | Returns an address, or `{ to, cc?, bcc?, replyTo? }`. |
-| `languageCode` | The language of the email. Defaults to the language of the event's `RequestContext`. |
+| `context` | The `RequestContext` of the email. Defaults to the context of the event. The default order emails use `orderEmailContext()`, so an automatic send and a send from the order page both use the order's Store and Market, in the Market's default language. |
+| `languageCode` | The language of the email. Defaults to the language of the email's `RequestContext`. |
 | `from` | Overrides `defaultFrom`. May contain `{{ path }}` placeholders. |
 | `attachments` | Returns the attachments of the email. |
 | `metadata` | Returns metadata, passed on to the `EmailSendEvent`. An `orderId` in the metadata links the email to the order history. |
@@ -463,7 +473,10 @@ EmailPlugin.init({
 }),
 ```
 
-The endpoints at `route` have no authentication, so they are not served when `NODE_ENV` is `production`. Don't use dev mode in production.
+The endpoints at `route` have no login, so they answer only requests from the same machine. A request from
+another address gets a 403, and so does a request through a proxy that forwards another address in
+`X-Forwarded-For`, `X-Real-IP` or `Forwarded`. They are not served when `NODE_ENV` is `production`. Don't use dev
+mode in production, and don't expose a dev server through a proxy that does not forward the address of the client.
 
 #### The Emails page
 
