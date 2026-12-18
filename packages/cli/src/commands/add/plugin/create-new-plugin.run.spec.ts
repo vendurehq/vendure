@@ -1,10 +1,13 @@
+import type { CommandContext } from '@vendure/common/lib/command';
 import path from 'node:path';
+import { Project } from 'ts-morph';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { configResolverOwners, enabledManifests } from '../../../shared/load-project-config.js';
 import { openProject } from '../../../shared/open-project.js';
 import { VendureConfigRef } from '../../../shared/vendure-config-ref.js';
 
+import { extensionNotFound, pluginListNotEditable } from './create-new-plugin.errors.js';
 import { run } from './create-new-plugin.run.js';
 
 vi.mock('../../../shared/open-project.js', () => ({
@@ -183,5 +186,148 @@ describe('vendure add plugin without a VendureConfig in the source', () => {
             code: 'add.vendure-config-not-found',
             details: { message: 'Could not find the VendureConfig declaration in your project.' },
         });
+    });
+});
+
+describe('vendure add plugin with several extensions and none is the default', () => {
+    const extensions = [
+        "import { defineShopExtension } from '@acme/shop';",
+        "defineShopExtension({ id: 'erp', plugins: [] });",
+        "defineShopExtension({ id: 'crm', plugins: [] });",
+    ].join('\n');
+    const input = { name: 'reviews', dir: '/app/src/plugins/reviews' };
+
+    function openExtensions() {
+        const project = new Project({ useInMemoryFileSystem: true });
+        project.createDirectory('/app');
+        project.createSourceFile('/app/src/vendure-config.ts', extensions);
+        vi.mocked(openProject).mockResolvedValueOnce({
+            project,
+            vendureTsConfig: undefined,
+        } as unknown as Awaited<ReturnType<typeof openProject>>);
+        vi.mocked(enabledManifests).mockReturnValueOnce({
+            plugins: [
+                {
+                    packageName: '@acme/shop',
+                    scope: 'project',
+                    definitionsPath: '',
+                    manifest: {
+                        manifestVersion: 1,
+                        package: '@acme/shop',
+                        version: '1.0.0',
+                        commands: [],
+                        pluginLists: [
+                            {
+                                function: 'defineShopExtension',
+                                modules: ['@acme/shop'],
+                                property: 'plugins',
+                                idProperty: 'id',
+                                defaultId: 'store',
+                            },
+                        ],
+                    },
+                },
+            ],
+            unreadable: [],
+        });
+        return project;
+    }
+
+    const configText = (project: Project) =>
+        project.getSourceFileOrThrow('/app/src/vendure-config.ts').getText();
+    const contextAsking = (answer: string | undefined) => {
+        const select = vi.fn(() => Promise.resolve(answer));
+        return { ctx: { ask: { select } } as unknown as CommandContext, select };
+    };
+
+    afterEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('adds the plugin to the extension that --extension names', async () => {
+        const project = openExtensions();
+
+        const result = await run({ ...input, extension: 'crm' });
+
+        expect(result).toMatchObject({ plugin: 'ReviewsPlugin' });
+        expect(configText(project)).toContain("id: 'crm', plugins: [ReviewsPlugin.init({})]");
+        expect(configText(project)).toContain("id: 'erp', plugins: []");
+    });
+
+    it('asks a person which extension to use, and adds the plugin to it', async () => {
+        const project = openExtensions();
+        const { ctx, select } = contextAsking('erp');
+
+        const result = await run(input, ctx);
+
+        expect(select).toHaveBeenCalledWith('Which extension do you want to add the plugin to?', [
+            { value: 'erp', label: 'erp' },
+            { value: 'crm', label: 'crm' },
+        ]);
+        expect(result).toMatchObject({ plugin: 'ReviewsPlugin' });
+        expect(configText(project)).toContain("id: 'erp', plugins: [ReviewsPlugin.init({})]");
+    });
+
+    it('is cancelled when the person cancels the question, and writes nothing', async () => {
+        const project = openExtensions();
+
+        const result = await run(input, contextAsking(undefined).ctx);
+
+        expect(result).toMatchObject({ code: 'cli.cancelled' });
+        expect(configText(project)).toBe(extensions);
+        expect(project.getSourceFile('/app/src/plugins/reviews/reviews.plugin.ts')).toBeUndefined();
+    });
+
+    it('does not ask when --extension is given', async () => {
+        openExtensions();
+        const { ctx, select } = contextAsking('erp');
+
+        await run({ ...input, extension: 'crm' }, ctx);
+
+        expect(select).not.toHaveBeenCalled();
+    });
+
+    it('stops without a person, and the fixes run the command again with each extension', async () => {
+        const project = openExtensions();
+
+        const result = await run({ ...input, config: 'src/vendure-config.ts' });
+
+        expect(result).toMatchObject({
+            code: 'add.plugin-list-not-editable',
+            details: { location: 'src/vendure-config.ts:2', extensions: ['erp', 'crm'] },
+        });
+        const error = pluginListNotEditable;
+        const details = (result as { details: Parameters<typeof error.message>[0] }).details;
+        expect(error.fix?.(details)).toEqual([
+            {
+                description: 'Add the plugin to the extension "erp"',
+                path: ['add', 'plugin'],
+                input: { ...input, config: 'src/vendure-config.ts', extension: 'erp' },
+            },
+            {
+                description: 'Add the plugin to the extension "crm"',
+                path: ['add', 'plugin'],
+                input: { ...input, config: 'src/vendure-config.ts', extension: 'crm' },
+            },
+        ]);
+        expect(configText(project)).toBe(extensions);
+    });
+
+    it('fails for an unknown extension, names the ids found, and writes nothing', async () => {
+        const project = openExtensions();
+        const { ctx, select } = contextAsking('erp');
+
+        const result = await run({ ...input, extension: 'nope' }, ctx);
+
+        expect(result).toMatchObject({
+            code: 'add.extension-not-found',
+            details: { extension: 'nope', found: ['erp', 'crm'] },
+        });
+        const details = (result as { details: Parameters<typeof extensionNotFound.message>[0] }).details;
+        expect(extensionNotFound.message(details)).toBe(
+            'Could not find the extension "nope" to add the plugin to: the ids found are "erp", "crm". Nothing was written.',
+        );
+        expect(select).not.toHaveBeenCalled();
+        expect(configText(project)).toBe(extensions);
     });
 });
