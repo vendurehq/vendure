@@ -1,0 +1,21 @@
+---
+title: "PreviewGlobalStockSettings"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_global_stock_settings_preview.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
+
+What `migrateTrackInventoryToChannels()` and `migrateOutOfStockThresholdToChannels()` will copy
+from GlobalSettings to the Channels, read from the v3 tables. It changes nothing.
+
+```ts title="Signature"
+function previewGlobalStockSettings(queryRunner: QueryRunner): Promise<{
+    trackInventory: GlobalStockSettingPreview<boolean>;
+    outOfStockThreshold: GlobalStockSettingPreview<number>;
+}>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

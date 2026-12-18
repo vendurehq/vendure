@@ -1,0 +1,10 @@
+{
+    "v3": {
+        "ProductVariantPrice": [{ "name": "rrp", "type": "int", "nullable": true }],
+        "Customer": [{ "name": "loyaltyNumber", "type": "string", "nullable": true }]
+    },
+    "v4": {
+        "PriceListEntry": [{ "name": "rrp", "type": "int", "nullable": true }],
+        "Customer": [{ "name": "loyaltyNumber", "type": "string", "nullable": true }]
+    }
+}

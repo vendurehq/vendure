@@ -1,0 +1,149 @@
+---
+title: "RunUpgradePreviews"
+generated: true
+---
+## runUpgradePreviews
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="133" packageName="@vendure/core" since="4.0.0" />
+
+Runs the read-only previews of the upgrade from v3 against a v3 database: what the data
+migration of Channels writes, with its report, the role assignments, the slug conflicts, the
+`timestamptz` columns, the facts the order pricing migration depends on, and the stock settings
+which move to the Channels. It refuses a database which is not a v3 database
+([assertV3Database](/reference/typescript-api/migration/run-upgrade-previews#assertv3database)). It reads only, and works without the entity metadata, so the
+`vendure migrate upgrade preview` command of the CLI runs it on a connection with no entities.
+
+```ts title="Signature"
+function runUpgradePreviews(queryRunner: QueryRunner, options: UpgradePreviewOptions = {}): Promise<UpgradePreviews>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/run-upgrade-previews#upgradepreviewoptions'>UpgradePreviewOptions</a>`} />
+
+## UpgradePreviewName
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
+
+A preview of [runUpgradePreviews](/reference/typescript-api/migration/run-upgrade-previews#runupgradepreviews).
+
+```ts title="Signature"
+type UpgradePreviewName = | 'channels'
+    | 'roleAssignments'
+    | 'slugConflicts'
+    | 'timestamptz'
+    | 'orderPricing'
+    | 'stockSettings'
+```
+## UPGRADE_PREVIEW_NAMES
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="55" packageName="@vendure/core" since="4.0.0" />
+
+Every preview of [runUpgradePreviews](/reference/typescript-api/migration/run-upgrade-previews#runupgradepreviews), in the order it runs them.
+
+## UpgradePreviewOptions
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="73" packageName="@vendure/core" since="4.0.0" />
+
+The options of [runUpgradePreviews](/reference/typescript-api/migration/run-upgrade-previews#runupgradepreviews): those of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3) which change
+what it writes, and the previews to run (all when `only` is not given).
+
+```ts title="Signature"
+interface UpgradePreviewOptions extends Pick<
+    ChannelsMigrationOptions,
+    'defaultChannelAssignments' | 'sellerChannels' | 'entities' | 'poolForChannel'
+> {
+    only?: UpgradePreviewName[];
+}
+```
+* Extends: `Pick<     `[`ChannelsMigrationOptions`](/reference/typescript-api/migration/migrate-channels-from-v3#channelsmigrationoptions)`,     'defaultChannelAssignments' | 'sellerChannels' | 'entities' | 'poolForChannel' >`
+
+
+
+<div className="members-wrapper">
+
+### only
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/run-upgrade-previews#upgradepreviewname'>UpgradePreviewName</a>[]`}   />
+
+
+
+
+</div>
+## UpgradePreviews
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
+
+The result of [runUpgradePreviews](/reference/typescript-api/migration/run-upgrade-previews#runupgradepreviews): one entry for each preview that ran.
+
+```ts title="Signature"
+interface UpgradePreviews {
+    channels?: ChannelsMigrationPreview & { report: ChannelsMigrationReport };
+    roleAssignments?: RoleAssignmentMigrationPreview;
+    slugConflicts?: SlugConflict[];
+    timestamptz?: TimestamptzMigrationPreview;
+    orderPricing?: OrderPricingUpgradePreview;
+    stockSettings?: {
+        trackInventory: GlobalStockSettingPreview<boolean>;
+        outOfStockThreshold: GlobalStockSettingPreview<number>;
+    };
+}
+```
+
+<div className="members-wrapper">
+
+### channels
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/preview-channels-migration#channelsmigrationpreview'>ChannelsMigrationPreview</a> &#38; { report: <a href='/reference/typescript-api/migration/build-channels-migration-report#channelsmigrationreport'>ChannelsMigrationReport</a> }`}   />
+
+
+### roleAssignments
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/preview-role-assignment-migration#roleassignmentmigrationpreview'>RoleAssignmentMigrationPreview</a>`}   />
+
+
+### slugConflicts
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/slug-conflict#slugconflict'>SlugConflict</a>[]`}   />
+
+
+### timestamptz
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/timestamptz-migration-preview#timestamptzmigrationpreview'>TimestamptzMigrationPreview</a>`}   />
+
+
+### orderPricing
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/order-pricing-upgrade-preview#orderpricingupgradepreview'>OrderPricingUpgradePreview</a>`}   />
+
+
+### stockSettings
+
+<MemberInfo kind="property" type={`{         trackInventory: <a href='/reference/typescript-api/migration/global-stock-setting-preview#globalstocksettingpreview'>GlobalStockSettingPreview</a><boolean>;         outOfStockThreshold: <a href='/reference/typescript-api/migration/global-stock-setting-preview#globalstocksettingpreview'>GlobalStockSettingPreview</a><number>;     }`}   />
+
+
+
+
+</div>
+## assertV3Database
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/upgrade-previews.ts" sourceLine="110" packageName="@vendure/core" since="4.0.0" />
+
+Throws unless the database has the v3 shape of Channels: a `channel` table and no `store` table.
+The previews predict the upgrade from v3, so they refuse a database which the v4 migration has
+changed, entirely or in part.
+
+```ts title="Signature"
+function assertV3Database(queryRunner: QueryRunner): Promise<void>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

@@ -193,6 +193,7 @@ export {
     revertTimestamptzMigration,
 } from './v4_0_timestamptz';
 export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
+export { CustomerPoolPreset, V4UpgradeDecisions, customerPoolPreset } from './v4_0_upgrade_decisions';
 export { V4UpgradeLayoutResult, applyV4UpgradeLayout, dropV4UpgradeTables } from './v4_0_upgrade_layout';
 export { GlobalStockSettingPreview, previewGlobalStockSettings } from './v4_0_global_stock_settings_preview';
 export {
