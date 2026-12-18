@@ -967,22 +967,29 @@ export function orderPricingBackfillTests(config: Required<VendureConfig>, ids: 
             expect(unconfirmed.result.v38UpgradedAt?.getTime()).toBe(
                 Math.floor(first.pricingUpdatedAt!.getTime() / 1000) * 1000,
             );
-            // A cancellation in the same second as the first pricing run counts as one on 3.8, as
-            // on SQLite, where its time has no milliseconds and the pricing run's has.
-            const firstRun = new Date('2021-06-01T12:00:00.750Z');
-            await repo(Order).update(first.id, { pricingUpdatedAt: firstRun });
-            await repo(HistoryEntry).update(
-                entries.map(e => e.id as number),
-                { createdAt: new Date('2021-06-01T12:00:00.000Z') },
-            );
+            // A cancellation in the same second as the first pricing run counts as one on 3.8. On
+            // SQLite, v3 wrote its time to the second, as text without milliseconds.
+            const setCancelledAt = async (iso: string) => {
+                if (!isSqlite) {
+                    await repo(HistoryEntry).update(
+                        entries.map(e => e.id as number),
+                        { createdAt: new Date(iso) },
+                    );
+                    return;
+                }
+                const esc = (n: string) => connection.rawConnection.driver.escape(n);
+                await connection.rawConnection.query(
+                    `UPDATE ${esc('history_entry')} SET ${esc('createdAt')} = ? WHERE ${esc('id')} IN (${entries.map(() => '?').join(', ')})`,
+                    [iso.replace('T', ' ').replace(/\.\d+Z$/, ''), ...entries.map(e => e.id)],
+                );
+            };
+            await repo(Order).update(first.id, { pricingUpdatedAt: new Date('2021-06-01T12:00:00.750Z') });
+            await setCancelledAt('2021-06-01T12:00:00.000Z');
             await withQueryRunner(qr => previewOrderPricingBackfill(qr));
             expect(await withQueryRunner(qr => findV38RescaledLines(qr))).toEqual({ ran: true, lines: 0 });
             expect((await withQueryRunner(qr => previewOrderPricingUpgrade(qr))).v38.rescaledLines).toBe(0);
             // One second earlier, it is from before 3.8.
-            await repo(HistoryEntry).update(
-                entries.map(e => e.id as number),
-                { createdAt: new Date('2021-06-01T11:59:59.000Z') },
-            );
+            await setCancelledAt('2021-06-01T11:59:59.000Z');
             expect(await withQueryRunner(qr => findV38RescaledLines(qr))).toEqual({ ran: true, lines: 1 });
             expect((await withQueryRunner(qr => previewOrderPricingUpgrade(qr))).v38.rescaledLines).toBe(1);
 

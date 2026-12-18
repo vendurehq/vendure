@@ -1063,7 +1063,7 @@ async function countRescaledLines(qr: QueryRunner, t: BackfillTables, since: Dat
                EXISTS (SELECT 1 FROM ${t.table(t.history)} h
                    WHERE ${h('order')} = ${l('order')} AND ${h('type')} = ${bind(cancellation)}${
                        // With no order priced on 3.8, every cancellation is from before it.
-                       since ? ` AND ${h('createdAt')} < ${bind(t.value(t.history, 'createdAt', since))}` : ''
+                       since ? ` AND ${h('createdAt')} < ${bind(historyCutoffValue(t, since))}` : ''
                    })
                OR (
                    NOT EXISTS (SELECT 1 FROM ${t.table(t.history)} h
@@ -1103,6 +1103,17 @@ async function v38Cutoff(qr: QueryRunner, t: BackfillTables, options: RunOptions
     );
     const since = t.date(t.order, 'pricingUpdatedAt', row?.since);
     return { ran: true, since: since && toWholeSecond(since) };
+}
+
+/**
+ * The whole-second cutoff as `history_entry.createdAt` stores it. SQLite stores dates as text and
+ * compares them as text, and v3 wrote the column there to the second (`2021-06-01 12:00:00`), which
+ * sorts before the same second with milliseconds (`2021-06-01 12:00:00.000`). So the cutoff is
+ * bound without them: a v3 row of its second is then not before it, nor is a row with milliseconds.
+ */
+function historyCutoffValue(t: BackfillTables, since: Date): unknown {
+    const value = t.value(t.history, 'createdAt', since);
+    return t.isSqlite && typeof value === 'string' ? value.replace(/\.000$/, '') : value;
 }
 
 /** The date without its milliseconds. Time zone offsets are whole minutes, so this is the same in any of them. */

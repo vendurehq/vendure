@@ -229,16 +229,18 @@ export function withoutStaleSqliteUniqueConstraints(
     entityMetadatas: EntityMetadata[],
     upQueries: Query[],
 ): Query[] {
-    const metadataByTable = new Map(entityMetadatas.map(metadata => [metadata.tableName, metadata]));
     return upQueries.map(query => {
         const table = /^\s*CREATE TABLE\s+"temporary_([^"]+)"/i.exec(query.query)?.[1];
-        const metadata = table === undefined ? undefined : metadataByTable.get(table);
-        if (!metadata) {
+        // Several entities share a table with single-table inheritance
+        const metadatas = entityMetadatas.filter(metadata => metadata.tableName === table);
+        if (!metadatas.length) {
             return query;
         }
         const isUnique = (column: string) =>
-            metadata.uniques.some(
-                unique => unique.columns.length === 1 && unique.columns[0].databaseName === column,
+            metadatas.some(metadata =>
+                metadata.uniques.some(
+                    unique => unique.columns.length === 1 && unique.columns[0].databaseName === column,
+                ),
             );
         const sql = query.query.replace(
             /,\s*CONSTRAINT "[^"]+" UNIQUE \("([^"]+)"\)/g,

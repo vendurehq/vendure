@@ -1340,21 +1340,6 @@ describe('getTimestamptzMigrationTemplate()', () => {
  * `typeorm-naming-strategies` package, e.g. `languageCode` -> `language_code` and
  * `base` -> `base_id`. The package is not a dependency of `@vendure/core`.
  */
-// A table whose `code` was unique on its own, as `facet.code` in v3, and is unique per owner after.
-@Entity('unique_code_thing')
-class UniqueCodeThingBefore {
-    @PrimaryGeneratedColumn() id: number;
-    @Column({ unique: true }) code: string;
-}
-
-@Entity('unique_code_thing')
-@Index(['code', 'owner'], { unique: true })
-class UniqueCodeThingAfter {
-    @PrimaryGeneratedColumn() id: number;
-    @Column() code: string;
-    @Column({ default: '' }) owner: string;
-}
-
 class SnakeCaseNamingStrategy extends DefaultNamingStrategy implements NamingStrategyInterface {
     columnName(propertyName: string, customName: string | undefined, embeddedPrefixes: string[]): string {
         return snakeCase(embeddedPrefixes.concat(customName ?? propertyName).join('_'));
@@ -1611,6 +1596,21 @@ describe('deduplicateTranslations() with a missing column', () => {
         });
     });
 });
+
+// A table whose `code` was unique on its own, as `facet.code` in v3, and is unique per owner after.
+@Entity('unique_code_thing')
+class UniqueCodeThingBefore {
+    @PrimaryGeneratedColumn() id: number;
+    @Column({ unique: true }) code: string;
+}
+
+@Entity('unique_code_thing')
+@Index(['code', 'owner'], { unique: true })
+class UniqueCodeThingAfter {
+    @PrimaryGeneratedColumn() id: number;
+    @Column() code: string;
+    @Column({ default: '' }) owner: string;
+}
 
 // On SQLite TypeORM recreates a table to change a column, and kept the unique constraint of a
 // column that is no longer unique, so every later generate rebuilt the table.

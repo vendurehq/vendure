@@ -133,9 +133,8 @@ export async function loadMirroredChannels(manager: EntityManager, ids?: ID[]): 
     const { driver } = manager.connection;
     const esc = (name: string) => driver.escape(name);
     const tablePath = qualifiedTableName(manager, 'channel');
-    // No v3 release has `taxCountryCode`: a pre-release v4 Channel added it. A v3 Channel's
-    // tax-inclusive prices include the rate of its default tax Zone, and v3 has no country rates,
-    // so its Market gets no tax country, which keeps that: with none, only the zone rate applies.
+    // No v3 release has `taxCountryCode`: a pre-release v4 Channel added it. The Market of a v3
+    // Channel gets no tax country, so only the rate of the default tax Zone applies, as in v3.
     const hasTaxCountryCode = await hasColumn(manager, tablePath, 'taxCountryCode');
     const columns = [
         'id',
