@@ -53,12 +53,39 @@ describe('@vendure/email package.json', () => {
 
     const declared = (name: string) => name in dependencies || name in peerDependencies;
 
+    // The build puts the components of this package into lib (see `bundle-react-email.mjs`), so
+    // the published code does not import it.
+    const bundledPackage = 'react-email';
+    const bundledModule = path.join(packageRoot, 'src', 'components', 'react-email.ts');
+
     it('declares every package that the server code imports', () => {
         const files = listSourceFiles(path.join(packageRoot, 'src')).filter(
-            file => !file.includes(`${path.sep}dashboard${path.sep}`),
+            file => !file.includes(`${path.sep}dashboard${path.sep}`) && file !== bundledModule,
         );
         const missing = [...importedPackages(files)].filter(name => !declared(name)).sort();
         expect(missing).toEqual([]);
+    });
+
+    it('imports react-email only in the module that the build bundles', () => {
+        // `react` is the only other import of the module: the bundle leaves it to the host.
+        expect([...importedPackages([bundledModule])].sort()).toEqual(['react', bundledPackage]);
+        const others = listSourceFiles(path.join(packageRoot, 'src')).filter(file => file !== bundledModule);
+        expect(importedPackages(others).has(bundledPackage)).toBe(false);
+    });
+
+    it('declares react-email as a dev dependency with an exact version', () => {
+        // A dependency on it would install the preview server and the CLI of React Email on every
+        // server. The version is exact because the build copies the code of that version.
+        expect(dependencies[bundledPackage]).toBeUndefined();
+        expect(peerDependencies[bundledPackage]).toBeUndefined();
+        expect(devDependencies[bundledPackage]).toMatch(/^\d+\.\d+\.\d+$/);
+    });
+
+    it('declares none of the deprecated React Email component packages', () => {
+        const componentPackages = Object.keys({ ...dependencies, ...peerDependencies, ...devDependencies })
+            .filter(name => name.startsWith('@react-email/') && name !== '@react-email/render')
+            .sort();
+        expect(componentPackages).toEqual([]);
     });
 
     it('declares every package that the Dashboard extension imports', () => {
