@@ -83,7 +83,7 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                                     name="username"
                                     render={({ field, fieldState }) => (
                                         <Field data-invalid={fieldState.invalid || undefined}>
-                                            <Input {...field} id="field-username" placeholder={t`Email`} aria-invalid={fieldState.invalid || undefined} />
+                                            <Input {...field} id="field-username" autoComplete="username" placeholder={t`Email`} aria-invalid={fieldState.invalid || undefined} />
                                             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                                         </Field>
                                     )}
@@ -93,7 +93,7 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                                     name="password"
                                     render={({ field, fieldState }) => (
                                         <Field data-invalid={fieldState.invalid || undefined}>
-                                            <PasswordInput {...field} id="field-password" placeholder={t`Password`} aria-invalid={fieldState.invalid || undefined} />
+                                            <PasswordInput {...field} id="field-password" autoComplete="current-password" placeholder={t`Password`} aria-invalid={fieldState.invalid || undefined} />
                                             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                                             <div className="flex justify-end">
                                                 <Link
