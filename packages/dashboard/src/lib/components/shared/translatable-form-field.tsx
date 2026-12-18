@@ -2,8 +2,8 @@ import { OverriddenFormComponent } from '@/vdb/framework/form-engine/overridden-
 import { LocationWrapper } from '@/vdb/framework/layout-engine/location-wrapper.js';
 import { useTranslatedFieldInPageBlock } from '@/vdb/framework/layout-engine/page-block-provider.js';
 import { useContentLanguages } from '@/vdb/hooks/use-content-languages.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { Trans } from '@lingui/react/macro';
 import React, { useEffect, useMemo } from 'react';
@@ -167,11 +167,10 @@ export const TranslatableFormFieldWrapper = <
     ...controllerProps
 }: TranslatableFormFieldWrapperProps<TFieldValues>) => {
     const { name, render, ...rest } = controllerProps;
-    const { market, store } = useScope();
     const { contentLanguage } = useContentLanguages();
     const { watch } = useFormContext();
     const translations = watch('translations');
-    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode;
+    const defaultLanguageCode = useDefaultLanguageCode();
 
     const fallbackPlaceholder = useMemo(
         () => getLocaleFallbackPlaceholder(translations, defaultLanguageCode, contentLanguage, String(name)),

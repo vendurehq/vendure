@@ -36,6 +36,7 @@ import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-lo
 import type { DetailPageSkeletonLayout } from '@/vdb/framework/page/detail-page-skeleton.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { useDefaultLanguageCode } from '@/vdb/hooks/use-default-language-code.js';
 import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { useMarketPicker } from '@/vdb/hooks/use-market-picker.js';
@@ -334,7 +335,7 @@ function ProductVariantForm() {
         }
         return Array.from(new Set(codes));
     }, [markets, market?.currencyCode]);
-    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
+    const defaultLanguageCode = useDefaultLanguageCode();
     const defaultCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     const [
         prices,

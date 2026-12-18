@@ -3889,6 +3889,10 @@ msgstr "無法執行排程任務"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "此客戶群組將加入這間商店的客戶池。"
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""

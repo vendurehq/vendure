@@ -30,11 +30,14 @@ import {
 export function useNewEntityOwner({
     kinds,
     isNew,
+    needsOwner = true,
     store,
 }: {
     /** The owner kinds the record can have. Pass a constant: the default owner is memoized on it. */
     kinds: readonly RoleOwnerKind[];
     isNew: boolean;
+    /** False when the server finds the owner itself, also in the global scope. Nobody picks it then. */
+    needsOwner?: boolean;
     /**
      * The page's `store` search param. On a new record's page it is the default owner, such as the
      * Store a list was filtered by, when the record can have that owner.
@@ -54,7 +57,7 @@ export function useNewEntityOwner({
         );
     }, [kinds, isNew, store, scope, isGlobal, onlyStoreId]);
     const [picked, setPicked] = useState<RoleScope | undefined>();
-    const canPickOwner = isNew && canUseGlobal;
+    const canPickOwner = isNew && needsOwner && canUseGlobal;
     const owner = canPickOwner ? (picked ?? defaultOwner) : undefined;
     const isComplete = !canPickOwner || isCompleteOwner(owner);
     const pageScope = canPickOwner ? getNewOwnerPageScope(owner) : getStoreSearchScope(store);

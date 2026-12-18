@@ -1,4 +1,4 @@
-import { setupI18n } from '@lingui/core';
+import { i18n as globalI18n, setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import React from 'react';
 import { act } from 'react';
@@ -1758,6 +1758,8 @@ describe('The language select of a block with translated fields', () => {
     beforeEach(() => {
         (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
         globalRegistry.get('dashboardPageBlockRegistry').clear();
+        // The fallback text of a translated field uses the instance which the app activates
+        globalI18n.loadAndActivate({ locale: 'en', messages: {} });
         contentLanguagesMock.contentLanguage = 'de';
         contentLanguagesMock.languages = [
             { code: 'de', label: 'German' },

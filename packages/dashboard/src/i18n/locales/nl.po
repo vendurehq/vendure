@@ -3892,6 +3892,10 @@ msgstr "Geplande taak kon niet worden uitgevoerd"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "De klantgroep wordt toegevoegd aan de groep klantaccounts van deze winkel."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""

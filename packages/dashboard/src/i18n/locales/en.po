@@ -3889,6 +3889,10 @@ msgstr "Scheduled task could not be executed"
 msgid "Customer Groups"
 msgstr "Customer Groups"
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "The customer group joins the customer pool of this Store."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr "Listing approved"

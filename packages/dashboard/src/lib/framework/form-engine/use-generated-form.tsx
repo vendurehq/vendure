@@ -4,7 +4,7 @@ import { VariablesOf } from 'gql.tada';
 import { FormEvent, useEffect, useMemo, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 
-import { useScope } from '../../hooks/use-scope.js';
+import { useDefaultLanguageCode } from '../../hooks/use-default-language-code.js';
 import { useServerConfig } from '../../hooks/use-server-config.js';
 import { getOperationVariablesFields } from '../document-introspection/get-document-structure.js';
 
@@ -177,7 +177,6 @@ export function useGeneratedForm<
         customFieldConfig,
         extendSchema,
     } = options;
-    const { market, store } = useScope();
     const serverConfig = useServerConfig();
 
     // Callers typically pass `setValues` as an inline arrow function, which
@@ -230,8 +229,7 @@ export function useGeneratedForm<
         const generated = createFormSchemaFromFields(updateFields, customFieldConfig, false, isCreateForm);
         return extendSchemaRef.current?.(generated) ?? generated;
     }, [updateFields, customFieldConfig, isCreateForm]);
-    const defaultLanguageCode =
-        market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? availableLanguages[0];
+    const defaultLanguageCode = useDefaultLanguageCode();
     const defaultValues = useMemo(
         () => getDefaultValuesFromFields(updateFields, defaultLanguageCode, customFieldConfig),
         [updateFields, defaultLanguageCode, customFieldConfig],

@@ -3889,6 +3889,10 @@ msgstr "Tarefa agendada não pôde ser executada"
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "O grupo de clientes é adicionado ao grupo de contas de clientes desta loja."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""

@@ -2,6 +2,8 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // Translation fallback placeholder feature:
@@ -174,6 +176,24 @@ test.describe('Translation fallback placeholders', () => {
         // The name input should now show the English name as a placeholder
         const nameInput = detailPage(page).formItem('Product name').getByRole('textbox');
         await expect(nameInput).toHaveAttribute('placeholder', 'Fallback: Laptop', { timeout: 10_000 });
+    });
+
+    // OSS-2005 — All Stores has no Market or Store with a default language of its own
+    test('should show the fallback placeholder in All Stores', async ({ page, browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            // With a single Store, the server gives All Stores the default language of that Store
+            await fixtures.createStore(`e2e-fallback-${Date.now()}`);
+            await startInAllStores(page);
+            await goToLaptopProduct(page);
+            await switchContentLanguage(page, 'de');
+
+            const nameInput = detailPage(page).formItem('Product name').getByRole('textbox');
+            await expect(nameInput).toHaveAttribute('placeholder', 'Fallback: Laptop', { timeout: 10_000 });
+            await saveScreenshot(page, 'oss-2005-9c-fallback-all-stores');
+        } finally {
+            await fixtures.cleanUp();
+        }
     });
 
     // ── Test 2: Slug placeholder ────────────────────────────────────────
