@@ -32,6 +32,7 @@ import {
     RequestContext,
     RequestContextService,
     ShippingMethod,
+    StockLocationEvent,
     TaxCategoryEvent,
     TransactionalConnection,
 } from '@vendure/core';
@@ -74,6 +75,7 @@ const entitiesWithCustomFields: Array<keyof CustomFields> = [
     'Seller',
     'ShippingMethod',
     'Store',
+    'StockLocation',
     'TaxCategory',
     'TaxRate',
     'User',
@@ -1594,6 +1596,7 @@ describe('Custom field relations', () => {
                 listQuery: 'taxCategories',
                 event: TaxCategoryEvent,
                 createInput: 'name: "Relations"',
+                deleteArgs: (id: string) => `id: "${id}"`,
             },
             {
                 entity: 'Country',
@@ -1602,8 +1605,17 @@ describe('Custom field relations', () => {
                 event: CountryEvent,
                 createInput:
                     'code: "XR" enabled: true translations: [{ languageCode: en, name: "Relations" }]',
+                deleteArgs: (id: string) => `id: "${id}"`,
             },
-        ])('$entity entity', ({ entity, query, listQuery, event, createInput }) => {
+            {
+                entity: 'StockLocation',
+                query: 'stockLocation',
+                listQuery: 'stockLocations',
+                event: StockLocationEvent,
+                createInput: 'name: "Relations"',
+                deleteArgs: (id: string) => `input: { id: "${id}" }`,
+            },
+        ])('$entity entity', ({ entity, query, listQuery, event, createInput, deleteArgs }) => {
             let id: string;
 
             async function update(customFields: string) {
@@ -1683,14 +1695,16 @@ describe('Custom field relations', () => {
 
             it('publishes the event with the relations', async () => {
                 const eventRelationIds: ID[][] = [];
-                server.app.get(EventBus).registerBlockingEventHandler<TaxCategoryEvent | CountryEvent>({
-                    event,
-                    id: `custom-field-relations-${entity}`,
-                    handler: ({ entity: changed }) => {
-                        const { multi } = changed.customFields as { multi?: Asset[] };
-                        eventRelationIds.push(multi?.map(asset => asset.id) ?? []);
-                    },
-                });
+                server.app
+                    .get(EventBus)
+                    .registerBlockingEventHandler<TaxCategoryEvent | CountryEvent | StockLocationEvent>({
+                        event,
+                        id: `custom-field-relations-${entity}`,
+                        handler: ({ entity: changed }) => {
+                            const { multi } = changed.customFields as { multi?: Asset[] };
+                            eventRelationIds.push(multi?.map(asset => asset.id) ?? []);
+                        },
+                    });
 
                 await update('singleId: "T_1", multiIds: ["T_1", "T_2"]');
 
@@ -1700,7 +1714,7 @@ describe('Custom field relations', () => {
             it('deletes an entity that has relations', async () => {
                 const result = await adminClient.query(gql`
                     mutation {
-                        delete${entity}(id: "${id}") {
+                        delete${entity}(${deleteArgs(id)}) {
                             result
                         }
                     }
