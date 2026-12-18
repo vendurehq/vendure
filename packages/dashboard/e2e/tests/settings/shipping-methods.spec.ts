@@ -4,6 +4,7 @@ import {
     getShippingTestOrderStorageKey,
     LS_KEY_SHIPPING_TEST_ADDRESS,
 } from '../../../src/lib/storage-keys.js';
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
@@ -22,7 +23,7 @@ const listPage = (page: Page) =>
 
 const detailPage = (page: Page) =>
     new BaseDetailPage(page, {
-        newPath: '/shipping-methods/new',
+        newPath: `/shipping-methods/new?store=${DEFAULT_STORE_ID}`,
         pathPrefix: '/shipping-methods/',
         newTitle: 'New shipping method',
     });

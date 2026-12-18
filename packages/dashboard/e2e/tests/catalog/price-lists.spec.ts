@@ -104,6 +104,11 @@ test.describe('price lists', () => {
     }) => {
         await page.goto('/price-lists/new');
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+        // A list for a customer group belongs to a Store: a shared list is for every buyer
+        await page.getByRole('combobox', { name: 'Owner' }).selectOption('STORE');
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await page.getByRole('option', { name: storeCode, exact: true }).click();
+        await expect(page.getByTestId('role-owner-picked')).toHaveText(storeCode);
         const field = (label: string) =>
             page.locator('[data-slot="field"]').filter({ hasText: label }).first();
         await field('Name').getByRole('textbox').fill('E2E contract');
@@ -261,7 +266,8 @@ test.describe('price lists', () => {
         await list.goto();
         await list.expectLoaded();
         await expect(list.getRows().filter({ hasText: 'E2E contract' })).toHaveCount(2);
-        const baseRow = list.getRows().filter({ hasText: 'base-usd' });
+        // All Stores lists the base lists of every Store
+        const baseRow = list.getRows().filter({ hasText: 'base-usd' }).filter({ hasText: storeCode });
         await expect(baseRow).toContainText('Base');
         await saveScreenshot(page, 'c2-price-lists');
 
@@ -286,13 +292,16 @@ test.describe('price lists', () => {
         const indices: number[] = [];
         for (let i = 0; i < count; i++) {
             const text = await rows.nth(i).innerText();
-            if (text.includes('base-usd') || text.includes('E2E contract (EUR)')) {
+            if (
+                (text.includes('base-usd') && text.includes(storeCode)) ||
+                text.includes('E2E contract (EUR)')
+            ) {
                 indices.push(i);
             }
         }
         await list.bulkDelete(indices);
         await expect(list.getRows().filter({ hasText: 'E2E contract' })).toHaveCount(1);
-        await expect(list.getRows().filter({ hasText: 'base-usd' })).toHaveCount(1);
+        await expect(baseRow).toHaveCount(1);
     });
 
     test("shows the variant's prices across Markets on the variant page", async ({ page }) => {

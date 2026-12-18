@@ -1342,7 +1342,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
     // #2908, OSS-1610 — each stock location is a row of the stock table, with its own tracking
     // setting that inherits the variant's
     test('shows a per-location track-inventory select inheriting from the variant', async ({ page }) => {
-        await page.goto(`/product-variants/${mediumVariantId}`);
+        await page.goto(`/product-variants/${mediumVariantId}?store=${DEFAULT_STORE_ID}`);
         const locationTracking = page.getByRole('combobox', { name: /^Tracking at / }).first();
         await expect(locationTracking).toContainText(/Inherit from variant \((Track|Do not track)\)/, {
             timeout: 10_000,
@@ -1352,7 +1352,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
     // OSS-1609 — the threshold is one field: "Store default (<value>)" or "Custom", and "Custom"
     // shows the variant's own stored value beside the select.
     test('threshold select shows the Store value, and the own value when custom', async ({ page }) => {
-        await page.goto(`/product-variants/${smallVariantId}`);
+        await page.goto(`/product-variants/${smallVariantId}?store=${DEFAULT_STORE_ID}`);
 
         const thresholdSelect = fieldByLabel(page, 'Out-of-stock threshold').getByRole('combobox');
         const customInput = page.getByRole('spinbutton', { name: 'Custom out-of-stock threshold' });
@@ -1369,7 +1369,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
 
     // OSS-1610 — saleable is on hand minus allocated minus the threshold that applies
     test('shows the saleable stock of each location', async ({ page }) => {
-        await page.goto(`/product-variants/${mediumVariantId}`);
+        await page.goto(`/product-variants/${mediumVariantId}?store=${DEFAULT_STORE_ID}`);
         const onHand = page.getByRole('spinbutton', { name: /^On hand at / }).first();
         await onHand.fill('20');
         const row = page.getByRole('row').filter({ has: onHand });
@@ -1378,7 +1378,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
 
     // OSS-1609, OSS-1610 — a custom threshold and an edited stock level are saved and come back
     test('saves a custom threshold and a stock level', async ({ page }) => {
-        await page.goto(`/product-variants/${smallVariantId}`);
+        await page.goto(`/product-variants/${smallVariantId}?store=${DEFAULT_STORE_ID}`);
         const thresholdSelect = fieldByLabel(page, 'Out-of-stock threshold').getByRole('combobox');
         await expect(thresholdSelect).toContainText('Store default', { timeout: 10_000 });
         await thresholdSelect.click();
@@ -2272,11 +2272,10 @@ test.describe('purchasable status of variants', () => {
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
 
-                // Switching back in-app to Store B must NOT revive a stale Purchasable chip:
-                // the listed out-of-stock variant is now visible unfiltered.
-                await page.getByTestId('scope-switcher').click();
-                await page.getByRole('menuitem', { name: secondStoreCode }).click();
-                await expect(page.getByTestId('scope-switcher')).toContainText(secondStoreCode);
+                // Picking Store B again must NOT revive a stale Purchasable chip: the listed
+                // out-of-stock variant is now visible unfiltered.
+                await pickStore(page, picker, secondStoreCode);
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${secondStoreId}\\b`));
                 await expect(purchasableChip).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
