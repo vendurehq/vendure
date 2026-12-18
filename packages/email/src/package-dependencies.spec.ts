@@ -30,15 +30,15 @@ describe('@vendure/email package.json', () => {
         });
     }
 
-    /** The package names that the files import, with the type-only imports left out. */
+    /** The package names that the files import. Type-only imports count: the published types reference them. */
     function importedPackages(files: string[]): Set<string> {
         const result = new Set<string>();
-        const pattern = /^\s*(?:import|export)\s+(type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
+        const pattern = /^\s*(?:import|export)\s+(?:type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm;
         for (const file of files) {
             const source = fs.readFileSync(file, 'utf-8');
             for (const match of source.matchAll(pattern)) {
-                const specifier = match[2];
-                if (specifier.startsWith('.') || specifier.startsWith('node:') || specifier === '\\') {
+                const specifier = match[1];
+                if (specifier.startsWith('.') || specifier.startsWith('node:')) {
                     continue;
                 }
                 const parts = specifier.split('/');
@@ -100,11 +100,11 @@ describe('@vendure/email package.json', () => {
         }
     });
 
-    it('declares @types/express as a dependency, because the published types reference it', () => {
+    it('declares @types/express in dependencies, because the published types reference it (checks the declaration only)', () => {
         expect(dependencies['@types/express']).toBeTruthy();
     });
 
-    it('does not publish spec files', () => {
+    it('lists an exclusion of the spec files in files (checks the declaration only; the packed list is checked by hand)', () => {
         expect(pkg.files).toContain('!src/**/*.spec.*');
     });
 });
