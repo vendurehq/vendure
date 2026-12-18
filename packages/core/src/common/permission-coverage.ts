@@ -174,3 +174,17 @@ export function holdsAllPermissions(
 export function holdsSomePermissionFor(source: ScopedPermissions, target: PermissionTarget): boolean {
     return getEntriesCoveringTarget(source, target).length > 0;
 }
+
+/**
+ * @description
+ * Whether the source holds the given permission in any scope (global, any Store, or any Seller).
+ *
+ * @internal
+ */
+export function holdsPermissionInAnyScope(source: ScopedPermissions, permission: Permission): boolean {
+    return (
+        !!source.globalPermissions?.includes(permission) ||
+        !!source.storePermissions?.some(entry => entry.permissions.includes(permission)) ||
+        !!source.sellerPermissions?.some(entry => entry.permissions.includes(permission))
+    );
+}

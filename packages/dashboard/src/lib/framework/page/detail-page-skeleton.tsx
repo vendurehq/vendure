@@ -1,6 +1,7 @@
 import { Card, CardFooter, CardTitle } from '@/vdb/components/ui/card.js';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
+import { useTranslatedFieldInPageBlock } from '@/vdb/framework/layout-engine/page-block-provider.js';
 import {
     DetailFormGrid,
     PageBlock,
@@ -11,6 +12,7 @@ import { PageContext } from '@/vdb/framework/layout-engine/page-provider.js';
 import { PageSkeletonContext } from '@/vdb/framework/layout-engine/page-skeleton-context.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
+import { hasTranslatedCustomField } from '@/vdb/utils/translated-custom-fields.js';
 import { useLingui } from '@lingui/react/macro';
 import { useParams } from '@tanstack/react-router';
 import { ColumnDef } from '@tanstack/react-table';
@@ -57,6 +59,11 @@ export interface DetailPageSkeletonBlock {
      * asset, as on the Product and Product Variant pages.
      */
     media?: boolean;
+    /**
+     * A form with translated fields. When the page has several content languages, its header
+     * holds the language select, so the skeleton keeps that row.
+     */
+    translated?: boolean;
     /**
      * A `table` block in the shape of the page's own table on its first load:
      * its columns, its selection column, its pagination row and as many rows
@@ -138,7 +145,9 @@ function FormSkeleton({
     rows,
     editor,
     media,
-}: Readonly<{ rows: number; editor?: boolean; media?: boolean }>) {
+    translated = false,
+}: Readonly<{ rows: number } & Pick<DetailPageSkeletonBlock, 'editor' | 'media' | 'translated'>>) {
+    useTranslatedFieldInPageBlock(translated);
     return (
         <>
             {Array.from({ length: rows }, (_, index) => (
@@ -266,8 +275,24 @@ function PageTableSkeleton({ table }: Readonly<{ table: DetailPageSkeletonTable 
 }
 
 /**
+ * The content of the custom fields card. It is a component of its own, because the hook looks for
+ * the `PageBlock` around the component which calls it.
+ */
+function CustomFieldsGridSkeleton({ fields, translated }: Readonly<{ fields: number; translated: boolean }>) {
+    useTranslatedFieldInPageBlock(translated);
+    return (
+        <div className="grid gap-6 @md:grid-cols-2">
+            {Array.from({ length: fields }, (_, index) => (
+                <FieldSkeleton key={index} />
+            ))}
+        </div>
+    );
+}
+
+/**
  * The custom fields card of `CustomFieldsPageBlock`: one field per custom
- * field of the entity, in the same two-column grid.
+ * field of the entity, in the same two-column grid, and the row of the
+ * language select when a custom field is translated, on any tab.
  */
 function CustomFieldsSkeleton({ column, blockId, entityType }: Readonly<DetailPageSkeletonBlock>) {
     const customFields = useCustomFieldConfig(entityType ?? '');
@@ -281,11 +306,7 @@ function CustomFieldsSkeleton({ column, blockId, entityType }: Readonly<DetailPa
     }
     return (
         <PageBlock column={column} blockId={blockId}>
-            <div className="grid gap-6 @md:grid-cols-2">
-                {Array.from({ length: fields }, (_, index) => (
-                    <FieldSkeleton key={index} />
-                ))}
-            </div>
+            <CustomFieldsGridSkeleton fields={fields} translated={hasTranslatedCustomField(customFields)} />
         </PageBlock>
     );
 }
@@ -317,7 +338,12 @@ function BlockSkeleton(block: Readonly<DetailPageSkeletonBlock>) {
             title={title ? <Skeleton className="h-[1lh] w-28" /> : undefined}
         >
             {content === 'form' && (
-                <FormSkeleton rows={block.rows ?? 1} editor={block.editor} media={block.media} />
+                <FormSkeleton
+                    rows={block.rows ?? 1}
+                    editor={block.editor}
+                    media={block.media}
+                    translated={block.translated}
+                />
             )}
             {content === 'list' && <ListSkeleton rows={block.rows ?? 2} />}
             {content === 'field' && <Skeleton className="h-8.5 w-full" />}

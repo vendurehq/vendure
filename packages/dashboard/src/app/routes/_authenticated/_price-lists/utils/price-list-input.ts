@@ -3,7 +3,12 @@
  * currency, and the entry input. No React, so they are unit-tested.
  */
 
+import { toOwnerInput } from '../../../../common/owner/new-entity-owner.js';
+
 export type OwnerKind = 'GLOBAL' | 'STORE' | 'SELLER';
+
+/** The most changes one `savePriceListEntryChanges` takes. The server rejects more. */
+export const MAX_ENTRY_CHANGES = 50;
 
 export interface PriceListOwner {
     kind: OwnerKind;
@@ -47,15 +52,6 @@ export function toTargetInputs(targets: PriceListTargetValue[] | undefined | nul
             type: target.type,
             targetId: target.type === 'public' ? null : target.targetId,
         }));
-}
-
-/** The owner as `CreatePriceListInput.owner` takes it. */
-export function toOwnerInput(owner: PriceListOwner) {
-    return {
-        kind: owner.kind,
-        ...(owner.kind === 'STORE' ? { storeId: owner.storeId } : {}),
-        ...(owner.kind === 'SELLER' ? { sellerId: owner.sellerId } : {}),
-    };
 }
 
 export interface DuplicatableList {
@@ -108,9 +104,9 @@ export function duplicateInCurrencyInput(
     };
 }
 
-/** The currencies a list can be copied to: those of the owner's Markets, but its own. */
-export function duplicateCurrencies(currentCurrency: string, ownerMarkets: DuplicateMarket[]): string[] {
-    return Array.from(new Set(ownerMarkets.map(m => m.currencyCode)))
+/** The currencies a list can be copied to: those it can have, but its own. */
+export function duplicateCurrencies(currentCurrency: string, currencies: string[]): string[] {
+    return Array.from(new Set(currencies))
         .filter(code => code !== currentCurrency)
         .sort((a, b) => a.localeCompare(b));
 }
@@ -139,6 +135,11 @@ export function toEntryInput(entry: PriceListEntryFormValue) {
 
 /** The code prefix of the global default lists, which no other global list may take. */
 export const GLOBAL_DEFAULT_CODE_PREFIX = 'default-';
+
+/** The code of the shared default list of a currency. */
+export function sharedDefaultCode(currencyCode: string) {
+    return GLOBAL_DEFAULT_CODE_PREFIX + currencyCode.toLowerCase();
+}
 
 /**
  * What the server lets a list set, by its kind. A base list (a Store's or a Seller's) always

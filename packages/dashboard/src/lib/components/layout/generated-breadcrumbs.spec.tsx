@@ -51,7 +51,14 @@ vi.mock('@tanstack/react-router', () => ({
             return [{ params: { id }, staticData }];
         },
     }),
-    Link: ({ to, ...props }: React.ComponentProps<'a'> & { to: string }) => <a href={to} {...props} />,
+    Link: ({
+        to,
+        search,
+        ...props
+    }: React.ComponentProps<'a'> & { to: string; search?: Record<string, string> }) => {
+        const query = new URLSearchParams(search).toString();
+        return <a href={query ? `${to}?${query}` : to} {...props} />;
+    },
 }));
 
 vi.mock('@lingui/react', () => ({
@@ -144,6 +151,16 @@ describe('GeneratedBreadcrumbs', () => {
         expect(markup).toMatch(/href="\/products"[^>]*>Products<\/a>/);
         expect(markup).toMatch(/<span[^>]*aria-current="page"[^>]*>Laptop<\/span>/);
         expect(markup.match(/aria-current="page"/g)).toHaveLength(1);
+    });
+
+    // OSS-2005 — the product of a variant opens in the Store of the variant page
+    it('links a crumb with its search params', () => {
+        const markup = render('/item-variants/1', [
+            { path: '/products/7', label: 'Laptop', search: { store: '2' } },
+            'Laptop 13',
+        ]);
+
+        expect(markup).toMatch(/href="\/products\/7\?store=2"[^>]*>Laptop<\/a>/);
     });
 
     // OSS-1686 — the current page looked almost the same as the links before it

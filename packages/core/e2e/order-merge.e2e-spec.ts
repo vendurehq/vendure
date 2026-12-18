@@ -376,14 +376,14 @@ describe('Order merging', () => {
         await shopClient.query(addItemToOrderCustomFieldsDocument, {
             productVariantId: 'T_1',
             quantity: 2,
-        } as VariablesOf<typeof addItemToOrderCustomFieldsDocument>);
+        });
 
         // Step 2: Log out and create a guest order with a different product
         await shopClient.asAnonymousUser();
         await shopClient.query(addItemToOrderCustomFieldsDocument, {
             productVariantId: 'T_5',
             quantity: 1,
-        } as VariablesOf<typeof addItemToOrderCustomFieldsDocument>);
+        });
 
         // Step 3: Disable the product that owns variant T_5 (Curvy Monitor = product T_2).
         // This will cause addItemsToOrder to throw EntityNotFoundError when the merge

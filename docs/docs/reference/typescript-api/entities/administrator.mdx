@@ -2,7 +2,7 @@
 title: "Administrator"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/administrator/administrator.entity.ts" sourceLine="19" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/administrator/administrator.entity.ts" sourceLine="20" packageName="@vendure/core" />
 
 An administrative user who has access to the Admin UI and Admin API. The
 specific permissions of the Administrator are determined by the assigned
@@ -23,6 +23,12 @@ class Administrator extends VendureEntity implements SoftDeletable, HasCustomFie
     @OneToOne(type => User)
     @JoinColumn()
     user: User;
+    @Column({ type: Date, nullable: true })
+    invitedAt: Date | null;
+    @ManyToOne(type => Administrator, { nullable: true, onDelete: 'SET NULL' })
+    invitedBy: Administrator | null;
+    @EntityId({ nullable: true })
+    invitedById: ID | null;
     @Column(type => CustomAdministratorFields)
     customFields: CustomAdministratorFields;
 }
@@ -64,6 +70,23 @@ class Administrator extends VendureEntity implements SoftDeletable, HasCustomFie
 ### user
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/user#user'>User</a>`}   />
+
+
+### invitedAt
+
+<MemberInfo kind="property" type={`Date | null`}  since="3.9.0"  />
+
+When the Administrator was last sent an invite. It is `null` for an Administrator who was
+created with a password, and is set back to `null` once the invite is accepted.
+### invitedBy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a> | null`}  since="3.9.0"  />
+
+The Administrator who last sent this Administrator an invite. Like `invitedAt`, it is
+cleared once the invite is accepted.
+### invitedById
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
 ### customFields

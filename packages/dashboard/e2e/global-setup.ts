@@ -25,6 +25,7 @@ import { VENDURE_PORT } from './constants.js';
 import {
     e2eCollectionFilters,
     e2eCustomFields,
+    e2ePaymentMethodEligibilityCheckers,
     e2ePaymentMethodHandlers,
     e2eRefundDestinations,
     e2eShippingCalculators,
@@ -113,6 +114,9 @@ export default async function globalSetup() {
     const { SellerOrderTestPlugin } = await importWithSwc<{
         SellerOrderTestPlugin: new (...args: any[]) => any;
     }>(path.join(__dirname, 'fixtures', 'seller-order-test-plugin.ts'));
+    const { AdminInviteMailboxPlugin } = await importWithSwc<{
+        AdminInviteMailboxPlugin: new (...args: any[]) => any;
+    }>(path.join(__dirname, 'fixtures', 'admin-invite-mailbox-plugin.ts'));
 
     const config = mergeConfig(defaultTestConfig, {
         apiOptions: {
@@ -126,6 +130,7 @@ export default async function globalSetup() {
         },
         paymentOptions: {
             paymentMethodHandlers: e2ePaymentMethodHandlers,
+            paymentMethodEligibilityCheckers: e2ePaymentMethodEligibilityCheckers,
             refundDestinations: e2eRefundDestinations,
         },
         // Default test strategy emits a non-parseable URL that crashes VendureImage.
@@ -144,6 +149,7 @@ export default async function globalSetup() {
             CustomHistoryEntryPlugin as any,
             PricingTestPlugin.init(PRICING_TEST_SKUS) as any,
             SellerOrderTestPlugin as any,
+            AdminInviteMailboxPlugin as any,
         ],
         customFields: e2eCustomFields,
         // mergeConfig replaces arrays, so keep the defaults explicitly.

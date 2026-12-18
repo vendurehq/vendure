@@ -382,7 +382,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
             currencyCode: 'USD' as never,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
-        } as never);
+        });
         const createCtx = vi.fn().mockResolvedValue(baseCtx);
         const findOneStore = vi.fn().mockResolvedValue({ id: options.channelId, code: 's' });
         const findCovered = vi.fn().mockResolvedValue({ items: [{ id: 1, code: 'default' }] });

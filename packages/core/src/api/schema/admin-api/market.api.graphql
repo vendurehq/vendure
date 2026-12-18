@@ -19,6 +19,12 @@ type Query {
         sellerId: ID
         options: MarketListOptions
     ): MarketList!
+    """
+    The distinct currencies of the current Store's Markets, in ascending code order. In a global
+    context this includes all Stores the administrator covers. A Seller context returns an empty
+    list. Since 4.0.0
+    """
+    marketCurrencyCodes: [CurrencyCode!]!
     "Since 4.0.0"
     market(id: ID!): Market
 }

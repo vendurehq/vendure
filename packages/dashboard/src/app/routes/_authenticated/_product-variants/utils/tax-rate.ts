@@ -1,21 +1,29 @@
-export type TaxRateForVariant = { value: number; zone?: { id: string } | null; category: { id: string } };
+interface TaxRateForVariant {
+    value: number;
+    enabled: boolean;
+    customerGroup?: { id: string } | null;
+    zone?: { id: string } | null;
+    category: { id: string };
+}
 
-/**
- * The tax rate the variant page shows for a tax category: the rate of the category in the
- * Store's default tax zone, or 0 when there is none. Undefined while the tax rates or the
- * Store are still loading (`undefined`); a Store without a default tax zone gives 0.
- */
+// A second page can contain another matching rate. Only a complete result
+// with one general rate supports a local estimate for the Market's zone.
 export function getTaxRate(
-    taxRates: TaxRateForVariant[] | undefined,
-    store: { defaultTaxZone?: { id: string } | null } | undefined,
+    rates: { items: TaxRateForVariant[]; totalItems: number } | undefined,
+    zoneId: string | undefined,
     taxCategoryId: string | undefined,
-): number | undefined {
-    if (!taxRates || !store) {
-        return undefined;
+) {
+    if (!rates || rates.items.length !== rates.totalItems || !zoneId || !taxCategoryId) {
+        return;
     }
-    const zoneId = store.defaultTaxZone?.id;
-    if (!zoneId) {
-        return 0;
+    const matches = rates.items.filter(
+        rate =>
+            rate.enabled &&
+            !rate.customerGroup &&
+            rate.zone?.id === zoneId &&
+            rate.category.id === taxCategoryId,
+    );
+    if (matches.length === 1 && Number.isFinite(matches[0].value)) {
+        return matches[0].value;
     }
-    return taxRates.find(rate => rate.zone?.id === zoneId && rate.category.id === taxCategoryId)?.value ?? 0;
 }

@@ -108,6 +108,38 @@ function ProductForm({ product }) {
 }
 ```
 
+### Requests in a page's scope
+
+`api` sends each request in the Dashboard's Store, Seller and Market. Some pages work in a scope of their own, set by a `LocalScopeProvider`. An order's page works in the order's Store and Market, for example. A component which can appear on such a page should send its requests with `useScopedApi()` instead of `api`:
+
+```tsx
+import { useMutation, useScopedApi } from '@vendure/dashboard';
+
+function AddNoteButton({ orderId }: { orderId: string }) {
+    const scopedApi = useScopedApi();
+    const mutation = useMutation({
+        mutationFn: scopedApi.mutate(addNoteToOrderDocument),
+    });
+    // ...
+}
+```
+
+`useScopedApi()` returns an object with the same methods as `api`. Inside a `LocalScopeProvider`, `query`, `mutate` and `uploadWithProgress` send the page's scope. Outside one, it returns `api` itself. It also returns `api` when the administrator's roles don't cover the page's scope, or the server refuses its Store, because the page then works in the Dashboard's scope.
+
+Headers which a call passes itself are sent with the page's scope headers. A call which passes a Store, Seller or Market header of its own, or `WITHOUT_SCOPE_HEADERS`, chooses its scope itself, so it is sent with its own headers only.
+
+When the result of a query depends on the scope, add the `queryKey` of `useLocalScope()` to the query key, so that each scope has its own cache entry:
+
+```tsx
+const scopedApi = useScopedApi();
+const scopeKey = useLocalScope()?.queryKey;
+
+const { data } = useQuery({
+    queryKey: ['products', scopeKey],
+    queryFn: () => scopedApi.query(getProductsQuery, { options: { take: 10 } }),
+});
+```
+
 ## Type Safety
 
 The Dashboard Vite plugin incorporates [gql.tada](https://gql-tada.0no.co/), which gives you type safety _without_ any code generation step!

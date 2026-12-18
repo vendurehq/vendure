@@ -12,6 +12,8 @@ export interface CrudTestConfig {
     entityNamePlural: string;
     /** URL path to the list view, e.g. '/tax-categories' */
     listPath: string;
+    /** List entry URL when it needs search parameters. Detail paths still use listPath. */
+    listUrl?: string;
     /** Text of the page heading, e.g. 'Tax Categories' */
     listTitle: string;
     /** Label on the "New" button, e.g. 'New Tax Category' */
@@ -62,6 +64,7 @@ export function createCrudTestSuite(config: CrudTestConfig) {
         entityName,
         entityNamePlural,
         listPath,
+        listUrl = listPath,
         listTitle,
         newButtonLabel,
         createFields,
@@ -84,7 +87,7 @@ export function createCrudTestSuite(config: CrudTestConfig) {
         (updateFields.find(f => f.type !== 'switch')?.value as string) ?? `${searchTerm} Updated`;
 
     const listConfig: ListPageConfig = {
-        path: listPath,
+        path: listUrl,
         title: listTitle,
         newButtonLabel,
     };

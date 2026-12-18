@@ -1,6 +1,6 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
 import {
-    configureDefaultOrderProcess,
+    defaultOrderProcess,
     EventBus,
     LanguageCode,
     ListingEvent,
@@ -175,10 +175,7 @@ import { MultivendorPluginOptions } from './types';
         });
         config.paymentOptions.paymentMethodHandlers.push(multivendorPaymentMethodHandler);
 
-        const customDefaultOrderProcess = configureDefaultOrderProcess({
-            checkFulfillmentStates: false,
-        });
-        config.orderOptions.process = [customDefaultOrderProcess, multivendorOrderProcess];
+        config.orderOptions.process = [defaultOrderProcess, multivendorOrderProcess];
         config.orderOptions.orderSellerStrategy = new MultivendorSellerStrategy();
         config.shippingOptions.shippingEligibilityCheckers.push(multivendorShippingEligibilityChecker);
         return config;

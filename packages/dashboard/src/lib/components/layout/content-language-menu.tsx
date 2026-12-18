@@ -16,8 +16,9 @@ import { ManageLanguagesDialog } from './manage-languages-dialog.js';
 
 /**
  * @description
- * Picks the content language, the translation which detail pages edit, and opens the "Manage
- * languages" dialog. The languages come from {@link useContentLanguages}.
+ * Picks the user's default content language, which lists and pages without their own language
+ * use, and opens the "Manage languages" dialog. The languages come from
+ * {@link useContentLanguages}. A detail page picks its own language on its translated fields.
  *
  * @docsCategory components
  * @docsPage ContentLanguageMenu
@@ -25,7 +26,11 @@ import { ManageLanguagesDialog } from './manage-languages-dialog.js';
  */
 export function ContentLanguageMenu() {
     const { formatLanguageName } = useLocalFormat();
-    const { languages, contentLanguage, setContentLanguage } = useContentLanguages();
+    const {
+        languages,
+        defaultContentLanguage: contentLanguage,
+        setDefaultContentLanguage: setContentLanguage,
+    } = useContentLanguages();
     const [showManageLanguages, setShowManageLanguages] = useState(false);
 
     return (

@@ -1,4 +1,4 @@
-import { LS_KEY_ACTIVE_SCOPE } from '../storage-keys.js';
+import { LS_KEY_ACTIVE_SCOPE, LS_KEY_PAGE_STORE } from '../storage-keys.js';
 
 import type { UserScopes } from './permissions-in-store.js';
 
@@ -66,6 +66,18 @@ export interface ScopeHeaderKeys {
 const MARKET_NOT_FOUND_CODE = 'core.market-code-not-found';
 
 const SCOPE_KINDS: readonly DashboardScopeKind[] = ['GLOBAL', 'STORE', 'SELLER'];
+
+/**
+ * True when a scope has no Store: All Stores with several Stores, or a Seller scope without a Store.
+ * `store` is the Store the server resolved, which it also does for All Stores with a single Store. A
+ * scope which names its Store has one while that Store is still loading.
+ */
+export function isWithoutStore({
+    scope,
+    store,
+}: Readonly<{ scope: DashboardScope | undefined; store: unknown }>): boolean {
+    return !store && !scope?.storeId;
+}
 
 /**
  * Returns the scope in a form which is equal for equal scopes, so that a change of scope can be
@@ -199,7 +211,7 @@ export function readStoredScope(): DashboardScope | undefined {
 }
 
 /**
- * Writes the active scope to localStorage, or removes it.
+ * Writes the active scope to localStorage, or removes it with the Store of the last page, as at logout.
  */
 export function writeStoredScope(scope: DashboardScope | undefined): void {
     try {
@@ -207,9 +219,34 @@ export function writeStoredScope(scope: DashboardScope | undefined): void {
             localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify(scope));
         } else {
             localStorage.removeItem(LS_KEY_ACTIVE_SCOPE);
+            localStorage.removeItem(LS_KEY_PAGE_STORE);
         }
     } catch (e) {
         console.error('Failed to store the active scope in localStorage', e);
+    }
+}
+
+/**
+ * Reads the Store a page last worked in, which names the Store while it loads again. Its code may
+ * have changed since.
+ */
+export function readPageStore(): { id: string; code: string } | undefined {
+    try {
+        const { id, code } = JSON.parse(localStorage.getItem(LS_KEY_PAGE_STORE) ?? '{}');
+        return typeof id === 'string' && typeof code === 'string' ? { id, code } : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Remembers the Store a page works in, for {@link readPageStore}.
+ */
+export function writePageStore({ id, code }: { id: string; code: string }): void {
+    try {
+        localStorage.setItem(LS_KEY_PAGE_STORE, JSON.stringify({ id, code }));
+    } catch {
+        // Without it, the page names the Store by its id until the Store is loaded
     }
 }
 

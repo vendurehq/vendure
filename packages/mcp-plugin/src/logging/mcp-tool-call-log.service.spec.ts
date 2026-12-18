@@ -216,7 +216,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const { service, savedLogs, publishedEvents } = build({});
         const ctx = { apiType: 'shop', store: { id: 1 } } as any;
         await service.logToolCall({
-            executionContext: { ctx } as any,
+            executionContext: { ctx },
             tool: toolStub('t'),
             input: { email: 'a@b.com' },
             output: {},
@@ -224,7 +224,7 @@ describe('McpToolCallLogService tool-call logging', () => {
             status: 'success',
         });
         await service.logToolCall({
-            executionContext: { ctx } as any,
+            executionContext: { ctx },
             tool: toolStub('t'),
             input: {},
             output: { message: 'boom' },

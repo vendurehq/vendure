@@ -4,6 +4,7 @@ import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // Custom fields are configured in global-setup.ts on the Product entity.
@@ -776,6 +777,323 @@ test.describe('Store-scoped custom fields', () => {
         await goToFirstProduct(page);
         await expect(detailPage(page).formItem('Info URL').getByTestId('store-scoped-hint')).toHaveCount(0);
     });
+});
+
+// OSS-2005 — a Store-scoped custom field has no value in All Stores, where the server refuses any input for it
+test.describe('Store-scoped custom fields in All Stores', () => {
+    test.describe.configure({ mode: 'serial' });
+    const stamp = Date.now();
+    const storeCode = `e2e-store-note-${stamp}`;
+    const PROMPT = 'Each Store has its own value. Pick a Store to edit it.';
+    const NEW_RECORD_HINT = 'Each Store has its own value. You can set it after you save.';
+
+    /** A record with a Store-scoped custom field, and the field of its page which the tests change. */
+    interface StoreNoteRecord {
+        name: string;
+        path: string;
+        query: string;
+        field: string;
+        /** Reads the changed field from the record. */
+        read: (record: any) => string;
+    }
+    const records: StoreNoteRecord[] = [
+        {
+            name: 'product',
+            path: '/products',
+            query: 'product(id: $id) { customFields { storeNote infoUrl } }',
+            // Another custom field, so the page sends the `customFields` input
+            field: 'Info URL',
+            read: product => product.customFields.infoUrl,
+        },
+        {
+            name: 'variant',
+            path: '/product-variants',
+            query: 'productVariant(id: $id) { sku customFields { storeNote } }',
+            field: 'SKU',
+            read: variant => variant.sku,
+        },
+        {
+            name: 'collection',
+            path: '/collections',
+            query: 'collection(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: collection => collection.name,
+        },
+        {
+            name: 'customer',
+            path: '/customers',
+            query: 'customer(id: $id) { firstName customFields { storeNote } }',
+            field: 'First name',
+            read: customer => customer.firstName,
+        },
+        {
+            name: 'stock location',
+            path: '/stock-locations',
+            query: 'stockLocation(id: $id) { name customFields { storeNote } }',
+            field: 'Name',
+            read: location => location.name,
+        },
+    ];
+
+    let fixtures: ScopeFixtures;
+    let storeId = '';
+    let sellerName = '';
+    const ids: Record<string, string> = {};
+
+    const formItem = (page: Page, label: string) =>
+        page.locator('[data-slot="field"]').filter({
+            has: page.locator('[data-slot="field-label"]').getByText(label, { exact: true }),
+        });
+    const noteItem = (page: Page) => formItem(page, 'Store Note');
+    const noteInput = (page: Page) => noteItem(page).getByRole('textbox');
+    const storeUrl = () => new RegExp(`[?&]store=(%22)?${storeId}(%22)?(&|$)`);
+
+    /** Reads the record in the Store. */
+    async function readInStore({ query }: StoreNoteRecord, id: string) {
+        const data = await fixtures.gql(`query ($id: ID!) { ${query} }`, { id }, storeCode);
+        return Object.values<any>(data)[0];
+    }
+
+    async function pickStoreInPrompt(page: Page) {
+        await noteItem(page).getByRole('button', { name: PROMPT }).click();
+        await page.getByRole('menuitem', { name: storeCode }).click();
+    }
+
+    async function save(page: Page, button: 'Create' | 'Update', toast: string | RegExp) {
+        await page.getByRole('button', { name: button, exact: true }).click();
+        await expect(page.locator('[data-sonner-toast]').filter({ hasText: toast }).first()).toBeVisible();
+    }
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        storeId = await fixtures.createStore(storeCode, { globalCatalog: 'ALL' });
+        sellerName = `E2E Store Note Seller ${stamp}`;
+        await fixtures.createSeller(sellerName);
+        const customFields = { storeNote: 'Note in the Store' };
+
+        const { productId, variantId } = await fixtures.createProduct(`E2E Store Note ${stamp}`);
+        await fixtures.gql(
+            `mutation ($product: UpdateProductInput!, $variants: [UpdateProductVariantInput!]!) {
+                updateProduct(input: $product) { id }
+                updateProductVariants(input: $variants) { id }
+            }`,
+            { product: { id: productId, customFields }, variants: [{ id: variantId, customFields }] },
+            storeCode,
+        );
+        const { createCollection } = await fixtures.gql(
+            `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
+            {
+                input: {
+                    filters: [],
+                    translations: [
+                        {
+                            languageCode: 'en',
+                            name: `E2E Store Note ${stamp}`,
+                            slug: `e2e-store-note-${stamp}`,
+                            description: '',
+                        },
+                    ],
+                },
+            },
+        );
+        await fixtures.gql(
+            `mutation ($input: UpdateCollectionInput!) { updateCollection(input: $input) { id } }`,
+            { input: { id: createCollection.id, customFields } },
+            storeCode,
+        );
+        const { createCustomer, createStockLocation } = await fixtures.gql(
+            `mutation ($customer: CreateCustomerInput!, $location: CreateStockLocationInput!) {
+                createCustomer(input: $customer) { ... on Customer { id } }
+                createStockLocation(input: $location) { id }
+            }`,
+            {
+                customer: {
+                    firstName: 'Store',
+                    lastName: 'Note',
+                    emailAddress: `store-note-${stamp}@example.com`,
+                    customFields,
+                },
+                location: { name: `E2E Store Note ${stamp}`, customFields },
+            },
+            storeCode,
+        );
+        ids.product = productId;
+        ids.variant = variantId;
+        ids.collection = createCollection.id;
+        ids.customer = createCustomer.id;
+        ids['stock location'] = createStockLocation.id;
+    });
+
+    test.afterAll(async () => {
+        await fixtures.gql(
+            `mutation ($collection: ID!, $customer: ID!, $location: ID!) {
+                deleteCollection(id: $collection) { result }
+                deleteCustomer(id: $customer) { result }
+                deleteStockLocation(input: { id: $location }) { result }
+            }`,
+            { collection: ids.collection, customer: ids.customer, location: ids['stock location'] },
+        );
+        await fixtures.cleanUp();
+    });
+
+    for (const record of records) {
+        // Its own session: it works in the Store, which is deleted afterwards
+        test(`updates a ${record.name} without the field, then the field in a picked Store`, async ({
+            browser,
+        }) => {
+            const id = ids[record.name];
+            const changed = `e2e-changed-${stamp}`;
+            await withOwnSession(browser, async page => {
+                await startInAllStores(page);
+                await page.goto(`${record.path}/${id}`);
+                await expect(noteInput(page)).toBeDisabled();
+                await expect(noteItem(page).getByRole('button', { name: PROMPT })).toBeVisible();
+
+                await formItem(page, record.field).getByRole('textbox').fill(changed);
+                await save(page, 'Update', 'Successfully updated');
+                const updated = await readInStore(record, id);
+                expect(record.read(updated)).toBe(changed);
+                expect(updated.customFields.storeNote).toBe('Note in the Store');
+
+                await pickStoreInPrompt(page);
+                await expect(page).toHaveURL(storeUrl());
+                await expect(noteInput(page)).toBeEnabled();
+                await expect(noteInput(page)).toHaveValue('Note in the Store');
+                await expect(noteItem(page).getByTestId('store-scoped-hint')).toContainText(storeCode);
+                await noteInput(page).fill('Edited note');
+                await save(page, 'Update', 'Successfully updated');
+                expect((await readInStore(record, id)).customFields.storeNote).toBe('Edited note');
+            });
+        });
+    }
+
+    test('asks before a picked Store drops unsaved changes of a collection, and goes back to All Stores', async ({
+        browser,
+    }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            await page.goto(`/collections/${ids.collection}`);
+            const nameInput = formItem(page, 'Name').getByRole('textbox');
+            await expect(nameInput).toHaveValue(/.+/);
+            const savedName = await nameInput.inputValue();
+            await nameInput.fill('Unsaved name');
+
+            await pickStoreInPrompt(page);
+            const dialog = page.getByRole('dialog', { name: 'Confirm navigation' });
+            await expect(dialog).toBeVisible();
+            await dialog.getByRole('button', { name: 'Cancel' }).click();
+            await expect(page).not.toHaveURL(storeUrl());
+            await expect(nameInput).toHaveValue('Unsaved name');
+
+            await pickStoreInPrompt(page);
+            await dialog.getByRole('button', { name: 'Confirm' }).click();
+            await expect(page).toHaveURL(storeUrl());
+            await expect(page.getByTestId('page-store-label')).toContainText(storeCode);
+            await expect(noteInput(page)).toBeEnabled();
+            await expect(nameInput).toHaveValue(savedName);
+
+            await page.goBack();
+            await expect(page).not.toHaveURL(storeUrl());
+            await expect(page.getByTestId('page-store-label')).toHaveCount(0);
+            await expect(noteInput(page)).toBeDisabled();
+        });
+    });
+
+    test('creates a product and a collection without the field', async ({ page }) => {
+        await startInAllStores(page);
+
+        await page.goto('/products/new');
+        await formItem(page, 'Product name').getByRole('textbox').fill(`E2E New Store Note ${stamp}`);
+        await expect(noteInput(page)).toBeDisabled();
+        await expect(noteItem(page)).toContainText(NEW_RECORD_HINT);
+        await expect(noteItem(page).getByTestId('pick-a-store-prompt')).toHaveCount(0);
+        await save(page, 'Create', 'Successfully created product');
+        await expect(page).toHaveURL(/\/products\/(?!new)[^/?]+/);
+        fixtures.products.push({ id: idOf(page) });
+
+        // The collection's field starts with its default value, which the page must not send either
+        await page.goto('/collections/new');
+        await formItem(page, 'Name').getByRole('textbox').fill(`E2E New Store Note ${stamp}`);
+        await expect(noteInput(page)).toBeDisabled();
+        await expect(noteItem(page)).toContainText(NEW_RECORD_HINT);
+        await save(page, 'Create', 'Successfully created collection');
+        await expect(page).toHaveURL(/\/collections\/(?!new)[^/?]+/);
+        const collectionId = idOf(page);
+        const collection = await readInStore(records[2], collectionId);
+        expect(collection.customFields.storeNote).toBe('Default note');
+        await fixtures.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, {
+            id: collectionId,
+        });
+    });
+
+    test('creates a stock location of a Seller without the field, and one of a Store with it', async ({
+        browser,
+    }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            const create = async (name: string) => {
+                await formItem(page, 'Name').getByRole('textbox').fill(name);
+                await save(page, 'Create', 'Successfully created stock location');
+                await expect(page).toHaveURL(/\/stock-locations\/(?!new)[^/?]+/);
+                return idOf(page);
+            };
+            const locationIds: string[] = [];
+
+            await page.goto('/stock-locations/new');
+            await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
+            await page.getByRole('combobox', { name: 'Select Sellers' }).click();
+            await page.getByRole('option', { name: sellerName, exact: true }).click();
+            await expect(noteInput(page)).toBeDisabled();
+            await expect(noteItem(page)).toContainText(NEW_RECORD_HINT);
+            locationIds.push(await create(`E2E Seller Location ${stamp}`));
+
+            await page.goto('/stock-locations/new');
+            await page.getByRole('combobox', { name: 'Select Stores' }).click();
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await expect(noteInput(page)).toBeEnabled();
+            await noteInput(page).fill('Note of a new location');
+            const storeLocationId = await create(`E2E Store Location ${stamp}`);
+            locationIds.push(storeLocationId);
+            const location = await readInStore(records[4], storeLocationId);
+            expect(location.customFields.storeNote).toBe('Note of a new location');
+
+            for (const id of locationIds) {
+                await fixtures.gql(
+                    `mutation ($id: ID!) { deleteStockLocation(input: { id: $id }) { result } }`,
+                    { id },
+                );
+            }
+        });
+    });
+
+    test('creates a customer with the field once its Store is picked', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInAllStores(page);
+            await page.goto('/customers/new');
+            await expect(noteInput(page)).toBeDisabled();
+            await expect(noteItem(page)).toContainText(NEW_RECORD_HINT);
+
+            await page.getByRole('combobox', { name: 'Select Stores' }).click();
+            await page.getByRole('option', { name: storeCode, exact: true }).click();
+            await page.getByLabel('First name').fill('New');
+            await page.getByLabel('Last name').fill('Store Note');
+            await page.getByLabel('Email address').fill(`new-store-note-${stamp}@example.com`);
+            await noteInput(page).fill('Note of a new customer');
+            await save(page, 'Create', 'Successfully created customer');
+            await expect(page).toHaveURL(/\/customers\/(?!new)[^/?]+/);
+            const customerId = idOf(page);
+            const customer = await readInStore(records[3], customerId);
+            expect(customer.customFields.storeNote).toBe('Note of a new customer');
+            await fixtures.gql(`mutation ($id: ID!) { deleteCustomer(id: $id) { result } }`, {
+                id: customerId,
+            });
+        });
+    });
+
+    /** The id of the record whose page is open. */
+    function idOf(page: Page) {
+        return new URL(page.url()).pathname.split('/').pop() as string;
+    }
 });
 
 // #4741 — when the form is invalid the submit button is disabled, and the page has to say why.

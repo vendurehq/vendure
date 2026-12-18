@@ -280,7 +280,7 @@ describe('Customer resolver', () => {
             });
             const otherAddress = result2.customer!.addresses!.filter(
                 a => a.id !== firstCustomerAddressIds[1],
-            )[0]!;
+            )[0];
             expect(otherAddress.defaultShippingAddress).toBe(false);
             expect(otherAddress.defaultBillingAddress).toBe(false);
 
@@ -301,7 +301,7 @@ describe('Customer resolver', () => {
             });
             const otherAddress2 = result4.customer!.addresses!.filter(
                 a => a.id !== firstCustomerAddressIds[0],
-            )[0]!;
+            )[0];
             expect(otherAddress2.defaultShippingAddress).toBe(false);
             expect(otherAddress2.defaultBillingAddress).toBe(false);
 
@@ -488,7 +488,7 @@ describe('Customer resolver', () => {
             // The GraphQL layer encodes IDs via the configured entityIdStrategy
             // (TestingEntityIdStrategy prefixes with "T_"). Service-layer calls
             // expect the raw DB id, so we decode here.
-            const customerId = configService.entityOptions.entityIdStrategy!.decodeId(firstCustomer.id);
+            const customerId = configService.entityOptions.entityIdStrategy.decodeId(firstCustomer.id);
 
             const result = await orderService.findByCustomerId(ctx, customerId, undefined, [
                 'lines',
@@ -1230,6 +1230,24 @@ describe('Customer resolver', () => {
 
                 await adminClient.query(requestCustomerPasswordResetDocument, { id: customerId });
             }, 'A password cannot be set for a User with no native authentication method'),
+        );
+
+        it(
+            'throws when the Shop API has no NativeAuthenticationStrategy',
+            assertThrowsWithMessage(async () => {
+                const customerId = await createCustomer(
+                    'no-native-strategy-admin-reset@test.com',
+                    'test-password',
+                );
+                const { authOptions } = server.app.get(ConfigService);
+                const shopStrategies = authOptions.shopAuthenticationStrategy;
+                authOptions.shopAuthenticationStrategy = [];
+                try {
+                    await adminClient.query(requestCustomerPasswordResetDocument, { id: customerId });
+                } finally {
+                    authOptions.shopAuthenticationStrategy = shopStrategies;
+                }
+            }, 'The Shop API has no NativeAuthenticationStrategy, so a Customer cannot reset their password'),
         );
 
         it(

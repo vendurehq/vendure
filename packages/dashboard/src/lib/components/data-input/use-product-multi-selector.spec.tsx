@@ -6,10 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useScopeMock = vi.hoisted(() => vi.fn());
 const apiQueryMock = vi.hoisted(() => vi.fn());
+const localScopeMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/vdb/hooks/use-scope.js', () => ({ useScope: useScopeMock }));
-vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: apiQueryMock } }));
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: apiQueryMock }, WITHOUT_SCOPE_HEADERS: {} }));
+// The page's LocalScopeProvider, whose request headers `useScopedApi()` sends
+vi.mock('@/vdb/hooks/use-local-scope.js', () => ({ useLocalScope: localScopeMock }));
 
+import { searchProductsDocument } from './product-multi-selector.graphql.js';
 import { useProductMultiSelector } from './use-product-multi-selector.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -82,6 +86,7 @@ describe('useProductMultiSelector()', () => {
         });
         apiQueryMock.mockReset();
         useScopeMock.mockReset();
+        localScopeMock.mockReset();
         result = undefined;
     });
 
@@ -155,6 +160,22 @@ describe('useProductMultiSelector()', () => {
         });
         expect(result?.items[0].storeIds).toEqual([]);
         expect(apiQueryMock).toHaveBeenCalledTimes(3);
+    });
+
+    it("searches in the page's Store inside a LocalScopeProvider", async () => {
+        const storeItem = makeSearchItem({ productId: 'p-store', storeIds: ['2'] });
+        const requestHeaders = { 'vendure-store': '2' };
+        localScopeMock.mockReturnValue({ requestHeaders });
+        apiQueryMock.mockResolvedValueOnce({ search: { totalItems: 1, items: [storeItem] } });
+        await renderHook({ kind: 'STORE', storeId: '2' });
+        await vi.waitFor(() => {
+            expect(result?.items).toEqual([storeItem]);
+        });
+        expect(apiQueryMock).toHaveBeenCalledWith(
+            searchProductsDocument,
+            { input: { term: '', groupByProduct: true, take: 50, skip: 0 } },
+            requestHeaders,
+        );
     });
 
     it('does not flash previous scope results while switching to Seller scope', async () => {

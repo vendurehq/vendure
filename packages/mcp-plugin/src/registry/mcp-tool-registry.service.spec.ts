@@ -166,7 +166,7 @@ function build(
 const shopTool = (over: Partial<McpToolMetadata> = {}): McpToolMetadata => ({
     name: 'get_thing',
     description: 'Gets a thing',
-    toolset: 'shop' as McpToolset,
+    toolset: 'shop',
     behavior: 'readonly',
     permissions: [Permission.Public],
     ...over,
@@ -175,7 +175,7 @@ const shopTool = (over: Partial<McpToolMetadata> = {}): McpToolMetadata => ({
 const adminTool = (over: Partial<McpToolMetadata> = {}): McpToolMetadata => ({
     name: 'admin_thing',
     description: 'Does an admin thing',
-    toolset: 'admin' as McpToolset,
+    toolset: 'admin',
     behavior: 'readonly',
     permissions: [Permission.Authenticated],
     ...over,

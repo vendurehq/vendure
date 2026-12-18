@@ -7,8 +7,9 @@ import {
     ComboboxItem,
     ComboboxList,
 } from '@/vdb/components/ui/combobox.js';
-import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
@@ -39,10 +40,14 @@ export function CustomerGroupSelector(props: CustomerGroupSelectorProps) {
     const anchor = useRef<HTMLButtonElement>(null);
     const labelId = useId();
 
+    // Customer groups are in a customer pool: on a page in its own Store, list those of its pool
+    const scopedApi = useScopedApi();
+    const scopeKey = useLocalScope()?.queryKey;
     const { data: groups, isLoading } = useQuery({
-        queryKey: ['customerGroups'],
+        // Not `['customerGroups', id]`, the key of one group in `CustomerGroupInput`
+        queryKey: ['customerGroups', 'list', scopeKey],
         queryFn: () =>
-            api.query(customerGroupsDocument, {
+            scopedApi.query(customerGroupsDocument, {
                 options: {
                     sort: { name: 'ASC' },
                 },

@@ -57,6 +57,7 @@ function createHarness(options: HarnessOptions = {}) {
 
     const upsertCalls: Array<{ rows: any[]; conflictPaths: string[] }> = [];
     const findEntryCalls: Array<{ variantIds: ID[] }> = [];
+    const updateCalls: Array<{ criteria: any; values: any }> = [];
     const saveSpy = vi.fn();
 
     const priceListEntryRepo = {
@@ -110,6 +111,10 @@ function createHarness(options: HarnessOptions = {}) {
                 }
             }
             return Promise.resolve({ identifiers: [], generatedMaps: [], raw: [] });
+        }),
+        update: vi.fn((criteria: any, values: any) => {
+            updateCalls.push({ criteria, values });
+            return Promise.resolve({ affected: 1, raw: [], generatedMaps: [] });
         }),
         find: vi.fn((findOptions: any) => {
             const ids: ID[] = findOptions?.where?.productVariantId?.value ?? [];
@@ -201,6 +206,17 @@ function createHarness(options: HarnessOptions = {}) {
         productVariantService as any,
         {} as any,
         new RequestContextCacheService(),
+        {
+            customFields: {
+                PriceListEntry: relationCustomFieldDbNames.map(dbName => ({
+                    name: dbName
+                        .replace(/^customFields/, '')
+                        .replace(/Id$/, '')
+                        .replace(/^./, c => c.toLowerCase()),
+                    type: 'relation',
+                })),
+            },
+        } as any,
     );
 
     const ctx = {
@@ -218,6 +234,7 @@ function createHarness(options: HarnessOptions = {}) {
         list,
         upsertCalls,
         findEntryCalls,
+        updateCalls,
         saveSpy,
         variantQueryChunks,
         customFieldRelationService,
@@ -281,28 +298,29 @@ describe('PriceListService.upsertEntries()', () => {
     });
 
     it('merges partial scalar custom fields, preserves untouched entries in mixed batches, and excludes relation join columns from upsert payloads', async () => {
-        const { service, ctx, upsertCalls, findEntryCalls, customFieldRelationService } = createHarness({
-            scalarCustomFieldNames: ['note', 'erpCode'],
-            relationCustomFieldDbNames: ['customFieldsTagId'],
-            existingEntries: [
-                {
-                    id: 100,
-                    productVariantId: 1,
-                    minQuantity: 1,
-                    type: PriceListEntryType.FIXED_PRICE,
-                    price: 500,
-                    customFields: { note: 'keep-note', erpCode: 'OLD-1', tagId: 7 },
-                },
-                {
-                    id: 101,
-                    productVariantId: 2,
-                    minQuantity: 1,
-                    type: PriceListEntryType.FIXED_PRICE,
-                    price: 600,
-                    customFields: { note: 'untouched-note', erpCode: 'OLD-2', tagId: 8 },
-                },
-            ],
-        });
+        const { service, ctx, upsertCalls, findEntryCalls, updateCalls, customFieldRelationService } =
+            createHarness({
+                scalarCustomFieldNames: ['note', 'erpCode'],
+                relationCustomFieldDbNames: ['customFieldsTagId'],
+                existingEntries: [
+                    {
+                        id: 100,
+                        productVariantId: 1,
+                        minQuantity: 1,
+                        type: PriceListEntryType.FIXED_PRICE,
+                        price: 500,
+                        customFields: { note: 'keep-note', erpCode: 'OLD-1', tagId: 7 },
+                    },
+                    {
+                        id: 101,
+                        productVariantId: 2,
+                        minQuantity: 1,
+                        type: PriceListEntryType.FIXED_PRICE,
+                        price: 600,
+                        customFields: { note: 'untouched-note', erpCode: 'OLD-2', tagId: 8 },
+                    },
+                ],
+            });
 
         const result = await service.upsertEntries(ctx, 10, [
             // Partial update + explicit relation customField input
@@ -338,6 +356,12 @@ describe('PriceListService.upsertEntries()', () => {
         // updateRelations is only called for inputs that carry customFields (entries 1 and 3)
         expect(customFieldRelationService.updateRelations).toHaveBeenCalledTimes(2);
         expect(result.map(e => e.productVariantId)).toEqual([1, 2, 3]);
+        // Saving a relation sets updatedAt again, so only entry 1, which sets one, gets the
+        // upsert's updatedAt back
+        expect(updateCalls).toEqual([
+            { criteria: { id: result[0].id }, values: { updatedAt: result[0].updatedAt } },
+        ]);
+        expect(result[0].updatedAt).toBeInstanceOf(Date);
     });
 
     it('deduplicates and chunks variant checks and loads for > 500 variants', async () => {
@@ -417,6 +441,7 @@ describe('PriceListService DataLoader batching & deleteEntries chunking', () => 
             productVariantService as any,
             {} as any,
             new RequestContextCacheService(),
+            {} as any,
         );
         const ctx = {
             apiType: 'admin',
@@ -489,6 +514,7 @@ describe('PriceListService DataLoader batching & deleteEntries chunking', () => 
             {} as any,
             {} as any,
             new RequestContextCacheService(),
+            {} as any,
         );
         const ctx = {
             apiType: 'admin',

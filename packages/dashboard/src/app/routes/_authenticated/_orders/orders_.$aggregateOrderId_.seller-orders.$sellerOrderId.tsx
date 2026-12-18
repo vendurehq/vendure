@@ -1,9 +1,11 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
+import { LocalScopeProvider } from '@/vdb/components/shared/local-scope-provider.js';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { OrderDetail, OrderDetailShared } from './components/order-detail-shared.js';
 import { loadSellerOrder } from './utils/order-detail-loaders.js';
+import { validateOrderSearch } from './utils/order-scope.js';
 import { getSeller } from './utils/order-utils.js';
 
 export const Route = createFileRoute(
@@ -23,12 +25,15 @@ export const Route = createFileRoute(
             ],
         },
     },
-    loader: ({ context, params }) => loadSellerOrder(context, params),
+    validateSearch: validateOrderSearch,
+    loaderDeps: ({ search }) => ({ store: search.store }),
+    loader: ({ context, params, deps }) => loadSellerOrder(context, params, deps.store),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
 function SellerOrderDetailPage() {
     const params = Route.useParams();
+    const { scope } = Route.useLoaderData();
 
     // The title is for screen readers only, so it holds text: the breadcrumbs
     // link back to the aggregate order.
@@ -43,10 +48,12 @@ function SellerOrderDetailPage() {
     };
 
     return (
-        <OrderDetailShared
-            pageId="seller-order-detail"
-            orderId={params.sellerOrderId}
-            titleSlot={titleSlot}
-        />
+        <LocalScopeProvider scope={scope}>
+            <OrderDetailShared
+                pageId="seller-order-detail"
+                orderId={params.sellerOrderId}
+                titleSlot={titleSlot}
+            />
+        </LocalScopeProvider>
     );
 }

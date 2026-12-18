@@ -609,8 +609,8 @@ describe('Promotions applied to Orders', () => {
         });
 
         it('containsProducts', async () => {
-            const item5000 = getVariantBySlug('item-5000')!;
-            const item1000 = getVariantBySlug('item-1000')!;
+            const item5000 = getVariantBySlug('item-5000');
+            const item1000 = getVariantBySlug('item-1000');
             const promotion = await createPromotion({
                 enabled: true,
                 name: 'Free if buying 3 or more offer products',
@@ -654,7 +654,7 @@ describe('Promotions applied to Orders', () => {
 
         // #4889 — minimum of 0 must not create an unconditional discount
         it('containsProducts does not apply when minimum is 0', async () => {
-            const item5000 = getVariantBySlug('item-5000')!;
+            const item5000 = getVariantBySlug('item-5000');
             const promotion = await createPromotion({
                 enabled: true,
                 name: 'Contains products, minimum 0',
@@ -2629,7 +2629,7 @@ describe('Promotions applied to Orders', () => {
                 products.map(p => p.id),
                 [taxIncludedStore.storeId],
             );
-            const item1000 = getVariantBySlug('item-1000')!;
+            const item1000 = getVariantBySlug('item-1000');
             const promo100 = await createPromotion({
                 enabled: true,
                 name: '100% discount ',
@@ -2671,7 +2671,7 @@ describe('Promotions applied to Orders', () => {
 
         it('prices exclude tax', async () => {
             await shopClient.asAnonymousUser();
-            const item1000 = getVariantBySlug('item-1000')!;
+            const item1000 = getVariantBySlug('item-1000');
 
             await shopClient.query(applyCouponCodeDocument, { couponCode: couponCode1 });
 
@@ -2695,7 +2695,7 @@ describe('Promotions applied to Orders', () => {
         it('prices include tax', async () => {
             shopClient.setSalesChannelToken(TAX_INCLUDED_CHANNEL_TOKEN_2);
             await shopClient.asAnonymousUser();
-            const item1000 = getVariantBySlug('item-1000')!;
+            const item1000 = getVariantBySlug('item-1000');
 
             await shopClient.query(applyCouponCodeDocument, { couponCode: couponCode1 });
 

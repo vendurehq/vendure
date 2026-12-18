@@ -121,6 +121,34 @@ export class MarketService {
 
     /**
      * @description
+     * Returns the distinct currencies of the current Store's Markets, or of all covered Stores in
+     * a global context. A Seller's base price currencies come from its own lists instead.
+     *
+     * @since 4.0.0
+     */
+    async getCurrencyCodes(ctx: RequestContext): Promise<CurrencyCode[]> {
+        if (ctx.isSellerContext || ctx.isUnscoped) {
+            return [];
+        }
+        const storeIds = await this.storeService.getCoveredStoreIds(ctx, { contextStoreOnly: true });
+        if (storeIds?.length === 0) {
+            return [];
+        }
+        const qb = this.connection
+            .getRepository(ctx, Market)
+            .createQueryBuilder('market')
+            .select('market.currencyCode', 'currencyCode')
+            .distinct(true)
+            .orderBy('market.currencyCode', 'ASC');
+        if (storeIds) {
+            qb.where({ storeId: In(storeIds) });
+        }
+        const rows = await qb.getRawMany<{ currencyCode: CurrencyCode }>();
+        return rows.map(row => row.currencyCode);
+    }
+
+    /**
+     * @description
      * Returns the Markets of the Stores the Seller sells in: those where it has an `APPROVED`
      * Listing (see {@link ListingService}.getStoreIdsOfSeller()). These are the Markets a price
      * list of the Seller can name.

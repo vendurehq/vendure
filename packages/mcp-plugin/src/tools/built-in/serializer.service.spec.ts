@@ -907,6 +907,54 @@ describe('custom fields', () => {
         });
     });
 
+    describe('structs', () => {
+        const structService = new McpToolSerializerService({
+            entityOptions: { moneyStrategy: { precision: 2 } },
+            customFields: {
+                Product: [
+                    {
+                        name: 'dimensions',
+                        type: 'struct',
+                        fields: [
+                            { name: 'width', type: 'int' },
+                            { name: 'labels', type: 'string', list: true },
+                        ],
+                    },
+                    { name: 'parts', type: 'struct', list: true, fields: [{ name: 'width', type: 'int' }] },
+                ],
+            },
+        } as any);
+        const serializeStructs = (customFields: Record<string, unknown>) =>
+            structService.product(adminCtx, { id: 1, customFields } as any)?.customFields;
+
+        it('gives a struct only its declared fields, for a single and a list struct', () => {
+            expect(
+                serializeStructs({
+                    dimensions: { width: 40, legacyDepth: 12 },
+                    parts: [{ width: 10, supplierCost: 3 }, { legacyDepth: 5 }],
+                }),
+            ).toEqual({
+                dimensions: { width: 40, labels: [] },
+                parts: [{ width: 10 }, { width: null }],
+            });
+        });
+
+        it('gives an unset struct and an unset list struct as null', () => {
+            expect(serializeStructs({})).toEqual({ dimensions: null, parts: null });
+        });
+
+        it('wraps a list struct stored as a single struct in an array', () => {
+            expect(serializeStructs({ parts: { width: 10 } })?.parts).toEqual([{ width: 10 }]);
+        });
+
+        it('wraps a single value of a list field inside a struct in an array', () => {
+            expect(serializeStructs({ dimensions: { labels: 'oak' } })?.dimensions).toEqual({
+                width: null,
+                labels: ['oak'],
+            });
+        });
+    });
+
     it('gives no custom fields for an entity which has none configured', () => {
         const serialized = service.variant(adminCtx, {
             id: 1,

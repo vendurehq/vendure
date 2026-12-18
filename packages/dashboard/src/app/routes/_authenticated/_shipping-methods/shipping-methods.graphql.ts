@@ -37,6 +37,10 @@ export const shippingMethodDetailDocument = graphql(
         query ShippingMethodDetail($id: ID!) {
             shippingMethod(id: $id) {
                 id
+                owner {
+                    kind
+                    storeId
+                }
                 createdAt
                 updatedAt
                 code

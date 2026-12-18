@@ -18,13 +18,14 @@ import {
     getScopeKey,
     getScopeRefusal,
     getScopeTargetKey,
+    isScopeCovered,
     pickLastScope,
     readStoredScope,
     ScopeCoverage,
     toDashboardScope,
     writeStoredScope,
 } from '@/vdb/utils/scope.js';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryFilters, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
 /**
@@ -148,9 +149,12 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
             // Only refetch when the headers change: setting the same scope again would make
             // every visible query flash through a fetching state for nothing.
             if (previousKey !== getScopeKey(next)) {
-                void queryClient.invalidateQueries({
+                const filters = {
                     predicate: query => !QUERY_KEYS_KEPT_ON_SCOPE_CHANGE.includes(query.queryKey[0]),
-                });
+                } satisfies QueryFilters;
+                // A query still loading with the previous headers and no data yet would be joined
+                // instead of sent again, so it is cancelled first. See #5623
+                void queryClient.cancelQueries(filters).then(() => queryClient.invalidateQueries(filters));
             }
         },
         [queryClient, setActiveScope],
@@ -172,6 +176,44 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
     // another administrator are those they are assigned to.
     const soleStoreId = stores.totalItems === 1 ? stores.items[0]?.id : undefined;
     const severalStores = stores.totalItems > 1;
+
+    // Until the saved settings are read, the scope in localStorage sends the request headers, also
+    // those of the settings read. The server refuses every request in a scope the administrator
+    // doesn't cover, such as the global scope of an administrator of one Store, or no scope at all,
+    // which it checks in the default Store. The settings would never be read, and the scope never
+    // chosen. Such a scope is replaced at once with one the role assignments cover, as at login.
+    React.useEffect(() => {
+        if (!isAuthenticated || !scopes || settingsReady) {
+            return;
+        }
+        const stored = readStoredScope();
+        const usable = stored
+            ? isScopeCovered(stored, coverage) && !refusedKeys.has(getScopeTargetKey(stored))
+            : coverage.global;
+        if (usable) {
+            return;
+        }
+        const lastScope = pickLastScope(getSavedScopes(settings), coverage, refusedKeys);
+        // A global administrator's requests need no scope: the choice below waits for the Stores
+        const next = coverage.global
+            ? lastScope
+            : chooseDefaultScope({ lastScope, coverage, firstStoreId, firstSellerId, severalStores });
+        if (getScopeKey(next) !== getScopeKey(stored)) {
+            // The choice below saves it in the user settings once they are read
+            applyScope(next, false);
+        }
+    }, [
+        isAuthenticated,
+        scopes,
+        settingsReady,
+        settings,
+        coverage,
+        refusedKeys,
+        firstStoreId,
+        firstSellerId,
+        severalStores,
+        applyScope,
+    ]);
 
     // Choose the scope once the role assignments, the saved settings and the first Stores are known
     React.useEffect(() => {

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as AcceptInviteRouteImport } from './routes/accept-invite'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedSplatRouteImport } from './routes/_authenticated/$'
@@ -60,6 +61,7 @@ import { Route as AuthenticatedRolesRolesIdRouteImport } from './routes/_authent
 import { Route as AuthenticatedPromotionsPromotionsIdRouteImport } from './routes/_authenticated/_promotions/promotions_.$id'
 import { Route as AuthenticatedProductsProductsIdRouteImport } from './routes/_authenticated/_products/products_.$id'
 import { Route as AuthenticatedProductVariantsProductVariantsIdRouteImport } from './routes/_authenticated/_product-variants/product-variants_.$id'
+import { Route as AuthenticatedPriceListsPriceListsEditPricesRouteImport } from './routes/_authenticated/_price-lists/price-lists_.edit-prices'
 import { Route as AuthenticatedPriceListsPriceListsIdRouteImport } from './routes/_authenticated/_price-lists/price-lists_.$id'
 import { Route as AuthenticatedPaymentMethodsPaymentMethodsIdRouteImport } from './routes/_authenticated/_payment-methods/payment-methods_.$id'
 import { Route as AuthenticatedOrdersOrdersIdRouteImport } from './routes/_authenticated/_orders/orders_.$id'
@@ -77,6 +79,7 @@ import { Route as AuthenticatedAdministratorsAdministratorsIdRouteImport } from 
 import { Route as AuthenticatedProductsProductsIdVariantsRouteImport } from './routes/_authenticated/_products/products_.$id_.variants'
 import { Route as AuthenticatedOrdersOrdersDraftIdRouteImport } from './routes/_authenticated/_orders/orders_.draft.$id'
 import { Route as AuthenticatedOrdersOrdersIdModifyRouteImport } from './routes/_authenticated/_orders/orders_.$id_.modify'
+import { Route as AuthenticatedMarketsMarketsIdMissingPricesRouteImport } from './routes/_authenticated/_markets/markets_.$id_.missing-prices'
 import { Route as AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRouteImport } from './routes/_authenticated/_orders/orders_.$aggregateOrderId_.seller-orders.$sellerOrderId'
 import { Route as AuthenticatedOptionGroupsOptionGroupsGroupIdOptionsIdRouteImport } from './routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id'
 import { Route as AuthenticatedFacetsFacetsFacetIdValuesIdRouteImport } from './routes/_authenticated/_facets/facets_.$facetId.values_.$id'
@@ -94,6 +97,11 @@ const LoginRoute = LoginRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcceptInviteRoute = AcceptInviteRouteImport.update({
+  id: '/accept-invite',
+  path: '/accept-invite',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -378,6 +386,12 @@ const AuthenticatedProductVariantsProductVariantsIdRoute =
     path: '/product-variants/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedPriceListsPriceListsEditPricesRoute =
+  AuthenticatedPriceListsPriceListsEditPricesRouteImport.update({
+    id: '/_price-lists/price-lists_/edit-prices',
+    path: '/price-lists/edit-prices',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedPriceListsPriceListsIdRoute =
   AuthenticatedPriceListsPriceListsIdRouteImport.update({
     id: '/_price-lists/price-lists_/$id',
@@ -480,6 +494,12 @@ const AuthenticatedOrdersOrdersIdModifyRoute =
     path: '/orders/$id/modify',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedMarketsMarketsIdMissingPricesRoute =
+  AuthenticatedMarketsMarketsIdMissingPricesRouteImport.update({
+    id: '/_markets/markets_/$id_/missing-prices',
+    path: '/markets/$id/missing-prices',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRoute =
   AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRouteImport.update(
     {
@@ -503,6 +523,7 @@ const AuthenticatedFacetsFacetsFacetIdValuesIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
+  '/accept-invite': typeof AcceptInviteRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -554,6 +575,7 @@ export interface FileRoutesByFullPath {
   '/orders/$id': typeof AuthenticatedOrdersOrdersIdRoute
   '/payment-methods/$id': typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
   '/price-lists/$id': typeof AuthenticatedPriceListsPriceListsIdRoute
+  '/price-lists/edit-prices': typeof AuthenticatedPriceListsPriceListsEditPricesRoute
   '/product-variants/$id': typeof AuthenticatedProductVariantsProductVariantsIdRoute
   '/products/$id': typeof AuthenticatedProductsProductsIdRoute
   '/promotions/$id': typeof AuthenticatedPromotionsPromotionsIdRoute
@@ -566,6 +588,7 @@ export interface FileRoutesByFullPath {
   '/tax-categories/$id': typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   '/tax-rates/$id': typeof AuthenticatedTaxRatesTaxRatesIdRoute
   '/zones/$id': typeof AuthenticatedZonesZonesIdRoute
+  '/markets/$id/missing-prices': typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   '/orders/$id/modify': typeof AuthenticatedOrdersOrdersIdModifyRoute
   '/orders/draft/$id': typeof AuthenticatedOrdersOrdersDraftIdRoute
   '/products/$id/variants': typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -574,6 +597,7 @@ export interface FileRoutesByFullPath {
   '/orders/$aggregateOrderId/seller-orders/$sellerOrderId': typeof AuthenticatedOrdersOrdersAggregateOrderIdSellerOrdersSellerOrderIdRoute
 }
 export interface FileRoutesByTo {
+  '/accept-invite': typeof AcceptInviteRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -626,6 +650,7 @@ export interface FileRoutesByTo {
   '/orders/$id': typeof AuthenticatedOrdersOrdersIdRoute
   '/payment-methods/$id': typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
   '/price-lists/$id': typeof AuthenticatedPriceListsPriceListsIdRoute
+  '/price-lists/edit-prices': typeof AuthenticatedPriceListsPriceListsEditPricesRoute
   '/product-variants/$id': typeof AuthenticatedProductVariantsProductVariantsIdRoute
   '/products/$id': typeof AuthenticatedProductsProductsIdRoute
   '/promotions/$id': typeof AuthenticatedPromotionsPromotionsIdRoute
@@ -638,6 +663,7 @@ export interface FileRoutesByTo {
   '/tax-categories/$id': typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   '/tax-rates/$id': typeof AuthenticatedTaxRatesTaxRatesIdRoute
   '/zones/$id': typeof AuthenticatedZonesZonesIdRoute
+  '/markets/$id/missing-prices': typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   '/orders/$id/modify': typeof AuthenticatedOrdersOrdersIdModifyRoute
   '/orders/draft/$id': typeof AuthenticatedOrdersOrdersDraftIdRoute
   '/products/$id/variants': typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -648,6 +674,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/accept-invite': typeof AcceptInviteRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
@@ -700,6 +727,7 @@ export interface FileRoutesById {
   '/_authenticated/_orders/orders_/$id': typeof AuthenticatedOrdersOrdersIdRoute
   '/_authenticated/_payment-methods/payment-methods_/$id': typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
   '/_authenticated/_price-lists/price-lists_/$id': typeof AuthenticatedPriceListsPriceListsIdRoute
+  '/_authenticated/_price-lists/price-lists_/edit-prices': typeof AuthenticatedPriceListsPriceListsEditPricesRoute
   '/_authenticated/_product-variants/product-variants_/$id': typeof AuthenticatedProductVariantsProductVariantsIdRoute
   '/_authenticated/_products/products_/$id': typeof AuthenticatedProductsProductsIdRoute
   '/_authenticated/_promotions/promotions_/$id': typeof AuthenticatedPromotionsPromotionsIdRoute
@@ -712,6 +740,7 @@ export interface FileRoutesById {
   '/_authenticated/_tax-categories/tax-categories_/$id': typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   '/_authenticated/_tax-rates/tax-rates_/$id': typeof AuthenticatedTaxRatesTaxRatesIdRoute
   '/_authenticated/_zones/zones_/$id': typeof AuthenticatedZonesZonesIdRoute
+  '/_authenticated/_markets/markets_/$id_/missing-prices': typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   '/_authenticated/_orders/orders_/$id_/modify': typeof AuthenticatedOrdersOrdersIdModifyRoute
   '/_authenticated/_orders/orders_/draft/$id': typeof AuthenticatedOrdersOrdersDraftIdRoute
   '/_authenticated/_products/products_/$id_/variants': typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -723,6 +752,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/accept-invite'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
@@ -774,6 +804,7 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/payment-methods/$id'
     | '/price-lists/$id'
+    | '/price-lists/edit-prices'
     | '/product-variants/$id'
     | '/products/$id'
     | '/promotions/$id'
@@ -786,6 +817,7 @@ export interface FileRouteTypes {
     | '/tax-categories/$id'
     | '/tax-rates/$id'
     | '/zones/$id'
+    | '/markets/$id/missing-prices'
     | '/orders/$id/modify'
     | '/orders/draft/$id'
     | '/products/$id/variants'
@@ -794,6 +826,7 @@ export interface FileRouteTypes {
     | '/orders/$aggregateOrderId/seller-orders/$sellerOrderId'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/accept-invite'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
@@ -846,6 +879,7 @@ export interface FileRouteTypes {
     | '/orders/$id'
     | '/payment-methods/$id'
     | '/price-lists/$id'
+    | '/price-lists/edit-prices'
     | '/product-variants/$id'
     | '/products/$id'
     | '/promotions/$id'
@@ -858,6 +892,7 @@ export interface FileRouteTypes {
     | '/tax-categories/$id'
     | '/tax-rates/$id'
     | '/zones/$id'
+    | '/markets/$id/missing-prices'
     | '/orders/$id/modify'
     | '/orders/draft/$id'
     | '/products/$id/variants'
@@ -867,6 +902,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_authenticated'
+    | '/accept-invite'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
@@ -919,6 +955,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_orders/orders_/$id'
     | '/_authenticated/_payment-methods/payment-methods_/$id'
     | '/_authenticated/_price-lists/price-lists_/$id'
+    | '/_authenticated/_price-lists/price-lists_/edit-prices'
     | '/_authenticated/_product-variants/product-variants_/$id'
     | '/_authenticated/_products/products_/$id'
     | '/_authenticated/_promotions/promotions_/$id'
@@ -931,6 +968,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_tax-categories/tax-categories_/$id'
     | '/_authenticated/_tax-rates/tax-rates_/$id'
     | '/_authenticated/_zones/zones_/$id'
+    | '/_authenticated/_markets/markets_/$id_/missing-prices'
     | '/_authenticated/_orders/orders_/$id_/modify'
     | '/_authenticated/_orders/orders_/draft/$id'
     | '/_authenticated/_products/products_/$id_/variants'
@@ -941,6 +979,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  AcceptInviteRoute: typeof AcceptInviteRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
@@ -967,6 +1006,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/accept-invite': {
+      id: '/accept-invite'
+      path: '/accept-invite'
+      fullPath: '/accept-invite'
+      preLoaderRoute: typeof AcceptInviteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -1305,6 +1351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProductVariantsProductVariantsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_price-lists/price-lists_/edit-prices': {
+      id: '/_authenticated/_price-lists/price-lists_/edit-prices'
+      path: '/price-lists/edit-prices'
+      fullPath: '/price-lists/edit-prices'
+      preLoaderRoute: typeof AuthenticatedPriceListsPriceListsEditPricesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_price-lists/price-lists_/$id': {
       id: '/_authenticated/_price-lists/price-lists_/$id'
       path: '/price-lists/$id'
@@ -1424,6 +1477,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrdersOrdersIdModifyRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_markets/markets_/$id_/missing-prices': {
+      id: '/_authenticated/_markets/markets_/$id_/missing-prices'
+      path: '/markets/$id/missing-prices'
+      fullPath: '/markets/$id/missing-prices'
+      preLoaderRoute: typeof AuthenticatedMarketsMarketsIdMissingPricesRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_orders/orders_/$aggregateOrderId_/seller-orders/$sellerOrderId': {
       id: '/_authenticated/_orders/orders_/$aggregateOrderId_/seller-orders/$sellerOrderId'
       path: '/orders/$aggregateOrderId/seller-orders/$sellerOrderId'
@@ -1498,6 +1558,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedOrdersOrdersIdRoute: typeof AuthenticatedOrdersOrdersIdRoute
   AuthenticatedPaymentMethodsPaymentMethodsIdRoute: typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
   AuthenticatedPriceListsPriceListsIdRoute: typeof AuthenticatedPriceListsPriceListsIdRoute
+  AuthenticatedPriceListsPriceListsEditPricesRoute: typeof AuthenticatedPriceListsPriceListsEditPricesRoute
   AuthenticatedProductVariantsProductVariantsIdRoute: typeof AuthenticatedProductVariantsProductVariantsIdRoute
   AuthenticatedProductsProductsIdRoute: typeof AuthenticatedProductsProductsIdRoute
   AuthenticatedPromotionsPromotionsIdRoute: typeof AuthenticatedPromotionsPromotionsIdRoute
@@ -1510,6 +1571,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedTaxCategoriesTaxCategoriesIdRoute: typeof AuthenticatedTaxCategoriesTaxCategoriesIdRoute
   AuthenticatedTaxRatesTaxRatesIdRoute: typeof AuthenticatedTaxRatesTaxRatesIdRoute
   AuthenticatedZonesZonesIdRoute: typeof AuthenticatedZonesZonesIdRoute
+  AuthenticatedMarketsMarketsIdMissingPricesRoute: typeof AuthenticatedMarketsMarketsIdMissingPricesRoute
   AuthenticatedOrdersOrdersIdModifyRoute: typeof AuthenticatedOrdersOrdersIdModifyRoute
   AuthenticatedOrdersOrdersDraftIdRoute: typeof AuthenticatedOrdersOrdersDraftIdRoute
   AuthenticatedProductsProductsIdVariantsRoute: typeof AuthenticatedProductsProductsIdVariantsRoute
@@ -1593,6 +1655,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedPaymentMethodsPaymentMethodsIdRoute,
   AuthenticatedPriceListsPriceListsIdRoute:
     AuthenticatedPriceListsPriceListsIdRoute,
+  AuthenticatedPriceListsPriceListsEditPricesRoute:
+    AuthenticatedPriceListsPriceListsEditPricesRoute,
   AuthenticatedProductVariantsProductVariantsIdRoute:
     AuthenticatedProductVariantsProductVariantsIdRoute,
   AuthenticatedProductsProductsIdRoute: AuthenticatedProductsProductsIdRoute,
@@ -1611,6 +1675,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedTaxCategoriesTaxCategoriesIdRoute,
   AuthenticatedTaxRatesTaxRatesIdRoute: AuthenticatedTaxRatesTaxRatesIdRoute,
   AuthenticatedZonesZonesIdRoute: AuthenticatedZonesZonesIdRoute,
+  AuthenticatedMarketsMarketsIdMissingPricesRoute:
+    AuthenticatedMarketsMarketsIdMissingPricesRoute,
   AuthenticatedOrdersOrdersIdModifyRoute:
     AuthenticatedOrdersOrdersIdModifyRoute,
   AuthenticatedOrdersOrdersDraftIdRoute: AuthenticatedOrdersOrdersDraftIdRoute,
@@ -1630,6 +1696,7 @@ const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  AcceptInviteRoute: AcceptInviteRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,

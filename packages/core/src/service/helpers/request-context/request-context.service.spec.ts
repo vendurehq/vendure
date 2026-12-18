@@ -1184,12 +1184,26 @@ describe('RequestContextService', () => {
         it('gives an admin without global permissions no Store without a header, with several Stores', async () => {
             const { service } = createService(fullMirror(), 2);
             const store1Admin = session({
-                storePermissions: [{ storeId: '1', permissions: [Permission.ReadOrder] }],
+                storePermissions: [
+                    { storeId: '1', permissions: [Permission.Authenticated, Permission.ReadOrder] },
+                ],
             });
             const ctx = await service.fromRequest(request(), adminInfo, [Permission.ReadOrder], store1Admin);
             expect(ctx.isGlobal).toBe(false);
             expect(ctx.store).toBeUndefined();
             expect(ctx.userHasPermissions([Permission.ReadOrder])).toBe(false);
+            expect(ctx.serialize()._isAuthorized).toBe(false);
+
+            const authCtx = await service.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.Authenticated],
+                store1Admin,
+            );
+            expect(authCtx.isGlobal).toBe(false);
+            expect(authCtx.store).toBeUndefined();
+            expect(authCtx.userHasPermissions([Permission.Authenticated])).toBe(true);
+            expect(authCtx.serialize()._isAuthorized).toBe(true);
         });
 
         it('gives a Store 1 admin isGlobal: false even with no header or the token of its SalesChannel', async () => {
@@ -1359,8 +1373,50 @@ describe('RequestContextService', () => {
 
         it('needs the Seller header for an admin with several Seller assignments', async () => {
             const { service } = createService(fullMirror(), 2);
-            const without = await service.fromRequest(request(), adminInfo, [], sellerAdmin('7', '8'));
+            const multiSeller = session({
+                sellerPermissions: ['7', '8'].map(sellerId => ({
+                    sellerId,
+                    permissions: [Permission.Authenticated, Permission.ReadCatalog],
+                })),
+            });
+            const without = await service.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.ReadCatalog],
+                multiSeller,
+            );
             expect(without.isSellerContext).toBe(false);
+            expect(without.serialize()._isAuthorized).toBe(false);
+            const authWithout = await service.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.Authenticated],
+                multiSeller,
+            );
+            expect(authWithout.isSellerContext).toBe(false);
+            expect(authWithout.store).toBeUndefined();
+            expect(authWithout.serialize()._isAuthorized).toBe(true);
+            // Also in a single-Store installation: a multi-Seller admin without Store/global roles
+            // does not inherit the single Store, so Authenticated succeeds headerless while
+            // domain permissions remain denied.
+            const { service: singleStoreService } = createService(fullMirror(), 1);
+            const singleStoreMultiSeller = await singleStoreService.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.Authenticated],
+                multiSeller,
+            );
+            expect(singleStoreMultiSeller.isSellerContext).toBe(false);
+            expect(singleStoreMultiSeller.isGlobal).toBe(false);
+            expect(singleStoreMultiSeller.store).toBeUndefined();
+            expect(singleStoreMultiSeller.serialize()._isAuthorized).toBe(true);
+            const singleStoreMultiSellerDenied = await singleStoreService.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.ReadCatalog],
+                multiSeller,
+            );
+            expect(singleStoreMultiSellerDenied.serialize()._isAuthorized).toBe(false);
             const ctx = await service.fromRequest(
                 request({ vsl: '8' }),
                 adminInfo,

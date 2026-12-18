@@ -6,7 +6,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PlusIcon } from 'lucide-react';
 import { expect } from 'storybook/test';
 
-import { DemoRouterProvider } from '../../../../.storybook/providers.js';
+import { countriesSampleData } from '../../../../.storybook/fixtures/countries.js';
+import { DemoRouterProvider, useSampleData } from '../../../../.storybook/providers.js';
 
 // Sample GraphQL query for countries
 const countryItemFragment = graphql(`
@@ -44,7 +45,16 @@ const deleteCountryDocument = graphql(`
 `);
 
 function ListPageStoryWrapper(props: Omit<ListPageProps<typeof countriesListQuery, any, any, any>, 'route'>) {
-    return <DemoRouterProvider component={route => <ListPage {...props} route={() => route} />} />;
+    const markSampleVariables = useSampleData();
+    const sampleProps = markSampleVariables && {
+        transformVariables: markSampleVariables,
+        deleteMutation: undefined,
+    };
+    return (
+        <DemoRouterProvider
+            component={route => <ListPage {...props} {...sampleProps} route={() => route} />}
+        />
+    );
 }
 
 const meta = {
@@ -52,6 +62,16 @@ const meta = {
     component: ListPageStoryWrapper,
     parameters: {
         layout: 'fullscreen',
+        // Shown when neither VITE_ADMIN_API_HOST nor VITE_ADMIN_API_PORT is set
+        sampleData: countriesSampleData,
+        docs: {
+            description: {
+                component:
+                    'When `VITE_ADMIN_API_HOST` or `VITE_ADMIN_API_PORT` is set as Storybook starts or builds, ' +
+                    'these examples list the countries of that Vendure server. Otherwise they show a small, ' +
+                    'read-only set of sample countries.',
+            },
+        },
     },
     tags: ['autodocs'],
     argTypes: {
@@ -87,7 +107,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Basic example of a ListPage showing countries from the demo API.
+ * Basic example of a ListPage showing countries.
  * This demonstrates the minimal configuration needed to render a list.
  */
 export const BasicList: Story = {

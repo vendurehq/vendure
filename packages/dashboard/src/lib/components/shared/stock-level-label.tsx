@@ -18,7 +18,9 @@ export function StockLevelLabel({ stockLevels }: Readonly<{ stockLevels: StockLe
     return (
         <Tooltip>
             <TooltipTrigger render={<span className="tabular-nums" />}>
-                {totalOnHand} <span className="text-muted-foreground">/ {totalAllocated}</span>
+                <bdi dir="ltr">
+                    {totalOnHand} <span className="text-muted-foreground">/ {totalAllocated}</span>
+                </bdi>
             </TooltipTrigger>
             <TooltipContent>
                 {`${t`Stock on hand`}: ${totalOnHand}, ${t`Stock allocated`}: ${totalAllocated}`}

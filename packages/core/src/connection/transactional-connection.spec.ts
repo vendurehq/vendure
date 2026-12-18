@@ -88,8 +88,9 @@ describe('TransactionalConnection', () => {
         });
     });
 
-    describe('lockRow', () => {
-        /** The lock mode lockRow() asks for on the given database, or undefined if it takes none. */
+    // lockRows() locks as lockRow() does, so both run the same cases.
+    describe.each(['lockRow', 'lockRows'] as const)('%s', method => {
+        /** The lock mode the method asks for on the given database, or undefined if it takes none. */
         async function lockModeOn(
             type: string,
             options?: { requireReadCommitted?: boolean },
@@ -104,7 +105,9 @@ describe('TransactionalConnection', () => {
                     return queryBuilder;
                 },
                 where: () => queryBuilder,
-                getOne: async () => undefined,
+                orderBy: () => queryBuilder,
+                getOne: () => Promise.resolve(undefined),
+                getMany: () => Promise.resolve([]),
             };
             const manager = {
                 queryRunner: {
@@ -129,7 +132,11 @@ describe('TransactionalConnection', () => {
             );
             const txCtx = RequestContext.empty();
             (txCtx as any)[TRANSACTION_MANAGER_KEY] = manager;
-            await lockingConnection.lockRow(txCtx, TestNode, 1, options);
+            if (method === 'lockRow') {
+                await lockingConnection.lockRow(txCtx, TestNode, 1, options);
+            } else {
+                await lockingConnection.lockRows(txCtx, TestNode, [{ id: 1 }], options);
+            }
             return lockMode;
         }
 
@@ -180,6 +187,28 @@ describe('TransactionalConnection', () => {
                     'READ COMMITTED',
                 ),
             ).toBe('pessimistic_write');
+        });
+    });
+
+    describe('lockRows', () => {
+        it('returns the rows which match any of the conditions, in id order', async () => {
+            const repository = dataSource.getRepository(TestNode);
+            const [a, , c] = await repository.save([
+                { storeId: 31, parent: null },
+                { storeId: 32, parent: null },
+                { storeId: 33, parent: null },
+            ]);
+
+            const rows = await connection.lockRows(ctx, TestNode, [{ storeId: 33 }, { storeId: 31 }]);
+
+            expect(rows.map(row => row.id)).toEqual([a.id, c.id]);
+        });
+
+        it('returns no rows for an empty list of conditions', async () => {
+            executedQueries = [];
+
+            expect(await connection.lockRows(ctx, TestNode, [])).toEqual([]);
+            expect(executedQueries).toEqual([]);
         });
     });
 });

@@ -1,6 +1,7 @@
 import { ColumnDefWithMetaDependencies } from '@/vdb/components/shared/paginated-list-data-table.js';
-import { api } from '@/vdb/graphql/api.js';
+import type { api } from '@/vdb/graphql/api.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { getScopeKey } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
@@ -43,10 +44,11 @@ interface PurchasableSearchResult {
 }
 
 async function fetchPurchasableVariantIds(
+    scopedApi: typeof api,
     purchasable: boolean,
     term: string,
 ): Promise<PurchasableSearchResult> {
-    const result = await api.query(searchPurchasableVariantIdsDocument, {
+    const result = await scopedApi.query(searchPurchasableVariantIdsDocument, {
         input: {
             groupByProduct: false,
             purchasable,
@@ -68,10 +70,12 @@ async function fetchPurchasableVariantIds(
  * Provides the Purchasable faceted filter for the Product Variants list page.
  * Shown only in Store scopes with a resolved Market (where `SearchInput.purchasable` has price
  * rows); hidden and stripped in Global, Seller (with or without Store), and Market-less scopes.
+ * The scope is the page's: the Store which the list's "Sold in" picker sets.
  */
 export function usePurchasableVariantFilter(pageId: string, searchTerm = '') {
     const { t } = useLingui();
     const { scope, store, market, isLoading: isScopeLoading } = useScope();
+    const scopedApi = useScopedApi();
     const { settings, setTableSettings } = useUserSettings();
     const queryClient = useQueryClient();
     const navigate = useNavigate();
@@ -142,7 +146,7 @@ export function usePurchasableVariantFilter(pageId: string, searchTerm = '') {
         refetch,
     } = useQuery({
         queryKey: [PURCHASABLE_VARIANT_IDS_QUERY_KEY, scopeKey, purchasableSelection, normalizedTerm],
-        queryFn: () => fetchPurchasableVariantIds(purchasableSelection as boolean, normalizedTerm),
+        queryFn: () => fetchPurchasableVariantIds(scopedApi, purchasableSelection as boolean, normalizedTerm),
         enabled: isSearchActive,
         placeholderData: undefined,
         retry: (failureCount, err) => !isNoSearchPluginError(err) && failureCount < 1,

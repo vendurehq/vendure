@@ -1,6 +1,7 @@
 import { Args, Query, Resolver } from '@nestjs/graphql';
 import { Permission, QuerySlugForEntityArgs } from '@vendure/common/lib/generated-types';
 
+import { ForbiddenError } from '../../../common/error/errors';
 import { EntitySlugService } from '../../../service/helpers/entity-slug.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
@@ -13,6 +14,9 @@ export class SlugResolver {
     @Query()
     @Allow(Permission.Authenticated)
     async slugForEntity(@Ctx() ctx: RequestContext, @Args() args: QuerySlugForEntityArgs): Promise<string> {
+        if (ctx.isUnscoped) {
+            throw new ForbiddenError();
+        }
         return this.entitySlugService.generateSlugFromInput(ctx, args.input);
     }
 }

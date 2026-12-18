@@ -17,18 +17,22 @@ import {
     Order,
     PaymentMethod,
     PluginCommonModule,
+    PriceListEntry,
     RequestContext,
     SalesChannel,
     StockLocation,
     Session,
+    StoreService,
     TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
+import { writeBaseLists } from '@vendure/core/dist/service/helpers/price-list/base-price-lists';
 import {
     createMarket,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+    SimpleGraphQLClient,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -52,6 +56,7 @@ import {
     createSellerDocument,
     setListingStatusDocument,
 } from './utils/marketplace-fixture';
+import { findBaseList, insertPriceListEntries } from './utils/price-list-test-data';
 import { sellerScope, storeScope } from './utils/role-scope';
 import { updateStoreDocument } from './utils/store-catalog-listing';
 
@@ -85,6 +90,16 @@ const probeSchema = gql`
     adminApiExtensions: { schema: probeSchema, resolvers: [ActiveMarketResolver] },
 })
 class ActiveMarketProbePlugin {}
+
+function createMarketTestEnvironment() {
+    return createTestEnvironment(mergeConfig(testConfig(), { plugins: [ActiveMarketProbePlugin] }));
+}
+
+const marketTestData = {
+    initialData,
+    productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+    customerCount: 1,
+};
 
 const activeMarketDocument = gql`
     query ActiveMarketProbe {
@@ -137,6 +152,16 @@ const marketsDocument = graphql(
     `,
     [marketFragment],
 );
+
+const marketCurrencyCodesDocument = graphql(`
+    query MarketCurrencyCodes {
+        marketCurrencyCodes
+    }
+`);
+
+async function marketCurrencyCodes(client: SimpleGraphQLClient) {
+    return (await client.query(marketCurrencyCodesDocument)).marketCurrencyCodes;
+}
 
 // The fields of a Market which a Seller context reads, as the Dashboard's price list page does
 const sellerMarketsDocument = graphql(`
@@ -191,13 +216,6 @@ const getStoreDocument = graphql(`
         store(id: $id) {
             id
             code
-            defaultMarket {
-                id
-                code
-            }
-            defaultSalesChannel {
-                id
-            }
         }
     }
 `);
@@ -208,10 +226,22 @@ const storesDocument = graphql(`
             items {
                 id
                 code
+                defaultMarket {
+                    id
+                }
+                defaultSalesChannel {
+                    id
+                }
             }
         }
     }
 `);
+
+async function getInitialStore(client: SimpleGraphQLClient) {
+    const { stores } = await client.query(storesDocument);
+    expect(stores.items).toHaveLength(1);
+    return stores.items[0];
+}
 
 const deleteStoreDocument = graphql(`
     mutation MarketDeleteStore($id: ID!) {
@@ -394,9 +424,7 @@ const addItemToDraftOrderDocument = gql`
  * need one, unless a test names a Store with a SalesChannel token.
  */
 describe('Markets', () => {
-    const { server, adminClient, shopClient } = createTestEnvironment(
-        mergeConfig(testConfig(), { plugins: [ActiveMarketProbePlugin] }),
-    );
+    const { server, adminClient, shopClient } = createMarketTestEnvironment();
     const storeAdmin = { emailAddress: 'market-admin@test.com', password: 'test-password' };
 
     let countryIds: Record<string, string>;
@@ -407,22 +435,17 @@ describe('Markets', () => {
     let atMarketId: string;
 
     beforeAll(async () => {
-        await server.init({
-            initialData,
-            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
-            customerCount: 1,
-        });
+        await server.init(marketTestData);
         await adminClient.asSuperAdmin();
         // With several Stores, a Shop API request names its SalesChannel: the default one, unless a
         // test names another. The Admin API requests stay in a global context.
         shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { countries } = await adminClient.query(getCountryListDocument, {});
         countryIds = Object.fromEntries(countries.items.map(c => [c.code, c.id]));
-        const { stores } = await adminClient.query(storesDocument);
-        defaultStoreId = stores.items.find(store => store.code === 'default-store')!.id;
-        const { store: defaultStore } = await adminClient.query(getStoreDocument, { id: defaultStoreId });
-        defaultMarketId = defaultStore!.defaultMarket.id;
-        defaultSalesChannelId = defaultStore!.defaultSalesChannel.id;
+        const defaultStore = await getInitialStore(adminClient);
+        defaultStoreId = defaultStore.id;
+        defaultMarketId = defaultStore.defaultMarket.id;
+        defaultSalesChannelId = defaultStore.defaultSalesChannel.id;
         euStore = await createStore(adminClient, {
             code: 'eu-store',
             currencyCode: CurrencyCode.EUR,
@@ -438,6 +461,18 @@ describe('Markets', () => {
     afterEach(() => {
         shopClient.setMarketCode(null);
         adminClient.setMarketCode(null);
+    });
+
+    it('limits global currency codes to the Stores still covered by the administrator', async () => {
+        const coverage = vi.spyOn(server.app.get(StoreService), 'getCoveredStoreIds');
+        try {
+            coverage.mockResolvedValueOnce([euStore.storeId.replace(/^T_/, '')]);
+            expect(await marketCurrencyCodes(adminClient)).toEqual([CurrencyCode.EUR]);
+            coverage.mockResolvedValueOnce([]);
+            expect(await marketCurrencyCodes(adminClient)).toEqual([]);
+        } finally {
+            coverage.mockRestore();
+        }
     });
 
     describe("a Store's default Market", () => {
@@ -761,7 +796,7 @@ describe('Markets', () => {
     });
 
     describe('permissions', () => {
-        it('needs a Market or Settings permission', async () => {
+        beforeAll(async () => {
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'no-markets', description: 'No Markets', permissions: [Permission.ReadOrder] },
             });
@@ -771,20 +806,41 @@ describe('Markets', () => {
                     firstName: 'No',
                     lastName: 'Markets',
                     password: 'test-password',
-                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(euStore.storeId) }],
+                    roleAssignments: [
+                        { roleId: createRole.id, scope: storeScope(euStore.storeId) },
+                        { roleId: createRole.id, scope: storeScope(defaultStoreId) },
+                    ],
                 },
             });
             await adminClient.asUserWithCredentials('no-markets@test.com', 'test-password');
+        });
+
+        afterAll(async () => {
+            adminClient.setStoreHeader(undefined);
+            adminClient.setSalesChannelToken(null);
+            await adminClient.asSuperAdmin();
+        });
+
+        it('needs a Market or Settings permission', async () => {
             adminClient.setSalesChannelToken(euStore.token);
-            try {
-                await expectRejects(
-                    () => adminClient.query(marketsDocument, {}),
-                    'You are not currently authorized to perform this action',
-                );
-            } finally {
-                adminClient.setSalesChannelToken(null);
-                await adminClient.asSuperAdmin();
-            }
+            await expectRejects(
+                () => adminClient.query(marketsDocument, {}),
+                'You are not currently authorized to perform this action',
+            );
+        });
+
+        it('reads currency codes for the selected Store without combining Store assignments', async () => {
+            adminClient.setSalesChannelToken(euStore.token);
+            expect(await marketCurrencyCodes(adminClient)).toEqual([CurrencyCode.EUR]);
+            adminClient.setSalesChannelToken(null);
+            await expectRejects(
+                () => marketCurrencyCodes(adminClient),
+                'You are not currently authorized to perform this action',
+            );
+            adminClient.setStoreHeader(euStore.storeId);
+            expect(await marketCurrencyCodes(adminClient)).toEqual([CurrencyCode.EUR]);
+            adminClient.setStoreHeader(defaultStoreId);
+            expect(await marketCurrencyCodes(adminClient)).toEqual([CurrencyCode.USD]);
         });
     });
 
@@ -946,6 +1002,17 @@ describe('Markets', () => {
                 storeId: sellerStore.storeId,
             });
             expect(inSellerStore.items.map(m => m.id)).toEqual([sellerStore.defaultMarketId]);
+        });
+
+        it('offers no Store or global currencies in an implicit or explicit Seller context', async () => {
+            await adminClient.asUserWithCredentials(priceListAdmin.emailAddress, priceListAdmin.password);
+            expect(await marketCurrencyCodes(adminClient)).toEqual([]);
+
+            await adminClient.asSuperAdmin();
+            adminClient.setSellerHeader(sellerId);
+            expect(await marketCurrencyCodes(adminClient)).toEqual([]);
+            adminClient.setStoreHeader(euStore.storeId);
+            expect(await marketCurrencyCodes(adminClient)).toEqual([]);
         });
 
         it("refuses a Seller's admin the Markets of another Seller, or of a Store", async () => {
@@ -1723,7 +1790,7 @@ describe('Markets', () => {
                 new PaymentMethod({
                     code: 'eur-only-pm',
                     enabled: true,
-                    handler: { code: 'dummy-payment-handler', arguments: [] },
+                    handler: { code: 'dummy-payment-handler', args: [] },
                     ownerStoreId: rawStoreId,
                     markets: [eurMarket],
                 }),
@@ -1776,5 +1843,95 @@ describe('Markets', () => {
             const { market } = await adminClient.query(marketDocument, { id: atMarketId });
             expect(market).toBeNull();
         });
+    });
+});
+
+describe('marketCurrencyCodes', () => {
+    const { server, adminClient } = createMarketTestEnvironment();
+
+    beforeAll(async () => {
+        await server.init(marketTestData);
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    it('requires an authenticated administrator', async () => {
+        await expectRejects(
+            () => marketCurrencyCodes(adminClient),
+            'You are not currently authorized to perform this action',
+        );
+    });
+
+    it('includes non-default Markets in a single Store and ignores retained and migrated base prices', async () => {
+        await adminClient.asSuperAdmin();
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const store = await getInitialStore(adminClient);
+        const storeId = store.id.replace(/^T_/, '');
+        const ch = await createMarket(adminClient, { code: 'ch', currencyCode: CurrencyCode.CHF });
+        // The extra list is how the v3 migration preserves a price in a currency with no Market.
+        await writeBaseLists(
+            connection.manager,
+            [storeId],
+            [{ storeId, storeCode: store.code, currencyCode: CurrencyCode.JPY, pricesIncludeTax: false }],
+        );
+        const chf = await findBaseList(connection, storeId, CurrencyCode.CHF);
+        const jpy = await findBaseList(connection, storeId, CurrencyCode.JPY);
+        await insertPriceListEntries(connection, [
+            { priceListId: chf.id, variantId: 1, price: 2500 },
+            { priceListId: jpy.id, variantId: 1, price: 3600 },
+        ]);
+        expect(await marketCurrencyCodes(adminClient)).toEqual([CurrencyCode.CHF, CurrencyCode.USD]);
+
+        const { deleteMarket } = await adminClient.query(deleteMarketDocument, { id: ch.id });
+        expect(deleteMarket.result).toBe(DeletionResult.DELETED);
+        expect(await marketCurrencyCodes(adminClient)).toEqual([CurrencyCode.USD]);
+        const entries = await connection.getRepository(PriceListEntry).find({
+            where: [{ priceListId: chf.id }, { priceListId: jpy.id }],
+            relations: { priceList: true },
+            order: { price: 'ASC' },
+        });
+        expect(entries.map(e => [e.priceList.currencyCode, e.priceList.isBase, e.price])).toEqual([
+            [CurrencyCode.CHF, true, 2500],
+            [CurrencyCode.JPY, true, 3600],
+        ]);
+    });
+
+    it('reads distinct currencies across Stores in one Market query, beyond the first 100 Markets', async () => {
+        await adminClient.asSuperAdmin();
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const { storeId } = await createStore(adminClient, {
+            code: 'large-store',
+            currencyCode: CurrencyCode.EUR,
+        });
+        const rawStoreId = storeId.replace(/^T_/, '');
+        await connection.getRepository(Market).insert(
+            Array.from({ length: 100 }, (_, i) => ({
+                storeId: rawStoreId,
+                code: `eur-${i}`,
+                currencyCode: CurrencyCode.EUR,
+                defaultLanguageCode: LanguageCode.en,
+                pricesIncludeTax: false,
+            })),
+        );
+        const usd = await createMarket(adminClient, { storeId, code: 'us', currencyCode: CurrencyCode.USD });
+        await createMarket(adminClient, { storeId, code: 'gb', currencyCode: CurrencyCode.GBP });
+        const allCurrencies = [CurrencyCode.EUR, CurrencyCode.GBP, CurrencyCode.USD];
+        const logQuery = vi.spyOn(connection.logger, 'logQuery');
+        try {
+            expect(await marketCurrencyCodes(adminClient)).toEqual(allCurrencies);
+            const marketQueries = logQuery.mock.calls.filter(([sql]) => /FROM ["`]?market["`]?\s/i.test(sql));
+            expect(marketQueries).toHaveLength(1);
+            expect(marketQueries[0][0]).toMatch(/SELECT DISTINCT .*currencyCode/i);
+        } finally {
+            logQuery.mockRestore();
+        }
+
+        const { deleteMarket } = await adminClient.query(deleteMarketDocument, { id: usd.id });
+        expect(deleteMarket.result).toBe(DeletionResult.DELETED);
+        expect(await marketCurrencyCodes(adminClient)).toEqual(allCurrencies);
+        adminClient.setStoreHeader(storeId);
+        expect(await marketCurrencyCodes(adminClient)).toEqual([CurrencyCode.EUR, CurrencyCode.GBP]);
     });
 });

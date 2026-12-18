@@ -81,7 +81,7 @@ export function TableEditIcons({ editor, disabled }: Readonly<TableEditIconsProp
                             <DropdownMenuItem
                                 onClick={() => editor.chain().focus().deleteColumn().run()}
                                 disabled={!editor.can().deleteColumn()}
-                                className="text-destructive focus:text-destructive"
+                                variant="destructive"
                             >
                                 <Trans>Delete column</Trans>
                             </DropdownMenuItem>
@@ -134,7 +134,7 @@ export function TableEditIcons({ editor, disabled }: Readonly<TableEditIconsProp
                             <DropdownMenuItem
                                 onClick={() => editor.chain().focus().deleteRow().run()}
                                 disabled={!editor.can().deleteRow()}
-                                className="text-destructive focus:text-destructive"
+                                variant="destructive"
                             >
                                 <Trans>Delete row</Trans>
                             </DropdownMenuItem>

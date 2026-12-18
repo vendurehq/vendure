@@ -195,6 +195,9 @@ export interface UploadWithProgressOptions {
     // Total-request deadline, not an inactivity timeout — opt-in only, since a
     // large but still-progressing upload would otherwise be killed by a default.
     timeoutMs?: number;
+    // Sent with the upload, as the request headers of `query` and `mutate` are, for example to
+    // upload in another scope than the active one
+    headers?: HeadersInit;
 }
 
 // Walks a variables object, pulling out any File values per the GraphQL
@@ -265,7 +268,7 @@ export function parseUploadResponse<T>(
 function uploadWithProgress<T, V extends Variables = Variables>(
     document: RequestDocument | TypedDocumentNode<T, V>,
     variables: V,
-    { onProgress, signal, timeoutMs }: UploadWithProgressOptions = {},
+    { onProgress, signal, timeoutMs, headers }: UploadWithProgressOptions = {},
 ): Promise<UploadWithProgressResult<T>> {
     const documentString = typeof document === 'string' ? document : print(document);
 
@@ -284,7 +287,7 @@ function uploadWithProgress<T, V extends Variables = Variables>(
         if (timeoutMs !== undefined) {
             xhr.timeout = timeoutMs;
         }
-        buildRequestHeaders().forEach((value, key) => xhr.setRequestHeader(key, value));
+        buildRequestHeaders(headers).forEach((value, key) => xhr.setRequestHeader(key, value));
 
         xhr.upload.onprogress = e => {
             if (e.lengthComputable) {

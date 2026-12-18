@@ -5,7 +5,7 @@ import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { chooseLoginScope, getSavedScopes, getScopeCoverage, writeStoredScope } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
 /**
@@ -75,7 +75,9 @@ export interface AdministratorAvatar {
     height: number;
 }
 
-export const CURRENT_ADMINISTRATOR_AVATAR_QUERY_KEY = ['currentUser', 'avatar'] as const;
+/** The query of the signed-in administrator. Removing or invalidating it also covers the avatar. */
+export const CURRENT_USER_QUERY_KEY = ['currentUser'] as const;
+export const CURRENT_ADMINISTRATOR_AVATAR_QUERY_KEY = [...CURRENT_USER_QUERY_KEY, 'avatar'] as const;
 
 const LoginMutation = graphql(`
     mutation Login($username: String!, $password: String!) {
@@ -154,6 +156,18 @@ function hasDashboardAccess(currentUser: ResultOf<typeof CurrentUserQuery> | und
     return coverage.global || coverage.storeIds.length > 0 || coverage.sellerIds.length > 0;
 }
 
+/**
+ * Stores the answer of a signed-out session after the current user was evicted from the cache. The
+ * current user query is still mounted. Without an answer it would fetch again by itself, and while
+ * that request runs it would keep the previous administrator as placeholder data.
+ */
+function setSignedOutUser(queryClient: QueryClient) {
+    queryClient.setQueryData<ResultOf<typeof CurrentUserQuery>>(CURRENT_USER_QUERY_KEY, {
+        me: null,
+        activeAdministrator: null,
+    });
+}
+
 const CurrentAdministratorAvatarQuery = `
     query CurrentAdministratorAvatar {
         activeAdministrator {
@@ -185,7 +199,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         error: currentUserError,
         refetch: refetchCurrentUser,
     } = useQuery({
-        queryKey: ['currentUser'],
+        queryKey: CURRENT_USER_QUERY_KEY,
         // Without the scope headers: a saved scope which the administrator no longer covers would
         // have the server refuse the request.
         queryFn: () => {
@@ -220,7 +234,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         } catch {
             // The session has no access anyway, so the local state is cleared regardless
         }
-        queryClient.removeQueries({ queryKey: ['currentUser'] });
+        queryClient.removeQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+        setSignedOutUser(queryClient);
         setAuthenticationError(noStoreAccessError);
         setStatus('unauthenticated');
         setIsLoginLogoutInProgress(false);
@@ -255,9 +270,10 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                         await queryClient.invalidateQueries();
                         // The refetch above can fail, so check the access again with the reloaded
                         // user. Without access, the Dashboard would wait for the server config forever.
-                        const currentUserState = queryClient.getQueryState<ResultOf<typeof CurrentUserQuery>>(
-                            ['currentUser'],
-                        );
+                        const currentUserState =
+                            queryClient.getQueryState<ResultOf<typeof CurrentUserQuery>>(
+                                CURRENT_USER_QUERY_KEY,
+                            );
                         if (
                             currentUserState?.status === 'success' &&
                             !hasDashboardAccess(currentUserState.data)
@@ -325,6 +341,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
             if (data?.logout.success) {
                 // Clear all cached queries to prevent stale data
                 queryClient.clear();
+                setSignedOutUser(queryClient);
                 resetServerSettings();
                 try {
                     // localStorage can throw (quota exceeded, Safari private
@@ -387,7 +404,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
     const refreshCurrentUser = () => {
         queryClient.invalidateQueries({
-            queryKey: ['currentUser'],
+            queryKey: CURRENT_USER_QUERY_KEY,
         });
     };
 

@@ -156,6 +156,7 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
+import { setDryRunLineGroups } from '../helpers/order-modifier/dry-run-line-groups';
 import { KitComponent, OrderModifier, StrategyLineShortfall } from '../helpers/order-modifier/order-modifier';
 import { CANCELLATION_ORDER_RELATIONS } from '../helpers/order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../helpers/order-pricing/order-price-snapshot';
@@ -2714,6 +2715,14 @@ export class OrderService implements OnApplicationBootstrap {
         }
 
         if (input.dryRun) {
+            // The resolver rolls the transaction back before the groups of the result are resolved
+            const groupRows = result.order.lines.some(line => line.groupId != null)
+                ? await this.connection.getRepository(ctx, OrderLineGroup).find({
+                      where: { orderId: result.order.id },
+                      order: { id: 'ASC' },
+                  })
+                : [];
+            setDryRunLineGroups(result.order, groupRows);
             return result.order;
         }
 

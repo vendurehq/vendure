@@ -35,6 +35,13 @@ type PermissionDefinition {
     scopes: [PermissionScope!]!
 }
 
+"An AuthenticationStrategy configured for the Admin API."
+type AdminAuthenticationStrategy {
+    name: String!
+    "Whether the strategy implements `inviteAdministrator`, so that Administrators can be created without a password."
+    canInviteAdministrators: Boolean!
+}
+
 # Programatically extended by the addGraphQLCustomFields function
 type ServerConfig {
     orderProcess: [OrderProcessState!]!
@@ -43,4 +50,6 @@ type ServerConfig {
     moneyStrategyPrecision: Int!
     "The number of CustomerPools. With one pool, every Store shares one customer base. Since 4.0.0"
     customerPoolCount: Int!
+    "The AuthenticationStrategies configured for the Admin API, in the order of the `adminAuthenticationStrategy` auth option."
+    adminAuthenticationStrategies: [AdminAuthenticationStrategy!]!
 }

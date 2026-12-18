@@ -31,6 +31,7 @@ import { StockLevelService } from '../../../service/services/stock-level.service
 import { StockMovementService } from '../../../service/services/stock-movement.service';
 import { StockReservationService } from '../../../service/services/stock-reservation.service';
 import { ApiType } from '../../common/get-api-type';
+import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { PurchasableArgs, PurchasableBuyerArg } from '../../common/purchasable-buyer-arg';
 import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
@@ -220,6 +221,7 @@ export class ProductVariantAdminEntityResolver {
         private requestContextCache: RequestContextCacheService,
         private stockReservationService: StockReservationService,
         private priceListService: PriceListService,
+        private idArgumentDecoder: IdArgumentDecoder,
     ) {}
 
     @ResolveField()
@@ -227,8 +229,10 @@ export class ProductVariantAdminEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() productVariant: ProductVariant,
         @Args() args: { options?: PriceListEntryListOptions },
+        @Info() info: GraphQLResolveInfo,
     ): Promise<PaginatedList<PriceListEntry>> {
-        return this.priceListService.findEntriesOfVariant(ctx, productVariant.id, args.options ?? undefined);
+        const { options } = this.idArgumentDecoder.decode(info, args);
+        return this.priceListService.findEntriesOfVariant(ctx, productVariant.id, options ?? undefined);
     }
 
     @ResolveField()

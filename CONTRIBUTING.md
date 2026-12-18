@@ -445,6 +445,23 @@ e2e tests use the `@vendure/testing` package. For details of how the setup works
 
 When **debugging e2e tests**, set an environment variable `E2E_DEBUG=true` which will increase the global Jest timeout and allow you to step through the e2e tests without the tests automatically failing due to timeout.
 
+#### Tests in CI
+
+A push to `master`, `minor` or `major`, a manual run, and a pull request to `master` or `minor` run the full tests of the projects that a change affects, as `nx affected` reports them. This includes the projects that depend on a changed project. A change to a workflow or a composite action runs all projects. These runs use Node 22 and 24 and every database.
+
+A pull request to `major` runs focused tests instead. Each one is a single job on Node 22, with no matrix. `.github/workflows/scripts/plan-tests.js` selects them from the full diff between the base and the head of the pull request:
+
+- Build and unit tests: the projects that the changed product files affect, with the projects that depend on them. A changed unit spec or e2e file adds only the unit tests of its own package. The files in `.github`, `docs/` and the Markdown files at the root select nothing, except the local actions that the test jobs run (`TEST_ACTIONS` in `plan-tests.js`: `setup` and `restore-nx-cache`). A change to them runs both smoke specs. The `detect changes` job tests the workflow scripts.
+- e2e tests on sqljs: a changed e2e spec runs that spec. Another change in a package with an e2e target runs the whole target of that package, except core, which has more than 250 e2e specs. `CORE_AREAS` in `plan-tests.js` lists the core areas that have an e2e spec with the same name. A change to the service, the entity folder or the Admin API resolver of such an area runs its spec, for example `src/service/services/order.service.ts` runs `e2e/order.e2e-spec.ts`. Another change to core, `@vendure/common`, `@vendure/testing`, `tools/e2e`, `package.json` or `bun.lock` runs one smoke spec, `packages/core/e2e/shop-order.e2e-spec.ts`.
+- Dashboard Playwright: a changed spec runs that spec. `DASHBOARD_AREAS` maps the route folders in `src/app/routes/_authenticated/` to the specs of their pages, for example `_orders` to `e2e/tests/sales/orders.spec.ts`. Another change to the Dashboard app, its other e2e files, `package.json` or `bun.lock` runs `packages/dashboard/e2e/tests/auth/login.spec.ts`. A change to `packages/dashboard/plugin` runs the Dashboard e2e target, which tests the plugin.
+- A smoke spec runs only when the change selects no other spec of its project. A deleted spec runs nothing. A renamed file counts as deleted and added. A file outside these rules selects no e2e test.
+
+The job summary of `detect changes` lists the selected tests, the e2e suites that the pull request does not run in full, and the changed files that select no e2e test. To see the same plan before you push, run `node .github/workflows/scripts/plan-tests.js explain [base]` (the default base is `origin/major`). It runs no tests.
+
+A pull request to `major` does not run the other databases, Node 24, the full e2e suites, the Dashboard Playwright shards, the Dashboard bundle audit or the Publish & Install jobs. A change to the Publish & Install fixtures or the Verdaccio config is tested only by those jobs. The push to `major` after the merge runs all of them, so a failure there can come from a change that the pull request did not test. To run them before the merge, start Build & Test and Publish & Install by hand on the branch of the pull request.
+
+`all-passed` is the required check. For a pull request to `major` it fails when a job of the plan failed, did not run, or was cancelled, or when the plan is missing. A new push to a pull request cancels the run of its earlier head, so a series of quick pushes runs the tests once for the last head. All jobs except `detect changes` wait for the plan. Marking a draft as ready for review does not start a new run.
+
 ### Release Process
 
 All packages in this repo are released at every version change (using a fixed release group of [Nx Release](https://nx.dev/docs/guides/nx-release), configured in `nx.json`). This simplifies both the development (tracking multiple disparate versions is tough) and also the developer experience for users of the framework (it is simple to see that all packages are up-to-date and compatible).

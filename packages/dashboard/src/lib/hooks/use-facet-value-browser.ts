@@ -1,5 +1,6 @@
-import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
+import { useScopedApi } from '@/vdb/hooks/use-scoped-api.js';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
 import React, { useState } from 'react';
@@ -136,15 +137,18 @@ export function useFacetValueBrowser(options?: UseFacetValueBrowserOptions): Use
     const [expandedFacetId, setExpandedFacetId] = useState<string | null>(null);
     const [browseMode, setBrowseMode] = useState(initialBrowseMode);
     const debouncedSearch = useDebounce(searchTerm, 200);
+    // The facets of the page's scope, such as the Store of a list in its LocalScopeProvider
+    const scopedApi = useScopedApi();
+    const localQueryKey = useLocalScope()?.queryKey;
 
     // Search facet values by name
     const { data: facetValueData, isLoading: isLoadingFacetValues } = useQuery({
-        queryKey: [queryKeyPrefix, debouncedSearch],
+        queryKey: [queryKeyPrefix, debouncedSearch, localQueryKey],
         queryFn: () => {
             if (debouncedSearch.length < minSearchLength) {
                 return { facetValues: { items: [], totalItems: 0 } };
             }
-            return api.query(getFacetValueListDocument, {
+            return scopedApi.query(getFacetValueListDocument, {
                 options: {
                     filter: { name: { contains: debouncedSearch } },
                     take: 100,
@@ -156,12 +160,12 @@ export function useFacetValueBrowser(options?: UseFacetValueBrowserOptions): Use
 
     // Search facets by name
     const { data: facetSearchData, isLoading: isLoadingFacetSearch } = useQuery({
-        queryKey: [queryKeyPrefix, 'facets', debouncedSearch],
+        queryKey: [queryKeyPrefix, 'facets', debouncedSearch, localQueryKey],
         queryFn: () => {
             if (debouncedSearch.length < minSearchLength) {
                 return { facets: { items: [], totalItems: 0 } };
             }
-            return api.query(getFacetListDocument, {
+            return scopedApi.query(getFacetListDocument, {
                 options: {
                     filter: { name: { contains: debouncedSearch } },
                     take: 100,
@@ -179,9 +183,9 @@ export function useFacetValueBrowser(options?: UseFacetValueBrowserOptions): Use
         hasNextPage: hasNextFacetsPage,
         isFetchingNextPage: isFetchingNextFacetsPage,
     } = useInfiniteQuery({
-        queryKey: [queryKeyPrefix, 'facets', 'browse'],
+        queryKey: [queryKeyPrefix, 'facets', 'browse', localQueryKey],
         queryFn: async ({ pageParam = 0 }) => {
-            const response = await api.query(getFacetListDocument, {
+            const response = await scopedApi.query(getFacetListDocument, {
                 options: {
                     filter: {},
                     sort: { name: 'ASC' },
@@ -208,10 +212,10 @@ export function useFacetValueBrowser(options?: UseFacetValueBrowserOptions): Use
         hasNextPage,
         isFetchingNextPage,
     } = useInfiniteQuery({
-        queryKey: [queryKeyPrefix, expandedFacetId, 'infinite'],
+        queryKey: [queryKeyPrefix, expandedFacetId, 'infinite', localQueryKey],
         queryFn: async ({ pageParam = 0 }) => {
             if (!expandedFacetId) return null;
-            const response = await api.query(getFacetValuesForFacetDocument, {
+            const response = await scopedApi.query(getFacetValuesForFacetDocument, {
                 options: {
                     filter: { facetId: { eq: expandedFacetId } },
                     sort: { code: 'ASC' },

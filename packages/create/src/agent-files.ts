@@ -4,8 +4,9 @@
  * - `AGENTS.md`, with the project's package manager, and for Claude Code `CLAUDE.md`, which
  *   imports it. With a storefront, Claude Code also gets `apps/storefront/CLAUDE.md`, which
  *   imports the starter's own `AGENTS.md`.
- * - `.agents/skills/`: every skill in the assets, which `prepare-assets.cjs` copies from the
- *   repository's `skills/` folder.
+ * - `.agents/skills/`: every skill in the assets. `prepare-assets.cjs` copies them from the
+ *   repository's `skills/` folder, and `vendure-ui` and `vendure-tokens` from the `skills/`
+ *   folder of the installed `@vendure-io/ui`.
  * - For each client, its checked-in MCP config: create writes the `vendure-docs` server, and the
  *   project's own `vendure mcp install` adds the `vendure` server. For Cursor, which
  *   `vendure mcp install` only prints, create writes the printed entry.

@@ -489,6 +489,129 @@ input BooleanOperators {
 }`}
 </GraphQLDoc>
 
+<a name="buyerpricepreviewinput"></a>
+
+## BuyerPricePreviewInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewInput"
+  typeLinks={{
+    BuyerPricePreviewSelectionInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewselectioninput',
+    BuyerPricePreviewUpsertInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewupsertinput',
+    BuyerPricePreviewRemovalInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewremovalinput',
+    BuyerPricePreviewMarketPriceInput: '/reference/graphql-api/admin/input-types#buyerpricepreviewmarketpriceinput',
+  }}
+>
+{`"""
+One to 100 selections, including repeats, in at most 10 distinct contexts and at most 20
+distinct quantities. Up to 50 changes apply together. Each entry can change only once.
+All selections and changes must be accessible to the administrator.
+"""
+input BuyerPricePreviewInput {
+  selections: [BuyerPricePreviewSelectionInput!]!
+  upserts: [BuyerPricePreviewUpsertInput!]
+  removals: [BuyerPricePreviewRemovalInput!]
+  newMarketPrices: [BuyerPricePreviewMarketPriceInput!]
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewmarketpriceinput"></a>
+
+## BuyerPricePreviewMarketPriceInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewMarketPriceInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+  }}
+>
+{`"""
+A fixed price at quantity one on a new enabled, public Store list for just this Market and
+its currency. The list has priority 1 and no validity dates. No list is created.
+"""
+input BuyerPricePreviewMarketPriceInput {
+  storeId: ID!
+  marketId: ID!
+  productVariantId: ID!
+  price: Money!
+  pricesIncludeTax: Boolean!
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewremovalinput"></a>
+
+## BuyerPricePreviewRemovalInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewRemovalInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`input BuyerPricePreviewRemovalInput {
+  priceListId: ID!
+  productVariantId: ID!
+  minQuantity: Int!
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewselectioninput"></a>
+
+## BuyerPricePreviewSelectionInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewSelectionInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    PurchasableBuyerInput: '/reference/graphql-api/admin/input-types#purchasablebuyerinput',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`input BuyerPricePreviewSelectionInput {
+  productVariantId: ID!
+  storeId: ID!
+  marketId: ID!
+  salesChannelId: ID!
+  """Omit for the shop's own offer."""
+  sellerId: ID
+  """
+  Omit for a buyer without a Customer. Provide companyId only when a configured company
+  buyer target can independently list that Customer's memberships in a sessionless Shop
+  context without the claimed Company. An unverified Company rejects the whole request.
+  """
+  buyer: PurchasableBuyerInput
+  quantity: Int!
+  """Shipping country for tax estimation. Omit to use the Market defaults."""
+  destinationCountryCode: String
+}`}
+</GraphQLDoc>
+
+<a name="buyerpricepreviewupsertinput"></a>
+
+## BuyerPricePreviewUpsertInput
+
+<GraphQLDoc
+  type="input"
+  typeName="BuyerPricePreviewUpsertInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    CreatePriceListEntryInput: '/reference/graphql-api/admin/input-types#createpricelistentryinput',
+  }}
+>
+{`input BuyerPricePreviewUpsertInput {
+  priceListId: ID!
+  entry: CreatePriceListEntryInput!
+}`}
+</GraphQLDoc>
+
 <a name="cancelorderinput"></a>
 
 ## CancelOrderInput
@@ -816,7 +939,8 @@ input CreateAddressInput {
   firstName: String!
   lastName: String!
   emailAddress: String!
-  password: String!
+  """Leave out to invite the Administrator instead of setting their password."""
+  password: String
   """Grants the Roles in the active Store, or globally in a global context. Cannot be combined with roleAssignments."""
   roleIds: [ID!]
   """The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds."""
@@ -1393,6 +1517,12 @@ input CreatePriceListEntryInput {
   """
   price: Money
   prices: [CreateProductVariantPriceInput]
+  """
+  By default, listing the new variant in the Stores of its Product also copies prices to
+  their base lists. Set this to \`false\` to write only the supplied \`price\` or \`prices\` and
+  keep the same Store listings. Omitting it or passing \`null\` keeps the default behaviour.
+  """
+  copyPricesToListedStores: Boolean
   taxCategoryId: ID
   optionIds: [ID!]
   featuredAssetId: ID
@@ -3369,6 +3499,71 @@ input OwnerInput {
 }`}
 </GraphQLDoc>
 
+<a name="pricelistentrychangesinput"></a>
+
+## PriceListEntryChangesInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryChangesInput"
+  typeLinks={{
+    PriceListEntryUpsertChangeInput: '/reference/graphql-api/admin/input-types#pricelistentryupsertchangeinput',
+    PriceListEntryRemovalChangeInput: '/reference/graphql-api/admin/input-types#pricelistentryremovalchangeinput',
+  }}
+>
+{`"""
+Changes to the entries of one or more PriceLists. An entry is identified by its list, variant and
+\`minQuantity\`, and each entry may be changed once. At most 50 changes in total.
+
+@since 4.0.0
+"""
+input PriceListEntryChangesInput {
+  upserts: [PriceListEntryUpsertChangeInput!]
+  removals: [PriceListEntryRemovalChangeInput!]
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentryexpectationinput"></a>
+
+## PriceListEntryExpectationInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryExpectationInput"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    PriceListEntryType: '/reference/graphql-api/admin/enums#pricelistentrytype',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    Float: '/reference/graphql-api/admin/object-types#float',
+  }}
+>
+{`"""
+The entry which a change is based on, as it was read. \`exists\` is false if the list had no entry for
+the variant and \`minQuantity\`, and the other fields are left out. Otherwise they are those of the
+entry: \`id\`, \`updatedAt\`, \`type\`, and \`price\` for a \`FIXED_PRICE\` entry or \`percentage\` for a
+\`PERCENTAGE_DISCOUNT\` entry.
+
+The values are compared too, because some databases store \`updatedAt\` in whole seconds, so two
+writes in the same second can leave it unchanged.
+
+@since 4.0.0
+"""
+input PriceListEntryExpectationInput {
+  exists: Boolean!
+  id: ID
+  """
+  Compared in milliseconds. On MySQL, MariaDB and SQLite a write may store it in whole seconds, so
+  a change to custom fields alone in the same second as the read is not detected.
+  """
+  updatedAt: DateTime
+  type: PriceListEntryType
+  price: Money
+  percentage: Float
+}`}
+</GraphQLDoc>
+
 <a name="pricelistentryfilterparameter"></a>
 
 ## PriceListEntryFilterParameter
@@ -3429,6 +3624,32 @@ input OwnerInput {
 }`}
 </GraphQLDoc>
 
+<a name="pricelistentryremovalchangeinput"></a>
+
+## PriceListEntryRemovalChangeInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryRemovalChangeInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    PriceListEntryExpectationInput: '/reference/graphql-api/admin/input-types#pricelistentryexpectationinput',
+  }}
+>
+{`"""
+Removes an existing entry.
+
+@since 4.0.0
+"""
+input PriceListEntryRemovalChangeInput {
+  priceListId: ID!
+  productVariantId: ID!
+  minQuantity: Int!
+  expected: PriceListEntryExpectationInput!
+}`}
+</GraphQLDoc>
+
 <a name="pricelistentrysortparameter"></a>
 
 ## PriceListEntrySortParameter
@@ -3451,6 +3672,31 @@ input OwnerInput {
   """The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price"""
   percentage: SortOrder
   minQuantity: SortOrder
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentryupsertchangeinput"></a>
+
+## PriceListEntryUpsertChangeInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryUpsertChangeInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    CreatePriceListEntryInput: '/reference/graphql-api/admin/input-types#createpricelistentryinput',
+    PriceListEntryExpectationInput: '/reference/graphql-api/admin/input-types#pricelistentryexpectationinput',
+  }}
+>
+{`"""
+Creates or replaces an entry. Custom fields which the entry leaves out keep their values.
+
+@since 4.0.0
+"""
+input PriceListEntryUpsertChangeInput {
+  priceListId: ID!
+  entry: CreatePriceListEntryInput!
+  expected: PriceListEntryExpectationInput!
 }`}
 </GraphQLDoc>
 
@@ -5375,6 +5621,25 @@ input SellerTaxOriginInput {
   take: Int
   """Only the Stores whose code contains this text"""
   storeCode: String
+}`}
+</GraphQLDoc>
+
+<a name="storereadinessmissingpricesoptions"></a>
+
+## StoreReadinessMissingPricesOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="StoreReadinessMissingPricesOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`input StoreReadinessMissingPricesOptions {
+  """Skips the first n variants."""
+  skip: Int
+  """Takes n variants, at most 100. Defaults to 25."""
+  take: Int
 }`}
 </GraphQLDoc>
 

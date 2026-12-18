@@ -14,6 +14,7 @@ import {
     mergeStartingValues,
     pruneToChangedFields,
     removeEmptyIdFields,
+    removeStoreScopedCustomFields,
     resolveInputComponentId,
     stripNullNullableFields,
     stripUntouchedTranslations,
@@ -1294,5 +1295,50 @@ describe('pruneToChangedFields', () => {
     it('returns the full payload when there is no change set', () => {
         const values = { id: '1', name: 'new' };
         expect(pruneToChangedFields(values, undefined)).toEqual(values);
+    });
+});
+
+describe('removeStoreScopedCustomFields', () => {
+    const config = [
+        { name: 'infoUrl', type: 'string', scope: 'global' },
+        { name: 'storeNote', type: 'string', scope: 'store' },
+        { name: 'storeAsset', type: 'relation', scope: 'store' },
+        { name: 'storeAssets', type: 'relation', scope: 'store' },
+    ];
+
+    it('removes the Store-scoped fields, also under the input names of a relation', () => {
+        const values = {
+            name: 'Laptop',
+            customFields: {
+                infoUrl: 'https://example.com',
+                storeNote: null,
+                storeAssetId: '1',
+                storeAssetsIds: ['1', '2'],
+            },
+        };
+
+        expect(removeStoreScopedCustomFields(values, config)).toEqual({
+            name: 'Laptop',
+            customFields: { infoUrl: 'https://example.com' },
+        });
+        expect(values.customFields).toHaveProperty('storeNote');
+    });
+
+    it('keeps a field named like the input of a relation when the Store-scoped field is none', () => {
+        const brandConfig = [
+            { name: 'brand', type: 'string', scope: 'store' },
+            { name: 'brandId', type: 'string', scope: 'global' },
+            { name: 'brandIds', type: 'string', scope: 'global' },
+        ];
+        const values = { customFields: { brand: 'Acme', brandId: 'acme-1', brandIds: 'acme-1,acme-2' } };
+
+        expect(removeStoreScopedCustomFields(values, brandConfig)).toEqual({
+            customFields: { brandId: 'acme-1', brandIds: 'acme-1,acme-2' },
+        });
+    });
+
+    it('returns values without custom fields as they are', () => {
+        expect(removeStoreScopedCustomFields({ name: 'Laptop' }, config)).toEqual({ name: 'Laptop' });
+        expect(removeStoreScopedCustomFields({ customFields: null }, config)).toEqual({ customFields: null });
     });
 });

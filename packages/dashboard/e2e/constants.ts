@@ -23,3 +23,6 @@ export const VITE_PORT = Number(process.env.VITE_TEST_PORT) || vitePort;
  * is global once the tests have added Stores, so a request about Orders or other Store data sends it.
  */
 export const DEFAULT_STORE_SALES_CHANNEL_TOKEN = 'e2e-default-channel';
+
+/** The id of the default Store. A page opens in it with the `store` search param. */
+export const DEFAULT_STORE_ID = 'T_1';

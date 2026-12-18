@@ -1026,7 +1026,7 @@ export class McpToolRegistryService implements OnApplicationBootstrap {
         return {
             isError: true,
             content: [{ type: 'text', text: JSON.stringify(output) }],
-            structuredContent: output as Record<string, unknown>,
+            structuredContent: output,
         };
     }
 
