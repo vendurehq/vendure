@@ -204,7 +204,7 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
         });
 
         // #5001 — a `migrations` glob that stopped matching must not be reported as "up to date"
-        it('reports unmatched migration patterns when migrations have already been applied', async () => {
+        it('fails when no migration file matches but migrations have already been applied', async () => {
             process.chdir(TEST_PROJECT_DIR);
             await generate({ name: 'TestMigration', outputDir: MIGRATIONS_DIR });
             expect((await runPending()).envelope.output).toMatchObject({
@@ -214,14 +214,13 @@ describe('Migrate Command E2E', { timeout: 60_000 }, () => {
             // Simulate the glob resolving to nothing (wrong cwd, or unbuilt `dist/migrations/*.js`)
             await fs.emptyDir(MIGRATIONS_DIR);
 
-            const output = (await runPending()).envelope.output as any;
+            const result = await runPending();
 
-            expect(output.migrationsRan).toHaveLength(0);
-            const text = output.diagnostics.flatMap((d: { lines: string[] }) => d.lines).join('\n');
-            expect(output.diagnostics.map((d: { code: string }) => d.code)).toContain(
-                'no-migrations-matched',
-            );
+            expect(result.exitCode).toBe(1);
+            expect(result.envelope.error?.code).toBe('migrate.no-migrations-matched');
+            const text = result.envelope.error?.message ?? '';
             expect(text).toContain('No migration files matched');
+            expect(text).toContain(path.join(MIGRATIONS_DIR, '*.ts'));
             // The fixture config uses `path.join(__dirname, ...)`, and an absolute pattern ignores
             // the working directory, so pointing at it would misdirect the user
             expect(text).not.toContain('resolved against the current directory');

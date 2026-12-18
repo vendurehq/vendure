@@ -232,7 +232,7 @@
           "title": "CLI",
           "slug": "cli",
           "file": "docs/guides/developer-guide/cli/index.mdx",
-          "lastModified": "2026-12-18T10:15:33+01:00"
+          "lastModified": "2026-12-18T13:37:12+01:00"
         },
         {
           "title": "AI-assisted Development",
@@ -5920,7 +5920,7 @@
               "title": "vendure migrate",
               "slug": "migrate",
               "file": "docs/reference/cli/migrate.mdx",
-              "lastModified": "2026-12-08T07:54:22Z"
+              "lastModified": "2026-12-18T13:37:12+01:00"
             },
             {
               "title": "vendure seed",
@@ -6627,7 +6627,7 @@
                   "title": "DataTable",
                   "slug": "data-table",
                   "file": "docs/reference/dashboard/list-views/data-table.mdx",
-                  "lastModified": "2026-12-15T16:26:36Z"
+                  "lastModified": "2026-12-18T12:18:11Z"
                 },
                 {
                   "title": "DataTableCellComponent",
@@ -6663,7 +6663,7 @@
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
                   "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
-                  "lastModified": "2026-12-17T13:27:16Z"
+                  "lastModified": "2026-12-18T12:18:11Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
