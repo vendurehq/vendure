@@ -350,15 +350,27 @@ describe('Order pricing upgrade from v3', () => {
         it('generates the upgrade migrations', async () => {
             // 3.8 wrote its Postgres date columns as `timestamp`, in the session timezone of the
             // fixture (not UTC), so they are converted first
-            expect(files.map(f => path.basename(f).replace(/^\d+-/, ''))).toEqual([
+            // The upgrade of the v3 Channels is split into files which can each be run again
+            const names = files.map(f => path.basename(f).replace(/^\d+-/, ''));
+            expect(names).toEqual([
                 ...(isPostgres ? ['v3-8-fixture-timestamptz.ts'] : []),
-                'v3-8-fixture.ts',
+                'v3-8-fixture-1-prepare.ts',
+                'v3-8-fixture-2-schema.ts',
+                'v3-8-fixture-3-data.ts',
+                'v3-8-fixture-4-deferred-schema.ts',
                 'v3-8-fixture-order-pricing-backfill.ts',
                 'v3-8-fixture-order-pricing-constraints.ts',
             ]);
-            const schema = await fs.readFile(files[isPostgres ? 1 : 0], 'utf-8');
-            expect(schema).toContain('await prepareChannelsMigration(queryRunner);');
-            expect(schema).toContain('await migrateChannelsFromV3(queryRunner);');
+            const read = (name: string) => fs.readFile(files[names.indexOf(name)], 'utf-8');
+            expect(await read('v3-8-fixture-1-prepare.ts')).toContain(
+                'await prepareChannelsMigration(queryRunner);',
+            );
+            expect(await read('v3-8-fixture-3-data.ts')).toContain(
+                'await migrateChannelsFromV3(queryRunner, {',
+            );
+            expect(await read('v3-8-fixture-4-deferred-schema.ts')).toContain(
+                'await removeLegacyChannelTables(queryRunner);',
+            );
         });
 
         // The marketplace Channels of the fixture have the shape that the Seller detection reads,
