@@ -1,5 +1,6 @@
 import { EmailDefinition } from '../define-email';
 
+import { adminInviteEmail } from './admin-invite/definition';
 import { adminPasswordResetEmail } from './admin-password-reset/definition';
 import { emailAddressChangeEmail } from './email-address-change/definition';
 import { emailVerificationEmail } from './email-verification/definition';
@@ -11,6 +12,8 @@ import { orderShippedEmail } from './order-shipped/definition';
 import { passwordResetEmail } from './password-reset/definition';
 import { paymentFailedEmail } from './payment-failed/definition';
 
+export * from './admin-invite/definition';
+export * from './admin-invite/template';
 export * from './admin-password-reset/definition';
 export * from './admin-password-reset/template';
 export * from './email-address-change/definition';
@@ -57,5 +60,6 @@ export const defaultEmails: Array<EmailDefinition<any, any>> = [
     emailVerificationEmail,
     passwordResetEmail,
     adminPasswordResetEmail,
+    adminInviteEmail,
     emailAddressChangeEmail,
 ];
