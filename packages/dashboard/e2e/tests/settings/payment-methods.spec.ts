@@ -7,14 +7,6 @@ import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
-// `search()` returns on any admin-api 200, not on the filtered list. Another response can arrive first,
-// while the table still shows every payment method. Wait for the one filtered row before a bulk
-// action selects anything.
-async function expectOnlyRow(lp: BaseListPage, name: string) {
-    await expect(lp.getRows()).toHaveCount(1);
-    await expect(lp.getRows().first()).toContainText(name);
-}
-
 // Payment Methods require ConfigurableOperation handler selectors.
 // The eligibility checker is optional; only the handler is required.
 
@@ -112,7 +104,7 @@ test.describe('Payment Methods CRUD', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search('E2E Updated Payment');
-        await expectOnlyRow(lp, 'E2E Updated Payment');
+        await lp.expectOnlyRows('E2E Updated Payment');
 
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
@@ -207,7 +199,7 @@ test.describe('Payment method eligibility checker', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search(renamedName);
-        await expectOnlyRow(lp, renamedName);
+        await lp.expectOnlyRows(renamedName);
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
     });

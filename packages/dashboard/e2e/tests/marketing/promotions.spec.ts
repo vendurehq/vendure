@@ -143,6 +143,7 @@ test.describe('Promotions CRUD', () => {
         await lp.goto();
         await lp.expectLoaded();
         await lp.search('E2E Updated Promotion');
+        await lp.expectOnlyRows('E2E Updated Promotion');
 
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
