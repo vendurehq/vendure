@@ -328,19 +328,23 @@ describe('Order pricing upgrade from v3', () => {
         await expect(initializer().onModuleInit()).resolves.toBeUndefined();
     });
 
-    // A database that a real Vendure 3.8 release from npm wrote (tools/e2e/v3-fixtures), rather
-    // than a v4 database made to look like 3.8. Its Channels, roles, orders and stock are what 3.8
-    // wrote, so the upgrade meets the shapes that a v3 install has.
-    describe('a database that Vendure 3.8 wrote', () => {
+    // Databases that real Vendure 3 releases from npm wrote (tools/e2e/v3-fixtures), rather than a
+    // v4 database made to look like v3. Their Channels, roles, orders and stock are what the
+    // release wrote, so the upgrade meets the shapes that a v3 install has. 3.8 runs on every
+    // database; 3.7 and 3.9 on SQLite and Postgres, to keep the MySQL and MariaDB jobs short.
+    const fixtureMinors = isSqlite || isPostgres ? ['3.7', '3.8', '3.9'] : ['3.8'];
+
+    describe.each(fixtureMinors)('a database that Vendure %s wrote', minor => {
+        const name = `v${minor.replace('.', '-')}-fixture`;
         let fixture: OpenedV3Fixture;
         let files: string[];
 
         beforeAll(async () => {
-            fixture = await openV3Fixture('3.8', ds(), {
-                name: 'order_pricing_upgrade_v3_8',
+            fixture = await openV3Fixture(minor, ds(), {
+                name: `order_pricing_upgrade_v${minor.replace('.', '_')}`,
                 sqliteDir: migrationsDir,
             });
-            files = await generate('v3-8-fixture', fixture.source);
+            files = await generate(name, fixture.source);
         }, V3_FIXTURE_BUILD_TIMEOUT_MS);
 
         afterAll(async () => {
@@ -348,27 +352,25 @@ describe('Order pricing upgrade from v3', () => {
         });
 
         it('generates the upgrade migrations', async () => {
-            // 3.8 wrote its Postgres date columns as `timestamp`, in the session timezone of the
+            // v3 wrote its Postgres date columns as `timestamp`, in the session timezone of the
             // fixture (not UTC), so they are converted first
             // The upgrade of the v3 Channels is split into files which can each be run again
             const names = files.map(f => path.basename(f).replace(/^\d+-/, ''));
             expect(names).toEqual([
-                ...(isPostgres ? ['v3-8-fixture-timestamptz.ts'] : []),
-                'v3-8-fixture-1-prepare.ts',
-                'v3-8-fixture-2-schema.ts',
-                'v3-8-fixture-3-data.ts',
-                'v3-8-fixture-4-deferred-schema.ts',
-                'v3-8-fixture-order-pricing-backfill.ts',
-                'v3-8-fixture-order-pricing-constraints.ts',
+                ...(isPostgres ? [`${name}-timestamptz.ts`] : []),
+                `${name}-1-prepare.ts`,
+                `${name}-2-schema.ts`,
+                `${name}-3-data.ts`,
+                `${name}-4-deferred-schema.ts`,
+                `${name}-order-pricing-backfill.ts`,
+                `${name}-order-pricing-constraints.ts`,
             ]);
-            const read = (name: string) => fs.readFile(files[names.indexOf(name)], 'utf-8');
-            expect(await read('v3-8-fixture-1-prepare.ts')).toContain(
+            const read = (file: string) => fs.readFile(files[names.indexOf(file)], 'utf-8');
+            expect(await read(`${name}-1-prepare.ts`)).toContain(
                 'await prepareChannelsMigration(queryRunner);',
             );
-            expect(await read('v3-8-fixture-3-data.ts')).toContain(
-                'await migrateChannelsFromV3(queryRunner, {',
-            );
-            expect(await read('v3-8-fixture-4-deferred-schema.ts')).toContain(
+            expect(await read(`${name}-3-data.ts`)).toContain('await migrateChannelsFromV3(queryRunner, {');
+            expect(await read(`${name}-4-deferred-schema.ts`)).toContain(
                 'await removeLegacyChannelTables(queryRunner);',
             );
         });
@@ -406,28 +408,19 @@ describe('Order pricing upgrade from v3', () => {
             }
         });
 
-        // loadMirroredChannels() reads `channel.taxCountryCode`, which no v3 release has. On
-        // Postgres, MySQL and MariaDB the step "channelsToStores" of migrateChannelsFromV3() throws,
-        // so the later tests run only on SQLite. Change this test once the upgrade passes there.
         it('runs them', async () => {
-            const run = runMigrations(files, fixture.source);
-            if (isSqlite) {
-                expect((await run).length).toBe(files.length);
-            } else {
-                await expect(run).rejects.toThrow(/taxCountryCode/);
-            }
+            expect((await runMigrations(files, fixture.source)).length).toBe(files.length);
         });
 
-        // Fails: on SQLite the quoted name of the missing column `channel.taxCountryCode` reads as
-        // a string, so every Market gets the tax country "taxCountryCode". Remove `.fails` once
-        // loadMirroredChannels() reads only columns that v3 has.
-        it.runIf(isSqlite).fails('gives the Markets no tax country, as no v3 Channel had one', async () => {
+        // No v3 release has `channel.taxCountryCode`. A v3 Channel's tax-inclusive prices include
+        // the rate of its default tax Zone, which a Market without a tax country keeps.
+        it('gives the Markets no tax country, as no v3 Channel had one', async () => {
             const markets = await fixture.source.getRepository(Market).find();
             expect(markets.length).toBeGreaterThan(0);
             expect(markets.map(m => m.taxCountryCode)).toEqual(markets.map(() => null));
         });
 
-        it.runIf(isSqlite)('keeps the prices of every order', async () => {
+        it('keeps the prices of every order', async () => {
             // v3 counted the surcharges, such as the platform fee of a seller Order, in the
             // subtotal. v4 keeps them in surchargeTotal.
             const orders = await fixture.source.getRepository(Order).find({ order: { id: 'ASC' } });
@@ -444,14 +437,14 @@ describe('Order pricing upgrade from v3', () => {
             ).toEqual(fixture.manifest.orders.map(o => ({ code: o.code, ...o.totals })));
         });
 
-        // Fails: the upgraded `facet` table still differs from the entities on SQLite (the v3
-        // unique index on `code`, and the owner check), so a second run generates a migration
-        // that rebuilds it. Remove `.fails` once that migration is empty.
-        it.runIf(isSqlite).fails('leaves a schema that matches the entities', async () => {
+        // On SQLite, the recreated tables kept the v3 unique constraint of `facet.code` (a
+        // TypeORM bug, see withoutStaleSqliteUniqueConstraints()), so every later generate
+        // rebuilt `facet`.
+        it('leaves a schema that matches the entities', async () => {
             expect(
                 await writeMigrationFiles(fixture.source, {
                     name: 'nothing',
-                    outputDir: path.join(migrationsDir, 'v3-8-fixture-none'),
+                    outputDir: path.join(migrationsDir, `${name}-none`),
                 }),
             ).toBeUndefined();
         });

@@ -751,22 +751,9 @@ async function placeOrder(shopApi, admin, channels, variantIdBySku, o, index) {
         options,
     );
     for (const step of o.after ?? []) {
-        if (step.startsWith('cancel')) {
-            await untilNextSecond();
-        }
         await afterSettled(admin, result.id, step);
     }
     return result;
-}
-
-/**
- * v3 writes the times of history entries on SQLite to the second, and the time of the first
- * pricing run to the millisecond. The v4 backfill takes a cancellation before the first pricing run
- * as one from before 3.8, so a cancellation in the same second as an earlier pricing run would be
- * read as one. Each cancellation therefore starts in a new second.
- */
-async function untilNextSecond() {
-    await new Promise(resolve => setTimeout(resolve, 1000 - (Date.now() % 1000) + 10));
 }
 
 const ORDER_LINES = `{ order(id: $id) { id state lines { id quantity productVariant { sku } } payments { id } fulfillments { id } } }`;

@@ -10,4 +10,8 @@ Transactional emails for Vendure, with React templates. The default email packag
 
 `npm install @vendure/email`
 
+The package uses the `@vendure/core`, NestJS, TypeORM and React packages of your project, so they are peer dependencies. The Dashboard page and order block also need `lucide-react`, `gql.tada` and `@lingui/react`, which `@vendure/dashboard` already installs.
+
+To enable the `vendure email` commands, add `@vendure/email` to `vendure.cli.plugins` in the `package.json` of your project.
+
 For documentation, see [docs.vendure.io/guides/core-concepts/email](https://docs.vendure.io/guides/core-concepts/email/).
