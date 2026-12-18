@@ -353,28 +353,27 @@ GROUP BY s.code;
 
 ## Migrate the data
 
-Generate the v4 migration as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#with-migrations). On a database with v3 Channels, the generated migration calls three functions:
+Generate the v4 migration as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#with-migrations). On a database with v3 Channels, the command splits the upgrade into four migrations, which run one after the other:
 
-1. `prepareChannelsMigration`, **before** the generated statements. It removes references to deleted rows, which the new foreign keys would reject, and copies the seller Channel of each order line.
-2. [`migrateChannelsFromV3`](/reference/typescript-api/migration/migrate-channels-from-v3), **after** the generated statements. It runs every data-migration helper of the Channel redesign in order, converts the Sellers, and migrates the plugin entities of the `entities` option. It keeps the v3 tables.
-3. `removeLegacyChannelTables`, which drops the v3 tables. The generated statements that drop `api_key_channels_channel` go before it, and after `migrateChannelsFromV3`, which reads that table.
+1. `<timestamp>-v4-upgrade-1-prepare.ts` calls `prepareChannelsMigration`, **before** the generated statements. It removes references to deleted rows, which the new foreign keys would reject, and copies the seller Channel of each order line.
+2. `<timestamp>-v4-upgrade-2-schema.ts` holds the generated statements.
+3. `<timestamp>-v4-upgrade-3-data.ts` calls [`migrateChannelsFromV3`](/reference/typescript-api/migration/migrate-channels-from-v3). It runs every data-migration helper of the Channel redesign in order, converts the Sellers, and migrates the plugin entities of the `entities` option. It keeps the v3 tables.
+4. `<timestamp>-v4-upgrade-4-deferred-schema.ts` holds the generated statements that drop `api_key_channels_channel`, which `migrateChannelsFromV3` reads, and calls `removeLegacyChannelTables`, which drops the v3 tables.
 
 ```ts
-await prepareChannelsMigration(queryRunner);
-// --- Auto-generated DDL ---
+// <timestamp>-v4-upgrade-3-data.ts
 await migrateChannelsFromV3(queryRunner, {
+    // From vendure-v4-upgrade.json, when this migration was generated
+    sellerChannels: { wholesale: 'store' },
     // From vendure-v4-entities.json, when this migration was generated
     entities: {
         Brand: 'StoreAware',
         ShoppingList: 'StoreRecord',
     },
-    sellerChannels: { wholesale: 'store' },
 });
-// --- Auto-generated statements which drop api_key_channels_channel ---
-await removeLegacyChannelTables(queryRunner);
 ```
 
-Pass the options you previewed with: `defaultChannelAssignments`, `poolForChannel` and `sellerChannels`. `migrateChannelsFromV3` also takes `onCustomerSplit`, `defaultChannelIsStorefront` and `allStores`, which it passes to the helpers that take them. If you change `vendure-v4-entities.json` after generating the migration, change the `entities` option too.
+The command writes the options you previewed with from `vendure-v4-upgrade.json`: `defaultChannelAssignments`, `sellerChannels`, `defaultChannelIsStorefront` and the `customerPools` preset, which sets `poolForChannel`. See [Database migration](/developer-guide/migrating-from-v3/database-migration#with-migrations) for the file. For another `poolForChannel`, or for `onCustomerSplit` and `allStores`, edit the call in the `3-data` migration. If you change `vendure-v4-upgrade.json` or `vendure-v4-entities.json` after generating the migrations, generate them again or change the calls.
 
 Before the first step, `migrateChannelsFromV3` predicts the counts of the result, as the preview does. After the last step it compares them with the database, and throws when they differ, so the migration fails rather than passing with wrong data. Pass `verify: false` only to run it again on a database which v4 servers have changed since the first run. If a step fails, the error names it and the steps which ran before it. Each helper skips work which is already done, so the migration can be run again.
 
@@ -382,7 +381,7 @@ The grants on the default Channel become global assignments by default. Those Ad
 
 ### During a rolling deployment
 
-`migrateChannelsFromV3` keeps the v3 tables, so v3 servers keep working while v4 servers start. If you stop every v3 server and worker before you migrate, keep `removeLegacyChannelTables` in the same migration. For a rolling deployment, move it, and the generated statements which drop `api_key_channels_channel`, to a second migration, and run that once the last v3 server has stopped:
+`migrateChannelsFromV3` keeps the v3 tables, so v3 servers keep working while v4 servers start. If you stop every v3 server and worker before you migrate, the `4-deferred-schema` migration drops them in the same run. For a rolling deployment, set `"rolling": true` in `vendure-v4-upgrade.json` before you generate the migrations. The command then writes no `4-deferred-schema` migration. Its lines, the generated statements which drop `api_key_channels_channel` and the `removeLegacyChannelTables` call, are a comment at the end of the `3-data` migration. Once the last v3 server has stopped, move them into a new migration and run it:
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
@@ -390,12 +389,12 @@ import { removeLegacyChannelTables } from '@vendure/core';
 
 export class RemoveLegacyChannelTables1234567891 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
-        // The statements which drop api_key_channels_channel, moved from the v4 migration
+        // The lines from the comment at the end of the 3-data migration
         await removeLegacyChannelTables(queryRunner);
     }
 
     public async down(queryRunner: QueryRunner): Promise<any> {
-        // Restore the backup taken before the upgrade to go back to v3
+        throw new Error('Restore the backup taken before the upgrade to go back to v3.');
     }
 }
 ```
