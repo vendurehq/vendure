@@ -33,6 +33,7 @@ export type {
     RunMigrationsOptions,
     V4UpgradeFinishMigrationOptions,
     V4UpgradeVerification,
+    V4UpgradeVerificationOptions,
 } from './migrate';
 export * from './migration-utils/index';
 export * from './plugin/index';

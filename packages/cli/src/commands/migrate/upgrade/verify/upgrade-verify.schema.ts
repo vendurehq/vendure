@@ -48,6 +48,13 @@ export const output = z.object({
             'The statements a migration generated now would hold. Null when the checks did not run, ' +
                 'because migrations are pending',
         ),
+    deferredSchemaChanges: z
+        .array(z.string())
+        .nullable()
+        .describe(
+            'While the v3 tables are kept: the statements on the v3 join tables that the finish migration runs. ' +
+                'Null when the checks did not run',
+        ),
     dataMigrations: z
         .array(
             z.object({

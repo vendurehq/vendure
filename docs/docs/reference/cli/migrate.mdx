@@ -435,6 +435,7 @@ vendure migrate upgrade verify [options]
 | `findings` | array of object | What is wrong or left to do. A blocker fails the run, and makes finish refuse. |
 | `pendingMigrations` | array of string or null | The project's migrations that the database has not applied. Null when they were not read. |
 | `schemaChanges` | array of string or null | The statements a migration generated now would hold. Null when the checks did not run, because migrations are pending. |
+| `deferredSchemaChanges` | array of string or null | While the v3 tables are kept: the statements on the v3 join tables that the finish migration runs. Null when the checks did not run. |
 | `dataMigrations` | array of object or null | The checks with which Vendure v4 refuses to start or warns. Null when they did not run. |
 | `counts` | object or null | The Stores, Markets, SalesChannels, Seller Listings and Orders of each Store, as --compare names them. |
 | `comparison` (optional) | object | The comparison with the preview of --compare. |

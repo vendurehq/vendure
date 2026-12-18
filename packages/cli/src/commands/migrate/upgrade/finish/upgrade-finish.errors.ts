@@ -1,14 +1,12 @@
 import { defineError } from '@vendure/common/lib/command';
 
-/** The upgrade migrations have not all run, so the v3 tables cannot be removed yet. */
-export const finishNotReady = defineError<{ phase: string }>({
+/** Part of the upgrade has not run, so the v3 tables cannot be removed yet. */
+export const finishNotReady = defineError({
     code: 'migrate.upgrade-finish-not-ready',
     exit: 1,
-    message: ({ phase }) =>
-        phase === 'in-progress'
-            ? 'Part of the upgrade has not run yet. Run the upgrade migrations, and check them with ' +
-              '"vendure migrate upgrade verify", before the v3 tables are removed.'
-            : 'The upgrade of this database has not started, so there are no v3 tables to remove after it.',
+    message: () =>
+        'Part of the upgrade has not run yet. Run the upgrade migrations, and check them with ' +
+        '"vendure migrate upgrade verify", before the v3 tables are removed.',
     fix: () => [{ description: 'Check the upgrade', path: ['migrate', 'upgrade', 'verify'], input: {} }],
 });
 

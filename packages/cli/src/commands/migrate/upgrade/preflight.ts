@@ -71,6 +71,14 @@ export function backupConsentPreview(database: DatabaseIdentity) {
     return { backupOf: database };
 }
 
+/** The suffix of the v3 join tables of the `channels` relations, such as `product_channels_channel`. */
+const CHANNELS_JOIN_TABLE_SUFFIX = '_channels_channel';
+
+/** Whether the table is a v3 join table of a `channels` relation, of a core or a plugin entity. */
+export function isChannelsJoinTable(table: string): boolean {
+    return table.endsWith(CHANNELS_JOIN_TABLE_SUFFIX);
+}
+
 /**
  * The v3 join tables of the `channels` relations of the core entities. The same list as
  * `CORE_JOIN_TABLES` in `@vendure/core`, which a v3 project's core does not export.
@@ -92,7 +100,7 @@ export const CORE_CHANNEL_JOIN_TABLES = [
     'role',
     'shipping_method',
     'stock_location',
-].map(entity => `${entity}_channels_channel`);
+].map(entity => `${entity}${CHANNELS_JOIN_TABLE_SUFFIX}`);
 
 export interface PreflightInput {
     db: SchemaReader;
@@ -297,7 +305,7 @@ export async function unmappedPluginJoinTables(
     decisions: LoadedUpgradeDecisions,
 ): Promise<string[]> {
     const core = new Set(CORE_CHANNEL_JOIN_TABLES);
-    const plugin = (await db.tables()).filter(t => t.endsWith('_channels_channel') && !core.has(t));
+    const plugin = (await db.tables()).filter(t => isChannelsJoinTable(t) && !core.has(t));
     if (!plugin.length) {
         return [];
     }
@@ -307,7 +315,7 @@ export async function unmappedPluginJoinTables(
             continue;
         }
         const joinTable = typeof value === 'object' ? value.channelJoinTable : undefined;
-        mapped.add(joinTable ?? `${snakeCase(entity)}_channels_channel`);
+        mapped.add(joinTable ?? `${snakeCase(entity)}${CHANNELS_JOIN_TABLE_SUFFIX}`);
     }
     return plugin.filter(t => !mapped.has(t));
 }

@@ -1,4 +1,4 @@
-import type { V4UpgradeVerification } from '@vendure/core';
+import { defaultConfig, Logger, mergeConfig, V4UpgradeVerification } from '@vendure/core';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runCommandInHarness } from '../../../command-host/__tests__/command-harness.js';
 
 import { upgradeFinishDefinition } from './finish/upgrade-finish.command.js';
-import { findFinishFile } from './finish/upgrade-finish.run.js';
+import { findFinishFile, WarningCollector } from './finish/upgrade-finish.run.js';
 import type { UpgradeFinishOutput } from './finish/upgrade-finish.schema.js';
 import { upgradeVerifyDefinition } from './verify/upgrade-verify.command.js';
 import { compareWithPreview, VERIFY_CODES, verifyCounts } from './verify/upgrade-verify.findings.js';
@@ -47,6 +47,7 @@ let dbFile: string;
 function cleanVerification(overrides: Partial<V4UpgradeVerification> = {}): V4UpgradeVerification {
     return {
         schemaChanges: [],
+        deferredSchemaChanges: [],
         timestampColumns: 0,
         dataMigrations: [],
         counts: { stores: 2, markets: 3, salesChannels: 2, sellerListings: 0, ordersByStore: { de: 4 } },
@@ -147,6 +148,7 @@ describe('vendure migrate upgrade verify', () => {
             expect.objectContaining({
                 dbConnectionOptions: expect.objectContaining({ type: 'better-sqlite3', database: dbFile }),
             }),
+            { v4Upgrade: {} },
         );
     });
 
@@ -386,6 +388,65 @@ describe('vendure migrate upgrade finish', () => {
 
         await finish();
         expect(project.core.generateV4UpgradeFinishMigration).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails when the removal keeps v3 tables, and lists them', async () => {
+        createDatabase({ legacy: true });
+        project.core.runMigrations = vi.fn((config: { logger: WarningCollector }) => {
+            config.logger.warn('Kept the v3 table channel: supplier still refers to it.');
+            return Promise.resolve(['V4UpgradeFinish1700000000000']);
+        });
+
+        const { envelope, exitCode } = await finish();
+
+        expect(exitCode).toBe(1);
+        expect(envelope.status).toBe('failed');
+        expect(envelope.output).toMatchObject({
+            phase: 'finish-pending',
+            notApplied: ['Kept the v3 table channel: supplier still refers to it.'],
+            legacyTables: expect.arrayContaining(['channel']),
+        });
+    });
+
+    it('runs a finish migration that the config loads and the database has not applied, without writing one', async () => {
+        createDatabase({ legacy: true });
+        const built = path.join(dir, 'dist-migrations');
+        fs.mkdirSync(built);
+        fs.writeFileSync(
+            path.join(built, '1700000000000-v4-upgrade-finish.js'),
+            'exports.V4UpgradeFinish1700000000000 = class V4UpgradeFinish1700000000000 {\n' +
+                '    async up() {}\n' +
+                '    async down() {}\n' +
+                '};\n',
+        );
+        project.config.dbConnectionOptions.migrations = [path.join(built, '*.js')];
+
+        const { envelope, exitCode } = await finish();
+
+        expect(exitCode).toBe(0);
+        expect(envelope.output).toMatchObject({
+            migrationFile: null,
+            migrationsRan: ['V4UpgradeFinish1700000000000'],
+            phase: 'migrated',
+        });
+        expect(project.core.generateV4UpgradeFinishMigration).not.toHaveBeenCalled();
+    });
+});
+
+describe('WarningCollector', () => {
+    it('receives the warnings of the helpers once the config is merged', () => {
+        const collector = new WarningCollector();
+        const config = mergeConfig(defaultConfig, { logger: collector });
+        Logger.useLogger(config.logger);
+        try {
+            Logger.warn('Not applied: 1 assignment');
+            Logger.info('Dropped the v3 Channel tables');
+        } finally {
+            Logger.useLogger(defaultConfig.logger);
+        }
+
+        expect(config.logger).toBe(collector);
+        expect(collector.warnings).toEqual(['Not applied: 1 assignment']);
     });
 });
 

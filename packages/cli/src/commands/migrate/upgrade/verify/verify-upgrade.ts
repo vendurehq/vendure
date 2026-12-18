@@ -67,7 +67,9 @@ export async function verifyUpgradedDatabase(
     if (!database.pendingMigrations?.length && target.project) {
         try {
             const config = configOfTarget(target.project);
-            verification = await withCoreRunningInCli(() => core.verifyV4UpgradeOfDatabase(config));
+            verification = await withCoreRunningInCli(() =>
+                core.verifyV4UpgradeOfDatabase(config, { v4Upgrade: target.decisions.decisions }),
+            );
         } catch (e) {
             return fail(verifyFailed, { message: e instanceof Error ? e.message : String(e) });
         }
@@ -92,6 +94,7 @@ export async function verifyUpgradedDatabase(
         ],
         pendingMigrations: database.pendingMigrations,
         schemaChanges: verification?.schemaChanges ?? null,
+        deferredSchemaChanges: verification?.deferredSchemaChanges ?? null,
         dataMigrations: verification?.dataMigrations ?? null,
         counts,
         ...(comparison ? { comparison } : {}),

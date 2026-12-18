@@ -20,6 +20,22 @@ import { OpenedV3Fixture, openV3Fixture } from './utils/v3-fixture-database';
 const isSqlite = !process.env.DB || ['sqljs', 'sqlite'].includes(process.env.DB);
 
 /**
+ * The schema changes without the rebuild of the `facet` table, which the upgraded fixture still
+ * needs on SQLite: TypeORM keeps the v3 unique index on `code` in the rebuilt table (see "leaves a
+ * schema that matches the entities" in order-pricing-upgrade.e2e-spec.ts). Remove it once that is
+ * fixed.
+ */
+function withoutFacetDrift(statements: string[]): string[] {
+    const facetIndexes = statements
+        .filter(q => /ON "facet"/.test(q))
+        .map(q => /INDEX "([^"]+)"/.exec(q)?.[1])
+        .filter((name): name is string => !!name);
+    return statements.filter(
+        q => !/"(temporary_)?facet"/.test(q) && !facetIndexes.some(name => q.includes(`"${name}"`)),
+    );
+}
+
+/**
  * The checks of `vendure migrate upgrade verify` and the migration of `vendure migrate upgrade
  * finish`, on a database that a real Vendure 3.8 release wrote (tools/e2e/v3-fixtures), upgraded
  * with a rolling deployment: the generated migrations keep the v3 tables, and the finish migration
@@ -81,12 +97,17 @@ describe('Verify and finish the upgrade of a v3 database', () => {
         expect(rolling.dataMigrations).toEqual([]);
     });
 
-    it.runIf(isSqlite)('leaves out the schema change which the finish migration makes', () => {
-        // removeLegacyChannelTables() makes order.storeId NOT NULL, which on SQLite rebuilds the
-        // order table
-        expect(rolling.schemaChanges.filter(q => /"temporary_order"/.test(q))).toEqual([]);
-        expect(rolling.timestampColumns).toBe(0);
-    });
+    it.runIf(isSqlite)(
+        'finds the schema in sync, without the changes which the finish migration makes',
+        () => {
+            // removeLegacyChannelTables() makes order.storeId NOT NULL, which on SQLite rebuilds the
+            // order table. The join table statements of the finish migration are listed apart, and the
+            // fixture has none: TypeORM does not drop a join table which no entity maps.
+            expect(withoutFacetDrift(rolling.schemaChanges)).toEqual([]);
+            expect(rolling.deferredSchemaChanges).toEqual([]);
+            expect(rolling.timestampColumns).toBe(0);
+        },
+    );
 
     it.runIf(isSqlite)('counts what the preview predicted', () => {
         expect(rolling.counts).toEqual({
@@ -133,7 +154,8 @@ describe('Verify and finish the upgrade of a v3 database', () => {
 
         expect(finished.dataMigrations).toEqual([]);
         expect(finished.counts).toEqual(rolling.counts);
-        expect(finished.schemaChanges.filter(q => /"temporary_order"/.test(q))).toEqual([]);
+        expect(withoutFacetDrift(finished.schemaChanges)).toEqual([]);
+        expect(finished.deferredSchemaChanges).toEqual([]);
     });
 
     it.runIf(isSqlite)('writes no second finish migration', async () => {

@@ -1,7 +1,7 @@
 import type { V4UpgradeVerification } from '@vendure/core';
 
-import type { UpgradeState } from '../phase.js';
-import type { Finding } from '../preflight.js';
+import { SELLER_CHANNEL_TABLE, UpgradeState } from '../phase.js';
+import { Finding, isChannelsJoinTable } from '../preflight.js';
 import { compareCounts } from '../preview/upgrade-preview.findings.js';
 
 import type { UpgradeVerifyOutput } from './upgrade-verify.schema.js';
@@ -45,8 +45,8 @@ export function legacyChannelTables(tables: string[]): string[] {
         t =>
             t === 'channel' ||
             t === 'product_variant_price' ||
-            t === 'v4_seller_channel' ||
-            t.endsWith('_channels_channel'),
+            t === SELLER_CHANNEL_TABLE ||
+            isChannelsJoinTable(t),
     );
 }
 
@@ -154,7 +154,10 @@ function schemaFindings(verification: V4UpgradeVerification): Finding[] {
         findings.push({
             code: VERIFY_CODES.timestamptzPending,
             severity: 'blocker',
-            message: `${verification.timestampColumns} date columns are still timestamp, not timestamptz.`,
+            message:
+                verification.timestampColumns === 1
+                    ? '1 date column is still of the type timestamp. v4 needs timestamptz.'
+                    : `${verification.timestampColumns} date columns are still of the type timestamp. v4 needs timestamptz.`,
             fix: {
                 description: 'Generate the upgrade migrations, which convert them first, and run them',
             },

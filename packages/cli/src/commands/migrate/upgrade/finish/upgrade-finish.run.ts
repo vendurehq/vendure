@@ -52,7 +52,7 @@ export async function run(input: UpgradeFinishInput, ctx: CommandContext) {
         } satisfies UpgradeFinishOutput;
     }
     if (database.state.phase !== 'finish-pending' || !target.project) {
-        return fail(finishNotReady, { phase: database.state.phase });
+        return fail(finishNotReady, {});
     }
     const core = loadV4ProjectCore('finish', target, ctx.cwd);
     if (isErrorResult(core)) {
@@ -77,7 +77,7 @@ export async function run(input: UpgradeFinishInput, ctx: CommandContext) {
         : path.resolve(ctx.cwd, defaultMigrationDir(target.project.config));
     const config = configOfTarget(target.project);
     let migrationFile = findFinishFile(outputDir, executed) ?? null;
-    const warnings: string[] = [];
+    const logger = new WarningCollector();
     let migrationsRan: string[];
     try {
         if (!migrationFile && !pendingFinish.length) {
@@ -92,9 +92,7 @@ export async function run(input: UpgradeFinishInput, ctx: CommandContext) {
                 )) ?? null;
         }
         ctx.progress('Running the finish migration');
-        migrationsRan = await withCoreRunningInCli(() =>
-            core.runMigrations({ ...config, logger: collectWarnings(warnings) }),
-        );
+        migrationsRan = await withCoreRunningInCli(() => core.runMigrations({ ...config, logger }));
     } catch (e) {
         return fail(finishFailed, { message: e instanceof Error ? e.message : String(e) });
     }
@@ -105,7 +103,7 @@ export async function run(input: UpgradeFinishInput, ctx: CommandContext) {
     if (isErrorResult(after)) {
         return after;
     }
-    const output = finishOutput(after, { migrationFile, migrationsRan, notApplied: warnings });
+    const output = finishOutput(after, { migrationFile, migrationsRan, notApplied: logger.warnings });
     return hasBlocker(after) || after.phase !== 'migrated' ? failed(output) : output;
 }
 
@@ -184,17 +182,29 @@ export function findFinishFile(outputDir: string, executed: string[]): string | 
 
 /**
  * A logger for the run of the finish migration, which keeps its warnings: the helpers of the
- * removal log what they did not apply, and the tables they kept, as warnings.
+ * removal log what they did not apply, and the tables they kept, as warnings. It is a class, so
+ * that `mergeConfig()` takes it as it is, and does not merge it into the default logger.
  */
-function collectWarnings(warnings: string[]): VendureLogger {
-    const ignore = () => {
-        /* Only the warnings are reported */
-    };
-    return {
-        error: ignore,
-        warn: message => warnings.push(message),
-        info: ignore,
-        verbose: ignore,
-        debug: ignore,
-    };
+export class WarningCollector implements VendureLogger {
+    readonly warnings: string[] = [];
+
+    warn(message: string): void {
+        this.warnings.push(message);
+    }
+
+    error(): void {
+        // Only the warnings are reported. An error is thrown, and reported as finishFailed.
+    }
+
+    info(): void {
+        // Only the warnings are reported
+    }
+
+    verbose(): void {
+        // Only the warnings are reported
+    }
+
+    debug(): void {
+        // Only the warnings are reported
+    }
 }

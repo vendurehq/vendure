@@ -48,7 +48,7 @@ import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/
 import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
 import { withPendingOrderStoreColumnNullable } from './migration-utils/v4_0_order_stores';
 import { withMissingStoreRecordColumnsNullable } from './migration-utils/v4_0_plugin_entities';
-import { findSkuConflicts, SkuConflict } from './migration-utils/v4_0_sku_conflicts';
+import { findSkuConflicts, hasProductOwners, SkuConflict } from './migration-utils/v4_0_sku_conflicts';
 import {
     findTimestamptzColumnsDeclaredAsTimestamp,
     withUnconvertedTimestampColumns,
@@ -473,6 +473,12 @@ export interface V4UpgradeVerification {
      * are left out, such as `order.storeId` becoming NOT NULL.
      */
     schemaChanges: string[];
+    /**
+     * While the v3 tables are kept for a rolling deployment: the schema statements on the v3 join
+     * tables which the finish migration runs, before {@link removeLegacyChannelTables}. They are
+     * not in `schemaChanges`.
+     */
+    deferredSchemaChanges: string[];
     /** The Postgres date columns which are still `timestamp`, and which the upgrade converts. */
     timestampColumns: number;
     /** What {@link checkV4DataMigrations} finds: the data migrations without which v4 does not start. */
@@ -503,12 +509,13 @@ export interface V4UpgradeVerification {
  */
 export async function verifyV4UpgradeOfDatabase(
     userConfig: Partial<VendureConfig>,
+    options: V4UpgradeVerificationOptions = {},
 ): Promise<V4UpgradeVerification> {
     const config = await preBootstrapConfig(userConfig);
     try {
         const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
         try {
-            return await verifyV4Upgrade(connection);
+            return await verifyV4Upgrade(connection, options);
         } finally {
             await connection.destroy();
         }
@@ -518,33 +525,95 @@ export async function verifyV4UpgradeOfDatabase(
 }
 
 /**
+ * @description
+ * Options for {@link verifyV4UpgradeOfDatabase}.
+ *
+ * @docsCategory migration
+ * @docsPage verifyV4UpgradeOfDatabase
+ * @since 4.0.0
+ */
+export interface V4UpgradeVerificationOptions {
+    /**
+     * The decisions of the upgrade, as in `vendure-v4-upgrade.json`. Default: that file in the
+     * current working directory. Its entity mapping names the plugin join tables whose statements
+     * the finish migration runs.
+     */
+    v4Upgrade?: V4UpgradeDecisions;
+}
+
+/**
  * The checks of {@link verifyV4UpgradeOfDatabase} on an open connection with the v4 entities.
  *
  * @internal
  */
-export async function verifyV4Upgrade(connection: DataSource): Promise<V4UpgradeVerification> {
-    const pricingUpgrade = await getOrderPricingUpgrade(connection);
-    const { sqlInMemory, timestampColumns } = await logUpgradeSchemaChanges(connection, pricingUpgrade);
+export async function verifyV4Upgrade(
+    connection: DataSource,
+    options: V4UpgradeVerificationOptions = {},
+): Promise<V4UpgradeVerification> {
+    const { schemaChanges, deferred, timestampColumns } = await logPendingUpgradeChanges(
+        connection,
+        options.v4Upgrade,
+    );
     const queryRunner = connection.createQueryRunner();
     try {
         const sql = new MigrationSql(queryRunner);
         const catalogMigrated = (await sql.hasTable('store')) && (await sql.hasTable('listing'));
         return {
-            schemaChanges: sqlInMemory.upQueries.map(q => q.query),
+            schemaChanges,
+            deferredSchemaChanges: deferred,
             timestampColumns: timestampColumns.length,
             dataMigrations: await checkV4DataMigrations(queryRunner),
             counts: catalogMigrated ? await countChannelsMigration(sql) : null,
-            skuConflicts: await findSkuConflicts(queryRunner).catch((e: unknown) => {
-                // It throws only when the owners of the Products are not set yet
-                if (e instanceof Error && e.message.startsWith('findSkuConflicts() needs')) {
-                    return null;
-                }
-                throw e;
-            }),
+            skuConflicts: (await hasProductOwners(queryRunner)) ? await findSkuConflicts(queryRunner) : null,
         };
     } finally {
         await queryRunner.release();
     }
+}
+
+/**
+ * The schema changes of an upgraded database, formatted as the generator writes them. While the v3
+ * `channel` table exists, those on the v3 join tables which the last migration of the Channels
+ * drops are `deferred`.
+ */
+async function logPendingUpgradeChanges(
+    connection: DataSource,
+    v4Upgrade: V4UpgradeDecisions | undefined,
+): Promise<{
+    schemaChanges: string[];
+    deferred: string[];
+    timestampColumns: TimestampColumnToMigrate[];
+    decisions: V4UpgradeDecisions;
+    entityMapping: EntityMappingOfUpgrade | undefined;
+}> {
+    const decisions = v4Upgrade
+        ? validateUpgradeDecisions(v4Upgrade, 'the v4Upgrade option')
+        : (readUpgradeDecisions() ?? {});
+    const entityMapping = readChannelsEntityMapping(decisions);
+    const pricingUpgrade = await getOrderPricingUpgrade(connection);
+    const { sqlInMemory, timestampColumns } = await logUpgradeSchemaChanges(connection, pricingUpgrade);
+    const isMysql = connection.driver instanceof MysqlDriver;
+    const formatted = sqlInMemory.upQueries.map(q => {
+        const portable = makeMetadataQueryPortable(
+            q,
+            getDatabaseType(connection),
+            connection.metadataTableName,
+            connection.driver.database,
+        );
+        return formatMigrationQuery(portable.query, portable.parameters, isMysql);
+    });
+    const queries = sqlInMemory.upQueries.map(q => q.query);
+    if (!(await hasLegacyChannelTable(connection))) {
+        return { schemaChanges: queries, deferred: [], timestampColumns, decisions, entityMapping };
+    }
+    const deferredTables = getDeferredChannelJoinTables(connection, entityMapping?.mapping);
+    return {
+        schemaChanges: splitChannelsMigrationStatements(queries, queries, deferredTables).beforeComposer,
+        deferred: splitChannelsMigrationStatements(queries, formatted, deferredTables).afterComposer,
+        timestampColumns,
+        decisions,
+        entityMapping,
+    };
 }
 
 /**
@@ -611,26 +680,9 @@ export async function writeV4UpgradeFinishMigration(
     if (!(await hasLegacyChannelTable(connection))) {
         return;
     }
-    const decisions = options.v4Upgrade
-        ? validateUpgradeDecisions(options.v4Upgrade, 'the v4Upgrade option')
-        : (readUpgradeDecisions() ?? {});
-    const entityMapping = readChannelsEntityMapping(decisions);
-    const pricingUpgrade = await getOrderPricingUpgrade(connection);
-    const { sqlInMemory } = await logUpgradeSchemaChanges(connection, pricingUpgrade);
-    const isMysql = connection.driver instanceof MysqlDriver;
-    const formatted = sqlInMemory.upQueries.map(q => {
-        const portable = makeMetadataQueryPortable(
-            q,
-            getDatabaseType(connection),
-            connection.metadataTableName,
-            connection.driver.database,
-        );
-        return formatMigrationQuery(portable.query, portable.parameters, isMysql);
-    });
-    const { afterComposer } = splitChannelsMigrationStatements(
-        sqlInMemory.upQueries.map(q => q.query),
-        formatted,
-        getDeferredChannelJoinTables(connection, entityMapping?.mapping),
+    const { deferred, decisions, entityMapping } = await logPendingUpgradeChanges(
+        connection,
+        options.v4Upgrade,
     );
     const timestamp = new Date().getTime();
     const file = path.join(options.outputDir ?? process.cwd(), `${timestamp}-${options.name}.ts`);
@@ -638,7 +690,7 @@ export async function writeV4UpgradeFinishMigration(
     fs.writeFileSync(
         file,
         getChannelsDeferredSchemaTemplate(options.name, timestamp, {
-            statements: afterComposer,
+            statements: deferred,
             entityMapping,
             decisions,
             finish: true,
