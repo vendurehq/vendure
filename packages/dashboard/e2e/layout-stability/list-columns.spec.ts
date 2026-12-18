@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { DEFAULT_STORE_ID } from '../constants.js';
 
@@ -9,11 +9,14 @@ import { TABLE } from './harness/anchors.js';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
+/** The first seeded product, with four variants. */
+const LAPTOP_ID = 'T_1';
+
 const ROWS = `${TABLE} tbody:not([aria-busy="true"]) > tr`;
 
 /** The x of each header's text. */
-function headerTextX(page: Page) {
-    return page.locator(`${TABLE} thead th`).evaluateAll(ths =>
+function headerTextX(headers: Locator) {
+    return headers.evaluateAll(ths =>
         ths.map(th => {
             const walker = document.createTreeWalker(th, NodeFilter.SHOW_TEXT);
             for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -28,13 +31,14 @@ function headerTextX(page: Page) {
 }
 
 /** Holds the list query until `release` is called, so the skeleton rows stay on screen. */
-async function holdListQuery(page: Page) {
+async function holdListQuery(page: Page, query = 'totalItems') {
     let release!: () => void;
     const held = new Promise<void>(resolve => (release = resolve));
     await page.route('**/admin-api**', async route => {
-        if (!(route.request().postData() ?? '').includes('totalItems')) return route.continue();
+        if (!(route.request().postData() ?? '').includes(query)) return route.continue();
         await held;
-        await route.continue();
+        // To the route of a test that answers the query itself, or to the server
+        await route.fallback();
     });
     return release;
 }
@@ -52,16 +56,90 @@ for (const list of [
         const release = await holdListQuery(page);
         await page.reload();
         await page.locator(`${TABLE} tbody[aria-busy="true"]`).first().waitFor();
-        const skeleton = await headerTextX(page);
+        const skeleton = await headerTextX(page.locator(`${TABLE} thead th`));
         release();
         await page.locator(ROWS).first().waitFor();
-        const rows = await headerTextX(page);
+        const rows = await headerTextX(page.locator(`${TABLE} thead th`));
         expect(rows.map(h => h.text)).toEqual(skeleton.map(h => h.text));
         rows.forEach((header, i) =>
             expect(Math.abs(header.x - skeleton[i].x), header.text).toBeLessThanOrEqual(2),
         );
     });
 }
+
+/** Opens the first record of a list. */
+const openFirst = (list: string) => async (page: Page) => {
+    await page.goto(list);
+    await page.locator(`${TABLE} [data-slot="data-table-row-link"]`).first().click();
+};
+
+// OSS-2005 — the tables of detail pages. Below the window, where a layout shift is not counted, they
+// still move the cards under them.
+for (const { name, open, query, header } of [
+    { name: 'facet values', open: openFirst('/facets'), query: 'FacetValueList', header: 'Code' },
+    {
+        name: 'product options',
+        open: openFirst('/option-groups'),
+        query: 'ProductOptionList',
+        header: 'Code',
+    },
+    {
+        name: 'product variants',
+        open: (page: Page) => page.goto(`/products/${LAPTOP_ID}`),
+        query: 'ProductVariantList',
+        header: 'Variant name',
+    },
+]) {
+    test(`${name}: the table keeps its columns and its height when the rows arrive`, async ({ page }) => {
+        await open(page);
+        await page.getByTestId('page-heading').waitFor();
+        // The page skeleton draws a table without header text, so this is the page's own table
+        const table = page.locator(TABLE).filter({ has: page.getByRole('columnheader', { name: header }) });
+        const loaded = table.locator('tbody:not([aria-busy="true"]) > tr');
+        await loaded.first().waitFor();
+        const release = await holdListQuery(page, `query ${query}`);
+        await page.reload();
+        await table.locator('tbody[aria-busy="true"]').waitFor();
+        const skeleton = {
+            headers: await headerTextX(table.locator('thead th')),
+            height: (await table.boundingBox())?.height,
+        };
+        release();
+        await loaded.first().waitFor();
+        expect({
+            headers: await headerTextX(table.locator('thead th')),
+            height: (await table.boundingBox())?.height,
+        }).toEqual(skeleton);
+    });
+}
+
+test('/promotions: a list with dates keeps its height when the rows arrive', async ({ page }) => {
+    // No promotion is seeded. The list shows the start and the end, each a date with its time below it.
+    const promotion = {
+        id: 'T_1',
+        name: 'Summer sale',
+        couponCode: 'SUMMER',
+        enabled: true,
+        startsAt: '2026-06-01T08:00:00.000Z',
+        endsAt: '2026-08-31T20:00:00.000Z',
+    };
+    await page.route('**/admin-api**', async route => {
+        if (!(route.request().postData() ?? '').includes('query PromotionList')) return route.continue();
+        const response = await route.fetch();
+        const json = await response.json();
+        json.data.promotions = { ...json.data.promotions, items: [promotion], totalItems: 1 };
+        await route.fulfill({ response, json });
+    });
+    await page.goto('/promotions');
+    await page.locator(ROWS).first().waitFor();
+    const release = await holdListQuery(page, 'query PromotionList');
+    await page.reload();
+    await page.locator(`${TABLE} tbody[aria-busy="true"]`).waitFor();
+    const skeleton = await page.locator(TABLE).boundingBox();
+    release();
+    await page.locator(ROWS).first().waitFor();
+    expect((await page.locator(TABLE).boundingBox())?.height).toBe(skeleton?.height);
+});
 
 test('a cell cut to its column shows its full text in a tooltip', async ({ page }) => {
     // The token column fits a usual token, so give the first sales channel one that is too long for it.
