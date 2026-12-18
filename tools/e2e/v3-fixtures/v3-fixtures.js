@@ -337,25 +337,21 @@ async function buildV3Fixture(minor, db, { log = console.log } = {}) {
         dbConnectionOptions = { ...serverConnection(db), database };
     }
     const manifestFile = path.join(workRoot, `${db}-manifest.json`);
-    const requestFile = path.join(workRoot, `${db}-request.json`);
-    fs.writeFileSync(
-        requestFile,
-        JSON.stringify({
-            installDir,
-            workDir: path.join(workRoot, db),
-            version,
-            db,
-            dbConnectionOptions,
-            manifestFile,
-            timezone: db === 'postgres' ? POSTGRES_TIMEZONE : undefined,
-        }),
-    );
+    const request = JSON.stringify({
+        installDir,
+        workDir: path.join(workRoot, db),
+        version,
+        db,
+        dbConnectionOptions,
+        manifestFile,
+        timezone: db === 'postgres' ? POSTGRES_TIMEZONE : undefined,
+    });
     try {
         for (const phase of ['generate', 'migrate', 'seed']) {
             log(`v3 fixture ${files.key}: ${phase}`);
-            run('node', [path.join(SEED_DIR, 'seed.mjs'), requestFile, phase], {
+            run('node', [path.join(SEED_DIR, 'seed.mjs'), phase], {
                 cwd: installDir,
-                env: { ...process.env, TZ: 'UTC', NODE_OPTIONS: '' },
+                env: { ...process.env, TZ: 'UTC', NODE_OPTIONS: '', V3_FIXTURE_SEED_REQUEST: request },
             });
         }
         const seededMs = Date.now() - started;

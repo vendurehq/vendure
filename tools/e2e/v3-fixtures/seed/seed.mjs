@@ -1,7 +1,7 @@
-// Writes a Vendure 3 fixture database with a Vendure 3 release from npm. The build script
-// (../build.mjs) runs it in a child process:
+// Writes a Vendure 3 fixture database with a Vendure 3 release from npm. ../v3-fixtures.js runs
+// it in a child process for each phase:
 //
-//   node seed.mjs <request.json>
+//   V3_FIXTURE_SEED_REQUEST='{...}' node seed.mjs <generate|migrate|seed>
 //
 // The request names the folder of the installed release, the database connection and the
 // manifest file to write. This script imports the release's packages from that folder, never
@@ -16,7 +16,7 @@ import { GraphQLClient } from './graphql-client.mjs';
 import { seedShop } from './seed-shop.mjs';
 import { createV3Config } from './v3-config.mjs';
 
-const request = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const request = JSON.parse(process.env.V3_FIXTURE_SEED_REQUEST ?? '{}');
 const { installDir, workDir, dbConnectionOptions, manifestFile } = request;
 const v3Require = createRequire(path.join(installDir, 'package.json'));
 const core = v3Require('@vendure/core');
@@ -171,9 +171,9 @@ async function serverVersion(connection, db) {
     return row.server_version ?? row.version;
 }
 
-const phase = phases[process.argv[3]];
+const phase = phases[process.argv[2]];
 if (!phase) {
-    throw new Error(`Unknown phase "${process.argv[3]}"`);
+    throw new Error(`Unknown phase "${process.argv[2]}"`);
 }
 phase().then(
     () => process.exit(0),
