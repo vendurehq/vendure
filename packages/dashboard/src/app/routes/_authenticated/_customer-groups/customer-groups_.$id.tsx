@@ -15,9 +15,15 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
+
+import { NewEntityOwnerPicker } from '../../../common/owner/new-entity-owner-picker.js';
+import { NewEntityOwnerScope } from '../../../common/owner/new-entity-owner-scope.js';
+import { NewEntityOwner } from '../../../common/owner/use-new-entity-owner.js';
+import { getLocationStoreScope, storeSearchRouteOptions } from '../../../common/store-search.js';
 
 import { CustomerGroupMembersTable } from './components/customer-group-members-table.js';
 import {
@@ -45,8 +51,12 @@ export const Route = createFileRoute('/_authenticated/_customer-groups/customer-
             ],
         },
     },
+    // A group is in the customer pool of a Store. A new group opens in the Store it was created in,
+    // so that the page reads the group, and finds the customers to add, in that pool.
+    ...storeSearchRouteOptions,
     loader: detailPageRouteLoader({
         pageId,
+        localScope: getLocationStoreScope,
         queryDocument: customerGroupDetailDocument,
         breadcrumb: (isNew, entity) => [
             { path: '/customer-groups', label: <Trans>Customer Groups</Trans> },
@@ -56,8 +66,22 @@ export const Route = createFileRoute('/_authenticated/_customer-groups/customer-
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/** A new group joins the customer pool of a Store. */
+const GROUP_STORE_KINDS = ['STORE'] as const;
+
 function CustomerGroupDetailPage() {
+    // With one pool, the server finds it without a Store
+    const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
+    return (
+        <NewEntityOwnerScope kinds={GROUP_STORE_KINDS} needsOwner={hasSeveralCustomerPools}>
+            {newOwner => <CustomerGroupDetail newOwner={newOwner} />}
+        </NewEntityOwnerScope>
+    );
+}
+
+function CustomerGroupDetail({ newOwner }: Readonly<{ newOwner: NewEntityOwner }>) {
     const params = Route.useParams();
+    const search = Route.useSearch();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
@@ -83,7 +107,11 @@ function CustomerGroupDetailPage() {
             );
             resetForm();
             if (creatingNewEntity && data?.id) {
-                await navigate({ to: `../$id`, params: { id: data.id } });
+                await navigate({
+                    to: `../$id`,
+                    params: { id: data.id },
+                    search: newOwner.createdSearch ?? search,
+                });
             }
         },
         onError: err => {
@@ -96,6 +124,10 @@ function CustomerGroupDetailPage() {
         },
     });
 
+    // Read on every render: the form only tracks the state that a render reads
+    const { isDirty, isValid } = form.formState;
+    const canSave = newOwner.isComplete && isDirty && isValid && !isPending;
+
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
             <PageTitle>
@@ -103,15 +135,20 @@ function CustomerGroupDetailPage() {
             </PageTitle>
             <PageActionBar>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateCustomerGroup']}>
-                    <Button
-                        type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
-                    >
+                    <Button type="submit" disabled={!canSave}>
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {newOwner.canPickOwner && (
+                    <PageBlock column="side" blockId="store" title={<Trans>Store</Trans>}>
+                        <NewEntityOwnerPicker newOwner={newOwner} />
+                        <p className="text-sm text-muted-foreground mt-2">
+                            <Trans>The customer group joins the customer pool of this Store.</Trans>
+                        </p>
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="main-form">
                     <DetailFormGrid>
                         <FormFieldWrapper

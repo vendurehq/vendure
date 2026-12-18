@@ -3898,6 +3898,10 @@ msgstr "Планираната задача не можа да бъде изпъ
 msgid "Customer Groups"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+msgid "The customer group joins the customer pool of this Store."
+msgstr "Клиентската група се добавя към клиентския пул на този магазин."
+
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
 msgstr ""
