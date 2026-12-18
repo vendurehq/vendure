@@ -5,12 +5,32 @@ import {
     LS_KEY_USER_SETTINGS,
     SETTINGS_STORE_KEY_USER_SETTINGS,
 } from '../../../src/lib/storage-keys.js';
-import { VENDURE_PORT } from '../../constants.js';
 import { LoginPage } from '../../page-objects/login-page.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // These tests need a clean browser with no saved auth state
 test.use({ storageState: { cookies: [], origins: [] } });
+
+// The requests share one SQLite connection, so the server only forgets a signed-out session once the
+// open transactions of parallel tests have ended. The page gets the answer of its logout after that.
+async function answerLogoutOnceSessionEnded(page: Page) {
+    await page.route('**/admin-api**', async route => {
+        const request = route.request();
+        if (!request.postDataJSON()?.query?.includes('mutation LogOut')) {
+            return route.fallback();
+        }
+        const response = await route.fetch();
+        const getSessionError = async () => {
+            const currentUser = await page.request.post(request.url(), {
+                headers: { Authorization: request.headers().authorization },
+                data: { query: 'query { me { id } }' },
+            });
+            return (await currentUser.json()).errors?.[0]?.extensions?.code;
+        };
+        await expect.poll(getSessionError, { timeout: 15_000 }).toBe('FORBIDDEN');
+        await route.fulfill({ response });
+    });
+}
 
 test.describe('Login', () => {
     test('should display the login form', async ({ page }) => {
@@ -163,6 +183,7 @@ test.describe('Administrator without access to any Store', () => {
         };
         const { context, page: adminPage, loginPage } = await newLoginPage(browser);
         try {
+            await answerLogoutOnceSessionEnded(adminPage);
             await loginPage.goto();
             await loginPage.login(administrator.emailAddress, password);
             await expect(adminPage).not.toHaveURL(/\/login/, { timeout: 15_000 });
@@ -179,28 +200,6 @@ test.describe('Administrator without access to any Store', () => {
                     .filter({ hasText: 'You do not have access to any Store' }),
             ).toBeVisible({ timeout: 10_000 });
             await loginPage.expectVisible();
-
-            // The requests share one SQLite connection, so the server only forgets the session once
-            // the open transactions of parallel tests have ended
-            const token = await adminPage.evaluate(
-                key => localStorage.getItem(key) ?? '',
-                LS_KEY_SESSION_TOKEN,
-            );
-            await expect
-                .poll(
-                    async () => {
-                        const response = await page.request.post(
-                            `http://localhost:${VENDURE_PORT}/admin-api`,
-                            {
-                                headers: { Authorization: `Bearer ${token}` },
-                                data: { query: `query { me { id } }` },
-                            },
-                        );
-                        return (await response.json()).errors?.[0]?.extensions?.code;
-                    },
-                    { timeout: 15_000 },
-                )
-                .toBe('FORBIDDEN');
 
             // The session was ended, so it stays signed out even once the access is given back
             await client.gql(
@@ -531,6 +530,7 @@ test.describe('Stored user settings on login', () => {
             };
             const userPage = await context.newPage();
             const savedValues = await emulateUserSettingsStore(userPage, stores, () => currentUser);
+            await answerLogoutOnceSessionEnded(userPage);
             const loginPage = new LoginPage(userPage);
             await loginPage.goto();
             await loginPage.login(firstEmailAddress, password);
