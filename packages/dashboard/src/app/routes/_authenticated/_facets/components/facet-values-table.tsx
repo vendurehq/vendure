@@ -65,6 +65,9 @@ export function FacetValuesTable({
     return (
         <PaginatedListDataTable
             title={title}
+            rowLinks
+            // Draws as many loading rows as this facet had values at the last load
+            rowCountKey={`facet-values:${facetId}`}
             actions={
                 readOnly ? undefined : (
                     <Button render={<Link to={`/facets/${facetId}/values/new`} />} variant="outline">

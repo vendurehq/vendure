@@ -57,6 +57,9 @@ export function ProductOptionsTable({
     return (
         <PaginatedListDataTable
             title={title}
+            rowLinks
+            // Draws as many loading rows as this group had options at the last load
+            rowCountKey={`product-options:${productOptionGroupId}`}
             actions={
                 <Button
                     render={<Link to={newOptionHref ?? './options/new'} search={linkSearch} />}
