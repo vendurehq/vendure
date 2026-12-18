@@ -10,5 +10,6 @@ import { VendureAdminClient } from '../utils/vendure-admin-client.js';
 setup('create a second store', async ({ page }) => {
     const client = new VendureAdminClient(page);
     await client.login();
-    await client.createStore('e2e-second-store');
+    // A retry can run after the first attempt created its Store, and a Store's code is unique
+    await client.createStore(`e2e-second-store-${Date.now()}`);
 });

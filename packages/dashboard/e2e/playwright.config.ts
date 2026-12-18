@@ -84,7 +84,7 @@ export default defineConfig({
                 contextOptions: { reducedMotion: 'reduce' },
                 actionTimeout: 15_000,
             },
-            dependencies: ['setup'],
+            dependencies: ['second-store'],
         },
     ],
     webServer: {
