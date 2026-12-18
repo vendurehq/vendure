@@ -1,0 +1,13 @@
+{
+    "//": "The Vendure 3 releases from npm that write the fixture databases, by minor. 3.9 has no stable release yet, so it is a pinned prerelease of the minor branch. The drivers are pinned so that a rebuild writes the same database.",
+    "releases": {
+        "3.7": "3.7.4",
+        "3.8": "3.8.3",
+        "3.9": "3.9.0-minor-202612180208"
+    },
+    "drivers": {
+        "better-sqlite3": "12.11.1",
+        "pg": "8.16.3",
+        "mysql2": "3.15.3"
+    }
+}

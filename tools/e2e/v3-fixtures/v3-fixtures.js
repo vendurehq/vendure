@@ -1,0 +1,564 @@
+// Databases that real Vendure 3 releases wrote, for the tests of the v3 to v4 upgrade. See the
+// README in this folder. This file is plain CommonJS, so that `node` runs it as a command and the
+// e2e specs import it.
+const crypto = require('node:crypto');
+const childProcess = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const { leaseE2eSlot } = require('../e2e-slot.js');
+
+const FIXTURE_DIR = __dirname;
+const SEED_DIR = path.join(FIXTURE_DIR, 'seed');
+const VERSIONS = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, 'versions.json'), 'utf8'));
+const DB_TYPES = ['sqlite', 'postgres', 'mysql', 'mariadb'];
+/** The session timezone of the v3 server on Postgres: not UTC, and with daylight saving time. */
+const POSTGRES_TIMEZONE = 'America/New_York';
+const LOCK_STALE_MS = 20 * 60_000;
+/**
+ * The time for a spec's setup that may build a fixture: an npm install of the release, and a
+ * minute or two to write the database.
+ */
+const V3_FIXTURE_BUILD_TIMEOUT_MS = 10 * 60_000;
+
+/** The folder of the dumps and their manifests. Git ignores it. CI caches it by the harness hash. */
+function cacheDir() {
+    return process.env.V3_FIXTURES_CACHE_DIR || path.join(FIXTURE_DIR, '__cache__');
+}
+
+/** The folder of the npm installs of the v3 releases, outside the repository. */
+function installRoot() {
+    return process.env.V3_FIXTURES_INSTALL_DIR || path.join(os.homedir(), '.cache', 'vendure-v3-fixtures');
+}
+
+/**
+ * The version of the dump files that this file writes. Change it when a change to the dumps or the
+ * database setup below must rebuild the fixtures.
+ */
+const DUMP_FORMAT = 1;
+
+/**
+ * The hash of everything that decides what a fixture holds: the seed, the pinned releases and the
+ * dump format. A change to any of them gives new file names, so a stale dump is never loaded.
+ */
+let harnessHash;
+function getHarnessHash() {
+    if (!harnessHash) {
+        const hash = crypto.createHash('sha256');
+        hash.update(`dump-format-${DUMP_FORMAT}`);
+        const files = [
+            path.join(FIXTURE_DIR, 'versions.json'),
+            ...fs
+                .readdirSync(SEED_DIR)
+                .sort()
+                .map(f => path.join(SEED_DIR, f)),
+        ];
+        for (const file of files) {
+            hash.update(path.relative(FIXTURE_DIR, file));
+            hash.update(fs.readFileSync(file));
+        }
+        harnessHash = hash.digest('hex').slice(0, 12);
+    }
+    return harnessHash;
+}
+
+function releaseOf(minor) {
+    const version = VERSIONS.releases[minor];
+    if (!version) {
+        throw new Error(
+            `No Vendure ${minor} release in tools/e2e/v3-fixtures/versions.json. ` +
+                `Known: ${Object.keys(VERSIONS.releases).join(', ')}`,
+        );
+    }
+    return version;
+}
+
+function assertDbType(db) {
+    if (!DB_TYPES.includes(db)) {
+        throw new Error(`Unknown fixture database "${db}". Known: ${DB_TYPES.join(', ')}`);
+    }
+}
+
+/** The fixture database type for the `DB` env var of the e2e tests. */
+function fixtureDbOf(dbEnv = process.env.DB) {
+    return !dbEnv || dbEnv === 'sqljs' || dbEnv === 'sqlite' ? 'sqlite' : dbEnv;
+}
+
+function fixtureFiles(minor, db) {
+    assertDbType(db);
+    const key = `v3-${releaseOf(minor)}-${db}-${getHarnessHash()}`;
+    return {
+        key,
+        dump: path.join(cacheDir(), `${key}.${db === 'sqlite' ? 'sqlite' : 'sql'}`),
+        manifest: path.join(cacheDir(), `${key}.json`),
+        lock: path.join(cacheDir(), `${key}.lock`),
+    };
+}
+
+/**
+ * The connection to the database server of the e2e tests. The ports come from the same env vars
+ * as in CI, so that a local run can point at other ports too.
+ */
+/** The options of the pg and mysql2 clients for TypeORM connection options. */
+function clientOptions({ type, username, ...options }) {
+    return { ...options, user: username };
+}
+
+function serverConnection(db) {
+    switch (db) {
+        case 'postgres':
+            return {
+                type: 'postgres',
+                host: '127.0.0.1',
+                port: +(process.env.E2E_POSTGRES_PORT || 5432),
+                username: 'vendure',
+                password: 'password',
+            };
+        case 'mysql':
+        case 'mariadb':
+            return {
+                type: db,
+                host: '127.0.0.1',
+                port: +(process.env[db === 'mysql' ? 'E2E_MYSQL_PORT' : 'E2E_MARIADB_PORT'] || 3306),
+                username: 'root',
+                password: 'password',
+            };
+        default:
+            throw new Error(`${db} has no server`);
+    }
+}
+
+async function databasePrefix() {
+    const slot = await leaseE2eSlot();
+    return slot === 0 ? 'e2e_' : `e2e_s${slot}_`;
+}
+
+// --- Database administration --------------------------------------------------------------
+
+async function withAdminConnection(db, fn) {
+    const options = serverConnection(db);
+    if (db === 'postgres') {
+        const { Client } = require('pg');
+        const client = new Client({ ...clientOptions(options), database: 'postgres' });
+        await client.connect();
+        try {
+            return await fn(sql => client.query(sql));
+        } finally {
+            await client.end();
+        }
+    }
+    const mysql = require('mysql2/promise');
+    const connection = await mysql.createConnection(clientOptions(options));
+    try {
+        return await fn(sql => connection.query(sql));
+    } finally {
+        await connection.end();
+    }
+}
+
+async function recreateDatabase(db, name, { timezone } = {}) {
+    await withAdminConnection(db, async query => {
+        if (db === 'postgres') {
+            await query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+            await query(`CREATE DATABASE "${name}"`);
+            if (timezone) {
+                await query(`ALTER DATABASE "${name}" SET timezone TO '${timezone}'`);
+            }
+        } else {
+            await query(`DROP DATABASE IF EXISTS \`${name}\``);
+            await query(`CREATE DATABASE \`${name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+        }
+    });
+}
+
+async function dropDatabase(db, name) {
+    await withAdminConnection(db, query =>
+        query(
+            db === 'postgres'
+                ? `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`
+                : `DROP DATABASE IF EXISTS \`${name}\``,
+        ),
+    );
+}
+
+// --- Building ------------------------------------------------------------------------------
+
+function run(command, args, options = {}) {
+    const result = childProcess.spawnSync(command, args, {
+        encoding: 'utf8',
+        maxBuffer: 1 << 28,
+        ...options,
+    });
+    if (result.status !== 0) {
+        throw new Error(
+            `${command} ${args.join(' ')} failed (${result.error?.message ?? `exit ${result.status}`})\n` +
+                `${result.stdout ?? ''}\n${result.stderr ?? ''}`,
+        );
+    }
+    return result.stdout;
+}
+
+/** Installs the release from npm into a folder of its own, once. */
+function ensureInstall(version) {
+    const dir = path.join(installRoot(), 'install', version);
+    const corePackage = path.join(dir, 'node_modules', '@vendure', 'core', 'package.json');
+    const installed = fs.existsSync(corePackage) && JSON.parse(fs.readFileSync(corePackage, 'utf8')).version;
+    if (installed !== version) {
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(
+            path.join(dir, 'package.json'),
+            JSON.stringify({ name: 'vendure-v3-fixture-install', private: true }, null, 2),
+        );
+        const drivers = Object.entries(VERSIONS.drivers).map(([name, v]) => `${name}@${v}`);
+        run(
+            'npm',
+            [
+                'install',
+                '--no-audit',
+                '--no-fund',
+                '--loglevel=error',
+                '--no-package-lock',
+                `@vendure/core@${version}`,
+                `@vendure/common@${version}`,
+                ...drivers,
+            ],
+            { cwd: dir },
+        );
+    }
+    return dir;
+}
+
+function hasCommand(command) {
+    return childProcess.spawnSync(command, ['--version'], { encoding: 'utf8' }).status === 0;
+}
+
+async function dumpPostgres(connection, database, file) {
+    const args = [
+        '--no-owner',
+        '--no-privileges',
+        '--no-comments',
+        '--inserts',
+        '--rows-per-insert=500',
+        '-h',
+        connection.host,
+        '-p',
+        String(connection.port),
+        '-U',
+        connection.username,
+        database,
+    ];
+    const env = { ...process.env, PGPASSWORD: connection.password };
+    // A pg_dump on the PATH, or the one of the server's major version in Docker
+    const sql =
+        process.env.V3_FIXTURES_PG_DUMP !== 'docker' &&
+        hasCommand(process.env.V3_FIXTURES_PG_DUMP || 'pg_dump')
+            ? run(process.env.V3_FIXTURES_PG_DUMP || 'pg_dump', args, { env })
+            : run(
+                  'docker',
+                  [
+                      'run',
+                      '--rm',
+                      '--network',
+                      'host',
+                      '-e',
+                      'PGPASSWORD',
+                      process.env.V3_FIXTURES_PG_IMAGE || 'postgres:16',
+                      'pg_dump',
+                      ...args,
+                  ],
+                  { env },
+              );
+    fs.writeFileSync(file, sql);
+}
+
+/**
+ * MySQL and MariaDB are dumped with their own `SHOW CREATE TABLE`, and the rows as INSERTs, so that
+ * no client tools are needed.
+ */
+async function dumpMysql(connection, database, file) {
+    const mysql = require('mysql2/promise');
+    const conn = await mysql.createConnection({
+        ...clientOptions(connection),
+        database,
+        dateStrings: true,
+        supportBigNumbers: true,
+        bigNumberStrings: true,
+        // JSON columns as their text, which an INSERT takes back
+        typeCast: (field, next) => (field.type === 'JSON' ? field.string('utf8') : next()),
+    });
+    try {
+        const out = [
+            'SET NAMES utf8mb4;',
+            'SET FOREIGN_KEY_CHECKS = 0;',
+            "SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';",
+        ];
+        const [tables] = await conn.query(`SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'`);
+        for (const row of tables) {
+            const table = Object.values(row)[0];
+            const [[create]] = await conn.query(`SHOW CREATE TABLE \`${table}\``);
+            out.push(`${create['Create Table']};`);
+            const [rows] = await conn.query({ sql: `SELECT * FROM \`${table}\``, rowsAsArray: true });
+            for (let i = 0; i < rows.length; i += 500) {
+                out.push(conn.format('INSERT INTO ?? VALUES ?;', [table, rows.slice(i, i + 500)]));
+            }
+        }
+        out.push('SET FOREIGN_KEY_CHECKS = 1;');
+        fs.writeFileSync(file, out.join('\n') + '\n');
+    } finally {
+        await conn.end();
+    }
+}
+
+/**
+ * Builds the fixture of one release and database: installs the release, writes the database with
+ * it (../seed/seed.mjs), and dumps it into the cache folder, next to its manifest.
+ */
+async function buildV3Fixture(minor, db, { log = console.log } = {}) {
+    const files = fixtureFiles(minor, db);
+    const version = releaseOf(minor);
+    const started = Date.now();
+    log(`v3 fixture ${files.key}: installing @vendure/core@${version}`);
+    const installDir = ensureInstall(version);
+    const installMs = Date.now() - started;
+    const workRoot = path.join(installDir, 'work');
+    fs.mkdirSync(workRoot, { recursive: true });
+    fs.mkdirSync(cacheDir(), { recursive: true });
+
+    let database;
+    let dbConnectionOptions;
+    const sqliteFile = path.join(workRoot, 'fixture.sqlite');
+    if (db === 'sqlite') {
+        fs.rmSync(sqliteFile, { force: true });
+        dbConnectionOptions = { type: 'better-sqlite3', database: sqliteFile };
+    } else {
+        database = `${await databasePrefix()}v3fx_${minor.replace('.', '_')}`;
+        await recreateDatabase(db, database, { timezone: db === 'postgres' ? POSTGRES_TIMEZONE : undefined });
+        dbConnectionOptions = { ...serverConnection(db), database };
+    }
+    const manifestFile = path.join(workRoot, `${db}-manifest.json`);
+    const requestFile = path.join(workRoot, `${db}-request.json`);
+    fs.writeFileSync(
+        requestFile,
+        JSON.stringify({
+            installDir,
+            workDir: path.join(workRoot, db),
+            version,
+            db,
+            dbConnectionOptions,
+            manifestFile,
+            timezone: db === 'postgres' ? POSTGRES_TIMEZONE : undefined,
+        }),
+    );
+    try {
+        for (const phase of ['generate', 'migrate', 'seed']) {
+            log(`v3 fixture ${files.key}: ${phase}`);
+            run('node', [path.join(SEED_DIR, 'seed.mjs'), requestFile, phase], {
+                cwd: installDir,
+                env: { ...process.env, TZ: 'UTC', NODE_OPTIONS: '' },
+            });
+        }
+        const seededMs = Date.now() - started;
+        const tmp = `${files.dump}.${process.pid}.tmp`;
+        if (db === 'sqlite') {
+            fs.copyFileSync(sqliteFile, tmp);
+        } else if (db === 'postgres') {
+            await dumpPostgres(serverConnection(db), database, tmp);
+        } else {
+            await dumpMysql(serverConnection(db), database, tmp);
+        }
+        const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+        Object.assign(manifest, {
+            key: files.key,
+            harness: getHarnessHash(),
+            minor,
+            release: version,
+            dumpBytes: fs.statSync(tmp).size,
+            buildMs: {
+                install: installMs,
+                seed: seededMs - installMs,
+                dump: Date.now() - started - seededMs,
+            },
+        });
+        fs.writeFileSync(`${files.manifest}.${process.pid}.tmp`, JSON.stringify(manifest, null, 2) + '\n');
+        fs.renameSync(tmp, files.dump);
+        fs.renameSync(`${files.manifest}.${process.pid}.tmp`, files.manifest);
+        log(`v3 fixture ${files.key}: done in ${Math.round((Date.now() - started) / 1000)} s`);
+        return manifest;
+    } finally {
+        if (database) {
+            await dropDatabase(db, database);
+        }
+    }
+}
+
+function readManifest(minor, db) {
+    const files = fixtureFiles(minor, db);
+    return fs.existsSync(files.manifest) && fs.existsSync(files.dump)
+        ? JSON.parse(fs.readFileSync(files.manifest, 'utf8'))
+        : undefined;
+}
+
+/**
+ * The manifest of the fixture, built first when the cache has none. Several processes may ask at
+ * once (Vitest workers, Nx tasks): one builds, the others wait for it.
+ */
+async function ensureV3Fixture(minor, db, { force = false, log } = {}) {
+    const files = fixtureFiles(minor, db);
+    fs.mkdirSync(cacheDir(), { recursive: true });
+    for (;;) {
+        const manifest = !force && readManifest(minor, db);
+        if (manifest) {
+            return manifest;
+        }
+        let lock;
+        try {
+            lock = fs.openSync(files.lock, 'wx');
+        } catch (e) {
+            if (e.code !== 'EEXIST') {
+                throw e;
+            }
+            const age = Date.now() - fs.statSync(files.lock, { throwIfNoEntry: false })?.mtimeMs;
+            if (age > LOCK_STALE_MS) {
+                fs.rmSync(files.lock, { force: true });
+            } else {
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+            continue;
+        }
+        try {
+            fs.writeSync(lock, String(process.pid));
+            return await buildV3Fixture(minor, db, { log });
+        } finally {
+            fs.closeSync(lock);
+            fs.rmSync(files.lock, { force: true });
+        }
+    }
+}
+
+// --- Loading -------------------------------------------------------------------------------
+
+/**
+ * Lines of a pg_dump that are not SQL, or that an older server rejects: the psql meta-commands of
+ * newer pg_dump versions, and settings which older servers do not know.
+ */
+const PG_DUMP_SKIP = /^(\\(restrict|unrestrict) |SET transaction_timeout )/;
+
+/**
+ * Loads the fixture into a new database and returns the TypeORM connection options for it, with
+ * the fixture's manifest. A server database is named `<slot prefix><name>` and is created again on
+ * each call. A SQLite fixture is copied to `<dir>/<name>.sqlite`.
+ *
+ * @param {string} minor - the v3 minor, such as `'3.8'`
+ * @param {string} db - `'sqlite'`, `'postgres'`, `'mysql'` or `'mariadb'`
+ */
+async function loadV3Fixture(minor, db, { name, sqliteDir, sqliteDriver = 'sqljs', log } = {}) {
+    const manifest = await ensureV3Fixture(minor, db, { log });
+    const files = fixtureFiles(minor, db);
+    const databaseName = name ?? `v3_${minor.replace('.', '_')}`;
+    const started = Date.now();
+    let dbConnectionOptions;
+    if (db === 'sqlite') {
+        const dir = sqliteDir ?? path.join(os.tmpdir(), 'vendure-v3-fixtures');
+        fs.mkdirSync(dir, { recursive: true });
+        const location = path.join(dir, `${databaseName}.sqlite`);
+        fs.copyFileSync(files.dump, location);
+        dbConnectionOptions =
+            sqliteDriver === 'sqljs'
+                ? { type: 'sqljs', location, autoSave: false }
+                : { type: 'better-sqlite3', database: location };
+    } else {
+        const database = `${await databasePrefix()}${databaseName}`;
+        await recreateDatabase(db, database, { timezone: manifest.timezone ?? undefined });
+        dbConnectionOptions = { ...serverConnection(db), database };
+        const sql = fs.readFileSync(files.dump, 'utf8');
+        if (db === 'postgres') {
+            const { Client } = require('pg');
+            const client = new Client(clientOptions(dbConnectionOptions));
+            await client.connect();
+            try {
+                await client.query(
+                    sql
+                        .split('\n')
+                        .filter(line => !PG_DUMP_SKIP.test(line))
+                        .join('\n'),
+                );
+            } finally {
+                await client.end();
+            }
+        } else {
+            const mysql = require('mysql2/promise');
+            const conn = await mysql.createConnection({
+                ...clientOptions(dbConnectionOptions),
+                multipleStatements: true,
+            });
+            try {
+                await conn.query(sql);
+            } finally {
+                await conn.end();
+            }
+        }
+    }
+    return { dbConnectionOptions, manifest, loadMs: Date.now() - started };
+}
+
+/** Drops a database that {@link loadV3Fixture} created. A SQLite copy is deleted. */
+async function dropV3Fixture(loaded) {
+    const options = loaded.dbConnectionOptions;
+    if (options.type === 'sqljs' || options.type === 'better-sqlite3') {
+        fs.rmSync(options.location ?? options.database, { force: true });
+    } else {
+        await dropDatabase(options.type, options.database);
+    }
+}
+
+// --- Command -------------------------------------------------------------------------------
+
+async function main(argv) {
+    const arg = (name, fallback) => {
+        const i = argv.indexOf(`--${name}`);
+        return i === -1 ? fallback : argv[i + 1];
+    };
+    const minors = arg('versions', Object.keys(VERSIONS.releases).join(',')).split(',');
+    const dbs = arg('db', 'sqlite').split(',');
+    const force = argv.includes('--force');
+    if (argv.includes('--hash')) {
+        console.log(getHarnessHash());
+        return;
+    }
+    for (const minor of minors) {
+        for (const db of dbs) {
+            const manifest = await ensureV3Fixture(minor, db, { force });
+            const files = fixtureFiles(minor, db);
+            console.log(
+                `${files.key}: ${(manifest.dumpBytes / 1024).toFixed(0)} KiB, ` +
+                    `${manifest.orders.length} orders, ${manifest.channels.length} channels -> ${files.dump}`,
+            );
+        }
+    }
+}
+
+if (require.main === module) {
+    main(process.argv.slice(2)).then(
+        () => process.exit(0),
+        error => {
+            console.error(error);
+            process.exit(1);
+        },
+    );
+}
+
+module.exports = {
+    V3_FIXTURE_RELEASES: VERSIONS.releases,
+    V3_FIXTURE_CUSTOM_FIELDS: JSON.parse(fs.readFileSync(path.join(SEED_DIR, 'custom-fields.json'), 'utf8'))
+        .v4,
+    V3_FIXTURE_DATABASES: DB_TYPES,
+    V3_FIXTURE_BUILD_TIMEOUT_MS,
+    getHarnessHash,
+    fixtureDbOf,
+    fixtureFiles,
+    ensureV3Fixture,
+    buildV3Fixture,
+    loadV3Fixture,
+    dropV3Fixture,
+};

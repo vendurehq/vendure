@@ -1,0 +1,8 @@
+name     , slug     , description       , assets , facets                         , optionGroups , optionValues , sku      , price , taxCategory , stockOnHand , trackInventory , variantAssets , variantFacets
+Mug      , mug      , A mug             ,        , category:kitchen               ,              ,              , MUG      , 5.00  , standard    , 100         , true           ,               ,
+Tshirt   , tshirt   , A t-shirt         ,        , category:apparel               , size         , Small        , TSHIRT-S , 10.00 , standard    , 50          , true           ,               ,
+         ,          ,                   ,        ,                                ,              , Large        , TSHIRT-L , 12.00 , standard    , 50          , true           ,               ,
+Poster   , poster   , A poster          ,        , category:decor                 ,              ,              , POSTER   , 20.00 , standard    , 30          , false          ,               ,
+Lamp     , lamp     , A lamp            ,        , category:decor|brand:lumen     ,              ,              , LAMP     , 40.00 , standard    , 10          , inherit        ,               ,
+Ebook    , ebook    , A downloadable book,       , category:books                 ,              ,              , EBOOK    , 8.00  , reduced     , 0           , false          ,               ,
+Tote Bag , tote-bag , A tote bag        ,        , category:apparel|brand:lumen   ,              ,              , TOTE     , 15.00 , standard    , 5           , true           ,               ,
