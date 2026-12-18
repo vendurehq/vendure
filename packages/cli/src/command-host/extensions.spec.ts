@@ -7,6 +7,7 @@ import {
     fail,
     incomplete,
 } from '@vendure/common/lib/command';
+import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
@@ -385,6 +386,53 @@ describe('executeWithCancellation', () => {
         await vi.advanceTimersByTimeAsync(10_000);
 
         expect((await running).envelope.error?.code).toBe('cli.cancelled');
+    });
+
+    // #5001 — a command that waits on a promise that never settles must not end with exit code 0
+    it('ends a command that is still running when the process has nothing left to do', async () => {
+        const controller = new AbortController();
+        const processLike = new EventEmitter();
+        const neverSettles = defineCommand({
+            path: ['migrate', 'run'],
+            description: 'Run',
+            behavior: 'mutating',
+            schemas: async () => ({ input: z.object({}) }),
+            run: async () => ({ run: () => new Promise<never>(() => undefined) }),
+        });
+        const running = executeWithCancellation(
+            neverSettles,
+            {},
+            environment(controller),
+            controller,
+            processLike,
+        );
+        await new Promise(resolve => setImmediate(resolve));
+
+        processLike.emit('beforeExit', 0);
+
+        const result = await running;
+        expect(result.exitCode).toBe(1);
+        expect(result.envelope.error).toMatchObject({
+            code: 'cli.unfinished',
+            message: expect.stringContaining('"migrate run" stopped before it finished'),
+        });
+        expect(processLike.listenerCount('beforeExit')).toBe(0);
+    });
+
+    it('stops listening for the end of the process once the command has finished', async () => {
+        const controller = new AbortController();
+        const processLike = new EventEmitter();
+
+        const result = await executeWithCancellation(
+            deploy,
+            {},
+            environment(controller),
+            controller,
+            processLike,
+        );
+
+        expect(result.envelope.status).toBe('ok');
+        expect(processLike.listenerCount('beforeExit')).toBe(0);
     });
 
     it('gives up on a service command that has not stopped after 30 seconds', async () => {

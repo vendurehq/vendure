@@ -8,10 +8,11 @@ import {
 import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import type { DashboardScope } from '@/vdb/utils/scope.js';
+import { type DashboardScope, isWithoutListStore } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
@@ -73,9 +74,10 @@ function VariantsOfProductTable({
     const { t } = useLingui();
     const { scope, store } = useScope();
     // Prices and stock exist per Store (global or Seller without a Store has none)
-    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    const hasNoStore = isWithoutListStore({ scope, store });
     // A variant of the table's Store opens in that Store, which can read it
     const storeSearch = useLocalStoreSearch();
+    const localScopeKey = useLocalScope()?.queryKey;
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([]);
@@ -84,6 +86,9 @@ function VariantsOfProductTable({
     return (
         <PaginatedListDataTable
             title={title}
+            rowLinks
+            // Draws as many loading rows as this product had variants in this Store at the last load
+            rowCountKey={['product-variants', productId, localScopeKey].filter(Boolean).join(':')}
             actions={
                 <>
                     <ScopeStorePicker label={<Trans>Sold in</Trans>} />

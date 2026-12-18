@@ -3,7 +3,7 @@ import { defineCommand } from '@vendure/common/lib/command';
 import { configResolverFailed } from '../../../shared/config-resolver.errors.js';
 import { configUnreadable } from '../migrate.errors.js';
 
-import { runFailed } from './run-migration.errors.js';
+import { noMigrationsMatched, runFailed } from './run-migration.errors.js';
 
 export const runMigrationDefinition = defineCommand({
     path: ['migrate', 'run'],
@@ -12,7 +12,7 @@ export const runMigrationDefinition = defineCommand({
     behavior: 'mutating',
     requires: { project: true },
     schemas: () => import('./run-migration.schema.js'),
-    errors: [configUnreadable, configResolverFailed, runFailed],
+    errors: [configUnreadable, configResolverFailed, runFailed, noMigrationsMatched],
     examples: ['vendure migrate run', 'vendure migrate run --config ./src/vendure-config.ts'],
     run: () => import('./run-migration.run.js'),
     render: () => import('./run-migration.render.js'),

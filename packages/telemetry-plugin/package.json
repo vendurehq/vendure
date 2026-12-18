@@ -1,6 +1,6 @@
 {
     "name": "@vendure/telemetry-plugin",
-    "version": "3.8.3",
+    "version": "3.9.0",
     "description": "Telemetry for Vendure",
     "repository": {
         "type": "git",
@@ -51,8 +51,8 @@
         "javascript-stringify": "^2.1.0"
     },
     "devDependencies": {
-        "@vendure/common": "3.8.3",
-        "@vendure/core": "3.8.3",
+        "@vendure/common": "3.9.0",
+        "@vendure/core": "3.9.0",
         "typescript": "~7.1.1-rc"
     },
     "nx": {

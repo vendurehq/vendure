@@ -1,0 +1,13 @@
+---
+title: "ConfigDefSource"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/config-arg/config-arg.service.ts" sourceLine="27" packageName="@vendure/core" />
+
+Selects the operation definitions that `ConfigArgService` parses an input against: either the
+name of one of the operation types that core knows, such as `'PromotionCondition'`, or a list of
+definitions that a plugin owns.
+
+```ts title="Signature"
+type ConfigDefSource = ConfigDefType | ReadonlyArray<ConfigurableOperationDef<any>>
+```

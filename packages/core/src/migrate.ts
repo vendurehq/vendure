@@ -359,7 +359,7 @@ export async function generateMigration(
  * Opens the database of the config and runs {@link previewChannelsMigration} on it: what the
  * v4.0 data migration of Channels will write, predicted from the v3 tables, with the
  * {@link buildChannelsMigrationReport} of the same data in `report`. It only reads, so it is safe
- * to run against production. `vendure migrate channels` calls it.
+ * to run against production. `vendure migrate upgrade preview` calls it.
  *
  * @docsCategory migration
  * @docsPage previewChannelsMigration
@@ -1286,7 +1286,7 @@ export function getTemplate(
     const channelsAfter = channels
         ? `
         // The v3 Channels: migrates them to Stores, Markets, SalesChannels and CustomerPools, with
-        // their role assignments, catalog, prices and Orders. Preview it with "npx vendure migrate channels".
+        // their role assignments, catalog, prices and Orders. Preview it with "npx vendure migrate upgrade preview".
         await migrateChannelsFromV3(queryRunner${channels.entityMapping ? formatEntityMapping(channels.entityMapping) : ''});
         // Drops the v3 tables. For a rolling deployment, in which v3 servers keep running, move
         // these statements to a later migration, and run it once the last v3 server has stopped.

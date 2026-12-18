@@ -30,7 +30,7 @@ const B2B_MIN_PRODUCT_OVERLAP = 0.9;
 
 /**
  * @description
- * A pattern of v3 Channels which the report of `vendure migrate channels` detects:
+ * A pattern of v3 Channels which the report of `vendure migrate upgrade preview` detects:
  *
  * - `regions`: regions of one brand, with mostly the same products and promotions, which differ in
  *   currency, language or tax zone. They can be merged into Markets of one Store.
@@ -183,7 +183,7 @@ export interface ReportChannel {
  * @description
  * Reports what to check before and after {@link migrateChannelsFromV3}, from the v3 tables, and
  * suggests merges for the patterns it detects. It only reads, so it is safe to run against
- * production before the v4 migration. `vendure migrate channels` prints it.
+ * production before the v4 migration. `vendure migrate upgrade preview` prints it.
  *
  * - **Patterns:** regions, touchpoints, B2B segments, branches, tenants and marketplace Sellers
  *   (see {@link ChannelPatternKind}). The detection compares the products, promotions, prices,

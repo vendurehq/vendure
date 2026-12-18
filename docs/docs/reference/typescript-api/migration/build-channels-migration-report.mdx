@@ -8,7 +8,7 @@ generated: true
 
 Reports what to check before and after [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3), from the v3 tables, and
 suggests merges for the patterns it detects. It only reads, so it is safe to run against
-production before the v4 migration. `vendure migrate channels` prints it.
+production before the v4 migration. `vendure migrate upgrade preview` prints it.
 
 - **Patterns:** regions, touchpoints, B2B segments, branches, tenants and marketplace Sellers
   (see [ChannelPatternKind](/reference/typescript-api/migration/build-channels-migration-report#channelpatternkind)). The detection compares the products, promotions, prices,
@@ -46,7 +46,7 @@ Parameters
 
 <GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
 
-A pattern of v3 Channels which the report of `vendure migrate channels` detects:
+A pattern of v3 Channels which the report of `vendure migrate upgrade preview` detects:
 
 - `regions`: regions of one brand, with mostly the same products and promotions, which differ in
   currency, language or tax zone. They can be merged into Markets of one Store.

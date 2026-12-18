@@ -1,7 +1,7 @@
 {
     "name": "@vendure/dashboard",
     "private": false,
-    "version": "3.8.3",
+    "version": "3.9.0",
     "type": "module",
     "engines": {
         "node": ">=22.12.0"
@@ -143,8 +143,8 @@
         "@testing-library/dom": "^10.4.1",
         "@types/node": "^22.19.0",
         "@vendure-io/design-lint": "1.1.0-next.0",
-        "@vendure/common": "3.8.3",
-        "@vendure/core": "3.8.3",
+        "@vendure/common": "3.9.0",
+        "@vendure/core": "3.9.0",
         "es-module-lexer": "^2.3.2",
         "eslint-plugin-storybook": "^10.3.1",
         "playwright": "^1.55.1",

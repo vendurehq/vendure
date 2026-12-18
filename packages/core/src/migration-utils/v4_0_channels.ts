@@ -749,7 +749,7 @@ export async function removeLegacyChannelTables(
  * Predicts, without writing anything, what {@link migrateChannelsFromV3} will write: the Stores,
  * Markets, SalesChannels and CustomerPools, the role assignments and the Orders of each Store. It
  * reads the v3 tables only, so it is safe to run against production, before the v4 migration.
- * `vendure migrate channels` prints it.
+ * `vendure migrate upgrade preview` prints it.
  *
  * Pass the options you will migrate with. The pools are predicted from `poolForChannel`.
  *

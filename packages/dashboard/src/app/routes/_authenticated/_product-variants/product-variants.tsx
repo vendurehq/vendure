@@ -12,6 +12,7 @@ import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { isWithoutListStore } from '@/vdb/utils/scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -76,7 +77,7 @@ function ProductVariantList() {
     const purchasableFilter = usePurchasableVariantFilter('product-variant-list', debouncedSearchTerm);
     const { scope, store } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
-    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    const hasNoStore = isWithoutListStore({ scope, store });
     // A variant or product of the picked Store opens in that Store, which can read it
     const storeSearch = useLocalStoreSearch();
 
