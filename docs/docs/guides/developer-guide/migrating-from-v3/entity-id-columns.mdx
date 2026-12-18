@@ -10,7 +10,7 @@ import { Callout } from '@vendure-io/docs-provider/components';
 Vendure v4 adds a foreign key that v3 lacked. With UUID ids, it also gives some id columns the `uuid` type. The database can only add the foreign key once no row refers to a deleted row, so a helper cleans up first.
 
 <Callout type="warning">
-Upgrade with `synchronize: false` and call the helper **before** the generated statements of your v4 migration. Vendure v4 refuses to synchronize the schema until it has run.
+Upgrade with `synchronize: false`. The `1-prepare` migration that `npx vendure migrate upgrade run` writes calls the helper **before** the generated statements. Vendure v4 refuses to synchronize the schema until it has run.
 </Callout>
 
 ## What changes
@@ -41,7 +41,7 @@ It logs and returns the number of rows it changed. It honours the `entityPrefix`
 
 ### With migrations
 
-Call the helper from your v4 migration, **before** the generated statements:
+`npx vendure migrate upgrade run` calls the helper, through `prepareChannelsMigration`, in the `1-prepare` migration, which runs before the `2-schema` migration. In a migration you write by hand, call it **before** the generated statements:
 
 ```ts
 import { prepareEntityIdForeignKeys } from '@vendure/core';
@@ -65,7 +65,7 @@ ALTER TABLE "order" ADD "taxZoneId" uuid
 ```
 
 <Callout type="danger">
-Delete these statements from the generated migration, for each column the helper converts: `order.taxZoneId` and those of your plugin entities. They would delete the data that the helper has just converted. Keep the statements which create the indexes and add the foreign keys.
+The command does not remove these statements. Run `npx vendure migrate upgrade generate` first, delete them from the `2-schema` migration, then run `npx vendure migrate upgrade run`. Delete these statements from the generated migration, for each column the helper converts: `order.taxZoneId` and those of your plugin entities. They would delete the data that the helper has just converted. Keep the statements which create the indexes and add the foreign keys.
 </Callout>
 
 If a plugin column is part of a composite primary key, the generated migration also changes the primary key around it. It drops the key, re-creates it without the column, drops and re-adds the column, and then drops and re-creates the key with the column again. Delete these primary key statements as well: `DROP CONSTRAINT "PK_…"` and `ADD CONSTRAINT "PK_…" PRIMARY KEY (…)` on PostgreSQL, `DROP PRIMARY KEY` and `ADD PRIMARY KEY (…)` on MariaDB. With the column kept, the shortened key would reject rows that differ only in that column.
@@ -74,7 +74,7 @@ If a plugin column is part of a composite primary key, the generated migration a
 
 ### With `synchronize: true`
 
-Set `dbConnectionOptions.synchronize` to `false` for the upgrade, and run the helper from a migration as described above. You can switch `synchronize` back on afterwards.
+Set `dbConnectionOptions.synchronize` to `false` for the upgrade, and run the migrations as described above. You can switch `synchronize` back on afterwards.
 
 Vendure v4 refuses to synchronize a v3 database. On a database whose schema is already v4, it refuses to synchronize while the helper has work left: while rows refer to deleted rows, or, with UUID ids on PostgreSQL or MariaDB 10.7+, while the columns are not yet `uuid`. Synchronizing would otherwise fail on the foreign keys, or drop and re-create the columns and delete their data. See [If a v4 preview release synchronized the database](/developer-guide/migrating-from-v3/database-migration#if-a-v4-preview-release-synchronized-the-database).
 
