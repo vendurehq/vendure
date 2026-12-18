@@ -307,8 +307,10 @@ export interface PaginatedListDataTableProps<
     rowCountKey?: string;
     /**
      * @description
-     * Loading cells by column id, for cells taller than one text line. See the
-     * `skeletonCells` prop of {@link DataTable}.
+     * Loading cells by column id, for cells taller than one text line. Columns of
+     * images and dates have a loading cell of their height. A date column with a cell
+     * of its own gets one text line, as any other column, so give it an entry when that
+     * cell has two lines. See the `skeletonCells` prop of {@link DataTable}.
      *
      * @since 4.0.0
      */
@@ -648,7 +650,7 @@ export function PaginatedListDataTable<
     const paginatedListObjectPath = getObjectPathToPaginatedList(extendedListQuery);
 
     // Merge code-defined default view options with any view options configured via the Plugin Extension API
-    const { defaultColumnVisibility, defaultColumnOrder } = useViewOptionDefaults(
+    const { defaultColumnVisibility, savedColumnVisibility, defaultColumnOrder } = useViewOptionDefaults(
         _defaultVisibility,
         _defaultColumnOrder,
     );
@@ -667,6 +669,7 @@ export function PaginatedListDataTable<
         generatedColumns,
         defaultColumnVisibility,
         customFieldColumnNames,
+        savedColumnVisibility,
     );
     // DataTable owns column visibility and reports it via onColumnVisibilityChange. Mirror it
     // here so the list query selects every visible column, including when the caller does

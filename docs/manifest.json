@@ -1,7 +1,7 @@
 {
   "id": "core",
   "name": "Vendure Framework Documentation",
-  "version": "3.8.3",
+  "version": "3.9.0",
   "vendureVersion": "v3",
   "navigation": [
     {
@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-18T11:38:16+01:00"
+              "lastModified": "2026-12-18T13:17:17+01:00"
             },
             {
               "title": "Storefront Migration",

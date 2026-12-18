@@ -20,6 +20,7 @@ const EXCLUDED_PATHS = [
     'framework/form-engine/relation-id-value.ts',
     'framework/page/strip-unchanged-translations.ts',
     'components/data-table/row-label.ts',
+    'components/data-table/date-field.ts',
     'components/data-table/bulk-action-menu.tsx',
     'components/data-table/bulk-action-menu-context.ts',
     'hooks/use-bulk-action-menu.ts',
