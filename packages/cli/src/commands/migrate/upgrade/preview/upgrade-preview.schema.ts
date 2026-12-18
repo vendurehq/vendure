@@ -1,20 +1,23 @@
 import { z } from 'zod';
 
+import { upgradeInputFields } from '../upgrade-input.js';
+
 export const input = z.object({
-    config: z.string().optional().describe('The path to a custom Vendure config file'),
+    ...upgradeInputFields,
     defaultChannelAssignments: z
         .enum(['global', 'store'])
         .optional()
         .describe(
             'Where the role grants on the default Channel go, as you will pass it to migrateChannelsFromV3(): ' +
-                'global (the default) or the default Store',
+                'global (the default) or the default Store. Overrides the decisions file',
         ),
     seller: z
         .array(z.string())
         .optional()
         .describe(
             'A Channel code to migrate as a pure Seller, whatever detection finds, as the sellerChannels ' +
-                "option of migrateChannelsFromV3() sets it with 'seller'. Repeat the flag for more Channels",
+                "option of migrateChannelsFromV3() sets it with 'seller'. Repeat the flag for more Channels. " +
+                'The flags replace the sellerChannels of the decisions file',
         ),
     sellerAndStore: z
         .array(z.string())

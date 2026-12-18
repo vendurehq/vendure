@@ -4,26 +4,26 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { runCommandInHarness } from '../../../command-host/__tests__/command-harness.js';
+import { runCommandInHarness } from '../../../../command-host/__tests__/command-harness.js';
 
-import { migrateChannelsDefinition } from './migrate-channels.command.js';
-import { previewFailed } from './migrate-channels.errors.js';
+import { upgradePreviewDefinition } from './upgrade-preview.command.js';
+import { previewFailed } from './upgrade-preview.errors.js';
 import {
     formatChannelsMigrationPreview,
     formatChannelsMigrationReport,
     POOL_NOTE,
-} from './migrate-channels.render.js';
-import { output } from './migrate-channels.schema.js';
+} from './upgrade-preview.render.js';
+import { output } from './upgrade-preview.schema.js';
 
 const previewChannelsMigrationOfDatabase = vi.hoisted(() => vi.fn());
 const projectConfig = vi.hoisted(() => ({ dbConnectionOptions: { type: 'sqljs' } }));
 const project = vi.hoisted(() => ({ dir: '' }));
 
-vi.mock('../migration-project.js', () => ({
+vi.mock('../../migration-project.js', () => ({
     openMigrationProject: () => Promise.resolve({ config: projectConfig }),
 }));
 
-vi.mock('../../../shared/project-core.js', () => ({
+vi.mock('../../../../shared/project-core.js', () => ({
     requireProjectCore: () => ({ previewChannelsMigrationOfDatabase }),
     withCoreRunningInCli: (fn: () => Promise<unknown>) => fn(),
 }));
@@ -112,11 +112,11 @@ const report: ChannelsMigrationReport = {
 
 const previewWithReport = { ...preview, report };
 
-describe('vendure migrate channels', () => {
+describe('vendure migrate upgrade preview', () => {
     beforeEach(() => {
         previewChannelsMigrationOfDatabase.mockReset();
         // The command reads vendure-v4-entities.json from the directory it runs in
-        project.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migrate-channels-'));
+        project.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migrate-upgrade-preview-'));
         vi.spyOn(process, 'cwd').mockReturnValue(project.dir);
     });
 
@@ -127,7 +127,7 @@ describe('vendure migrate channels', () => {
 
     it("returns the preview and report of the project's core, which match the output schema", async () => {
         previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
-        const { envelope, exitCode } = await runCommandInHarness(migrateChannelsDefinition, {
+        const { envelope, exitCode } = await runCommandInHarness(upgradePreviewDefinition, {
             defaultChannelAssignments: 'store',
         });
         expect(exitCode).toBe(0);
@@ -146,7 +146,7 @@ describe('vendure migrate channels', () => {
         };
         fs.writeFileSync(path.join(project.dir, 'vendure-v4-entities.json'), JSON.stringify(entities));
         previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
-        await runCommandInHarness(migrateChannelsDefinition, {});
+        await runCommandInHarness(upgradePreviewDefinition, {});
         expect(previewChannelsMigrationOfDatabase).toHaveBeenCalledWith(projectConfig, {
             defaultChannelAssignments: undefined,
             sellerChannels: undefined,
@@ -156,7 +156,7 @@ describe('vendure migrate channels', () => {
 
     it('passes the overrides of Seller detection as sellerChannels', async () => {
         previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
-        await runCommandInHarness(migrateChannelsDefinition, {
+        await runCommandInHarness(upgradePreviewDefinition, {
             seller: ['bobs-parts', 'carols-crafts'],
             sellerAndStore: ['alices-wares'],
             store: ['uk'],
@@ -173,7 +173,7 @@ describe('vendure migrate channels', () => {
     });
 
     it('refuses a Channel given two kinds', async () => {
-        const { envelope } = await runCommandInHarness(migrateChannelsDefinition, {
+        const { envelope } = await runCommandInHarness(upgradePreviewDefinition, {
             seller: ['uk'],
             store: ['uk'],
         });
@@ -184,15 +184,68 @@ describe('vendure migrate channels', () => {
 
     it('reports a failed preview', async () => {
         previewChannelsMigrationOfDatabase.mockRejectedValue(new Error('no channel table'));
-        const { envelope, exitCode } = await runCommandInHarness(migrateChannelsDefinition, {});
+        const { envelope, exitCode } = await runCommandInHarness(upgradePreviewDefinition, {});
         expect(envelope.status).toBe('error');
         expect(envelope.error?.code).toBe(previewFailed.code);
         expect(envelope.error?.message).toContain('no channel table');
         expect(exitCode).toBe(previewFailed.exit);
     });
 
+    it('takes its options from the decisions file, and the flags override them', async () => {
+        fs.writeFileSync(
+            path.join(project.dir, 'vendure-v4-upgrade.json'),
+            JSON.stringify({
+                defaultChannelAssignments: 'store',
+                sellerChannels: { uk: 'seller' },
+                entities: { BuyerAccount: 'PoolScoped' },
+            }),
+        );
+        // The entities of the decisions file win over vendure-v4-entities.json
+        fs.writeFileSync(
+            path.join(project.dir, 'vendure-v4-entities.json'),
+            JSON.stringify({ Brand: 'StoreAware' }),
+        );
+        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
+        await runCommandInHarness(upgradePreviewDefinition, {});
+        expect(previewChannelsMigrationOfDatabase).toHaveBeenLastCalledWith(projectConfig, {
+            defaultChannelAssignments: 'store',
+            sellerChannels: { uk: 'seller' },
+            entities: { BuyerAccount: 'PoolScoped' },
+        });
+        await runCommandInHarness(upgradePreviewDefinition, {
+            defaultChannelAssignments: 'global',
+            store: ['uk'],
+        });
+        expect(previewChannelsMigrationOfDatabase).toHaveBeenLastCalledWith(projectConfig, {
+            defaultChannelAssignments: 'global',
+            sellerChannels: { uk: 'store' },
+            entities: { BuyerAccount: 'PoolScoped' },
+        });
+    });
+
+    it('refuses an invalid decisions file', async () => {
+        fs.writeFileSync(
+            path.join(project.dir, 'vendure-v4-upgrade.json'),
+            JSON.stringify({ customerPools: 'everywhere' }),
+        );
+        const { envelope } = await runCommandInHarness(upgradePreviewDefinition, {});
+        expect(envelope.error?.code).toBe('migrate.upgrade-decisions-invalid');
+        expect(envelope.error?.message).toContain('customerPools');
+        expect(previewChannelsMigrationOfDatabase).not.toHaveBeenCalled();
+    });
+
+    it('reads the database of --db-url instead of the one in the config', async () => {
+        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
+        await runCommandInHarness(upgradePreviewDefinition, {
+            dbUrl: 'postgres://reader@db.example.com/shop',
+        });
+        expect(previewChannelsMigrationOfDatabase.mock.calls[0][0]).toEqual({
+            dbConnectionOptions: { type: 'postgres', url: 'postgres://reader@db.example.com/shop' },
+        });
+    });
+
     it('never writes', () => {
-        expect(migrateChannelsDefinition.behavior).toBe('readonly');
+        expect(upgradePreviewDefinition.behavior).toBe('readonly');
     });
 
     it('renders the counts as a list', () => {
