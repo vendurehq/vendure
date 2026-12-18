@@ -1,6 +1,7 @@
 import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
 import { scopeSellersDocument, scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
 import { useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -23,8 +24,9 @@ async function lookUp<T>(ids: string[], fetchChunk: (chunk: string[]) => Promise
 /**
  * @description
  * Names the scopes of role assignments and owners: "All Stores" for a global scope, the Store's
- * code, or the Seller's name. Only the Stores and Sellers passed in are looked up, so a list of
- * a few scopes stays cheap however many Stores exist. A Store or Seller the active user cannot
+ * code, or the Seller's name. A Store which {@link useScope} has loaded, such as the Store of the
+ * page, has its name at once. The other Stores and the Sellers passed in are looked up, so a list
+ * of a few scopes stays cheap however many Stores exist. A Store or Seller the active user cannot
  * read is named by its id.
  *
  * @docsCategory hooks
@@ -33,10 +35,15 @@ async function lookUp<T>(ids: string[], fetchChunk: (chunk: string[]) => Promise
  */
 export function useScopeLabels(scopes: readonly RoleScope[]) {
     const { t } = useLingui();
-    const storeIds = useMemo(
-        () => distinctIds(scopes.map(s => (s.kind === 'STORE' ? s.storeId : null))),
-        [scopes],
+    const { store: scopeStore, stores: scopeStores } = useScope();
+    const loadedStores = useMemo(
+        () => (scopeStore ? [scopeStore, ...scopeStores.items] : scopeStores.items),
+        [scopeStore, scopeStores.items],
     );
+    const storeIds = useMemo(() => {
+        const ids = distinctIds(scopes.map(s => (s.kind === 'STORE' ? s.storeId : null)));
+        return ids.filter(id => !loadedStores.some(store => store.id === id));
+    }, [scopes, loadedStores]);
     const sellerIds = useMemo(
         () => distinctIds(scopes.map(s => (s.kind === 'SELLER' ? s.sellerId : null))),
         [scopes],
@@ -78,13 +85,13 @@ export function useScopeLabels(scopes: readonly RoleScope[]) {
                 const seller = sellers?.find(s => s.id === scope.sellerId);
                 return seller?.name ?? t`Seller ${scope.sellerId}`;
             }
-            const store = stores?.find(s => s.id === scope.storeId);
+            const store = [...loadedStores, ...(stores ?? [])].find(s => s.id === scope.storeId);
             if (!store) {
                 return t`Store ${scope.storeId}`;
             }
             return store.code === V3_DEFAULT_CHANNEL_CODE ? t`Default store` : store.code;
         },
-        [stores, sellers, t],
+        [loadedStores, stores, sellers, t],
     );
 
     return { labelFor };

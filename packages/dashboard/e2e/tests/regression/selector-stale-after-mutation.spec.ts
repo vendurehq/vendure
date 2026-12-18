@@ -39,8 +39,9 @@ test.describe('Entity selectors refetch after mutation', () => {
             await page.getByRole('link', { name: 'New Tax Rate' }).click();
             await expect(page).toHaveURL(/\/tax-rates\/new$/);
             await detail.formItem('Zone').getByRole('combobox').click();
-            // Guard: without this, toHaveCount(0) also passes if it never opened.
-            await expect(page.getByRole('option').first()).toBeVisible();
+            // Guard: without this, toHaveCount(0) also passes if it never opened. The Owner select
+            // has hidden options of its own.
+            await expect(page.getByRole('option').filter({ visible: true }).first()).toBeVisible();
         };
 
         await page.goto('/tax-rates');
