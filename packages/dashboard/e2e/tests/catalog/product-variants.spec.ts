@@ -418,7 +418,7 @@ test.describe('remove option group from product detail (#4703)', () => {
         await expect(
             page
                 .locator('[data-sonner-toast]')
-                .filter({ hasText: /created/i })
+                .filter({ hasText: /created option group/i })
                 .first(),
         ).toBeVisible({ timeout: 10_000 });
     });
