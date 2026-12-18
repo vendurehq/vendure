@@ -5,7 +5,7 @@ import {
     DeletionResult,
     UpdateCountryInput,
 } from '@vendure/common/lib/generated-types';
-import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { ID, PaginatedList, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -21,11 +21,13 @@ import { Address } from '../../entity';
 import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { RegionTranslation } from '../../entity/region/region-translation.entity';
+import { Region } from '../../entity/region/region.entity';
 import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 import { EventBus } from '../../event-bus';
 import { CountryEvent } from '../../event-bus/events/country-event';
+import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
@@ -48,6 +50,7 @@ export class CountryService {
         private eventBus: EventBus,
         private translator: TranslatorService,
         private taxRateService: TaxRateService,
+        private customFieldRelationService: CustomFieldRelationService,
     ) {}
 
     findAll(
@@ -115,6 +118,8 @@ export class CountryService {
             entityType: Country,
             translationType: RegionTranslation,
         });
+        // The custom fields of a Country are configured on Region
+        await this.customFieldRelationService.updateRelations(ctx, Region as Type<Region>, input, country);
         await this.eventBus.publish(new CountryEvent(ctx, country, 'created', input));
         return assertFound(this.findOne(ctx, country.id));
     }
@@ -135,6 +140,7 @@ export class CountryService {
             entityType: Country,
             translationType: RegionTranslation,
         });
+        await this.customFieldRelationService.updateRelations(ctx, Region as Type<Region>, input, country);
         if (previousCode && previousCode !== country.code) {
             await this.updateMarketTaxCountryCodes(ctx, previousCode, country.code);
             await this.updateSellerCountryCodes(ctx, previousCode, country.code);

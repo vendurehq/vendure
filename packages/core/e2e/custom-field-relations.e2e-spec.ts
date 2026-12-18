@@ -14,6 +14,8 @@ import {
     EventBus,
     Facet,
     FacetValue,
+    ID,
+    LanguageCode,
     Logger,
     manualFulfillmentHandler,
     mergeConfig,
@@ -24,6 +26,8 @@ import {
     ProductOption,
     ProductOptionGroup,
     ProductVariant,
+    ProvinceService,
+    Region,
     RequestContext,
     RequestContextService,
     ShippingMethod,
@@ -1578,6 +1582,116 @@ describe('Custom field relations', () => {
                 `);
 
                 expect(updateRole.customFields.single).toBeNull();
+            });
+        });
+
+        describe.each([
+            { entity: 'TaxCategory', createInput: 'name: "Relations"' },
+            {
+                entity: 'Country',
+                createInput:
+                    'code: "XR" enabled: true translations: [{ languageCode: en, name: "Relations" }]',
+            },
+        ])('$entity entity', ({ entity, createInput }) => {
+            let id: string;
+
+            async function update(customFields: string) {
+                const result = await adminClient.query(gql`
+                    mutation {
+                        update${entity}(input: { id: "${id}", customFields: { ${customFields} } }) {
+                            __typename
+                            id
+                            ${customFieldsSelection}
+                        }
+                    }
+                `);
+                return result[`update${entity}`];
+            }
+
+            it('saves the relations on create', async () => {
+                const result = await adminClient.query(gql`
+                    mutation {
+                        create${entity}(
+                            input: {
+                                ${createInput}
+                                customFields: { singleId: "T_1", multiIds: ["T_1", "T_2"] }
+                            }
+                        ) {
+                            id
+                            ${customFieldsSelection}
+                        }
+                    }
+                `);
+
+                const created = result[`create${entity}`];
+                assertCustomFieldIds(created.customFields, 'T_1', ['T_1', 'T_2']);
+                id = created.id;
+            });
+
+            it('saves the relations on update', async () => {
+                const updated = await update('singleId: "T_2", multiIds: ["T_3", "T_4"]');
+
+                assertCustomFieldIds(updated.customFields, 'T_2', ['T_3', 'T_4']);
+                expect(updated.customFields.primitive).toBe('test');
+                expect(updated.__typename).toBe(entity);
+            });
+
+            it('keeps the list relation when the input does not name it', async () => {
+                const updated = await update('singleId: "T_1", primitive: "changed"');
+
+                assertCustomFieldIds(updated.customFields, 'T_1', ['T_3', 'T_4']);
+                expect(updated.customFields.primitive).toBe('changed');
+            });
+
+            it('clears the relations', async () => {
+                const updated = await update('singleId: null, multiIds: []');
+
+                expect(updated.customFields.single).toBeNull();
+                expect(updated.customFields.multi).toEqual([]);
+                expect(updated.customFields.primitive).toBe('changed');
+            });
+        });
+
+        // The Admin API has no resolvers for Provinces, so the service is called directly
+        describe('Province entity', () => {
+            let ctx: RequestContext;
+            let id: ID;
+
+            async function getRelationIds() {
+                const relation = (name: string) =>
+                    server.app
+                        .get(TransactionalConnection)
+                        .getRepository(ctx, Region)
+                        .createQueryBuilder()
+                        .relation(`customFields.${name}`)
+                        .of(id);
+                const single = await relation('single').loadOne<Asset>();
+                const multi = await relation('multi').loadMany<Asset>();
+                return { single: single?.id, multi: multi.map(asset => asset.id).sort() };
+            }
+
+            beforeAll(async () => {
+                ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            });
+
+            it('saves the relations on create', async () => {
+                const province = await server.app.get(ProvinceService).create(ctx, {
+                    code: 'XR-1',
+                    enabled: true,
+                    translations: [{ languageCode: LanguageCode.en, name: 'Relations' }],
+                    customFields: { singleId: 1, multiIds: [1, 2] },
+                });
+                id = province.id;
+
+                expect(await getRelationIds()).toEqual({ single: 1, multi: [1, 2] });
+            });
+
+            it('saves the relations on update', async () => {
+                await server.app
+                    .get(ProvinceService)
+                    .update(ctx, { id, customFields: { singleId: 2, multiIds: [3, 4] } });
+
+                expect(await getRelationIds()).toEqual({ single: 2, multi: [3, 4] });
             });
         });
 

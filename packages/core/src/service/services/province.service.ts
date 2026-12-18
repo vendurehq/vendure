@@ -20,6 +20,7 @@ import { RegionTranslation } from '../../entity/region/region-translation.entity
 import { Region } from '../../entity/region/region.entity';
 import { EventBus } from '../../event-bus';
 import { ProvinceEvent } from '../../event-bus/events/province-event';
+import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
@@ -39,6 +40,7 @@ export class ProvinceService {
         private translatableSaver: TranslatableSaver,
         private eventBus: EventBus,
         private translator: TranslatorService,
+        private customFieldRelationService: CustomFieldRelationService,
     ) {}
 
     findAll(
@@ -79,6 +81,8 @@ export class ProvinceService {
             entityType: Province,
             translationType: RegionTranslation,
         });
+        // The custom fields of a Province are configured on Region
+        await this.customFieldRelationService.updateRelations(ctx, Region as Type<Region>, input, province);
         await this.eventBus.publish(new ProvinceEvent(ctx, province, 'created', input));
         return assertFound(this.findOne(ctx, province.id));
     }
@@ -90,6 +94,7 @@ export class ProvinceService {
             entityType: Province,
             translationType: RegionTranslation,
         });
+        await this.customFieldRelationService.updateRelations(ctx, Region as Type<Region>, input, province);
         await this.eventBus.publish(new ProvinceEvent(ctx, province, 'updated', input));
         return assertFound(this.findOne(ctx, province.id));
     }
