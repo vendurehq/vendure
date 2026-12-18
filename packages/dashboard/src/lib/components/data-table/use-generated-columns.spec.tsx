@@ -231,6 +231,13 @@ describe('useGeneratedColumns empty cells', () => {
         expect(markup).toContain('width:50px;height:50px');
     });
 
+    it('keeps the two lines of a date without a value, with nothing to read', () => {
+        const markup = renderEmptyCell('startsAt', 'DateTime');
+        expect(markup.match(/h-lh/g)).toHaveLength(2);
+        expect(markup).toContain('aria-hidden="true"');
+        expect(markup.replace(/<[^>]*>/g, '')).toBe('');
+    });
+
     it('leaves the cell of any other field without a value blank', () => {
         expect(renderEmptyCell('description', 'String')).toBe('');
     });

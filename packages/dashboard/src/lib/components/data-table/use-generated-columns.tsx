@@ -172,6 +172,7 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
                     ...(fieldInfo.type === 'Boolean' && typeof customCell !== 'function'
                         ? { contentInset: 'status-badge' as const }
                         : {}),
+                    ...(typeof customCell === 'function' ? { hasCustomCell: true } : {}),
                     ...(meta ?? {}),
                 },
                 enableColumnFilter,
@@ -468,6 +469,21 @@ function withDisplayComponentOverride(
     return wrapped;
 }
 
+/** Whether the default cell of the field is a date, which has its time on a second line. */
+export function isDateField(fieldInfo: FieldInfo): boolean {
+    return fieldInfo.type === 'DateTime' && !fieldInfo.list;
+}
+
+/** As tall as a date, so that a row has the same height with and without one. */
+function EmptyDate() {
+    return (
+        <div className="flex flex-col" aria-hidden="true">
+            <span className="h-lh text-sm" />
+            <span className="h-lh text-xs" />
+        </div>
+    );
+}
+
 function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: FieldInfo }) {
     // Before the empty check: without an image, the asset display draws its placeholder.
     if (fieldInfo.type === 'Asset') {
@@ -475,7 +491,7 @@ function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: 
     }
     // Any other empty cell stays blank.
     if (value === null || value === undefined || value === '') {
-        return null;
+        return isDateField(fieldInfo) ? <EmptyDate /> : null;
     }
     if (fieldInfo.list && Array.isArray(value) && fieldInfo.isScalar) {
         return value.join(', ');

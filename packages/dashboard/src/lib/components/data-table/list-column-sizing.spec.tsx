@@ -121,4 +121,12 @@ describe('listSkeletonCells', () => {
         const cells = listSkeletonCells([field('featuredAsset', 'Asset'), field('name', 'String')]);
         expect(Object.keys(cells)).toEqual(['featuredAsset']);
     });
+
+    it('draws two lines for each date column without a cell of its own', () => {
+        const cells = listSkeletonCells([
+            field('createdAt', 'DateTime'),
+            field('lastUsedAt', 'DateTime', { hasCustomCell: true }),
+        ]);
+        expect(Object.keys(cells)).toEqual(['createdAt']);
+    });
 });
