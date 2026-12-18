@@ -227,9 +227,9 @@ test.describe('Store settings', () => {
     });
 });
 
-// OSS-2005 — the Store page reads the Markets and sales channels of the Store it shows, also while
-// the Dashboard works in another Store, and opens them in that Store
-test.describe('Store settings with the Dashboard on another Store', () => {
+// OSS-2005 — the Store page reads the Markets and sales channels of the Store it shows, and opens them
+// in that Store, also for an administrator whose Dashboard is on another Store
+test.describe('Markets and sales channels of the Store page', () => {
     const storeCode = `e2e-store-other-${Date.now()}`;
     let fixtures: ScopeFixtures;
     let storeId: string;
@@ -247,17 +247,16 @@ test.describe('Store settings with the Dashboard on another Store', () => {
 
     test("should show and open the store's markets and sales channels", async ({ browser }) => {
         await withOwnSession(browser, async page => {
-            await startInStore(page, defaultStoreId);
+            await startInAllStores(page);
             await detailPage(page).gotoExisting(storeId);
             await expect(page.getByTestId('page-heading')).toContainText(storeCode, { timeout: 10_000 });
-            await expect(page.getByTestId('scope-switcher')).toContainText('default-store');
             const markets = page.getByTestId('store-markets');
             await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
             await expect(
                 page.getByTestId('store-sales-channels').getByRole('link', { name: storeCode }),
             ).toBeVisible();
-            // The price lists page works in the Dashboard's Store
-            await expect(markets.getByRole('link', { name: 'Price lists' })).toHaveCount(0);
+            // The price lists page works in the Dashboard's scope, which includes the Store
+            await expect(markets.getByRole('link', { name: 'Price lists' })).toBeVisible();
 
             // The price check checks the Store of the page
             const check = page.waitForRequest(
@@ -268,7 +267,7 @@ test.describe('Store settings with the Dashboard on another Store', () => {
             await markets.getByRole('button', { name: 'Check for missing prices' }).click();
             expect((await check).postDataJSON().variables.storeIds).toEqual([storeId]);
             await markets.scrollIntoViewIfNeeded();
-            await saveScreenshot(page, 'oss-2005-7-store-in-other-store');
+            await saveScreenshot(page, 'oss-2005-7-store-markets');
 
             await markets.getByRole('link', { name: storeCode }).click();
             await expect(page).toHaveURL(new RegExp(`/markets/[^/?]+\\?storeId=${storeId}$`));
@@ -302,6 +301,8 @@ test.describe('Store settings with the Dashboard on another Store', () => {
             expect((await marketsRequest).headers()['vendure-store']).toBe(storeId);
             const markets = page.getByTestId('store-markets');
             await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
+            // The price lists page works in the Dashboard's Store
+            await expect(markets.getByRole('link', { name: 'Price lists' })).toHaveCount(0);
 
             // The Market page reads the Market in the Store of the page, not in the Dashboard's
             await markets.getByRole('link', { name: storeCode }).click();

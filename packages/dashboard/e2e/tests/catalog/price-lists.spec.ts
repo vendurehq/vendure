@@ -1,14 +1,8 @@
 import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
 
-import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
-import {
-    ScopeFixtures,
-    setDashboardScope,
-    startInAllStores,
-    startInDefaultStore,
-} from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -100,17 +94,7 @@ test.describe('price lists', () => {
     });
 
     test.beforeEach(async ({ page }) => {
-        // Saved as a switch saves it: for the request headers, and in the user settings, which win.
-        // Both are in this browser context's localStorage only, so the other suites keep their scope.
-        await page.addInitScript(
-            ({ key, settingsKey, id }) => {
-                const scope = { kind: 'STORE', storeId: id };
-                localStorage.setItem(key, JSON.stringify(scope));
-                const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-                localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: scope }));
-            },
-            { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, id: storeId },
-        );
+        await startInAllStores(page);
     });
 
     const entriesTable = (page: Page) => page.getByTestId('price-list-entries');
@@ -337,7 +321,6 @@ test.describe('price lists', () => {
 
     // OSS-2005 — a new list's owner is picked on its page, not taken from the sidebar
     test('picks the owner of a new list in All Stores', async ({ page }) => {
-        await startInAllStores(page);
         await page.goto('/price-lists/new');
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
         const ownerKind = page.getByRole('combobox', { name: 'Owner' });
@@ -370,13 +353,8 @@ test.describe('price lists', () => {
         await saveScreenshot(page, 'oss-2005-3b-price-list-owner-store');
     });
 
-    // OSS-2005 — a shared new list can have the currencies of every Store, also with the Dashboard
-    // on one Store, whose Markets it doesn't read
-    test('offers a shared new list the currencies of every Store, with the Dashboard on a Store', async ({
-        page,
-        browser,
-    }) => {
-        await startInDefaultStore(page, browser);
+    // OSS-2005 — a shared new list can have the currencies of every Store
+    test('offers a shared new list the currencies of every Store', async ({ page }) => {
         await page.goto('/price-lists/new');
         await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
         await page.getByRole('combobox', { name: 'Owner' }).selectOption('GLOBAL');

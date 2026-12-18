@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
 import { expectNoOverlap, serveSettingsStore } from '../../utils/saved-views.js';
-import { ScopeFixtures, setDashboardScope, startInStore } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 test.describe('Product List', () => {
@@ -333,14 +333,12 @@ test.describe('Product List', () => {
 
             // Open the page size select and choose 20
             await lp.getPageSizeSelect().click();
-            await Promise.all([
-                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-                page.getByRole('option', { name: '20' }).click(),
-            ]);
+            await page.getByRole('option', { name: '20' }).click();
 
-            // Should now show more rows (seed data has 20+ products)
-            const newCount = await lp.getRows().count();
-            expect(newCount).toBeGreaterThan(initialCount);
+            // Should now show more rows (seed data has 20+ products). The table keeps the old rows
+            // until the new ones load, and the page size is saved by a request of its own, so wait for
+            // the rows and not for a response.
+            await expect.poll(() => lp.getRows().count()).toBeGreaterThan(initialCount);
         });
 
         test('should hide a column via column settings', async ({ page }) => {
@@ -709,19 +707,21 @@ test.describe('owners in the product list', () => {
                 await expect(lp.getRows().first()).toContainText(storeCode);
                 await saveScreenshot(page, 'b2a-owner-filter');
 
-                // Switching to another Store while Owner filter is active in the URL strips the stale filter
-                const otherStoreId = await fixtures.createStore(`e2e-owner-other-${stamp}`);
+                // Picking another Store while the Owner filter is active strips the stale filter
+                const otherStoreCode = `e2e-owner-other-${stamp}`;
+                const otherStoreId = await fixtures.createStore(otherStoreCode);
                 const otherProductName = `E2E Other Store Product ${stamp}`;
-                await fixtures.createProduct(otherProductName, {
-                    salesChannelToken: `e2e-owner-other-${stamp}`,
-                });
-                await setDashboardScope(page, { kind: 'STORE', storeId: otherStoreId });
-                await lp.expectLoaded();
+                await fixtures.createProduct(otherProductName, { salesChannelToken: otherStoreCode });
+                const picker = page.getByTestId('store-picker');
+                await picker.click();
+                await page.getByPlaceholder('Search stores...').fill(otherStoreCode);
+                await page.getByRole('option', { name: otherStoreCode, exact: true }).click();
+                await expect(page).toHaveURL(new RegExp(`[?&]store=${otherStoreId}\\b`));
                 await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: otherProductName })).toHaveCount(1);
 
-                // In the Store's own scope every row is the Store's or global, so there is no column
-                await setDashboardScope(page, { kind: 'STORE', storeId });
+                // In a Store every row is the Store's or global, so there is no column
+                await page.goto(`/products?store=${storeId}`);
                 await lp.expectLoaded();
                 await lp.search(productName);
                 await expect(lp.getRows().filter({ hasText: productName })).toHaveCount(1);
@@ -799,7 +799,7 @@ test.describe('Edit prices from the product list', () => {
 
 // OSS-2005 — the "Sold in" picker sets the Store whose products the list shows
 test.describe('the Store which sells the products of the list', () => {
-    test('lists the products of the Store picked, while the Dashboard stays in its Store', async ({
+    test('lists the products of the Store picked, while the Dashboard stays on All Stores', async ({
         browser,
     }) => {
         const fixtures = await ScopeFixtures.open(browser);
@@ -812,9 +812,9 @@ test.describe('the Store which sells the products of the list', () => {
             await fixtures.createProduct(productName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInStore(page, defaultStoreId);
+                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
-                    path: '/products',
+                    path: `/products?store=${defaultStoreId}`,
                     title: 'Products',
                     newButtonLabel: 'New Product',
                 });
@@ -856,12 +856,11 @@ test.describe('the Store which sells the products of the list', () => {
             const suffix = Date.now();
             const storeCode = `sold-in-open-${suffix}`;
             const storeId = await fixtures.createStore(storeCode);
-            const defaultStoreId = await fixtures.defaultStoreId();
             const productName = `Sold In Kettle ${suffix}`;
             const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInStore(page, defaultStoreId);
+                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: `/products?store=${storeId}`,
                     title: 'Products',
@@ -888,7 +887,7 @@ test.describe('the Store which sells the products of the list', () => {
                     ),
                     page.getByRole('button', { name: 'Update' }).click(),
                 ]);
-                // The page saves in the Store of its link: the Dashboard's Store has no such product
+                // The page saves in the Store of its link
                 expect(response.request().headers()['vendure-store']).toBe(storeId);
                 expect((await response.json()).errors).toBeUndefined();
                 await expect(enabledSwitch).not.toBeChecked();
@@ -913,12 +912,11 @@ test.describe('the Store which sells the products of the list', () => {
             const suffix = Date.now();
             const storeCode = `sold-in-manage-${suffix}`;
             const storeId = await fixtures.createStore(storeCode);
-            const defaultStoreId = await fixtures.defaultStoreId();
             const productName = `Sold In Carafe ${suffix}`;
             const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInStore(page, defaultStoreId);
+                await startInAllStores(page);
                 await page.goto(`/products/${productId}?store=${storeId}`);
                 const label = page.getByTestId('page-store-label');
                 await expect(label).toContainText(storeCode, { timeout: 15_000 });
@@ -980,7 +978,6 @@ test.describe('the Store which sells the products of the list', () => {
         const storeCode = `sold-in-facets-${suffix}`;
         try {
             const storeId = await fixtures.createStore(storeCode);
-            const defaultStoreId = await fixtures.defaultStoreId();
             const productName = `Sold In Pitcher ${suffix}`;
             const { productId } = await fixtures.createProduct(productName, { salesChannelToken: storeCode });
             const { createFacet } = await fixtures.gql(
@@ -1008,7 +1005,7 @@ test.describe('the Store which sells the products of the list', () => {
             );
 
             await withOwnSession(browser, async page => {
-                await startInStore(page, defaultStoreId);
+                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: `/products?store=${storeId}`,
                     title: 'Products',
@@ -1025,7 +1022,6 @@ test.describe('the Store which sells the products of the list', () => {
                 await page.getByRole('menuitem', { name: 'Edit facet values' }).click();
 
                 const dialog = page.getByRole('dialog', { name: 'Edit facet values' });
-                // The Dashboard's Store has no such product, so only the list's Store can read it
                 await expect(dialog.getByRole('cell', { name: productName })).toBeVisible({
                     timeout: 15_000,
                 });
@@ -1070,12 +1066,11 @@ test.describe('the Store which sells the products of the list', () => {
             const suffix = Date.now();
             const storeCode = `sold-in-prices-${suffix}`;
             const storeId = await fixtures.createStore(storeCode);
-            const defaultStoreId = await fixtures.defaultStoreId();
             const productName = `Sold In Teapot ${suffix}`;
             await fixtures.createProduct(productName, { salesChannelToken: storeCode });
 
             await withOwnSession(browser, async page => {
-                await startInStore(page, defaultStoreId);
+                await startInAllStores(page);
                 const lp = new BaseListPage(page, {
                     path: `/products?store=${storeId}`,
                     title: 'Products',

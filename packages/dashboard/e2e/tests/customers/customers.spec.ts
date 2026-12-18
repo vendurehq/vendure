@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_ID } from '../../constants.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
@@ -11,6 +12,8 @@ createCrudTestSuite({
     entityName: 'customer',
     entityNamePlural: 'customers',
     listPath: '/customers',
+    // The "new" page creates the customer in this Store. The list shows the customers of every Store.
+    search: () => `?store=${DEFAULT_STORE_ID}`,
     listTitle: 'Customers',
     newButtonLabel: 'New Customer',
     newPageTitle: 'New customer',
@@ -102,7 +105,7 @@ test('should create a customer with a password, verified on creation', async ({ 
     await client.login();
     const emailAddress = `create-with-password-${Date.now()}@example.com`;
 
-    await page.goto('/customers/new');
+    await page.goto(`/customers/new?store=${DEFAULT_STORE_ID}`);
     await page.getByLabel('First name').fill('Password');
     await page.getByLabel('Last name').fill('OnCreate');
     await page.getByLabel('Email address').fill(emailAddress);
@@ -124,7 +127,7 @@ test('should report a rejected password when creating a customer', async ({ page
     const client = new VendureAdminClient(page);
     await client.login();
 
-    await page.goto('/customers/new');
+    await page.goto(`/customers/new?store=${DEFAULT_STORE_ID}`);
     await page.getByLabel('First name').fill('Weak');
     await page.getByLabel('Last name').fill('Password');
     await page.getByLabel('Email address').fill(`weak-password-${Date.now()}@example.com`);

@@ -277,30 +277,13 @@ export class ScopeFixtures {
 }
 
 /**
- * Makes every page load of the page start in the Store scope of the Store, as a switch to it
- * would. Call it before the first navigation. The session becomes active in the Store, so use it
- * with withOwnSession for a Store which is deleted afterwards.
+ * Makes every page load of the page start in the Store scope of the Store, for an administrator who
+ * works in that Store. To show a page of the shared admin in a Store, open it with the `store` search
+ * param instead. Call it before the first navigation. The session becomes active in the Store, so use
+ * it with withOwnSession for a Store which is deleted afterwards.
  */
 export async function startInStore(page: Page, storeId: string) {
     await startInScope(page, { kind: 'STORE', storeId });
-}
-
-let defaultStoreIdOfWorker: string | undefined;
-
-/**
- * Makes every page load of the page start in the Store scope of the default Store, for a test of
- * what a Store sees. Call it before the first navigation.
- */
-export async function startInDefaultStore(page: Page, browser: Browser) {
-    if (!defaultStoreIdOfWorker) {
-        const fixtures = await ScopeFixtures.open(browser);
-        try {
-            defaultStoreIdOfWorker = await fixtures.defaultStoreId();
-        } finally {
-            await fixtures.cleanUp();
-        }
-    }
-    await startInStore(page, defaultStoreIdOfWorker);
 }
 
 /**
