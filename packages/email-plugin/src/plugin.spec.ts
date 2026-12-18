@@ -732,7 +732,7 @@ describe('EmailPlugin', () => {
             await eventBus.publish(
                 new MockEvent(
                     RequestContext.deserialize({
-                        _channel: { code: DEFAULT_CHANNEL_CODE },
+                        _isGlobal: true,
                         _languageCode: LanguageCode.en,
                     } as any),
                     true,
@@ -761,7 +761,7 @@ describe('EmailPlugin', () => {
             await eventBus.publish(
                 new MockEvent(
                     RequestContext.deserialize({
-                        _channel: { code: DEFAULT_CHANNEL_CODE },
+                        _isGlobal: true,
                         _languageCode: LanguageCode.en,
                     } as any),
                     true,
