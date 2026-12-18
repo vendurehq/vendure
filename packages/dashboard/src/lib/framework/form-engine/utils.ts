@@ -436,6 +436,31 @@ export function pruneToChangedFields<T extends Record<string, any>>(
     return Object.fromEntries(Object.entries(values).filter(([key]) => changedFields.has(key))) as T;
 }
 
+/**
+ * @description
+ * Removes the Store-scoped custom fields (`scope: 'store'`) from the `customFields` of form values.
+ * Their values are kept per Store, so the server refuses any value for them, also `null`, in a
+ * request without a Store. A relation field is removed under its input name too (`<name>Id` or
+ * `<name>Ids`).
+ */
+export function removeStoreScopedCustomFields<T extends Record<string, any>>(
+    values: T,
+    customFieldConfig: ReadonlyArray<{ name: string; scope?: string | null }> = [],
+): T {
+    if (!isObject(values?.customFields)) {
+        return values;
+    }
+    const storeScopedNames = new Set(
+        customFieldConfig
+            .filter(field => field.scope === 'store')
+            .flatMap(({ name }) => [name, `${name}Id`, `${name}Ids`]),
+    );
+    const customFields = Object.fromEntries(
+        Object.entries(values.customFields).filter(([name]) => !storeScopedNames.has(name)),
+    );
+    return { ...values, customFields };
+}
+
 // =============================================================================
 // TYPE GUARDS FOR CONFIGURABLE FIELD DEFINITIONS
 // =============================================================================
