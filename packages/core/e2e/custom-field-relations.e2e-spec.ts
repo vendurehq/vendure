@@ -7,6 +7,7 @@ import {
     Asset,
     Collection,
     Country,
+    CountryEvent,
     CustomerService,
     CustomFields,
     defaultShippingCalculator,
@@ -31,6 +32,7 @@ import {
     RequestContext,
     RequestContextService,
     ShippingMethod,
+    TaxCategoryEvent,
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
@@ -1586,20 +1588,28 @@ describe('Custom field relations', () => {
         });
 
         describe.each([
-            { entity: 'TaxCategory', createInput: 'name: "Relations"' },
+            {
+                entity: 'TaxCategory',
+                query: 'taxCategory',
+                listQuery: 'taxCategories',
+                event: TaxCategoryEvent,
+                createInput: 'name: "Relations"',
+            },
             {
                 entity: 'Country',
+                query: 'country',
+                listQuery: 'countries',
+                event: CountryEvent,
                 createInput:
                     'code: "XR" enabled: true translations: [{ languageCode: en, name: "Relations" }]',
             },
-        ])('$entity entity', ({ entity, createInput }) => {
+        ])('$entity entity', ({ entity, query, listQuery, event, createInput }) => {
             let id: string;
 
             async function update(customFields: string) {
                 const result = await adminClient.query(gql`
                     mutation {
                         update${entity}(input: { id: "${id}", customFields: { ${customFields} } }) {
-                            __typename
                             id
                             ${customFieldsSelection}
                         }
@@ -1633,7 +1643,27 @@ describe('Custom field relations', () => {
 
                 assertCustomFieldIds(updated.customFields, 'T_2', ['T_3', 'T_4']);
                 expect(updated.customFields.primitive).toBe('test');
-                expect(updated.__typename).toBe(entity);
+            });
+
+            it('reads the relations of one entity and of a list', async () => {
+                const result = await adminClient.query(gql`
+                    query {
+                        ${query}(id: "${id}") {
+                            id
+                            ${customFieldsSelection}
+                        }
+                        ${listQuery}(options: { filter: { name: { eq: "Relations" } } }) {
+                            items {
+                                id
+                                ${customFieldsSelection}
+                            }
+                        }
+                    }
+                `);
+
+                assertCustomFieldIds(result[query].customFields, 'T_2', ['T_3', 'T_4']);
+                expect(result[listQuery].items.length).toBe(1);
+                assertCustomFieldIds(result[listQuery].items[0].customFields, 'T_2', ['T_3', 'T_4']);
             });
 
             it('keeps the list relation when the input does not name it', async () => {
@@ -1649,6 +1679,34 @@ describe('Custom field relations', () => {
                 expect(updated.customFields.single).toBeNull();
                 expect(updated.customFields.multi).toEqual([]);
                 expect(updated.customFields.primitive).toBe('changed');
+            });
+
+            it('publishes the event with the relations', async () => {
+                const eventRelationIds: ID[][] = [];
+                server.app.get(EventBus).registerBlockingEventHandler<TaxCategoryEvent | CountryEvent>({
+                    event,
+                    id: `custom-field-relations-${entity}`,
+                    handler: ({ entity: changed }) => {
+                        const { multi } = changed.customFields as { multi?: Asset[] };
+                        eventRelationIds.push(multi?.map(asset => asset.id) ?? []);
+                    },
+                });
+
+                await update('singleId: "T_1", multiIds: ["T_1", "T_2"]');
+
+                expect(eventRelationIds).toEqual([[1, 2]]);
+            });
+
+            it('deletes an entity that has relations', async () => {
+                const result = await adminClient.query(gql`
+                    mutation {
+                        delete${entity}(id: "${id}") {
+                            result
+                        }
+                    }
+                `);
+
+                expect(result[`delete${entity}`].result).toBe('DELETED');
             });
         });
 
@@ -1692,6 +1750,13 @@ describe('Custom field relations', () => {
                     .update(ctx, { id, customFields: { singleId: 2, multiIds: [3, 4] } });
 
                 expect(await getRelationIds()).toEqual({ single: 2, multi: [3, 4] });
+            });
+
+            it('deletes an entity that has relations', async () => {
+                const result = await server.app.get(ProvinceService).delete(ctx, id);
+
+                expect(result.result).toBe('DELETED');
+                expect(await server.app.get(ProvinceService).findOne(ctx, id)).toBeUndefined();
             });
         });
 

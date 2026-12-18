@@ -103,7 +103,8 @@ export class ProvinceService {
         const region = await this.connection.getEntityOrThrow(ctx, Province, id);
 
         const deletedProvince = new Province(region);
-        await this.connection.getRepository(ctx, Province).remove(region);
+        // `remove()` would read the list relations, which TypeORM cannot do for a child entity of Region
+        await this.connection.getRepository(ctx, Province).delete(region.id);
         await this.eventBus.publish(new ProvinceEvent(ctx, deletedProvince, 'deleted', id));
         return {
             result: DeletionResult.DELETED,
