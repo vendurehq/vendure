@@ -7,10 +7,9 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
-import { SettingsStoreLabel } from '../../../common/settings-store/settings-store-label.js';
+import { settingsStoreActionBarItem } from '../../../common/settings-store/settings-store-action-bar-item.js';
 import { SettingsStoreScope } from '../../../common/settings-store/settings-store-scope.js';
 import { SettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
-import { StorePicker } from '../../../common/settings-store/store-picker.js';
 
 import { DeleteMarketsBulkAction } from './components/market-bulk-actions.js';
 import { marketListQuery } from './markets.graphql.js';
@@ -35,7 +34,6 @@ function MarketListPage() {
 // of the Store picked on the page
 function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }>) {
     const { t } = useLingui();
-    const navigate = Route.useNavigate();
     const { storeId } = settingsStore;
     const { formatLanguageName } = useLocalFormat();
     if (!settingsStore.ready) {
@@ -82,27 +80,7 @@ function MarketList({ settingsStore }: Readonly<{ settingsStore: SettingsStore }
             }}
             bulkActions={[{ component: DeleteMarketsBulkAction }]}
         >
-            {settingsStore.needsStore ? (
-                <ActionBarItem itemId="store-picker" showOnMobile>
-                    <StorePicker
-                        value={storeId}
-                        onChange={id =>
-                            navigate({
-                                to: '.',
-                                search: (prev: Record<string, unknown>) => ({
-                                    ...prev,
-                                    storeId: id,
-                                    page: undefined,
-                                }),
-                            })
-                        }
-                    />
-                </ActionBarItem>
-            ) : settingsStore.storeId ? (
-                <ActionBarItem itemId="store-label" showOnMobile>
-                    <SettingsStoreLabel storeId={settingsStore.storeId} withHeading />
-                </ActionBarItem>
-            ) : null}
+            {settingsStoreActionBarItem(settingsStore)}
             <ActionBarItem itemId="create-button" requiresPermission={['CreateSettings', 'CreateMarket']}>
                 <Button render={<Link to="./new" search={{ storeId }} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
