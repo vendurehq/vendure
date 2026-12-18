@@ -263,12 +263,19 @@ const countingPaymentMethod = new PaymentMethodHandler({
     settlePayment: () => ({ success: true }),
 });
 
+/**
+ * Called by the slow payment provider as soon as it has been reached, so that a test can start a
+ * competing request while the provider call is in progress without guessing at a delay.
+ */
+let onSlowPaymentProviderCalled: (() => void) | undefined;
+
 /** A payment provider which takes a while to answer. */
 const slowPaymentMethod = new PaymentMethodHandler({
     code: 'slow-payment-method',
     description: [{ languageCode: LanguageCode.en, value: 'Slow payment method' }],
     args: {},
     createPayment: async (ctx, order, amount) => {
+        onSlowPaymentProviderCalled?.();
         await new Promise(resolve => setTimeout(resolve, 1500));
         return { amount, state: 'Settled', transactionId: `slow-${order.code}` };
     },
@@ -698,14 +705,31 @@ describeOnRealDb('Order concurrency', () => {
         });
         const guestOrderId = (transitionOrderToState as any).id as string;
 
-        const [payment, login] = await Promise.all([
-            guest.query(addPaymentDocument, { input: { method: slowPaymentMethod.code, metadata: {} } }),
-            // Logs in while the payment provider is still busy.
-            new Promise(resolve => setTimeout(resolve, 300)).then(() =>
-                guest.query(attemptLoginDocument, { username: emailAddress, password: 'test' }),
-            ),
-        ]);
+        let providerWasCalled = false;
+        const providerCalled = new Promise<void>(resolve => {
+            onSlowPaymentProviderCalled = () => {
+                providerWasCalled = true;
+                resolve();
+            };
+        });
+        const paymentRequest = guest.query(addPaymentDocument, {
+            input: { method: slowPaymentMethod.code, metadata: {} },
+        });
+        // Logs in only once the payment provider has been reached, so the login starts while the
+        // provider call is in progress. The provider is busy for 1.5 s, which is the margin for the
+        // login to reach the server. A payment which ends
+        // without reaching the provider releases the login too, and fails the test below.
+        const loginRequest = Promise.race([providerCalled, paymentRequest]).then(() =>
+            guest.query(attemptLoginDocument, { username: emailAddress, password: 'test' }),
+        );
+        let payment, login;
+        try {
+            [payment, login] = await Promise.all([paymentRequest, loginRequest]);
+        } finally {
+            onSlowPaymentProviderCalled = undefined;
+        }
 
+        expect(providerWasCalled).toBe(true);
         expect((payment.addPaymentToOrder as any).state).toBe('PaymentSettled');
         expect((login.login as any).identifier).toBe(emailAddress);
         // The paid guest Order must survive the login: it is placed, not a cart to merge.
