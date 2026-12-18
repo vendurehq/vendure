@@ -11,7 +11,7 @@ Vendure v4 stores the price of every part of an Order, and every total, in new c
 If that downtime is too long for your shop, fill the columns on Vendure 3.9 while the shop keeps running. The v4 migration then only converts the Orders that changed since, which takes seconds. This guide shows how.
 
 <Callout type="info">
-This is optional. Without it, the v4 migration converts every Order itself. The v4 migration guide explains how to preview how long that takes.
+This is optional. Without it, the v4 migration converts every Order itself. The v4 guide "Migrating from v3", in the page "Order Pricing", explains how to preview how long that takes.
 </Callout>
 
 ## How it works
@@ -88,7 +88,7 @@ Four options change the values that are written. Give each run the same ones, an
 
 See [`OrderPricingPreBackfillOptions`](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#orderpricingprebackfilloptions) for every option.
 
-The run works in chunks of 500 Orders (`chunkSize`), one transaction each, on 4 parallel connections (`workers`). A chunk that deadlocks with the shop is retried once. Only one run works on a database at a time: a second one fails at the start. If a run stops, start it again: it continues from the previous high-water mark. A run that was killed leaves its lease in `v4_upgrade_state`, so the next run fails until the lease is stale, after 10 minutes by default (`staleRunAfterMs`).
+The run works in chunks of 500 Orders (`chunkSize`), one transaction each, on 4 parallel connections (`workers`). A chunk that deadlocks with the shop is retried once. Only one run works on a database at a time: a second one fails at the start. If a run stops, start it again. A stopped run leaves the high-water mark as it was, so the next run fills the Orders that are not filled yet and every Order that changed since that mark. The first run records its mark when it starts, so a first run that stops also leaves one. A run that was killed leaves its lease in `v4_upgrade_state`, so the next run fails until the lease is stale, after 10 minutes by default (`staleRunAfterMs`).
 
 **Done when:** the run logs its result, and `ordersLeftForV4` is what you expect (see below).
 
@@ -112,7 +112,7 @@ The result has the same counts as the v4 backfill: the Orders that got a "v3 mig
 
 ## 3. Run it again before the upgrade
 
-Each run first fills again the Orders that changed since the previous run, then the Orders not filled yet, and records a new high-water mark. Run it as often as you like, for example nightly. Run it once more just before the upgrade, so that the v4 migration has the least to do.
+Each run fills the Orders that are not filled yet and the Orders that changed since the previous run. When it finishes, it records a new high-water mark. Run it as often as you like, for example nightly. Run it once more just before the upgrade, so that the v4 migration has the least to do.
 
 The high-water mark is the time the run started by the database's clock, rounded down to the second, minus `highWaterMarkMarginMs` (10 minutes by default), so that an Order written by a transaction that was still open is filled again. Make the margin longer than the longest transaction that writes an Order.
 
@@ -122,7 +122,7 @@ The plugin finds the changed Orders by `Order.updatedAt`. Vendure's own writes t
 
 ## 4. Upgrade to v4
 
-Follow the v4 upgrade guide. For the order prices:
+Follow the "Migrating from v3" guide of Vendure 4. For the order prices:
 
 1. Remove `V4UpgradePlugin` from your config: a v4 server refuses to start with it.
 2. Generate the v4 migration with `npx vendure migrate generate`. It detects the plugin's columns and writes a migration that gives them their v4 names and keeps the prices they hold, before the backfill. If the database has only some of the plugin's columns, the command stops and lists the missing ones.
