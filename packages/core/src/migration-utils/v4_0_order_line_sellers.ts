@@ -6,6 +6,7 @@ import { Logger } from '../config/logger/vendure-logger';
 import { idColumnOptions, MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
 import { chunks } from './plugin-entity-channels';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { ORDER_LINE_SELLER_WORK_TABLE } from './v4_0_order_counts';
 
 /**
  * @description
@@ -27,8 +28,6 @@ export interface OrderLineSellersMigrationResult {
 }
 
 const LEGACY_COLUMN = 'sellerChannelId';
-/** Holds the Seller of each v3 seller line between the two helpers. @internal */
-export const ORDER_LINE_SELLER_WORK_TABLE = 'v4_order_line_seller';
 
 /**
  * @description
@@ -182,3 +181,5 @@ export async function migrateOrderLineSellers(
         sellerOrdersWithoutSeller: withoutSeller.map(o => o.code),
     };
 }
+
+export { ORDER_LINE_SELLER_WORK_TABLE };

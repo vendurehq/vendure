@@ -14,7 +14,9 @@ import {
     mergeConfig,
     migrateTimestampColumnsToTimestamptz,
     previewTimestamptzMigration,
+    previewTimestamptzMigrationFromSchema,
     revertTimestamptzMigration,
+    TimestampColumnToMigrate,
 } from '@vendure/core';
 import { preBootstrapConfig } from '@vendure/core/dist/bootstrap';
 import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
@@ -229,6 +231,25 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
         expect(preview.offsetByMonth).toEqual([
             expect.objectContaining({ hours: 1, orders: ORDER_COUNT, conclusive: true }),
         ]);
+    });
+
+    it('the preview without entity metadata agrees with the preview with it', async () => {
+        const queryRunner = dataSource.createQueryRunner();
+        try {
+            const withMetadata = await previewTimestamptzMigration(queryRunner);
+            const fromSchema = await previewTimestamptzMigrationFromSchema(queryRunner);
+            // Precision 6 is the default of Postgres: the schema shows no difference to no precision
+            const withoutDefaultPrecision = ({ precision, ...c }: TimestampColumnToMigrate) =>
+                precision == null || precision === 6 ? c : { ...c, precision };
+            // The schema also lists tables which have no `timestamp` property in the entity metadata
+            expect(fromSchema.columns.map(withoutDefaultPrecision)).toEqual(
+                expect.arrayContaining(withMetadata.columns.map(withoutDefaultPrecision)),
+            );
+            expect(fromSchema.offsetByMonth).toEqual(withMetadata.offsetByMonth);
+            expect(fromSchema.sessionTimezone).toBe(withMetadata.sessionTimezone);
+        } finally {
+            await queryRunner.release();
+        }
     });
 
     it('does not judge months in which payments were not created as the order was placed', async () => {
