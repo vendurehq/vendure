@@ -162,15 +162,13 @@ describe('V4UpgradePlugin', () => {
 
     it('has the state table', async () => {
         const table = await tableColumns('v4_upgrade_state');
-        // TypeORM reads MySQL's columns in no fixed order.
-        const columns = table.columns
-            .map(c => [c.name, c.isNullable, c.isPrimary])
-            .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
-        expect(columns).toEqual([
-            ['key', false, true],
-            ['updatedAt', false, false],
-            ['value', true, false],
-        ]);
+        // Compared by name: MySQL does not return a table's columns in a fixed order.
+        const columns = Object.fromEntries(table.columns.map(c => [c.name, [c.isNullable, c.isPrimary]]));
+        expect(columns).toEqual({
+            key: [false, true],
+            value: [true, false],
+            updatedAt: [false, false],
+        });
     });
 
     it('the migration generator proposes nothing', async () => {

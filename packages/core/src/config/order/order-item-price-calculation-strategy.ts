@@ -101,12 +101,21 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
      *
      * @example
      * ```ts
+     * import {
+     *     LinePriceCalculationInput,
+     *     Order,
+     *     OrderItemPriceCalculationStrategy,
+     *     PriceCalculationResult,
+     *     ProductVariant,
+     *     RequestContext,
+     * } from '\@vendure/core';
+     *
      * export class ErpPriceCalculationStrategy implements OrderItemPriceCalculationStrategy {
-     *     calculateUnitPrice(ctx, productVariant) {
+     *     calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant): PriceCalculationResult {
      *         return { price: productVariant.listPrice, priceIncludesTax: productVariant.listPriceIncludesTax };
      *     }
      *
-     *     async calculateLinePrices(ctx, order, lines) {
+     *     async calculateLinePrices(ctx: RequestContext, order: Order, lines: LinePriceCalculationInput[]) {
      *         const quotes = await erpClient.priceLines(
      *             lines.map(line => ({ sku: line.productVariant.sku, quantity: line.quantity })),
      *         );

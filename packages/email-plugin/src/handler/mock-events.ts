@@ -2,6 +2,7 @@ import { AdjustmentType } from '@vendure/common/lib/generated-shop-types';
 import {
     AccountRegistrationEvent,
     Administrator,
+    AdministratorInvitedEvent,
     AdministratorPasswordResetEvent,
     CurrencyCode,
     Customer,
@@ -149,6 +150,30 @@ export const mockAdminPasswordResetEvent = new AdministratorPasswordResetEvent(
             }),
         ],
     }),
+);
+
+export const mockAdminInviteEvent = new AdministratorInvitedEvent(
+    {} as any,
+    new Administrator({
+        firstName: 'Test',
+        lastName: 'Admin',
+        emailAddress: 'admin@test.com',
+        invitedAt: new Date('2019-04-15T13:30:38.721Z'),
+    }),
+    new User({
+        identifier: 'admin@test.com',
+        authenticationMethods: [
+            new NativeAuthenticationMethod({
+                verificationToken: 'MjAxOS0wNC0xNVQxMzozMDozOC43MjFa_MA2FR6HRZBW7JWD6',
+            }),
+        ],
+    }),
+    new Administrator({
+        firstName: 'Super',
+        lastName: 'Admin',
+        emailAddress: 'superadmin@test.com',
+    }),
+    new Date('2019-04-22T13:30:38.721Z'),
 );
 
 export const mockEmailAddressChangeEvent = new IdentifierChangeRequestEvent(

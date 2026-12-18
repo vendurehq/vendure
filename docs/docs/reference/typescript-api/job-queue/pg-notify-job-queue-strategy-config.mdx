@@ -2,7 +2,7 @@
 title: "PgNotifyJobQueueStrategyConfig"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-job-queue-plugin/pg-notify-job-queue-strategy.ts" sourceLine="77" packageName="@vendure/core" since="3.8.0" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-job-queue-plugin/pg-notify-job-queue-strategy.ts" sourceLine="78" packageName="@vendure/core" since="3.9.0" />
 
 Configuration options for the [PgNotifyJobQueueStrategy](/reference/typescript-api/job-queue/pg-notify-job-queue-strategy#pgnotifyjobqueuestrategy).
 
@@ -46,6 +46,9 @@ again.
 Postgres does not store notifications for a listener which is disconnected. A job
 whose notification was missed, for example one retried by a worker which has since
 exited, is picked up at the latest after this interval.
+
+Must be greater than 0 and at most 2_147_483_647 (about 24.8 days), the longest delay
+Node's `setTimeout` accepts.
 
 
 </div>

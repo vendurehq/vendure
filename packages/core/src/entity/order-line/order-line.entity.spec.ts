@@ -1,8 +1,9 @@
 import { Adjustment, AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { StoredTaxLine } from '../../common/tax-utils';
 import { ensureConfigLoaded } from '../../config/config-helpers';
-import { getLineRefundAmount } from '../../service/helpers/utils/get-line-refund-amount';
+import type { CancellationLine } from '../order-line-reference/cancellation-line.entity';
 
 import { OrderLine } from './order-line.entity';
 
@@ -54,8 +55,8 @@ describe('OrderLine entity', () => {
         });
         line.setQuantityRescalingAdjustments(19);
         expect(line.linePriceWithTax).toBe(18231);
-        expect(getLineRefundAmount(line, 1, 0)).toBe(959);
-        expect(getLineRefundAmount(line, 19, 1)).toBe(18231);
+        expect(line.getRefundAmountForUnits(1, 0)).toBe(959);
+        expect(line.getRefundAmountForUnits(19, 1)).toBe(18231);
     });
 
     it('applies tax and discounts to the remaining quoted units', () => {
@@ -72,11 +73,11 @@ describe('OrderLine entity', () => {
         expect(line.linePriceWithTax).toBe(23028);
         expect(line.discountedLinePrice).toBe(17271);
         expect(line.proratedLinePriceWithTax).toBe(20725);
-        expect(line.getRefundPriceParts()).toEqual([{ priceWithTax: 20725, quantity: 20 }]);
+        expect(line.getRefundAmountForUnits(20, 0)).toBe(20725);
         line.setQuantityRescalingAdjustments(7);
         line.setQuantityRescalingAdjustments(0);
         expect(line.proratedLinePriceWithTax).toBe(0);
-        expect(line.getRefundPriceParts()).toEqual([]);
+        expect(line.getRefundAmountForUnits(1, 0)).toBe(1151);
     });
 
     it('does not report a negative total when a full quoted discount is rescaled', () => {
@@ -267,7 +268,7 @@ describe('OrderLine entity', () => {
                 cancellationLines: [],
             });
             expect(line.proratedLinePriceWithTax).toBe(467641);
-            const refunds = [0, 1, 2].map(refunded => getLineRefundAmount(line, 1, refunded));
+            const refunds = [0, 1, 2].map(refunded => line.getRefundAmountForUnits(1, refunded));
             expect(refunds.reduce((sum, refund) => sum + refund, 0)).toBe(467641);
         });
 
@@ -315,6 +316,336 @@ describe('OrderLine entity', () => {
                 adjustments: [],
             });
             expect(line.proratedLinePriceWithTax).toBe(3600);
+        });
+    });
+
+    describe('refunds', () => {
+        function recordCancellation(line: OrderLine, quantity: number) {
+            line.cancellationLines = [
+                ...line.cancellationLines,
+                {
+                    quantity,
+                    ...line.removeCancelledUnits(quantity),
+                    createdAt: new Date(line.cancellationLines.length),
+                } as CancellationLine,
+            ];
+        }
+
+        function vatAmount(amount: number, taxBase: number): StoredTaxLine {
+            return { description: 'VAT', taxRate: 20, amount, taxBase };
+        }
+
+        function quotedLineWithTaxAmount(quotedLinePrice: number, taxAmount: number): OrderLine {
+            return new OrderLine({
+                quotedLinePrice,
+                quotedQuantity: 20,
+                quantity: 20,
+                orderPlacedQuantity: 20,
+                listPrice: 124,
+                listPriceIncludesTax: false,
+                taxLines: [vatAmount(taxAmount, quotedLinePrice)],
+                adjustments: [],
+                cancellationLines: [],
+            });
+        }
+
+        describe('a line priced exactly', () => {
+            it('refunds units before their cancellation for the value the cancellation records', () => {
+                const line = quotedLineWithTaxAmount(2470, 494);
+                expect(line.proratedLinePriceWithTax).toBe(2964);
+
+                expect(line.getRefundAmountForUnits(5, 0)).toBe(740);
+                recordCancellation(line, 5);
+                expect(line.cancellationLines[0]).toMatchObject({ price: 617, priceWithTax: 740 });
+                expect(line.getRefundAmountForUnits(15, 5)).toBe(2224);
+            });
+
+            it('refunds units before their cancellation so that the refunds add up to what was paid', () => {
+                const line = quotedLineWithTaxAmount(2471, 495);
+                expect(line.proratedLinePriceWithTax).toBe(2966);
+
+                const first = line.getRefundAmountForUnits(5, 0);
+                recordCancellation(line, 5);
+                const second = line.getRefundAmountForUnits(15, 5);
+
+                expect([first, second]).toEqual([742, 2224]);
+                expect(first + second).toBe(2966);
+            });
+
+            it('refunds the same amounts when the units are cancelled before the refund', () => {
+                const line = quotedLineWithTaxAmount(2471, 495);
+                recordCancellation(line, 5);
+
+                expect(line.cancellationLines[0].priceWithTax).toBe(742);
+                expect(line.getRefundAmountForUnits(5, 0)).toBe(742);
+                expect(line.getRefundAmountForUnits(15, 5)).toBe(2224);
+            });
+
+            it('adds up successive refunds of remaining units to what was paid', () => {
+                const line = quotedLineWithTaxAmount(2471, 495);
+
+                expect([
+                    line.getRefundAmountForUnits(2, 0),
+                    line.getRefundAmountForUnits(3, 2),
+                    line.getRefundAmountForUnits(15, 5),
+                ]).toEqual([296, 446, 2224]);
+            });
+
+            it('refunds one cent more than was paid when 5 units are refunded and then 3 cancelled', () => {
+                const line = quotedLineWithTaxAmount(2003, 402);
+                expect(line.proratedLinePriceWithTax).toBe(2405);
+
+                const first = line.getRefundAmountForUnits(5, 0);
+                recordCancellation(line, 3);
+                const second = line.getRefundAmountForUnits(15, 5);
+
+                expect([first, second]).toEqual([602, 1804]);
+                expect(first + second).toBe(2406);
+            });
+
+            it('refunds one cent less than was paid when 5 units are refunded and then 8 cancelled', () => {
+                const line = quotedLineWithTaxAmount(2002, 400);
+                expect(line.proratedLinePriceWithTax).toBe(2402);
+
+                const first = line.getRefundAmountForUnits(5, 0);
+                recordCancellation(line, 8);
+                const second = line.getRefundAmountForUnits(15, 5);
+
+                expect([first, second]).toEqual([600, 1801]);
+                expect(first + second).toBe(2401);
+            });
+
+            it('refunds a cancellation without a pricedExactly value at its recorded value', () => {
+                const line = quotedLineWithTaxAmount(2471, 495);
+                recordCancellation(line, 5);
+                line.cancellationLines[0].pricedExactly = null;
+
+                expect(line.getRefundAmountForUnits(5, 0)).toBe(742);
+                expect(line.getRefundAmountForUnits(15, 5)).toBe(2224);
+            });
+
+            describe('with two promotions', () => {
+                function quotedLineWithPromotions(promotionAmount: number): OrderLine {
+                    return new OrderLine({
+                        quotedLinePrice: 24710,
+                        quotedQuantity: 20,
+                        quantity: 20,
+                        orderPlacedQuantity: 20,
+                        listPrice: 1236,
+                        listPriceIncludesTax: false,
+                        taxLines: [{ description: 'VAT', taxRate: 20 }],
+                        adjustments: [
+                            {
+                                ...itemPromotionAdjustment,
+                                adjustmentSource: 'PROMOTION:2',
+                                amount: promotionAmount,
+                            },
+                            {
+                                ...itemPromotionAdjustment,
+                                adjustmentSource: 'PROMOTION:3',
+                                amount: promotionAmount,
+                            },
+                        ],
+                        cancellationLines: [],
+                    });
+                }
+
+                it('refunds three cents less than was paid when 5 units are refunded and then 3 cancelled', () => {
+                    const line = quotedLineWithPromotions(-102);
+                    expect(line.proratedLinePriceWithTax).toBe(29407);
+
+                    const first = line.getRefundAmountForUnits(5, 0);
+                    recordCancellation(line, 3);
+                    const second = line.getRefundAmountForUnits(15, 5);
+
+                    expect([first, second]).toEqual([7350, 22054]);
+                    expect(first + second).toBe(29404);
+                });
+
+                it('refunds two cents more than was paid when 5 units are refunded and then 3 cancelled', () => {
+                    const line = quotedLineWithPromotions(-117);
+                    expect(line.proratedLinePriceWithTax).toBe(29371);
+
+                    const first = line.getRefundAmountForUnits(5, 0);
+                    recordCancellation(line, 3);
+                    const second = line.getRefundAmountForUnits(15, 5);
+
+                    expect([first, second]).toEqual([7343, 22030]);
+                    expect(first + second).toBe(29373);
+                });
+            });
+        });
+
+        describe('a line that is no longer priced exactly', () => {
+            function lineThatLostItsQuote(): OrderLine {
+                const line = new OrderLine({
+                    quotedLinePrice: 2470,
+                    quotedQuantity: 20,
+                    quantity: 20,
+                    orderPlacedQuantity: 20,
+                    listPrice: 124,
+                    listPriceIncludesTax: false,
+                    taxLines: [{ description: 'VAT', taxRate: 20 }],
+                    adjustments: [],
+                    cancellationLines: [],
+                });
+                recordCancellation(line, 5);
+                line.quotedLinePrice = null;
+                line.quotedQuantity = null;
+                return line;
+            }
+
+            it('refunds the units cancelled while it was priced exactly for their recorded value', () => {
+                const line = lineThatLostItsQuote();
+
+                expect(line.cancellationLines[0].priceWithTax).toBe(741);
+                expect(line.getRefundAmountForUnits(5, 0)).toBe(741);
+            });
+
+            it('refunds the units cancelled after it lost its exact price at the prorated unit price', () => {
+                const line = lineThatLostItsQuote();
+                recordCancellation(line, 3);
+
+                expect(line.proratedUnitPriceWithTax).toBe(149);
+                expect(line.getRefundAmountForUnits(3, 5)).toBe(447);
+            });
+
+            it('refunds its remaining units at the prorated unit price', () => {
+                const line = lineThatLostItsQuote();
+
+                expect(line.getRefundAmountForUnits(15, 5)).toBe(2235);
+            });
+
+            it('refunds the cancelled units first when a refund does not say which units it refunds', () => {
+                const line = lineThatLostItsQuote();
+
+                expect(line.getRefundAmountForUnits(3, 0)).toBe(445);
+            });
+
+            it.each([[[20]], [[3, 17]], [[5, 15]], [[7, 13]], [[1, 4, 15]]])(
+                'refunds the same total for all its units when the refunds are split as %j',
+                split => {
+                    const line = lineThatLostItsQuote();
+                    let refunded = 0;
+                    let total = 0;
+                    for (const quantity of split) {
+                        total += line.getRefundAmountForUnits(quantity, refunded);
+                        refunded += quantity;
+                    }
+
+                    expect(total).toBe(741 + 15 * 149);
+                },
+            );
+
+            it('refunds no more than all its units when a refund asks for more units than it has', () => {
+                const line = lineThatLostItsQuote();
+
+                expect(line.getRefundAmountForUnits(25, 0)).toBe(741 + 15 * 149);
+            });
+
+            it('refunds each cancellation by its own pricedExactly value', () => {
+                const line = new OrderLine({
+                    quotedLinePrice: 2470,
+                    quotedQuantity: 20,
+                    quantity: 20,
+                    orderPlacedQuantity: 20,
+                    listPrice: 124,
+                    listPriceIncludesTax: false,
+                    taxLines: [{ description: 'VAT', taxRate: 20 }],
+                    adjustments: [],
+                    cancellationLines: [],
+                });
+                recordCancellation(line, 5);
+                recordCancellation(line, 3);
+                line.cancellationLines[1].pricedExactly = null;
+                line.quotedLinePrice = null;
+                line.quotedQuantity = null;
+
+                expect(line.getRefundAmountForUnits(5, 0)).toBe(741);
+                expect(line.getRefundAmountForUnits(3, 5)).toBe(3 * 149);
+            });
+
+            it('refunds the units cancelled while it had a gross quote for their recorded value', () => {
+                const line = new OrderLine({
+                    quotedLinePrice: 2470,
+                    quotedQuantity: 20,
+                    quantity: 20,
+                    orderPlacedQuantity: 20,
+                    listPrice: 124,
+                    listPriceIncludesTax: true,
+                    taxLines: [],
+                    adjustments: [],
+                    cancellationLines: [],
+                });
+                recordCancellation(line, 5);
+                expect(line.cancellationLines[0]).toMatchObject({ price: 617, priceWithTax: 617 });
+
+                line.quotedLinePrice = null;
+                line.quotedQuantity = null;
+
+                expect(line.getRefundAmountForUnits(5, 0)).toBe(617);
+            });
+
+            it('refunds the units cancelled while it had tax amounts for their recorded value', () => {
+                const line = new OrderLine({
+                    quantity: 20,
+                    orderPlacedQuantity: 20,
+                    listPrice: 124,
+                    listPriceIncludesTax: false,
+                    taxLines: [vatAmount(496, 2480)],
+                    adjustments: [],
+                    cancellationLines: [],
+                });
+                recordCancellation(line, 5);
+                expect(line.cancellationLines[0]).toMatchObject({ price: 620, priceWithTax: 744 });
+
+                line.taxLines = [{ description: 'VAT', taxRate: 20 }];
+
+                expect(line.getRefundAmountForUnits(5, 0)).toBe(744);
+            });
+        });
+
+        describe('a line without a quote or tax amounts', () => {
+            function lineWithOrderDiscount(): OrderLine {
+                return new OrderLine({
+                    quantity: 20,
+                    orderPlacedQuantity: 20,
+                    listPrice: 124,
+                    listPriceIncludesTax: false,
+                    taxLines: [{ description: 'VAT', taxRate: 20 }],
+                    adjustments: [{ ...distributedOrderPromotionAdjustment, amount: -267 }],
+                    cancellationLines: [],
+                });
+            }
+
+            it.each([false, null])(
+                'refunds cancelled units at the prorated unit price when pricedExactly is %s',
+                pricedExactly => {
+                    const line = lineWithOrderDiscount();
+                    recordCancellation(line, 5);
+                    line.cancellationLines[0].pricedExactly = pricedExactly;
+
+                    expect(line.cancellationLines[0]).toMatchObject({ price: 553, priceWithTax: 664 });
+                    expect(line.getRefundAmountForUnits(5, 0)).toBe(665);
+                    expect(line.getRefundAmountForUnits(15, 5)).toBe(1995);
+                },
+            );
+
+            it('refunds units at the prorated unit price before and after their cancellation', () => {
+                const line = lineWithOrderDiscount();
+
+                expect(line.getRefundAmountForUnits(5, 0)).toBe(665);
+                recordCancellation(line, 5);
+                expect(line.getRefundAmountForUnits(15, 5)).toBe(1995);
+            });
+
+            it('refunds without looking at earlier refunds, unlike a line priced exactly', () => {
+                const line = lineWithOrderDiscount();
+                recordCancellation(line, 5);
+
+                expect(line.refundDependsOnEarlierRefunds()).toBe(false);
+                expect(quotedLineWithTaxAmount(2471, 495).refundDependsOnEarlierRefunds()).toBe(true);
+            });
         });
     });
 });

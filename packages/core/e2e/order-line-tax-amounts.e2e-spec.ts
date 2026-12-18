@@ -1,3 +1,4 @@
+import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     CalculateShippingLineTaxLinesArgs,
     CalculateSurchargeTaxLinesArgs,
@@ -11,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { orderFixedDiscount } from '../src/config/promotion/actions/order-fixed-discount-action';
 
 import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as adminGraphql } from './graphql/graphql-admin';
@@ -18,9 +20,11 @@ import { graphql } from './graphql/graphql-shop';
 import {
     adminTransitionToStateDocument,
     cancelOrderDocument,
+    createPromotionDocument,
     modifyOrderDocument,
     refundOrderDocument,
 } from './graphql/shared-definitions';
+import { applyCouponCodeDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 /**
@@ -28,7 +32,12 @@ import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order
  * unit to the tax that the rate gives, so the tests can tell its amount from Vendure's own result.
  */
 class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
+    returnsLineAmounts = true;
+
     calculate({ orderLine, applicableTaxRate }: CalculateTaxLinesArgs) {
+        if (!this.returnsLineAmounts) {
+            return [{ description: applicableTaxRate.name, taxRate: applicableTaxRate.value }];
+        }
         const lineTotal = orderLine.listPriceIncludesTax
             ? orderLine.proratedLinePriceWithTax
             : orderLine.proratedLinePrice;
@@ -130,10 +139,11 @@ const orderTaxesDocument = adminGraphql(`
 
 // OSS-1507: a TaxLineCalculationStrategy can return the absolute tax of a line
 describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
+    const erpTaxLineCalculationStrategy = new ErpTaxLineCalculationStrategy();
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [singleStageRefundablePaymentMethod] },
-            taxOptions: { taxLineCalculationStrategy: new ErpTaxLineCalculationStrategy() },
+            taxOptions: { taxLineCalculationStrategy: erpTaxLineCalculationStrategy },
         }),
     );
 
@@ -274,5 +284,115 @@ describe('OrderLine tax amounts from a TaxLineCalculationStrategy', () => {
         expect(order.subTotalWithTax - order.subTotal).toBe(
             line.proratedLinePriceWithTax - line.proratedLinePrice + 201,
         );
+    });
+
+    describe('refunds of a line with an order discount', () => {
+        const couponCode = 'TAX-AMOUNTS-1000-OFF';
+
+        beforeAll(async () => {
+            await adminClient.query(createPromotionDocument, {
+                input: {
+                    enabled: true,
+                    couponCode,
+                    conditions: [],
+                    actions: [
+                        { code: orderFixedDiscount.code, arguments: [{ name: 'discount', value: '1000' }] },
+                    ],
+                    translations: [{ languageCode: LanguageCode.en, name: '10 off' }],
+                },
+            });
+        });
+
+        async function placeOrder(coupon?: string) {
+            await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
+            await shopClient.query(addItemDocument, { productVariantId: 'T_1', quantity: 3 });
+            if (coupon) {
+                await shopClient.query(applyCouponCodeDocument, { couponCode: coupon });
+            }
+            await proceedToArrangingPayment(shopClient, 0);
+            const { activeOrder } = await shopClient.query(activeOrderTaxesDocument);
+            if (!activeOrder) throw new Error('Expected an active order');
+            const order = await addPaymentToOrder(shopClient, singleStageRefundablePaymentMethod);
+            const payment = order.payments?.[0];
+            if (!payment) throw new Error('Expected a payment');
+            const [line] = activeOrder.lines;
+            return {
+                orderId: order.id,
+                lineId: line.id,
+                paymentId: payment.id,
+                paidLineTotal: line.proratedLinePriceWithTax,
+            };
+        }
+
+        async function refundUnits(order: { lineId: string; paymentId: string }, quantity: number) {
+            const { refundOrder } = await adminClient.query(refundOrderDocument, {
+                input: { lines: [{ orderLineId: order.lineId, quantity }], paymentId: order.paymentId },
+            });
+            return (refundOrder as { total: number }).total;
+        }
+
+        async function cancelUnits(order: { orderId: string; lineId: string }, quantity: number) {
+            await adminClient.query(cancelOrderDocument, {
+                input: { orderId: order.orderId, lines: [{ orderLineId: order.lineId, quantity }] },
+            });
+        }
+
+        it('refunds units before their cancellation so that the refunds add up to what was paid', async () => {
+            const order = await placeOrder(couponCode);
+            expect(order.paidLineTotal).toBe(466441);
+
+            const first = await refundUnits(order, 1);
+            await cancelUnits(order, 1);
+            const second = await refundUnits(order, 2);
+
+            expect([first, second]).toEqual([155481, 310960]);
+        });
+
+        it('refunds the same amounts when the units are cancelled before the refund', async () => {
+            const order = await placeOrder(couponCode);
+
+            await cancelUnits(order, 1);
+            const first = await refundUnits(order, 1);
+            const second = await refundUnits(order, 2);
+
+            expect([first, second]).toEqual([155481, 310960]);
+        });
+
+        it('refunds cancelled units for their recorded value after a modification removes the tax amounts', async () => {
+            const order = await placeOrder();
+            expect(order.paidLineTotal).toBe(467641);
+            await cancelUnits(order, 2);
+
+            erpTaxLineCalculationStrategy.returnsLineAmounts = false;
+            try {
+                await adminClient.query(adminTransitionToStateDocument, {
+                    id: order.orderId,
+                    state: 'Modifying',
+                });
+                await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        orderId: order.orderId,
+                        dryRun: false,
+                        surcharges: [
+                            {
+                                description: 'Handling',
+                                sku: 'handling',
+                                price: 1000,
+                                priceIncludesTax: false,
+                                taxRate: 20,
+                                taxDescription: 'VAT',
+                            },
+                        ],
+                        options: { recalculateTax: true },
+                    },
+                });
+            } finally {
+                erpTaxLineCalculationStrategy.returnsLineAmounts = true;
+            }
+            const { order: modified } = await adminClient.query(orderTaxesDocument, { id: order.orderId });
+            expect(modified?.lines[0].taxLines[0].amount).toBeNull();
+
+            expect(await refundUnits(order, 2)).toBe(311761);
+        });
     });
 });

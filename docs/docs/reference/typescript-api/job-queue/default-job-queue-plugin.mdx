@@ -229,7 +229,7 @@ are active, the polling may cause undue load on the database, in which case this
 should be increased to e.g. 1000.
 ### maxIdlePollInterval
 
-<MemberInfo kind="property" type={`number | ((queueName: string) => number)`} default={`pollInterval`}  since="3.8.0"  />
+<MemberInfo kind="property" type={`number | ((queueName: string) => number)`} default={`pollInterval`}  since="3.9.0"  />
 
 The longest interval in ms between polls of an idle queue. When a poll finds no
 job, the interval before the next poll doubles, up to this value. When a poll finds
@@ -300,7 +300,7 @@ When enabled, a new `JobRecordBuffer` database entity will be defined which will
 require a migration when first enabling this option.
 ### useNotify
 
-<MemberInfo kind="property" type={`boolean | Pick<<a href='/reference/typescript-api/job-queue/pg-notify-job-queue-strategy-config#pgnotifyjobqueuestrategyconfig'>PgNotifyJobQueueStrategyConfig</a>, 'listenerConnection' | 'safetyIntervalMs'>`} default={`false`}  since="3.8.0"  />
+<MemberInfo kind="property" type={`boolean | Pick<<a href='/reference/typescript-api/job-queue/pg-notify-job-queue-strategy-config#pgnotifyjobqueuestrategyconfig'>PgNotifyJobQueueStrategyConfig</a>, 'listenerConnection' | 'safetyIntervalMs'>`} default={`false`}  since="3.9.0"  />
 
 If set to `true`, the job queue uses the [PgNotifyJobQueueStrategy](/reference/typescript-api/job-queue/pg-notify-job-queue-strategy#pgnotifyjobqueuestrategy). An idle
 queue then waits for a Postgres `NOTIFY` instead of polling the `job_record` table.
@@ -310,6 +310,11 @@ polls at `pollInterval`, backing off up to `maxIdlePollInterval` if it is set.
 
 Each job added costs one extra database round trip, and Postgres commits
 transactions which sent a notification one at a time. See [PgNotifyJobQueueStrategy](/reference/typescript-api/job-queue/pg-notify-job-queue-strategy#pgnotifyjobqueuestrategy).
+
+Every process which adds jobs needs `useNotify`, usually by sharing one config between
+the server and the worker. A process without it adds jobs without a notification, and
+the worker can take up to `safetyIntervalMs` (5 minutes by default) to find them. The
+same delay applies during a rolling upgrade, while processes without `useNotify` still run.
 
 If `dbConnectionOptions` points at a connection pooler in transaction mode, such as
 PgBouncer, pass an object with `listenerConnection` set to the direct database host.

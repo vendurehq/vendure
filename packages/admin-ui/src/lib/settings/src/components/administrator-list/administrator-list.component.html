@@ -77,6 +77,21 @@
             <vdr-chip *ngFor="let role of administrator.user.roles">{{ role.description }}</vdr-chip>
         </ng-template>
     </vdr-dt2-column>
+    <vdr-dt2-column [heading]="'admin.status' | translate" id="invite-status">
+        <ng-template let-administrator="item">
+            <vdr-administrator-invite-status [invite]="administrator.invite" />
+        </ng-template>
+    </vdr-dt2-column>
+    <vdr-dt2-column [heading]="'admin.invite' | translate" id="invite-actions">
+        <ng-template let-administrator="item">
+            <vdr-administrator-invite-actions
+                *ngIf="administrator.invite"
+                [administratorId]="administrator.id"
+                (resent)="refresh()"
+                (revoked)="refresh()"
+            />
+        </ng-template>
+    </vdr-dt2-column>
     <vdr-dt2-custom-field-column
         *ngFor="let customField of customFields"
         [customField]="customField"

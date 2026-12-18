@@ -152,7 +152,7 @@ function CreateCustomerForm({ onSubmit, onCancel }: Readonly<{ onSubmit: (input:
                     <FormFieldWrapper
                         control={form.control}
                         name="title"
-                        label={<Trans>Title</Trans>}
+                        label={<Trans context="customer">Title</Trans>}
                         render={({ field }) => <Input {...field} value={field.value || ''} />}
                     />
                     <FormFieldWrapper
@@ -177,7 +177,7 @@ function CreateCustomerForm({ onSubmit, onCancel }: Readonly<{ onSubmit: (input:
                         control={form.control}
                         name="phoneNumber"
                         label={<Trans>Phone number</Trans>}
-                        render={({ field }) => <Input {...field} value={field.value || ''} />}
+                        render={({ field }) => <Input type="tel" dir="ltr" className="text-left rtl:text-right" {...field} value={field.value || ''} />}
                     />
                 </div>
                 <CustomFieldsForm entityType="Customer" control={form.control} />

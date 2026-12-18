@@ -3,8 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { randomUUID } from 'crypto';
 import type { Client, Notification } from 'pg';
 import type { ConnectionOptions } from 'tls';
-import { DataSource, EntityManager } from 'typeorm';
-import { PostgresConnectionOptions } from 'typeorm/driver/postgres/PostgresConnectionOptions';
+import { DataSource, DataSourceOptions, EntityManager } from 'typeorm';
 
 import { Injector } from '../../common/injector';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -20,6 +19,8 @@ const CHANNEL = 'vendure_job';
 const loggerCtx = 'PgNotifyJobQueueStrategy';
 
 const DEFAULT_SAFETY_INTERVAL_MS = 5 * 60 * 1000;
+/** Node's `setTimeout` runs any longer delay after 1 ms instead. */
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 const MAX_RECONNECT_DELAY_MS = 30_000;
 const INITIAL_RECONNECT_DELAY_MS = 1_000;
 const PROBE_TIMEOUT_MS = 3_000;
@@ -51,7 +52,7 @@ const LISTENER_KEEPALIVE: PgNotifyListenerConnection = {
  * options.
  *
  * @docsCategory JobQueue
- * @since 3.8.0
+ * @since 3.9.0
  */
 export interface PgNotifyListenerConnection {
     connectionString?: string;
@@ -72,7 +73,7 @@ export interface PgNotifyListenerConnection {
  * Configuration options for the {@link PgNotifyJobQueueStrategy}.
  *
  * @docsCategory JobQueue
- * @since 3.8.0
+ * @since 3.9.0
  */
 export interface PgNotifyJobQueueStrategyConfig extends PollingJobQueueStrategyConfig {
     /**
@@ -103,6 +104,9 @@ export interface PgNotifyJobQueueStrategyConfig extends PollingJobQueueStrategyC
      * Postgres does not store notifications for a listener which is disconnected. A job
      * whose notification was missed, for example one retried by a worker which has since
      * exited, is picked up at the latest after this interval.
+     *
+     * Must be greater than 0 and at most 2_147_483_647 (about 24.8 days), the longest delay
+     * Node's `setTimeout` accepts.
      *
      * @default 300_000
      */
@@ -153,7 +157,7 @@ export interface PgNotifyJobQueueStrategyConfig extends PollingJobQueueStrategyC
  * bootstrap and behaves like {@link SqlJobQueueStrategy}.
  *
  * @docsCategory JobQueue
- * @since 3.8.0
+ * @since 3.9.0
  */
 export class PgNotifyJobQueueStrategy extends SqlJobQueueStrategy {
     private listener?: Client;
@@ -193,8 +197,16 @@ export class PgNotifyJobQueueStrategy extends SqlJobQueueStrategy {
 
     constructor(config: PgNotifyJobQueueStrategyConfig = {}) {
         super(config);
+        const safetyIntervalMs = config.safetyIntervalMs ?? DEFAULT_SAFETY_INTERVAL_MS;
+        if (
+            !Number.isFinite(safetyIntervalMs) ||
+            safetyIntervalMs <= 0 ||
+            safetyIntervalMs > MAX_TIMER_DELAY_MS
+        ) {
+            throw new Error(`safetyIntervalMs must be greater than 0 and at most ${MAX_TIMER_DELAY_MS}`);
+        }
         this.listenerConnection = config.listenerConnection;
-        this.safetyIntervalMs = config.safetyIntervalMs ?? DEFAULT_SAFETY_INTERVAL_MS;
+        this.safetyIntervalMs = safetyIntervalMs;
     }
 
     init(injector: Injector) {
@@ -214,7 +226,8 @@ export class PgNotifyJobQueueStrategy extends SqlJobQueueStrategy {
         if (!this.notifySupported) {
             Logger.warn(
                 'PgNotifyJobQueueStrategy requires Postgres, so the job queue will poll instead. ' +
-                    'Use SqlJobQueueStrategy directly to silence this warning.',
+                    'To silence this warning, remove the `useNotify` option of the DefaultJobQueuePlugin, ' +
+                    'or remove PgNotifyJobQueueStrategy from the jobQueueOptions.',
                 loggerCtx,
             );
         }
@@ -448,7 +461,9 @@ export class PgNotifyJobQueueStrategy extends SqlJobQueueStrategy {
         if (this.listenerConnection) {
             return { ...LISTENER_KEEPALIVE, ...this.listenerConnection };
         }
-        const options = this.dataSource?.options as PostgresConnectionOptions | undefined;
+        const options = this.dataSource?.options as
+            | Extract<DataSourceOptions, { type: 'postgres' }>
+            | undefined;
         // Mirrors how TypeORM's Postgres driver builds its pool config: credentials from
         // the replication master if there is one, then `extra` on top.
         const credentials = options?.replication?.master ?? options;

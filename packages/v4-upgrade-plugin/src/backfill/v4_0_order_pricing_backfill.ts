@@ -794,7 +794,8 @@ class ChunkRunner {
                 taxLines: json<StoredTaxLine[]>(sc.taxLines),
             });
         }
-        // Ordered as `OrderLine.getRefundPriceParts()` orders them, so the split matches.
+        // Oldest first, as in `OrderLine.getRefundParts()`. On equal `createdAt` this compares IDs
+        // numerically, while core compares them as plain strings.
         const byTime = (metadata: BackfillTables['order']) => (a: any, b: any) =>
             (t.date(metadata, 'createdAt', a.createdAt)?.getTime() ?? 0) -
                 (t.date(metadata, 'createdAt', b.createdAt)?.getTime() ?? 0) || compareIds(a.id, b.id);
@@ -1473,13 +1474,14 @@ function mergeResults(results: OrderPricingBackfillResult[]): OrderPricingBackfi
  * Each run first fills again the orders that changed since the previous run, then the orders not
  * filled yet. When it has finished, it records a new high-water mark in `v4_upgrade_state`: the
  * time the run started by the database's clock, rounded down to the second, minus
- * `highWaterMarkMarginMs` (10 minutes by default). Make the margin longer than the longest
+ * `highWaterMarkMarginMs` (10 minutes by default). The first run records its mark before it reads
+ * any order, so a first run that stops also leaves one. Make the margin longer than the longest
  * transaction that writes an order. Run it as often as you like; the last run before the upgrade
  * leaves the least work for the v4 migration.
  *
  * It runs in chunks of `chunkSize` orders, one transaction each, on `workers` parallel
- * connections, and can be stopped and run again: a stopped run records no mark, so the next run
- * starts from the previous one. A chunk that deadlocks with the shop is retried once. Only one run
+ * connections, and can be stopped and run again: a stopped run leaves the mark as it was, so the
+ * next run fills again every order that changed since then. A chunk that deadlocks with the shop is retried once. Only one run
  * works on a database at a time; a second one fails at the start (see `staleRunAfterMs`). It needs
  * Vendure 3.9 and the migration that adds the plugin's columns and tables.
  *
@@ -1528,14 +1530,15 @@ export async function preBackfillOrderPricingSnapshot(
             options.staleRunAfterMs ?? DEFAULT_STALE_RUN_AFTER_MS,
         );
         const claimed = lease;
-        // The mark is taken before any order is read, and recorded once the run is complete: a
-        // run that stops leaves the last mark, so the next run fills the same orders again.
         const sinceMark = await readHighWaterMark(queryRunner, t);
         const mark = await runMark(
             queryRunner,
             t,
             options.highWaterMarkMarginMs ?? DEFAULT_HIGH_WATER_MARK_MARGIN_MS,
         );
+        if (!sinceMark) {
+            await writeHighWaterMark(queryRunner, t, mark);
+        }
         if (sinceMark) {
             const params: unknown[] = [];
             const [row] = await queryRunner.query(

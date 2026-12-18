@@ -7,9 +7,13 @@
                 class="btn btn-primary"
                 *ngIf="isNew$ | async; else updateButton"
                 (click)="create()"
-                [disabled]="detailForm.invalid || detailForm.pristine"
+                [disabled]="detailForm.invalid || detailForm.pristine || passwordIncomplete"
             >
-                {{ 'common.create' | translate }}
+                <ng-container *ngIf="inviting; else createLabel">
+                    <clr-icon shape="envelope"></clr-icon>
+                    {{ 'admin.send-invite' | translate }}
+                </ng-container>
+                <ng-template #createLabel>{{ 'common.create' | translate }}</ng-template>
             </button>
             <ng-template #updateButton>
                 <button
@@ -32,6 +36,14 @@
             <vdr-card *ngIf="entity$ | async as entity">
                 <vdr-page-entity-info [entity]="entity" />
             </vdr-card>
+            <ng-container *ngIf="entity$ | async as entity">
+                <vdr-administrator-invite-card
+                    *ngIf="entity.invite as invite"
+                    [administratorId]="entity.id"
+                    [invite]="invite"
+                    (revoked)="onInviteRevoked()"
+                />
+            </ng-container>
         </vdr-page-detail-sidebar>
         <vdr-page-block>
             <vdr-card>
@@ -64,24 +76,68 @@
                             [readonly]="!(['CreateAdministrator', 'UpdateAdministrator'] | hasPermission)"
                         />
                     </vdr-form-field>
-                    <vdr-form-field
-                        *ngIf="isNew$ | async"
-                        [label]="'settings.password' | translate"
-                        for="password"
-                    >
-                        <input id="password" type="password" formControlName="password" />
-                    </vdr-form-field>
-                    <vdr-form-field
-                        *ngIf="
-                            !(isNew$ | async) &&
-                            (['CreateAdministrator', 'UpdateAdministrator'] | hasPermission)
-                        "
-                        [label]="'settings.password' | translate"
-                        for="password"
-                        [readOnlyToggle]="true"
-                    >
-                        <input id="password" type="password" formControlName="password" />
-                    </vdr-form-field>
+                    <ng-container *ngIf="isNew$ | async">
+                        <div class="form-grid-span" *ngIf="availableSignInMethods.length > 1">
+                            <div class="sign-in-method-label" id="sign-in-method-label">
+                                {{ 'admin.sign-in-method' | translate }}
+                            </div>
+                            <vdr-radio-card-fieldset
+                                role="radiogroup"
+                                aria-labelledby="sign-in-method-label"
+                                [idFn]="signInMethodIdFn"
+                                [selectedItemId]="signInMethod"
+                                (selectItem)="setSignInMethod($event.id)"
+                            >
+                                <vdr-radio-card *ngFor="let method of availableSignInMethods" [item]="method">
+                                    <div class="sign-in-method-title">{{ method.label | translate }}</div>
+                                    <div class="sign-in-method-description">
+                                        {{ method.description | translate }}
+                                    </div>
+                                </vdr-radio-card>
+                            </vdr-radio-card-fieldset>
+                        </div>
+                        <ng-container *ngIf="!inviting">
+                            <vdr-form-field [label]="'settings.password' | translate" for="password">
+                                <input id="password" type="password" formControlName="password" />
+                            </vdr-form-field>
+                            <vdr-form-field
+                                [label]="'admin.confirm-password' | translate"
+                                for="confirmPassword"
+                                [errors]="{ passwordMismatch: ('admin.passwords-do-not-match' | translate) }"
+                            >
+                                <input
+                                    id="confirmPassword"
+                                    type="password"
+                                    formControlName="confirmPassword"
+                                    [attr.aria-label]="'admin.confirm-password' | translate"
+                                />
+                            </vdr-form-field>
+                        </ng-container>
+                    </ng-container>
+                    <ng-container *ngIf="entity$ | async as entity">
+                        <div class="form-grid-span" *ngIf="entity.invite; else passwordField">
+                            <clr-alert [clrAlertType]="'info'" [clrAlertClosable]="false">
+                                <clr-alert-item>
+                                    <span class="alert-text">
+                                        {{
+                                            'admin.invite-pending-password-notice'
+                                                | translate: { firstName: entity.firstName }
+                                        }}
+                                    </span>
+                                </clr-alert-item>
+                            </clr-alert>
+                        </div>
+                        <ng-template #passwordField>
+                            <vdr-form-field
+                                *ngIf="['CreateAdministrator', 'UpdateAdministrator'] | hasPermission"
+                                [label]="'settings.password' | translate"
+                                for="password"
+                                [readOnlyToggle]="true"
+                            >
+                                <input id="password" type="password" formControlName="password" />
+                            </vdr-form-field>
+                        </ng-template>
+                    </ng-container>
                 </div>
             </vdr-card>
 
@@ -101,38 +157,36 @@
                 [entity$]="entity$"
                 [detailForm]="detailForm"
             ></vdr-custom-detail-component-host>
+            <vdr-card [title]="'settings.roles' | translate">
+                <ng-select
+                    [items]="allRoles$ | async"
+                    [multiple]="true"
+                    [hideSelected]="true"
+                    formControlName="roles"
+                    (change)="rolesChanged($event)"
+                    bindLabel="description"
+                ></ng-select>
+
+                <ul class="nav mt-2" role="tablist">
+                    <li role="presentation" class="nav-item" *ngFor="let channel of getAvailableChannels()">
+                        <button
+                            [id]="channel.channelId"
+                            (click)="selectedChannelId = channel.channelId"
+                            class="btn btn-link nav-link"
+                            [class.active]="selectedChannelId === channel.channelId"
+                            [attr.aria-selected]="selectedChannelId === channel.channelId"
+                            type="button"
+                        >
+                            {{ channel.channelCode | channelCodeToLabel | translate }}
+                        </button>
+                    </li>
+                </ul>
+                <vdr-permission-grid
+                    [activePermissions]="getPermissionsForSelectedChannel()"
+                    [permissionDefinitions]="permissionDefinitions"
+                    [readonly]="true"
+                ></vdr-permission-grid>
+            </vdr-card>
         </vdr-page-block>
     </vdr-page-detail-layout>
-    <vdr-page-block>
-        <vdr-card [title]="'settings.roles' | translate">
-            <ng-select
-                [items]="allRoles$ | async"
-                [multiple]="true"
-                [hideSelected]="true"
-                formControlName="roles"
-                (change)="rolesChanged($event)"
-                bindLabel="description"
-            ></ng-select>
-
-            <ul class="nav mt-2" role="tablist">
-                <li role="presentation" class="nav-item" *ngFor="let channel of getAvailableChannels()">
-                    <button
-                        [id]="channel.channelId"
-                        (click)="selectedChannelId = channel.channelId"
-                        class="btn btn-link nav-link"
-                        [class.active]="selectedChannelId === channel.channelId"
-                        [attr.aria-selected]="selectedChannelId === channel.channelId"
-                        type="button"
-                    >
-                        {{ channel.channelCode | channelCodeToLabel | translate }}
-                    </button>
-                </li>
-            </ul>
-            <vdr-permission-grid
-                [activePermissions]="getPermissionsForSelectedChannel()"
-                [permissionDefinitions]="permissionDefinitions"
-                [readonly]="true"
-            ></vdr-permission-grid>
-        </vdr-card>
-    </vdr-page-block>
 </form>

@@ -358,21 +358,18 @@ export class OrderModifier {
         for (const line of lineInputs) {
             const orderLine = fullOrder.lines.find(l => idsAreEqual(l.id, line.orderLineId));
             if (orderLine) {
-                // A partial cancellation bypasses `OrderCalculator` recalculation entirely, so the
-                // `PROMOTION` adjustments are rescaled here to preserve the invariant that they are
-                // stored scaled to the current quantity.
-                const priceBefore = orderLine.proratedLinePrice;
-                const priceWithTaxBefore = orderLine.proratedLinePriceWithTax;
-                orderLine.setQuantityRescalingAdjustments(orderLine.quantity - line.quantity);
+                // A partial cancellation bypasses `OrderCalculator` recalculation entirely, so
+                // `removeCancelledUnits` rescales the `PROMOTION` adjustments to preserve the invariant
+                // that they are stored scaled to the current quantity.
+                const cancelledValue = orderLine.removeCancelledUnits(line.quantity);
                 if (line.quantity > 0) {
-                    // Records what the cancelled units were worth, so that their refund does not
-                    // change if the remaining units are repriced later.
+                    // Records what the cancelled units were worth. When `pricedExactly` is true, their
+                    // refund uses this value and does not change if the remaining units are repriced later.
                     await this.connection.getRepository(ctx, CancellationLine).save(
                         new CancellationLine({
                             orderLineId: orderLine.id,
                             quantity: line.quantity,
-                            price: priceBefore - orderLine.proratedLinePrice,
-                            priceWithTax: priceWithTaxBefore - orderLine.proratedLinePriceWithTax,
+                            ...cancelledValue,
                         }),
                     );
                 }
@@ -487,7 +484,7 @@ export class OrderModifier {
 
             const orderModificationLine = await this.connection
                 .getRepository(ctx, OrderModificationLine)
-                .save(new OrderModificationLine({ orderLine, quantity: quantity - initialQuantity }));
+                .save(new OrderModificationLine({ orderLine, quantity: correctedQuantity }));
             modification.lines.push(orderModificationLine);
         }
 
