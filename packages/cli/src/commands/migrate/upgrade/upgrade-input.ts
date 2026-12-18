@@ -13,7 +13,8 @@ export const upgradeInputFields = {
         .optional()
         .describe(
             'The database to use instead of the one in the Vendure config, as a URL: postgres://, mysql://, ' +
-                'mariadb:// or sqlite:<file>. The config is then not loaded, so the checks that read it are skipped',
+                'mariadb:// or sqlite:<file>. status then does not load the config, and skips the checks that ' +
+                'read it. preview still loads the config, and keeps its entityPrefix',
         ),
     decisions: z
         .string()
@@ -24,8 +25,4 @@ export const upgradeInputFields = {
 };
 
 /** The shared input fields, as `run()` receives them. */
-export type UpgradeInput = {
-    config?: string;
-    dbUrl?: string;
-    decisions?: string;
-};
+export type UpgradeInput = z.infer<z.ZodObject<typeof upgradeInputFields>>;

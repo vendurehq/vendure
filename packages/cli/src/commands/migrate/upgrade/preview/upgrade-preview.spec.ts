@@ -13,6 +13,7 @@ import {
     formatChannelsMigrationReport,
     POOL_NOTE,
 } from './upgrade-preview.render.js';
+import { previewConnectionOptions } from './upgrade-preview.run.js';
 import { output } from './upgrade-preview.schema.js';
 
 const previewChannelsMigrationOfDatabase = vi.hoisted(() => vi.fn());
@@ -242,6 +243,18 @@ describe('vendure migrate upgrade preview', () => {
         expect(previewChannelsMigrationOfDatabase.mock.calls[0][0]).toEqual({
             dbConnectionOptions: { type: 'postgres', url: 'postgres://reader@db.example.com/shop' },
         });
+    });
+
+    it('keeps the entityPrefix and schema of the config with --db-url, and opens SQLite read-only', () => {
+        expect(
+            previewConnectionOptions({ type: 'postgres', entityPrefix: 'shop_', schema: 'v3' } as never, {
+                type: 'postgres',
+                url: 'postgres://h/db',
+            }),
+        ).toEqual({ type: 'postgres', url: 'postgres://h/db', entityPrefix: 'shop_', schema: 'v3' });
+        expect(
+            previewConnectionOptions({ type: 'better-sqlite3', database: 'shop.sqlite' } as never, undefined),
+        ).toEqual({ type: 'better-sqlite3', database: 'shop.sqlite', readonly: true, fileMustExist: true });
     });
 
     it('never writes', () => {

@@ -177,8 +177,8 @@ export async function runPreflight(input: PreflightInput): Promise<PreflightResu
             code: PREFLIGHT_CODES.backupConsent,
             severity: 'info',
             message:
-                `Back up the database (${describeIdentity(input.database)}) before the upgrade. ` +
-                '"vendure migrate upgrade run" asks for consent that it has a backup.',
+                `Back up the database (${describeIdentity(input.database)}) before you run the upgrade ` +
+                'migrations. The phases that change the database ask for consent that it has a backup.',
         });
     }
     return { findings, pendingMigrations };

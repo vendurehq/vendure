@@ -6,8 +6,7 @@ import { ENTITY_SHAPES, MAPPING_FILE_NAME, readMappingFile } from '../../codemod
 
 /**
  * The file that holds the decisions of a v3 to v4 upgrade, in the directory the command runs in.
- * The preview and the generator read it, and the generated migrations get its values as literal
- * options. Flags override it.
+ * `vendure migrate upgrade status` and `preview` read it, and the flags of `preview` override it.
  */
 export const DECISIONS_FILE_NAME = 'vendure-v4-upgrade.json';
 
@@ -25,8 +24,8 @@ const entityMapping = z.record(
 
 /**
  * The schema of `vendure-v4-upgrade.json`. Every key is optional: a missing key keeps the default
- * of the helper it is passed to. The key names are those of the `V4UpgradeDecisions` that
- * `@vendure/core` reads.
+ * of the helper it is passed to. The keys are the options of the v4 data migration helpers, such
+ * as `defaultChannelAssignments` and `sellerChannels` of `migrateChannelsFromV3()`.
  */
 export const upgradeDecisionsSchema = z
     .object({
@@ -104,7 +103,7 @@ export class InvalidDecisionsFileError extends Error {
 /**
  * Reads and validates the decisions file. A missing file is no error: every decision then keeps
  * its default, and a preview names the decisions that are still open. Without an `entities` key,
- * the plugin entity mapping is read from `vendure-v4-entities.json` beside it, which
+ * the plugin entity mapping is read from `vendure-v4-entities.json` in `cwd`, which
  * `vendure codemod channels` writes.
  */
 export function readUpgradeDecisions(cwd: string, file?: string): LoadedUpgradeDecisions {
@@ -135,10 +134,11 @@ export function readUpgradeDecisions(cwd: string, file?: string): LoadedUpgradeD
     if (decisions.entities) {
         return { file: filePath, exists, decisions, entitiesSource: 'decisions' };
     }
-    const mappingFile = path.join(path.dirname(filePath), MAPPING_FILE_NAME);
+    // Where the codemod writes it and the generator reads it: the directory the command runs in
+    const mappingFile = path.join(cwd, MAPPING_FILE_NAME);
     let mapping: ReturnType<typeof readMappingFile>;
     try {
-        mapping = readMappingFile(path.dirname(filePath));
+        mapping = readMappingFile(cwd);
     } catch (e) {
         throw new InvalidDecisionsFileError(mappingFile, [e instanceof Error ? e.message : String(e)]);
     }

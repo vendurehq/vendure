@@ -83,14 +83,14 @@ export function upgradeDatabaseType(type: string): UpgradeDatabaseType | undefin
 export function databaseIdentity(options: DataSourceOptions): DatabaseIdentity {
     const o = options as unknown as Record<string, unknown>;
     const identity: DatabaseIdentity = { type: String(o.type) };
-    if (typeof o.url === 'string') {
-        const url = new URL(o.url);
+    const url = typeof o.url === 'string' ? URL.parse(o.url) : null;
+    if (url) {
         identity.host = url.hostname;
         if (url.port) {
             identity.port = Number(url.port);
         }
-        identity.database = decodeURIComponent(url.pathname.replace(/^\//, ''));
-    } else {
+        identity.database = safeDecode(url.pathname.replace(/^\//, ''));
+    } else if (typeof o.url !== 'string') {
         if (typeof o.host === 'string') {
             identity.host = o.host;
         }
@@ -105,6 +105,33 @@ export function databaseIdentity(options: DataSourceOptions): DatabaseIdentity {
         identity.schema = o.schema;
     }
     return identity;
+}
+
+/**
+ * The options that open an SQLite file read-only, and make a missing file an error instead of a
+ * new, empty database: `readonly` and `fileMustExist` for `better-sqlite3`, and the `OPEN_READONLY`
+ * flag (without `OPEN_CREATE`) for the `sqlite3` driver.
+ */
+export function readOnlyFileOptions(options: DataSourceOptions): Record<string, unknown> {
+    switch (options.type as string) {
+        case 'better-sqlite3':
+            return { readonly: true, fileMustExist: true };
+        case 'sqlite':
+            return { flags: SQLITE_OPEN_READONLY };
+        default:
+            return {};
+    }
+}
+
+/** `sqlite3.OPEN_READONLY` */
+const SQLITE_OPEN_READONLY = 0x00000001;
+
+function safeDecode(value: string): string {
+    try {
+        return decodeURIComponent(value);
+    } catch {
+        return value;
+    }
 }
 
 /** An open, read-only connection for the upgrade commands. */
@@ -141,7 +168,7 @@ export async function openUpgradeConnection(
         migrationsRun: false,
         dropSchema: false,
         logging: false,
-        ...(options.type === 'better-sqlite3' ? { readonly: true, fileMustExist: true } : {}),
+        ...readOnlyFileOptions(options),
         // sql.js keeps the database in memory and only writes it back with autoSave
         ...(options.type === 'sqljs' ? { autoSave: false } : {}),
     } as DataSourceOptions;

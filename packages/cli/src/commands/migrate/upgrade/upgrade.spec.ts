@@ -16,6 +16,7 @@ import {
     connectionOptionsFromUrl,
     databaseIdentity,
     openUpgradeConnection,
+    readOnlyFileOptions,
     SchemaReader,
 } from './upgrade-database.js';
 import { migrateUpgradeDefinitions } from './upgrade.commands.js';
@@ -330,6 +331,16 @@ describe('readUpgradeDecisions()', () => {
         expect(() => readUpgradeDecisions(dir)).toThrow(InvalidDecisionsFileError);
     });
 
+    it('reads vendure-v4-entities.json from the working directory, wherever the decisions file is', () => {
+        fs.mkdirSync(path.join(dir, 'upgrade'));
+        write('upgrade/decisions.json', { rolling: true });
+        write('vendure-v4-entities.json', { Brand: 'StoreAware' });
+        expect(readUpgradeDecisions(dir, 'upgrade/decisions.json')).toMatchObject({
+            decisions: { rolling: true, entities: { Brand: 'StoreAware' } },
+            entitiesSource: 'entities-file',
+        });
+    });
+
     it('refuses a decisions file the caller names that does not exist', () => {
         expect(() => readUpgradeDecisions(dir, 'other.json')).toThrow('does not exist');
     });
@@ -354,6 +365,24 @@ describe('connectionOptionsFromUrl()', () => {
         expect(() => connectionOptionsFromUrl('mongodb://h/shop')).toThrow('"mongodb" is not supported');
         expect(() => connectionOptionsFromUrl('postgres://h')).toThrow('names no database');
         expect(() => connectionOptionsFromUrl('shop')).toThrow('not a URL');
+    });
+
+    it('opens an SQLite file read-only with both drivers, and leaves other databases alone', () => {
+        expect(readOnlyFileOptions({ type: 'better-sqlite3', database: 'a' })).toEqual({
+            readonly: true,
+            fileMustExist: true,
+        });
+        expect(readOnlyFileOptions({ type: 'sqlite', database: 'a' } as never)).toEqual({ flags: 1 });
+        expect(readOnlyFileOptions({ type: 'postgres' })).toEqual({});
+    });
+
+    it('names a database whose URL does not parse, without throwing', () => {
+        expect(databaseIdentity({ type: 'postgres', url: 'postgres://u:p#w@/' } as never)).toMatchObject({
+            type: 'postgres',
+        });
+        expect(databaseIdentity({ type: 'postgres', url: 'not a url' } as never)).toEqual({
+            type: 'postgres',
+        });
     });
 
     it('names the database without credentials', () => {

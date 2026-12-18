@@ -1,5 +1,6 @@
 import { CommandContext, fail, isErrorResult } from '@vendure/common/lib/command';
 import type { SellerChannelKind } from '@vendure/core';
+import type { DataSourceOptions } from 'typeorm';
 
 import { requireProjectCore, withCoreRunningInCli } from '../../../../shared/project-core.js';
 import { openMigrationProject } from '../../migration-project.js';
@@ -8,7 +9,7 @@ import {
     LoadedUpgradeDecisions,
     readUpgradeDecisions,
 } from '../decisions-file.js';
-import { connectionOptionsFromUrl } from '../upgrade-database.js';
+import { connectionOptionsFromUrl, readOnlyFileOptions } from '../upgrade-database.js';
 import type { UpgradeInput } from '../upgrade-input.js';
 import { dbUrlInvalid, decisionsInvalid } from '../upgrade.errors.js';
 
@@ -54,7 +55,11 @@ export async function run(
     const { decisions } = loaded;
     ctx.progress('Reading the v3 Channels');
     try {
-        const config = dbConnectionOptions ? { ...project.config, dbConnectionOptions } : project.config;
+        const configured = project.config.dbConnectionOptions as DataSourceOptions & { schema?: string };
+        const config = {
+            ...project.config,
+            dbConnectionOptions: previewConnectionOptions(configured, dbConnectionOptions),
+        };
         return await withCoreRunningInCli(() =>
             requireProjectCore().previewChannelsMigrationOfDatabase(config, {
                 defaultChannelAssignments:
@@ -66,6 +71,27 @@ export async function run(
     } catch (e) {
         return fail(previewFailed, { message: e instanceof Error ? e.message : String(e) });
     }
+}
+
+/**
+ * The connection of the preview: the one of `--db-url` with the `entityPrefix` of the config, and its
+ * Postgres `schema` when the URL names none, or else the one of the config. An SQLite file is opened
+ * read-only, and a missing file is an error instead of a new, empty database.
+ */
+export function previewConnectionOptions(
+    configured: DataSourceOptions & { schema?: string },
+    fromUrl: (DataSourceOptions & { schema?: string }) | undefined,
+): DataSourceOptions {
+    const options = fromUrl
+        ? ({
+              ...fromUrl,
+              ...(configured.entityPrefix ? { entityPrefix: configured.entityPrefix } : {}),
+              ...(fromUrl.type === 'postgres' && !fromUrl.schema && configured.schema
+                  ? { schema: configured.schema }
+                  : {}),
+          } as DataSourceOptions)
+        : configured;
+    return { ...options, ...readOnlyFileOptions(options) };
 }
 
 /**

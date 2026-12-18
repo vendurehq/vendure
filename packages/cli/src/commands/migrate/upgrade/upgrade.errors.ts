@@ -6,14 +6,8 @@ export const phaseNotImplemented = defineError<{ phase: string }>({
     exit: 1,
     message: ({ phase }) =>
         `"vendure migrate upgrade ${phase}" is not implemented in this version of the CLI yet. ` +
-        'Follow the database migration guide of the v4 upgrade instead.',
-    fix: () => [
-        {
-            description: 'Check the upgrade of the database',
-            path: ['migrate', 'upgrade', 'status'],
-            input: {},
-        },
-    ],
+        'Follow the database migration guide of the v4 upgrade instead: ' +
+        'https://docs.vendure.io/guides/developer-guide/migrating-from-v3/database-migration',
 });
 
 /** `--db-url` is not a URL of a database the upgrade supports. */

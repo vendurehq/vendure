@@ -12,6 +12,9 @@ const migrateExamples = [
     'vendure migrate upgrade status',
 ];
 
+/** The command a choice of the menu runs, when it is not `migrate <choice>`. */
+const MENU_PATHS: Record<string, string[]> = { upgrade: ['migrate', 'upgrade', 'status'] };
+
 export interface MigrateOptions {
     generate?: string;
     run?: boolean;
@@ -70,7 +73,7 @@ export async function migrateCommand(options: MigrateOptions = {}): Promise<numb
                     { value: 'generate', label: 'Generate a new migration' },
                     { value: 'run', label: 'Run pending migrations' },
                     { value: 'revert', label: 'Revert the last migration' },
-                    { value: 'upgrade status', label: 'Check the upgrade of a v3 database to v4' },
+                    { value: 'upgrade', label: 'Check the upgrade of a v3 database to v4' },
                 ],
             }),
         { examples: migrateExamples, helpCommands: ['vendure migrate --help'] },
@@ -79,9 +82,12 @@ export async function migrateCommand(options: MigrateOptions = {}): Promise<numb
         cancel('Migrate cancelled.');
         return 0;
     }
-    const { exitCode, envelope } = await runCoreCommand(['migrate', ...String(action).split(' ')], {
-        config: options.config,
-    });
+    const { exitCode, envelope } = await runCoreCommand(
+        MENU_PATHS[String(action)] ?? ['migrate', String(action)],
+        {
+            config: options.config,
+        },
+    );
     // The host has already said that the command was cancelled.
     if (envelope.error?.code === hostErrors.cancelled.code) {
         return 0;

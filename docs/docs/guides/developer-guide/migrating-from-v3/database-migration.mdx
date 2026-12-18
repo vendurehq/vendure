@@ -54,7 +54,7 @@ Upgrade with `synchronize: false`, and run the previews before you migrate. See 
 
 ### Checking the upgrade status
 
-`npx vendure migrate upgrade status` reads the database and reports how far the upgrade has got: `v3` before it starts, `in-progress`, `finish-pending` when only the removal of the v3 tables is left, and `migrated` when there is nothing to do. It names the command to run next. It only reads, and it works on a project whose packages are still on v3. `--db-url postgres://…` (or `mysql://`, `mariadb://`, `sqlite:<file>`) reads another database, such as a read-only replica, without loading the Vendure config.
+`npx vendure migrate upgrade status` reads the database and reports how far the upgrade has got: `v3` before it starts, `in-progress`, `finish-pending` when only the removal of the v3 tables is left, and `migrated` when there is nothing to do. It names the command to run next. It only reads, and it works on a project whose packages are still on v3. `--db-url postgres://…` (or `mysql://`, `mariadb://`, `sqlite:<file>`) reads another database, such as a read-only replica, without loading the Vendure config. `preview` takes `--db-url` too, but still loads the config.
 
 It also runs the preflight checks. Each finding has a stable code, which `--json` returns in `findings`:
 
@@ -67,14 +67,14 @@ It also runs the preflight checks. Each finding has a stable code, which `--json
 | `migrations-unmatched` | blocker | The `migrations` patterns match no file, but the database has applied migrations. |
 | `migrations-unreadable` | warning | The migration files could not be loaded. |
 | `entities-mapping-missing` | blocker | A plugin entity has a v3 `*_channels_channel` table, but no v4 shape in the entity mapping. |
-| `backup-consent` | info | `vendure migrate upgrade run` asks for consent that the database has a backup. |
+| `backup-consent` | info | Back up the database before you run the upgrade migrations. |
 | `config-skipped` | info | `--db-url` was given, so the checks of the config did not run. |
 
 The command exits with 1 when a finding is a blocker.
 
 ### The decisions file
 
-`vendure-v4-upgrade.json`, in the project root, holds the choices the upgrade needs. The preview reads it, and so does the generated migration. Every key is optional, and a flag overrides the key of the same name:
+`vendure-v4-upgrade.json`, in the project root, holds the choices the upgrade needs. `vendure migrate upgrade status` and `preview` read it. Every key is optional, and a flag of `preview` overrides the key of the same name:
 
 ```json
 {
@@ -89,7 +89,7 @@ The command exits with 1 when a finding is a blocker.
 }
 ```
 
-`entities` takes the place of `vendure-v4-entities.json`, which is read only when the decisions file has no `entities` key. An unknown key or a wrong value is an error that names the key. `--decisions <file>` reads another file.
+`entities` takes the place of `vendure-v4-entities.json`, which is read from the project root only when the decisions file has no `entities` key. An unknown key or a wrong value is an error that names the key. `--decisions <file>` reads another file.
 
 ### The migration report
 
