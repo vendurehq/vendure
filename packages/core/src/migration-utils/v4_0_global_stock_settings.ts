@@ -1,8 +1,8 @@
 /* eslint-disable no-console */
-import { QueryRunner } from 'typeorm';
+import type { QueryRunner } from 'typeorm';
 
+import { qualifiedTableName } from './migration-sql';
 import { V4DataMigrationRefusal } from './v4_0_data_migration_refusal';
-import { qualifiedTableName } from './v4_0_role_assignments';
 
 /**
  * A GlobalSettings column whose v3 value moves to every Channel in v4.0. The column keeps its

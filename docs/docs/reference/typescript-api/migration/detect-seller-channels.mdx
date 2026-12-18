@@ -4,7 +4,7 @@ generated: true
 ---
 ## detectSellerChannels
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="172" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="108" packageName="@vendure/core" since="4.0.0" />
 
 Detects, reading only, which v3 Channels are Sellers of a marketplace. Detection is based on
 behaviour, never on `Channel.sellerId` alone, because every Channel has a Seller:
@@ -32,152 +32,9 @@ Parameters
 
 <MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchanneldetectionoptions'>SellerChannelDetectionOptions</a>`} />
 
-## SellerChannelKind
-
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
-
-What a v3 Channel becomes in v4:
-
-- `store`: a Store, like every Channel which is not a Seller.
-- `seller`: a Seller which sells in the Stores of the marketplace. It gets no Store. Its token
-  becomes a SalesChannel of the Store where it sells, which offers only the Seller's products.
-- `seller-and-store`: a Seller which also had a storefront of its own. It becomes a Seller and
-  keeps its Store, with its token, its customers and its own Orders.
-
-```ts title="Signature"
-type SellerChannelKind = 'store' | 'seller' | 'seller-and-store'
-```
-## SellerChannelSignals
-
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
-
-What [detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels) found about one Channel.
-
-```ts title="Signature"
-interface SellerChannelSignals {
-    ownSeller: boolean;
-    variants: number;
-    twoChannelShape: boolean;
-    sellerOrders: number;
-    storefrontOrders: number;
-    ownCustomers: number;
-}
-```
-
-<div className="members-wrapper">
-
-### ownSeller
-
-<MemberInfo kind="property" type={`boolean`}   />
-
-
-### variants
-
-<MemberInfo kind="property" type={`number`}   />
-
-
-### twoChannelShape
-
-<MemberInfo kind="property" type={`boolean`}   />
-
-
-### sellerOrders
-
-<MemberInfo kind="property" type={`number`}   />
-
-
-### storefrontOrders
-
-<MemberInfo kind="property" type={`number`}   />
-
-
-### ownCustomers
-
-<MemberInfo kind="property" type={`number`}   />
-
-
-
-
-</div>
-## SellerChannelClassification
-
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
-
-The kind of one Channel, with the signals it was detected from.
-
-```ts title="Signature"
-interface SellerChannelClassification {
-    code: string;
-    channelId: ID;
-    sellerId: ID | null;
-    kind: SellerChannelKind;
-    detectedKind: SellerChannelKind;
-    signals: SellerChannelSignals | null;
-}
-```
-
-<div className="members-wrapper">
-
-### code
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### channelId
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
-
-
-### sellerId
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
-
-
-### kind
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelkind'>SellerChannelKind</a>`}   />
-
-
-### detectedKind
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelkind'>SellerChannelKind</a>`}   />
-
-
-### signals
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelsignals'>SellerChannelSignals</a> | null`}   />
-
-
-
-
-</div>
-## SellerChannelDetectionOptions
-
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="91" packageName="@vendure/core" since="4.0.0" />
-
-Options of [detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels).
-
-```ts title="Signature"
-interface SellerChannelDetectionOptions {
-    sellerChannels?: Record<string, SellerChannelKind>;
-}
-```
-
-<div className="members-wrapper">
-
-### sellerChannels
-
-<MemberInfo kind="property" type={`Record<string, <a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelkind'>SellerChannelKind</a>>`}   />
-
-Sets the kind of a Channel by its code, instead of the detected kind. Detection still runs,
-and its result is listed next to the override. A Channel can only be a Seller if it has a
-Seller other than the default Channel's.
-
-
-</div>
 ## SellerChannelConversionResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="109" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="24" packageName="@vendure/core" since="4.0.0" />
 
 The result of the Seller conversion of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3).
 
@@ -248,6 +105,149 @@ interface SellerChannelConversionResult {
 <MemberInfo kind="property" type={`Array<{ code: string; tables: string[] }>`}   />
 
 
+
+
+</div>
+## SellerChannelKind
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="26" packageName="@vendure/core" since="4.0.0" />
+
+What a v3 Channel becomes in v4:
+
+- `store`: a Store, like every Channel which is not a Seller.
+- `seller`: a Seller which sells in the Stores of the marketplace. It gets no Store. Its token
+  becomes a SalesChannel of the Store where it sells, which offers only the Seller's products.
+- `seller-and-store`: a Seller which also had a storefront of its own. It becomes a Seller and
+  keeps its Store, with its token, its customers and its own Orders.
+
+```ts title="Signature"
+type SellerChannelKind = 'store' | 'seller' | 'seller-and-store'
+```
+## SellerChannelSignals
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="36" packageName="@vendure/core" since="4.0.0" />
+
+What [detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels) found about one Channel.
+
+```ts title="Signature"
+interface SellerChannelSignals {
+    ownSeller: boolean;
+    variants: number;
+    twoChannelShape: boolean;
+    sellerOrders: number;
+    storefrontOrders: number;
+    ownCustomers: number;
+}
+```
+
+<div className="members-wrapper">
+
+### ownSeller
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### variants
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### twoChannelShape
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### sellerOrders
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### storefrontOrders
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### ownCustomers
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>
+## SellerChannelClassification
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
+
+The kind of one Channel, with the signals it was detected from.
+
+```ts title="Signature"
+interface SellerChannelClassification {
+    code: string;
+    channelId: ID;
+    sellerId: ID | null;
+    kind: SellerChannelKind;
+    detectedKind: SellerChannelKind;
+    signals: SellerChannelSignals | null;
+}
+```
+
+<div className="members-wrapper">
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### channelId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### kind
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelkind'>SellerChannelKind</a>`}   />
+
+
+### detectedKind
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelkind'>SellerChannelKind</a>`}   />
+
+
+### signals
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelsignals'>SellerChannelSignals</a> | null`}   />
+
+
+
+
+</div>
+## SellerChannelDetectionOptions
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels_detect.ts" sourceLine="78" packageName="@vendure/core" since="4.0.0" />
+
+Options of [detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels).
+
+```ts title="Signature"
+interface SellerChannelDetectionOptions {
+    sellerChannels?: Record<string, SellerChannelKind>;
+}
+```
+
+<div className="members-wrapper">
+
+### sellerChannels
+
+<MemberInfo kind="property" type={`Record<string, <a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelkind'>SellerChannelKind</a>>`}   />
+
+Sets the kind of a Channel by its code, instead of the detected kind. Detection still runs,
+and its result is listed next to the override. A Channel can only be a Seller if it has a
+Seller other than the default Channel's.
 
 
 </div>

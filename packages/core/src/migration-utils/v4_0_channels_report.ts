@@ -1,22 +1,22 @@
 import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
-import { QueryRunner } from 'typeorm';
+import type { QueryRunner } from 'typeorm';
 
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName, readChannelJoinTable } from './plugin-entity-channels';
-import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
-import { channelCurrencies, ChannelsMigrationOptions, PluginEntityMapping } from './v4_0_channels';
+import { chooseStockLocationOwner, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import type { ChannelsMigrationOptions, PluginEntityMapping } from './v4_0_channels';
+import { channelCurrencies } from './v4_0_channels_preview';
 import { loadChannelPools } from './v4_0_customer_pools_plan';
 import {
     previewRoleAssignmentMigration,
-    RoleAssignmentMigrationPreview,
+    type RoleAssignmentMigrationPreview,
 } from './v4_0_role_assignments_preview';
-import { detectSellerChannels, SellerChannelClassification } from './v4_0_seller_channels';
-import { findSlugConflicts, SlugConflict } from './v4_0_slug_conflicts';
-import { chooseStockLocationOwner } from './v4_0_stock_location_owners';
+import { detectSellerChannels, type SellerChannelClassification } from './v4_0_seller_channels_detect';
+import { findSlugConflicts, type SlugConflict } from './v4_0_slug_conflicts';
 
 /**
  * The thresholds of the pattern detection. They are a first guess, to be tuned on real databases.

@@ -1,0 +1,21 @@
+---
+title: "PreviewOrderPricingUpgrade"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_preview.ts" sourceLine="154" packageName="@vendure/core" since="4.0.0" />
+
+Reads what the v4 order pricing migration depends on, without the entity metadata: the number
+of Orders, whether the database ran 3.8 and which lines need the `v38RescaleRan` decision, the
+quote columns of 3.9, and the staging columns of `@vendure/v4-upgrade-plugin`. It changes
+nothing. It assumes the default naming strategy. How long the backfill takes is only known by
+running it on a copy, with [previewOrderPricingBackfill](/reference/typescript-api/migration/preview-order-pricing-backfill#previeworderpricingbackfill).
+
+```ts title="Signature"
+function previewOrderPricingUpgrade(queryRunner: QueryRunner): Promise<OrderPricingUpgradePreview>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

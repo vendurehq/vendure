@@ -10,6 +10,10 @@
             "types": "./e2e-slot.d.ts",
             "default": "./e2e-slot.js"
         },
+        "./v3-fixtures": {
+            "types": "./v3-fixtures/v3-fixtures.d.ts",
+            "default": "./v3-fixtures/v3-fixtures.js"
+        },
         "./tsconfig.e2e.json": "./tsconfig.e2e.json"
     }
 }

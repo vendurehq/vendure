@@ -17,12 +17,10 @@ import {
 import {
     catalogAssignmentTables,
     catalogEntities,
-    CatalogEntity,
     copyLegacyRows,
     findMissingRows,
     findMissingVariantRows,
     findRowsWithoutStore,
-    hasRows,
     needsCopy,
 } from './v4_0_stores_catalog_rows';
 import { migrateChannelsToStores } from './v4_0_stores_mirror';
@@ -539,26 +537,4 @@ async function findPendingLegacyTables(queryRunner: QueryRunner): Promise<string
     return pending;
 }
 
-/**
- * @description
- * Returns the table, and the column holding the Channel or Store id, which hold the assignments of
- * Products or Collections: the v4 table once it has rows, otherwise the v3 table if the database
- * still has it. For helpers which read the assignments of a database being migrated.
- *
- * @internal
- */
-export async function findCatalogAssignmentTable(
-    queryRunner: QueryRunner,
-    entity: CatalogEntity,
-): Promise<{ table: string; scopeIdColumn: 'channelId' | 'storeId' }> {
-    const config = catalogAssignmentTables[entity];
-    const table = qualifiedTableName(queryRunner, config.table);
-    const legacyTable = qualifiedTableName(queryRunner, config.legacyTable);
-    if (
-        (await queryRunner.hasTable(legacyTable)) &&
-        (!(await queryRunner.hasTable(table)) || !(await hasRows(queryRunner, table)))
-    ) {
-        return { table: legacyTable, scopeIdColumn: 'channelId' };
-    }
-    return { table, scopeIdColumn: 'storeId' };
-}
+export { findCatalogAssignmentTable } from './v4_0_catalog_assignment_tables';

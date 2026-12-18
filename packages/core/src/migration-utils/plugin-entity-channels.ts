@@ -1,11 +1,7 @@
-import { EntityMetadata, QueryRunner } from 'typeorm';
-
-import {
-    PURE_SELLER_KIND,
-    SELLER_CHANNEL_TABLE,
-} from './seller-channel-record';
+import type { EntityMetadata, QueryRunner } from 'typeorm';
 
 import { MigrationSql } from './migration-sql';
+import { PURE_SELLER_KIND, SELLER_CHANNEL_TABLE } from './seller-channel-record';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 
 // Reading the v3 Channel assignments of a plugin entity, shared by the data migrations of the

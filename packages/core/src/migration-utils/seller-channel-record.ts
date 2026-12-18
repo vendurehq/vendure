@@ -1,5 +1,5 @@
 import { ID } from '@vendure/common/lib/shared-types';
-import { EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 
 /**
  * The table in which the v3 data migration records the Channels it migrated to Sellers.

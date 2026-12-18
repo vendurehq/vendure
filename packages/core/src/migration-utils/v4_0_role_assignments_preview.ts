@@ -1,14 +1,15 @@
 // This v4.0 migration preview must remain exported indefinitely, like the migration helpers in
 // v4_0_role_assignments.ts: user scripts import it directly. It only reads the database.
 import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
-import { QueryRunner } from 'typeorm';
+import type { QueryRunner } from 'typeorm';
 
-import { PermissionDefinition } from '../common/permission-definition';
+import { LEGACY_PERMISSIONS } from '../common/legacy-permissions';
+import type { PermissionDefinition } from '../common/permission-definition';
 import { permissionAppliesAt } from '../common/permission-scopes';
-import { LEGACY_PERMISSIONS } from '../entity/role/role.entity';
 
+import { qualifiedTableName } from './migration-sql';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
-import { DefaultChannelAssignments, qualifiedTableName } from './v4_0_role_assignments';
+import type { DefaultChannelAssignments } from './v4_0_role_assignments';
 
 /**
  * @description

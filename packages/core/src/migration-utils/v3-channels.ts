@@ -1,11 +1,11 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
-import { EntityManager, QueryRunner } from 'typeorm';
+import type { EntityManager, QueryRunner } from 'typeorm';
 
-import type { MirroredChannel } from './store-mirror-columns';
 import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
 
-import { escTable, MigrationSql, qualifiedTableName } from './migration-sql';
+import { escapeQueryWithParameters, escTable, MigrationSql, qualifiedTableName } from './migration-sql';
+import type { MirroredChannel } from './store-mirror-columns';
 
 // The v3 `channel` table, as the v4.0 migration helpers read it. They read it with SQL rather
 // than through an entity, so that they work on a schema which has no Channel entity.
@@ -148,7 +148,8 @@ export async function loadMirroredChannels(manager: EntityManager, ids?: ID[]): 
         'defaultShippingZoneId',
     ];
     const table = escTable(manager, qualifiedTableName(manager, 'channel'));
-    const [query, parameters] = driver.escapeQueryWithParameters(
+    const [query, parameters] = escapeQueryWithParameters(
+        driver,
         `SELECT ${columns.map(c => `${esc(c)} AS ${esc(c)}`).join(', ')} FROM ${table}` +
             (ids ? ` WHERE ${esc('id')} IN (:...ids)` : '') +
             ` ORDER BY ${esc('id')} ASC`,
@@ -213,4 +214,26 @@ function splitSimpleArray(value: unknown): string[] {
 /** MySQL, MariaDB and SQLite return a boolean column as 0 or 1. */
 function toBoolean(value: unknown): boolean {
     return value === true || value === 1 || value === '1' || value === 't' || value === 'true';
+}
+
+/**
+ * The owner of a v3 StockLocation, from its Channels, oldest first: the one Channel other than the
+ * default Channel, or, when several others had it, the default Channel if it had it, and
+ * otherwise the oldest. `shared` is true when several Channels other than the default one had it.
+ * The migration report predicts the owners with it.
+ *
+ * @internal
+ */
+export function chooseStockLocationOwner<C extends { id: ID }>(
+    channelsOldestFirst: C[],
+    defaultChannel: C,
+): { owner: C; shared: boolean } {
+    const others = channelsOldestFirst.filter(c => String(c.id) !== String(defaultChannel.id));
+    const owner =
+        others.length === 1
+            ? others[0]
+            : (channelsOldestFirst.find(c => String(c.id) === String(defaultChannel.id)) ??
+              channelsOldestFirst[0] ??
+              defaultChannel);
+    return { owner, shared: others.length > 1 };
 }

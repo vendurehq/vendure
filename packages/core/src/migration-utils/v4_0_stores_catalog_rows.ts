@@ -1,11 +1,12 @@
 import { QueryResult, QueryRunner } from 'typeorm';
 
-import {
-    isPureSellerChannelSql,
-    SELLER_CHANNEL_TABLE,
-} from './seller-channel-record';
-
 import { escTable, MigrationSql, qualifiedTableName } from './migration-sql';
+import { isPureSellerChannelSql, SELLER_CHANNEL_TABLE } from './seller-channel-record';
+import {
+    type CatalogAssignmentTable,
+    catalogAssignmentTables,
+    hasRows,
+} from './v4_0_catalog_assignment_tables';
 import {
     hasRecordedStoreCatalogMigration,
     LEGACY_VARIANT_TABLE,
@@ -15,31 +16,6 @@ import {
 // The reads and writes of the v3 and v4 Product and Collection assignment tables, shared by the
 // upgrade helpers in v4_0_stores_catalog.ts and the Store mirror, which copies the v3 rows of a
 // Channel when it writes the Channel's Store.
-
-/** @internal */
-export type CatalogEntity = 'product' | 'collection';
-
-/** @internal */
-export interface CatalogAssignmentTable {
-    /** The table of the Store assignment entity, e.g. `product_store` */
-    table: 'product_store' | 'collection_store';
-    /** The v3 junction table of the entity's `channels` relation */
-    legacyTable: string;
-    entityIdColumn: string;
-}
-
-/** @internal */
-export const catalogAssignmentTables: Record<CatalogEntity, CatalogAssignmentTable> = {
-    product: { table: 'product_store', legacyTable: 'product_channels_channel', entityIdColumn: 'productId' },
-    collection: {
-        table: 'collection_store',
-        legacyTable: 'collection_channels_channel',
-        entityIdColumn: 'collectionId',
-    },
-};
-
-/** @internal */
-export const catalogEntities: CatalogEntity[] = ['product', 'collection'];
 
 /**
  * Whether the v4 table, which exists, has no rows, and the v3 table has a row which needs one. A
@@ -61,11 +37,6 @@ export async function needsCopy(queryRunner: QueryRunner, config: CatalogAssignm
         `SELECT 1 FROM ${escTable(queryRunner, legacyTable)} l
          WHERE NOT ${await redundantRow(queryRunner, config.table, config.legacyTable, 'l', 'channelId')} LIMIT 1`,
     );
-    return rows.length > 0;
-}
-
-export async function hasRows(queryRunner: QueryRunner, table: string): Promise<boolean> {
-    const rows: unknown[] = await queryRunner.query(`SELECT 1 FROM ${escTable(queryRunner, table)} LIMIT 1`);
     return rows.length > 0;
 }
 
@@ -242,3 +213,6 @@ async function notAPureSellerChannel(queryRunner: QueryRunner, alias: string): P
     }
     return `NOT ${isPureSellerChannelSql(esc, tbl(SELLER_CHANNEL_TABLE), `${alias}.${esc('channelId')}`)}`;
 }
+
+export type { CatalogAssignmentTable, CatalogEntity } from './v4_0_catalog_assignment_tables';
+export { catalogAssignmentTables, catalogEntities, hasRows } from './v4_0_catalog_assignment_tables';

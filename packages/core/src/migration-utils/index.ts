@@ -94,6 +94,7 @@ export {
     finishOrderPricingSnapshotColumns,
     revertOrderPricingSnapshotColumns,
 } from './v4_0_order_pricing_upgrade';
+export { OrderPricingUpgradePreview, previewOrderPricingUpgrade } from './v4_0_order_pricing_preview';
 export { OrderStoresMigrationResult, OrdersWithoutMarket, migrateOrdersToStores } from './v4_0_order_stores';
 export {
     OutOfStockThresholdMigrationResult,
@@ -194,7 +195,18 @@ export {
     findTimestampColumnsToMigrate,
     migrateTimestampColumnsToTimestamptz,
     previewTimestamptzMigration,
+    previewTimestamptzMigrationFromSchema,
     revertTimestamptzMigration,
 } from './v4_0_timestamptz';
 export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
+export { CustomerPoolPreset, V4UpgradeDecisions, customerPoolPreset } from './v4_0_upgrade_decisions';
 export { V4UpgradeLayoutResult, applyV4UpgradeLayout, dropV4UpgradeTables } from './v4_0_upgrade_layout';
+export { GlobalStockSettingPreview, previewGlobalStockSettings } from './v4_0_global_stock_settings_preview';
+export {
+    UPGRADE_PREVIEW_NAMES,
+    UpgradePreviewName,
+    UpgradePreviewOptions,
+    UpgradePreviews,
+    assertV3Database,
+    runUpgradePreviews,
+} from './upgrade-previews';

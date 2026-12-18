@@ -1,11 +1,10 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
-import { idsAreEqual } from '../common/utils';
 import { Logger } from '../config/logger/vendure-logger';
 
 import { MigrationSql } from './migration-sql';
-import { storeIdOfChannel, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
+import { chooseStockLocationOwner, storeIdOfChannel, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 
 /**
  * @description
@@ -103,28 +102,6 @@ export async function migrateStockLocationOwners(
 }
 
 /**
- * The owner of a v3 StockLocation, from its Channels, oldest first: the one Channel other than the
- * default Channel, or, when several others had it, the default Channel if it had it, and
- * otherwise the oldest. `shared` is true when several Channels other than the default one had it.
- * The migration report predicts the owners with it.
- *
- * @internal
- */
-export function chooseStockLocationOwner<C extends { id: ID }>(
-    channelsOldestFirst: C[],
-    defaultChannel: C,
-): { owner: C; shared: boolean } {
-    const others = channelsOldestFirst.filter(c => !idsAreEqual(c.id, defaultChannel.id));
-    const owner =
-        others.length === 1
-            ? others[0]
-            : (channelsOldestFirst.find(c => idsAreEqual(c.id, defaultChannel.id)) ??
-              channelsOldestFirst[0] ??
-              defaultChannel);
-    return { owner, shared: others.length > 1 };
-}
-
-/**
  * The Channels of each StockLocation, oldest first, by location id: from `stock_location_store`,
  * which `migrateStockLocationsToStores()` fills before this step and whose Stores have the ids of
  * their Channels, or else from the v3 join table. None once the tables are gone.
@@ -160,3 +137,5 @@ async function loadLocationChannels(
     result.forEach(list => list.sort((a, b) => a.createdAt - b.createdAt));
     return result;
 }
+
+export { chooseStockLocationOwner };
