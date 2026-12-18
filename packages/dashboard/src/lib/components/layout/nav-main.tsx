@@ -159,8 +159,8 @@ interface BackTarget {
 
 /**
  * The Settings entry at the foot of the main level. It opens the first Settings page and slides
- * the Settings level in; the chevron says that it opens another level, as the Cloud entry of the
- * Console does. In the icon rail it is a flyout that lists every Settings page by group.
+ * the Settings level in; the chevron says that it opens another level. In the icon rail it is a
+ * flyout that lists every Settings page by group.
  */
 function SettingsEntry({
     title,
