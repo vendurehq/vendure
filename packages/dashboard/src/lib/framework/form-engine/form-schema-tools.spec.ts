@@ -200,6 +200,7 @@ describe('form-schema-tools', () => {
             createMockField('languageCode', 'LanguageCode'),
             nonBlank(createMockField('name', 'String', true)),
             createMockField('description', 'String', true),
+            createMockField('customFields', 'JSON', true),
         ];
         const fields = [
             nonBlank(createMockField('code', 'String', true)),
@@ -235,6 +236,15 @@ describe('form-schema-tools', () => {
         it('checks only the translation rows which will be submitted', () => {
             const translations = [row('en', { name: 'Name' }), row('de'), row('fr', { description: 'x' })];
             expect(issuePaths({ code: 'a', translations })).toEqual(['translations.2.name']);
+        });
+
+        it('checks a translation row in which only a custom field was filled in', () => {
+            const translations = [
+                row('en', { name: 'Name' }),
+                { ...row('de'), customFields: { subtitle: 'Untertitel' } },
+                { ...row('fr'), customFields: {} },
+            ];
+            expect(issuePaths({ code: 'a', translations })).toEqual(['translations.1.name']);
         });
 
         it('checks a saved translation row', () => {

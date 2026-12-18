@@ -71,8 +71,11 @@ export function useStoreDetail(id: string) {
         transformUpdateInput: input => ({ ...input, token: input.token || undefined }),
         extendSchema: schema =>
             schema.extend({
-                code: z.string().min(1, required),
-                token: creatingNewEntity ? z.string().min(1, required) : z.string(),
+                code: z.string().regex(/\S/, required),
+                // A blank token on update keeps the existing one, but whitespace is rejected like on the server
+                token: creatingNewEntity
+                    ? z.string().regex(/\S/, required)
+                    : z.string().refine(value => value === '' || /\S/.test(value), required),
                 // A cleared number input is null, which the server rejects
                 outOfStockThreshold: z
                     .number()

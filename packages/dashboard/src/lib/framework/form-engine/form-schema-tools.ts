@@ -14,7 +14,11 @@ import {
     StructCustomFieldConfig,
     StructField,
 } from '@/vdb/framework/form-engine/form-engine-types.js';
-import { isStringFieldWithOptions, isStructCustomFieldConfig } from '@/vdb/framework/form-engine/utils.js';
+import {
+    isStringFieldWithOptions,
+    isStructCustomFieldConfig,
+    isSubmittedTranslationRow,
+} from '@/vdb/framework/form-engine/utils.js';
 import { z, ZodRawShape, ZodType, ZodTypeAny } from '@/vdb/lib/zod.js';
 
 /**
@@ -422,22 +426,6 @@ function isTranslationsField(field: FieldInfo): boolean {
 }
 
 /**
- * A translation row is submitted when it is already saved, or when the user entered something
- * in it. The form also seeds an empty row for each other available language, and
- * `stripUntouchedTranslations` removes those before the submit.
- */
-function isSubmittedTranslation(row: unknown): boolean {
-    if (!row || typeof row !== 'object') {
-        return false;
-    }
-    return Object.entries(row).some(
-        ([key, value]) =>
-            (key === 'id' && value != null && value !== '') ||
-            (key !== 'id' && key !== 'languageCode' && typeof value === 'string' && value !== ''),
-    );
-}
-
-/**
  * Checks the `@nonBlank` fields of the translation rows which will be submitted. When no row
  * will be, as in an untouched create form, `stripUntouchedTranslations` keeps every row, so all
  * of them are checked. The error then shows on the row of the language being edited.
@@ -451,7 +439,7 @@ function refineNonBlankTranslations(schema: ZodType, rowFields: FieldInfo[]): Zo
         if (!Array.isArray(rows)) {
             return;
         }
-        const submitted = rows.map(isSubmittedTranslation);
+        const submitted = rows.map(isSubmittedTranslationRow);
         const checkAll = !submitted.some(Boolean);
         rows.forEach((row, index) => {
             if (!row || !(checkAll || submitted[index])) {
