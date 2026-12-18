@@ -8,6 +8,7 @@ import {
 import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useLocalScope } from '@/vdb/hooks/use-local-scope.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
@@ -76,6 +77,7 @@ function VariantsOfProductTable({
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
     // A variant of the table's Store opens in that Store, which can read it
     const storeSearch = useLocalStoreSearch();
+    const localScopeKey = useLocalScope()?.queryKey;
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([]);
@@ -85,8 +87,8 @@ function VariantsOfProductTable({
         <PaginatedListDataTable
             title={title}
             rowLinks
-            // Draws as many loading rows as this product had variants at the last load
-            rowCountKey={`product-variants:${productId}`}
+            // Draws as many loading rows as this product had variants in this Store at the last load
+            rowCountKey={['product-variants', productId, localScopeKey].filter(Boolean).join(':')}
             actions={
                 <>
                     <ScopeStorePicker label={<Trans>Sold in</Trans>} />

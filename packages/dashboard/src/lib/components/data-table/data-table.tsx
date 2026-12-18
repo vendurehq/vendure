@@ -232,8 +232,10 @@ interface DataTableProps<TData> {
      * Remembers the list's total item count, in local storage under this key. The
      * next first load draws as many skeleton rows as the page will have, so the
      * table keeps its height when the rows arrive, also after a reload. The total
-     * is read once, when the table mounts, so the key must be known then: name the
-     * list, and leave out anything that loads later, such as the active scope.
+     * is read when the table mounts and when the key changes. Name the list, and the
+     * Store of the page when the total depends on it (`queryKey` of
+     * {@link useLocalScope}). Leave out anything that loads later, such as the active
+     * scope of the Dashboard.
      * Without it the first load draws one full page of skeleton rows.
      *
      * @since 4.0.0
