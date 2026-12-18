@@ -120,6 +120,15 @@ export interface ActionBarItemProps {
      * `usePermissions` inside.
      */
     requiresPermission?: string | string[];
+    /**
+     * @description
+     * Keeps the item visible on mobile viewports, where the action bar shows only its last inline
+     * item. Set it on an item that names or sets what the page shows, such as a Store picker, and
+     * not on an action.
+     *
+     * @default false
+     */
+    showOnMobile?: boolean;
 }
 
 /**
@@ -130,8 +139,9 @@ export interface ActionBarItemProps {
  *
  * **Mobile behavior:** On mobile viewports, only the **last** inline `ActionBarItem` is
  * visible (treated as the primary action, e.g. Save/Update/Create). All other inline items
- * are hidden, while extension buttons remain visible alongside the primary action.
- * Place your primary action as the last `ActionBarItem` child of {@link PageActionBar}.
+ * are hidden, unless they set `showOnMobile`, while extension buttons remain visible alongside
+ * the primary action. Place your primary action as the last `ActionBarItem` child of
+ * {@link PageActionBar}.
  *
  * In developer mode, hovering over the item will show a popover with the `pageId` and `itemId`,
  * making it easy to discover the correct IDs for extension positioning.

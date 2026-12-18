@@ -227,7 +227,11 @@ function PageActions({ formId, children }: Readonly<{ formId?: string; children:
         );
     }
     return createPortal(
-        <div ref={containerRef} className="flex shrink-0 items-center ps-0.5" data-slot="page-actions">
+        <div
+            ref={containerRef}
+            className="flex shrink-0 items-center ps-0.5 max-sm:w-full max-sm:justify-end"
+            data-slot="page-actions"
+        >
             {children}
         </div>,
         slot,
@@ -636,8 +640,10 @@ export type InlineDropdownItem = Omit<DashboardActionBarItem, 'type' | 'pageId'>
  * You can add action bar items by including {@link ActionBarItem} components as direct children.
  *
  * **Mobile behavior:** On mobile viewports, only the last inline {@link ActionBarItem} is
- * shown (the primary action). Extension items and plain children are hidden to prevent
- * overflow. The dropdown menu and entity info remain visible on all viewports.
+ * shown (the primary action), and those with `showOnMobile`. The other inline items and plain
+ * children are hidden to prevent overflow. Extension items, the dropdown menu and entity info
+ * remain visible on all viewports. Items with `showOnMobile` come first, and get their own row
+ * when they don't fit beside the actions.
  *
  * @example
  * ```tsx
@@ -702,17 +708,13 @@ export function PageActionBar({
         actionBarDropdownItems.length > 0 ||
         page.entity;
 
-    // On mobile, show only the primary inline action (e.g. Update/Save/Create)
-    // and hide extensions + plain children to prevent overflow
-    let primaryItemIndex = -1;
-    for (let i = mergedItems.length - 1; i >= 0; i--) {
-        if (mergedItems[i].type === 'inline') {
-            primaryItemIndex = i;
-            break;
-        }
-    }
+    // On mobile, show only the primary inline action (e.g. Update/Save/Create) and the extension
+    // items beside the menu, to prevent overflow. The inline items which a page keeps on mobile,
+    // such as its Store picker, are no action: they come before these, in their own group.
+    const mobileItems = isMobile ? mergedItems.filter(isShownOnMobile) : [];
+    const primaryItem = mergedItems.filter(item => item.type === 'inline' && !isShownOnMobile(item)).pop();
     const visibleMergedItems = isMobile
-        ? mergedItems.filter((item, index) => item.type === 'extension' || index === primaryItemIndex)
+        ? mergedItems.filter(item => item.type === 'extension' || item === primaryItem)
         : mergedItems;
 
     // When the page provides its own actions, the primary slot is taken (e.g. Update/Save),
@@ -743,9 +745,14 @@ export function PageActionBar({
     };
 
     return (
-        <div className="flex justify-end gap-2">
+        <div className={cn('flex justify-end gap-2', isMobile && 'flex-wrap max-sm:flex-1')}>
+            {mobileItems.length > 0 && (
+                <div className="me-auto flex min-w-0 items-center gap-2 empty:hidden">
+                    {mobileItems.map((mergedItem, index) => renderMergedItem(mergedItem, index))}
+                </div>
+            )}
             {hasRightContent && (
-                <div className="flex justify-end gap-2">
+                <div className="flex justify-end gap-2 empty:hidden">
                     {/* Plain children only on desktop */}
                     {!isMobile &&
                         plainChildren.map((child, index) => (
@@ -765,6 +772,13 @@ export function PageActionBar({
  */
 function isActionBarItem(child: unknown): child is React.ReactElement<ActionBarItemProps> {
     return React.isValidElement(child) && isOfType(child, ActionBarItem);
+}
+
+/**
+ * Checks if a page keeps an inline item visible on mobile, beside its primary action.
+ */
+function isShownOnMobile(item: MergedActionBarItem) {
+    return item.type === 'inline' && !!item.element.props.showOnMobile;
 }
 
 /**

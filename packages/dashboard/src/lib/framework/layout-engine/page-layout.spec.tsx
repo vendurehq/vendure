@@ -1253,6 +1253,47 @@ describe('PageLayout', () => {
         expect(getRenderedActionBarIds(markup)).toEqual(['save-button']);
     });
 
+    // OSS-2005 — the Store a page shows stays readable and pickable on a narrow screen
+    it.each([
+        { isDesktop: true, ids: ['extension', 'secondary', 'store-picker', 'save-button'] },
+        { isDesktop: false, ids: ['store-picker', 'extension', 'save-button'] },
+    ])('shows an item with showOnMobile at every width (desktop: $isDesktop)', ({ isDesktop, ids }) => {
+        registerActionBarItem('extension');
+
+        const markup = renderActionBar(
+            [
+                <ActionBarItem key="secondary" itemId="secondary">
+                    <button type="button" data-testid="action-bar-secondary" />
+                </ActionBarItem>,
+                <ActionBarItem key="store" itemId="store-picker" showOnMobile>
+                    <button type="button" data-testid="action-bar-store-picker" />
+                </ActionBarItem>,
+                <ActionBarItem key="save" itemId="save-button">
+                    <button type="button" data-testid="action-bar-save-button" />
+                </ActionBarItem>,
+            ],
+            { isDesktop },
+        );
+
+        expect(getRenderedActionBarIds(markup)).toEqual(ids);
+    });
+
+    it('does not take an item with showOnMobile for the primary action', () => {
+        const markup = renderActionBar(
+            [
+                <ActionBarItem key="save" itemId="save-button">
+                    <button type="button" data-testid="action-bar-save-button" />
+                </ActionBarItem>,
+                <ActionBarItem key="store" itemId="store-picker" showOnMobile>
+                    <button type="button" data-testid="action-bar-store-picker" />
+                </ActionBarItem>,
+            ],
+            { isDesktop: false },
+        );
+
+        expect(getRenderedActionBarIds(markup)).toEqual(['store-picker', 'save-button']);
+    });
+
     // OSS-1238 — the entity info sits in the one ⋯ menu instead of its own header button
     it('shows one ⋯ menu for the entity info, with no separate info button', () => {
         hasPermissionsMock.mockReturnValue(true);
