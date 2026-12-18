@@ -36,7 +36,13 @@ export interface ProductOptionsTableProps {
     title?: ReactNode;
 }
 
-export function ProductOptionsTable({
+export function ProductOptionsTable(props: Readonly<ProductOptionsTableProps>) {
+    // The page can stay mounted when the group changes. The key gives each group its own component
+    // state: the selection, the page, the sorting, the filters and the rows shown while a query loads.
+    return <OptionsOfGroupTable key={props.productOptionGroupId} {...props} />;
+}
+
+function OptionsOfGroupTable({
     productOptionGroupId,
     registerRefresher,
     getOptionHref,
@@ -70,6 +76,8 @@ export function ProductOptionsTable({
                 </Button>
             }
             listQuery={productOptionListDocument}
+            // The group is in the filter only, which the default query key leaves out
+            transformQueryKey={queryKey => [...queryKey, productOptionGroupId]}
             deleteMutation={deleteProductOptionDocument}
             page={page}
             itemsPerPage={pageSize}
