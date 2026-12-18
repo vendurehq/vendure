@@ -240,7 +240,7 @@ describe('ConfigArgService with a list of definitions', () => {
         const defaults = createDef({
             when: { type: 'datetime', defaultValue: new Date('2026-01-02T03:04:05.000Z') },
             count: { type: 'int', defaultValue: 3 },
-            names: { type: 'string', list: true, defaultValue: ['a', 'b'] },
+            names: { type: 'string', list: true, defaultValue: ['a', 'b'] as any },
             text: { type: 'string', defaultValue: 'plain' },
         });
         const result = service.parseInput([defaults], { code: 'plugin-rule', arguments: [] });
