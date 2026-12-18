@@ -554,14 +554,20 @@ export function createHostEnvironment(controller: AbortController, out?: JsonOut
  * {@link CANCEL_GRACE_MS}: an extension that wraps it stops its own processes once `next()`
  * resolves, in its `finally`, and the host waits for that. A second Ctrl+C still ends the process
  * at once (see {@link createCancellation}).
+ *
+ * When the process has nothing left to do while the command is still running, the command waits
+ * on something that can no longer happen, and the run ends with `cli.unfinished`. Node.js would
+ * otherwise exit with code 0, which reads as a success.
  */
 export function executeWithCancellation(
     def: CommandDefinition,
     input: Record<string, unknown>,
     env: HostEnvironment,
     controller: AbortController,
+    source: Pick<NodeJS.EventEmitter, 'on' | 'off'> = process,
 ): Promise<HostResult> {
     const grace = def.behavior === 'service' ? SERVICE_CANCEL_GRACE_MS : CANCEL_GRACE_MS;
+    let onBeforeExit: (() => void) | undefined;
     return Promise.race([
         executeCommand(def, input, env),
         new Promise<HostResult>(resolve => {
@@ -569,7 +575,15 @@ export function executeWithCancellation(
                 setTimeout(() => resolve(errorResult(hostErrors.cancelled, {})), grace).unref();
             });
         }),
-    ]);
+        new Promise<HostResult>(resolve => {
+            onBeforeExit = () => resolve(errorResult(hostErrors.unfinished, { command: def.path.join(' ') }));
+            source.on('beforeExit', onBeforeExit);
+        }),
+    ]).finally(() => {
+        if (onBeforeExit) {
+            source.off('beforeExit', onBeforeExit);
+        }
+    });
 }
 
 /**

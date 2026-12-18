@@ -167,7 +167,7 @@ export class CustomFieldRelationResolverService {
         // Only the queried table, its id column and the Store condition differ
         const idColumn = assignment ? `entity.${assignment.entityIdProperty}` : 'entity.id';
         const mappingQb = this.connection
-            .getRepository(ctx, assignment ? assignment.target : entityName)
+            .getRepository(ctx, assignment ? assignment.target : this.getRelationOwner(entityName))
             .createQueryBuilder('entity')
             .leftJoin(`entity.customFields.${fieldDef.name}`, 'relationEntity')
             .select(idColumn, 'entity_id')
@@ -236,6 +236,15 @@ export class CustomFieldRelationResolverService {
                 .map(targetId => relationMap.get(String(targetId)))
                 .filter((r): r is VendureEntity => r != null);
         });
+    }
+
+    /**
+     * TypeORM registers the join table of a list relation only on the root entity of a table
+     * hierarchy. So the relations of a child entity, such as Country, are read from its root, Region.
+     */
+    private getRelationOwner(entityName: string) {
+        const metadata = this.connection.rawConnection.getMetadata(entityName);
+        return metadata.tableType === 'entity-child' ? metadata.parentEntityMetadata.target : metadata.target;
     }
 
     /**

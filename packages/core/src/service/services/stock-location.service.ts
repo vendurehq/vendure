@@ -329,12 +329,7 @@ export class StockLocationService {
             await this.addOwnerStoreRow(ctx, stockLocation.id, owner.ownerStoreId);
         }
         // Once assigned to the Store, so that its assignment row exists
-        await this.customFieldRelationService.updateStoreScopedFields(
-            ctx,
-            StockLocation,
-            input.customFields,
-            stockLocation,
-        );
+        await this.customFieldRelationService.updateRelations(ctx, StockLocation, input, stockLocation);
         await this.eventBus.publish(new StockLocationEvent(ctx, stockLocation, 'created', input));
         return stockLocation;
     }

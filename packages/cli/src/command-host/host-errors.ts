@@ -29,6 +29,15 @@ export const hostErrors = {
         exit: 1,
         message: ({ message }) => message,
     }),
+    // A command still running when the process has nothing left to do. See executeWithCancellation.
+    unfinished: defineError<{ command: string }>({
+        code: 'cli.unfinished',
+        exit: 1,
+        message: ({ command }) =>
+            `"${command}" stopped before it finished: it was waiting on something that can no longer ` +
+            'happen, such as a promise that never settles in the project config or a plugin. ' +
+            'It may have done part of its work.',
+    }),
     manifestMismatch: defineError<{ command: string; reason: string }>({
         code: 'manifest.mismatch',
         exit: 1,
