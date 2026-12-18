@@ -2757,6 +2757,10 @@ msgstr "Reembolso total:"
 msgid "Missing tax rate"
 msgstr "Taxa de imposto ausente"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "You cannot disable your own account"
+msgstr ""
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Open the Store"
 msgstr ""
@@ -3897,6 +3901,7 @@ msgstr "O grupo de clientes é adicionado ao grupo de contas de clientes desta l
 msgid "Listing approved"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-labels.tsx
 #: src/app/routes/_authenticated/_product-variants/components/add-variant-price.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -9919,6 +9924,7 @@ msgstr "Sua função não pode verificar quanto os compradores pagam aqui. Peça
 #~ msgid "Filter channels"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
@@ -12053,6 +12059,10 @@ msgstr "Substituir para esta variante"
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Orders Summary"
 msgstr "Resumo de pedidos"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in. API keys they created keep working."
+msgstr ""
 
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx

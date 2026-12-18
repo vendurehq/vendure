@@ -55,6 +55,7 @@ export async function run(
                         administratorId: String(result.administrator.id),
                         created: result.created,
                         undeleted: result.undeleted,
+                        reenabled: result.reenabled,
                         roleAssigned: result.roleAssigned,
                         ...(generated ? { generatedPassword: password } : {}),
                     };

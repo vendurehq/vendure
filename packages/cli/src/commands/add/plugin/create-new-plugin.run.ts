@@ -1,8 +1,9 @@
-import { ErrorResult, fail } from '@vendure/common/lib/command';
+import { CommandContext, ErrorResult, fail } from '@vendure/common/lib/command';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Project } from 'ts-morph';
 
+import { hostErrors } from '../../../command-host/host-errors.js';
 import {
     configResolverOwners,
     enabledManifests,
@@ -13,6 +14,7 @@ import {
     DeclaredPluginList,
     declaredPluginLists,
     findPluginList,
+    PluginListIdNotFoundError,
     PluginListNotEditableError,
     PluginListRef,
 } from '../../../shared/plugin-list-ref.js';
@@ -21,15 +23,25 @@ import { addImportsToFile } from '../../../utilities/ast-utils.js';
 import { fileExists } from '../add.errors.js';
 import { saveChanges } from '../add.project.js';
 
-import { pluginListNotEditable, vendureConfigNotFound } from './create-new-plugin.errors.js';
+import {
+    extensionNotFound,
+    pluginListNotEditable,
+    vendureConfigNotFound,
+} from './create-new-plugin.errors.js';
 import { defaultPluginDir, scaffoldPlugin } from './create-new-plugin.js';
 
 /**
  * Creates a plugin and adds it to a plugin list: one that an enabled package's manifest describes,
  * such as an extension of its kind of config, or else the `plugins` of the `VendureConfig` declared
  * in the source.
+ *
+ * With several extensions and no default, `input.extension` names the one to use, and a person at a
+ * terminal is asked.
  */
-export async function run(input: { name: string; dir?: string; config?: string }) {
+export async function run(
+    input: { name: string; dir?: string; config?: string; extension?: string },
+    ctx?: CommandContext,
+) {
     const { project, vendureTsConfig } = await openProject();
     const vendureProjectDir = vendureTsConfig ? path.dirname(vendureTsConfig) : process.cwd();
     const pluginDir = path.resolve(input.dir ?? defaultPluginDir(project, input.name, vendureProjectDir));
@@ -43,13 +55,42 @@ export async function run(input: { name: string; dir?: string; config?: string }
     const { plugins, unreadable } = enabledManifests();
     const lists = declaredPluginLists(plugins);
     let target: PluginListRef | VendureConfigRef | undefined;
-    try {
-        target = findPluginList(project, lists, { configFile });
-    } catch (e) {
-        if (e instanceof PluginListNotEditableError) {
-            return fail(pluginListNotEditable, { location: e.location, reason: e.reason });
+    let extension = input.extension;
+    for (;;) {
+        try {
+            target = findPluginList(project, lists, { configFile, extension });
+            break;
+        } catch (e) {
+            if (e instanceof PluginListIdNotFoundError) {
+                return fail(extensionNotFound, {
+                    extension: e.id,
+                    reason: e.message,
+                    found: e.found,
+                    input,
+                });
+            }
+            if (!(e instanceof PluginListNotEditableError)) {
+                throw e;
+            }
+            // Nothing says which extension to use: a person chooses, and anyone else gets the choices.
+            if (e.choices && ctx?.ask) {
+                const chosen = await ctx.ask.select(
+                    'Which extension do you want to add the plugin to?',
+                    e.choices.map(id => ({ value: id, label: id })),
+                );
+                if (chosen === undefined) {
+                    return fail(hostErrors.cancelled, {});
+                }
+                extension = chosen;
+                continue;
+            }
+            return fail(pluginListNotEditable, {
+                location: e.location,
+                reason: e.reason,
+                extensions: e.choices,
+                input,
+            });
         }
-        throw e;
     }
     if (!target) {
         try {

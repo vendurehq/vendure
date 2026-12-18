@@ -1,12 +1,11 @@
 import { DEFAULT_STORE_ID } from '../constants.js';
 
 import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
-import { TABLE, waitForList } from './harness/anchors.js';
+import { TABLE, waitForDetail, waitForList } from './harness/anchors.js';
 import { expect, test } from './harness/fixtures.js';
 import type { ResponseRewrite } from './harness/network.js';
 import type { AnchorSpec } from './harness/recorder.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
-import { WITH_TWO_STORES } from './harness/variants.js';
 
 /**
  * A detail page loads into a skeleton of its own layout: the columns of its
@@ -102,7 +101,6 @@ const PAGES: Array<{
         name: 'Product Variant in a Store',
         list: '/product-variants',
         search: `?store=${DEFAULT_STORE_ID}`,
-        rewrites: { ScopeStores: WITH_TWO_STORES },
     },
     { name: 'Facet', list: '/facets', allow: [tableRowsArrive('FacetValueList')] },
     {
@@ -120,13 +118,13 @@ async function openFirstDetail(ctx: LayoutContext, list: string) {
     await waitForList(ctx.page);
     await ctx.page.locator(`${TABLE} [data-slot="data-table-row-link"]`).first().click();
     await ctx.page.waitForURL(url => url.pathname.split('/').filter(Boolean).length > 1);
-    await ctx.page.getByTestId('page-heading').waitFor();
+    await waitForDetail(ctx.page);
     await settle(ctx);
 }
 
 async function openDetail(ctx: LayoutContext, path: string) {
     await ctx.page.goto(path);
-    await ctx.page.getByTestId('page-heading').waitFor();
+    await waitForDetail(ctx.page);
     await settle(ctx);
 }
 

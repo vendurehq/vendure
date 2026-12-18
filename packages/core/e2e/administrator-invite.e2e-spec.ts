@@ -444,6 +444,96 @@ describe('Administrator invites', () => {
         });
     });
 
+    describe('a disabled invited administrator', () => {
+        it('cannot look up or accept the invite until enabled again', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator, token } = await invite('disabled-invite@shop.example');
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: false },
+            });
+
+            await adminClient.asAnonymousUser();
+            const { administratorInvite } = await adminClient.query(administratorInviteDocument, { token });
+            expect(administratorInvite).toMatchObject({
+                errorCode: ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR,
+            });
+            const { acceptAdministratorInvite } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertErrorResult(acceptAdministratorInvite);
+            expect(acceptAdministratorInvite.errorCode).toBe(
+                ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR,
+            );
+
+            await adminClient.asSuperAdmin();
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: true },
+            });
+            await adminClient.asAnonymousUser();
+            const { acceptAdministratorInvite: afterEnable } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertSuccess(afterEnable);
+            expect(afterEnable.identifier).toBe('disabled-invite@shop.example');
+        });
+
+        it('cannot be sent the invite again while disabled', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator } = await invite('disabled-resend@shop.example');
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: false },
+            });
+            await assertThrowsWithMessage(
+                () => adminClient.query(resendInviteDocument, { administratorId: administrator.id }),
+                'A disabled administrator cannot be sent an invite',
+            )();
+        });
+
+        it('changing the email address sends no invite, and the old link stops working', async () => {
+            await adminClient.asSuperAdmin();
+            const { administrator, token } = await invite('disabled-old@shop.example');
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: false },
+            });
+            const sent = vi.fn();
+            onEvent.mockImplementation(event => {
+                if (event instanceof AdministratorInvitedEvent) {
+                    sent();
+                }
+            });
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, emailAddress: 'disabled-new@shop.example' },
+            });
+            expect(sent).not.toHaveBeenCalled();
+
+            await adminClient.query(updateAdministratorDocument, {
+                input: { id: administrator.id, enabled: true },
+            });
+            expect(sent).not.toHaveBeenCalled();
+            const resent = nextEvent(AdministratorInvitedEvent);
+            await adminClient.query(resendInviteDocument, { administratorId: administrator.id });
+            const newToken = inviteToken(await resent);
+
+            await adminClient.asAnonymousUser();
+            const { acceptAdministratorInvite } = await adminClient.query(acceptInviteDocument, {
+                token,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertErrorResult(acceptAdministratorInvite);
+            expect(acceptAdministratorInvite.errorCode).toBe(
+                ErrorCode.ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR,
+            );
+            const { acceptAdministratorInvite: withNew } = await adminClient.query(acceptInviteDocument, {
+                token: newToken,
+                password: 'disabled-password-1',
+            });
+            currentUserGuard.assertSuccess(withNew);
+            expect(withNew.identifier).toBe('disabled-new@shop.example');
+        });
+    });
+
     describe('expiry', () => {
         it('an expired invite shows as expired and cannot be accepted', async () => {
             await adminClient.asSuperAdmin();

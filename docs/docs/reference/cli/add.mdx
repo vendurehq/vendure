@@ -235,6 +235,7 @@ vendure add plugin [name] [options]
 | `[name]`, `--name <name>` | string | Required. The name of the plugin, for example reviews. The class is named ReviewsPlugin. |
 | `--dir <dir>` | string | The directory of the plugin. Leave it empty for a directory next to the existing plugins, or src/plugins. Asked for in an interactive terminal. |
 | `--config <config>` | string | The path to a custom Vendure config file. |
+| `--extension <extension>` | string | The id of the extension whose plugin list gets the plugin, when the config has several, such as the id of a defineVendureExtension() call. Leave it empty for the default extension. An interactive terminal is asked when there is no default. |
 
 ### Output
 
@@ -250,12 +251,15 @@ vendure add plugin [name] [options]
 - `add.file-exists` (exit code 1)
 - `add.vendure-config-not-found` (exit code 1)
 - `add.plugin-list-not-editable` (exit code 1)
+- `add.extension-not-found` (exit code 1)
+- `cli.cancelled` (exit code 130)
 
 ### Examples
 
 ```bash
 vendure add plugin reviews
 vendure add plugin reviews --dir ./src/plugins/reviews
+vendure add plugin reviews --extension erp
 ```
 
 <a name="add-service"></a>

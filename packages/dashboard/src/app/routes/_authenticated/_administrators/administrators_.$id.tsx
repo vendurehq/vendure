@@ -8,6 +8,7 @@ import { Label } from '@/vdb/components/ui/label.js';
 import { PasswordInput } from '@/vdb/components/ui/password-input.js';
 import { RadioGroup, RadioGroupItem } from '@/vdb/components/ui/radio-group.js';
 import { Separator } from '@/vdb/components/ui/separator.js';
+import { Switch } from '@/vdb/components/ui/switch.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -109,6 +111,7 @@ function AdministratorDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
+    const { user } = useAuth();
     const { canInvite, canSetPassword } = useAdministratorSignInOptions();
     const [chosenSignInMethod, setChosenSignInMethod] = useState<SignInMethod>('password');
     const signInMethod = getEffectiveSignInMethod(chosenSignInMethod, canInvite, canSetPassword);
@@ -130,6 +133,7 @@ function AdministratorDetailPage() {
                 lastName: entity.lastName,
                 emailAddress: entity.emailAddress,
                 password: '',
+                enabled: entity.user.enabled,
                 customFields: entity.customFields,
             };
         },
@@ -202,6 +206,8 @@ function AdministratorDetailPage() {
     const passwordIncomplete = choosingPassword && (!password || password !== confirmPassword);
     const invite = entity?.invite;
     const firstName = entity?.firstName;
+    // The server refuses to let an Administrator disable themselves
+    const isOwnAccount = !!entity && entity.id === user?.id;
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -224,6 +230,32 @@ function AdministratorDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {!creatingNewEntity && (
+                    <PageBlock column="side" blockId="enabled">
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="enabled"
+                            label={<Trans>Enabled</Trans>}
+                            description={
+                                isOwnAccount ? (
+                                    <Trans>You cannot disable your own account</Trans>
+                                ) : (
+                                    <Trans>
+                                        A disabled administrator cannot log in. API keys they created keep
+                                        working.
+                                    </Trans>
+                                )
+                            }
+                            render={({ field }) => (
+                                <Switch
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    disabled={isOwnAccount}
+                                />
+                            )}
+                        />
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="main-form">
                     <div className="md:grid md:grid-cols-2 gap-4">
                         <FormFieldWrapper
@@ -315,6 +347,7 @@ function AdministratorDetailPage() {
                         <AdministratorInviteCard
                             administratorId={entity.id}
                             invite={invite}
+                            enabled={entity.user.enabled}
                             onResent={() => refreshEntity()}
                             onRevoked={() => navigate({ to: '/administrators', ignoreBlocker: true })}
                         />

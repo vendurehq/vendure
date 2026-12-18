@@ -24,7 +24,11 @@ export const Route = createFileRoute('/_authenticated/_administrators/administra
     loader: () => ({ breadcrumb: () => <Trans>Administrators</Trans> }),
 });
 
-type AdministratorInviteRow = { id: string; invite?: AdministratorInviteValue | null };
+type AdministratorInviteRow = {
+    id: string;
+    invite?: AdministratorInviteValue | null;
+    user: { enabled: boolean };
+};
 
 function StatusHeader() {
     return <Trans>Status</Trans>;
@@ -35,7 +39,7 @@ function EmptyHeader() {
 }
 
 const StatusCell: DataTableCellComponent<AdministratorInviteRow> = ({ row }) => (
-    <AdministratorStatusBadge invite={row.original.invite} />
+    <AdministratorStatusBadge invite={row.original.invite} enabled={row.original.user.enabled} />
 );
 
 const InviteActionsCell: DataTableCellComponent<AdministratorInviteRow> = ({ row }) => {
@@ -46,6 +50,7 @@ const InviteActionsCell: DataTableCellComponent<AdministratorInviteRow> = ({ row
     return (
         <AdministratorInviteActions
             administratorId={row.original.id}
+            enabled={row.original.user.enabled}
             onResent={refetchPaginatedList}
             onRevoked={refetchPaginatedList}
         />
@@ -102,12 +107,12 @@ function AdministratorListPage() {
                     },
                 },
                 status: {
-                    meta: { dependencies: ['invite'] },
+                    meta: { dependencies: ['invite', 'user'] },
                     header: StatusHeader,
                     cell: StatusCell,
                 },
                 inviteActions: {
-                    meta: { dependencies: ['id', 'invite'] },
+                    meta: { dependencies: ['id', 'invite', 'user'] },
                     header: EmptyHeader,
                     cell: InviteActionsCell,
                 },

@@ -243,36 +243,14 @@ test.describe('Product detail features', () => {
     });
 
     test('should navigate to manage variants page', async ({ page }) => {
-        await page.goto('/products');
-        await expect(page.locator('table')).toBeVisible();
+        await navigateToLaptopProduct(page);
 
-        await page
-            .locator('table tbody tr')
-            .first()
-            .locator('[data-slot="data-table-row-link"]')
-            .first()
-            .click();
-        await expect(page).toHaveURL(/\/products\/.+/);
-
-        const manageButton = page.getByRole('link', { name: /Manage variants/i });
-        // Only proceed if the product has variants
-        if (await manageButton.isVisible({ timeout: 5_000 }).catch(() => false)) {
-            await manageButton.click();
-            await expect(page).toHaveURL(/\/products\/[^/]+\/variants/);
-        }
+        await page.getByRole('link', { name: /Manage variants/i }).click();
+        await expect(page).toHaveURL(/\/products\/[^/]+\/variants/);
     });
 
     test('should display the rich text editor for description', async ({ page }) => {
-        await page.goto('/products');
-        await expect(page.locator('table')).toBeVisible();
-
-        await page
-            .locator('table tbody tr')
-            .first()
-            .locator('[data-slot="data-table-row-link"]')
-            .first()
-            .click();
-        await expect(page).toHaveURL(/\/products\/.+/);
+        await navigateToLaptopProduct(page);
 
         // The rich text editor renders a ProseMirror container with a toolbar
         // Look for the editor toolbar (formatting buttons) or the editable area
@@ -352,34 +330,6 @@ test.describe('Product detail features', () => {
         } finally {
             await cleanupVariantEditorProduct(client, productId, optionGroupId);
         }
-    });
-
-    test('should display custom field tabs when configured', async ({ page }) => {
-        await page.goto('/products');
-        await expect(page.locator('table')).toBeVisible();
-
-        await page
-            .locator('table tbody tr')
-            .first()
-            .locator('[data-slot="data-table-row-link"]')
-            .first()
-            .click();
-        await expect(page).toHaveURL(/\/products\/.+/);
-
-        // Custom fields are configured in the test fixtures (SEO, Details, Struct tabs)
-        // Check if any custom field tabs/sections are present
-        const customFieldsBlock = page
-            .locator('[data-slot="card-title"]')
-            .filter({ hasText: /custom fields|seo|details/i });
-        const hasCustomFields = await customFieldsBlock
-            .first()
-            .isVisible({ timeout: 3_000 })
-            .catch(() => false);
-
-        if (hasCustomFields) {
-            await expect(customFieldsBlock.first()).toBeVisible();
-        }
-        // If no custom fields configured in the fixture, this test passes silently
     });
 
     // #5080 - a whitespace-only name must be rejected by the form instead of being saved

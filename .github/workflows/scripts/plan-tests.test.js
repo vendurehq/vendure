@@ -630,7 +630,7 @@ test('the Dashboard plan check finds a project without a job and a planned proje
             },
         ],
     });
-    assert.deepEqual(checkPlan(report(['setup', 'chromium', 'layout-stability'])), []);
+    assert.deepEqual(checkPlan(report(['setup', 'second-store', 'chromium', 'layout-stability'])), []);
     assert.deepEqual(checkPlan(report(['setup', 'chromium', 'layout-stability', 'firefox'])), [
         'The Playwright project "firefox" has tests, but no job runs it.',
     ]);

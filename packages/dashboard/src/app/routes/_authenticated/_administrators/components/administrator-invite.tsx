@@ -34,9 +34,19 @@ function daysLeft(expiresAt: string): number {
 }
 
 /**
- * Shows whether the administrator is active, invited or has an expired invite.
+ * Shows whether the administrator is disabled, active, invited or has an expired invite.
  */
-export function AdministratorStatusBadge({ invite }: Readonly<{ invite?: AdministratorInviteValue | null }>) {
+export function AdministratorStatusBadge({
+    invite,
+    enabled = true,
+}: Readonly<{ invite?: AdministratorInviteValue | null; enabled?: boolean }>) {
+    if (!enabled) {
+        return (
+            <StatusBadge tone="neutral">
+                <Trans>Disabled</Trans>
+            </StatusBadge>
+        );
+    }
     if (!invite) {
         return (
             <StatusBadge tone="success">
@@ -121,11 +131,14 @@ export function useAdministratorInviteActions({
  */
 export function AdministratorInviteActions({
     administratorId,
+    enabled = true,
     onResent,
     onRevoked,
     fullWidth,
 }: Readonly<{
     administratorId: string;
+    /** A disabled administrator cannot be sent an invite, so Resend is hidden */
+    enabled?: boolean;
     onResent?: () => void;
     onRevoked?: () => void;
     fullWidth?: boolean;
@@ -136,18 +149,20 @@ export function AdministratorInviteActions({
 
     return (
         <div className={fullWidth ? 'flex flex-col gap-2' : 'flex gap-2 justify-end'}>
-            <PermissionGuard requires={['CreateAdministrator']}>
-                <Button
-                    variant="outline"
-                    size={fullWidth ? 'default' : 'sm'}
-                    className={buttonClassName}
-                    disabled={isPending}
-                    onClick={() => resend(administratorId)}
-                >
-                    {fullWidth && <MailIcon />}
-                    {fullWidth ? <Trans>Resend invite</Trans> : <Trans>Resend</Trans>}
-                </Button>
-            </PermissionGuard>
+            {enabled && (
+                <PermissionGuard requires={['CreateAdministrator']}>
+                    <Button
+                        variant="outline"
+                        size={fullWidth ? 'default' : 'sm'}
+                        className={buttonClassName}
+                        disabled={isPending}
+                        onClick={() => resend(administratorId)}
+                    >
+                        {fullWidth && <MailIcon />}
+                        {fullWidth ? <Trans>Resend invite</Trans> : <Trans>Resend</Trans>}
+                    </Button>
+                </PermissionGuard>
+            )}
             <PermissionGuard requires={['DeleteAdministrator']}>
                 <ConfirmationDialog
                     title={t`Revoke invite?`}
@@ -176,11 +191,13 @@ export function AdministratorInviteActions({
 export function AdministratorInviteCard({
     administratorId,
     invite,
+    enabled = true,
     onResent,
     onRevoked,
 }: Readonly<{
     administratorId: string;
     invite: AdministratorInviteValue;
+    enabled?: boolean;
     onResent?: () => void;
     onRevoked?: () => void;
 }>) {
@@ -193,7 +210,7 @@ export function AdministratorInviteCard({
     return (
         <div className="flex flex-col gap-4">
             <div className="flex justify-end">
-                <AdministratorStatusBadge invite={invite} />
+                <AdministratorStatusBadge invite={invite} enabled={enabled} />
             </div>
             <DescriptionList orientation="horizontal">
                 <DescriptionListItem label={<Trans>Sent</Trans>}>
@@ -210,6 +227,7 @@ export function AdministratorInviteCard({
             </DescriptionList>
             <AdministratorInviteActions
                 administratorId={administratorId}
+                enabled={enabled}
                 onResent={onResent}
                 onRevoked={onRevoked}
                 fullWidth
