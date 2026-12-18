@@ -84,6 +84,9 @@ function VariantsOfProductTable({
     return (
         <PaginatedListDataTable
             title={title}
+            rowLinks
+            // Draws as many loading rows as this product had variants at the last load
+            rowCountKey={`product-variants:${productId}`}
             actions={
                 <>
                     <ScopeStorePicker label={<Trans>Sold in</Trans>} />

@@ -9,6 +9,9 @@ import { TABLE } from './harness/anchors.js';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
+/** The first seeded product, with four variants. */
+const LAPTOP_ID = 'T_1';
+
 const ROWS = `${TABLE} tbody:not([aria-busy="true"]) > tr`;
 
 /** The x of each header's text. */
@@ -63,25 +66,37 @@ for (const list of [
     });
 }
 
+/** Opens the first record of a list. */
+const openFirst = (list: string) => async (page: Page) => {
+    await page.goto(list);
+    await page.locator(`${TABLE} [data-slot="data-table-row-link"]`).first().click();
+};
+
 // OSS-2005 — the tables of detail pages. Below the window, where a layout shift is not counted, they
 // still move the cards under them.
-for (const { name, list, query } of [
-    { name: 'facet values', list: '/facets', query: 'query FacetValueList' },
-    { name: 'product options', list: '/option-groups', query: 'query ProductOptionList' },
+for (const { name, open, query, header } of [
+    { name: 'facet values', open: openFirst('/facets'), query: 'FacetValueList', header: 'Code' },
+    {
+        name: 'product options',
+        open: openFirst('/option-groups'),
+        query: 'ProductOptionList',
+        header: 'Code',
+    },
+    {
+        name: 'product variants',
+        open: (page: Page) => page.goto(`/products/${LAPTOP_ID}`),
+        query: 'ProductVariantList',
+        header: 'Variant name',
+    },
 ]) {
-    test(`${name}: the table keeps its columns and its height when the rows arrive`, async ({
-        page,
-        browser,
-    }) => {
-        await startInDefaultStore(page, browser);
-        await page.goto(list);
-        await page.locator(`${TABLE} [data-slot="data-table-row-link"]`).first().click();
+    test(`${name}: the table keeps its columns and its height when the rows arrive`, async ({ page }) => {
+        await open(page);
         await page.getByTestId('page-heading').waitFor();
         // The page skeleton draws a table without header text, so this is the page's own table
-        const table = page.locator(TABLE).filter({ has: page.getByRole('columnheader', { name: 'Code' }) });
+        const table = page.locator(TABLE).filter({ has: page.getByRole('columnheader', { name: header }) });
         const loaded = table.locator('tbody:not([aria-busy="true"]) > tr');
         await loaded.first().waitFor();
-        const release = await holdListQuery(page, query);
+        const release = await holdListQuery(page, `query ${query}`);
         await page.reload();
         await table.locator('tbody[aria-busy="true"]').waitFor();
         const skeleton = {
