@@ -58,6 +58,11 @@ function decide(key: string, description: string, message: string, code: string,
     };
 }
 
+/** `1 Store` or `2 Stores`. */
+function plural(n: number, one: string, many = `${one}s`): string {
+    return `${n} ${n === 1 ? one : many}`;
+}
+
 /**
  * The findings of the previews that ran: the decisions they need that are not answered, and what
  * to check. `canPreviewCustomerPools` is whether the preview applied the `customerPools` decision.
@@ -67,180 +72,227 @@ export function previewFindings(
     answered: PreviewDecisions,
     canPreviewCustomerPools: boolean,
 ): Finding[] {
-    const findings: Finding[] = [];
-    const { decisions } = answered;
-    const { channels, roleAssignments } = previews;
+    const checks = [
+        defaultChannelAssignmentsFinding(previews, answered),
+        sellerChannelsFinding(previews, answered),
+        customerPoolsFinding(previews, answered),
+        customerPoolsNotPreviewedFinding(previews, answered, canPreviewCustomerPools),
+        customersLosingAccessFinding(previews),
+        customerRolePermissionsFinding(previews),
+        globalOnlyPermissionsFinding(previews),
+        slugConflictsFinding(previews),
+        timestamptzOffsetFinding(previews),
+        upgradePluginLayoutFinding(previews),
+        v38RescaleRanFinding(previews, answered),
+        stockSettingsFinding(previews),
+    ];
+    return checks.filter((finding): finding is Finding => finding !== undefined);
+}
 
-    const defaultChannelGrants =
-        roleAssignments?.defaultChannelGrants.assignmentCount ??
-        channels?.report.review.defaultChannelAdmins?.assignmentCount ??
+function defaultChannelAssignmentsFinding(previews: Previews, answered: PreviewDecisions) {
+    const grants =
+        previews.roleAssignments?.defaultChannelGrants.assignmentCount ??
+        previews.channels?.report.review.defaultChannelAdmins?.assignmentCount ??
         0;
-    if (defaultChannelGrants > 0 && !answered.defaultChannelAssignments) {
-        findings.push(
-            decide(
-                'defaultChannelAssignments',
-                '"global" (every Store) or "store" (the default Store only)',
-                `${defaultChannelGrants} role grant${defaultChannelGrants === 1 ? '' : 's'} on the default Channel ` +
-                    'must go somewhere. With "global" (the default) their holders get the same grants in every ' +
-                    'Store, also in Stores created later. With "store" they keep them in the default Store only.',
-                PREVIEW_CODES.defaultChannelAssignments,
-                `${DOCS}/role-assignments`,
-            ),
-        );
+    if (grants === 0 || answered.defaultChannelAssignments) {
+        return undefined;
     }
+    return decide(
+        'defaultChannelAssignments',
+        '"global" (every Store) or "store" (the default Store only)',
+        `${plural(grants, 'role grant')} on the default Channel must go somewhere. With "global" (the ` +
+            'default) their holders get the same grants in every Store, also in Stores created later. With ' +
+            '"store" they keep them in the default Store only.',
+        PREVIEW_CODES.defaultChannelAssignments,
+        `${DOCS}/role-assignments`,
+    );
+}
 
-    if (channels) {
-        const confirmed = answered.sellerChannels ?? {};
-        const unconfirmed = channels.sellerChannels.filter(
-            c => c.detectedKind !== 'store' && !confirmed[c.code],
-        );
-        if (unconfirmed.length) {
-            findings.push(
-                decide(
-                    'sellerChannels',
-                    'the kind of each Channel by its code: "seller", "seller-and-store" or "store"',
-                    `Seller detection makes ${unconfirmed
-                        .map(
-                            c =>
-                                `${c.code} a ${c.detectedKind === 'seller' ? 'Seller' : 'Seller with a Store'}`,
-                        )
-                        .join(', ')}. Confirm the kind of each, or set another.`,
-                    PREVIEW_CODES.sellerChannels,
-                    `${DOCS}/channels#preview-the-migration`,
-                ),
-            );
-        }
-        if (channels.after.stores > 1 && !decisions.customerPools) {
-            findings.push(
-                decide(
-                    'customerPools',
-                    '"shared", "per-channel" or "per-seller"',
-                    `The migration makes ${channels.after.stores} Stores. Decide whether their Customers share one ` +
-                        'CustomerPool, or get one pool per Channel or per Seller.',
-                    PREVIEW_CODES.customerPools,
-                    DOCS_DATABASE_MIGRATION,
-                ),
-            );
-        }
-        if (decisions.customerPools && decisions.customerPools !== 'shared' && !canPreviewCustomerPools) {
-            findings.push({
-                code: PREVIEW_CODES.customerPoolsNotPreviewed,
-                severity: 'warning',
-                message:
-                    `The decisions file sets customerPools to "${decisions.customerPools}", but this version of ` +
-                    'the CLI previews the shared pool only. The CustomerPools, and the role assignments of their ' +
-                    'Customers, differ from the preview.',
-            });
-        }
+function sellerChannelsFinding(previews: Previews, answered: PreviewDecisions) {
+    const confirmed = answered.sellerChannels ?? {};
+    const unconfirmed = (previews.channels?.sellerChannels ?? []).filter(
+        c => c.detectedKind !== 'store' && !confirmed[c.code],
+    );
+    if (!unconfirmed.length) {
+        return undefined;
     }
+    const kinds = unconfirmed.map(c =>
+        c.detectedKind === 'seller' ? `${c.code} a Seller` : `${c.code} a Seller with a Store`,
+    );
+    return decide(
+        'sellerChannels',
+        'the kind of each Channel by its code: "seller", "seller-and-store" or "store"',
+        `Seller detection makes ${kinds.join(', ')}. Confirm the kind of each, or set another.`,
+        PREVIEW_CODES.sellerChannels,
+        `${DOCS}/channels#preview-the-migration`,
+    );
+}
 
-    if (roleAssignments) {
-        if (roleAssignments.customersLosingAccess > 0) {
-            findings.push({
-                code: PREVIEW_CODES.customersLosingAccess,
-                severity: 'warning',
-                message:
-                    `${roleAssignments.customersLosingAccess} Customer${roleAssignments.customersLosingAccess === 1 ? '' : 's'} ` +
-                    'lose access to a Channel they are not a member of. With the default CustomerStoreLinkStrategy, ' +
-                    'a signed-in Customer is linked to the Store again on their next request there.',
-                docs: `${DOCS}/role-assignments`,
-            });
-        }
-        if (roleAssignments.customerRoleDroppedPermissions.length) {
-            findings.push({
-                code: PREVIEW_CODES.customerRolePermissionsDropped,
-                severity: 'warning',
-                message:
-                    'v4 removes the Customer role, so Customers lose its permissions besides Authenticated: ' +
-                    `${roleAssignments.customerRoleDroppedPermissions.join(', ')}.`,
-                docs: `${DOCS}/role-assignments`,
-            });
-        }
+function customerPoolsFinding(previews: Previews, answered: PreviewDecisions) {
+    const stores = previews.channels?.after.stores ?? 0;
+    if (stores < 2 || answered.decisions.customerPools) {
+        return undefined;
     }
-    const globalOnly =
-        roleAssignments?.storeRolesWithGlobalOnlyPermissions ??
-        channels?.report.review.storeRolesWithGlobalOnlyPermissions ??
+    return decide(
+        'customerPools',
+        '"shared", "per-channel" or "per-seller"',
+        `The migration makes ${stores} Stores. Decide whether their Customers share one CustomerPool, or ` +
+            'get one pool per Channel or per Seller.',
+        PREVIEW_CODES.customerPools,
+        DOCS_DATABASE_MIGRATION,
+    );
+}
+
+function customerPoolsNotPreviewedFinding(
+    previews: Previews,
+    answered: PreviewDecisions,
+    canPreviewCustomerPools: boolean,
+): Finding | undefined {
+    const preset = answered.decisions.customerPools;
+    if (!previews.channels || !preset || preset === 'shared' || canPreviewCustomerPools) {
+        return undefined;
+    }
+    return {
+        code: PREVIEW_CODES.customerPoolsNotPreviewed,
+        severity: 'warning',
+        message:
+            `The decisions file sets customerPools to "${preset}", but this version of the CLI previews ` +
+            'the shared pool only. The CustomerPools, and the role assignments of their Customers, differ ' +
+            'from the preview.',
+    };
+}
+
+function customersLosingAccessFinding(previews: Previews): Finding | undefined {
+    const losing = previews.roleAssignments?.customersLosingAccess ?? 0;
+    if (losing === 0) {
+        return undefined;
+    }
+    return {
+        code: PREVIEW_CODES.customersLosingAccess,
+        severity: 'warning',
+        message:
+            `${plural(losing, 'Customer')} lose access to a Channel they are not a member of. With the default ` +
+            'CustomerStoreLinkStrategy, a signed-in Customer is linked to the Store again on their next ' +
+            'request there.',
+        docs: `${DOCS}/role-assignments`,
+    };
+}
+
+function customerRolePermissionsFinding(previews: Previews): Finding | undefined {
+    const dropped = previews.roleAssignments?.customerRoleDroppedPermissions ?? [];
+    if (!dropped.length) {
+        return undefined;
+    }
+    return {
+        code: PREVIEW_CODES.customerRolePermissionsDropped,
+        severity: 'warning',
+        message:
+            'v4 removes the Customer role, so Customers lose its permissions besides Authenticated: ' +
+            `${dropped.join(', ')}.`,
+        docs: `${DOCS}/role-assignments`,
+    };
+}
+
+function globalOnlyPermissionsFinding(previews: Previews): Finding | undefined {
+    const roles =
+        previews.roleAssignments?.storeRolesWithGlobalOnlyPermissions ??
+        previews.channels?.report.review.storeRolesWithGlobalOnlyPermissions ??
         [];
-    if (globalOnly.length) {
-        findings.push({
-            code: PREVIEW_CODES.storeRolesWithGlobalOnlyPermissions,
-            severity: 'warning',
-            message:
-                'These Roles become owned by a Store, where their global-only permissions grant nothing, and ' +
-                `cannot be updated until those are removed: ${globalOnly.map(r => `${r.roleCode} (${r.permissions.join(', ')})`).join('; ')}.`,
-            docs: `${DOCS}/role-assignments`,
-        });
+    if (!roles.length) {
+        return undefined;
     }
+    const described = roles.map(r => `${r.roleCode} (${r.permissions.join(', ')})`);
+    return {
+        code: PREVIEW_CODES.storeRolesWithGlobalOnlyPermissions,
+        severity: 'warning',
+        message:
+            'These Roles become owned by a Store, where their global-only permissions grant nothing, and ' +
+            `cannot be updated until those are removed: ${described.join('; ')}.`,
+        docs: `${DOCS}/role-assignments`,
+    };
+}
 
-    const slugConflicts = previews.slugConflicts ?? channels?.report.review.slugConflicts ?? [];
-    if (slugConflicts.length) {
-        findings.push({
-            code: PREVIEW_CODES.slugConflicts,
-            severity: 'warning',
-            message:
-                `${slugConflicts.length} slug${slugConflicts.length === 1 ? ' is' : 's are'} shared by several ` +
-                'Products or Collections of one Store. v4 keeps them, but a lookup by slug finds only one.',
-            docs: DOCS_DATABASE_MIGRATION,
-        });
+function slugConflictsFinding(previews: Previews): Finding | undefined {
+    const conflicts = previews.slugConflicts ?? previews.channels?.report.review.slugConflicts ?? [];
+    if (!conflicts.length) {
+        return undefined;
     }
+    return {
+        code: PREVIEW_CODES.slugConflicts,
+        severity: 'warning',
+        message:
+            `${plural(conflicts.length, 'slug')} shared by several Products or Collections of one Store. v4 ` +
+            'keeps them, but a lookup by slug finds only one.',
+        docs: DOCS_DATABASE_MIGRATION,
+    };
+}
 
+function timestamptzOffsetFinding(previews: Previews): Finding | undefined {
     const offsets = previews.timestamptz?.offsetByMonth.filter(m => m.conclusive && m.hours !== 0) ?? [];
-    if (offsets.length) {
-        findings.push({
-            code: PREVIEW_CODES.timestamptzOffset,
-            severity: 'warning',
-            message:
-                'The Node.js process and the database session wrote timestamps in different timezones ' +
-                `(${offsets.map(m => `${m.month}: ${m.hours}h`).join(', ')}). The timestamptz conversion needs ` +
-                'the timezone of the process.',
-            docs: `${DOCS}/date-time-columns`,
-        });
+    if (!offsets.length) {
+        return undefined;
     }
+    const months = offsets.map(m => `${m.month}: ${m.hours}h`);
+    return {
+        code: PREVIEW_CODES.timestamptzOffset,
+        severity: 'warning',
+        message:
+            'The Node.js process and the database session wrote timestamps in different timezones ' +
+            `(${months.join(', ')}). The timestamptz conversion needs the timezone of the process.`,
+        docs: `${DOCS}/date-time-columns`,
+    };
+}
 
-    const pricing = previews.orderPricing;
-    if (pricing?.upgradePlugin.missing.length) {
-        findings.push({
-            code: PREVIEW_CODES.upgradePluginLayoutIncomplete,
-            severity: 'blocker',
-            message:
-                'The staging columns of @vendure/v4-upgrade-plugin are only partly there, so the generated ' +
-                `migration refuses the database. Missing: ${pricing.upgradePlugin.missing.join(', ')}.`,
-            fix: { description: 'Run the migrations of the v4 upgrade plugin, or remove its columns' },
-            docs: `${DOCS}/order-pricing`,
-        });
+function upgradePluginLayoutFinding(previews: Previews): Finding | undefined {
+    const missing = previews.orderPricing?.upgradePlugin.missing ?? [];
+    if (!missing.length) {
+        return undefined;
     }
-    if (pricing && pricing.v38.rescaledLines > 0 && decisions.v38RescaleRan === undefined) {
-        findings.push(
-            decide(
-                'v38RescaleRan',
-                'true when the 3.8 migration rescaleOrderLinePromotionAdjustments() ran, false otherwise',
-                `${pricing.v38.rescaledLines} order line${pricing.v38.rescaledLines === 1 ? ' was' : 's were'} ` +
-                    'partly cancelled before 3.8 with an item promotion. The order pricing backfill needs to ' +
-                    'know whether the 3.8 migration rescaled them.',
-                PREVIEW_CODES.v38RescaleRan,
-                `${DOCS}/order-pricing`,
-            ),
-        );
-    }
+    return {
+        code: PREVIEW_CODES.upgradePluginLayoutIncomplete,
+        severity: 'blocker',
+        message:
+            'The staging columns of @vendure/v4-upgrade-plugin are only partly there, so the generated ' +
+            `migration refuses the database. Missing: ${missing.join(', ')}.`,
+        fix: { description: 'Run the migrations of the v4 upgrade plugin, or remove its columns' },
+        docs: `${DOCS}/order-pricing`,
+    };
+}
 
+function v38RescaleRanFinding(previews: Previews, answered: PreviewDecisions) {
+    const rescaled = previews.orderPricing?.v38.rescaledLines ?? 0;
+    if (rescaled === 0 || answered.decisions.v38RescaleRan !== undefined) {
+        return undefined;
+    }
+    return decide(
+        'v38RescaleRan',
+        'true when the 3.8 migration rescaleOrderLinePromotionAdjustments() ran, false otherwise',
+        `Order lines partly cancelled before 3.8 with an item promotion: ${rescaled}. The order pricing ` +
+            'backfill needs to know whether the 3.8 migration rescaled them.',
+        PREVIEW_CODES.v38RescaleRan,
+        `${DOCS}/order-pricing`,
+    );
+}
+
+function stockSettingsFinding(previews: Previews): Finding | undefined {
     const stock = previews.stockSettings;
-    if (stock) {
-        const overwritten = [
-            ...stock.trackInventory.channelsToOverwrite.map(c => `${c.code} (trackInventory)`),
-            ...stock.outOfStockThreshold.channelsToOverwrite.map(c => `${c.code} (outOfStockThreshold)`),
-        ];
-        if (overwritten.length) {
-            findings.push({
-                code: PREVIEW_CODES.stockSettingsOverwritten,
-                severity: 'warning',
-                message:
-                    'v3 read the stock settings of the Global Settings only. The migration copies them to every ' +
-                    `Channel, and overwrites these Channel values: ${overwritten.join(', ')}.`,
-                docs: DOCS_DATABASE_MIGRATION,
-            });
-        }
+    const overwritten = stock
+        ? [
+              ...stock.trackInventory.channelsToOverwrite.map(c => `${c.code} (trackInventory)`),
+              ...stock.outOfStockThreshold.channelsToOverwrite.map(c => `${c.code} (outOfStockThreshold)`),
+          ]
+        : [];
+    if (!overwritten.length) {
+        return undefined;
     }
-    return findings;
+    return {
+        code: PREVIEW_CODES.stockSettingsOverwritten,
+        severity: 'warning',
+        message:
+            'v3 read the stock settings of the Global Settings only. The migration copies them to every ' +
+            `Channel, and overwrites these Channel values: ${overwritten.join(', ')}.`,
+        docs: DOCS_DATABASE_MIGRATION,
+    };
 }
 
 /** The person need of a `decision` finding, which a person answers in the decisions file. */
@@ -323,5 +375,9 @@ export function compareCounts(
             differences.push({ count: name, saved: saved[name], current: current[name] });
         }
     }
-    return { matches: differences.length === 0, differences, notCompared: notCompared.sort() };
+    return {
+        matches: differences.length === 0,
+        differences,
+        notCompared: [...notCompared].sort((x, y) => x.localeCompare(y)),
+    };
 }

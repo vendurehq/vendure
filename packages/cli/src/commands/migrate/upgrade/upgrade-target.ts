@@ -50,22 +50,11 @@ export async function openUpgradeTarget(
         }
         throw e;
     }
-    let fromUrl: DataSourceOptions | undefined;
-    if (input.dbUrl) {
-        try {
-            fromUrl = connectionOptionsFromUrl(input.dbUrl);
-        } catch (e) {
-            return fail(dbUrlInvalid, { message: e instanceof Error ? e.message : String(e) });
-        }
+    const resolved = await resolveConnectionOptions(input, ctx, configWithDbUrl);
+    if (isErrorResult(resolved)) {
+        return resolved;
     }
-    let configured: DataSourceOptions | undefined;
-    if (!fromUrl || configWithDbUrl) {
-        const project = await openMigrationProject(input.config, ctx);
-        if (isErrorResult(project)) {
-            return project;
-        }
-        configured = project.config.dbConnectionOptions;
-    }
+    const { configured, fromUrl } = resolved;
     const options = targetConnectionOptions(configured, fromUrl);
     let connection: UpgradeConnection;
     try {
@@ -88,6 +77,30 @@ export async function openUpgradeTarget(
               }),
         coreVersion: projectCoreVersion(ctx.cwd),
     };
+}
+
+/** The connection options of `--db-url`, and those of the config when it is loaded. */
+async function resolveConnectionOptions(
+    input: UpgradeInput,
+    ctx: Pick<CommandContext, 'cwd' | 'signal'>,
+    configWithDbUrl: boolean,
+): Promise<{ configured?: DataSourceOptions; fromUrl?: DataSourceOptions } | ErrorResult> {
+    let fromUrl: DataSourceOptions | undefined;
+    if (input.dbUrl) {
+        try {
+            fromUrl = connectionOptionsFromUrl(input.dbUrl);
+        } catch (e) {
+            return fail(dbUrlInvalid, { message: e instanceof Error ? e.message : String(e) });
+        }
+    }
+    if (fromUrl && !configWithDbUrl) {
+        return { fromUrl };
+    }
+    const project = await openMigrationProject(input.config, ctx);
+    if (isErrorResult(project)) {
+        return project;
+    }
+    return { configured: project.config.dbConnectionOptions, fromUrl };
 }
 
 /**

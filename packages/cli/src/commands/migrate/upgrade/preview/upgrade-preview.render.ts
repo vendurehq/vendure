@@ -202,62 +202,74 @@ export function formatRoleAssignments(preview: NonNullable<Previews['roleAssignm
 
 /** The previews other than those of the Channels and the role assignments, as lines. */
 export function formatOtherPreviews(previews: Previews): string[] {
-    const lines: string[] = [];
-    if (previews.slugConflicts) {
-        lines.push(
-            'Slug conflicts:',
-            ...(previews.slugConflicts.length
-                ? previews.slugConflicts.map(
-                      c =>
-                          `  ${c.entity} "${c.slug}" (${c.languageCode}) in ${c.isGlobal ? 'global entities' : c.channelCodes.join(', ')}: ids ${c.entityIds.join(', ')}`,
-                  )
-                : ['  none']),
-        );
+    return [
+        ...(previews.slugConflicts ? formatSlugConflicts(previews.slugConflicts) : []),
+        ...(previews.timestamptz ? formatTimestamptz(previews.timestamptz) : []),
+        ...(previews.orderPricing ? formatOrderPricing(previews.orderPricing) : []),
+        ...(previews.stockSettings ? formatStockSettings(previews.stockSettings) : []),
+    ];
+}
+
+function formatSlugConflicts(conflicts: NonNullable<Previews['slugConflicts']>): string[] {
+    const where = (c: (typeof conflicts)[number]) =>
+        c.isGlobal ? 'global entities' : c.channelCodes.join(', ');
+    return [
+        'Slug conflicts:',
+        ...(conflicts.length
+            ? conflicts.map(
+                  c =>
+                      `  ${c.entity} "${c.slug}" (${c.languageCode}) in ${where(c)}: ids ${c.entityIds.join(', ')}`,
+              )
+            : ['  none']),
+    ];
+}
+
+function formatTimestamptz(t: NonNullable<Previews['timestamptz']>): string[] {
+    return [
+        `timestamp columns to convert to timestamptz: ${t.columns.length} (session timezone ${t.sessionTimezone})`,
+        ...t.offsetByMonth.map(m => {
+            const offset = m.conclusive ? `${m.hours}h` : 'inconclusive';
+            return `  ${m.month}: ${offset} between the process and the session timezone (${plural(m.orders, 'Order')})`;
+        }),
+    ];
+}
+
+function formatOrderPricing(p: NonNullable<Previews['orderPricing']>): string[] {
+    let plugin = 'not installed';
+    if (p.upgradePlugin.layout) {
+        const staged = plural(p.upgradePlugin.stagedOrders, 'Order');
+        plugin = `layout ${p.upgradePlugin.layout}, ${staged} converted already`;
+    } else if (p.upgradePlugin.missing.length) {
+        plugin = `incomplete, missing ${p.upgradePlugin.missing.join(', ')}`;
     }
-    if (previews.timestamptz) {
-        const t = previews.timestamptz;
-        lines.push(
-            `timestamp columns to convert to timestamptz: ${t.columns.length} (session timezone ${t.sessionTimezone})`,
-            ...t.offsetByMonth.map(
-                m =>
-                    `  ${m.month}: ${m.conclusive ? `${m.hours}h` : 'inconclusive'} between the process and the session timezone (${plural(m.orders, 'Order')})`,
-            ),
-        );
-    }
-    if (previews.orderPricing) {
-        const p = previews.orderPricing;
-        lines.push(
-            `Order pricing: ${plural(p.orders, 'Order')} to convert`,
-            `  3.8 migration: ${p.v38.ran ? 'ran' : 'not run'}, order lines rescaled before 3.8: ${p.v38.rescaledLines}`,
-            `  3.9 quote columns: ${p.v39QuoteColumns ? 'yes' : 'no'}`,
-            `  v4 upgrade plugin: ${
-                p.upgradePlugin.layout
-                    ? `layout ${p.upgradePlugin.layout}, ${plural(p.upgradePlugin.stagedOrders, 'Order')} converted already`
-                    : p.upgradePlugin.missing.length
-                      ? `incomplete, missing ${p.upgradePlugin.missing.join(', ')}`
-                      : 'not installed'
-            }`,
-        );
-    }
-    if (previews.stockSettings) {
-        const { trackInventory, outOfStockThreshold } = previews.stockSettings;
-        const setting = (
-            name: string,
-            s: {
-                globalValue?: boolean | number;
-                channelsToOverwrite: Array<{ code: string; value: boolean | number }>;
-            },
-        ) => [
-            `  ${name}: ${s.globalValue === undefined ? 'copied already' : `${String(s.globalValue)} in every Channel`}`,
+    return [
+        `Order pricing: ${plural(p.orders, 'Order')} to convert`,
+        `  3.8 migration: ${p.v38.ran ? 'ran' : 'not run'}, order lines rescaled before 3.8: ${p.v38.rescaledLines}`,
+        `  3.9 quote columns: ${p.v39QuoteColumns ? 'yes' : 'no'}`,
+        `  v4 upgrade plugin: ${plugin}`,
+    ];
+}
+
+function formatStockSettings(settings: NonNullable<Previews['stockSettings']>): string[] {
+    const setting = (
+        name: string,
+        s: {
+            globalValue?: boolean | number;
+            channelsToOverwrite: Array<{ code: string; value: boolean | number }>;
+        },
+    ) => {
+        const value =
+            s.globalValue === undefined ? 'copied already' : `${String(s.globalValue)} in every Channel`;
+        return [
+            `  ${name}: ${value}`,
             ...s.channelsToOverwrite.map(c => `    overwrites ${c.code}: ${String(c.value)}`),
         ];
-        lines.push(
-            'Stock settings which move to the Channels:',
-            ...setting('trackInventory', trackInventory),
-            ...setting('outOfStockThreshold', outOfStockThreshold),
-        );
-    }
-    return lines;
+    };
+    return [
+        'Stock settings which move to the Channels:',
+        ...setting('trackInventory', settings.trackInventory),
+        ...setting('outOfStockThreshold', settings.outOfStockThreshold),
+    ];
 }
 
 function formatFinding(finding: Finding): string[] {
