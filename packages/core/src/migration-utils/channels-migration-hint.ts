@@ -2,7 +2,7 @@ import { QueryFailedError } from 'typeorm';
 
 export const CHANNELS_MIGRATION_HINT =
     'On an upgrade from v3, call migrateChannelsFromV3() from the v4 migration: it runs every ' +
-    'Channel data-migration helper in order. Preview it with "npx vendure migrate channels".';
+    'Channel data-migration helper in order. Preview it with "npx vendure migrate upgrade preview".';
 
 /**
  * Runs a startup check of the Channel data migrations, and adds to its refusal to start the one
