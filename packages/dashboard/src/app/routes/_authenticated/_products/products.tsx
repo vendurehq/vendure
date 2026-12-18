@@ -46,6 +46,12 @@ function SlugCell({ getValue }: Readonly<{ getValue: () => unknown }>) {
     return <IdentifierDisplay value={getValue() as string} />;
 }
 
+/** The link to a product. With a Store picked, it carries that Store, and the product opens in it. */
+function ProductNameCell({ row }: Readonly<{ row: { original: { id: string; name: string } } }>) {
+    const storeSearch = useLocalStoreSearch();
+    return <DetailPageButton id={row.original.id} label={row.original.name} search={storeSearch} />;
+}
+
 // The thumbnail and its loading block have one size, so a loading row, a row
 // with an image and a row without one have one height.
 const thumbnail = <Skeleton className="size-[50px] rounded-sm" />;
@@ -62,7 +68,8 @@ function ProductListPage() {
 function ProductList() {
     const owner = useOwnerColumn();
     const { t } = useLingui();
-    // A product of the picked Store opens in that Store, which can read it
+    // Links to a product, or to a new product, carry the picked Store. The product opens and is
+    // created in that Store.
     const storeSearch = useLocalStoreSearch();
     const reindexMutation = useMutation({
         mutationFn: () => api.mutate(reindexDocument, {}),
@@ -109,13 +116,7 @@ function ProductList() {
                     // The one column without a width: it takes the rest of the row, and
                     // keeps a readable minimum on a narrow screen.
                     meta: { minWidth: '10rem' },
-                    cell: ({ row }) => (
-                        <DetailPageButton
-                            id={row.original.id}
-                            label={row.original.name}
-                            search={storeSearch}
-                        />
-                    ),
+                    cell: ProductNameCell,
                 },
                 slug: {
                     meta: { width: '14rem' },
@@ -169,7 +170,7 @@ function ProductList() {
                 // height before that, so the empty state does not grow when it appears.
                 <div className="flex min-h-8.5 items-center justify-center">
                     <PermissionGuard requires={['CreateProduct', 'CreateCatalog']}>
-                        <Button render={<Link to="./new" />}>
+                        <Button render={<Link to="./new" search={storeSearch ?? {}} />}>
                             <PlusIcon className="mr-2 h-4 w-4" />
                             <Trans>Create your first product</Trans>
                         </Button>
@@ -193,7 +194,7 @@ function ProductList() {
                 <ScopeStorePicker label={<Trans>Sold in</Trans>} />
             </ActionBarItem>
             <ActionBarItem itemId="create-button" requiresPermission={['CreateProduct', 'CreateCatalog']}>
-                <Button render={<Link to="./new" />}>
+                <Button render={<Link to="./new" search={storeSearch ?? {}} />}>
                     <PlusIcon className="mr-2 h-4 w-4" />
                     <Trans>New Product</Trans>
                 </Button>
