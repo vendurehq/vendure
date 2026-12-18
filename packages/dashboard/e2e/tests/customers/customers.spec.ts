@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 
-import { VENDURE_PORT } from '../../constants.js';
+import { DEFAULT_STORE_SALES_CHANNEL_TOKEN, VENDURE_PORT } from '../../constants.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
@@ -41,6 +41,8 @@ test('should block creating a customer with a blank first name', async ({ page }
 test('should save a phone-only edit of a customer registered without a name', async ({ page }) => {
     const emailAddress = `registered-no-name-${Date.now()}@example.com`;
     const registration = await page.request.post(`http://localhost:${VENDURE_PORT}/shop-api`, {
+        // Other tests add Stores, so the request names the default SalesChannel
+        headers: { 'vendure-token': DEFAULT_STORE_SALES_CHANNEL_TOKEN },
         data: {
             query: `mutation ($input: RegisterCustomerInput!) {
                 registerCustomerAccount(input: $input) {
