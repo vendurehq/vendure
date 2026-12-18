@@ -61,11 +61,13 @@ test('creates a customer group in the customer pool of the Store picked', async 
             await expect(page.getByText('joins the customer pool of this Store')).toBeVisible();
             await saveScreenshot(page, 'oss-2005-9d-new-group-store-picked');
             await create.click();
+            // Before the checks, so that a failed check still deletes the group
+            await page.waitForURL(/\/customer-groups\/(?!new\b)[^/]+$/);
+            created.groupId = new URL(page.url()).pathname.split('/').pop();
 
             await expect(page.getByText('Successfully created customer group')).toBeVisible();
             await expect(page.getByRole('heading', { name: groupName })).toBeVisible();
             await expect(page).toHaveURL(new RegExp(`[?&]store=(%22)?${storeId}(%22)?(&|$)`));
-            created.groupId = new URL(page.url()).pathname.split('/').pop();
 
             // The page works in the Store, so only customers of its pool are offered
             await page.getByRole('combobox', { name: 'Add customer' }).click();
