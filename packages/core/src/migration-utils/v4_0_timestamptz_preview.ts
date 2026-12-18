@@ -167,8 +167,7 @@ export async function measureOffsetByMonth(
     });
 }
 
-/** Payments are created a few milliseconds to seconds before the order is placed. */
-/** @internal */
+/** Payments are created a few milliseconds to seconds before the order is placed. @internal */
 export const MAX_SECONDS_FROM_QUARTER_HOUR = 120;
 
 /** @internal */

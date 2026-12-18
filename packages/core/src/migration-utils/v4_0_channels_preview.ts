@@ -188,8 +188,11 @@ export async function previewChannelsMigration(
     };
 }
 
-/** The currencies of a Channel: its default currency, then the others it accepts, each once. */
-/** @internal */
+/**
+ * The currencies of a Channel: its default currency, then the others it accepts, each once.
+ *
+ * @internal
+ */
 export function channelCurrencies(
     defaultCurrencyCode: string,
     available: string | string[] | null,

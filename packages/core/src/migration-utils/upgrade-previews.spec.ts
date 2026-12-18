@@ -6,10 +6,17 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { escapeQueryWithParameters } from './migration-sql';
 import { assertV3Database, runUpgradePreviews, UPGRADE_PREVIEW_NAMES } from './upgrade-previews';
+import {
+    V39_QUOTE_COLUMNS,
+    V4_UPGRADE_LAYOUT_1_COLUMNS,
+    V4_UPGRADE_LAYOUT_INDEX,
+    V4_UPGRADE_LAYOUT_TABLES,
+} from './v4_0_order_pricing_preview';
 
 /**
  * The statements of the v3.7 schema. With an `entityPrefix`, only the tables, with the prefix: the
- * indices and foreign keys name the tables without it.
+ * indices and foreign keys name the tables without it, so a prefixed database needs
+ * `PRAGMA foreign_keys = OFF`.
  */
 function v3SchemaStatements(prefix = ''): string[] {
     return fs
@@ -48,8 +55,8 @@ async function insert(queryRunner: QueryRunner, table: string, values: Record<st
  * `bobs` of a marketplace Seller, whose ProductVariant is in its Channel and the default Channel
  * only, with a seller Order and no Customers of its own.
  */
-async function seedV3Shop(queryRunner: QueryRunner) {
-    const q = (table: string, values: Record<string, unknown>) => insert(queryRunner, table, values);
+async function seedV3Shop(queryRunner: QueryRunner, prefix = '') {
+    const q = (table: string, values: Record<string, unknown>) => insert(queryRunner, prefix + table, values);
     await q('seller', { id: 1, name: 'Default seller' });
     await q('seller', { id: 2, name: 'Bob' });
     const channel = { defaultLanguageCode: 'en', availableLanguageCodes: 'en', pricesIncludeTax: 0 };
@@ -262,7 +269,7 @@ describe('runUpgradePreviews() on a v3.7 database', () => {
         await expect(runUpgradePreviews(queryRunner)).rejects.toThrow('This database has no v3 Channels');
     });
 
-    it('applies the entityPrefix', async () => {
+    it('applies the entityPrefix to every preview', async () => {
         const prefixed = new DataSource({
             type: 'better-sqlite3',
             database: ':memory:',
@@ -275,18 +282,104 @@ describe('runUpgradePreviews() on a v3.7 database', () => {
             for (const statement of v3SchemaStatements('vdr_')) {
                 await prefixedRunner.query(statement);
             }
-            await expect(runUpgradePreviews(prefixedRunner, { only: ['orderPricing'] })).resolves.toEqual({
-                orderPricing: {
-                    orders: 0,
-                    v38: { ran: false, rescaledLines: 0 },
-                    v39QuoteColumns: false,
-                    upgradePlugin: { layout: undefined, missing: [], stagedOrders: 0 },
-                },
-            });
+            // The foreign keys name the tables without the prefix
+            await prefixedRunner.query('PRAGMA foreign_keys = OFF');
+            await seedV3Shop(prefixedRunner, 'vdr_');
+
+            expect(await runUpgradePreviews(prefixedRunner)).toEqual(await runUpgradePreviews(queryRunner));
         } finally {
             await prefixedRunner.release();
             await prefixed.destroy();
         }
+    });
+
+    it('counts the lines of the 3.8 rescale and finds the quote columns of 3.9', async () => {
+        await queryRunner.query(`ALTER TABLE "order" ADD COLUMN "pricingUpdatedAt" datetime`);
+        for (const column of V39_QUOTE_COLUMNS) {
+            await queryRunner.query(`ALTER TABLE "order_line" ADD COLUMN "${column.name}" integer`);
+        }
+        // Order 2 was priced by 3.8 from February on
+        await queryRunner.query(
+            `UPDATE "order" SET "pricingUpdatedAt" = '2026-02-01 00:00:00' WHERE "id" = 2`,
+        );
+        const promotion = JSON.stringify([{ type: 'PROMOTION', amount: -100 }]);
+        const line = { productVariantId: 1, listPrice: 1000, listPriceIncludesTax: 0, taxLines: '[]' };
+        // Partly cancelled with an item promotion: in January, before 3.8, and in March, after it
+        for (const [id, orderId, cancelledAt] of [
+            [10, 1, '2026-01-15 00:00:00'],
+            [11, 2, '2026-03-15 00:00:00'],
+        ] as const) {
+            await insert(queryRunner, 'order_line', {
+                ...line,
+                id,
+                orderId,
+                quantity: 1,
+                orderPlacedQuantity: 2,
+                adjustments: promotion,
+            });
+            await insert(queryRunner, 'history_entry', {
+                orderId,
+                type: 'ORDER_CANCELLATION',
+                isPublic: 0,
+                data: '{}',
+                discriminator: 'OrderHistoryEntry',
+                createdAt: cancelledAt,
+            });
+        }
+        // Not reduced: the 3.8 rescale did not change it
+        await insert(queryRunner, 'order_line', {
+            ...line,
+            orderId: 1,
+            quantity: 2,
+            orderPlacedQuantity: 2,
+            adjustments: promotion,
+        });
+
+        const { orderPricing } = await runUpgradePreviews(queryRunner, { only: ['orderPricing'] });
+
+        expect(orderPricing?.v38).toEqual({ ran: true, rescaledLines: 1 });
+        expect(orderPricing?.v39QuoteColumns).toBe(true);
+    });
+
+    it('reads the layout of the upgrade plugin, whole and in part', async () => {
+        const tables: Record<string, string> = {
+            Order: 'order',
+            OrderLine: 'order_line',
+            ShippingLine: 'shipping_line',
+            Surcharge: 'surcharge',
+            OrderLineReference: 'order_line_reference',
+        };
+        for (const column of V4_UPGRADE_LAYOUT_1_COLUMNS) {
+            await queryRunner.query(
+                `ALTER TABLE "${tables[column.entity]}" ADD COLUMN "${column.propertyName}" text`,
+            );
+        }
+        await queryRunner.query(
+            `CREATE UNIQUE INDEX "${V4_UPGRADE_LAYOUT_INDEX}" ON "order_line" ("orderId", "v4PricingKey")`,
+        );
+        for (const table of V4_UPGRADE_LAYOUT_TABLES) {
+            await queryRunner.query(`CREATE TABLE "${table}" ("id" integer PRIMARY KEY)`);
+        }
+        await queryRunner.query(`UPDATE "order" SET "v4Total" = '1000' WHERE "id" = 1`);
+
+        expect(
+            (await runUpgradePreviews(queryRunner, { only: ['orderPricing'] })).orderPricing?.upgradePlugin,
+        ).toEqual({
+            layout: 1,
+            missing: [],
+            stagedOrders: 1,
+        });
+
+        await queryRunner.query(`DROP INDEX "${V4_UPGRADE_LAYOUT_INDEX}"`);
+        await queryRunner.query(`DROP TABLE "${V4_UPGRADE_LAYOUT_TABLES[0]}"`);
+
+        expect(
+            (await runUpgradePreviews(queryRunner, { only: ['orderPricing'] })).orderPricing?.upgradePlugin,
+        ).toEqual({
+            layout: undefined,
+            missing: [`the index ${V4_UPGRADE_LAYOUT_INDEX}`, `the table ${V4_UPGRADE_LAYOUT_TABLES[0]}`],
+            stagedOrders: 1,
+        });
     });
 });
 

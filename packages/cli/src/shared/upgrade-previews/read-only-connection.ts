@@ -14,16 +14,23 @@ const SQLITE_OPEN_READONLY = 0x00000001;
  * The DataSource options of a read-only connection to the database of `dbConnectionOptions`:
  * without entities, migrations or subscribers, with no schema sync and no logging, and on SQLite,
  * opened read-only. A SQLite database file which does not exist is an error, rather than a new
- * empty database. The connection options of the project stay as they are otherwise, so the
- * previews see the `entityPrefix`, the Postgres `schema` and the naming strategy.
+ * empty database. The SQLite options `prepareDatabase` and `enableWAL` are dropped: both run on the
+ * connection before it is read-only, and `enableWAL` changes the database file. The connection
+ * options of the project stay as they are otherwise, so the previews see the `entityPrefix`, the
+ * Postgres `schema` and the naming strategy.
  */
 export function readOnlyDataSourceOptions(
     dbConnectionOptions: Record<string, unknown>,
     cwd: string,
 ): Record<string, unknown> {
     const type = String(dbConnectionOptions.type);
+    const {
+        prepareDatabase: _prepareDatabase,
+        enableWAL: _enableWAL,
+        ...projectOptions
+    } = dbConnectionOptions;
     const options: Record<string, unknown> = {
-        ...dbConnectionOptions,
+        ...projectOptions,
         entities: [],
         migrations: [],
         subscribers: [],
@@ -99,7 +106,8 @@ export async function withReadOnlyConnection<T>(
             try {
                 return await fn(queryRunner);
             } finally {
-                // Nothing to undo: it only guards against a failed rollback hiding the error of fn
+                // Ends the read-only transaction. A failing ROLLBACK is ignored, so that it does not
+                // replace an error thrown by fn.
                 await queryRunner.query('ROLLBACK').catch(() => undefined);
             }
         } finally {

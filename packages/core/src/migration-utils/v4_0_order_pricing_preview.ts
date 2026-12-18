@@ -20,8 +20,7 @@ export const V39_QUOTE_COLUMNS = [
     { name: 'quotedQuantity', definedAs: 'quantity' },
 ] as const;
 
-/** The core entity whose table holds a staging column, as the plugin names it. */
-/** @internal */
+/** The core entity whose table holds a staging column, as the plugin names it. @internal */
 export type LayoutEntity = 'Order' | 'OrderLine' | 'ShippingLine' | 'Surcharge' | 'OrderLineReference';
 
 /** A staging column of the plugin's layout. @internal */

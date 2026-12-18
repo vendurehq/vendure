@@ -65,6 +65,16 @@ describe('readOnlyDataSourceOptions()', () => {
         ).toMatchObject({ location: path.join(dir, 'shop.sqlite'), autoSave: false });
     });
 
+    it('drops the SQLite options which run before the connection is read-only', () => {
+        const options = readOnlyDataSourceOptions(
+            { type: 'better-sqlite3', database: 'shop.sqlite', enableWAL: true, prepareDatabase: () => 1 },
+            dir,
+        );
+
+        expect(options).not.toHaveProperty('enableWAL');
+        expect(options).not.toHaveProperty('prepareDatabase');
+    });
+
     it('refuses a SQLite file which does not exist, and an in-memory database', () => {
         expect(() =>
             readOnlyDataSourceOptions({ type: 'better-sqlite3', database: 'missing.sqlite' }, dir),
@@ -108,7 +118,7 @@ describe('withReadOnlyConnection()', () => {
             async queryRunner => {
                 await expect(
                     queryRunner.query(`INSERT INTO "channel" ("code") VALUES ('x')`),
-                ).rejects.toThrow();
+                ).rejects.toThrow('attempt to write a readonly database');
                 return queryRunner.query(`SELECT "code" FROM "channel"`);
             },
         );

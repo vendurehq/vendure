@@ -98,6 +98,7 @@ function runPreviews(projectDir: string, database: string) {
         encoding: 'utf-8',
     });
     expect(child.stderr).not.toMatch(/Error/);
+    expect(child.status, child.stderr).toBe(0);
     return JSON.parse(child.stdout.trim().split('\n').at(-1) ?? '');
 }
 

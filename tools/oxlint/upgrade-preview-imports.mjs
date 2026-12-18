@@ -70,8 +70,9 @@ export function resolveRelativeImport(fromFile, source) {
     );
 }
 
+// `import x from 'y'`, `export { x } from 'y'`, `import('y')` and the side-effect import `import 'y'`
 const importPattern =
-    /(?:^|[\n;])\s*(?:import|export)\s+(type\s+)?([^'";]*?)\s*from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+    /(?:^|[\n;])\s*(?:import|export)\s+(type\s+)?([^'";]*?)\s*from\s+['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)|(?:^|[\n;])\s*import\s+['"]([^'"]+)['"]/g;
 
 /** Whether the names of an import, such as `{ type A, type B }`, are all types. */
 function onlyTypes(clause) {
@@ -106,8 +107,8 @@ export function getUpgradePreviewModules() {
         previewModules.add(file);
         const source = fs.readFileSync(file, 'utf-8');
         for (const match of source.matchAll(importPattern)) {
-            const [, typeKeyword, clause, fromSource, dynamicSource] = match;
-            const specifier = fromSource ?? dynamicSource;
+            const [, typeKeyword, clause, fromSource, dynamicSource, sideEffectSource] = match;
+            const specifier = fromSource ?? dynamicSource ?? sideEffectSource;
             if (typeKeyword || (clause && onlyTypes(clause.trim())) || !specifier.startsWith('.')) {
                 continue;
             }

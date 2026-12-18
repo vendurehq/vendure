@@ -1,6 +1,22 @@
 -- The SQLite schema which Vendure 3.7.4 creates, with no custom fields and no plugins: the tables
 -- of a v3 database, for the specs of the upgrade previews. Written by TypeORM's synchronize with the
--- entities of @vendure/core 3.7.4 from npm. Regenerate it only to change the v3 release it shows.
+-- entities of @vendure/core 3.7.4 from npm. Regenerate it only to change the v3 release it shows:
+--
+-- 1. In an empty folder, run `npm install @vendure/core@3.7.4 better-sqlite3`.
+-- 2. Create the database there with Node.js:
+--      const core = require('@vendure/core');
+--      const { DataSource } = require('typeorm');
+--      const config = await core.preBootstrapConfig({
+--          apiOptions: {}, authOptions: { tokenMethod: 'bearer' }, paymentOptions: { paymentMethodHandlers: [] },
+--          dbConnectionOptions: { type: 'better-sqlite3', database: 'v3.sqlite', synchronize: true },
+--      });
+--      const ds = new DataSource(config.dbConnectionOptions);
+--      await ds.initialize();
+--      await ds.destroy();
+-- 3. Write each statement of
+--      SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'
+--      ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name
+--    on one line, ending with `;`, below this header.
 
 CREATE TABLE "address" ("createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "fullName" varchar NOT NULL DEFAULT (''), "company" varchar NOT NULL DEFAULT (''), "streetLine1" varchar NOT NULL, "streetLine2" varchar NOT NULL DEFAULT (''), "city" varchar NOT NULL DEFAULT (''), "province" varchar NOT NULL DEFAULT (''), "postalCode" varchar NOT NULL DEFAULT (''), "phoneNumber" varchar NOT NULL DEFAULT (''), "defaultShippingAddress" boolean NOT NULL DEFAULT (0), "defaultBillingAddress" boolean NOT NULL DEFAULT (0), "id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "customerId" integer, "countryId" integer, CONSTRAINT "FK_dc34d382b493ade1f70e834c4d3" FOREIGN KEY ("customerId") REFERENCES "customer" ("id") ON DELETE NO ACTION ON UPDATE NO ACTION, CONSTRAINT "FK_d87215343c3a3a67e6a0b7f3ea9" FOREIGN KEY ("countryId") REFERENCES "region" ("id") ON DELETE NO ACTION ON UPDATE NO ACTION);
 CREATE TABLE "administrator" ("createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), "deletedAt" datetime, "firstName" varchar NOT NULL, "lastName" varchar NOT NULL, "emailAddress" varchar NOT NULL, "id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "userId" integer, CONSTRAINT "REL_1966e18ce6a39a82b19204704d" UNIQUE ("userId"), CONSTRAINT "FK_1966e18ce6a39a82b19204704d7" FOREIGN KEY ("userId") REFERENCES "user" ("id") ON DELETE NO ACTION ON UPDATE NO ACTION);
