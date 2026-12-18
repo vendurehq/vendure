@@ -19,7 +19,8 @@ import { assertProductVariantPricesMigrated } from './v4_0_stores_prices';
 export const V4_UPGRADE_HINT =
     'Upgrade the database as the v3 to v4 database migration guide describes: ' +
     'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#running-the-migration. ' +
-    '"npx vendure migrate upgrade status" reports which steps are left. To migrate by hand, call ' +
+    '"npx vendure migrate upgrade status" reports which steps are left, and "npx vendure migrate ' +
+    'upgrade preview" what the Channels migration writes. To migrate by hand, call ' +
     'migrateChannelsFromV3() from your v4 migration.';
 
 /**
