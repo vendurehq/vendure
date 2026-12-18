@@ -66,7 +66,7 @@ input MarketListOptions
 input CreateMarketInput {
     "The Store of the Market, in a global context. Defaults to the context's Store"
     storeId: ID
-    code: String!
+    code: String! @nonBlank
     currencyCode: CurrencyCode!
     defaultLanguageCode: LanguageCode!
     availableLanguageCodes: [LanguageCode!]
@@ -80,7 +80,7 @@ input CreateMarketInput {
 
 input UpdateMarketInput {
     id: ID!
-    code: String
+    code: String @nonBlank
     currencyCode: CurrencyCode
     defaultLanguageCode: LanguageCode
     availableLanguageCodes: [LanguageCode!]

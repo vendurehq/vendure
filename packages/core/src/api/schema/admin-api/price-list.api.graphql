@@ -139,8 +139,8 @@ input PriceListTargetInput {
 input CreatePriceListInput {
     "The owner of the list. Defaults to the context: global in a global context, and the active Store otherwise."
     owner: OwnerInput
-    name: String!
-    code: String!
+    name: String! @nonBlank
+    code: String! @nonBlank
     currencyCode: CurrencyCode!
     marketIds: [ID!]
     pricesIncludeTax: Boolean
@@ -162,8 +162,8 @@ input CreatePriceListInput {
 
 input UpdatePriceListInput {
     id: ID!
-    name: String
-    code: String
+    name: String @nonBlank
+    code: String @nonBlank
     marketIds: [ID!]
     pricesIncludeTax: Boolean
     priority: Int
