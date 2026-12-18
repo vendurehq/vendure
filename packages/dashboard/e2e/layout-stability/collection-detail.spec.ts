@@ -1,5 +1,5 @@
 import type { AllowRule } from './harness/analyze.js';
-import { TABLE, waitForList } from './harness/anchors.js';
+import { TABLE, waitForDetail, waitForList } from './harness/anchors.js';
 import { test } from './harness/fixtures.js';
 import type { AnchorSpec } from './harness/recorder.js';
 import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js';
@@ -50,12 +50,12 @@ async function openFirstCollection(ctx: LayoutContext) {
     await waitForList(ctx.page);
     await ctx.page.locator(`${TABLE} [data-slot="data-table-row-link"]`).first().click();
     await ctx.page.waitForURL(/\/collections\/[^/]+$/);
-    await ctx.page.getByTestId('page-heading').waitFor();
+    await waitForDetail(ctx.page);
     await settle(ctx);
     // Load the page once more: the filter name widths are stored while the page
     // settles, and the measured reload must find them in storage.
     await ctx.page.reload();
-    await ctx.page.getByTestId('page-heading').waitFor();
+    await waitForDetail(ctx.page);
     await settle(ctx);
 }
 

@@ -57,3 +57,12 @@ export const EVERY_ROW: AnchorSpec = {
 export async function waitForList(page: Page) {
     await page.locator(`${TABLE} tbody:not([aria-busy="true"]) > tr`).first().waitFor({ state: 'attached' });
 }
+
+/**
+ * Resolves once a detail page itself is drawn. The URL changes while the list is still shown, and
+ * the router keeps the skeleton up for a minimum time (`defaultPendingMinMs` in src/app/main.tsx),
+ * which `settle()` does not wait for. Call `settle()` after it, for the queries of the page.
+ */
+export async function waitForDetail(page: Page) {
+    await page.locator('[data-column="main"]:not([data-skeleton] *)').first().waitFor();
+}
