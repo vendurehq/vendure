@@ -3732,16 +3732,21 @@ export class OrderService implements OnApplicationBootstrap {
         }
         try {
             return await this.connection.withTransaction(ctx, async txCtx => {
-                // Lock the existing order to prevent concurrent merges from interleaving their DB
-                // operations. See https://github.com/vendurehq/vendure/issues/4481. lockRow() is a
-                // no-op on SQLite, which runs every write on a single connection anyway.
-                if (existingOrder) {
-                    await this.connection.lockRow(txCtx, Order, existingOrder.id);
-                }
+                // Lock both orders. The lock on the existing order keeps concurrent merges from
+                // interleaving their DB operations (https://github.com/vendurehq/vendure/issues/4481).
+                // The lock on the guest order keeps a concurrent write to the guest order, such as
+                // an item added to the cart while logging in, from committing between the read
+                // of its lines below and its deletion, which would lose that write. The locks are
+                // no-ops on SQLite, which runs every write on a single connection anyway.
+                await this.lockOrders(
+                    txCtx,
+                    [guestOrder?.id, existingOrder?.id].filter((id): id is ID => id != null),
+                );
 
                 // Re-read the guest order after acquiring the lock. A concurrent merge may have
                 // already deleted it, in which case there is nothing left to merge. A concurrent
-                // payment may have placed it, in which case it is no longer a cart to merge.
+                // payment may have placed it, in which case it is no longer a cart to merge. A
+                // concurrent write may have changed its lines, which the merge must include.
                 const freshGuestOrder = guestOrder ? await this.findOne(txCtx, guestOrder.id) : undefined;
                 if (guestOrder && (!freshGuestOrder || !freshGuestOrder.active)) {
                     return existingOrder;
